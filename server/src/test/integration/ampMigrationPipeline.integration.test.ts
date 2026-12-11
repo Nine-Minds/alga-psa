@@ -172,6 +172,16 @@ async function applyMigrationThroughIsolatedTemporalAndEventBus(
   let clearServerRegistry: (() => void) | undefined;
 
   try {
+    // Earlier tests in this file may have initialized the process-wide EventBus
+    // singleton against the default Redis endpoint; close and clear it before
+    // resetting modules so this test binds cleanly to its isolated Redis container.
+    const eventBusKey = Symbol.for('alga.eventBus.v1');
+    const existingBus = (globalThis as Record<symbol, { close?: () => Promise<void> } | undefined>)[eventBusKey];
+    if (existingBus?.close) {
+      await existingBus.close().catch(() => undefined);
+    }
+    delete (globalThis as Record<symbol, unknown>)[eventBusKey];
+
     // The server Vitest project routes Redis to a non-connecting stub by
     // default. This end-to-end forwarding check needs the actual client and an
     // isolated Redis instance, so opt this dynamic module graph back into Redis.

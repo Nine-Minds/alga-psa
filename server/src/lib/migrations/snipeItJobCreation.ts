@@ -128,7 +128,7 @@ export async function createSnipeItApiMigrationJob(
       fetchImpl: input.fetchImpl ?? createSafeSnipeItFetch(),
     });
   } catch (error) {
-    if (error instanceof UnsafeUrlError) {
+    if (error instanceof UnsafeUrlError || (error instanceof Error && error.cause instanceof UnsafeUrlError)) {
       throw new MspManagerUploadError('AMP_SNIPEIT_URL_UNSAFE');
     }
     if (error instanceof SnipeItPullError) {

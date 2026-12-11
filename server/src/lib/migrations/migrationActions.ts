@@ -14,6 +14,7 @@ import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
@@ -242,18 +243,13 @@ export async function loadMigrationConfigurationOptions(
   const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
   for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
     const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
-    const email = typeof payload.holder_user_email === 'string' && payload.holder_user_email.trim()
-      ? payload.holder_user_email.trim().toLowerCase()
-      : null;
-    const ext = typeof payload.holder_external_identifier === 'string' && payload.holder_external_identifier.trim()
-      ? payload.holder_external_identifier.trim()
-      : null;
-    const name = typeof payload.holder_name === 'string' && payload.holder_name.trim()
-      ? payload.holder_name.trim()
-      : null;
-    const key = email ?? ext ?? name;
-    if (!key || checkoutUserMap.has(key)) continue;
-    checkoutUserMap.set(key, { key, email, name });
+    const identity = extractCheckoutUserHolderIdentity(payload);
+    if (!identity.key || checkoutUserMap.has(identity.key)) continue;
+    checkoutUserMap.set(identity.key, {
+      key: identity.key,
+      email: identity.emailLower,
+      name: identity.name,
+    });
   }
   const packageCheckoutUsers = [...checkoutUserMap.values()].sort((a, b) => a.key.localeCompare(b.key));
 

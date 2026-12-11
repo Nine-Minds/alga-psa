@@ -69,8 +69,9 @@ export class SnipeItPullError extends Error {
       | 'pagination_limit',
     message: string,
     status?: number,
+    options?: { cause?: unknown },
   ) {
-    super(message);
+    super(message, options);
     this.name = 'SnipeItPullError';
     this.code = code;
     this.status = status;
@@ -289,11 +290,15 @@ async function fetchPageWithRetry(
         throw new SnipeItPullError(
           'redirect_refused',
           `Snipe-IT feed "${feed}" attempted a redirect, which is refused to protect credentials. Use the canonical Snipe-IT base URL.`,
+          undefined,
+          { cause: error },
         );
       }
       throw new SnipeItPullError(
         'http_error',
         `Network error while fetching Snipe-IT feed "${feed}".`,
+        undefined,
+        { cause: error },
       );
     }
 

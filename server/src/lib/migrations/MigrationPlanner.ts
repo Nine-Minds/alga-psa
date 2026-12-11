@@ -13,6 +13,10 @@ import {
   type ReconciliationPlanResult,
 } from './reconciliation';
 import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from './checkoutUserMapping';
+import {
   MIGRATION_PHASE_ORDER,
   parseConfiguration,
   type MigrationJobConfiguration,
@@ -754,18 +758,12 @@ export class MigrationPlanner {
     const unresolvedIds: string[] = [];
     for (const row of openUserCheckouts) {
       const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
-      const email = typeof payload.holder_user_email === 'string' ? payload.holder_user_email.trim().toLowerCase() : '';
-      const extId = typeof payload.holder_external_identifier === 'string' ? payload.holder_external_identifier.trim() : '';
-      const extLower = extId.toLowerCase();
-      const mapped =
-        (email && userMapping[email]) ||
-        (extId && userMapping[extId]) ||
-        (typeof payload.holder_user_email === 'string' && userMapping[payload.holder_user_email.trim()]) ||
-        null;
+      const identity = extractCheckoutUserHolderIdentity(payload);
+      const mapped = lookupMappedCheckoutUserId(userMapping, payload);
       const resolved =
         (mapped && activeMspUsersById.has(mapped) ? mapped : null) ||
-        (email ? activeMspUsersByEmail.get(email) ?? null : null) ||
-        (extLower ? activeMspUsersByUsername.get(extLower) ?? null : null);
+        (identity.emailLower ? activeMspUsersByEmail.get(identity.emailLower) ?? null : null) ||
+        (identity.extLower ? activeMspUsersByUsername.get(identity.extLower) ?? null : null);
       if (!resolved) {
         unresolvedIds.push(row.package_record_id);
       }

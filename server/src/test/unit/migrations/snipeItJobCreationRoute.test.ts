@@ -160,6 +160,43 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     expect(hoisted.inserted).toHaveLength(0);
   });
 
+  it('maps mid-pull UnsafeUrlError (e.g. DNS rebinding on a subsequent feed/page) to 400 AMP_SNIPEIT_URL_UNSAFE without leaking credentials', async () => {
+    const { UnsafeUrlError } = await import('@alga-psa/core/net/safeFetch');
+    const { POST } = await import('@/app/api/migrations/jobs/snipeit/route');
+
+    // Call 1: upfront assertPublicUrl succeeds.
+    // Call 2: first feed (`companies`) assertPublicUrl + fetch succeeds.
+    // Call 3: second feed (`locations`) assertPublicUrl fails due to DNS rebinding.
+    hoisted.assertPublicUrl
+      .mockResolvedValueOnce({
+        url: new URL('https://assets.example.com/api/v1/'),
+        address: '93.184.216.34',
+        family: 4 as const,
+      })
+      .mockResolvedValueOnce({
+        url: new URL('https://assets.example.com/api/v1/companies?limit=500&offset=0'),
+        address: '93.184.216.34',
+        family: 4 as const,
+      })
+      .mockRejectedValueOnce(new UnsafeUrlError('DNS rebinding resolved to private IP 127.0.0.1'));
+
+    hoisted.undiciFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ total: 0, rows: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    const response = await POST(postSnipeIt({ baseUrl: 'https://assets.example.com', apiToken: SECRET_TOKEN }));
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({ error: 'AMP_SNIPEIT_URL_UNSAFE' });
+    expect(JSON.stringify(body)).not.toContain(SECRET_TOKEN);
+    expect(hoisted.inserted).toHaveLength(0);
+    expect(hoisted.uploadedFeeds).toHaveLength(0);
+  });
+
   it('maps Snipe-IT 401 auth failure to 401 AMP_SNIPEIT_AUTH_FAILED and 429 rate limit to 429 AMP_SNIPEIT_RATE_LIMITED', async () => {
     const { POST } = await import('@/app/api/migrations/jobs/snipeit/route');
 

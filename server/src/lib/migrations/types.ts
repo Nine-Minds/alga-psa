@@ -90,7 +90,7 @@ export interface AssetMigrationConfiguration {
 
 /** Operator-supplied checkout holder overrides. Optional when checkouts are staged. */
 export interface CheckoutMigrationConfiguration {
-  /** Source MSP user email or external identifier → active tenant MSP user_id. */
+  /** Source MSP user email, external identifier, or display name → active tenant MSP user_id. */
   userMapping?: Record<string, string>;
 }
 

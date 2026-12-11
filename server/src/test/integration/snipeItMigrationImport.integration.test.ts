@@ -11,6 +11,7 @@ import {
   pullAndProduceSnipeItAmp,
   type SnipeItFeedDataset,
 } from '@alga-psa/migration-connectors';
+import { buildSamplePackage } from '@alga-psa/migration-sdk';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
@@ -930,5 +931,133 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     });
     expect(new Date(clientCheckout.checked_out_at).toISOString()).toBe('2025-07-01T09:00:00.000Z');
     expect(new Date(clientCheckout.expected_checkin_at).toISOString()).toBe('2026-12-31T00:00:00.000Z');
+  }, HOOK_TIMEOUT);
+
+  it('resolves holder_name-only MSP staff checkouts consistently across Configure, preflight, and apply', async () => {
+    const fixture = await createFixture();
+    const packagePath = path.join(workDir, `snipeit-holder-name-${uuidv4().slice(0, 8)}.amp`);
+
+    buildSamplePackage(
+      packagePath,
+      {
+        package_id: `snipeit-holder-name-${uuidv4().slice(0, 8)}`,
+        source_system: 'snipeit',
+        source_instance_id: 'holder-name-test',
+      },
+      {
+        organizations: [
+          {
+            package_record_id: 'org-acme',
+            source_record_id: '10',
+            external_identifier_namespace: 'snipeit:holder-name',
+            name: 'Acme Corp',
+          },
+        ],
+        assets: [
+          {
+            package_record_id: 'asset-staff-1',
+            source_record_id: '201',
+            external_identifier_namespace: 'snipeit:holder-name',
+            organization_package_record_id: 'org-acme',
+            name: 'Field Laptop 01',
+            asset_type_name: 'Laptop',
+            asset_tag: 'SNIPE-STAFF-201',
+            serial_number: 'SN-STAFF-201',
+          },
+        ],
+        checkouts: [
+          {
+            package_record_id: 'checkout-staff-1',
+            source_record_id: 'open:201',
+            external_identifier_namespace: 'snipeit:holder-name',
+            item_kind: 'asset',
+            item_package_record_id: 'asset-staff-1',
+            holder_kind: 'user',
+            holder_user_email: null,
+            holder_external_identifier: null,
+            holder_name: 'Field Ops Lead',
+            checked_out_at: '2025-08-15T14:00:00Z',
+            expected_checkin_at: '2026-12-31T00:00:00Z',
+            checkout_note: 'Mapped by holder_name only',
+            is_open: 1,
+          },
+        ],
+      },
+    );
+
+    const migrationJobId = uuidv4();
+    await tenantTable(fixture.tenantId, 'migration_jobs').insert({
+      tenant: fixture.tenantId,
+      migration_job_id: migrationJobId,
+      owner_user_id: fixture.ownerUserId,
+      source_file_name: 'Snipe-IT',
+      source_type: 'snipeit',
+      package_sha256: 't050-holder-name-sha',
+      state: 'inspecting',
+    });
+
+    const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, packagePath);
+    expect(staging.rejected).toBe(false);
+
+    // 1. Configure surfaces the holder_name as the packageCheckoutUsers key.
+    const configOptions = await loadMigrationConfigurationOptions(
+      tenantDb(db, fixture.tenantId),
+      db,
+      migrationJobId,
+      fixture.tenantId,
+    );
+    expect(configOptions.packageCheckoutUsers).toEqual([
+      { key: 'Field Ops Lead', email: null, name: 'Field Ops Lead' },
+    ]);
+
+    // 2. Without mapping, preflight blocks with CHECKOUT_USER_UNMAPPED.
+    const unmappedConfig: MigrationJobConfiguration = {
+      assets: { assetTypeMapping: { Laptop: 'managed_laptop' } },
+    };
+    await tenantTable(fixture.tenantId, 'migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .update({ configuration: JSON.stringify(unmappedConfig) });
+
+    const blockedPreflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+    expect(blockedPreflight.state).toBe('blocked');
+    expect(blockedPreflight.issues.some((issue) => issue.code === 'CHECKOUT_USER_UNMAPPED')).toBe(true);
+
+    // 3. Mapping the key surfaced by Configure (`Field Ops Lead`) unblocks preflight and applies cleanly.
+    const mappedConfig: MigrationJobConfiguration = {
+      assets: { assetTypeMapping: { Laptop: 'managed_laptop' } },
+      checkouts: { userMapping: { 'Field Ops Lead': fixture.mspStaffUserId } },
+    };
+    await tenantTable(fixture.tenantId, 'migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .update({ configuration: JSON.stringify(mappedConfig) });
+
+    const readyPreflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+    expect(readyPreflight.state).toBe('ready');
+    expect(readyPreflight.issues.filter((issue) => issue.severity === 'blocking')).toEqual([]);
+
+    const applyResult = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(
+      migrationJobId,
+      fixture.ownerUserId,
+    );
+    expect(applyResult.failed).toBe(0);
+
+    const staffAsset = await tenantTable(fixture.tenantId, 'assets')
+      .where({ asset_tag: 'SNIPE-STAFF-201' })
+      .first();
+    expect(staffAsset).toBeDefined();
+
+    const staffCheckout = await tenantTable(fixture.tenantId, 'checkouts')
+      .where({ item_id: staffAsset.asset_id })
+      .first();
+    expect(staffCheckout).toMatchObject({
+      item_kind: 'asset',
+      holder_kind: 'user',
+      holder_id: fixture.mspStaffUserId,
+      source: 'import',
+      state: 'open',
+      checkout_note: 'Mapped by holder_name only',
+    });
+    expect(new Date(staffCheckout.checked_out_at).toISOString()).toBe('2025-08-15T14:00:00.000Z');
+    expect(new Date(staffCheckout.expected_checkin_at).toISOString()).toBe('2026-12-31T00:00:00.000Z');
   }, HOOK_TIMEOUT);
 });

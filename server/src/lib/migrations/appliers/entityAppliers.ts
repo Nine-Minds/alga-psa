@@ -58,6 +58,10 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from '../checkoutUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -1941,16 +1945,9 @@ export class CheckoutMigrationApplier implements EntityApplier {
       }
       case 'user': {
         const userMapping = context.configuration.checkouts?.userMapping ?? {};
-        const rawEmail = asNonEmptyString(record.holder_user_email);
-        const emailLower = rawEmail?.toLowerCase() ?? null;
-        const extId = asNonEmptyString(record.holder_external_identifier);
-        const extLower = extId?.toLowerCase() ?? null;
-
-        const mappedUserId =
-          (emailLower && userMapping[emailLower]) ||
-          (rawEmail && userMapping[rawEmail]) ||
-          (extId && userMapping[extId]) ||
-          null;
+        const payloadRecord = record as unknown as Record<string, unknown>;
+        const identity = extractCheckoutUserHolderIdentity(payloadRecord);
+        const mappedUserId = lookupMappedCheckoutUserId(userMapping, payloadRecord);
 
         const db = tenantDb(trx, context.tenant);
         if (mappedUserId) {
@@ -1964,21 +1961,21 @@ export class CheckoutMigrationApplier implements EntityApplier {
           return null;
         }
 
-        if (emailLower) {
+        if (identity.emailLower) {
           const byEmail = await db
             .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
             .where({ is_inactive: false })
-            .whereRaw('lower(email) = ?', [emailLower])
+            .whereRaw('lower(email) = ?', [identity.emailLower])
             .select('user_id', 'user_type', 'is_inactive');
           const match = byEmail.find((u) => isLicensedUserType(u.user_type));
           if (match) return match.user_id;
         }
 
-        if (extLower) {
+        if (identity.extLower) {
           const byUsername = await db
             .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
             .where({ is_inactive: false })
-            .whereRaw('lower(username) = ?', [extLower])
+            .whereRaw('lower(username) = ?', [identity.extLower])
             .select('user_id', 'user_type', 'is_inactive');
           const match = byUsername.find((u) => isLicensedUserType(u.user_type));
           if (match) return match.user_id;
