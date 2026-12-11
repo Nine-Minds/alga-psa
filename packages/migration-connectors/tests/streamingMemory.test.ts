@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { generateConnectWiseExport, INCIDENT_PROFILE } from '../scripts/benchmarkConversion';
 
-// Explicit integration run: AMP_STREAM_MEMORY_TEST=1 npm test -- streamingMemory.
+// Required by the server unit shard; generated fixtures need no external services.
 // Each size uses the production thread and its real 768 MB resource limit.
-it.runIf(process.env.AMP_STREAM_MEMORY_TEST === '1')('T014 keeps a fixed heap bound as CSV grows past the former whole-file ceiling', async () => {
+it('T014 keeps a fixed heap bound as CSV grows past the former whole-file ceiling', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'amp-memory-mc3-'));
   try {
     for (const scale of [1, 4]) {
