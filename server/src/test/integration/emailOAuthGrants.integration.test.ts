@@ -31,7 +31,7 @@ describeDb('email OAuth grant persistence (database)', () => {
     // createTestDbConnection bootstraps the isolated database with all migrations
     // and returns a connection authenticated as DB_USER_SERVER. Re-running this
     // migration verifies the retry path, including ensureTenantDistribution.
-    const migration = await import('../../../migrations/20261101090000_create_email_oauth_grants.cjs');
+    const migration = await import('../../../migrations/20261211003000_create_email_oauth_grants.cjs');
     await migration.up(db);
 
     const tenant = await createTenant(db, 'OAuth grant persistence fixture');

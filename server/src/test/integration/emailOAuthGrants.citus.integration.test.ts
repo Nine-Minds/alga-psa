@@ -202,7 +202,7 @@ describeCitus('email OAuth grants migration (Citus)', () => {
   });
 
   it('distributes before adding the FK, retries fresh and interrupted states, and preserves role behavior', async () => {
-    const migration = await import('../../../migrations/20261101090000_create_email_oauth_grants.cjs');
+    const migration = await import('../../../migrations/20261211003000_create_email_oauth_grants.cjs');
 
     await migration.up(freshDb);
     await migration.up(freshDb);
