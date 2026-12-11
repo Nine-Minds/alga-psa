@@ -103,6 +103,7 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+import { isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
 import { captureCallArtifacts, listCallsAwaitingArtifacts } from './captureCallArtifacts';
 
 const TENANT = 'tenant-1';
@@ -403,6 +404,63 @@ describe('captureCallArtifacts', () => {
     expect(download).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: 'user-system' }));
     expect(table('telephony_call_artifacts')[0]).toMatchObject({ artifact_type: 'recording', provider_artifact_id: '42', file_id: 'file-wav-1' });
     expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
+  });
+
+  // A PBX provider names its recording on the call event, so the blob download
+  // — not the fetcher — is the first network hop. An unreachable PBX therefore
+  // fails here, and must still move the backoff on.
+  function unreachablePbxDeps(now: Date) {
+    return {
+      providerFetchers: {
+        yeastar: async () => ({
+          status: 'fetched' as const,
+          artifacts: [{ ...recording, providerArtifactId: 'rec.wav', contentUrl: 'rec.wav' }],
+        }),
+      },
+      downloadRecording: vi.fn(async () => {
+        throw new Error('Could not reach the PBX: ETIMEDOUT');
+      }),
+      loadSettings: async () => ({ downloadRecordings: true, exposeRecordingsInPortal: false }),
+      now: () => now,
+    };
+  }
+
+  it('T007: a failed recording download records the attempt so the sweep backs off', async () => {
+    seedCall({ provider: 'yeastar', provider_call_id: 'call-1700', organizer_user_id: null });
+    seedUser();
+
+    await expect(captureCallArtifacts(
+      { tenantId: TENANT, callRecordId: 'call-record-1' },
+      unreachablePbxDeps(NOW),
+    )).rejects.toThrow(/Could not reach the PBX/);
+
+    const [call] = table('telephony_call_records');
+    // The call itself is untouched: only the artifact poll failed.
+    expect(call).toMatchObject({
+      artifact_status: 'pending',
+      artifact_fetch_attempts: 1,
+      interaction_id: 'interaction-1',
+      matched_contact_id: 'contact-dorothy',
+    });
+    expect(call.last_artifact_fetch_at).toEqual(NOW);
+    expect(isCallArtifactFetchDue(call, NOW)).toBe(false);
+    expect(table('telephony_call_artifacts')).toHaveLength(0);
+  });
+
+  it('T007: a recording the PBX never served settles to none once the window closes', async () => {
+    seedCall({ provider: 'yeastar', provider_call_id: 'call-1700', organizer_user_id: null });
+    seedUser();
+    const deps = unreachablePbxDeps(new Date('2026-08-24T18:00:00.000Z'));
+
+    const outcome = await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, deps);
+
+    expect(outcome).toEqual({ status: 'captured', artifactStatus: 'none', captured: 0 });
+    expect(deps.downloadRecording).toHaveBeenCalledTimes(1);
+    expect(table('telephony_call_artifacts')).toHaveLength(0);
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      artifact_status: 'none',
+      interaction_id: 'interaction-1',
+    });
   });
 
   it('T171: a provider call with nothing after the window settles to none', async () => {

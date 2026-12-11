@@ -1762,7 +1762,8 @@
       "name": "Namn",
       "version": "Version",
       "publisher": "Utgivare",
-      "installDate": "Installationsdatum"
+      "installDate": "Installationsdatum",
+      "actions": "Åtgärder"
     },
     "empty": "Ingen programvara matchar din sökning.",
     "noInventory": "Ingen programvaruinventering har samlats in för den här enheten ännu.",
@@ -1770,6 +1771,50 @@
     "totalItems": "Totalt antal poster: {{count}}",
     "values": {
       "unknown": "Okänd"
+    },
+    "actions": {
+      "add": "Lägg till programvara",
+      "edit": "Redigera",
+      "remove": "Ta bort"
+    },
+    "rmmNotice": "Programvarulistan för den här enheten synkroniseras från dess RMM. Manuella ändringar kan ersättas vid nästa synkronisering.",
+    "dialog": {
+      "addTitle": "Lägg till programvara",
+      "editTitle": "Redigera programvara",
+      "cancel": "Avbryt",
+      "save": "Spara",
+      "clear": "Rensa",
+      "clearHint": "Ett tomt fält rensar det sparade värdet för den här enheten.",
+      "installDatePlaceholder": "Välj ett datum",
+      "identityLocked": "Namn och utgivare identifierar själva programvaran. Ta bort posten och lägg till rätt titel om du vill ändra dem.",
+      "categoryLabel": "Kategori",
+      "categoryTenantWide": "Kategorin hör till själva programvaran: en ändring gäller alla enheter med den här programvaran.",
+      "categories": {
+        "none": "Utan kategori",
+        "communication": "Kommunikation",
+        "creative": "Kreativt",
+        "runtime": "Körmiljö",
+        "driver": "Drivrutin"
+      },
+      "errors": {
+        "nameRequired": "Ett programvarunamn krävs.",
+        "nameUnsupported": "Ett programvarunamn måste innehålla bokstäverna A-Z, siffror, '.', '+' eller '-'.",
+        "saveFailed": "Det gick inte att spara den här programvaruposten."
+      }
+    },
+    "remove": {
+      "title": "Ta bort programvara",
+      "message": "{{name}} markeras som avinstallerad på den här enheten. Installationshistoriken sparas."
+    },
+    "success": {
+      "added": "Programvara tillagd",
+      "updated": "Programvara uppdaterad",
+      "removed": "Programvara markerad som avinstallerad"
+    },
+    "errors": {
+      "removeFailed": "Det gick inte att markera programvaran som avinstallerad.",
+      "softwareNotFound": "Den här programvaruposten finns inte längre. Ladda om sidan och försök igen.",
+      "updateDenied": "Du har inte behörighet att ändra programvaran på den här enheten."
     }
   },
   "alerts": {

@@ -24,9 +24,11 @@ alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds
 
 ## validate
 
-Prints the full validation result as JSON: `valid`, `diagnostics` (each with
-a stable `code` from the spec, plus table/record/field context), the parsed
-`manifest`, and per-table `rowCounts`.
+Prints the validation result as JSON: `valid`, `diagnosticCount` (the total
+number of findings), `diagnostics` (a sample of at most 500 findings, each
+with a stable `code` from the spec, plus table/record/field context), the
+parsed `manifest`, and per-table `rowCounts`. The number of omitted findings
+is `diagnosticCount - diagnostics.length`.
 
 ## inspect
 
@@ -62,7 +64,9 @@ numbers.
 ## package check
 
 Runs full validation and prints a summary: package id, format version,
-producer, source system, per-table row counts, and all diagnostics.
+producer, source system, per-table row counts, `diagnosticCount` (the total
+number of findings), and `diagnostics` (a sample of at most 500 findings).
+The number of omitted findings is `diagnosticCount - diagnostics.length`.
 
 ## package sample
 

@@ -549,6 +549,13 @@ export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: str
     reason: "The tenant's own client record. SOURCE_IS_TENANT_DEFAULT refuses the merge instead.",
   },
   {
+    table: 'software_licenses',
+    reason:
+      'Dark software licenses table (asset checkout parity S14): no UI, REST route, or server action '
+      + 'creates or reads rows yet, and moving it now would add a visible license count to the client '
+      + 'merge preview. Follow-up slices that surface licenses will wire client-merge moves.',
+  },
+  {
     table: 'client_plan_bundles',
     reason:
       'Dropped by migration 20251008000003, which asserts it is gone. It reappears only where '

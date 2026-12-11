@@ -16,3 +16,4 @@ export { openPackageDatabase, openWritableDatabase } from './sqlite';
 export { createAmpTemporaryDirectory } from './temporary';
 export type { SqliteDatabase, SqliteStatement } from './sqlite';
 export { rewriteAmpContent } from './content';
+export { SqliteRecordOrder } from './recordOrder';

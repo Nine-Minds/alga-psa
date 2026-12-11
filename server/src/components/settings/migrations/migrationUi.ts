@@ -175,6 +175,7 @@ export const MIGRATION_ENTITY_LABELS = {
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
   products: 'Products',
+  catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
   people: 'People',
   work_boards: 'Boards',
@@ -554,6 +555,14 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.invalidSpreadsheet',
     defaultValue: 'That spreadsheet could not be read. Check that it is a valid CSV or XLSX file and try again.',
   },
+  PRICE_BOOK_INVALID: {
+    key: 'importExport.migration.errors.priceBookInvalid',
+    defaultValue: 'The price book could not be created. Check its name, that its effective date is today or later, and that the name is not already used with another date.',
+  },
+  PRICE_BOOK_PERMISSION_DENIED: {
+    key: 'importExport.migration.errors.priceBookPermissionDenied',
+    defaultValue: 'You need permission to view billing to import a price book.',
+  },
   AMP_NOT_SQLITE: {
     key: 'importExport.migration.errors.notAmpPackage',
     defaultValue: 'That file is not an AMP package. Upload a .amp file.',
@@ -566,11 +575,6 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   AMP_LIMIT_EXCEEDED: {
     key: 'importExport.migration.errors.tooLarge',
     defaultValue: 'Migration packages must be {{megabytes}} MB or smaller.',
-  },
-  // The conversion ceiling, not the storage one; the caller supplies {{megabytes}}.
-  AMP_CONVERSION_SIZE_EXCEEDED: {
-    key: 'importExport.migration.errors.conversionTooLarge',
-    defaultValue: 'Files that have to be converted must total {{megabytes}} MB or less. Split this export into smaller imports and upload them one after another.',
   },
   // The caller supplies {{files}}.
   AMP_SOURCE_FILES_UNKNOWN: {

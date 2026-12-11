@@ -1,4 +1,4 @@
-# AMP format v2.1.0
+# AMP format v2.2.0
 
 ## Container
 
@@ -19,8 +19,9 @@ sizes and digests before writing content to disk.
 ## Tables
 
 The package contains `amp_manifest`, the core entities `organizations`, `locations`,
-`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `vendor_products`, and the
-workspace entities enumerated in the [data dictionary](data-dictionary.md#workspace-entities-amp-2).
+`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `services`, `catalog_prices`,
+`vendor_products`, and the workspace entities enumerated in the
+[data dictionary](data-dictionary.md#workspace-entities-amp-2).
 Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
 conversations, operational time, calendars/business hours, meetings and appointment requests,
 documents/KB and authored workflow configuration/history. Auxiliary tables are
@@ -31,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.1.0`, package id, UTC creation time, producer name/version, source system,
+`2.2.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly

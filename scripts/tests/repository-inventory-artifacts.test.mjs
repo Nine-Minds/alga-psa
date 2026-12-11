@@ -55,6 +55,7 @@ test('same-revision artifact inventory covers every lane and rejects stale, miss
   assert.equal(valid.executionVerified, false);
   assert.equal(valid.tests.length, candidates.length);
   assert.equal(valid.runners.find(r => r.runner === 'manual').mandatory, false);
+  assert.equal(valid.runners.find(r => r.runner === 'citus-runtime').mandatory, true);
   add('worker.test.ts');
   args.delegations = [{ file: 'worker.test.ts', parent: 'integration-1.test.js', reason: 'The parent runs this worker in fresh processes.' }];
   const delegated = check();

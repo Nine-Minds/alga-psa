@@ -1764,7 +1764,8 @@
       "name": "Nazwa",
       "version": "Wersja",
       "publisher": "Wydawca",
-      "installDate": "Data instalacji"
+      "installDate": "Data instalacji",
+      "actions": "Akcje"
     },
     "empty": "Nie znaleziono oprogramowania odpowiadającego Twojemu wyszukiwaniu.",
     "noInventory": "Dla tego urządzenia nie zebrano jeszcze inwentarza oprogramowania.",
@@ -1772,6 +1773,50 @@
     "totalItems": "Łączna liczba elementów: {{count}}",
     "values": {
       "unknown": "Nieznany"
+    },
+    "actions": {
+      "add": "Dodaj oprogramowanie",
+      "edit": "Edytuj",
+      "remove": "Usuń"
+    },
+    "rmmNotice": "Lista oprogramowania tego urządzenia jest synchronizowana z jego systemem RMM. Zmiany wprowadzone ręcznie mogą zostać zastąpione przy następnej synchronizacji.",
+    "dialog": {
+      "addTitle": "Dodaj oprogramowanie",
+      "editTitle": "Edytuj oprogramowanie",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "clear": "Wyczyść",
+      "clearHint": "Puste pole usuwa zapisaną wartość dla tego urządzenia.",
+      "installDatePlaceholder": "Wybierz datę",
+      "identityLocked": "Nazwa i wydawca identyfikują samo oprogramowanie. Aby je zmienić, usuń ten wpis i dodaj właściwy tytuł.",
+      "categoryLabel": "Kategoria",
+      "categoryTenantWide": "Kategoria należy do samego oprogramowania: jej zmiana dotyczy każdego urządzenia z tym oprogramowaniem.",
+      "categories": {
+        "none": "Bez kategorii",
+        "communication": "Komunikacja",
+        "creative": "Twórczość",
+        "runtime": "Środowisko uruchomieniowe",
+        "driver": "Sterownik"
+      },
+      "errors": {
+        "nameRequired": "Nazwa oprogramowania jest wymagana.",
+        "nameUnsupported": "Nazwa oprogramowania musi zawierać litery A-Z, cyfry, '.', '+' lub '-'.",
+        "saveFailed": "Nie udało się zapisać tego wpisu oprogramowania."
+      }
+    },
+    "remove": {
+      "title": "Usuń oprogramowanie",
+      "message": "{{name}} zostanie oznaczone jako odinstalowane na tym urządzeniu. Historia instalacji zostanie zachowana."
+    },
+    "success": {
+      "added": "Oprogramowanie dodane",
+      "updated": "Oprogramowanie zaktualizowane",
+      "removed": "Oprogramowanie oznaczone jako odinstalowane"
+    },
+    "errors": {
+      "removeFailed": "Nie udało się oznaczyć tego oprogramowania jako odinstalowanego.",
+      "softwareNotFound": "Ten wpis oprogramowania już nie istnieje. Odśwież stronę i spróbuj ponownie.",
+      "updateDenied": "Nie masz uprawnień do zmiany oprogramowania tego urządzenia."
     }
   },
   "alerts": {

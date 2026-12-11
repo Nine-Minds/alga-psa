@@ -4800,6 +4800,53 @@
             "cancel": "Cancel",
             "save": "Create contact"
           }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Journal Yeastar P-Series calls as interactions, show the caller to the technician whose extension rings, and dial from AlgaPSA.",
+          "permission": "You need the system settings permission to manage the Yeastar integration.",
+          "copy": "Copy",
+          "tierRequired": "Yeastar telephony requires the Pro plan.",
+          "pbx": {
+            "title": "PBX API",
+            "help": "Create an API application in the PBX under Integrations → API, then paste its Client ID and Client Secret here. Recordings, the extension map and click-to-call need AlgaPSA to reach the PBX address.",
+            "baseUrl": "PBX address",
+            "clientId": "Client ID",
+            "clientSecret": "Client Secret",
+            "replaceSecret": "Replace",
+            "save": "Save credentials",
+            "test": "Test connection",
+            "clear": "Remove",
+            "connected": "Connected",
+            "lastChecked": "Last checked",
+            "notConnectedHint": "Connect the PBX API above to use this feature.",
+            "unreachable": "AlgaPSA could not reach the PBX address. Calls still journal from the webhook, but recordings, the extension map and click-to-call need the PBX reachable from our servers.",
+            "refused": "The PBX refused these credentials. Check the Client ID and Client Secret of the API application."
+          },
+          "webhook": {
+            "title": "Webhook Event Push",
+            "help": "In the PBX, add a Webhook Event Push under Integrations → API with this URL and the POST method, select the Call Status Changed and Call End Details events, then paste the signing secret the PBX generated below and press Test in the PBX.",
+            "url": "Webhook URL",
+            "secret": "Signing secret from the PBX",
+            "save": "Save signing secret",
+            "verified": "Verified",
+            "notVerified": "Not verified yet",
+            "verifiedAt": "Verified",
+            "awaiting": "Waiting for the first signed event from the PBX.",
+            "callStatusMonitor": "Ring-time cards need \"Call Status Monitor\" enabled on the PBX trunks. Without it, calls still journal when they end, but nobody sees the incoming-call card."
+          },
+          "extensions": {
+            "title": "Extensions",
+            "sync": "Sync from PBX",
+            "lastSync": "Last sync",
+            "empty": "No extensions synced yet.",
+            "emptyAfterSync": "The PBX returned no extensions; check the API application's permissions.",
+            "extension": "Extension",
+            "pbxUser": "PBX user",
+            "algaUser": "AlgaPSA user",
+            "unmapped": "Not mapped",
+            "auto": "matched by email"
+          }
         }
       },
       "subscriptionExpires": "Subscription renews before",

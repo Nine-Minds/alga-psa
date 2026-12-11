@@ -115,7 +115,7 @@ function runPackageCheck(file: string): never {
       : null,
     sourceSystem: result.manifest?.source_system ?? null,
     rowCounts: result.rowCounts,
-    diagnosticCount: result.diagnostics.length,
+    diagnosticCount: result.diagnosticCount,
     diagnostics: result.diagnostics,
   });
   process.exit(result.valid ? AMP_CLI_EXIT_CODES.ok : AMP_CLI_EXIT_CODES.invalidPackage);

@@ -3,6 +3,8 @@ import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
   consumedState: null as any,
+  consumedGrant: null as any,
+  grantConsumed: false,
   deleteCount: 0,
   tenantDb: vi.fn(),
   createTenantKnex: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock('@alga-psa/shared/services/email/imapOutboundTarget', async (importOrigi
   assertSafeImapOauthTokenEndpoint: vi.fn(async () => ({})),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: vi.fn(async () => undefined),
   isProductAccessError: vi.fn(() => false),
@@ -62,8 +65,16 @@ function configureDb() {
           mocks.consumedState = null;
           return consumed ? [{ state: consumed }] : [];
         }) })),
-        first: vi.fn(async () => name === 'email_providers' ? { id: 'provider-a' } : config),
-        update: vi.fn(async () => 1),
+        first: vi.fn(async () => name === 'email_providers'
+          ? { id: 'provider-a' }
+          : name === 'users'
+            ? { user_id: mocks.currentUser?.user_id, user_type: 'internal', is_inactive: false }
+            : config),
+        update: vi.fn(() => ({ returning: vi.fn(async () => {
+          if (name !== 'email_oauth_grants' || mocks.grantConsumed || !mocks.consumedGrant) return [];
+          mocks.grantConsumed = true;
+          return [mocks.consumedGrant];
+        }) })),
       };
       return query;
     },
@@ -83,6 +94,16 @@ async function signedAttempt(overrides: Record<string, unknown> = {}) {
     ...overrides,
   } as any);
   mocks.consumedState = state;
+  mocks.consumedGrant = {
+    tenant: state.tenant,
+    id: 'grant-id',
+    nonce: state.nonce,
+    provider_id: state.providerId,
+    initiated_by_user_id: state.userId,
+    purpose: state.purpose,
+    redirect_uri: state.redirectUri,
+  };
+  mocks.grantConsumed = false;
   return token;
 }
 
@@ -96,6 +117,8 @@ describe('IMAP OAuth callback security', () => {
     config.oauth_token_url = 'https://oauth.example.com/token';
     process.env.NEXTAUTH_SECRET = 'test-signing-key';
     mocks.consumedState = null;
+    mocks.consumedGrant = null;
+    mocks.grantConsumed = false;
     mocks.currentUser = null;
     mocks.deleteCount = 0;
     mocks.getTenantSecret.mockResolvedValue('client-secret');

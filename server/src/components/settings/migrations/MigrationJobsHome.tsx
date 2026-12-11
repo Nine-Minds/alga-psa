@@ -18,7 +18,6 @@ import {
   uploadFileInSession,
   type UploadedSourceFile,
 } from '@alga-psa/documents/lib/uploadSessionClient';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
 import { getMigrationUploadLimit, listMigrationJobs } from '@/lib/migrations/migrationActions';
 import {
   MIGRATION_PHASE_ORDER,
@@ -40,19 +39,6 @@ import {
 const TRANSIENT_POLL_MS = 4000;
 
 const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
-
-/** The conversion ceiling in whole MB, for the hint and the refusal. */
-const CONVERTIBLE_MEGABYTES = megabytes(MAX_CONVERTIBLE_SOURCE_BYTES);
-
-/**
- * Whether this selection has to be converted before it can be staged.
- *
- * Everything but a prebuilt `.amp` package does: a spreadsheet and a source
- * export both go through a converter that holds its rows in memory, so they
- * answer to the conversion ceiling as well as the storage one.
- */
-const needsConversion = (source: MigrationSourceType, files: readonly File[]): boolean =>
-  migrationSourceTypeForSelection(source, files.map((file) => file.name)) !== 'amp';
 
 /** The upload-session failure reasons, as codes the dialog already has copy for. */
 const SESSION_ERROR_CODES = {
@@ -314,17 +300,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         return;
       }
     }
-    // Conversion is bounded by memory, not by storage, and the endpoint refuses
-    // the same total: say so before the bytes move rather than after the job
-    // has failed on them.
-    if (needsConversion(source, selected) && selected.reduce((sum, file) => sum + file.size, 0) > MAX_CONVERTIBLE_SOURCE_BYTES) {
-      setUploadError({
-        ...migrationUploadErrorCopy('AMP_CONVERSION_SIZE_EXCEEDED'),
-        values: { megabytes: CONVERTIBLE_MEGABYTES },
-      });
-      return;
-    }
-
     const controller = new AbortController();
     abort.current = controller;
     setIsUploading(true);
@@ -430,14 +405,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               {limitMegabytes === null
                 ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
                 : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
-            </p>
-            {/* The conversion ceiling is lower than the storage one and is what
-                a spreadsheet or a source export actually has to fit in. */}
-            <p className="text-xs text-muted-foreground">
-              {t('importExport.migration.upload.convertHint', {
-                defaultValue: 'Files that have to be converted — spreadsheets and ConnectWise or MSP Manager exports — must total {{megabytes}} MB or less. A prebuilt .amp package has no such limit.',
-                megabytes: CONVERTIBLE_MEGABYTES,
-              })}
             </p>
           </div>
           {spreadsheetSelected && (

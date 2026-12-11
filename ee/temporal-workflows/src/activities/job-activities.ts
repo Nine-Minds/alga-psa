@@ -1,3 +1,6 @@
+import { Context } from '@temporalio/activity';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
@@ -47,7 +50,6 @@ const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
-const MIGRATION_STAGE_JOB = 'migration_stage';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
@@ -64,11 +66,13 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  * the failures a second conversion could survive (a missing source, a timeout,
  * a host with no worker file) and records every terminal one itself, so its
  * declared two attempts are exactly what should happen here — and the pg-boss
- * runner in CE already retries the same codes.
+ * runner in CE already retries the same codes. Native apply rethrows only
+ * activity/session interruptions, preserving terminal domain failures.
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
   MIGRATION_PREPARE_JOB,
+  MIGRATION_APPLY_JOB,
 ]);
 
 // Configure logger
@@ -139,6 +143,15 @@ function warnOnUnconfiguredFileStorage(): void {
       action: 'set EDITION=enterprise on this worker',
     });
   }
+}
+
+/** Execution provenance in the worker log, including its real task queue/namespace. */
+function logNativeMigration(activity: Context, handler: string, jobId: string): void {
+  logger.info('Executing native migration handler', {
+    handler, jobId, taskQueue: activity.info.taskQueue,
+    namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
+    stack: new Error(handler).stack,
+  });
 }
 
 /**
@@ -315,9 +328,28 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
-  // AMP apply uses server-bound migration appliers and the tenant database
-  // connection, so Temporal forwards it to the server's registered handler.
-  registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true });
+  selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
+  registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort();
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleMigrationApplyJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ migrationJobId: data.migrationJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await handleMigrationApplyJob({ id: jobId, data } as never, { signal: controller.signal });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
   // AMP preparation is native (FR15): conversion and validation happen in this
   // worker's own process — in a thread with a memory ceiling — rather than
   // being forwarded to a web pod, which is what blocked one in production.
@@ -329,6 +361,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   try {
     selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
     registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
+      logNativeMigration(Context.current(), 'handleMigrationPrepareJob', jobId);
       await handleMigrationPrepareJob(jobId, data as never);
     });
   } catch (error) {
@@ -337,10 +370,6 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
     throw error;
   }
-  // Staging the validated package is still the server's work in phase 1: it
-  // writes through the server's migration graph and trusts the validation
-  // result the prepare job bound to the package checksum.
-  registerForwardedJobHandler(MIGRATION_STAGE_JOB, { strict: true });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
@@ -369,6 +398,12 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler('process-threecx-chat');
   registerForwardedJobHandler('process-threecx-call-event');
   registerForwardedJobHandler('sync-threecx-phonebook-contact');
+  // Yeastar ring-time card events and the extension-map refresh, enqueued by
+  // the app's /api/telephony/yeastar/[tenantSlug]/events route. Same reason as
+  // the 3CX jobs above: the handlers reach the EE Yeastar lib and the
+  // telephony core, which are src-consumed, so they execute server-side.
+  registerForwardedJobHandler('process-yeastar-call-event');
+  registerForwardedJobHandler('refresh-yeastar-extensions');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.
@@ -545,7 +580,8 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    if (ACTIVITY_RETRYING_JOBS.has(jobName)) {
+    if (ACTIVITY_RETRYING_JOBS.has(jobName)
+      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
       throw error;
     }
     return { success: false, error: errorMessage };

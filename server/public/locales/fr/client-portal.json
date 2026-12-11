@@ -991,6 +991,13 @@
       "endDate": "Date de fin",
       "apply": "Appliquer le filtre"
     },
+    "export": {
+      "csv": "Exporter en CSV",
+      "client": "Client",
+      "dateRange": "Plage de dates",
+      "period": "Période",
+      "rangeValue": "du {{start}} au {{end}}"
+    },
     "usageMetrics": {
       "title": "Indicateurs d'utilisation",
       "bucketHistoryTitle": "Historique d'utilisation du forfait d'heures",
@@ -1001,9 +1008,19 @@
       "empty": {
         "title": "Aucun indicateur d'utilisation disponible",
         "description": "Aucun indicateur d'utilisation n'a été enregistré pour la plage de dates sélectionnée."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Début de période",
+          "periodEnd": "Fin de période",
+          "hoursUsed": "Heures utilisées",
+          "hoursTotal": "Heures totales",
+          "percentUsed": "% utilisé"
+        }
       }
     },
     "hoursByService": {
+      "title": "Heures par service",
       "columns": {
         "serviceType": "Type de service",
         "hours": "Heures"
@@ -1086,13 +1103,24 @@
       }
     },
     "segments": {
+      "title": "Facturation par segment",
       "allSegments": "Toute l’organisation",
       "organizationTotalLabel": "Total de votre organisation",
       "periodLabel": "du {{start}} au {{end}}",
       "selectorLabel": "Afficher",
       "empty": "Aucune charge facturée sur cette période.",
       "chargesTitle": "Charges de ce segment",
-      "noCharges": "Aucune charge sur cette période."
+      "noCharges": "Aucune charge sur cette période.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Total",
+        "share": "Part %",
+        "currency": "Devise",
+        "description": "Description",
+        "invoiceNumber": "Numéro de facture",
+        "invoiceDate": "Date de la facture",
+        "amount": "Montant"
+      }
     }
   },
   "assets": {

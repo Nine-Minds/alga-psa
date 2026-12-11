@@ -883,6 +883,36 @@ export interface AssetCheckoutsResult {
   checkouts: AssetCheckoutRecord[];
 }
 
+// Software licenses (FR-F F1)
+export interface SoftwareLicense {
+  tenant: string;
+  license_id: string;
+  name: string;
+  /** Owning client; null for MSP-internal licenses. */
+  client_id: string | null;
+  /** Optional link to `software_catalog`. */
+  software_id: string | null;
+  manufacturer: string | null;
+  /** Optional link to `vendors`. */
+  vendor_id: string | null;
+  seats: number;
+  licensed_to_name: string | null;
+  licensed_to_email: string | null;
+  purchase_date: string | null;
+  /** Purchase cost in minor units (matching `assets.purchase_cost`). */
+  purchase_cost: number | null;
+  /** ISO currency code. */
+  purchase_cost_currency: string | null;
+  order_number: string | null;
+  expiration_date: string | null;
+  termination_date: string | null;
+  notes: string | null;
+  reassignable: boolean;
+  requires_acceptance: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // Asset status registry (tenant-managed lifecycle list)
 /**
  * Lifecycle bucket a status belongs to. Metrics that mean "deployed" use

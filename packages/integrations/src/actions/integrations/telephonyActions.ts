@@ -3,6 +3,7 @@
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { authorizeTicketRecordAccess, type TicketRecordRow } from '@alga-psa/authorization/ticketRecordAuthorization';
 import logger from '@alga-psa/core/logger';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -82,6 +83,9 @@ export interface TelephonyThreecxCallLinkState {
   extension: string | null;
 }
 
+/** Same shape as 3CX: an active provider plus the user's own extension. */
+export type TelephonyYeastarCallLinkState = TelephonyThreecxCallLinkState;
+
 export interface TelephonyCallLinkState {
   success: boolean;
   error?: string;
@@ -90,9 +94,10 @@ export interface TelephonyCallLinkState {
   /** Teams Phone call-record capture is active as well. */
   teamsPhoneConnected: boolean;
   threecx: TelephonyThreecxCallLinkState;
+  yeastar: TelephonyYeastarCallLinkState;
 }
 
-export type TelephonyCallIntentProvider = 'teams-phone' | '3cx';
+export type TelephonyCallIntentProvider = 'teams-phone' | '3cx' | 'yeastar';
 
 export interface CreateTelephonyCallIntentResult {
   success: boolean;
@@ -127,6 +132,7 @@ async function readTeamsCallLinkState(tenant: string, knexOverride?: any): Promi
     teamsIntegrationActive,
     teamsPhoneConnected: teamsIntegrationActive && provider?.status === 'active',
     threecx: { connected: false, extension: null },
+    yeastar: { connected: false, extension: null },
   };
 }
 
@@ -137,6 +143,19 @@ async function readThreecxCallLinkState(tenant: string, userId: string): Promise
   }
   const ee = await import('@alga-psa/ee-threecx/lib');
   const loaded = await ee.getThreecxProviderConfig(tenant);
+  if (!loaded || loaded.row.status !== 'active' || loaded.config.pbx.status !== 'connected') {
+    return { connected: false, extension: null };
+  }
+  return { connected: true, extension: ee.extensionForUser(loaded.config, userId) };
+}
+
+async function readYeastarCallLinkState(tenant: string, userId: string): Promise<TelephonyYeastarCallLinkState> {
+  const availability = await getTelephonyProviderAvailability('yeastar', { tenantId: tenant });
+  if (availability.enabled === false) {
+    return { connected: false, extension: null };
+  }
+  const ee = await import('@alga-psa/ee-yeastar/lib');
+  const loaded = await ee.getYeastarProviderConfig(tenant);
   if (!loaded || loaded.row.status !== 'active' || loaded.config.pbx.status !== 'connected') {
     return { connected: false, extension: null };
   }
@@ -157,6 +176,7 @@ export const getTelephonyCallLinkState = withAuth(async (user, { tenant }): Prom
       teamsIntegrationActive: false,
       teamsPhoneConnected: false,
       threecx: none,
+      yeastar: none,
     };
   }
 
@@ -167,14 +187,16 @@ export const getTelephonyCallLinkState = withAuth(async (user, { tenant }): Prom
       teamsIntegrationActive: false,
       teamsPhoneConnected: false,
       threecx: none,
+      yeastar: none,
     };
   }
 
-  const [teams, threecx] = await Promise.all([
+  const [teams, threecx, yeastar] = await Promise.all([
     readTeamsCallLinkState(tenant),
     readThreecxCallLinkState(tenant, (user as any).user_id),
+    readYeastarCallLinkState(tenant, (user as any).user_id),
   ]);
-  return { ...teams, threecx };
+  return { ...teams, threecx, yeastar };
 });
 
 /**
@@ -207,10 +229,19 @@ export const createTelephonyCallIntent = withAuth(async (
 
   const provider: TelephonyCallIntentProvider = input.provider ?? 'teams-phone';
   // The intent is later matched on provider_user_id: the Microsoft account id
-  // for Teams (what Graph puts in organizer), the Alga user id for 3CX (what
-  // report-call resolves from the agent email).
+  // for Teams (what Graph puts in organizer), the Alga user id for the PBX
+  // providers (what their call-end mappers resolve from the extension).
   let providerUserId: string | null = null;
-  if (provider === '3cx') {
+  if (provider === 'yeastar') {
+    const yeastar = await readYeastarCallLinkState(tenant, (user as any).user_id);
+    if (!yeastar.connected) {
+      return { success: false, error: 'Yeastar is not connected.' };
+    }
+    if (!yeastar.extension) {
+      return { success: false, error: 'Your user is not mapped to a Yeastar extension.' };
+    }
+    providerUserId = (user as any).user_id;
+  } else if (provider === '3cx') {
     const threecx = await readThreecxCallLinkState(tenant, (user as any).user_id);
     if (!threecx.connected) {
       return { success: false, error: '3CX is not connected.' };
@@ -227,11 +258,22 @@ export const createTelephonyCallIntent = withAuth(async (
   }
 
   const db = tenantDb(knex, tenant);
-  const ticket = await db.table('tickets')
-    .where({ ticket_id: input.ticketId })
-    .first('ticket_id', 'client_id', 'contact_name_id');
-  if (!ticket) {
-    return { success: false, error: 'Ticket not found.' };
+  // The intent copies the ticket's client and contact onto the call, so coarse
+  // `ticket:read` RBAC is not enough: a technician whose rules narrow tickets
+  // away must not be able to call from one and file the call against it. The
+  // per-record check returns the authorization columns, so this is also the read.
+  let ticket: TicketRecordRow;
+  try {
+    ticket = await authorizeTicketRecordAccess({
+      trx: knex,
+      tenant,
+      user: user as any,
+      ticketId: input.ticketId,
+      action: 'read',
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Ticket not found';
+    return { success: false, error: message === 'Ticket not found' ? 'Ticket not found.' : message };
   }
   if (!ticket.client_id) {
     return { success: false, error: 'Set a client on the ticket before calling.' };
@@ -701,7 +743,7 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
   const ee = await import('@alga-psa/ee-threecx/lib');
   const state = await ee.getThreecxProviderState(tenant);
   const tenantSlug = buildTenantPortalSlug(tenant);
-  const users = canManage ? await listThreecxCardUsers(tenant) : [];
+  const users = canManage ? await listTelephonyCardUsers(tenant) : [];
 
   return {
     success: true,
@@ -723,7 +765,8 @@ export const getThreecxCardState = withAuth(async (user, { tenant }): Promise<Th
   };
 });
 
-async function listThreecxCardUsers(tenant: string): Promise<ThreecxCardUser[]> {
+/** The internal users both PBX cards offer in their extension pickers. */
+async function listTelephonyCardUsers(tenant: string): Promise<ThreecxCardUser[]> {
   const { knex } = await createTenantKnex(tenant);
   const rows = await tenantDb(knex, tenant)
     .table('users')
@@ -944,6 +987,260 @@ export const answerThreecxCall = withAuth(async (
     const body = error instanceof Error && 'body' in error && typeof (error as any).body === 'string' ? String((error as any).body) : '';
     const message = error instanceof Error ? error.message : String(error);
     return { success: false, message: body ? `${message}: ${body.slice(0, 200)}` : message };
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Yeastar
+// ---------------------------------------------------------------------------
+
+export interface YeastarCardUser {
+  userId: string;
+  name: string;
+  email: string;
+}
+
+export interface YeastarCardState {
+  success: boolean;
+  error?: string;
+  available: boolean;
+  reason?: string;
+  canManage: boolean;
+  status: 'not_configured' | 'active' | 'disabled' | 'error';
+  autoCreateTickets: boolean;
+  /** The URL the admin pastes into the PBX's Webhook Event Push. */
+  webhookUrl: string;
+  hasWebhookSecret: boolean;
+  webhookVerifiedAt: string | null;
+  pbx: import('@alga-psa/ee-yeastar/lib').YeastarPbxState;
+  extensions: import('@alga-psa/ee-yeastar/lib').YeastarExtensionMapping[];
+  extensionsSyncedAt: string | null;
+  /** Internal users for the extension picker. */
+  users: YeastarCardUser[];
+}
+
+const EMPTY_YEASTAR_PBX: import('@alga-psa/ee-yeastar/lib').YeastarPbxState = {
+  baseUrl: null,
+  clientId: null,
+  hasClientSecret: false,
+  status: 'not_configured',
+  reachable: null,
+  lastCheckedAt: null,
+  lastError: null,
+};
+
+async function yeastarWebhookUrl(tenantSlug: string): Promise<string> {
+  const { YEASTAR_ROUTE_SEGMENTS, yeastarRouteUrl } = await import('@alga-psa/ee-yeastar/lib');
+  const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL ?? '').trim();
+  return yeastarRouteUrl(baseUrl, tenantSlug, YEASTAR_ROUTE_SEGMENTS.events);
+}
+
+/** Read model for the Yeastar settings card. */
+export const getYeastarCardState = withAuth(async (user, { tenant }): Promise<YeastarCardState> => {
+  const empty = (over: Partial<YeastarCardState> = {}): YeastarCardState => ({
+    success: true,
+    available: false,
+    canManage: false,
+    status: 'not_configured',
+    autoCreateTickets: false,
+    webhookUrl: '',
+    hasWebhookSecret: false,
+    webhookVerifiedAt: null,
+    pbx: EMPTY_YEASTAR_PBX,
+    extensions: [],
+    extensionsSyncedAt: null,
+    users: [],
+    ...over,
+  });
+
+  if (isClientPortalUser(user)) {
+    return empty({ success: false, error: 'Forbidden' });
+  }
+
+  const canManage = await canManageTelephony(user);
+  const availability = await getTelephonyProviderAvailability('yeastar', { tenantId: tenant });
+  if (availability.enabled === false) {
+    return empty({ canManage, available: false, reason: availability.reason });
+  }
+
+  const { buildTenantPortalSlug } = await import('@alga-psa/db');
+  const ee = await import('@alga-psa/ee-yeastar/lib');
+  const state = await ee.getYeastarProviderState(tenant);
+  const tenantSlug = buildTenantPortalSlug(tenant);
+  const users = canManage ? await listTelephonyCardUsers(tenant) : [];
+
+  return {
+    success: true,
+    available: true,
+    canManage,
+    status: state.status,
+    autoCreateTickets: state.autoCreateTickets,
+    webhookUrl: await yeastarWebhookUrl(tenantSlug),
+    hasWebhookSecret: state.hasWebhookSecret,
+    webhookVerifiedAt: state.webhookVerifiedAt,
+    pbx: state.pbx,
+    extensions: state.extensions,
+    extensionsSyncedAt: state.extensionsSyncedAt,
+    users,
+  };
+});
+
+type YeastarMutationResult = { success: boolean; error?: string };
+
+/** Runs one EE Yeastar mutation behind the settings gate and folds errors into the result. */
+async function runYeastarAdminMutation(
+  user: unknown,
+  tenant: string,
+  mutate: (ee: typeof import('@alga-psa/ee-yeastar/lib')) => Promise<unknown>,
+  actionId: string,
+): Promise<YeastarMutationResult> {
+  const gate = await requireManageableProvider(user, tenant, 'yeastar');
+  if ('error' in gate) {
+    return { success: false, error: gate.error };
+  }
+  try {
+    const ee = await import('@alga-psa/ee-yeastar/lib');
+    await mutate(ee);
+    return { success: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    // The PBX client already wrote the primary line (status, errcode, excerpt)
+    // for PBX failures; this one adds the action id at warn.
+    const pbxFailure = error instanceof Error && error.name === 'YeastarPbxError';
+    const details = {
+      tenantId: tenant,
+      actionId,
+      status: pbxFailure ? (error as any).status : undefined,
+      errcode: pbxFailure ? (error as any).errcode : undefined,
+      bodyExcerpt: pbxFailure ? (error as any).body : undefined,
+      error: message,
+    };
+    if (pbxFailure) {
+      logger.warn('[Yeastar] Admin action failed', details);
+    } else {
+      logger.error('[Yeastar] Admin action failed', details);
+    }
+    return { success: false, error: message };
+  }
+}
+
+export const saveYeastarPbxCredentials = withAuth(async (
+  user,
+  { tenant },
+  input: { baseUrl: string; clientId: string; clientSecret?: string | null },
+): Promise<YeastarMutationResult> =>
+  runYeastarAdminMutation(user, tenant, (ee) => ee.saveYeastarPbxCredentials(tenant, input), 'saveYeastarPbxCredentials'));
+
+export const testYeastarPbxConnection = withAuth(async (user, { tenant }): Promise<YeastarMutationResult> => {
+  const result = await runYeastarAdminMutation(
+    user,
+    tenant,
+    (ee) => ee.testYeastarPbxConnection(tenant),
+    'testYeastarPbxConnection',
+  );
+  if (!result.success) {
+    return result;
+  }
+  // A connected PBX is the first chance to fill the extension map; a failure
+  // here is the sync's problem, not the connection test's verdict.
+  await runYeastarAdminMutation(user, tenant, async (ee) => {
+    const state = await ee.getYeastarProviderState(tenant);
+    if (state.pbx.status === 'connected') {
+      await ee.syncYeastarExtensions(tenant);
+    }
+  }, 'syncYeastarExtensionsAfterTest');
+  return result;
+});
+
+export const clearYeastarPbxCredentials = withAuth(async (user, { tenant }): Promise<YeastarMutationResult> =>
+  runYeastarAdminMutation(user, tenant, (ee) => ee.clearYeastarPbxCredentials(tenant), 'clearYeastarPbxCredentials'));
+
+export const saveYeastarWebhookSecret = withAuth(async (
+  user,
+  { tenant },
+  input: { webhookSecret: string },
+): Promise<YeastarMutationResult> =>
+  runYeastarAdminMutation(
+    user,
+    tenant,
+    (ee) => ee.saveYeastarWebhookSecret(tenant, input.webhookSecret),
+    'saveYeastarWebhookSecret',
+  ));
+
+export const syncYeastarExtensions = withAuth(async (user, { tenant }): Promise<YeastarMutationResult> =>
+  runYeastarAdminMutation(user, tenant, (ee) => ee.syncYeastarExtensions(tenant), 'syncYeastarExtensions'));
+
+export const setYeastarExtensionUser = withAuth(async (
+  user,
+  { tenant },
+  input: { extension: string; userId: string | null },
+): Promise<YeastarMutationResult> =>
+  runYeastarAdminMutation(user, tenant, (ee) => ee.setYeastarExtensionUser(tenant, input), 'setYeastarExtensionUser'));
+
+/**
+ * Click-to-call through the PBX. The call always originates from the caller's
+ * own mapped extension; the intent (when a ticket is given) lets the later
+ * call-end event journal against that ticket.
+ */
+export const placeYeastarCall = withAuth(async (
+  user,
+  { tenant },
+  input: { phoneNumber: string; ticketId?: string | null },
+): Promise<{ success: boolean; message?: string }> => {
+  if (isClientPortalUser(user)) {
+    return { success: false, message: 'Forbidden' };
+  }
+  const { knex } = await createTenantKnex(tenant);
+  if (!(await hasPermission(user as any, 'interaction', 'create', knex))) {
+    return { success: false, message: 'Permission denied: Cannot create interactions' };
+  }
+  const yeastar = await readYeastarCallLinkState(tenant, (user as any).user_id);
+  if (!yeastar.connected) {
+    return { success: false, message: 'Yeastar is not connected.' };
+  }
+  if (!yeastar.extension) {
+    return { success: false, message: 'Your user is not mapped to a Yeastar extension.' };
+  }
+
+  const { normalizeToE164, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
+  const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
+  const destination = normalizeToE164(input.phoneNumber, { defaultCountryCode });
+  if (!destination) {
+    return { success: false, message: 'Enter a valid phone number before calling.' };
+  }
+
+  if (input.ticketId) {
+    const intent = await createTelephonyCallIntent({
+      provider: 'yeastar',
+      ticketId: input.ticketId,
+      phoneNumber: input.phoneNumber,
+    });
+    if (!intent.success) {
+      return { success: false, message: intent.error };
+    }
+  }
+
+  try {
+    const ee = await import('@alga-psa/ee-yeastar/lib');
+    // Remembered before the dial so the record exists however fast the PBX
+    // comes back: the call-end event reports these bare digits, and the
+    // tenant's numbering plan may read them as another country's number. Every
+    // dial is recorded, including this one from a contact page with no ticket.
+    await ee.rememberYeastarDial(tenant, { userId: (user as any).user_id, e164: destination });
+    // `call/dial` places the call as if the extension dialled it, so the callee
+    // goes through the PBX outbound route, which matches digit patterns. Send
+    // bare digits, like the 3CX path above: a leading `+` is not something a
+    // dial plan matches by default.
+    await ee.dialYeastarCall(tenant, { caller: yeastar.extension, callee: destination.replace(/^\+/, '') });
+    return { success: true };
+  } catch (error) {
+    const message =
+      error instanceof Error && 'body' in error && typeof (error as any).body === 'string' && (error as any).body
+        ? `${error.message}: ${String((error as any).body).slice(0, 200)}`
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    return { success: false, message };
   }
 });
 

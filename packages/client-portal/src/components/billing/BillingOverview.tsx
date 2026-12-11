@@ -7,6 +7,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useSearchParams } from 'next/navigation';
 import { CustomTabs, TabContent } from '@alga-psa/ui/components/CustomTabs';
 import {
+  getClientClient,
   getClientContractLine,
   getClientInvoices,
   getClientQuotes,
@@ -35,7 +36,7 @@ import type { InvoiceViewModel, IQuoteWithClient } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { formatPortalCalendarDate } from './formatPortalCalendarDate';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
@@ -130,7 +131,7 @@ const isBillingActionError = (
   isActionMessageError(value) || isActionPermissionError(value);
 
 export default function BillingOverview() {
-  const { money } = useCurrencyFormat();
+  const { money, currencyCode } = useCurrencyFormat();
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
   const searchParams = useSearchParams();
@@ -218,6 +219,23 @@ export default function BillingOverview() {
       })
       .catch(() => {
         // The notice is best-effort; billing renders without it.
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Who the exported and printed usage figures belong to. Best-effort: the
+  // tabs render without it, the printed header simply drops the field.
+  const [clientName, setClientName] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let isMounted = true;
+    getClientClient()
+      .then((client) => {
+        if (isMounted && client?.client_name) setClientName(client.client_name);
+      })
+      .catch(() => {
+        // Name is decoration on the export header, never a blocker.
       });
     return () => {
       isMounted = false;
@@ -428,10 +446,9 @@ export default function BillingOverview() {
     return money(amountInCents, currencyCode);
   }, [money]);
 
-  // Safe date formatter that works consistently on both server and client
-  const formatDate = useCallback((date: string | { toString(): string } | undefined | null) => {
-    return formatPortalCalendarDate(date);
-  }, []);
+  // One formatter for every tab, dialog and print region below: the client's
+  // country shape, the reader's language. See usePortalDateFormatter.
+  const { formatDate } = usePortalDateFormatter();
 
   // Use useCallback for event handlers to prevent unnecessary re-renders
   const handleInvoiceClick = useCallback(async (invoice: InvoiceViewModel) => {
@@ -549,7 +566,12 @@ export default function BillingOverview() {
         label: t('tabs.segments', { defaultValue: 'By segment' }),
         content: (
           <div id="segments-tab">
-            <BillingSegmentsTab formatCurrency={formatCurrency} formatDate={formatDate} />
+            <BillingSegmentsTab
+              formatCurrency={formatCurrency}
+              formatDate={formatDate}
+              portalCurrencyCode={currencyCode}
+              clientName={clientName}
+            />
           </div>
         ),
       });
@@ -567,6 +589,8 @@ export default function BillingOverview() {
               isHoursLoading={isHoursLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),
@@ -585,6 +609,8 @@ export default function BillingOverview() {
               isBucketHistoryLoading={isBucketHistoryLoading}
               dateRange={dateRange}
               handleDateRangeChange={handleDateRangeChange}
+              clientName={clientName}
+              formatDate={formatDate}
             />
           </div>
         ),
@@ -593,6 +619,7 @@ export default function BillingOverview() {
     
     return tabsArray;
   }, [
+    clientName,
     contractLine,
     invoices,
     bucketUsage,
@@ -609,6 +636,7 @@ export default function BillingOverview() {
     usageMetrics,
     isUsageMetricsLoading,
     dateRange,
+    currencyCode,
     formatCurrency,
     formatDate,
     handleInvoiceClick,
