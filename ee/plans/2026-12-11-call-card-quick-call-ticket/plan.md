@@ -410,6 +410,44 @@ every stored list that is not its own.
 could be dragged back; both paths now agree. The dead `currentIncomingCallEntry` view and the
 `resolveTicketCallPhone` wrapper (test-only callers) are gone.
 
+## 0f. Fifth code-review round (AJ–AL)
+
+Found by the review of the AE–AI implementation; these win over anything above.
+
+**AJ. The ticket page's phone fix spent a statement the hot-path budget had already counted.**
+`getConsolidatedTicketData` is the `ticket.open` step of the committed query budget
+(`server/src/test/contract/hotPathQueryBudget.json`, 30 statements, asserted for equality on every
+PR), and the contact's phone rows were read in a sequential round trip of their own on the hottest
+page in the product. They now ride along on the contact read as a scalar projection
+(`contactPhoneNumbersForEntityQuery`, jsonb_agg ordered default-first), the same shape the display
+tags already use on that query, with the tenant bound *inside* the subquery so Citus keeps it
+single-shard. No statement added, so the committed budget needs no re-record, and a contract test
+pins the shape against the next edit.
+
+**AK. The enterprise twin of the tenant-table golden was left stale.** The shared golden moved
+649 → 650 for `telephony_call_ticket_claims`, but the EE manifest is
+`['service_principals', ...shared]`, so its own count had to move 650 → 651. Nothing in CI runs
+`temporal-workflows` (it is outside the nx affected lane), so the test that guards EE tenant-deletion
+order would have rotted silently.
+
+**AL. Item D's "never prefills hours of time" was only half built.** A card whose `ended` never
+arrived stays `connected` with its timer at the 4 h ceiling, and the quick form prefilled a billable
+time entry from it: 240 minutes, by default, on the exact failure item D was written for. The rule
+is now one named helper the form calls (`incomingCallTimePrefillMinutes`: nothing from a call that
+never connected and nothing from a timed-out card), and the card itself reads "Call ended" with the
+wrap-up icon once the timer caps, instead of claiming the technician is still talking.
+
+**Left as accepted trade-offs** (raised as non-blocking; each would cost more than it buys here, so
+they are written down rather than half-fixed): claim↔call matching still ignores `direction`, so an
+outbound call-back inside the five-minute window can consume an inbound claim — a stricter rule
+would break the softphone link, whose `direction` parameter is optional and whose claims therefore
+default to inbound; the claim the quick screen opens is not patched back onto the card entry, so a
+party pick made *after* "New ticket" reaches the claim only through the form; a successful save
+leaves the card's notes in place, so dismissing it still offers the discard warning; and the claim
+sweep is registered with the telephony jobs, which are Enterprise-only, so a CE tenant using the
+softphone link keeps its settled claim rows (item J's retention promise holds on EE only — moving a
+telephony job into the CE scheduler is a bigger decision than this ticket).
+
 ---
 
 ## Out of scope
