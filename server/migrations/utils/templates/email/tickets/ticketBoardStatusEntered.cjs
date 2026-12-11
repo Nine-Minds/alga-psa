@@ -8,6 +8,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const { COPY: BASE_COPY, buildBodyHtml, buildText } = require('./ticketCreated.cjs');
 
 const TEMPLATE_NAME = 'ticket-board-status-entered';
@@ -118,7 +119,7 @@ function getTemplate() {
           headerLabel: copy.headerLabel,
           headerTitle: '{{ticket.title}}',
           headerMeta: '{{ticket.metaLine}}',
-          bodyHtml: buildBodyHtml(copy),
+          bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
           footerText: copy.footer,
         }),
         textContent: buildText(copy),

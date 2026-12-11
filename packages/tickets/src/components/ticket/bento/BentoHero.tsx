@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../../lib/assignableAgents';
 import { ticketCreatorName } from '../ticketCreatorName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PartialBlock } from '@blocknote/core';
@@ -36,14 +37,16 @@ import { parseTicketRichTextContent, serializeTicketRichTextContent } from '../.
 import { useTicketRichTextUploadSession } from '../useTicketRichTextUploadSession';
 import type { BoardCategoryData } from '../../../actions/ticketCategoryActions';
 import { useRegisterUnsavedChanges, useOptionalActivityCrossFeature } from '@alga-psa/ui/context';
+import { useDefaultNotificationSuppression } from '../../../lib/notificationSuppressionDefaults';
 import { useRegisterDismissGuard } from '@alga-psa/ui/components/DismissGuard';
 import { buildTicketAssignmentKey } from '../../../lib/ticketAssignmentKey';
-import { unresolvedAssigneeLabel } from '../../../lib/assigneeDisplay';
+import { savedAssigneeName, unresolvedAssigneeLabel } from '../../../lib/assigneeDisplay';
 import { usePageSaveShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from '../TicketNotificationSuppressionControl';
 import { CategoryPicker } from '../../CategoryPicker';
+import { filterPrioritiesForBoard } from '../../../lib/boardDefaultPriority';
 
 interface HeroSelectOption {
   value: string;
@@ -68,11 +71,6 @@ const trackedHeroFields = [
   'response_state',
 ] as const;
 
-const defaultNotificationSuppression = (): TicketNotificationSuppressionValue => ({
-  suppressContactNotifications: false,
-  suppressInternalNotifications: false,
-});
-
 interface BentoHeroProps {
   id: string;
   /** Observed by TicketDetails' sticky header to float the title on scroll. */
@@ -84,6 +82,8 @@ interface BentoHeroProps {
   agentOptions: HeroSelectOption[];
   /** Full user objects backing the assignee picker (individual agents). */
   availableAgents: IUserWithRoles[];
+  /** Seat technicians of the ticket's own client, listed apart in the assignee picker. Absent: no group. */
+  clientItUserIds?: readonly string[];
   /** Teams selectable as the assignee (renders the assigned-team badge too). */
   teams?: ITeam[];
   /** Extra assigned agents; surfaced as a compact "+N" indicator. */
@@ -114,6 +114,8 @@ interface BentoHeroProps {
   onOpenAllFields: () => void;
   // Tags
   tags?: ITag[];
+  /** Server answer for the "My group" chip; see ActivityGroupControlRenderProps.initialOnMyList. */
+  initialOnMyActivityList?: boolean | null;
   onTagsChange?: (tags: ITag[]) => void;
   /** Rendered create-task / link-task actions (injected node). */
   taskActions?: React.ReactNode;
@@ -190,6 +192,7 @@ export function BentoHero({
   boardOptions,
   agentOptions,
   availableAgents,
+  clientItUserIds,
   teams,
   additionalAgents,
   onAssignTeam,
@@ -203,6 +206,7 @@ export function BentoHero({
   workflowLocked,
   onOpenAllFields,
   tags,
+  initialOnMyActivityList,
   onTagsChange,
   heroMeta,
   moreActions,
@@ -236,6 +240,7 @@ export function BentoHero({
   const [isSaving, setIsSaving] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] =
     useState<TicketNotificationSuppressionValue>(() => defaultNotificationSuppression());
   const saveSuccessTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -563,13 +568,11 @@ export function BentoHero({
   const displayedPriorityId = displayValue('priority_id');
   const priorityJsxOptions = useMemo<SelectOption[]>(
     () =>
-      priorityOptions
-        .filter((option) => option.value !== 'all')
-        .filter((option) => (
-          effectiveBoardConfig?.priority_type === 'itil'
-            ? Boolean(option.is_from_itil_standard)
-            : !option.is_from_itil_standard
-        ) || option.value === displayedPriorityId)
+      filterPrioritiesForBoard(
+        priorityOptions.filter((option) => option.value !== 'all'),
+        effectiveBoardConfig?.priority_type,
+        { keep: (option) => option.value === displayedPriorityId }
+      )
         .map((option) => ({
           value: option.value,
           textValue: option.label,
@@ -585,6 +588,11 @@ export function BentoHero({
         })),
     [priorityOptions, effectiveBoardConfig?.priority_type, displayedPriorityId],
   );
+
+  // D5: an ITIL ticket may hold a priority with no Impact/Urgency — a direct priority change
+  // clears the pair — and the hero is where that priority is changed.
+  const itilAssessmentMissing =
+    effectiveBoardConfig?.priority_type === 'itil' && !(ticket.itil_impact && ticket.itil_urgency);
 
   // The team currently assigned to the ticket, resolved from the teams pool so
   // the picker can sit beside a compact team badge (mirrors the legacy layout).
@@ -1043,6 +1051,7 @@ export function BentoHero({
                 // Built from SAVED state (props), not unsaved hero edits. Same id resolution as
                 // TicketDetails' additionalAgentsForInfo, so the key matches TicketInfo's.
                 assignmentKey: buildTicketAssignmentKey(ticket.assigned_to, additionalAgents?.map((a) => a.additional_user_id || a.assigned_to)),
+                initialOnMyList: initialOnMyActivityList,
               })}
             </div>
           ) : null}
@@ -1092,7 +1101,11 @@ export function BentoHero({
                 onTeamSelect={async (teamId) => {
                   await onAssignTeam?.(teamId);
                 }}
-                users={availableAgents}
+                users={assignableAgentsOf(availableAgents)}
+                // LEVERAGE: pattern client-it-picker-group — TicketInfo and BentoHero each build the same Client IT userGroups from clientItUserIds
+                userGroups={clientItUserIds?.length
+                  ? [{ label: t('info.clientItGroup', 'Client IT'), userIds: clientItUserIds }]
+                  : undefined}
                 teams={teams ?? []}
                 getUserAvatarUrlsBatch={getUserAvatarUrlsBatch}
                 getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatch}
@@ -1102,9 +1115,9 @@ export function BentoHero({
                 size="sm"
                 placeholder={unresolvedAssigneeLabel({
                   savedAssigneeId: ticket.assigned_to,
-                  savedAssigneeName: ticket.assigned_to_name,
+                  savedAssigneeName: savedAssigneeName(ticket.assigned_to, ticket.assigned_to_name, availableAgents),
                   currentValue: displayValue('assigned_to'),
-                  selectableUserIds: availableAgents.map((user) => user.user_id),
+                  selectableUserIds: assignableAgentsOf(availableAgents).map((user) => user.user_id),
                 }) ?? t('bento.hero.notAssigned', 'Not assigned')}
                 disabled={workflowLocked || isFrozen('assigned_to')}
               />
@@ -1136,6 +1149,13 @@ export function BentoHero({
                 className="!w-full"
               />
             ))}
+            {/* D5: changing the priority here clears Impact and Urgency, so say so when the ticket
+                on an ITIL board carries no assessment. */}
+            {itilAssessmentMissing ? (
+              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]" id={`${id}-itil-not-assessed`}>
+                {t('itil.impact', 'Impact')} × {t('itil.urgency', 'Urgency')}: {t('itil.notAssessed', 'Not assessed')}
+              </p>
+            ) : null}
           </HeroField>
           {responseStateTrackingEnabled ? (
             <HeroField label={t('bento.hero.replyStatus', 'Reply status')}>

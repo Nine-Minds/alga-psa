@@ -1,5 +1,6 @@
 'use server';
 
+import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { Knex } from 'knex';
@@ -12,11 +13,15 @@ import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import { getAuthorizedDocumentById } from './documentActions';
+import { isDocumentFieldRedacted } from '@shared/lib/documentAuthorization';
 import { permissionError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   documentActionErrorFrom,
   type DocumentActionError,
 } from './documentActionErrors';
+import { assertEntityAssociationAllowed, type AssociationEntityType } from '../lib/entityAssociationPolicy';
+import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
+import { seatHomeClientForUnattachedDocument } from '../lib/seatDocumentHome';
 
 interface BlockContentInput {
   block_data: any; // JSON data from block editor
@@ -33,10 +38,11 @@ interface DocumentBlockContent {
 
 interface CreateBlockDocumentInput extends BlockContentInput {
   document_name: string;
-  user_id: string;
+  /** @deprecated Compatibility only; must match the authenticated principal. */
+  user_id?: string;
   type_id?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: AssociationEntityType;
   folder_path?: string | null;
 }
 
@@ -82,8 +88,27 @@ export const createBlockDocument = withAuth(async (
   if (!await hasPermission(user, 'document', 'create')) {
     return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
   }
+  if (input.entityType === 'asset' && !await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets');
+  }
 
   const { knex } = await createTenantKnex();
+
+  if (input.user_id !== undefined && input.user_id !== user.user_id) {
+    return permissionError('Permission denied: Cannot create documents for another user', 'documents:errors.permissions.create');
+  }
+  if (Boolean(input.entityId) !== Boolean(input.entityType)) {
+    return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
+  }
+  try {
+    if (input.entityId && input.entityType) {
+      await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
+    }
+  } catch (error) {
+    const expectedError = documentActionErrorFrom(error);
+    if (expectedError) return expectedError;
+    throw error;
+  }
 
   try {
     let createdAssociation:
@@ -92,18 +117,45 @@ export const createBlockDocument = withAuth(async (
 
     // Start transaction to ensure both document and block content are created atomically
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      if (input.entityId && input.entityType === 'asset') {
+        const assetAuthorization = await authorizeAssetAssociationWrite(trx, tenant, user, input.entityId);
+        if (assetAuthorization) return assetAuthorization;
+      }
+      if (input.entityId && input.entityType && !await isDocumentAssociationCreateAllowed(trx, {
+        tenant,
+        user,
+        targets: [{ entityType: input.entityType, entityId: input.entityId }],
+      })) {
+        return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
+      }
+      // A seat technician's unattached document is filed under their own client, client-visible, so their seat's
+      // read rules serve it back to them (see `seatHomeClientForUnattachedDocument`).
+      const seatClientId = input.entityId || input.entityType
+        ? null
+        : await seatHomeClientForUnattachedDocument(trx, tenant, user, {});
+      if (seatClientId && !await isDocumentAssociationCreateAllowed(trx, {
+        tenant,
+        user,
+        targets: [{ entityType: 'client', entityId: seatClientId }],
+      })) {
+        return permissionError('Permission denied: Cannot create documents', 'documents:errors.permissions.create');
+      }
+      const associationTarget = input.entityId && input.entityType
+        ? { entityId: input.entityId, entityType: input.entityType }
+        : seatClientId ? { entityId: seatClientId, entityType: 'client' } : null;
       const documentId = uuidv4();
 
       // Create the document directly in the transaction
       const documentData: IDocument = {
         document_id: documentId,
         document_name: input.document_name,
-        user_id: input.user_id || user.user_id,
-        created_by: input.user_id || user.user_id,
+        user_id: user.user_id,
+        created_by: user.user_id,
         tenant,
         type_id: input.type_id || null,
         folder_path: input.folder_path === null ? undefined : input.folder_path,
-        order_number: 0
+        order_number: 0,
+        ...(seatClientId ? { is_client_visible: true } : {}),
       };
 
       const documentResult = await Document.insert(trx, documentData);
@@ -121,19 +173,19 @@ export const createBlockDocument = withAuth(async (
         })
         .returning('content_id');
 
-      // If entity information is provided, create association
-      if (input.entityId && input.entityType) {
+      // If entity information is provided (or the seat technician's own client applies), create association
+      if (associationTarget) {
         const associationData: IDocumentAssociationInput = {
           document_id: documentResult.document_id,
-          entity_id: input.entityId,
-          entity_type: input.entityType,
+          entity_id: associationTarget.entityId,
+          entity_type: associationTarget.entityType as IDocumentAssociationInput['entity_type'],
           tenant
         };
         const created = await DocumentAssociation.create(trx, associationData);
         createdAssociation = {
           documentId: documentResult.document_id,
-          entityId: input.entityId,
-          entityType: input.entityType,
+          entityId: associationTarget.entityId,
+          entityType: associationTarget.entityType,
           associationId: created.association_id,
         };
       }
@@ -145,6 +197,8 @@ export const createBlockDocument = withAuth(async (
         block_data: input.block_data
       };
     });
+
+    if ('permissionError' in result) return result;
 
     if (createdAssociation) {
       try {
@@ -173,7 +227,7 @@ export const createBlockDocument = withAuth(async (
     // After transaction commits successfully, publish event for mention notifications
     const dbUser = await tenantScopedTable(knex, 'users', tenant)
       .select('first_name', 'last_name')
-      .where({ user_id: input.user_id || user.user_id })
+      .where({ user_id: user.user_id })
       .first();
 
     const authorName = dbUser ? `${dbUser.first_name} ${dbUser.last_name}` : 'Unknown User';
@@ -186,7 +240,7 @@ export const createBlockDocument = withAuth(async (
           tenantId: tenant,
           documentId: result.document_id,
           documentName: result.document_name,
-          userId: input.user_id || user.user_id,
+          userId: user.user_id,
           content: typeof result.block_data === 'string' ? result.block_data : JSON.stringify(result.block_data)
         }
       });
@@ -199,7 +253,7 @@ export const createBlockDocument = withAuth(async (
     await publishDocumentUpdatedSearchEvent(
       tenant,
       result.document_id,
-      input.user_id || user.user_id,
+      user.user_id,
       ['document_name', 'content'],
       'createBlockDocument',
     );
@@ -231,6 +285,9 @@ export const getBlockContent = withAuth(async (user, { tenant }, documentId: str
       const authorizedDocument = await getAuthorizedDocumentById(trx, tenant, user, documentId);
       if (!authorizedDocument) {
         return permissionError('Permission denied: Cannot read documents', 'documents:errors.permissions.read');
+      }
+      if (isDocumentFieldRedacted(authorizedDocument, 'content')) {
+        return null;
       }
 
       return tenantScopedTable(trx, 'document_block_content', tenant)
@@ -274,6 +331,9 @@ export const updateBlockContent = withAuth(async (
       if (!document) {
         return permissionError('Permission denied: Cannot update documents', 'documents:errors.permissions.update');
       }
+      if (isDocumentFieldRedacted(document, 'content')) {
+        return permissionError('Permission denied: Cannot update redacted document content', 'documents:errors.permissions.update');
+      }
 
       // Check if block content exists
       const existingContent = await tenantScopedTable(trx, 'document_block_content', tenant)
@@ -299,7 +359,7 @@ export const updateBlockContent = withAuth(async (
           .where({ document_id: documentId })
           .update({
             updated_at: trx.fn.now(),
-            edited_by: input.user_id
+            edited_by: user.user_id
           });
 
         // Invalidate the preview cache for this document
@@ -334,7 +394,7 @@ export const updateBlockContent = withAuth(async (
     // Get user details for event
     const dbUser = await tenantScopedTable(knex, 'users', tenant)
       .select('first_name', 'last_name')
-      .where({ user_id: input.user_id })
+      .where({ user_id: user.user_id })
       .first();
 
     const authorName = dbUser ? `${dbUser.first_name} ${dbUser.last_name}` : 'Unknown User';
@@ -348,7 +408,7 @@ export const updateBlockContent = withAuth(async (
         tenantId: tenant,
         documentId: documentId,
         documentName: result.document.document_name,
-        userId: input.user_id,
+        userId: user.user_id,
         content: newContent
       };
 
@@ -372,7 +432,7 @@ export const updateBlockContent = withAuth(async (
     await publishDocumentUpdatedSearchEvent(
       tenant,
       documentId,
-      input.user_id,
+      user.user_id,
       ['content'],
       'updateBlockContent',
     );

@@ -22,6 +22,7 @@ import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalo
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { BillingTimingField } from '../BillingTimingField';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
+import { useClientCadencePeriodRateLabel, useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FixedServiceConfigPanel } from '../../service-configurations/FixedServiceConfigPanel';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 import { isServicelessFixedLine } from '../../../../lib/contractWizardFixedLines';
@@ -41,6 +42,7 @@ export interface FixedLineEditorProps {
   contract: Pick<
     ContractWizardData,
     'currency_code' | 'billing_frequency' | 'cadence_owner' | 'billing_timing' | 'start_date' | 'client_id'
+    | 'client_billing_cycle'
   >;
   /**
    * The client's billing schedule, fetched once by the step (not per line). Without it
@@ -259,9 +261,19 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   const hasBundleMember = hasBundleFixedService(line.services);
   const unitServices = selectedServices.filter((service) => isUnitFixedService(service));
   const recurringTotalCents = fixedServicesRecurringTotalCents(selectedServices, line.base_rate);
-  const effectiveFrequency = line.billing_frequency ?? contract.billing_frequency;
+  // Under client cadence the engine bills one CLIENT billing period at a time
+  // and never reads the line frequency, so there is no alternate frequency to
+  // offer: the rate is simply per client period.
+  const followsClientSchedule = (line.cadence_owner ?? contract.cadence_owner ?? 'client') === 'client';
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(contract.client_billing_cycle);
+  const formatClientBillingCycle = useFormatClientBillingCycle();
+  const effectiveFrequency = followsClientSchedule
+    ? (contract.client_billing_cycle ?? contract.billing_frequency)
+    : (line.billing_frequency ?? contract.billing_frequency);
   const hasAlternateBillingFrequency =
-    line.billing_frequency !== undefined && line.billing_frequency !== contract.billing_frequency;
+    !followsClientSchedule
+    && line.billing_frequency !== undefined
+    && line.billing_frequency !== contract.billing_frequency;
   const showBaseRate =
     (line.services.length > 0 && hasBundleMember) ||
     (line.services.length === 0 && (Boolean(line.base_rate) || baseRateInput !== ''));
@@ -269,12 +281,14 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
 
   const recurringPreview = getRecurringAuthoringPreview(
     {
-      cadenceOwner: contract.cadence_owner,
+      cadenceOwner: line.cadence_owner ?? contract.cadence_owner,
       billingTiming: line.billing_timing ?? contract.billing_timing,
       billingFrequency: effectiveFrequency,
       enableProration: line.enable_proration,
+      clientBillingCycle: contract.client_billing_cycle,
     },
     t,
+    formatClientBillingCycle,
   );
 
   return (
@@ -294,6 +308,32 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
             placeholder={t('wizard.fixedLines.namePlaceholder', {
               defaultValue: 'Fixed line {{number}}',
               number: index + 1,
+            })}
+          />
+        </div>
+        <div className="flex-1 space-y-2">
+          <Label htmlFor={`${idPrefix}-invoice-title`} className="text-sm">
+            {t('wizard.fixedLines.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
+          </Label>
+          <Input
+            id={`${idPrefix}-invoice-title`}
+            value={line.invoice_line_description ?? ''}
+            onChange={(event) => updateLine({ invoice_line_description: event.target.value })}
+            placeholder={line.contract_line_name?.trim() || t('wizard.fixedLines.invoiceTitlePlaceholder', {
+              defaultValue: 'Defaults to the line name',
+            })}
+          />
+        </div>
+        <div className="flex-1 space-y-2">
+          <Label htmlFor={`${idPrefix}-invoice-subtitle`} className="text-sm">
+            {t('wizard.fixedLines.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
+          </Label>
+          <Input
+            id={`${idPrefix}-invoice-subtitle`}
+            value={line.invoice_line_subtitle ?? ''}
+            onChange={(event) => updateLine({ invoice_line_subtitle: event.target.value })}
+            placeholder={t('wizard.fixedLines.invoiceSubtitlePlaceholder', {
+              defaultValue: 'e.g. Managed endpoint and backup services',
             })}
           />
         </div>
@@ -326,6 +366,11 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-2">
             <Coins className="h-4 w-4" />
             {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring Base Rate' })} *
+            {followsClientSchedule ? (
+              <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
+                {clientPeriodRateLabel}
+              </span>
+            ) : null}
           </Label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
@@ -496,7 +541,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         </Button>
       </div>
 
-      {(line.services.length > 0 || servicelessWarning) && (
+      {(line.services.length > 0 || servicelessWarning) && !followsClientSchedule && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={contract.billing_frequency}
           value={hasAlternateBillingFrequency ? line.billing_frequency : undefined}

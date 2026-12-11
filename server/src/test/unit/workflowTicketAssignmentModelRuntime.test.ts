@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useNativeCoManagedVerdict } from '@shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
 
 type RegisteredAction = {
   id: string;
@@ -94,6 +95,12 @@ import { registerTicketActions } from '@shared/workflow/runtime/actions/business
 
 class FakeJoinClause {
   pairs: Array<{ left: string; right: string }> = [];
+  values: Array<{ column: string; value: any }> = [];
+
+  andOnVal(column: string, _operator: string, value: any): this {
+    this.values.push({ column, value });
+    return this;
+  }
 
   on(left: string, operatorOrRight: string, maybeRight?: string): this {
     this.pairs.push({ left, right: maybeRight ?? operatorOrRight });
@@ -112,7 +119,10 @@ class FakeQueryBuilder {
   private orderings: Array<{ column: string; direction: 'asc' | 'desc' }> = [];
   private selectedColumns: string[] | null = null;
   private joinTableName: string | null = null;
+  private joinAlias: string | null = null;
+  private joinType: 'inner' | 'left' = 'inner';
   private joinPairs: Array<{ left: string; right: string }> = [];
+  private joinValues: Array<{ column: string; value: any }> = [];
 
   constructor(
     private readonly tableName: string,
@@ -146,10 +156,26 @@ class FakeQueryBuilder {
   }
 
   join(tableName: string, callback: (this: FakeJoinClause, clause?: FakeJoinClause) => void): this {
+    return this.addJoin('inner', tableName, callback);
+  }
+
+  leftJoin(tableName: string, callback: (this: FakeJoinClause, clause?: FakeJoinClause) => void): this {
+    return this.addJoin('left', tableName, callback);
+  }
+
+  private addJoin(
+    type: 'inner' | 'left',
+    tableExpression: string,
+    callback: (this: FakeJoinClause, clause?: FakeJoinClause) => void,
+  ): this {
     const clause = new FakeJoinClause();
     callback.call(clause, clause);
-    this.joinTableName = tableName;
+    const [name, alias] = tableExpression.split(/\s+as\s+/i).map((part) => part.trim());
+    this.joinTableName = name;
+    this.joinAlias = alias ?? null;
+    this.joinType = type;
     this.joinPairs = clause.pairs;
+    this.joinValues = clause.values;
     return this;
   }
 
@@ -238,21 +264,28 @@ class FakeQueryBuilder {
     const joined: TableRow[] = [];
 
     for (const leftRow of leftRows) {
+      let matched = false;
       for (const rightRow of rightRows) {
         const joinMatches = this.joinPairs.every(({ left, right }) => {
           const leftValue = this.getColumnValueFromTables(leftRow, rightRow, left);
           const rightValue = this.getColumnValueFromTables(leftRow, rightRow, right);
           return leftValue === rightValue;
-        });
+        }) && this.joinValues.every(({ column, value }) => this.getColumnValueFromTables(leftRow, rightRow, column) === value);
 
         if (!joinMatches) continue;
+        matched = true;
 
         joined.push({
           ...leftRow,
           ...rightRow,
           ...this.prefixRow(this.tableName, leftRow),
           ...this.prefixRow(this.joinTableName!, rightRow),
+          ...(this.joinAlias ? this.prefixRow(this.joinAlias, rightRow) : {}),
         });
+      }
+      // A left join keeps an unmatched row, with every joined column null.
+      if (!matched && this.joinType === 'left') {
+        joined.push({ ...leftRow, ...this.prefixRow(this.tableName, leftRow) });
       }
     }
 
@@ -276,6 +309,8 @@ class FakeQueryBuilder {
     }
 
     const segments = sourceColumn.split('.');
+    // A joined table's column absent from the row is the null side of a left join.
+    if (segments.length > 1 && (segments[0] === this.joinTableName || segments[0] === this.joinAlias)) return null;
     return segments.length > 1 ? row[segments[segments.length - 1]] : row[sourceColumn];
   }
 
@@ -285,7 +320,7 @@ class FakeQueryBuilder {
     if (prefix === this.tableName) {
       return leftRow[key];
     }
-    if (prefix === this.joinTableName) {
+    if (prefix === this.joinTableName || prefix === this.joinAlias) {
       return rightRow[key];
     }
     return undefined;
@@ -356,6 +391,7 @@ const IDS = {
   member2: '00000000-0000-0000-0000-000000000017',
   userExtra: '00000000-0000-0000-0000-000000000018',
   team1: '00000000-0000-0000-0000-000000000019',
+  boardDefaultPriority: '00000000-0000-0000-0000-000000000020',
 };
 
 function activeInternalUser(userId: string): TableRow {
@@ -368,6 +404,7 @@ function activeInternalUser(userId: string): TableRow {
 }
 
 describe('workflow ticket assignment model runtime', () => {
+  useNativeCoManagedVerdict();
   beforeEach(() => {
     runtimeState.registeredActions.length = 0;
     runtimeState.currentTenantTx = null;
@@ -456,6 +493,44 @@ describe('workflow ticket assignment model runtime', () => {
     expect(result.ticket_id).toBe(IDS.ticket);
   });
 
+  it('tickets.create reports the priority the ticket was saved with, not the one the step asked for', async () => {
+    // The create runs with `boardFieldPolicy: 'fallback'` (D7/R6), so a priority of the family the
+    // board does not use becomes the board's default priority (R7) instead of dropping the ticket.
+    // A later step branching on this action's output has to see the priority the ticket has. The
+    // fall-back itself runs against Postgres in `itilCreateWriters.integration.test.ts` (T146);
+    // here the persistence seam is mocked and stands in for its result.
+    setTenantTx({ tickets: [] });
+    runtimeState.createWithEffectsMock.mockImplementation(async () => {
+      runtimeState.tables.tickets = [
+        {
+          tenant: 'tenant-1',
+          ticket_id: IDS.ticket,
+          status_id: 'status-1',
+          priority_id: IDS.boardDefaultPriority,
+          entered_at: '2026-04-20T00:00:00.000Z',
+        },
+      ];
+      return { ticketId: IDS.ticket, ticketNumber: 'T-1' };
+    });
+
+    const action = getAction('tickets.create');
+    const result = await action.handler(
+      {
+        client_id: IDS.client,
+        title: 'Workflow created ticket',
+        description: 'Created from workflow',
+        board_id: IDS.board,
+        priority_id: IDS.priority,
+      },
+      createActionContext()
+    );
+
+    expect(result.priority_id).toBe(IDS.boardDefaultPriority);
+    expect(result.priority_id).not.toBe(IDS.priority);
+    // The other fields the output carries come from the stored row for the same reason.
+    expect(result.status_id).toBe('status-1');
+  });
+
   it('T003: tickets.create rejects non-empty additional_user_ids when assignment.primary is null', () => {
     const action = getAction('tickets.create');
     const parse = action.inputSchema.safeParse({
@@ -472,6 +547,26 @@ describe('workflow ticket assignment model runtime', () => {
 
     expect(parse.success).toBe(false);
     expect(parse.error.issues.some((issue) => issue.message === 'additional_user_ids requires a primary assignment')).toBe(true);
+  });
+
+  it('clears a team and resources through model update when workflow primary is null', async () => {
+    setTenantTx({
+      tickets: [{ tenant: 'tenant-1', ticket_id: IDS.ticket, board_id: IDS.board,
+        title: 'Assigned', assigned_to: IDS.userOld, assigned_team_id: IDS.team1,
+        attributes: {}, updated_at: '2026-04-19T00:00:00.000Z' }],
+      ticket_resources: [{ tenant: 'tenant-1', ticket_id: IDS.ticket,
+        assigned_to: IDS.userOld, additional_user_id: IDS.userC, role: 'support' }],
+    });
+    const action = getAction('tickets.update_fields');
+    const input = action.inputSchema.parse({ ticket_id: IDS.ticket, patch: { assignment: { primary: null } } });
+    await action.handler(input, createActionContext());
+    expect(runtimeState.updateTicketMock).toHaveBeenCalledWith(IDS.ticket,
+      expect.objectContaining({ assigned_to: null, assigned_team_id: null }),
+      'tenant-1', expect.anything(), {}, undefined, undefined, expect.any(String));
+    expect(runtimeState.tables.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(runtimeState.tables.ticket_resources).toEqual([]);
+    // tickets.assign requires a primary; its nullable assigned_to is an output field.
+    expect(getAction('tickets.assign').inputSchema.safeParse({ ticket_id: IDS.ticket, assignment: { primary: null } }).success).toBe(false);
   });
 
   it('T004: tickets.update_fields with patch.assignment atomically replaces both primary assignment and additional users', async () => {

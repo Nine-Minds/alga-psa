@@ -14,6 +14,8 @@ import {
   type Service,
   type ServicePlan
 } from "@alga-psa/client-portal/actions";
+import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
+import { formatBilledCadence } from '../billing/billedCadenceLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -25,6 +27,13 @@ const isReturnedActionError = (
 export default function ServicesSection() {
   const { t: tAccount } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
+  const { t: tBilling } = useTranslation('features/billing');
+  const { money } = useCurrencyFormat();
+  const billingLabel = (service: Service) =>
+    `${tBilling(`enums.contractLineType.${service.billing.type}`)} · ${formatBilledCadence(tBilling, service.billing.frequency)}`;
+  const rateLabel = (service: Service) => service.rate
+    ? `${money(Number(service.rate.amount), service.rate.currencyCode)} / ${formatBilledCadence(tBilling, service.billing.frequency)}`
+    : '';
   const tAccountServices = (key: string, options?: Record<string, any> | string): string => {
     if (typeof options === 'string') {
       return tAccount(`account.services.${key}`, { defaultValue: options });
@@ -171,9 +180,9 @@ export default function ServicesSection() {
                   </td>
                   <td>
                     <div className="text-sm">
-                      <div>{service.billing.display}</div>
+                      <div>{billingLabel(service)}</div>
                       {service.rate && (
-                        <div className="text-gray-600">{service.rate.displayAmount}</div>
+                        <div className="text-gray-600">{rateLabel(service)}</div>
                       )}
                     </div>
                   </td>
@@ -215,9 +224,9 @@ export default function ServicesSection() {
             <div>
               <h4 className="text-sm font-medium mb-2">{tAccountServices('currentContractLine', 'Current Contract Line')}</h4>
               <div className="text-sm text-gray-600">
-                {selectedService?.billing.display}
+                {selectedService && billingLabel(selectedService)}
                 {selectedService?.rate && (
-                  <span className="ml-2">{selectedService.rate.displayAmount}</span>
+                  <span className="ml-2">{rateLabel(selectedService)}</span>
                 )}
               </div>
             </div>

@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { headers } from 'next/headers';
-import { getNamespacesForRoute } from '@alga-psa/core/i18n/config';
+import { getNamespacesForRoute, isDirectoryListRoute, LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -12,11 +12,26 @@ import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
  * network round-trips — the client seeds i18next from these resources.
  *
  * Namespaces are resolved from the middleware-stamped `x-pathname` header, so
- * the shared MSP layout preloads exactly what the concrete page needs.
+ * the shared MSP layout preloads exactly what the concrete page needs — unless
+ * the caller names them, which a page outside the MSP shell does (the public
+ * survey respond page mounts its own provider and wants its two namespaces,
+ * not the shell's).
  */
 export async function preloadLocaleResources(
   locale: string,
-): Promise<PreloadedNamespaceResources> {
+  namespaces: readonly string[],
+): Promise<PreloadedNamespaceResources>;
+export async function preloadLocaleResources(
+  locale: string,
+): Promise<{ resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }>;
+export async function preloadLocaleResources(
+  locale: string,
+  namespaces?: readonly string[],
+): Promise<PreloadedNamespaceResources | { resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }> {
+  if (namespaces) {
+    return readNamespaces(locale, Array.from(new Set(namespaces)));
+  }
+
   let pathname = '/';
   try {
     const headerList = await headers();
@@ -39,9 +54,17 @@ export async function preloadLocaleResources(
     'msp/keyboard-shortcuts',
     'msp/surveys',
     'features/projects',
-    'features/documents',
+    ...(!isDirectoryListRoute(pathname) ? ['features/documents'] : []),
   ];
-  const namespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const resolvedNamespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const [resources, fallbackResources] = await Promise.all([
+    readNamespaces(locale, resolvedNamespaces),
+    locale === LOCALE_CONFIG.defaultLocale ? undefined : readNamespaces(LOCALE_CONFIG.defaultLocale, ['common']),
+  ]);
+  return { resources, fallbackResources };
+}
+
+async function readNamespaces(locale: string, namespaces: string[]): Promise<PreloadedNamespaceResources> {
   const localesDir = path.join(process.cwd(), 'public', 'locales', locale);
 
   const entries = await Promise.all(

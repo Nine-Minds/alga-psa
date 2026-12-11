@@ -4,6 +4,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { IClient, IContact, IInteraction } from '@alga-psa/types';
 
 export interface QuickAddClientRenderProps {
+  /** Optional suggested name; users can edit it before saving. */
+  initialClientName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onClientAdded: (client: IClient) => void;
@@ -15,7 +17,8 @@ export interface QuickAddContactRenderProps {
   isOpen: boolean;
   onClose: () => void;
   onContactAdded: (contact: IContact) => void;
-  clients: IClient[];
+  /** @deprecated Ignored. QuickAddContact searches clients on the server; kept optional so existing callers compile. */
+  clients?: IClient[];
   selectedClientId?: string | null;
 }
 

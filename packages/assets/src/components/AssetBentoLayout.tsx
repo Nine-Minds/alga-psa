@@ -1,5 +1,6 @@
 'use client';
 
+import { useAssetSurfaceControls } from '../context/AssetSurfaceAccessContext';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -51,12 +52,14 @@ import {
   formatAge,
   formatUptime,
   osLabel,
+  vulnerabilityCounts,
   warrantyPhrase,
   worstStorage,
 } from '../lib/assetSignals';
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
@@ -159,12 +162,17 @@ export function AssetBentoLayout({
   const groupPeople = asset.group?.kind === 'bundle'
     ? (groupDetail?.contacts ?? []).filter((contact) => contact.role === 'owner')
     : (groupDetail?.contacts ?? []).filter((contact) => contact.role === 'user');
+  // What the server's seat authority closes for this user: closed views and their entry points are left out.
+  const { canUpdate, readOnly } = useAssetSurfaceControls();
   // Owned here because the drawer footer holds the edit form's Save button.
   const [editSaving, setEditSaving] = useState(false);
   const purchaseCostLabel = formatMinorUnits(asset.purchase_cost, asset.purchase_cost_currency);
 
   const pendingPatches =
     (ext?.pending_os_patches ?? 0) + (ext?.pending_software_patches ?? 0) || ext?.pending_patches;
+  // Reported by providers that collect vulnerability counts (Action1); the row
+  // stays blank for the ones that don't, like the patch rows above it.
+  const vulnerabilities = vulnerabilityCounts(ext?.system_info);
 
   const closeFooter = (
     <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
@@ -172,7 +180,7 @@ export function AssetBentoLayout({
     </Button>
   );
 
-  const views: FocusView[] = useMemo(() => [
+  const allViews: FocusView[] = useMemo(() => [
     // Edit leads: it is the action people reach for most, and hosting it here
     // means one drawer with one rail instead of two competing overlays.
     {
@@ -225,6 +233,12 @@ export function AssetBentoLayout({
       : []),
     { id: 'documents-passwords', label: t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & passwords' }), icon: Lock, content: <DocumentsPasswordsTab asset={asset} /> },
   ], [asset, t, onFocusChange, editSaving]);
+
+  // Editing, maintenance schedules and related-asset links are writes; the documents and credentials view is the
+  // documents slice's (S31) and stays closed to a read-only surface until it lands.
+  const views = useMemo(() => allViews.filter((view) =>
+    !((!canUpdate && ['edit', 'maintenance', 'related-assets'].includes(view.id)) || (readOnly && view.id === 'documents-passwords'))
+  ), [allViews, canUpdate, readOnly]);
 
   const activeView = focusView ? views.find((view) => view.id === focusView) ?? null : null;
 
@@ -340,6 +354,73 @@ export function AssetBentoLayout({
                     edit form's picker. */}
                 <BentoLabelValue label={t('assetBento.purchased', { defaultValue: 'Purchased' })} value={calendarDateToLocalDate(asset.purchase_date)?.toLocaleDateString()} />
                 <BentoLabelValue label={t('assetBento.warrantyEnds', { defaultValue: 'Warranty ends' })} value={calendarDateToLocalDate(asset.warranty_end_date)?.toLocaleDateString()} />
+                {/* Site audits: an instant, not a calendar day, so it is read
+                    as one. Shown only once the device has been audited. */}
+                {asset.last_audited_at ? (
+                  <BentoLabelValue
+                    id="asset-bento-last-audited"
+                    label={t('assetBento.lastAudited', { defaultValue: 'Last audited' })}
+                    value={(
+                      <span className={asset.last_audit_result === 'missing' ? BENTO_TONE_TEXT.bad : undefined}>
+                        {new Date(asset.last_audited_at).toLocaleDateString()}
+                        {asset.last_audit_result ? (
+                          <span className="text-[rgb(var(--color-text-500))]">
+                            {' · '}
+                            {t(`enums.assetAuditResult.${asset.last_audit_result}`, {
+                              defaultValue: asset.last_audit_result,
+                            })}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
+                  />
+                ) : null}
+                {/* FR-K K7 / FR-J J8: import provenance from migration_identity_mappings; omitted when not imported. */}
+                {asset.import_sources && asset.import_sources.length > 0 ? (
+                  asset.import_sources.length === 1 ? (
+                    <BentoLabelValue
+                      id="asset-bento-import-source"
+                      label={t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      value={(
+                        <span className="inline-flex items-baseline justify-end gap-1.5 min-w-0">
+                          {(() => {
+                            const systemLabel = asset.import_sources[0].source_system_label
+                              || formatImportSourceSystem(asset.import_sources[0].source_system, asset.import_sources[0].namespace);
+                            return systemLabel ? <span className="truncate">{systemLabel}</span> : null;
+                          })()}
+                          <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                            {asset.import_sources[0].source_id}
+                          </span>
+                        </span>
+                      )}
+                    />
+                  ) : (
+                    <div id="asset-bento-import-source" className="space-y-1 min-w-0">
+                      <div className="text-[rgb(var(--color-text-500))]">
+                        {t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      </div>
+                      <div className="space-y-1">
+                        {asset.import_sources.map((source) => {
+                          const systemLabel = source.source_system_label
+                            || formatImportSourceSystem(source.source_system, source.namespace);
+                          return (
+                            <div
+                              key={`${source.namespace}:${source.source_id}`}
+                              className="flex items-baseline justify-between gap-2 min-w-0 text-xs"
+                            >
+                              <span className="font-medium text-[rgb(var(--color-text-800))] truncate">
+                                {systemLabel}
+                              </span>
+                              <span className="font-mono text-[rgb(var(--color-text-600))] flex-shrink-0">
+                                {source.source_id}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )
+                ) : null}
               </div>
             </BentoTile>
 
@@ -526,6 +607,23 @@ export function AssetBentoLayout({
                   label={t('assetBento.failedPatches', { defaultValue: 'Failed patches' })}
                   value={ext?.failed_patches != null ? <span className={BENTO_TONE_TEXT[ext.failed_patches > 0 ? 'bad' : 'good']}>{ext.failed_patches}</span> : undefined}
                 />
+                <BentoLabelValue
+                  id="asset-bento-security-vulnerabilities"
+                  label={t('assetBento.vulnerabilities', { defaultValue: 'Vulnerabilities' })}
+                  value={vulnerabilities ? (
+                    <>
+                      <span className={BENTO_TONE_TEXT[vulnerabilities.critical > 0 ? 'bad' : 'good']}>
+                        {t('assetBento.vulnerabilitiesCritical', { defaultValue: '{{count}} critical', count: vulnerabilities.critical })}
+                      </span>
+                      {vulnerabilities.other > 0 ? (
+                        <span className="text-[rgb(var(--color-text-400))]">
+                          {' '}
+                          {t('assetBento.vulnerabilitiesOther', { defaultValue: '+{{count}} other', count: vulnerabilities.other })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : undefined}
+                />
                 <BentoLabelValue label={t('assetBento.lastScan', { defaultValue: 'Last scan' })} value={formatAge(ext?.last_patch_scan_at, now, t) ?? undefined} />
                 <BentoLabelValue label={t('assetBento.agentVersion', { defaultValue: 'Agent' })} value={ext?.agent_version} mono />
               </div>
@@ -544,11 +642,11 @@ export function AssetBentoLayout({
               id="asset-bento-related"
               title={t('assetDetailTabs.tabs.relatedAssets', { defaultValue: 'Related assets' })}
               icon={<Network className="h-4 w-4" />}
-              action={
+              action={canUpdate ? (
                 <button id="asset-bento-related-manage" type="button" onClick={() => onFocusChange('related-assets')} className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                   {t('assetBento.manage', { defaultValue: 'Manage' })}
                 </button>
-              }
+              ) : undefined}
             >
               {asset.relationships?.length ? (
                 <BentoRowList>
@@ -569,8 +667,8 @@ export function AssetBentoLayout({
                   {t('assetBento.noRelated', { defaultValue: 'Not linked to any other asset.' })}
                 </BentoTileEmpty>
               )}
-              {/* F071: an ungrouped asset gets the way into a group from here. */}
-              {!asset.group ? (
+              {/* F071: an ungrouped asset gets the way into a group from here; grouping is a write. */}
+              {!asset.group && canUpdate ? (
                 <Link
                   id="asset-bento-add-to-group"
                   href={`/msp/clients/${asset.client_id}?tab=assets&view=groups`}
@@ -636,11 +734,11 @@ export function AssetBentoLayout({
               id="asset-bento-maintenance"
               title={t('assetDetailTabs.tabs.maintenance', { defaultValue: 'Maintenance' })}
               icon={<CalendarDays className="h-4 w-4" />}
-              action={
+              action={canUpdate ? (
                 <button id="asset-bento-maintenance-open" type="button" onClick={() => onFocusChange('maintenance')} className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                   {t('assetBento.manage', { defaultValue: 'Manage' })}
                 </button>
-              }
+              ) : undefined}
             >
               {maintenanceReport && maintenanceReport.total_schedules > 0 ? (
                 <div className="space-y-1.5 text-sm">
@@ -662,6 +760,7 @@ export function AssetBentoLayout({
               )}
             </BentoTile>
 
+            {!readOnly && (
             <BentoTile
               id="asset-bento-docs"
               title={t('assetDetailTabs.tabs.documentsPasswords', { defaultValue: 'Documents & passwords' })}
@@ -676,6 +775,7 @@ export function AssetBentoLayout({
                 {t('assetBento.docsHint', { defaultValue: 'Attachments and credentials for this asset.' })}
               </BentoTileEmpty>
             </BentoTile>
+            )}
           </div>
         </div>
 

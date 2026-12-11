@@ -3,7 +3,7 @@ import logger from '@alga-psa/core/logger';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { getTenantSlugForTenant, tenantDb } from '@alga-psa/db';
 import { normalizeLoginEmail } from '../security/loginEmail';
-import { checkPasswordResetLimit } from '../security/rateLimiting';
+import { consumeMailboxBudget } from '../security/resetBudget';
 import { isValidResolverCallbackUrl } from '../sso/mspSsoResolution';
 import type { TenantDiscoveryProfile, TenantDiscoverySurface, TenantDiscoveryTemplateName } from './profiles';
 
@@ -38,10 +38,16 @@ const TENANT_DISCOVERY_CONTEXT = 'tenant-recovery-discovery';
 export const TENANT_DISCOVERY_GENERIC_MESSAGE =
   'If an account exists with that email, login links have been sent.';
 
+/** Neutral fallback text for callers that only read `message`; UIs render their own localized copy. */
+export const TENANT_DISCOVERY_LIMITED_MESSAGE = 'Too many requests for this address. Please try again later.';
+
 export interface TenantDiscoveryResponse {
   success: boolean;
   message?: string;
   error?: string;
+  /** Set only when the mailbox's shared budget is spent. */
+  status?: 'rate_limited';
+  retryAfterMinutes?: number;
 }
 
 export interface TenantLoginInfo {
@@ -52,8 +58,8 @@ export interface TenantLoginInfo {
 }
 
 /**
- * The only response the engine ever returns. Rate limited, precondition failed,
- * no users, sent and thrown error are indistinguishable to the caller.
+ * The response for every outcome except a spent mailbox budget. Precondition
+ * failed, no users, sent and thrown error are indistinguishable to the caller.
  */
 function genericResponse(): TenantDiscoveryResponse {
   return { success: true, message: TENANT_DISCOVERY_GENERIC_MESSAGE };
@@ -158,10 +164,10 @@ export async function requestTenantSignInLinks(
     // One budget per mailbox, shared with password reset: both send mail to this
     // address on an unauthenticated request, and the limit does not depend on
     // whether an account exists.
-    const limit = await checkPasswordResetLimit(normalizedEmail);
-    if (!limit.success) {
+    const limited = await consumeMailboxBudget(normalizedEmail);
+    if (limited) {
       logger.info('[requestTenantSignInLinks] Rate limited, not sending', { userType: profile.userType });
-      return genericResponse();
+      return { success: false, message: TENANT_DISCOVERY_LIMITED_MESSAGE, ...limited };
     }
 
     if (profile.precondition && !(await profile.precondition(normalizedEmail))) {

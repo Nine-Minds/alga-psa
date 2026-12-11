@@ -31,6 +31,7 @@ import {
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
+import { fingerprintTenantTables } from "../utils/tableFingerprint";
 
 process.env.DB_PORT =
   process.env.DB_PORT === "6432" ? "5432" : process.env.DB_PORT;
@@ -331,6 +332,8 @@ describe("Contract simulator – migrated-schema integration", () => {
         effective_date: "2025-07-01T00:00:00Z",
         end_date: null,
         custom_rate: 12_500,
+        // A stored whole-contract schedule keeps that scope in the scenario.
+        contract_line_key: null,
       },
     ]);
     expect(scenario.available_services).toEqual(
@@ -349,6 +352,23 @@ describe("Contract simulator – migrated-schema integration", () => {
         }),
       ]),
     );
+  });
+
+  it("carries the live billing identity on a live scenario, and still simulates old JSON without it", async () => {
+    const scenario = fixture.scenario;
+
+    expect(scenario.billing_identity).toBeTruthy();
+    expect(scenario.billing_identity!.profiles).toHaveLength(1);
+    expect(scenario.billing_identity!.terms.days).toBeGreaterThan(-1);
+    expect(scenario.billing_identity!.fields.find((f) => f.key === "currency")).toBeDefined();
+
+    // Scenarios persisted before the field existed must load and price identically.
+    const { billing_identity: _omit, ...legacy } = scenario;
+    const legacyScenario = JSON.parse(JSON.stringify(legacy)) as ContractScenario;
+    expect("billing_identity" in legacyScenario).toBe(false);
+    const withField = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const withoutField = await simulateContractScenario(context.db, context.tenantId, legacyScenario);
+    expect(withoutField.periods.map((p) => p.total)).toEqual(withField.periods.map((p) => p.total));
   });
 
   it("snapshots and simulates a customer-shaped contract template for profile and client contexts", async () => {
@@ -569,10 +589,22 @@ describe("Contract simulator – migrated-schema integration", () => {
     const productLine = scenario.lines.find(
       (line) => line.key === fixture.lines.product,
     );
-    if (!emptyLine || !productLine)
+    const clientCadenceLine = scenario.lines.find(
+      (line) => line.key === fixture.lines.fixed,
+    );
+    if (!emptyLine || !productLine || !clientCadenceLine)
       throw new Error("Fixture lines are missing");
+    // Only a line on the contract's own schedule is scheduled BY its frequency,
+    // so that is where an unschedulable frequency has to be reported instead of
+    // being billed monthly behind the user's back.
+    emptyLine.cadence_owner = "contract";
     emptyLine.billing_frequency = "fortnightly";
     emptyLine.services = [];
+    // A line that invoices on the CLIENT's billing schedule is simulated on the
+    // client's cycle, exactly as the engine bills it, so its stored frequency is
+    // not a cadence the projection has to model and earns no diagnostic.
+    clientCadenceLine.cadence_owner = "client";
+    clientCadenceLine.billing_frequency = "quarterly";
     for (const service of productLine.services) {
       service.custom_rate = null;
       service.default_rate = null;
@@ -592,6 +624,13 @@ describe("Contract simulator – migrated-schema integration", () => {
         expect.stringContaining("has no USD product price"),
       ]),
     );
+    // The quarterly client-cadence line is not among them: it bills once per
+    // client billing period, which the projection models exactly.
+    expect(
+      result.diagnostics.filter((diagnostic) =>
+        diagnostic.message.includes("projection cannot model"),
+      ),
+    ).toEqual([expect.objectContaining({ line_key: emptyLine.key })]);
   });
 
   it("leaves billing, contract, tax, numbering, and event-related tables byte-for-byte unchanged", async () => {
@@ -1409,31 +1448,6 @@ async function insertSupportedRows(
       ),
     ),
   );
-}
-
-async function fingerprintTenantTables(
-  db: Knex,
-  tenant: string,
-  tables: string[],
-): Promise<Record<string, string>> {
-  const result: Record<string, string> = {};
-  for (const table of tables) {
-    if (!(await db.schema.hasTable(table))) continue;
-    const columns = await db(table).columnInfo();
-    const query = db(table).select("*");
-    if ("tenant" in columns) query.where({ tenant });
-    const rows = await query;
-    result[table] = JSON.stringify(
-      rows.map((row) =>
-        Object.fromEntries(
-          Object.entries(row).sort(([left], [right]) =>
-            left.localeCompare(right),
-          ),
-        ),
-      ),
-    );
-  }
-  return result;
 }
 
 async function persistScenarioServicePeriods(

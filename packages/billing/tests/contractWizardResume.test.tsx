@@ -51,11 +51,13 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onNext,
+    isNextDisabled,
     onBack,
     onSaveDraft,
     onFinish,
   }: {
     onNext: () => void;
+    isNextDisabled: boolean;
     onBack: () => void;
     onSaveDraft: () => void;
     onFinish: () => void;
@@ -64,7 +66,7 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
       <button type="button" onClick={onBack}>
         Back
       </button>
-      <button type="button" onClick={onNext}>
+      <button type="button" onClick={onNext} disabled={isNextDisabled}>
         Next
       </button>
       <button type="button" onClick={onSaveDraft}>
@@ -215,6 +217,10 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
   })),
 }));
 
+vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
+  getClientByIdForBilling: vi.fn(async (clientId: string) => ({ client_id: clientId, billing_cycle: 'monthly' })),
+}));
+
 describe('ContractWizard resume behavior', () => {
   // Imported once here rather than inside each test. Compiling ContractWizard
   // and its inlined next-auth/@auth/core/next deps is expensive, and doing it
@@ -296,6 +302,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-client-id', 'client-99');
   });
 
@@ -322,6 +329,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-contract-name', 'Draft Name');
   });
 
@@ -349,6 +357,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     const step = await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     expect(step).toHaveAttribute('data-start-date', '2026-01-01');
     expect(step).toHaveAttribute('data-end-date', '2026-12-31');
   });
@@ -379,6 +388,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -413,6 +423,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -457,6 +468,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -495,6 +507,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -537,6 +550,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 4; i++) {
       await act(async () => {
@@ -571,6 +585,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -612,6 +627,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -656,6 +672,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Next'));
@@ -709,6 +726,7 @@ describe('ContractWizard resume behavior', () => {
     render(<ContractWizard open={true} onOpenChange={vi.fn()} />);
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Seed valid basics'));
@@ -775,6 +793,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -816,6 +835,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Save Draft'));
@@ -855,6 +875,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -902,6 +923,7 @@ describe('ContractWizard resume behavior', () => {
     );
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     for (let i = 0; i < 5; i++) {
       await act(async () => {
@@ -922,6 +944,159 @@ describe('ContractWizard resume behavior', () => {
     expect(options).toBeUndefined();
   });
 
+  it('saves a mixed quote draft without moving matching lines or losing metered frequency', async () => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-1' });
+    const fixed = (line_key: string, cadence_owner: 'client' | 'contract', billing_frequency: string) => ({
+      line_key, cadence_owner, billing_frequency, enable_proration: false, base_rate: 90000,
+      services: [{ service_id: line_key, quantity: 1, pricing_basis: 'bundle' as const }],
+    });
+    render(<ContractWizard open onOpenChange={vi.fn()} editingContract={{
+      contract_id: 'contract-1', is_draft: true, client_id: 'client-1', client_billing_cycle: 'monthly',
+      contract_name: 'Mixed quote', start_date: '2026-01-01', billing_frequency: 'monthly',
+      currency_code: 'USD', cadence_owner: 'client', enable_proration: false,
+      fixed_lines: [fixed('monthly', 'client', 'monthly'), fixed('annual', 'contract', 'annually')],
+      product_services: [], usage_services: [],
+      hourly_services: [{ service_id: 'hours', cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 }],
+    }} />);
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    await userEvent.click(screen.getByText('Save Draft'));
+    await waitFor(() => expect(createClientContractFromWizard).toHaveBeenCalled());
+    const payload = (createClientContractFromWizard as any).mock.calls.at(-1)[0];
+    expect(payload.fixed_lines).toMatchObject([
+      { cadence_owner: 'client', billing_frequency: 'monthly' },
+      { cadence_owner: 'contract', billing_frequency: 'annually' },
+    ]);
+    expect(payload.hourly_services[0]).toMatchObject({ cadence_owner: 'contract', billing_frequency: 'quarterly', hourly_rate: 15000 });
+  });
+
+  it('allows contract cadence to proceed when the client cycle cannot be read', async () => {
+    const { getClientByIdForBilling } = await import('@alga-psa/billing/actions/billingClientsActions');
+    vi.mocked(getClientByIdForBilling).mockResolvedValueOnce({ client_id: 'client-1', billing_cycle: null } as any);
+    render(<ContractWizard open onOpenChange={vi.fn()} editingContract={{
+      contract_id: 'contract-1', is_draft: true, client_id: 'client-1',
+      contract_name: 'Quarterly agreement', start_date: '2026-01-01',
+      billing_frequency: 'quarterly', cadence_owner: 'contract', currency_code: 'USD',
+      enable_proration: false, fixed_lines: [], hourly_services: [], usage_services: [], product_services: [],
+    }} />);
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    await userEvent.setup().click(screen.getByText('Next'));
+    await waitFor(() => expect(screen.queryByTestId('step-contract-basics')).not.toBeInTheDocument());
+  });
+
+  it('asks what a resumed draft bills when its line frequency is not the client cycle', async () => {
+    // Resume puts the stored frequency back on wizard state and the submission
+    // sends it; under client cadence the server refuses it. The selects for it
+    // are hidden, so the wizard asks on the basics step and does not advance
+    // until the question is answered.
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+
+    render(
+      <ContractWizard
+        open={true}
+        onOpenChange={vi.fn()}
+        editingContract={{
+          contract_id: 'contract-1',
+          is_draft: true,
+          client_id: 'client-1',
+          client_billing_cycle: 'monthly',
+          contract_name: 'Draft Alpha',
+          start_date: '2026-01-01',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          enable_proration: false,
+          fixed_lines: [
+            {
+              line_key: 'line-1',
+              billing_frequency: 'quarterly',
+              enable_proration: false,
+              base_rate: 90000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [],
+          hourly_services: [],
+          usage_services: [],
+        }}
+      />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(screen.getByText('Next'));
+    });
+
+    // This file's t() mock returns the raw default, placeholders included; the
+    // interpolated sentence is asserted in clientCadenceFrequencyAuthoring.ui.
+    expect(screen.getByText(/Choose what the .* lines bill on the .* client billing schedule\./)).toBeInTheDocument();
+    expect(screen.getByTestId('step-contract-basics')).toBeInTheDocument();
+    expect(createClientContractFromWizard).not.toHaveBeenCalled();
+  });
+
+  it('saves a resumed draft once its lines state the client cycle', async () => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-1' });
+
+    render(
+      <ContractWizard
+        open={true}
+        onOpenChange={vi.fn()}
+        editingContract={{
+          contract_id: 'contract-1',
+          is_draft: true,
+          client_id: 'client-1',
+          client_billing_cycle: 'monthly',
+          contract_name: 'Draft Alpha',
+          start_date: '2026-01-01',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          enable_proration: false,
+          fixed_lines: [
+            {
+              line_key: 'line-1',
+              billing_frequency: 'quarterly',
+              enable_proration: false,
+              base_rate: 90000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [],
+          hourly_services: [],
+          usage_services: [],
+        }}
+      />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    const user = userEvent.setup();
+    // What the "bill per client period" answer does to the state: the line no
+    // longer authors a frequency, so the save writes the client's cycle.
+    await act(async () => {
+      await user.click(screen.getByText('Seed valid basics'));
+    });
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await user.click(screen.getByText('Next'));
+      });
+    }
+    await screen.findByTestId('step-review');
+    await act(async () => {
+      await user.click(screen.getByText('Finish'));
+    });
+
+    await waitFor(() => {
+      expect(createClientContractFromWizard).toHaveBeenCalled();
+    });
+    const [submission] = (createClientContractFromWizard as any).mock.calls[0];
+    expect(submission.fixed_lines[0].billing_frequency).toBeUndefined();
+    expect(submission.billing_frequency).toBe('monthly');
+  });
+
   it('submits the client cadence default for newly created recurring lines (T112)', async () => {
     const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
     (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-new' });
@@ -929,6 +1104,7 @@ describe('ContractWizard resume behavior', () => {
     render(<ContractWizard open={true} onOpenChange={vi.fn()} />);
 
     await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     const user = userEvent.setup();
     await act(async () => {
       await user.click(screen.getByText('Seed valid basics'));

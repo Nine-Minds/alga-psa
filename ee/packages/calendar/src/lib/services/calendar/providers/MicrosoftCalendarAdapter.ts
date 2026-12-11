@@ -1,7 +1,17 @@
 import axios, { AxiosInstance } from 'axios';
+import { microsoftIssuerKindFromSource, resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
 import { getMicrosoftGraphBaseUrl, getMicrosoftTokenUrl } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
-import { BaseCalendarAdapter } from './base/BaseCalendarAdapter';
-import type { CalendarProviderConfig, ExternalCalendarEvent } from '@alga-psa/types';
+import {
+  MICROSOFT_OAUTH_FAILURE_ERROR_CODES,
+  classifySafeMicrosoftOAuthFailure,
+  formatMicrosoftOAuthFailureForMailboxFlow,
+  toSafeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
+import { BaseCalendarAdapter, type CalendarEventChange } from './base/BaseCalendarAdapter';
+import type { CalendarProviderConfig, ExternalCalendarEvent, ScheduleOccurrenceException } from '@alga-psa/types';
+import { parseCalendarDateTime, toIanaTimeZone } from '@alga-psa/core';
+import { formatInTimeZone } from 'date-fns-tz';
+import { type GraphRecurrence, sameGraphRecurrence, toGraphRecurrence, withNativeGraphWeekStart } from '../../../utils/calendar/graphRecurrence';
 import { resolveMicrosoftConsumerProfileConfig } from '../../../microsoftConsumerProfileResolution';
 import { getAdminConnection, tenantDb } from '@alga-psa/db';
 import { CalendarProviderService } from '../CalendarProviderService';
@@ -19,6 +29,83 @@ const ALGA_PROPERTY_NAMES = [
   'alga-calendar-marker-note-count', 'alga-calendar-marker-notes-format',
 ];
 const ALGA_PROPERTIES_EXPAND = `singleValueExtendedProperties($filter=${ALGA_PROPERTY_NAMES.map(name => `id eq '${ALGA_PROPERTY_PREFIX}${name}'`).join(' or ')})`;
+// Graph omits type/seriesMasterId/recurrence unless asked, and without them an
+// expanded occurrence is indistinguishable from a standalone event.
+const EVENT_SELECT = 'id,subject,body,start,end,location,attendees,recurrence,type,seriesMasterId,originalStart,webLink,createdDateTime,lastModifiedDateTime,organizer,isAllDay,sensitivity,categories,showAs';
+const ALGA_RRULE_ID = `${ALGA_PROPERTY_PREFIX}AlgaRRULE`;
+const DAY_MS = 86_400_000;
+
+function graphEventMissing(error: any): boolean {
+  return error?.response?.status === 404 || error?.response?.data?.error?.code === 'ErrorItemNotFound';
+}
+
+const GRAPH_WEEKDAYS: Record<string, string> = {
+  monday: 'MO', tuesday: 'TU', wednesday: 'WE', thursday: 'TH',
+  friday: 'FR', saturday: 'SA', sunday: 'SU',
+};
+const GRAPH_INDEXES: Record<string, string> = {
+  first: '1', second: '2', third: '3', fourth: '4', last: '-1',
+};
+
+/**
+ * Convert Graph's native recurrence object (pattern + range) to an RRULE line.
+ * Outlook series created outside Alga carry no AlgaRRULE property, so without
+ * this they imported as one entry per occurrence.
+ */
+export function graphRecurrenceToRRULE(recurrence: any): string | null {
+  const pattern = recurrence?.pattern;
+  const range = recurrence?.range;
+  if (!pattern?.type) return null;
+
+  const parts: string[] = [];
+  const interval = Number(pattern.interval) > 1 ? Number(pattern.interval) : undefined;
+  const byDay = (pattern.daysOfWeek || [])
+    .map((day: string) => GRAPH_WEEKDAYS[String(day).toLowerCase()])
+    .filter(Boolean)
+    .join(',');
+  const ordinal = pattern.index ? GRAPH_INDEXES[String(pattern.index).toLowerCase()] : undefined;
+
+  switch (String(pattern.type).toLowerCase()) {
+    case 'daily':
+      parts.push('FREQ=DAILY');
+      break;
+    case 'weekly':
+      parts.push('FREQ=WEEKLY');
+      if (byDay) parts.push(`BYDAY=${byDay}`);
+      break;
+    case 'absolutemonthly':
+      parts.push('FREQ=MONTHLY');
+      if (pattern.dayOfMonth) parts.push(`BYMONTHDAY=${pattern.dayOfMonth}`);
+      break;
+    case 'relativemonthly':
+      parts.push('FREQ=MONTHLY');
+      if (byDay) parts.push(`BYDAY=${byDay.split(',').map((day: string) => `${ordinal ?? '1'}${day}`).join(',')}`);
+      break;
+    case 'absoluteyearly':
+      parts.push('FREQ=YEARLY');
+      if (pattern.month) parts.push(`BYMONTH=${pattern.month}`);
+      if (pattern.dayOfMonth) parts.push(`BYMONTHDAY=${pattern.dayOfMonth}`);
+      break;
+    case 'relativeyearly':
+      parts.push('FREQ=YEARLY');
+      if (pattern.month) parts.push(`BYMONTH=${pattern.month}`);
+      if (byDay) parts.push(`BYDAY=${byDay.split(',').map((day: string) => `${ordinal ?? '1'}${day}`).join(',')}`);
+      break;
+    default:
+      return null;
+  }
+
+  if (interval) parts.splice(1, 0, `INTERVAL=${interval}`);
+
+  const rangeType = range?.type ? String(range.type).toLowerCase() : 'noend';
+  if (rangeType === 'enddate' && range?.endDate) {
+    parts.push(`UNTIL=${String(range.endDate).replace(/-/g, '')}`);
+  } else if (rangeType === 'numbered' && range?.numberOfOccurrences) {
+    parts.push(`COUNT=${range.numberOfOccurrences}`);
+  }
+
+  return withNativeGraphWeekStart([`RRULE:${parts.join(';')}`], recurrence)[0];
+}
 
 export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
   private httpClient: AxiosInstance;
@@ -27,7 +114,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
   private calendarId: string;
   private categoryConsentWarning?: string;
 
-  constructor(config: CalendarProviderConfig) {
+  constructor(config: CalendarProviderConfig, private readonly signal?: AbortSignal) {
     super(config);
     if (config.error_message?.startsWith('Outlook calendar categories are unavailable.')) this.categoryConsentWarning = config.error_message;
 
@@ -41,6 +128,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         'Content-Type': 'application/json',
       },
       timeout: 30000,
+      signal,
     });
 
     // Add request interceptor to include auth token
@@ -142,8 +230,13 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         throw new Error('Microsoft OAuth credentials not configured');
       }
 
-      // Always use 'common' for multi-tenant Azure AD apps
-      const tokenUrl = getMicrosoftTokenUrl('common');
+      // Same authority the authorize step used (same profile, same resolver).
+      const tokenUrl = getMicrosoftTokenUrl(
+        resolveMicrosoftOAuthAuthority({
+          issuerKind: microsoftIssuerKindFromSource(microsoftProfile.credentialSource),
+          profileTenantId: microsoftProfile.microsoftTenantId,
+        })
+      );
 
       // Omit scope on refresh: this preserves each refresh token's granted scopes.
       // Older connections can still sync event bodies and get a category-specific reconnect warning.
@@ -155,6 +248,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       });
 
       const response = await axios.post(tokenUrl, params.toString(), {
+        signal: this.signal,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded'
         }
@@ -180,6 +274,22 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
 
       this.log('info', 'Access token refreshed successfully');
     } catch (error) {
+      // Classify Microsoft's OAuth error body (AADSTS) before the generic
+      // wrapper, which only reads Graph-style error.code/message. Only safe
+      // fields are carried; never the axios config/body.
+      const safeFailure = toSafeMicrosoftOAuthFailure(error);
+      const failureKind = classifySafeMicrosoftOAuthFailure(safeFailure);
+      if (failureKind) {
+        this.log('error', 'Microsoft Calendar token refresh rejected', safeFailure);
+        const wrapped = new Error(formatMicrosoftOAuthFailureForMailboxFlow(failureKind));
+        Object.assign(wrapped, {
+          status: safeFailure.status,
+          code: MICROSOFT_OAUTH_FAILURE_ERROR_CODES[failureKind],
+          microsoftOAuthFailureKind: failureKind,
+          microsoftOAuthFailure: safeFailure,
+        });
+        throw wrapped;
+      }
       throw this.handleError(error, 'refreshAccessToken');
     }
   }
@@ -231,6 +341,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       await this.ensureValidToken();
 
       const calendarBase = this.getCalendarBasePath();
+      const series = event.recurrence?.length ? toGraphRecurrence(event.start, event.recurrence) : undefined;
       if (event.categories?.length) event.categories = await this.ensureMasterCategories(event.categories);
       const eventData: any = {
         subject: event.title,
@@ -266,23 +377,11 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       }
 
       // Add recurrence if provided
-      if (event.recurrence && event.recurrence.length > 0) {
-        // Microsoft Graph uses a different recurrence format
-        // For now, store RRULE in a single recurrencePattern property
-        eventData.recurrence = {
-          pattern: {
-            type: 'daily', // Will be parsed from RRULE
-            interval: 1
-          },
-          range: {
-            type: 'noEnd',
-            startDate: event.start.dateTime || event.start.date
-          }
-        };
-        // Store original RRULE in extended properties
+      if (series) {
+        eventData.recurrence = series.recurrence;
         eventData.singleValueExtendedProperties = [{
-          id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
-          value: event.recurrence[0]
+          id: ALGA_RRULE_ID,
+          value: event.recurrence!.join('\n')
         }];
       }
 
@@ -300,6 +399,15 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       }
 
       const response = await this.httpClient.post(`${calendarBase}/events`, eventData);
+      if (series?.exceptions.length) {
+        const path = `${calendarBase}/events/${encodeURIComponent(response.data.id)}`;
+        try {
+          await this.removeSeriesExceptions(path, series.recurrence, series.exceptions);
+        } catch (error) {
+          await this.httpClient.delete(path).catch(() => this.log('warn', 'Could not remove incomplete Outlook series'));
+          throw error;
+        }
+      }
 
       return this.mapMicrosoftEventToExternal(response.data);
     } catch (error) {
@@ -315,13 +423,14 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       await this.ensureValidToken();
 
       const calendarBase = this.getCalendarBasePath();
+      const eventPath = `${calendarBase}/events/${encodeURIComponent(eventId)}`;
       const updateData: any = {};
       if (Object.prototype.hasOwnProperty.call(event, 'categories')) {
         const desiredCategories = event.categories?.length
           ? await this.ensureMasterCategories(event.categories)
           : [];
         const markerNamePropertyId = "String {66f5a359-4659-4830-9070-00047ec6ac6e} Name alga-calendar-marker-name";
-        const current = await this.httpClient.get(`${calendarBase}/events/${eventId}`, {
+        const current = await this.httpClient.get(eventPath, {
           params: {
             $select: 'categories,singleValueExtendedProperties',
             $expand: `singleValueExtendedProperties($filter=id eq '${markerNamePropertyId}')`,
@@ -374,11 +483,44 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         }));
       }
 
-      if (event.recurrence !== undefined && event.recurrence.length > 0) {
-        // Similar to createEvent, store RRULE in extended properties
+      if (event.recurrence?.length) {
+        const { data: current } = await this.httpClient.get(eventPath, { params: { $select: 'id,start,end,isAllDay,recurrence' } });
+        const currentStart = this.fromGraphDateTime(current.start, current.isAllDay);
+        const currentZone = toIanaTimeZone(current.recurrence?.range?.recurrenceTimeZone);
+        const start = event.start ?? {
+          ...currentStart,
+          ...(currentStart.dateTime && currentZone ? {
+            dateTime: parseCalendarDateTime(currentStart.dateTime, currentStart.timeZone).toISOString(),
+            timeZone: currentZone,
+          } : {}),
+        };
+        const lines = withNativeGraphWeekStart(event.recurrence, current.recurrence);
+        const { recurrence, exceptions } = toGraphRecurrence(start, lines);
+        const sameRecurrence = sameGraphRecurrence(current.recurrence, recurrence);
+        if (sameRecurrence || currentZone === toIanaTimeZone(recurrence.range.recurrenceTimeZone)) {
+          if (event.start && this.sameGraphStart(event.start, currentStart)) {
+            delete updateData.start;
+            delete updateData.isAllDay;
+          }
+          if (event.end && this.sameGraphStart(event.end, this.fromGraphDateTime(current.end, current.isAllDay))) {
+            delete updateData.end;
+          }
+        }
+        if (!sameRecurrence && exceptions.length) {
+          // Apply the native rule before removing exceptions. A rule change
+          // may regenerate instances, so resolve their IDs from the new rule.
+          const timing = { recurrence, start: updateData.start, end: updateData.end, isAllDay: updateData.isAllDay };
+          await this.httpClient.patch(eventPath, timing);
+          delete updateData.start;
+          delete updateData.end;
+          delete updateData.isAllDay;
+        } else if (!sameRecurrence) {
+          updateData.recurrence = recurrence;
+        }
+        await this.removeSeriesExceptions(eventPath, recurrence, exceptions);
         updateData.singleValueExtendedProperties = [{
-          id: 'String {66f5a359-4659-4830-9070-00047ec6ac6e} Name AlgaRRULE',
-          value: event.recurrence[0]
+          id: ALGA_RRULE_ID,
+          value: lines.join('\n')
         }];
       }
 
@@ -392,11 +534,64 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         ];
       }
 
-      const response = await this.httpClient.patch(`${calendarBase}/events/${eventId}`, updateData);
+      const response = await this.httpClient.patch(eventPath, updateData);
 
       return this.mapMicrosoftEventToExternal(response.data);
     } catch (error) {
       throw this.handleError(error, 'updateEvent');
+    }
+  }
+
+  private sameGraphStart(a: ExternalCalendarEvent['start'], b: ExternalCalendarEvent['start']): boolean {
+    if (a.dateTime && b.dateTime) {
+      return parseCalendarDateTime(a.dateTime, a.timeZone).getTime() === parseCalendarDateTime(b.dateTime, b.timeZone).getTime();
+    }
+    return Boolean(a.date && a.date === b.date);
+  }
+
+  private async removeSeriesExceptions(
+    eventPath: string,
+    recurrence: GraphRecurrence,
+    exceptions: ScheduleOccurrenceException[],
+  ): Promise<void> {
+    const instancePath = `${eventPath}/instances`;
+    const eventCollection = eventPath.slice(0, eventPath.lastIndexOf('/'));
+    const { type, interval } = recurrence.pattern;
+    const timeZone = toIanaTimeZone(recurrence.range.recurrenceTimeZone) ?? 'UTC';
+    // An exception can move within neighboring slots. Include that interval
+    // and use originalStart to distinguish it from an unrelated occurrence.
+    const days = type.endsWith('Yearly') ? 366 : type.endsWith('Monthly') ? 31 : type === 'weekly' ? 7 : 1;
+    const radius = (days * interval + 1) * DAY_MS;
+    for (const exception of exceptions) {
+      const slot = new Date(exception.value);
+      const params = {
+        startDateTime: new Date(slot.getTime() - radius).toISOString(),
+        endDateTime: new Date(slot.getTime() + radius).toISOString(),
+        $select: 'id,originalStart',
+      };
+      try {
+        let next: string | undefined = instancePath;
+        while (next) {
+          const response: { data: { value: { id: string; originalStart: string }[]; '@odata.nextLink'?: string } } =
+            await this.httpClient.get(next, next === instancePath ? { params } : undefined);
+          const instance = response.data.value.find(({ originalStart }) => exception.kind === 'instant'
+            ? Date.parse(originalStart) === slot.getTime()
+            : formatInTimeZone(new Date(originalStart), timeZone, 'yyyy-MM-dd') === exception.value);
+          if (instance) {
+            try {
+              await this.httpClient.delete(`${eventCollection}/${encodeURIComponent(instance.id)}`);
+            } catch (error) {
+              if (!graphEventMissing(error)) throw error;
+            }
+            break;
+          }
+          next = response.data['@odata.nextLink'];
+        }
+      } catch (error) {
+        // A failed instance request says nothing about whether the master
+        // exists. Keep the mapping available for the next outbound sync.
+        throw new Error(`Could not remove Outlook occurrence ${exception.value}`, { cause: error });
+      }
     }
   }
 
@@ -424,7 +619,9 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       await this.ensureValidToken();
 
       const calendarBase = this.getCalendarBasePath();
-      const response = await this.httpClient.get(`${calendarBase}/events/${eventId}`, { params: { '$expand': ALGA_PROPERTIES_EXPAND } });
+      const response = await this.httpClient.get(`${calendarBase}/events/${eventId}`, {
+        params: { '$select': EVENT_SELECT, '$expand': ALGA_PROPERTIES_EXPAND }
+      });
 
       return this.mapMicrosoftEventToExternal(response.data);
     } catch (error: any) {
@@ -453,7 +650,7 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
         params: {
           $filter: `start/dateTime ge '${startDate.toISOString()}' and end/dateTime le '${endDate.toISOString()}'`,
           $orderby: 'start/dateTime',
-          $select: 'id,subject,body,start,end,location,attendees,recurrence,webLink,createdDateTime,lastModifiedDateTime,organizer,isAllDay,sensitivity',
+          $select: EVENT_SELECT,
           $expand: ALGA_PROPERTIES_EXPAND
         }
       });
@@ -620,13 +817,13 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
    * Fetch incremental event changes via Microsoft Graph delta queries.
    */
   async fetchDeltaChanges(deltaLink?: string | null): Promise<{
-    changes: Array<{ id: string; changeType: 'updated' | 'deleted' }>;
+    changes: Array<CalendarEventChange>;
     deltaLink?: string;
     resetRequired?: boolean;
   }> {
     await this.ensureValidToken();
 
-    const changes: Array<{ id: string; changeType: 'updated' | 'deleted' }> = [];
+    const changes: Array<CalendarEventChange> = [];
     // Real Graph has no /events/delta — event change tracking is served by
     // calendarView/delta over an explicit date window, and it returns expanded
     // occurrences rather than series masters. The window below bounds only the
@@ -637,7 +834,8 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
     const initialUrl =
       '/me/calendarView/delta' +
       `?startDateTime=${encodeURIComponent(new Date(Date.now() - DELTA_WINDOW_PAST_MS).toISOString())}` +
-      `&endDateTime=${encodeURIComponent(new Date(Date.now() + DELTA_WINDOW_FUTURE_MS).toISOString())}`;
+      `&endDateTime=${encodeURIComponent(new Date(Date.now() + DELTA_WINDOW_FUTURE_MS).toISOString())}` +
+      `&$select=${encodeURIComponent('id,subject,start,end,type,seriesMasterId,originalStart,isAllDay,lastModifiedDateTime')}`;
     let requestUrl: string | undefined = deltaLink ?? initialUrl;
     let nextDeltaLink: string | undefined;
 
@@ -651,7 +849,12 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
             continue;
           }
           const changeType: 'updated' | 'deleted' = item['@removed'] ? 'deleted' : 'updated';
-          changes.push({ id: item.id, changeType });
+          changes.push({
+            id: item.id,
+            changeType,
+            ...(item.seriesMasterId ? { recurringEventId: item.seriesMasterId } : {}),
+            ...(item.originalStart ? { originalStart: item.originalStart } : {}),
+          });
         }
 
         requestUrl = response.data?.['@odata.nextLink'] || undefined;
@@ -811,16 +1014,32 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
       if (propertyName && property.value !== undefined) privateProperties[propertyName] = String(property.value);
     }
 
-    // Extract RRULE from extended properties if present
+    // The Alga representation includes the exclusions, which Graph stores
+    // on individual instances. Outlook-authored series may have no property.
     let recurrence: string[] | undefined;
-    if (event.singleValueExtendedProperties) {
-      const rruleProp = event.singleValueExtendedProperties.find(
-        (prop: any) => prop.id?.includes('AlgaRRULE')
-      );
-      if (rruleProp?.value) {
-        recurrence = [rruleProp.value];
-      }
+    const algaRRULE = (event.singleValueExtendedProperties || []).find(
+      (prop: any) => prop.id?.includes('AlgaRRULE')
+    )?.value;
+    if (typeof algaRRULE === 'string' && algaRRULE) {
+      recurrence = withNativeGraphWeekStart(algaRRULE.split(/\r?\n/), event.recurrence);
+    } else {
+      const nativeRecurrence = event.recurrence ? graphRecurrenceToRRULE(event.recurrence) : null;
+      if (nativeRecurrence) recurrence = [nativeRecurrence];
     }
+
+    // Graph answers start/end in UTC (no Prefer: outlook.timezone header), so the
+    // series' own zone has to come off the recurrence range or an Outlook series
+    // anchored in local time would drift an hour across every DST boundary.
+    const recurrenceTimeZone = toIanaTimeZone(event.recurrence?.range?.recurrenceTimeZone);
+
+    const graphType = typeof event.type === 'string' ? event.type.toLowerCase() : undefined;
+    const instanceType: ExternalCalendarEvent['instanceType'] =
+      graphType === 'seriesmaster' ? 'master'
+      : graphType === 'occurrence' ? 'occurrence'
+      : graphType === 'exception' ? 'exception'
+      : recurrence ? 'master'
+      : 'single';
+    const recurringEventId = event.seriesMasterId || undefined;
 
     return {
       id: event.id,
@@ -839,6 +1058,10 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
                        a.status?.response === 'tentative' ? 'tentative' : 'needsAction'
       })),
       recurrence,
+      ...(recurringEventId ? { recurringEventId } : {}),
+      ...(event.originalStart ? { originalStartTime: { dateTime: event.originalStart } } : {}),
+      ...(recurrenceTimeZone ? { recurrenceTimeZone } : {}),
+      instanceType,
       status: event.showAs === 'free' ? 'cancelled' : 'confirmed',
       htmlLink: event.webLink,
       created: event.createdDateTime,
@@ -853,10 +1076,25 @@ export class MicrosoftCalendarAdapter extends BaseCalendarAdapter {
   }
 
   private toGraphDateTime(value: ExternalCalendarEvent['start']) {
-    return {
-      dateTime: value.dateTime || `${value.date}T00:00:00`,
-      timeZone: value.timeZone || 'UTC',
-    };
+    const timeZone = value.timeZone || 'UTC';
+    const dateTime = value.dateTime || `${value.date}T00:00:00`;
+    if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateTime)) {
+      return { dateTime, timeZone };
+    }
+    const instant = parseCalendarDateTime(dateTime, timeZone);
+    const ianaZone = toIanaTimeZone(timeZone);
+    if (ianaZone) {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: ianaZone });
+        return {
+          dateTime: formatInTimeZone(instant, ianaZone, "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"),
+          timeZone,
+        };
+      } catch {
+        // Fall through to UTC when timeZone is not a valid IANA time zone.
+      }
+    }
+    return { dateTime: instant.toISOString(), timeZone: 'UTC' };
   }
 
   private fromGraphDateTime(value: any, isAllDay: boolean) {

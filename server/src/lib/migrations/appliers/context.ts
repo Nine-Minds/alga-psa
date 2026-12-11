@@ -1,10 +1,12 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { getUserWithRoles, tenantDb } from '@alga-psa/db';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { MigrationLedger } from '../MigrationLedger';
-import type { MigrationJobConfiguration } from '../types';
-import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
+import { validateTicketBoardConfiguration } from '../ticketBoardConfiguration';
+import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
 import type { AssetTypeField } from '@alga-psa/types';
+import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 
 /**
  * Shared state for one application run. Reference resolution goes through the
@@ -14,6 +16,8 @@ import type { AssetTypeField } from '@alga-psa/types';
 export class ApplierContext {
   private readonly referenceCache = new Map<string, string | null>();
   private readonly assetTypeFieldCache = new Map<string, AssetTypeField[]>();
+  private readonly boardSelectionCache = new Map<string, string[]>();
+  private contactActor: ContactCreateActor | undefined;
 
   constructor(
     readonly tenant: string,
@@ -21,12 +25,78 @@ export class ApplierContext {
     readonly attempt: number,
     readonly actorUserId: string,
     readonly configuration: MigrationJobConfiguration,
-    readonly ledger: MigrationLedger
+    readonly ledger: MigrationLedger,
+    readonly targetPolicies?: MigrationTargetPolicies,
+    /**
+     * The package manifest's `source_system`. Used as the realm of a carried
+     * source ticket number and as the organization of a carried comment author
+     * who named none, so imported history says where it came from.
+     */
+    readonly sourceSystem?: string | null
   ) {}
+
+  private actor: Awaited<ReturnType<typeof getUserWithRoles>> | undefined;
+
+  /**
+   * Re-checks the actor's permission inside the apply run. The AMP run is
+   * asynchronous, so the server action's check alone is not enough: the
+   * permission may have changed, or the job may have been scheduled by other
+   * means. Throws when the actor lacks it.
+   */
+  async requirePermission(trx: Knex.Transaction, resource: string, action: string): Promise<void> {
+    if (this.actor === undefined) {
+      this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
+    }
+    if (!this.actor || !(await hasPermission(this.actor, resource, action, trx))) {
+      throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
+    }
+  }
+
+  /**
+   * The run's actor as the contact create command reads it, loaded once per run. `actorUserId` is the user who
+   * started the run (migrationActions `requirePermission('manage')` -> `migration_apply` job `userId`); the
+   * command resolves roles, bundles and scope from the ids itself. A missing user throws, so the record fails.
+   */
+  async contactCreateActor(trx: Knex.Transaction): Promise<ContactCreateActor> {
+    if (this.contactActor) return this.contactActor;
+    const row = await tenantDb(trx, this.tenant)
+      .table('users')
+      .where({ user_id: this.actorUserId })
+      .first<{ user_id: string; user_type: ContactCreateActor['user_type'] }>('user_id', 'user_type');
+    if (!row) throw new Error('Migration actor user was not found; the contact cannot be created.');
+    this.contactActor = { user_id: row.user_id, user_type: row.user_type, tenant: this.tenant } as ContactCreateActor;
+    return this.contactActor;
+  }
+
+  /**
+   * Re-check the board values a record actually resolved to, against the same
+   * board ownership rules preflight used. Every ticket in a run resolves to
+   * one of a handful of combinations, so each distinct one costs its four
+   * queries once per run rather than once per ticket.
+   */
+  async boardSelectionErrors(
+    trx: Knex.Transaction,
+    selection: TicketMigrationConfiguration
+  ): Promise<string[]> {
+    const key = JSON.stringify([
+      selection.boardId,
+      selection.defaultRequesterClientId ?? null,
+      selection.defaultStatusId ?? null,
+      selection.defaultPriorityId ?? null,
+      selection.defaultCategoryId ?? null,
+      selection.defaultSubcategoryId ?? null,
+    ]);
+    const cached = this.boardSelectionCache.get(key);
+    if (cached !== undefined) return cached;
+    const errors = await validateTicketBoardConfiguration(trx, this.tenant, selection);
+    this.boardSelectionCache.set(key, errors);
+    return errors;
+  }
 
   async assetTypeFields(trx: Knex.Transaction, slug: string): Promise<AssetTypeField[]> {
     const cached = this.assetTypeFieldCache.get(slug);
     if (cached) return cached;
+    const { getAssetTypeBySlug } = await import('@alga-psa/assets/lib/assetTypeRegistry');
     const type = await getAssetTypeBySlug(trx, this.tenant, slug);
     const fields = type?.fields_schema ?? [];
     this.assetTypeFieldCache.set(slug, fields);

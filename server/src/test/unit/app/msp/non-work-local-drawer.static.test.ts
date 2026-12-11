@@ -15,6 +15,14 @@ describe('non-work local drawer outlets', () => {
     }
   });
 
+  it('wraps service-request drawer content in the workspace providers for the ticket drawer', () => {
+    const source = fs.readFileSync(path.join(appMspRoot, 'service-requests/layout.tsx'), 'utf8');
+    expect(source).toContain('<LocalDrawerOutlet workspaceContent />');
+
+    const settings = fs.readFileSync(path.join(appMspRoot, 'settings/layout.tsx'), 'utf8');
+    expect(settings).not.toContain('workspaceContent');
+  });
+
   it('does not reintroduce the workspace stack into the shell layout', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/DefaultLayout.tsx'), 'utf8');
 

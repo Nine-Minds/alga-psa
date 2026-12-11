@@ -2,7 +2,7 @@
  * CM L3c neutrality of native hot paths (A5, PLAN §2-3).
  *  - A PSA tenant's project search, task update and board comment-count batch issue 0 extra statements compared
  *    with the capability forced off (the kill switch never touches the database).
- *  - A participating tenant with the release flag off is still served (serves is sticky, PLAN §2).
+ *  - A participating tenant is served from durable participation alone; only the kill switch closes it (PLAN §2).
  *  - The board comment-count action counts past the old 1000-task cap for a co_managed workspace.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -39,8 +39,7 @@ import { serves } from '@alga-psa/core/capability';
 import { clearCapabilityCache } from '@alga-psa/core/capability/testing';
 import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
 
-const FLAG_ENV = 'FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE';
-const originalEnv = { force: process.env.FORCE_CAPABILITIES, flag: process.env[FLAG_ENV] };
+const originalEnv = { force: process.env.FORCE_CAPABILITIES };
 let db: Knex;
 let world: L3cWorld;
 let psaTask: L3cProject;
@@ -92,9 +91,7 @@ describe('CM L3c native-path neutrality and board comment counts', () => {
   }, 300_000);
 
   afterEach(() => {
-    for (const [key, value] of [['FORCE_CAPABILITIES', originalEnv.force], [FLAG_ENV, originalEnv.flag]] as const) {
-      if (value === undefined) delete process.env[key]; else process.env[key] = value;
-    }
+    if (originalEnv.force === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = originalEnv.force;
     clearCapabilityCache();
     resetCoManagedWorkspaceCache();
   });
@@ -133,9 +130,7 @@ describe('CM L3c native-path neutrality and board comment counts', () => {
     expect((await db('project_tasks').where({ tenant: world.sponsor, task_id: psaTask.taskIds[0] }).first()).task_name).toBe('native rename');
   });
 
-  it('participating tenant with release-v2-0-feature off is still served (PLAN §2: serves is sticky)', async () => {
-    // Authoritative flag targeting naming some other tenant: the flag is OFF for everyone else.
-    process.env[FLAG_ENV] = uuidv4();
+  it('participating tenants are served from durable participation alone (PLAN §2: serves is sticky)', async () => {
     clearCapabilityCache();
     expect((await serves('co-managed', world.sponsor)).served).toBe(true);
     expect((await serves('co-managed', world.customer)).served).toBe(true);

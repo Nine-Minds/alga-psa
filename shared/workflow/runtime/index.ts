@@ -16,6 +16,18 @@ export {
 } from './registries/moduleAvailabilityRegistry';
 export { registerWorkflowEmailProvider, getWorkflowEmailProvider, resetWorkflowEmailProvider } from './registries/workflowEmailRegistry';
 export type { WorkflowEmailProvider } from './registries/workflowEmailRegistry';
+export {
+  registerWorkflowInAppNotificationDispatcher,
+  getWorkflowInAppNotificationDispatcher,
+  resetWorkflowInAppNotificationDispatcher,
+  publishWorkflowInAppNotificationCreatedEvent,
+  registerWorkflowInAppNotificationEventPublisher,
+  type WorkflowInAppNotificationRecord,
+  type WorkflowInAppNotificationDispatcher,
+  type WorkflowInAppNotificationType,
+  type WorkflowInAppNotificationPriority,
+  type WorkflowInAppNotificationDeliveryStatus,
+} from './registries/workflowNotificationRegistry';
 export { WorkflowRuntimeV2 } from './runtime/workflowRuntimeV2';
 export * from './dateTriggerOccurrence';
 export * from './dateTriggerParams';
@@ -59,6 +71,7 @@ export {
   type MappingValidationOptions,
   type MappingValidationResult
 } from './validation/mappingValidator';
+export { parseActionInput, describeActionInputValidationError } from './validation/actionInputValidation';
 export {
   resolveMappingValue,
   resolveInputMapping,

@@ -29,9 +29,14 @@ const SUBTYPES = [
   { category: 'Tickets', name: 'Ticket Team Assigned', description: 'When a team is assigned to a ticket' },
   { category: 'Tickets', name: 'Board Ticket Created', description: 'When a ticket is created on a board you have a notification rule for' },
   { category: 'Tickets', name: 'Board Ticket Status Entered', description: 'When a ticket enters a status you have a board notification rule for' },
+  { category: 'Tickets', name: 'Board Client Reply Unassigned', description: 'When a client replies on an unassigned ticket on a board you have a notification rule for' },
+  { category: 'Tickets', name: 'Board Ticket Customer Reply', description: 'When a customer replies on a ticket on a board you have a notification rule for' },
+  { category: 'Tickets', name: 'Board Ticket Unassigned Escalation', description: 'When an unassigned ticket triggers an escalation reminder on a board you have a notification rule for' },
   { category: 'Tickets', name: 'Ticket Agent Assigned Client', description: 'When an individual agent is assigned to an existing ticket (client-facing)' },
   { category: 'Tickets', name: 'Ticket Created Client', description: 'When a new ticket is created (client-facing)' },
   { category: 'Tickets', name: 'Ticket Updated Client', description: 'When a ticket is modified (client-facing)' },
+  { category: 'Tickets', name: 'Ticket Comment Added Client', description: 'When a comment is added to a ticket (client-facing)' },
+  { category: 'Tickets', name: 'Ticket Closed Client', description: 'When a ticket is closed (client-facing)' },
   { category: 'Tickets', name: 'Ticket Auto-Close Warning', description: 'When a ticket is about to be closed automatically due to inactivity' },
   { category: 'Tickets', name: 'co-managed-routing', description: 'Escalation received, returned, or assignment of a shared (co-managed) ticket' },
   // Surveys
@@ -46,6 +51,8 @@ const SUBTYPES = [
   // Quotes
   { category: 'Quotes', name: 'Quote Email', description: 'Email sent to client with the quote attached' },
   { category: 'Quotes', name: 'Quote Reminder', description: 'Reminder email sent before a quote expires' },
+  { category: 'Quotes', name: 'Quote Accepted', description: 'Email to MSP staff when a client accepts a sent quote' },
+  { category: 'Quotes', name: 'Quote Rejected', description: 'Email to MSP staff when a client rejects a sent quote' },
   // Projects
   { category: 'Projects', name: 'Project Created', description: 'When a new project is created' },
   { category: 'Projects', name: 'Project Updated', description: 'When a project is modified' },

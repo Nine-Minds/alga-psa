@@ -9,7 +9,7 @@ import {
   tenantDeletionOrder,
   type TenantTableEntry,
 } from './tenantTableManifest';
-import type { TenantTableForeignKey } from './tenantTableForeignKeys';
+import { TENANT_TABLE_FOREIGN_KEYS, type TenantTableForeignKey } from './tenantTableForeignKeys';
 
 const ACTIVITY = path.resolve(__dirname, '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities.ts');
 
@@ -21,18 +21,38 @@ function parseActivityLiteral(): string[] {
 }
 
 describe('tenant table manifest golden order', () => {
-  it('computed order equals the activity literal element for element, with zero violations', () => {
+  it('shared manifest order matches shared entries in the activity literal', () => {
     const literal = parseActivityLiteral();
     const computed = computeTenantDeletionOrder();
+    const sharedTables = new Set(TENANT_TABLE_MANIFEST.map(entry => entry.table));
     expect(computed.violations).toEqual([]);
-    expect(computed.order).toEqual(literal);
-    expect(tenantDeletionOrder()).toEqual(literal);
+    expect(computed.order).toEqual(literal.filter(table => sharedTables.has(table)));
+    expect(computeTenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(computed);
+    expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 582 unique ordered names', () => {
+  it('has 648 unique ordered names, including catalog price books, comment attachment drafts, and board notification rule escalations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(582);
-    expect(new Set(order).size).toBe(582);
+    expect(order).toHaveLength(648);
+    expect(new Set(order).size).toBe(648);
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('catalog_price_book_staged_prices');
+    expect(order).toContain('comment_attachment_drafts');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {
+    const table = 'ticket_fixed_fee_services';
+    const entry = TENANT_TABLE_MANIFEST.find(entry => entry.table === table);
+    expect(entry).toMatchObject({ deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } });
+    const order = tenantDeletionOrder();
+    const foreignKeys = TENANT_TABLE_FOREIGN_KEYS.filter(fk => fk.child === table);
+    expect(foreignKeys.map(fk => fk.parent).sort()).toEqual(['clients', 'service_catalog', 'tenants', 'tickets']);
+    expect(order.indexOf(table)).toBeGreaterThan(-1);
+    for (const fk of foreignKeys.filter(fk => fk.parent !== 'tenants')) {
+      expect(order.indexOf(table), fk.name).toBeLessThan(order.indexOf(fk.parent));
+    }
   });
 
   it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {

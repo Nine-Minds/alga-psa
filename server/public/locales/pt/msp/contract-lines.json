@@ -62,7 +62,10 @@
         "invoiceLineDescriptionLabel": "Descrição da linha da fatura",
         "invoiceLineDescriptionPlaceholder": "por exemplo Manutenção mensal do sistema telefônico conforme o contrato de 2019",
         "nameLabel": "Nome da linha de contrato *",
-        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro"
+        "namePlaceholder": "por exemplo Suporte Gerenciado - Ouro",
+        "invoiceLineSubtitleLabel": "Subtítulo da linha da fatura",
+        "invoiceLineSubtitlePlaceholder": "p. ex. Endpoints gerenciados e backup",
+        "invoiceLineSubtitleHelp": "Mostrado como uma segunda linha esmaecida sob o título quando esta linha fixa aparece em uma fatura."
       },
       "cardTitle": "Editar linha de contrato: {{name}} (fixo)",
       "errors": {
@@ -820,6 +823,9 @@
       "missingField": "Falta um campo obrigatório da linha de contrato.",
       "missingFieldNamed": "Falta um campo obrigatório da linha de contrato: {{field}}.",
       "advanceTimingNotAllowed": "A faturação antecipada só está disponível para linhas de contrato fixas. As linhas por hora e por utilização são sempre faturadas após o período, depois de o trabalho ser realizado.",
+      "clientCadenceFrequencyNotAllowed": "Esta linha é faturada de acordo com o calendário de faturação do cliente ({{cycle}}), pelo que a sua tarifa é cobrada uma vez por período {{cycle}} e uma frequência {{frequency}} seria ignorada. Defina o preço da linha por período {{cycle}} ou mude-a para o calendário próprio do contrato para faturar {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Não é possível faturar aqui uma frequência {{frequency}}: o calendário de faturação do cliente é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere o calendário de faturação do cliente.",
+      "clientCadenceFrequencyUnsupported": "Não é possível faturar aqui uma frequência {{frequency}}: o calendário de faturação do cliente é {{cycle}} e o calendário próprio do contrato só suporta as frequências de faturação mensal, trimestral, semestral e anual. Defina o preço da linha por período {{cycle}} ou altere o calendário de faturação do cliente.",
       "versionConflict": "Esta linha de contrato foi alterada por outra pessoa desde que você começou a editar. Recarregue-a e aplique sua edição novamente."
     },
     "templateLine": {

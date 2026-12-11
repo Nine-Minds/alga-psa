@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
-import { Input } from '../components/Input';
+import { SearchInput } from '../components/SearchInput';
 import {
   buildSnippetSections,
   filterSnippets,
@@ -134,13 +134,15 @@ export function SnippetPicker({ isOpen, config, onClose, onPick }: SnippetPicker
       forceModal
       className="max-w-xl"
     >
-      <div onKeyDown={onKeyDown}>
-        <Input
+      <div>
+        <SearchInput
           id={`${prefix}-search`}
-          type="search"
+          className="w-full"
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onClear={() => setQuery('')}
+          onKeyDown={onKeyDown}
           placeholder={labels.searchPlaceholder}
           aria-label={labels.searchLabel}
           role="combobox"

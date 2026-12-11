@@ -5,7 +5,7 @@ import type { Asset, ColumnDefinition } from '@alga-psa/types';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -16,19 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import {
-  Laptop,
-  Server,
-  Smartphone,
-  Printer,
-  Network,
-  HardDrive,
-  CheckCircle2,
-  AlertTriangle,
-  Search,
-  MoreVertical,
-  PlusCircle,
-} from 'lucide-react';
+import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, PlusCircle } from 'lucide-react';
 import {
   listClientAssets,
   type ClientAssetType,
@@ -377,13 +365,13 @@ export function ClientDevicesPage() {
         <CardContent className="p-4">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="relative w-full max-w-xs">
-              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-              <Input
+              <SearchInput
                 id="devices-search"
                 placeholder={t('devices.searchPlaceholder', 'Search by name, tag, or serial')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
+                onClear={() => setSearch('')}
+                className="w-full h-9 text-sm"
               />
             </div>
             <CustomSelect

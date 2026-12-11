@@ -23,8 +23,9 @@ vi.mock('@alga-psa/db', async () => {
       table: (table: string) => conn(table),
       tenantJoin: (query: any) => query,
       // Rows are pre-merged into one table array in this fixture, so the
-      // lateral "first matching" join is a passthrough here as well.
+      // lateral "first matching" and derived-subquery joins are passthroughs here as well.
       tenantJoinFirstMatching: (query: any) => query,
+      tenantJoinSubquery: (query: any) => query,
     }),
   };
 });
@@ -171,6 +172,9 @@ function createBuilder(rows: Row[]) {
       });
       return builder;
     },
+    whereRaw: () => builder,
+    distinctOn: () => builder,
+    as: () => builder,
     orderByRaw: () => builder,
     select: (...columns: any[]) => {
       projection = columns.flat();

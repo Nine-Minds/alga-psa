@@ -121,7 +121,9 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
     loadActivities(notificationFilters);
   }, [notificationFilters, loadActivities]);
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and reset its filters.
   useEffect(() => {
     const tabId = notificationTabParam?.toLowerCase() || DEFAULT_TAB;
     if (tabId !== activeTab) {
@@ -137,7 +139,8 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
         });
       }
     }
-  }, [notificationTabParam, activeTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on URL changes only; see above
+  }, [notificationTabParam]);
 
   // Watch for changes in real-time notifications and auto-refresh
   useEffect(() => {

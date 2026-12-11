@@ -1,4 +1,5 @@
 import { TenantEntity } from './index';
+import type { AssetOwnership } from './assetCustody.interfaces';
 
 /**
  * Inventory module interfaces.
@@ -113,6 +114,8 @@ export type RmaEventType =
   | 'repair_received'
   | 'vendor_credited'
   | 'returned_to_client'
+  | 'dead_unit_shipped'
+  | 'vendor_receipt_confirmed'
   | 'closed'
   | 'note';
 
@@ -162,6 +165,14 @@ export interface IProductInventorySettings extends TenantEntity {
   preferred_vendor_id?: string | null;
   /** asset_type applied when a delivered serialized unit becomes a managed asset (F026); fallback 'unknown'. */
   default_asset_type?: string | null;
+  /**
+   * Partial spec info (flat field map, e.g. { os_type: 'Windows', os_version: '11' }) for the
+   * configured default_asset_type; merged into the extension payload of assets auto-created
+   * on delivery for this product. Keys not valid for the asset type are ignored.
+   */
+  default_asset_metadata?: Record<string, unknown> | null;
+  /** Ownership applied to assets auto-created on delivery ('client' | 'msp'); null/absent resolves to 'client'. Column arrives with the asset-ownership slice. */
+  default_asset_ownership?: AssetOwnership | null;
   created_at?: string | Date;
   updated_at?: string | Date;
 }
@@ -455,6 +466,8 @@ export interface IStockTransferLine extends TenantEntity {
   quantity: number;
   unit_id?: string | null;
   created_at?: string | Date;
+  /** Denormalized display field populated by transfer reads; a screen never shows the raw service_id. */
+  service_name?: string | null;
 }
 
 export interface IRmaCase extends TenantEntity {

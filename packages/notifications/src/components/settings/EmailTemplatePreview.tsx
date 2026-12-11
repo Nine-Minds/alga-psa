@@ -4,7 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Label } from "@alga-psa/ui/components/Label";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { resolveBrandLogoForPreview, type BrandLogoPreviewUrls } from "@alga-psa/email/branding";
-import { getSampleDataForPreview } from "../../lib/templateSampleData";
+import {
+  getSampleDataForPreview,
+  previewConditionPredicate,
+  replaceTemplateSampleVariables,
+} from "../../lib/templateSampleData";
 import {
   annotateHtmlSource,
   parseSourceRange,
@@ -25,35 +29,13 @@ const SOURCE_MAP_STYLES = `
  */
 export function replaceTemplateVariables(
   content: string,
-  data: Record<string, string>
+  data: Record<string, string>,
+  /** Which `{{#if}}` branches this sample row takes; shows them all by default. */
+  show?: (condition: string) => boolean
 ): string {
-  // Expand {{#each path}}...{{/each}} blocks once for preview, qualifying
-  // {{this.*}} references (including {{#if this.*}}) against the block's path
-  // so the registry's per-item examples (e.g. credits.items.creditId) resolve.
-  let result = content.replace(
-    /\{\{#each\s+([^{}\s]+)\s*\}\}([\s\S]*?)\{\{\/each\}\}/g,
-    (_match, path, blockContent: string) =>
-      blockContent.replace(
-        /(\{{2,3})(#if\s+)?this\.([^{}]+?)(\}{2,3})/g,
-        (_inner, open, ifTag, key, close) => `${open}${ifTag ?? ''}${path}.${key}${close}`
-      )
-  );
-
-  // Then, process {{#if condition}}...{{/if}} blocks.
-  // For preview, show the block content (with variables replaced) since sample data is available.
-  result = result.replace(
-    /\{\{#if\s+([^}]+)\}\}([\s\S]*?)\{\{\/if\}\}/g,
-    (_match, _condition, blockContent) => blockContent
-  );
-
-  // Then replace simple {{variable}} and raw-HTML {{{variable}}} placeholders.
-  // In the iframe preview we render HTML either way, so we treat both forms the same.
-  result = result.replace(/\{{2,3}([^{}]+)\}{2,3}/g, (match, key) => {
-    const trimmedKey = key.trim();
-    return trimmedKey in data ? data[trimmedKey] : match;
-  });
-
-  return result;
+  return show
+    ? replaceTemplateSampleVariables(content, data, show)
+    : replaceTemplateSampleVariables(content, data);
 }
 
 /**
@@ -96,6 +78,10 @@ export function EmailTemplatePreview({
     () => getSampleDataForPreview(templateName, htmlContent, subject),
     [templateName, htmlContent, subject]
   );
+  // Optional blocks are all on show, but a flag the sample row sets to false
+  // takes its else branch, so a template with two layouts previews the one its
+  // sample data describes.
+  const showCondition = useMemo(() => previewConditionPredicate(templateName), [templateName]);
 
   // The URLs, not the object: callers pass the status field straight through,
   // and a parent that rebuilds it per render must not re-resolve.
@@ -112,14 +98,14 @@ export function EmailTemplatePreview({
       const resolved = logoUrl || logoDarkUrl || logoWideUrl || logoWideDarkUrl
         ? resolveBrandLogoForPreview(annotated, { logoUrl, logoDarkUrl, logoWideUrl, logoWideDarkUrl })
         : annotated;
-      return replaceTemplateVariables(resolved, sampleData);
+      return replaceTemplateVariables(resolved, sampleData, showCondition);
     },
-    [htmlContent, sampleData, sourceMap, logoUrl, logoDarkUrl, logoWideUrl, logoWideDarkUrl]
+    [htmlContent, sampleData, showCondition, sourceMap, logoUrl, logoDarkUrl, logoWideUrl, logoWideDarkUrl]
   );
 
   const renderedSubject = useMemo(
-    () => subject ? replaceTemplateVariables(subject, sampleData) : undefined,
-    [subject, sampleData]
+    () => subject ? replaceTemplateVariables(subject, sampleData, showCondition) : undefined,
+    [subject, sampleData, showCondition]
   );
 
   // Clicking the rendered email selects the markup it came from.

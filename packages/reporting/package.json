@@ -24,9 +24,11 @@
   },
   "dependencies": {
     "@alga-psa/auth": "*",
+    "@alga-psa/authorization": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/formatting": "*",
+    "@alga-psa/licensing": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/tenancy": "*",
     "@alga-psa/types": "*",

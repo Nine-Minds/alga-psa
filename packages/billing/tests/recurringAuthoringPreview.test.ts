@@ -117,4 +117,70 @@ describe('recurring authoring preview copy', () => {
       ]),
     });
   });
+
+  // The panel names the client's cycle in its summary sentence. Generating the
+  // sample periods on a collapsed "monthly" made it contradict itself: it said
+  // "weekly" and listed month-long periods underneath.
+  it('samples the client cycle the summary names, for every cycle a client can be on', () => {
+    const weekly = getRecurringAuthoringPreview({
+      cadenceOwner: 'client',
+      billingTiming: 'advance',
+      billingFrequency: 'monthly',
+      clientBillingCycle: 'weekly',
+    }, mockT);
+    expect(weekly.cadenceOwnerSummary).toContain('weekly');
+    expect(weekly.materializedPeriods[0]).toEqual({
+      servicePeriodLabel: '2025-04-01 to 2025-04-08',
+      invoiceWindowLabel: '2025-04-01 to 2025-04-08',
+    });
+
+    const biWeekly = getRecurringAuthoringPreview({
+      cadenceOwner: 'client',
+      billingTiming: 'advance',
+      clientBillingCycle: 'bi-weekly',
+    }, mockT);
+    expect(biWeekly.materializedPeriods[0]).toEqual({
+      servicePeriodLabel: '2025-04-01 to 2025-04-15',
+      invoiceWindowLabel: '2025-04-01 to 2025-04-15',
+    });
+
+    // Stored underscore spelling folds to the canonical cycle, not to monthly.
+    // Client-cadence half-years are calendar-anchored, so the as-of date lands
+    // inside the Jan-Jul period rather than opening a new one.
+    const semiAnnual = getRecurringAuthoringPreview({
+      cadenceOwner: 'client',
+      billingTiming: 'advance',
+      clientBillingCycle: 'semi_annually',
+    }, mockT);
+    expect(semiAnnual.materializedPeriods[0]).toEqual({
+      servicePeriodLabel: '2025-01-01 to 2025-07-01',
+      invoiceWindowLabel: '2025-01-01 to 2025-07-01',
+    });
+  });
+
+  it('samples a semi-annual contract-cadence line on its own frequency', () => {
+    const preview = getRecurringAuthoringPreview({
+      cadenceOwner: 'contract',
+      billingTiming: 'advance',
+      billingFrequency: 'semi-annually',
+    }, mockT);
+    expect(preview.materializedPeriods[0]).toEqual({
+      servicePeriodLabel: '2025-04-08 to 2025-10-08',
+      invoiceWindowLabel: '2025-04-08 to 2025-10-08',
+    });
+  });
+
+  it('falls back to monthly only for a cycle the chosen cadence cannot schedule', () => {
+    // Contract cadence has no weekly generator; the frequency selects never
+    // offer it there, so a stale value must still render something sane.
+    const preview = getRecurringAuthoringPreview({
+      cadenceOwner: 'contract',
+      billingTiming: 'advance',
+      billingFrequency: 'weekly',
+    }, mockT);
+    expect(preview.materializedPeriods[0]).toEqual({
+      servicePeriodLabel: '2025-04-08 to 2025-05-08',
+      invoiceWindowLabel: '2025-04-08 to 2025-05-08',
+    });
+  });
 });

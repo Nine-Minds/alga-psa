@@ -41,6 +41,26 @@ export interface TaskPushParams {
   priority?: PushPriority;
 }
 
+export interface GenericPushParams {
+  expoPushToken: string;
+  title: string;
+  body: string;
+  tenant: string;
+  priority?: PushPriority;
+  link?: string | null;
+}
+
+export interface ScheduleReminderPushParams {
+  expoPushToken: string;
+  title: string;
+  body: string;
+  entryId: string;
+  workItemType: string | null;
+  workItemId: string | null;
+  tenant: string;
+  priority?: PushPriority;
+}
+
 function buildPushMessage(params: {
   expoPushToken: string;
   title: string;
@@ -75,6 +95,44 @@ export function buildTaskPushMessage(params: TaskPushParams): ExpoPushMessage {
   return buildPushMessage({
     ...params,
     data: { taskId: params.taskId, url: `alga://project-task/${params.taskId}` },
+  });
+}
+
+/**
+ * Push message for non-ticket/non-task notifications (e.g., unlinked workflow-custom).
+ * Omits ticketId/taskId so mobile notificationRouting opens the app cleanly without
+ * navigating to a missing entity screen.
+ */
+export function buildGenericPushMessage(params: GenericPushParams): ExpoPushMessage {
+  const data: Record<string, unknown> = { kind: 'generic' };
+  const trimmedLink = params.link?.trim();
+  if (trimmedLink) {
+    data.link = trimmedLink;
+  }
+  return buildPushMessage({
+    ...params,
+    data,
+  });
+}
+
+/**
+ * Routes taps through the mobile schedule-reminder handler. Top-level `ticketId`
+ * and `taskId` keys are intentionally omitted so the foreground listener toasts
+ * instead of auto-navigating on arrival.
+ */
+export function buildScheduleReminderPushMessage(params: ScheduleReminderPushParams): ExpoPushMessage {
+  return buildPushMessage({
+    expoPushToken: params.expoPushToken,
+    title: params.title,
+    body: params.body,
+    priority: params.priority,
+    data: {
+      kind: 'schedule-reminder',
+      entryId: params.entryId,
+      workItemType: params.workItemType,
+      workItemId: params.workItemId,
+      url: 'alga://schedule',
+    },
   });
 }
 

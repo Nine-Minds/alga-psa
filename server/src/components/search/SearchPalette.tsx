@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useTransition } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState, useTransition } from 'react';
 import { Command } from 'cmdk';
 import { Search } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -10,7 +10,10 @@ import {
   searchAppTypeaheadAction,
   type SearchResultRow,
 } from '@/lib/actions/searchActions';
-import { CommandPalette } from './CommandPalette';
+
+// The command palette loads the first time its shortcut opens it, not with every page; it stays mounted
+// afterwards so closing and reopening keep their state.
+const CommandPalette = lazy(() => import('./CommandPalette').then((module) => ({ default: module.CommandPalette })));
 
 function toDomIdPart(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -32,6 +35,13 @@ export default function SearchPalette({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const hasOpenedCommandPalette = useRef(false);
+  if (isCommandPaletteOpen) hasOpenedCommandPalette.current = true;
+  const commandPalette = hasOpenedCommandPalette.current ? (
+    <Suspense fallback={null}>
+      <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+    </Suspense>
+  ) : null;
   const [focusAfterExpand, setFocusAfterExpand] = useState(false);
   const [isPending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -177,12 +187,15 @@ export default function SearchPalette({
   if (collapsed) {
     return (
       <>
-        <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+        {commandPalette}
+        {/* Rail-relative tokens, not fixed greys: a collapsed rail that paints
+            lighter than the expanded one reads as a different app. my-2 keeps the
+            box at the same height as the expanded input's wrapper. */}
         <button
           id="app-search-collapsed-button"
           type="button"
           onClick={onCollapsedClick}
-          className="mx-3 my-3 flex h-10 w-10 items-center justify-center rounded-md border border-gray-500/70 bg-white/10 text-gray-300 hover:bg-white/15"
+          className="mx-3 my-2 flex h-10 w-10 items-center justify-center rounded-md border border-sidebar-text/20 bg-sidebar-text/5 text-sidebar-icon hover:bg-sidebar-text/10"
           aria-label={t('search.placeholder')}
         >
           <Search className="h-5 w-5" aria-hidden="true" />
@@ -193,7 +206,7 @@ export default function SearchPalette({
 
   return (
     <div className="px-4 py-2">
-      <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+      {commandPalette}
       <Command shouldFilter={false} className="relative">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-icon" aria-hidden="true" />
@@ -210,7 +223,7 @@ export default function SearchPalette({
             onValueChange={handleQueryChange}
             onKeyDown={handleInputKeyDown}
             placeholder={t('search.placeholder')}
-            className="app-sidebar-search-input h-10 w-full rounded-md border border-gray-500/70 bg-white/10 py-2 pl-8 pr-3 text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
+            className="app-sidebar-search-input h-10 w-full rounded-md border border-sidebar-text/20 bg-sidebar-text/5 py-2 pl-8 pr-3 text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
           />
         </div>
         {isOpen && (

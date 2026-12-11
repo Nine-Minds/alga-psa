@@ -1,11 +1,14 @@
 'use server';
 
+import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction, normalizeIanaTimeZone, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
-import { withAuth, type AuthContext } from '@alga-psa/auth';
+import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import {
@@ -29,6 +32,7 @@ import {
 import {
   getAvailableServicesForClient,
   getServicesForPublicBooking,
+  getPortalBookingConfig,
   getAvailableTimeSlots as getTimeSlotsFromService,
   getAvailableDates as getDatesFromService
 } from '../../services/availabilityService';
@@ -484,7 +488,7 @@ export const createAppointmentRequest = withAuth(async (
       };
 
       // Human-work guard (R5.3): a technician assigned to an appointment must be an active internal user.
-      await assertHumanWorkAssignee(trx, tenant, [validatedData.preferred_assigned_user_id]);
+      await assertHumanWorkAssignee(trx, tenant, [validatedData.preferred_assigned_user_id], { kind: 'unscoped', surface: 'appointment_request' });
       await tenantDb(trx, tenant).table('appointment_requests').insert(newRequest);
 
       return await tenantDb(trx, tenant).table('appointment_requests')
@@ -890,7 +894,7 @@ export const updateAppointmentRequest = withAuth(async (
     await withTransaction(db, async (trx: Knex.Transaction) => {
       // Human-work guard (R5.3): a technician assigned to an appointment must be an active internal user.
       if (validatedData.preferred_assigned_user_id !== existingRequest.preferred_assigned_user_id) {
-        await assertHumanWorkAssignee(trx, tenant, [validatedData.preferred_assigned_user_id]);
+        await assertHumanWorkAssignee(trx, tenant, [validatedData.preferred_assigned_user_id], { kind: 'unscoped', surface: 'appointment_request' });
       }
       await tenantDb(trx, tenant).table('appointment_requests')
         .where({
@@ -1540,7 +1544,8 @@ export const cancelAppointmentRequest = withAuth(async (
  */
 export const getAvailableServicesAndTickets = withAuth(async (
   currentUser: IUserWithRoles,
-  { tenant }: AuthContext
+  { tenant }: AuthContext,
+  includeServiceId?: string
 ): Promise<AppointmentRequestResult<{
   services: Array<{
     service_id: string;
@@ -1548,11 +1553,15 @@ export const getAvailableServicesAndTickets = withAuth(async (
     description?: string;
     service_type?: string;
     default_rate?: number;
+    unit_of_measure?: string;
   }>;
+  default_service_id: string | null;
+  show_service_rates: boolean;
   tickets: Array<{
     ticket_id: string;
     ticket_number: string;
     title: string;
+    source_ticket_numbers: string[];
   }>;
 }>> => {
   try {
@@ -1582,9 +1591,15 @@ export const getAvailableServicesAndTickets = withAuth(async (
 
     const clientId = contact.client_id;
 
+    // The MSP curates this menu in Availability Settings → Service Rules.
+    const bookingConfig = await getPortalBookingConfig(tenant);
+
     // Get available services for the client from two sources:
-    // 1. Services from active contracts
-    const contractServices = await getAvailableServicesForClient(tenant, clientId);
+    // 1. Services from active contracts (skipped when the MSP only wants its
+    //    explicitly configured bookable services on the portal)
+    const contractServices = bookingConfig.hideContractServices
+      ? []
+      : await getAvailableServicesForClient(tenant, clientId);
 
     // 2. Services that allow booking without a contract
     const publicServices = await getServicesForPublicBooking(tenant);
@@ -1604,19 +1619,77 @@ export const getAvailableServicesAndTickets = withAuth(async (
       }
     });
 
+    // Editing an existing request must still render its own service, even when
+    // the curation above no longer lists it.
+    if (includeServiceId && !servicesMap.has(includeServiceId)) {
+      const existingService = await withTransaction(db, async (trx: Knex.Transaction) => {
+        const scopedDb = tenantDb(trx, tenant);
+        const query = scopedDb.table('service_catalog as sc')
+          .where({ 'sc.service_id': includeServiceId })
+          .select(
+            'sc.service_id',
+            'sc.service_name',
+            'sc.description as service_description',
+            'st.name as service_type',
+            'sc.default_rate',
+            'sc.unit_of_measure'
+          );
+        scopedDb.tenantJoin(query, 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' });
+        return await query.first();
+      });
+
+      if (existingService) {
+        servicesMap.set(existingService.service_id, existingService);
+      }
+    }
+
     const services = Array.from(servicesMap.values());
 
-    // Get open tickets for the client
-    const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tickets')
-        .where({
-          client_id: clientId
+    // Only the MSP's own choice preselects a service. A tenant that happens to
+    // have a single bookable service is not a decision anybody made, so "No
+    // default" leaves the client to pick rather than silently locking in
+    // whatever one service exists.
+    const defaultServiceId = bookingConfig.defaultServiceId
+      && servicesMap.has(bookingConfig.defaultServiceId)
+      ? bookingConfig.defaultServiceId
+      : null;
+
+    // Apply the same board/contact/profile scope as the portal ticket list
+    // before limiting results or loading any external identities.
+    const canReadTickets = await hasPermission(currentUser, 'ticket', 'read', db);
+    const tickets = canReadTickets ? await withTransaction(db, async (trx: Knex.Transaction) => {
+      const scopedDb = tenantDb(trx, tenant);
+      const visibility = await getClientContactVisibilityContext(trx, tenant, currentUser.contact_id!);
+      // The visibility filter hands back an untyped builder, so name the
+      // selected shape here rather than letting the rows decay to `any`.
+      const rows: Array<{ ticket_id: string; ticket_number: string; title: string }> =
+        await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
+          boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
+          billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+          sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
         })
-        .whereNull('closed_at')
-        .select('ticket_id', 'ticket_number', 'title')
-        .orderBy('entered_at', 'desc')
-        .limit(50); // Limit to recent 50 tickets
-    });
+          .where({
+            client_id: clientId
+          })
+          .whereNull('closed_at')
+          .select('ticket_id', 'ticket_number', 'title')
+          .orderBy('entered_at', 'desc')
+          .limit(50); // Limit to recent 50 tickets
+      // Only public origin links on tickets already authorized for this client
+      // may reach the browser. Keep separate tickets when source numbers overlap.
+      const canReadOrigins = rows.length > 0 && await canSearchTicketOrigins(trx, tenant, currentUser);
+      const origins = !canReadOrigins ? [] : await scopedDb.table('external_entity_links')
+        .where({ entity_type: 'ticket', relationship: 'origin', portal_visible: true })
+        .whereRaw('?? = ??', ['entity_id', 'ticket_id'])
+        .whereIn('ticket_id', rows.map(row => row.ticket_id))
+        .select('ticket_id', 'external_id');
+      return rows.map(row => ({
+        ...row,
+        source_ticket_numbers: [...new Set(origins
+          .filter(origin => origin.ticket_id === row.ticket_id)
+          .map(origin => origin.external_id as string))],
+      }));
+    }) : [];
 
     return {
       success: true,
@@ -1626,12 +1699,19 @@ export const getAvailableServicesAndTickets = withAuth(async (
           service_name: s.service_name,
           description: s.service_description,
           service_type: s.service_type,
-          default_rate: s.default_rate
+          // Hidden rates are withheld here, not just unrendered, so the price
+          // never reaches the browser. bigint rates arrive as strings from some
+          // drivers; a $0 rate must stay numeric 0 so the portal can hide it.
+          default_rate: bookingConfig.showServiceRates ? Number(s.default_rate ?? 0) : undefined,
+          unit_of_measure: bookingConfig.showServiceRates ? s.unit_of_measure : undefined
         })),
+        default_service_id: defaultServiceId,
+        show_service_rates: bookingConfig.showServiceRates,
         tickets: tickets.map(t => ({
           ticket_id: t.ticket_id,
           ticket_number: t.ticket_number,
-          title: t.title
+          title: t.title,
+          source_ticket_numbers: t.source_ticket_numbers,
         }))
       }
     };

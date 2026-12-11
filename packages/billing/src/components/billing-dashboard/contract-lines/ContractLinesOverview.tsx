@@ -6,7 +6,7 @@ import { Box, Card, Heading } from '@radix-ui/themes';
 import { toast } from 'react-hot-toast'; // Import toast
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
-import { MoreVertical, Plus, Search, XCircle } from 'lucide-react';
+import { MoreVertical, Plus, XCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   DropdownMenu,
@@ -26,7 +26,7 @@ import {
   useFormatContractLineType,
 } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -242,17 +242,16 @@ const ContractLinesOverview: React.FC = () => {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {/* Search bar */}
           <div className="relative">
-            <Input
+            <SearchInput
               id="contract-line-search"
-              type="text"
               placeholder={t('overview.filters.searchPlaceholder', {
                 defaultValue: 'Search contract line presets',
               })}
-              className="pl-10 pr-4 py-2 w-64"
+              className="py-2 w-64 h-9 text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onClear={() => setSearchTerm('')}
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" />
           </div>
 
           {/* Type filter */}

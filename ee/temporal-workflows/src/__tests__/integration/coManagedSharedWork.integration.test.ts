@@ -19,14 +19,12 @@ import { saveCoManagedDelegatedGrant, revokeCoManagedDelegatedGrant, executeCoMa
   coManagedDelegatedReceipts, CoManagedDelegationError } from '../../../../../packages/co-managed/src/delegatedAdministration';
 import { prepareNativeAccessOperation } from './helpers/coManagedFixtures';
 import '../../../../../packages/co-managed/src/capability';
-import { registerFeatureFlagChecker } from '../../../../../packages/core/src/lib/features';
 import { clearCapabilityCache } from '../../../../../packages/core/src/capability/testing';
 
 // Same substitutions as coManagedProvisioning.integration.test.ts: transport and framework seams only.
 // No authentication, permission, lifecycle or policy function is replaced.
 const delivery = vi.hoisted(() => ({ send: vi.fn() }));
 const actorState = vi.hoisted(() => ({ user: null as any, session: null as any }));
-const flag = vi.hoisted(() => ({ on: true }));
 const admission = vi.hoisted(() => ({ fn: null as any }));
 vi.mock('../../../../../server/src/lib/co-managed/admitSponsor', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../../../server/src/lib/co-managed/admitSponsor')>();
@@ -75,8 +73,8 @@ beforeAll(async () => {
   process.env.DB_PORT = process.env.CO_MANAGED_TEST_DB_PORT ?? inheritedDbPort ?? '5432';
   process.env.NEXTAUTH_SECRET = 'co-managed-integration-test-secret';
   process.env.CAPABILITY_CACHE_TTL_MS = '0';
-  // The real gate, with the release flag as the only seam: eligibility, participation and product code are the real rows.
-  registerFeatureFlagChecker(async () => flag.on);
+  // The real gate with no seam at all: eligibility, participation and product code are the real rows,
+  // and the kill switch is the only way to close it.
   process.env.NEXT_PUBLIC_BASE_URL = 'https://app.example.test';
   const root = path.resolve(__dirname, '../../../../..');
   migrationWork = mkdtempSync(path.join(tmpdir(), 'co-managed-schema-'));
@@ -97,7 +95,7 @@ afterAll(async () => {
   } finally { await admin.destroy(); if (migrationWork) rmSync(migrationWork, { recursive: true, force: true }); }
 });
 
-afterEach(() => { delete process.env.FORCE_CAPABILITIES; flag.on = true; clearCapabilityCache(); });
+afterEach(() => { delete process.env.FORCE_CAPABILITIES; clearCapabilityCache(); });
 
 type Session = { kind: 'session'; tenant: string; userId: string; sessionId: string };
 
@@ -202,6 +200,60 @@ describe.sequential('L2 access matrix against real rows', () => {
     await replaceCoManagedCustomerScope(db, w.customerAdmin, w.target, await w.revision(),
       { visibilityMode: 'board_scope', boards: [{ id: w.boardId, canCollaborate: true }], projects: [] });
     expect(await listed(w, w.MT.actor)).toEqual([w.ticketId]);
+  });
+});
+
+describe.sequential('Customer Tickets keyset paging against real rows', () => {
+  it('pages by opaque cursor with bounded queries, ties across page boundaries, and per-row filtering', async () => {
+    const w = await world();
+    const status = await w.customer.table('statuses').where('item_type', 'ticket').first();
+    const clientId = (await w.customer.table('clients').first()).client_id;
+    const otherBoard = randomUUID();
+    await w.customer.table('boards').insert({ tenant: w.customerTenant, board_id: otherBoard, board_name: 'Unshared', is_inactive: false });
+    const ticket = (board: string, entered: string, title: string) => ({ tenant: w.customerTenant, ticket_id: randomUUID(), title, ticket_number: `K-${randomUUID().slice(0, 8)}`,
+      client_id: clientId, board_id: board, status_id: status.status_id, entered_by: w.customerAdmin.userId, entered_at: entered });
+    // Three ties of 4 (spanning page boundaries of 5) plus sub-millisecond neighbours that a Date round-trip would collapse.
+    const shared = [0, 1, 2].flatMap(slot => [0, 1, 2, 3].map(() => ticket(w.boardId, `2026-02-0${slot + 1}T00:00:00Z`, 'tie')));
+    shared.push(ticket(w.boardId, '2026-03-01T00:00:00.000100Z', 'micro-a'), ticket(w.boardId, '2026-03-01T00:00:00.000900Z', 'micro-b'));
+    const nullEntered = { ...ticket(w.boardId, '2026-01-01T00:00:00Z', 'no entered_at'), entered_at: null };
+    shared.push(nullEntered as any);
+    const hidden = [ticket(otherBoard, '2026-03-05T00:00:00Z', 'unscoped'), ticket(otherBoard, '2026-01-15T00:00:00Z', 'unscoped')];
+    await w.customer.table('tickets').insert([...shared, ...hidden]);
+    // Oracle: the database's own ordering of the readable corpus (fixture ticket included), NULLs last.
+    const expected = (await w.customer.table('tickets').where('board_id', w.boardId).orderByRaw('entered_at DESC NULLS LAST').orderBy('ticket_id')).map(t => t.ticket_id);
+    expect(expected).toHaveLength(shared.length + 1);
+    expect(expected[expected.length - 1]).toBe(nullEntered.ticket_id);
+    expect(expected.indexOf(shared[13].ticket_id)).toBeLessThan(expected.indexOf(shared[12].ticket_id)); // micro-b before micro-a: ms rounding would tie them
+    // Every ticket SELECT's actual LIMIT binding.
+    const limits: number[] = [];
+    const watch = (query: { sql: string; bindings: unknown[] }) => {
+      if (!/from "tickets"/i.test(query.sql)) return;
+      const match = /\blimit \$(\d+)/i.exec(query.sql);
+      expect(match, `ticket query without a LIMIT: ${query.sql}`).not.toBeNull();
+      limits.push(Number(query.bindings[Number(match![1]) - 1]));
+    };
+    db.on('query', watch);
+    const seen: string[] = [];
+    try {
+      let cursor: string | undefined;
+      for (let guard = 0; guard < 20; guard++) {
+        const page = await listCoManagedCustomerTickets(db, w.MT.actor, { cursor, pageSize: 5 });
+        if (page.hasMore) expect(page.rows).toHaveLength(5);
+        seen.push(...page.rows.map(r => r.resource.id));
+        if (!page.hasMore) { expect(page.nextCursor).toBeNull(); break; }
+        cursor = page.nextCursor!;
+      }
+    } finally { db.removeListener('query', watch); }
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toEqual(expected);
+    expect(seen.some(id => hidden.some(h => h.ticket_id === id))).toBe(false);
+    expect(limits.length).toBeGreaterThanOrEqual(3);
+    expect(limits.every(limit => limit === 6)).toBe(true);
+    // Legacy page is served by cursor walking and agrees with it; abusive values are refused.
+    const legacy = await listCoManagedCustomerTickets(db, w.MT.actor, { page: 1, pageSize: 5 });
+    expect(legacy.rows.map(r => r.resource.id)).toEqual(seen.slice(5, 10));
+    for (const page of [1e9, Number.NaN, Infinity, -1, 1.5]) await denied(listCoManagedCustomerTickets(db, w.MT.actor, { page, pageSize: 5 }));
+    await denied(listCoManagedCustomerTickets(db, w.MT.actor, { cursor: 'garbage' }));
   });
 });
 
@@ -350,11 +402,21 @@ describe.sequential('(d) the psa budget', () => {
       order_number: 1, is_closed: false, created_by: userId });
     await home.table('tickets').insert({ tenant, ticket_id: ticketId, title: 'Plain psa ticket', ticket_number: 'PSA-1', client_id: clientId, board_id: boardId,
       status_id: statusId, entered_by: userId, entered_at: new Date() });
-    const commentId = randomUUID(), threadId = randomUUID();
-    await home.table('comment_threads').insert({ tenant, thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId, created_by: userId });
-    await home.table('comments').insert({ tenant, comment_id: commentId, thread_id: threadId, ticket_id: ticketId, user_id: userId, author_type: 'internal',
-      note: 'hello', is_internal: false, is_resolution: false });
-    actorState.user = { tenant, user_id: userId, user_type: 'internal', username: `psa-${userId}`, email: `psa-${userId}@example.test` };
+    const expectedComments = [
+      { comment_id: randomUUID(), note: 'hello', is_internal: false },
+      { comment_id: randomUUID(), note: 'private PSA note', is_internal: true },
+    ];
+    for (const comment of expectedComments) {
+      const threadId = randomUUID();
+      await home.table('comment_threads').insert({ tenant, thread_id: threadId, ticket_id: ticketId,
+        root_comment_id: comment.comment_id, created_by: userId, is_internal: comment.is_internal });
+      await home.table('comments').insert({ tenant, thread_id: threadId, ticket_id: ticketId, user_id: userId,
+        author_type: 'internal', is_resolution: false, ...comment });
+    }
+    // Authentication loads the user row, including the database-enforced seat marker. A
+    // hand-built row without it deliberately takes the conservative seat-table read path.
+    actorState.user = await home.table('users').where({ user_id: userId }).first();
+    expect(actorState.user.seat_reader).toBe(false);
 
     process.env.FORCE_CAPABILITIES = 'co-managed:off';
     const { getConsolidatedTicketData } = await import('../../../../../packages/tickets/src/actions/optimizedTicketActions');
@@ -365,14 +427,15 @@ describe.sequential('(d) the psa budget', () => {
     try { data = await runWithTenant(tenant, () => getConsolidatedTicketData(ticketId)); } finally { db.removeListener('query', record); }
     expect(data?.ticket?.ticket_id ?? data?.ticket_id, JSON.stringify(data)?.slice(0, 300)).toBe(ticketId);
     expect(captured.length).toBeGreaterThan(0);
-    expect(JSON.stringify(data)).toContain('hello'); // the comment read really happened on this path
+    expect(data.comments).toHaveLength(expectedComments.length);
+    expect(data.comments).toEqual(expect.arrayContaining(expectedComments.map(comment => expect.objectContaining(comment))));
     expect(captured.filter(sql => COMANAGED_TABLE.test(sql))).toEqual([]);
   });
 });
 
 
-// The real capability gate (flag + entitlement + product code), real actions, real rows. Only the session
-// lookup and the release-flag provider are seams.
+// The real capability gate (entitlement + participation + product code), real actions, real rows. Only the
+// session lookup is a seam.
 describe.sequential('policy actions gate by relationship side', () => {
   const COMANAGED_TABLE = /\b(co_management_\w+|co_managed_\w+|collaboration_actor_references)\b/i;
   const asUser = async (tenant: string, userId: string) => {
@@ -471,14 +534,10 @@ describe.sequential('policy actions gate by relationship side', () => {
     }
   });
 
-  it('(d) flag off refuses the sponsor; the customer is still served; a psa tenant with no entitlement never reaches the policy tables', async () => {
+  it('(d) the customer is served by participation; a psa tenant with no entitlement never reaches the policy tables', async () => {
     const w = await world();
     const a = await actions();
-    flag.on = false;
-    await sessionOf(w, w.sponsorTenant, w.admin.userId);
-    const sponsorError = await a.getCoManagedPolicyAction(w.relationshipId).then(() => null, (e: any) => e);
-    expect(sponsorError?.code).toBe('CAPABILITY_UNAVAILABLE');
-    // serves has no flag by design: an existing customer workspace keeps working.
+    // The customer workspace holds no entitlement of its own: participation alone serves it.
     await sessionOf(w, w.customerTenant, w.customerAdmin.userId);
     expect(await a.getCoManagedPolicyAction(w.relationshipId)).toMatchObject({ ok: true, side: 'customer' });
     // A psa tenant that was never entitled: refused, and nothing beyond the gate's own resolver reads is issued.
@@ -486,12 +545,9 @@ describe.sequential('policy actions gate by relationship side', () => {
     await tenantDb(db, plain.tenant).table('tenants').insert({ tenant: plain.tenant, client_name: 'Plain MSP', email: `plain-${plain.tenant}@example.test`, plan: 'pro', product_code: 'psa' });
     await tenantDb(db, plain.tenant).table('users').insert({ tenant: plain.tenant, user_id: plain.requested_by, username: `plain-${plain.requested_by}`,
       email: `plain-${plain.requested_by}@example.test`, first_name: 'Plain', last_name: 'Admin', hashed_password: 'x', user_type: 'internal', is_inactive: false });
-    for (const on of [false, true]) {
-      flag.on = on; clearCapabilityCache();
-      await sessionOf(w, plain.tenant, plain.requested_by);
-      const { seen, value } = await capture(() => a.getCoManagedPolicyAction(plain.relationship_id).then(() => null, (e: any) => e));
-      expect((value as any)?.code).toBe('CAPABILITY_UNAVAILABLE');
-      expect(seen.filter(sql => /co_management_(board|project|staff|policy|scopes)|co_managed_provisioning_operations|co_management_relationships.*relationship_id/i.test(sql) && !/distinct/i.test(sql))).toEqual([]);
-    }
+    await sessionOf(w, plain.tenant, plain.requested_by);
+    const { seen, value } = await capture(() => a.getCoManagedPolicyAction(plain.relationship_id).then(() => null, (e: any) => e));
+    expect((value as any)?.code).toBe('CAPABILITY_UNAVAILABLE');
+    expect(seen.filter(sql => /co_management_(board|project|staff|policy|scopes)|co_managed_provisioning_operations|co_management_relationships.*relationship_id/i.test(sql) && !/distinct/i.test(sql))).toEqual([]);
   });
 });
