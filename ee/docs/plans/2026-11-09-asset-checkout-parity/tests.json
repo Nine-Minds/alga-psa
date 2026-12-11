@@ -470,7 +470,7 @@
   {
     "id": "T051",
     "description": "Integration: an asset.checked_out subscription receives deliveries from UI, bulk and REST checkouts with allowlisted payloads; a legacy asset.* row stays non-delivering",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F108",
       "F109",

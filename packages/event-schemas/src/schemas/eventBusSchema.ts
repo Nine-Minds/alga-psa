@@ -907,6 +907,7 @@ export const ClientContractEventPayloadSchema = BasePayloadSchema.extend({
 
 export const AssetDeletedPayloadSchema = BasePayloadSchema.extend({
   assetId: z.string().guid(),
+  clientId: z.string().guid().optional(),
   userId: z.string().guid().optional(),
   timestamp: z.string().datetime().optional(),
 });

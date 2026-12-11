@@ -102,6 +102,7 @@ export function buildAssetCreatedPayload(params: {
 
 export function buildAssetUpdatedPayload(params: {
   assetId: string;
+  clientId?: string;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
   updatedPaths: string[];
@@ -124,8 +125,14 @@ export function buildAssetUpdatedPayload(params: {
     };
   }
 
+  const resolvedClientId =
+    nonEmptyString(params.clientId)
+    ?? nonEmptyString(typeof params.after.client_id === 'string' ? params.after.client_id : undefined)
+    ?? nonEmptyString(typeof params.before.client_id === 'string' ? params.before.client_id : undefined);
+
   return builtWorkflowPayload('ASSET_UPDATED', {
     assetId: params.assetId,
+    ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
     ...(params.updatedByUserId ? { updatedByUserId: params.updatedByUserId } : {}),
     ...(params.updatedAt ? { updatedAt: normalizeChangeValue(params.updatedAt) } : {}),
     ...(updatedFields.length ? { updatedFields } : {}),
