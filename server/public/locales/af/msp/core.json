@@ -1,0 +1,899 @@
+{
+  "nav": {
+    "home": "Tuis",
+    "userActivities": "Gebruikersaktiwiteite",
+    "tickets": "Ondersteuningskaartjies",
+    "serviceRequests": "Diensversoeke",
+    "serviceRequestsManage": "Bestuur versoeke",
+    "serviceRequestsSubmit": "Dien namens ’n kontakpersoon in…",
+    "surveys": "Opnames",
+    "projects": "Projekte",
+    "projectsAll": "Alle projekte",
+    "projectsTemplates": "Sjablone",
+    "clients": "Kliënte",
+    "opportunities": "Verkoopsgeleenthede",
+    "marketing": {
+      "label": "Bemarking",
+      "calendar": "Kalender",
+      "posts": "Plasings",
+      "content": "Inhoud",
+      "campaigns": "Veldtogte",
+      "sequences": "E-posreekse",
+      "forms": "Vorms",
+      "channels": "Kanale"
+    },
+    "contacts": "Kontakpersone",
+    "interactions": "Interaksies",
+    "documents": "Dokumente",
+    "documentsAll": "Alle dokumente",
+    "knowledgeBase": "Kennisbasis",
+    "assets": "Bates",
+    "assetsAll": "Alle bates",
+    "assetsMaintenance": "Onderhoud",
+    "passwords": "Wagwoorde",
+    "inventory": {
+      "label": "Voorraadbestuur",
+      "sections": {
+        "overview": "Oorsig",
+        "stock": "Voorraad",
+        "purchasing": "Aankope",
+        "salesFulfillment": "Verkope en bestellingsuitvoering",
+        "analytics": "Ontledings"
+      }
+    },
+    "inventoryDashboard": "Kontrolepaneel",
+    "inventoryStock": "Voorraad",
+    "inventoryLocations": "Voorraadliggings",
+    "inventoryUnits": "Voorraadeenhede",
+    "inventoryVendors": "Verskaffers",
+    "inventoryPurchaseOrders": "Aankoopbestellings",
+    "inventoryVendorBills": "Verskaffersfakture",
+    "inventorySalesOrders": "Verkoopsbestellings",
+    "inventoryDocumentLayouts": "Dokumentuitlegte",
+    "inventoryTransfers": "Voorraadoordragte",
+    "inventoryCounts": "Sikliese voorraadtellings",
+    "inventoryWriteOffs": "Afskrywings",
+    "inventoryMargin": "Marge",
+    "inventoryGhostUsage": "Onderdele moontlik nie aangeteken nie",
+    "inventoryRma": "RMA",
+    "inventoryLoaners": "Leentoerusting",
+    "inventoryKits": "Stelle",
+    "timeManagement": "Tydbestuur",
+    "timeEntry": "Tydinskrywing",
+    "approvals": "Goedkeurings",
+    "billing": {
+      "label": "Rekeningadministrasie",
+      "sections": {
+        "contracts": "Kontrakte",
+        "invoicing": "Fakturering",
+        "quotes": "Kwotasies",
+        "pricing": "Prysbepaling",
+        "trackingReports": "Monitering en verslae"
+      },
+      "contractTemplates": "Kontraksjablone",
+      "clientContracts": "Kliëntkontrakte",
+      "quotes": "Kwotasies",
+      "quoteBusinessTemplates": "Kwotasiesjablone",
+      "quoteLayouts": "Kwotasie-uitlegte",
+      "contractLinePresets": "Voorafinstellings vir kontrakreëls",
+      "invoicing": "Fakturering",
+      "invoiceLayouts": "Faktuuruitlegte",
+      "billingCycles": "Faktureringsiklusse",
+      "servicePeriods": "Dienstydperke",
+      "credits": "Krediete",
+      "serviceTypes": "Dienstipes",
+      "serviceCategories": "Dienskategorieë",
+      "serviceCatalog": "Dienste",
+      "products": "Produkte",
+      "taxRates": "Belasting",
+      "usageTracking": "Verbruiksmonitering",
+      "reports": "Verslae",
+      "accountingExports": "Uitvoer van rekeningkundige data"
+    },
+    "schedule": "Skedule",
+    "technicianDispatch": "Tegnikusbeplanning",
+    "automationHub": "Werkvloeie",
+    "workflows": "Werkvloeie",
+    "controlPanel": "Beheerpaneel",
+    "workflowEditor": "Werkvloeiredigeerder",
+    "runs": "Uitvoerings",
+    "events": "Gebeurtenisse",
+    "deadLetter": "Waglys vir mislukte uitvoerings",
+    "systemMonitor": "Stelselmonitor",
+    "systemMonitoring": "Stelselmonitering",
+    "jobMonitoring": "Monitering van agtergrondtake",
+    "jobs": "Agtergrondtake",
+    "emailLogs": "E-poslogboeke",
+    "extensions": "Uitbreidings",
+    "ticketsAll": "Alle ondersteuningskaartjies",
+    "ticketsRecurring": "Herhalende ondersteuningskaartjies",
+    "ticketsTemplates": "Sjablone vir ondersteuningskaartjies",
+    "assetsCustody": "Toerusting in bewaring",
+    "ticketsCannedResponses": "Standaardantwoorde",
+    "ticketsCustomer": "Kliënte se ondersteuningskaartjies",
+    "profile": "Profiel",
+    "signOut": "Meld af",
+    "coManaged": "Gesamentlike IT-bestuur",
+    "coManagedArchive": "Argief vir gesamentlike bestuur",
+    "coManagedSla": "Karterings van SLA-prioriteite",
+    "coManagedExport": "Voer werkruimte uit",
+    "coManagedAdministration": "Toegang en administrasie",
+    "assetsAudits": "Vestigingsoudits"
+  },
+  "marketing": {
+    "dialogs": {
+      "cancel": "Kanselleer",
+      "save": "Stoor",
+      "create": "Skep"
+    },
+    "actions": {
+      "edit": "Wysig",
+      "delete": "Skrap"
+    },
+    "calendar": {
+      "title": "Bemarkingskalender",
+      "newPost": "Nuwe plasing",
+      "today": "Vandag",
+      "tomorrow": "Môre",
+      "dueAt": "teen {{time}}",
+      "needsPublishing": "Nog te publiseer",
+      "needsPublishingCount": "{{total}} wag · {{overdue}} laat",
+      "needsPublishingCountSimple": "{{total}} wag",
+      "needsPublishingHint": "Kopieer die teks, publiseer dit op die platform en merk die plasing dan as gepubliseer.",
+      "thisWeek": "Hierdie week",
+      "stats": {
+        "published": "Gepubliseer",
+        "scheduled": "Geskeduleer",
+        "awaiting": "Wag op publikasie"
+      },
+      "channels": "Kanale",
+      "manageChannels": "Bestuur",
+      "noChannels": "Daar is nog geen kanale nie.",
+      "publishedRecently": "Onlangs gepubliseer",
+      "noUpcoming": "Niks is vir hierdie tydperk geskeduleer nie.",
+      "emptyTitle": "Nog niks op die kalender nie",
+      "emptyBody": "Skep ’n plasing op die bladsy “Plasings”. Dit sal op die geskeduleerde dag hier verskyn.",
+      "toast": {
+        "skipped": "Oorgeslaan"
+      },
+      "weekOf": "Week van {{date}}",
+      "viewMonth": "Maand",
+      "viewAgenda": "Agenda",
+      "moreItems": "Nog {{count}}"
+    },
+    "posts": {
+      "title": "Plasings",
+      "new": "Nuwe plasing",
+      "copyText": "Kopieer teks",
+      "skip": "Slaan oor",
+      "reschedule": "Herskeduleer",
+      "emptyTitle": "Nog geen plasings nie",
+      "emptyBody": "Skep ’n plasing uit u inhoudsbiblioteek. Dit sal in hierdie waglys verskyn.",
+      "status": {
+        "scheduled": "geskeduleer",
+        "awaiting-manual-publish": "wag op publikasie",
+        "published": "gepubliseer",
+        "skipped": "oorgeslaan",
+        "expired": "verval"
+      },
+      "columns": {
+        "content": "Inhoud",
+        "channel": "Kanaal",
+        "campaign": "Veldtog",
+        "scheduled": "Geskeduleer",
+        "status": "Status",
+        "actions": "Aksies"
+      },
+      "filters": {
+        "status": "Status",
+        "channel": "Kanaal",
+        "campaign": "Veldtog",
+        "all": "Alles",
+        "dateFrom": "Geskeduleer vanaf",
+        "dateTo": "Geskeduleer tot"
+      },
+      "createDialog": {
+        "title": "Nuwe plasing",
+        "content": "Inhoud",
+        "contentPlaceholder": "Kies inhoud…",
+        "channels": "Kanale",
+        "noChannels": "Daar is geen aktiewe kanale nie. Voeg eers een op die bladsy “Kanale” by.",
+        "campaign": "Veldtog (opsioneel)",
+        "noCampaign": "Geen veldtog",
+        "scheduledAt": "Skeduleer vir (opsioneel)",
+        "submit": "Skep plasing"
+      },
+      "rescheduleDialog": {
+        "title": "Herskeduleer plasing",
+        "scheduledAt": "Nuwe tyd",
+        "submit": "Herskeduleer"
+      },
+      "markPublished": {
+        "title": "Merk as gepubliseer",
+        "permalink": "Permanente skakel (opsioneel)",
+        "confirm": "Merk as gepubliseer"
+      },
+      "toast": {
+        "created": "Plasing geskep",
+        "rescheduled": "Plasing herskeduleer",
+        "markedPublished": "As gepubliseer gemerk",
+        "copied": "Na die knipbord gekopieer",
+        "copyFailed": "Die teks kon nie na die knipbord gekopieer word nie."
+      }
+    },
+    "content": {
+      "title": "Inhoud",
+      "new": "Nuwe inhoud",
+      "emptyTitle": "Nog geen inhoud nie",
+      "emptyBody": "Skryf die plasings wat u wil publiseer en skeduleer dit dan op die bladsy “Plasings”.",
+      "columns": {
+        "title": "Titel",
+        "campaign": "Veldtog",
+        "variants": "Variante",
+        "updated": "Bygewerk",
+        "actions": "Aksies"
+      },
+      "dialog": {
+        "createTitle": "Nuwe inhoud",
+        "editTitle": "Wysig inhoud",
+        "title": "Titel",
+        "body": "Teks (Markdown)",
+        "campaign": "Veldtog (opsioneel)",
+        "noCampaign": "Geen veldtog",
+        "variants": "Kanaalvariante",
+        "variantsHint": "Vervang die basisteks vir spesifieke platforms. Leë variante word geïgnoreer.",
+        "addVariant": "Voeg platformvariant by…",
+        "addVariantButton": "Voeg by"
+      },
+      "deleteDialog": {
+        "title": "Skrap inhoud",
+        "message": "Wil u “{{title}}” skrap? U kan dit nie ongedaan maak nie."
+      },
+      "toast": {
+        "created": "Inhoud geskep",
+        "updated": "Inhoud bygewerk",
+        "deleted": "Inhoud geskrap"
+      }
+    },
+    "campaigns": {
+      "title": "Veldtogte",
+      "new": "Nuwe veldtog",
+      "view": "Bekyk",
+      "emptyTitle": "Nog geen veldtogte nie",
+      "emptyBody": "Veldtogte groepeer plasings, inhoud, vorms en e-posreekse sodat u die hele bemarkingstregter op een plek kan sien.",
+      "status": {
+        "draft": "konsep",
+        "active": "aktief",
+        "completed": "voltooi",
+        "archived": "geargiveer"
+      },
+      "columns": {
+        "name": "Naam",
+        "status": "Status",
+        "startDate": "Begin",
+        "endDate": "Einde",
+        "actions": "Aksies"
+      },
+      "dialog": {
+        "createTitle": "Nuwe veldtog",
+        "editTitle": "Wysig veldtog",
+        "name": "Naam",
+        "goal": "Doelwit (opsioneel)",
+        "sourceChannel": "Bronkanaal (opsioneel)",
+        "status": "Status",
+        "startDate": "Begindatum",
+        "endDate": "Einddatum"
+      },
+      "funnel": {
+        "loading": "Laai bemarkingstregter…",
+        "postsPublished": "Plasings gepubliseer",
+        "emailsSent": "E-posboodskappe gestuur",
+        "emailsOpened": "Oopgemaak",
+        "emailsClicked": "Geklik",
+        "formsSubmitted": "Vorms ingedien",
+        "suggestionsCreated": "Voorstelle",
+        "suggestionsAccepted": "Aanvaar"
+      },
+      "toast": {
+        "created": "Veldtog geskep",
+        "updated": "Veldtog bygewerk"
+      },
+      "detail": {
+        "posts": "Plasings",
+        "noPosts": "Daar is geen plasings in hierdie veldtog nie.",
+        "sequences": "E-posreekse",
+        "noSequences": "Geen e-posreekse is aan hierdie veldtog gekoppel nie.",
+        "forms": "Datavasleggingsvorms",
+        "noForms": "Geen vorms is aan hierdie veldtog gekoppel nie."
+      }
+    },
+    "sequences": {
+      "title": "E-posreekse",
+      "new": "Nuwe e-posreeks",
+      "pickerLabel": "E-posreeks",
+      "emptyTitle": "Nog geen e-posreekse nie",
+      "emptyBody": "Ingeskrewe kontakpersone ontvang ’n reeks e-posboodskappe op vasgestelde tye.",
+      "headerSummary": "Stappe: {{steps}} · Aktiewe inskrywings: {{active}}",
+      "headerOpenRate": "{{rate}}% oopgemaak",
+      "journey": "Verloop van die reeks",
+      "noSteps": "Daar is nog geen stappe nie. Wysig die e-posreeks om stappe by te voeg.",
+      "enroll": "Skryf kontakpersone in",
+      "performance": {
+        "title": "Prestasie",
+        "openRate": "Openingspersentasie",
+        "clickRate": "Klikpersentasie",
+        "stopped": "Uitgeteken / gestaak"
+      },
+      "stepStats": {
+        "sent": "{{count}} gestuur",
+        "opened": "{{rate}}% oopgemaak"
+      },
+      "status": {
+        "draft": "konsep",
+        "active": "aktief",
+        "paused": "onderbreek",
+        "archived": "geargiveer"
+      },
+      "enrollments": {
+        "title": "Inskrywings",
+        "empty": "Daar is nog geen inskrywings nie.",
+        "contact": "Kontakpersoon",
+        "progress": "Vordering",
+        "nextSend": "Volgende versending",
+        "state": "Toestand",
+        "actions": "Aksies",
+        "unenroll": "Beëindig inskrywing"
+      },
+      "dialog": {
+        "createTitle": "Nuwe e-posreeks",
+        "editTitle": "Wysig e-posreeks",
+        "name": "Naam",
+        "description": "Beskrywing (opsioneel)",
+        "status": "Status",
+        "steps": "Stappe",
+        "subjectPlaceholder": "Onderwerp",
+        "delay": "Wag",
+        "delayAfterEnroll": "ná inskrywing",
+        "delayAfterPrevious": "ná die vorige stap",
+        "bodyPlaceholder": "Teks (Markdown en {{merge.fields}} word ondersteun)",
+        "addStep": "Voeg stap by",
+        "unit": {
+          "minutes": "minute",
+          "hours": "ure",
+          "days": "dae"
+        },
+        "campaign": "Veldtog (opsioneel)",
+        "noCampaign": "Geen"
+      },
+      "enrollDialog": {
+        "title": "Skryf kontakpersoon in",
+        "contact": "Kontakpersoon",
+        "contactPlaceholder": "Kies ’n kontakpersoon…",
+        "submit": "Skryf in"
+      },
+      "toast": {
+        "created": "E-posreeks geskep",
+        "updated": "E-posreeks bygewerk",
+        "enrolled": "Kontakpersoon ingeskryf",
+        "unenrolled": "Kontakpersoon se inskrywing beëindig"
+      },
+      "sending": {
+        "title": "Versending",
+        "from": "Van",
+        "provider": "Verskaffer",
+        "notConfigured": "Nie opgestel nie",
+        "unsubscribe": "Skakel om uit te teken",
+        "on": "Aan",
+        "tracking": "Nasporing"
+      }
+    },
+    "forms": {
+      "title": "Datavasleggingsvorms",
+      "new": "Nuwe vorm",
+      "active": "aktief",
+      "inactive": "onaktief",
+      "createsSuggestion": "voorstel",
+      "copyUrl": "Kopieer",
+      "emptyTitle": "Nog geen datavasleggingsvorms nie",
+      "emptyBody": "Voornemende kliënte wat ’n openbare vorm indien, word as kontakpersone bygevoeg. U kan ook voorstelle vir verkoopsgeleenthede laat skep.",
+      "columns": {
+        "name": "Naam",
+        "slug": "URL-naam",
+        "campaign": "Veldtog",
+        "status": "Status",
+        "captureUrl": "Vorm-URL",
+        "actions": "Aksies"
+      },
+      "dialog": {
+        "createTitle": "Nuwe datavasleggingsvorm",
+        "editTitle": "Wysig vorm",
+        "name": "Naam",
+        "slug": "URL-naam",
+        "slugHint": "Gebruik slegs kleinletters, syfers en koppeltekens (bv. demo-request). Die URL-naam is deel van die vorm se openbare URL.",
+        "slugInvalid": "Ongeldige URL-naam",
+        "description": "Beskrywing (opsioneel)",
+        "campaign": "Veldtog (opsioneel)",
+        "noCampaign": "Geen veldtog",
+        "createsSuggestion": "Skep vir elke indiening ’n voorstel vir ’n verkoopsgeleentheid",
+        "isActive": "Aktief (aanvaar indienings)"
+      },
+      "toast": {
+        "created": "Vorm geskep",
+        "updated": "Vorm bygewerk",
+        "urlCopied": "Vorm-URL gekopieer"
+      }
+    },
+    "channels": {
+      "title": "Kanale",
+      "new": "Nuwe kanaal",
+      "emptyTitle": "Nog geen kanale nie",
+      "emptyBody": "U publiseer inhoud op kanale soos ’n LinkedIn-profiel, ’n YouTube-kanaal of ’n blog.",
+      "columns": {
+        "name": "Naam",
+        "platform": "Platform",
+        "handle": "Gebruikersnaam / URL",
+        "active": "Aktief",
+        "actions": "Aksies"
+      },
+      "dialog": {
+        "createTitle": "Nuwe kanaal",
+        "editTitle": "Wysig kanaal",
+        "name": "Naam",
+        "namePlaceholder": "bv. Robert se LinkedIn-profiel",
+        "platform": "Platform",
+        "platformPlaceholder": "Kies ’n platform…",
+        "handle": "Gebruikersnaam of URL (opsioneel)",
+        "isActive": "Aktief"
+      },
+      "toast": {
+        "created": "Kanaal geskep",
+        "updated": "Kanaal bygewerk",
+        "activated": "Kanaal geaktiveer",
+        "deactivated": "Kanaal gedeaktiveer"
+      }
+    },
+    "contact": {
+      "title": "Bemarking",
+      "loading": "Laai bemarkingsaktiwiteit…",
+      "consentGiven": "toestemming gegee",
+      "noConsent": "geen toestemming",
+      "suppressed": "uitgesluit",
+      "activeEnrollments": "Aktiewe inskrywings",
+      "noEnrollments": "Hierdie kontakpersoon is vir geen e-posreeks ingeskryf nie.",
+      "enrollmentMeta": "stap {{step}} · volgende versending: {{date}}",
+      "recentEngagements": "Onlangse interaksies",
+      "noEngagements": "Daar was nog geen bemarkingsinteraksies nie."
+    },
+    "boundary": {
+      "disabledTitle": "Bemarking is nie geaktiveer nie",
+      "disabledDescription": "Die bemarkingsmodule is nie vir hierdie rekening geaktiveer nie.",
+      "permissionTitle": "Geen toegang tot die bemarkingsmodule nie",
+      "permissionDescription": "U het nie leestoegang tot die bemarkingsmodule nie. Vra ’n administrateur om dit aan u te verleen.",
+      "backToDashboard": "Gaan na die kontrolepaneel"
+    }
+  },
+  "sidebar": {
+    "backToMain": "Terug na die hoofkieslys",
+    "searchPlaceholder": "Soek",
+    "settings": "Instellings",
+    "support": "Ondersteuning",
+    "goToDashboard": "Gaan na die kontrolepaneel",
+    "logoAlt": "AlgaPSA-logo",
+    "expandSidebar": "Vou sybalk uit",
+    "collapseSidebar": "Vou sybalk in",
+    "collapseSection": "Vou {{section}} in",
+    "expandSection": "Vou {{section}} uit",
+    "appLogoAlt": "Logo van {{appName}}",
+    "poweredBy": "Aangedryf deur"
+  },
+  "settings": {
+    "sections": {
+      "organizationAccess": "Organisasie en toegang",
+      "workManagement": "Werksbestuur",
+      "timeBilling": "Tyd en rekeningadministrasie",
+      "communication": "Kommunikasie",
+      "dataIntegration": "Data en integrasie",
+      "experimental": "Eksperimenteel"
+    },
+    "tabs": {
+      "general": "Algemeen",
+      "users": "Gebruikers",
+      "teams": "Spanne",
+      "language": "Taal",
+      "appearance": "Voorkoms",
+      "clientPortal": "Kliënteportaal",
+      "license": "Lisensie",
+      "ticketing": "Ondersteuningskaartjies",
+      "sla": "SLA",
+      "projects": "Projekte",
+      "assets": "Bates",
+      "interactions": "Interaksies",
+      "opportunities": "Verkoopsgeleenthede",
+      "notifications": "Kennisgewings",
+      "timeEntry": "Tydinskrywing",
+      "billing": "Rekeningadministrasie",
+      "secrets": "Geheime",
+      "importExport": "Invoer/uitvoer",
+      "email": "E-pos",
+      "integrations": "Integrasies",
+      "extensions": "Uitbreidings",
+      "experimentalFeatures": "Eksperimentele funksies",
+      "profile": "Profiel",
+      "security": "Sekuriteit",
+      "tags": "Etikette"
+    }
+  },
+  "dashboard": {
+    "onboardingWizard": "Aanboordnemingsassistent"
+  },
+  "header": {
+    "userFallback": "Gebruiker",
+    "quickAccess": "Vinnige toegang tot u profiel en rekening.",
+    "profile": "Profiel",
+    "account": "Rekening",
+    "signOut": "Meld af",
+    "quickAsk": {
+      "ariaLabel": "Vra AI oor hierdie werkvloei",
+      "title": "Vra AI",
+      "shortcutHint": "Maak “Vra AI” oop vir hulp met die werkvloei"
+    },
+    "quickCreate": {
+      "ariaLabel": "Maak “Skep vinnig” oop",
+      "title": "Skep vinnig",
+      "heading": "Skep",
+      "options": {
+        "opportunity": {
+          "description": "Teken ’n verkoopsgeleentheid aan voordat u daarvan vergeet",
+          "label": "Verkoopsgeleentheid"
+        },
+        "ticket": {
+          "label": "Ondersteuningskaartjie",
+          "description": "Skep ’n nuwe ondersteuningskaartjie"
+        },
+        "client": {
+          "label": "Kliënt",
+          "description": "Voeg ’n nuwe kliënt by u stelsel"
+        },
+        "contact": {
+          "label": "Kontakpersoon",
+          "description": "Voeg ’n nuwe kontakpersoon by"
+        },
+        "project": {
+          "label": "Projek",
+          "description": "Begin ’n nuwe projek"
+        },
+        "asset": {
+          "label": "Bate",
+          "description": "Voeg ’n nuwe toestel by u werkruimte"
+        },
+        "service": {
+          "label": "Diens",
+          "description": "Voeg ’n nuwe faktureerbare diens by"
+        },
+        "product": {
+          "label": "Produk",
+          "description": "Voeg ’n nuwe produk by u katalogus"
+        },
+        "serviceRequest": {
+          "label": "Diensversoek",
+          "description": "Dien ’n diensversoek namens ’n kliënt se kontakpersoon in"
+        }
+      }
+    },
+    "resources": {
+      "ariaLabel": "Hulpbronne en ondersteuning",
+      "title": "Hulpbronne",
+      "documentation": "Dokumentasie",
+      "support": "Kontak die ondersteuningspan",
+      "submitTicket": "Dien ’n ondersteuningskaartjie by Nine Minds in"
+    },
+    "supportDialog": {
+      "title": "Dien ’n ondersteuningskaartjie by Nine Minds in",
+      "intro": "Nine Minds se ondersteuningspan ontvang u versoek as ’n ondersteuningskaartjie en antwoord per e-pos.",
+      "categoryLabel": "Waarmee het u hulp nodig?",
+      "categories": {
+        "bug": "Iets werk nie",
+        "question": "Vraag",
+        "billing": "Rekeningadministrasie",
+        "feature": "Versoek om ’n nuwe funksie"
+      },
+      "subjectLabel": "Onderwerp",
+      "descriptionLabel": "Wat het gebeur?",
+      "descriptionPlaceholder": "Beskryf wat u verwag het en wat gebeur het. Noem ook enige betrokke kliënt of faktuur.",
+      "replyTo": "Antwoorde word na {{email}} gestuur.",
+      "success": "U versoek is aan Nine Minds se ondersteuningspan gestuur. Antwoorde word na {{email}} gestuur.",
+      "successWithTicket": "U versoek is as ondersteuningskaartjie {{ticketNumber}} aan Nine Minds se ondersteuningspan gestuur. Antwoorde word na {{email}} gestuur.",
+      "submit": "Stuur aan Nine Minds",
+      "sending": "Word gestuur…",
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "fallbackLink": "Kontak die ondersteuningspan op nineminds.com",
+      "errors": {
+        "invalidInput": "Voeg ’n onderwerp van minstens 3 karakters en ’n beskrywing van minstens 20 karakters by.",
+        "rateLimited": "U het pas ’n versoek gestuur. Wag asseblief ’n minuut voordat u nog een stuur.",
+        "emailNotConfigured": "Uitgaande e-pos is nie vir hierdie installasie opgestel nie. Die versoek kon dus nie gestuur word nie.",
+        "sendFailed": "Die versoek kon nie gestuur word nie. Probeer asseblief weer."
+      }
+    },
+    "jobs": {
+      "ariaLabel": "Bekyk die aktiwiteit van agtergrondtake",
+      "title": "Agtergrondtake",
+      "description": "Volg die invoer van data, die uitvoering van outomatiserings en geskeduleerde werk.",
+      "active": "Aktiewe agtergrondtake",
+      "queued": "Agtergrondtake in die waglys",
+      "failedLast24h": "Misluk in die afgelope 24 h",
+      "openJobCenter": "Maak die sentrum vir agtergrondtake oop"
+    },
+    "breadcrumb": {
+      "label": "Navigasiepad",
+      "dashboard": "Kontrolepaneel",
+      "home": "Tuis"
+    },
+    "tenantBadge": {
+      "ariaLabel": "Aktiewe huurder {{tenant}}"
+    },
+    "themeToggle": {
+      "ariaLabel": "Wissel tema",
+      "light": "Lig",
+      "dark": "Donker",
+      "system": "Stelsel",
+      "selected": "Gekies"
+    },
+    "openUserMenu": "Maak gebruikerskieslys oop",
+    "stopwatch": {
+      "untitled": "Sonder titel",
+      "ariaLabelPaused": "Die stophorlosie vir {{label}} is onderbreek. Verstreke tyd: {{clock}}",
+      "ariaLabelRunning": "Die stophorlosie vir {{label}} loop. Verstreke tyd: {{clock}}",
+      "paused": "Stophorlosie onderbreek",
+      "running": "Stophorlosie loop",
+      "resume": "Hervat",
+      "pause": "Onderbreek",
+      "stop": "Stop en teken tyd aan",
+      "discard": "Verwerp",
+      "pausedNoDrawer": "Die stophorlosie is by {{clock}} onderbreek. Maak die werkitem oop om die tyd aan te teken.",
+      "openTicket": "Maak ondersteuningskaartjie oop"
+    }
+  },
+  "dialogs": {
+    "aiInterrupt": {
+      "navigate": {
+        "title": "Wil u die bladsy verlaat en die AI-antwoord kanselleer?",
+        "message": "Die AI is nog besig om te antwoord of ’n hulpmiddel te gebruik. As u die bladsy nou verlaat, word dié proses gekanselleer.",
+        "confirm": "Verlaat bladsy",
+        "cancel": "Bly op die bladsy"
+      },
+      "closeChat": {
+        "title": "Wil u die klets sluit en die AI-antwoord kanselleer?",
+        "message": "Die AI is nog besig om te antwoord of ’n hulpmiddel te gebruik. As u die klets nou sluit, word dié proses gekanselleer.",
+        "confirm": "Sluit klets",
+        "cancel": "Hou klets oop"
+      }
+    }
+  },
+  "banners": {
+    "trial": {
+      "dayLeft": "1 dag oor",
+      "daysLeft": "{{count}} dae oor",
+      "stripeTrial": "Proeftydperk vir {{tier}}: {{daysLabel}}"
+    },
+    "paymentFailed": {
+      "message": "Betaling het misluk. Werk u betaalmetode by.",
+      "portalError": "Die portaal vir rekeningadministrasie kon nie oopgemaak word nie."
+    },
+    "platformNotification": {
+      "learnMore": "Kom meer te wete",
+      "dismiss": "Maak kennisgewing toe"
+    },
+    "integrationHealth": {
+      "inboundEmail": {
+        "authFailure": "Ontvangs van e-pos vir {{mailbox}} is onderbreek omdat die aanmeldbesonderhede nie meer werk nie.",
+        "error": "Daar was ’n fout met inkomende e-pos vir {{mailbox}}. Boodskappe word moontlik nie ontvang nie."
+      },
+      "calendar": {
+        "error": "Die kalender word weens ’n fout nie meer met {{providerName}} gesinchroniseer nie.",
+        "disconnected": "Die kalender is van {{providerName}} ontkoppel en word nie meer gesinchroniseer nie."
+      },
+      "rmm": {
+        "syncError": "{{providerName}} het ’n sinchronisasiefout aangemeld. Toestel- en waarskuwingsdata is moontlik verouderd.",
+        "reconnectRequired": "Koppel {{providerName}} weer. Die aanmeldbesonderhede kan nie meer verfris word nie."
+      },
+      "accounting": {
+        "reconnectRequired": "Koppel {{providerName}} weer om sinchronisasie van rekeningkundige data te hervat.",
+        "syncError": "Die laaste sinchronisasie met {{providerName}} is nie voltooi nie. Fakture en betalings is moontlik verouderd."
+      },
+      "teams": {
+        "botCredentialsMissing": "Die kletsbot van {{providerName}} kan nie antwoord nie. Die aanmeldbesonderhede vir die botverbinding is nie op die bediener opgestel nie."
+      },
+      "review": "Gaan instellings na",
+      "dismiss": "Maak integrasiewaarskuwing toe"
+    }
+  },
+  "quickCreate": {
+    "success": {
+      "asset": "Bate suksesvol geskep",
+      "opportunity": "Verkoopsgeleentheid “{{title}}” suksesvol geskep",
+      "ticket": "Ondersteuningskaartjie #{{number}} suksesvol geskep",
+      "client": "Kliënt “{{name}}” suksesvol geskep",
+      "contact": "{{name}} suksesvol bygevoeg",
+      "project": "Projek “{{name}}” suksesvol geskep",
+      "service": "Diens suksesvol geskep",
+      "product": "Produk suksesvol geskep"
+    },
+    "errors": {
+      "loadClients": "Kliënte kon nie gelaai word nie.",
+      "loadServiceTypes": "Dienstipes kon nie gelaai word nie."
+    },
+    "dialogTitles": {
+      "contact": "Voeg nuwe kontakpersoon by",
+      "opportunity": "Nuwe verkoopsgeleentheid",
+      "project": "Voeg nuwe projek by",
+      "service": "Voeg nuwe diens by"
+    }
+  },
+  "rightSidebar": {
+    "title": "Klets",
+    "enterpriseOnly": "Die kletsfunksie is slegs in Pro beskikbaar."
+  },
+  "notifications": {
+    "messages": {
+      "error": {
+        "loadFailed": "Kennisgewings kon nie gelaai word nie."
+      }
+    }
+  },
+  "search": {
+    "placeholder": "Soek kliënte, ondersteuningskaartjies, dokumente…",
+    "shortcutHint": "Cmd/Ctrl+K",
+    "loading": "Soek tans…",
+    "pageTitle": "Soek",
+    "helperText": "Soek in die hele werkruimte.",
+    "resultSummary": "Resultate vir “{{query}}”: {{count}}",
+    "resultsRegionLabel": "Soekresultate",
+    "filtersLabel": "Soekfilters",
+    "sortLabel": "Sorteer resultate",
+    "paginationLabel": "Bladsykeuse vir soekresultate",
+    "seeAllResults": "Bekyk alle resultate ({{count}})",
+    "noResults": "Geen resultate vir “{{query}}” nie",
+    "emptyBroadenQuery": "Probeer ’n meer algemene soekterm.",
+    "emptyRemoveFilter": "Probeer om die tipefilter te verwyder.",
+    "error": "Die soektog het misluk. Probeer weer.",
+    "filters": {
+      "all": "Alles",
+      "client": "Kliënte",
+      "contact": "Kontakpersone",
+      "user": "Spanlede",
+      "ticket": "Ondersteuningskaartjies",
+      "ticket_comment": "Opmerkings by ondersteuningskaartjies",
+      "project": "Projekte",
+      "project_phase": "Projekfases",
+      "project_task": "Projektake",
+      "project_task_comment": "Opmerkings by projektake",
+      "asset": "Bates",
+      "sales_order": "Verkoopsbestellings",
+      "purchase_order": "Aankoopbestellings",
+      "stock_unit": "Voorraadeenhede",
+      "invoice": "Fakture",
+      "invoice_item": "Faktuurreëlitems",
+      "invoice_annotation": "Faktuuraantekeninge",
+      "contract": "Kontrakte",
+      "client_contract": "Kliëntkontrakte",
+      "document": "Dokumente",
+      "kb_article": "KB-artikels",
+      "service_catalog": "Dienskatalogus",
+      "service_request_submission": "Diensversoeke",
+      "service_request_definition": "Definisies van diensversoeke",
+      "workflow_task": "Werkvloeitake",
+      "interaction": "Interaksies",
+      "schedule_entry": "Skedule-inskrywings",
+      "time_entry": "Tydinskrywings",
+      "board": "Borde",
+      "category": "Kategorieë",
+      "tag": "Etikette",
+      "status": "Statusse"
+    },
+    "groups": {
+      "client": "Kliënte",
+      "contact": "Kontakpersone",
+      "user": "Spanlede",
+      "ticket": "Ondersteuningskaartjies",
+      "ticket_comment": "Opmerkings by ondersteuningskaartjies",
+      "project": "Projekte",
+      "project_phase": "Projekfases",
+      "project_task": "Projektake",
+      "project_task_comment": "Opmerkings by projektake",
+      "asset": "Bates",
+      "sales_order": "Verkoopsbestellings",
+      "purchase_order": "Aankoopbestellings",
+      "stock_unit": "Voorraadeenhede",
+      "invoice": "Fakture",
+      "invoice_item": "Faktuurreëlitems",
+      "invoice_annotation": "Faktuuraantekeninge",
+      "contract": "Kontrakte",
+      "client_contract": "Kliëntkontrakte",
+      "document": "Dokumente",
+      "kb_article": "KB-artikels",
+      "service_catalog": "Dienskatalogus",
+      "service_request_submission": "Diensversoeke",
+      "service_request_definition": "Definisies van diensversoeke",
+      "workflow_task": "Werkvloeitake",
+      "interaction": "Interaksies",
+      "schedule_entry": "Skedule-inskrywings",
+      "time_entry": "Tydinskrywings",
+      "board": "Borde",
+      "category": "Kategorieë",
+      "tag": "Etikette",
+      "status": "Statusse"
+    },
+    "sort": {
+      "relevance": "Relevansie",
+      "recent": "Nuutste eerste"
+    },
+    "pagination": {
+      "previous": "Vorige",
+      "next": "Volgende"
+    }
+  },
+  "onboardingRedirect": {
+    "title": "Die opstellingsbladsy word oopgemaak…",
+    "description": "Voltooi die kort opstelproses vir u werkruimte voordat u die kontrolepaneel gebruik.",
+    "action": "Gaan voort met die opstelling"
+  },
+  "githubStar": {
+    "label": "Gee ’n ster",
+    "ariaLabel": "Gee {{repository}} ’n ster op GitHub"
+  },
+  "chatContext": {
+    "screens": {
+      "portal": "MSP-portaal",
+      "dashboard": "Kontrolepaneel",
+      "ticketDetails": "Besonderhede van die ondersteuningskaartjie",
+      "tickets": "Ondersteuningskaartjies",
+      "projectDetails": "Projekbesonderhede",
+      "projects": "Projekte",
+      "clientDetails": "Kliëntbesonderhede",
+      "clients": "Kliënte",
+      "contactDetails": "Kontakpersoon se besonderhede",
+      "contacts": "Kontakpersone",
+      "assetDetails": "Batebesonderhede",
+      "assets": "Bates",
+      "billing": "Rekeningadministrasie",
+      "settings": "Instellings",
+      "settingsSection": "Instellings: {{section}}",
+      "chat": "Klets"
+    }
+  },
+  "chat": {
+    "page": {
+      "title": "Pro-funksie",
+      "description": "Gradeer op na Pro om die AI-kletsfunksies te gebruik."
+    },
+    "messages": {
+      "proRequired": "Boodskapfunksies vereis Pro."
+    },
+    "errors": {
+      "enterpriseOnly": "Kletsfunksies is slegs in Enterprise Edition beskikbaar."
+    }
+  },
+  "coManagedWorkspace": {
+    "loading": "Laai werkruimte…",
+    "navigation": "Kliënt se werkruimte",
+    "passwordError": "Die wagwoordstatus kon nie nagegaan word nie. Herlaai asseblief hierdie bladsy."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Inkomende oproep",
+      "unknownCaller": "Onbekende oproeper",
+      "noNumber": "Geen oproeper-ID nie",
+      "extension": "Bynommer {{dn}} lui",
+      "openTickets": "Oop ondersteuningskaartjies",
+      "recentInteractions": "Onlangse interaksies",
+      "openContact": "Bekyk kontakpersoon",
+      "openClient": "Bekyk kliënt",
+      "newTicket": "Nuwe ondersteuningskaartjie",
+      "createContact": "Skep kontakpersoon",
+      "dismiss": "Maak toe",
+      "answer": "Beantwoord",
+      "answerFailed": "Die PBX kon nie die oproep beantwoord nie."
+    }
+  }
+}
