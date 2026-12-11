@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ticketReadFieldHidden, ticketReadMask, redactTicketReadPayload } from './ticketReadRedaction';
+import { ticketProjectionRedactions, ticketReadFieldHidden, ticketReadMask, redactTicketReadPayload } from './ticketReadRedaction';
 
 describe('ticket read redaction paths', () => {
   it.each(['users.first_name', 'users.last_name'])('hides both ticket display names for %s', (field) => {
@@ -44,6 +44,8 @@ describe('ticket read redaction paths', () => {
     expect(ticketReadMask(['ticket.description']).dropResource).toBe(false);
     expect(ticketReadFieldHidden(['ticket.description'], 'description')).toBe(true);
     expect(redactTicketReadPayload({ description: 'Private description' }, ['ticket.description']).description).toBeNull();
+    expect(ticketProjectionRedactions(['ticket.description'])).toEqual(['description']);
+    expect(ticketProjectionRedactions(['fields.ticket.description'])).toEqual(['description']);
   });
 
   it('uses exact aliases from the shared projector for non-list spellings', () => {

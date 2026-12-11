@@ -148,6 +148,12 @@ export function ticketReadMask(redactedFields: readonly string[]): TicketReadMas
   return { fields, attributeKeys, dropResource, redactDerived: fields.size > 0 || dropResource };
 }
 
+/** The shared record projector accepts the canonical description field, while ticket policies
+ * may spell that built-in field as `ticket.description`. */
+export function ticketProjectionRedactions(redactedFields: readonly string[]): string[] {
+  return redactedFields.map((raw) => raw.trim().replace(/^(?:(?:fields|values)\.)?ticket\.description$/i, 'description'));
+}
+
 export function ticketReadFieldHidden(redactedFields: readonly string[], field: string): boolean {
   const mask = ticketReadMask(redactedFields);
   if (mask.dropResource || mask.fields.has(field)) return true;

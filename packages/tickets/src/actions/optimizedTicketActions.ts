@@ -134,7 +134,7 @@ import {
 import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
-import { redactTicketReadPayload, ticketReadMask } from '../lib/ticketReadRedaction';
+import { redactTicketReadPayload, ticketProjectionRedactions, ticketReadMask } from '../lib/ticketReadRedaction';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
@@ -493,7 +493,7 @@ function projectReadableTicketRecord<T extends Record<string, any>>(
   const recordFields = redactedFields.filter((raw) =>
     !/^(?:(?:fields|values)\.)?(?:ticket|tickets)?\.?attributes(?:\.|$)/i.test(raw.trim()),
   );
-  const projected = projectReadableRecord('ticket', ticket, recordFields);
+  const projected = projectReadableRecord('ticket', ticket, ticketProjectionRedactions(recordFields));
   return projected
     ? redactTicketReadPayload(projected as Record<string, any>, redactedFields) as T
     : null;
