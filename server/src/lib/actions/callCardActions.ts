@@ -302,17 +302,55 @@ export const linkCallToTicket = withAuth(async (
   }
 
   const telephony = await import('@alga-psa/telephony');
+  // A card with no provider (or one we do not know) claims as the softphone
+  // link does, so the claim still finds the call whichever PBX journals it.
+  const provider = input.provider || telephony.MANUAL_CALL_PROVIDER;
+  const ringAt = input.ringAt ?? null;
+
+  // The journaled call, looked for *before* anything is written, and with the
+  // same facts the claim below will carry — so the row this refuses over and
+  // the row it later stamps can never be two different rows. Found through the
+  // shared claim rule, so an older unticketed call from the same number is
+  // never re-pointed at this one's ticket.
+  const record = await telephony.findCallRecordForClaim({
+    knex,
+    tenantId: tenant,
+    claim: {
+      provider,
+      provider_call_id: input.callId ?? null,
+      phone_number_e164: input.numberE164 ?? null,
+      ring_at: ringAt,
+      created_at: new Date().toISOString(),
+    },
+  });
+
+  // Once the hangup has journaled the call, its interaction belongs to the
+  // client the call was attributed to. Linking it to another client's ticket
+  // would leave that interaction hanging on a ticket its own client cannot
+  // reach — and hide the call from everyone who can open the ticket. The same
+  // boundary the call list's own "link to ticket" keeps.
+  if (
+    record
+    && record.matched_client_id
+    && ticket.client_id
+    && record.matched_client_id !== ticket.client_id
+  ) {
+    return {
+      success: false,
+      error: 'That ticket does not belong to the client this call is attributed to.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.ticketOtherClient',
+    };
+  }
+
   const claim = await telephony.openCallTicketClaim({
     tenantId: tenant,
-    // A card with no provider (or one we do not know) claims as the softphone
-    // link does, so the claim still finds the call whichever PBX journals it.
-    provider: input.provider || telephony.MANUAL_CALL_PROVIDER,
+    provider,
     providerCallId: input.callId ?? null,
     phoneNumberE164: input.numberE164 ?? null,
     userId: (user as any).user_id,
     clientId: ticket.client_id ?? null,
     contactId: ticket.contact_name_id ?? null,
-    ringAt: input.ringAt ?? null,
+    ringAt,
     knex,
   });
   await telephony.settleCallTicketClaim({
@@ -322,11 +360,8 @@ export const linkCallToTicket = withAuth(async (
     knex,
   });
 
-  // The hangup may already have journalled the call: point that row (and its
-  // interaction) at the ticket too, without ever overwriting another ticket.
-  // Found through the shared claim rule, so an older unticketed call from the
-  // same number is never re-pointed at this one's ticket.
-  const record = await telephony.findCallRecordForClaim({ knex, tenantId: tenant, claim });
+  // The call is already journaled: point that row (and its interaction) at the
+  // ticket too, without ever overwriting a ticket the automatic path won.
   if (record?.call_record_id) {
     await telephony.attachClaimTicketToCall({
       tenantId: tenant,
