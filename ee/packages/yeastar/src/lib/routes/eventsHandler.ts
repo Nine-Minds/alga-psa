@@ -63,15 +63,18 @@ export async function handleYeastarEvents(
 
   const { knex } = await createTenantKnex(tenantId);
   const loaded = await getYeastarProviderConfig(tenantId, knex);
-  if (!loaded) {
-    return forbidden();
-  }
 
-  const signingSecret = await resolveYeastarWebhookSecret(tenantId, loaded.config.webhookSecretRef);
+  // A tenant with no yeastar row has no signing secret either, so it answers
+  // exactly like a bad signature: nothing here tells an unauthenticated caller
+  // whether a slug has Yeastar configured.
+  const signingSecret = loaded
+    ? await resolveYeastarWebhookSecret(tenantId, loaded.config.webhookSecretRef)
+    : null;
   const signature = request.headers.get(YEASTAR_SIGNATURE_HEADER);
-  if (!verifyYeastarSignature(rawBody, signature, signingSecret)) {
+  if (!loaded || !verifyYeastarSignature(rawBody, signature, signingSecret)) {
     logger.warn('[Yeastar] Rejected a webhook delivery with an invalid signature', {
       tenantId,
+      configured: Boolean(loaded),
       hasSignature: Boolean(signature),
       hasSecret: Boolean(signingSecret),
     });

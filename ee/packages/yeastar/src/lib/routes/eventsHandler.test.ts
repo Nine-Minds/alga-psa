@@ -187,10 +187,13 @@ describe('handleYeastarEvents', () => {
     expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
   });
 
-  it('T005: a tenant with no yeastar row is 403', async () => {
+  it('T005: a tenant with no yeastar row answers like a bad signature, not like a configured one', async () => {
     hoisted.state.rows.length = 0;
     const deps = makeDeps();
-    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(403);
+    // 401, the same as a tenant whose signature does not verify: the response
+    // never reveals which slugs have Yeastar configured.
+    expect((await handleYeastarEvents(request(callEnd), SLUG, deps)).status).toBe(401);
+    expect(deps.enqueueCanonicalCall).not.toHaveBeenCalled();
   });
 
   it('T005/F014: a signed 30012 enqueues one canonical call and answers 200', async () => {
