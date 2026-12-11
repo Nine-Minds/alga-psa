@@ -231,6 +231,11 @@ and writes the file, keeping the tenant boundary out of open-source code.
 
 ## Writing a new connector
 
+A connector is one half of a source; the other is a *puller*, which talks to
+the source system and produces the files a connector reads. The whole
+checklist, including the puller and what a new source does **not** have to
+touch, is in [adding-a-source.md](adding-a-source.md).
+
 1. Parse the source export and normalize each file into the engine's input
    shape (headers + rows), reusing `runConversion` for mapping, diagnostics,
    reference rewriting, and validation.

@@ -29,7 +29,8 @@ pull options:
   The connection comes from ALGA_PULL_<FIELD> environment variables (the older
   MSPMANAGER_<FIELD> names still work) and is prompted for field by field when
   they are unset. Credentials are never written to disk, to the dump directory,
-  or to this output. Every request is a read-only GET.
+  or to this output. An HTTP source is read with GET only; a database source
+  with read-only intent and a fixed set of SELECT statements.
 
   A pull reaches HTTPS endpoints on publicly routable addresses only, and never
   follows a redirect, because the request carries the credential. Point the CLI
@@ -38,7 +39,8 @@ pull options:
 
 Exit codes: 0 ok, 2 invalid package, 3 I/O or conversion failure, 64 usage error.
 
-The CLI never connects to a database and cannot mutate an Alga tenant.`;
+The CLI never connects to an Alga database and cannot mutate an Alga tenant. A
+database *source* is read with a read-only session and fixed SELECT statements.`;
 
 function usageError(message: string): never {
   process.stderr.write(`${message}\n\n${USAGE}\n`);

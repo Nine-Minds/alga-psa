@@ -1,8 +1,9 @@
 # alga-migrate CLI
 
 `alga-migrate` validates and converts local package files. The `pull` command
-also downloads a source system's feeds through read-only API requests.
-It never connects to a database and cannot mutate an Alga tenant.
+also downloads a source system's feeds, through read-only API requests or a
+read-only database session. It never connects to an *Alga* database and cannot
+mutate an Alga tenant.
 
 ```text
 alga-migrate validate <package.amp>        Validate a package
@@ -87,6 +88,7 @@ terminal's way into it.
 | Source | What it downloads |
 | --- | --- |
 | `mspmanager-odata` | The eight N-able MSP Manager OData feeds the `mspmanager-odata` connector reads (`Customers`, `Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`, `TicketsResponses`, `Users`), one `<Feed>.json` each |
+| `connectwise-psa-csv` | The six ConnectWise PSA tables the `connectwise-psa-csv` connector reads (`companies.csv`, `sites.csv`, `contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, `configurations.csv`), read over a read-only SQL Server connection |
 
 | Option | Meaning |
 | --- | --- |
@@ -139,6 +141,16 @@ canonical endpoint explicitly if the service has moved. API-key mode sends
 are never added to dump metadata. 429 and 503 are retried for as long as the
 service's `Retry-After` asks, within a bound; the rest of the status vocabulary
 maps to a named failure rather than an opaque error.
+
+For ConnectWise the connection is the SQL login: `ALGA_PULL_HOST`,
+`ALGA_PULL_PORT`, `ALGA_PULL_DATABASE`, `ALGA_PULL_USERNAME`,
+`ALGA_PULL_PASSWORD`, `ALGA_PULL_ENCRYPTION` (`strict` for TDS 8.0, or
+`mandatory`) and `ALGA_PULL_TRUST_SERVER_CERTIFICATE`. The session reads only:
+read-only intent, `READ UNCOMMITTED`, six constant statements with bound
+parameters, keyset batches by primary key.
+
+Adding a source is additive — a puller module and a registry line. The whole
+checklist is in [adding-a-source.md](adding-a-source.md).
 
 The [public OpenAPI](https://api.mspmanager.com/odata/swagger/v1/swagger.json),
 checked on 2026-12-03, declares the `X-API-Key` header and HTTP Basic as

@@ -484,3 +484,35 @@ package, not from memory —
   acceptance pull.
 - Commands: `packages/migration-sources` 51 tests, `packages/jobs`
   `pullRunners.test.ts` 10, the server migration/settings/i18n suites 993.
+
+## C06 as built (2026-12-11)
+
+- The client-credentials grant was already in `src/http.ts` from C01; what was
+  missing was the test, and it passed first time:
+  `tests/oauthClientCredentials.test.ts` proves the token request is the only
+  non-GET, that it goes through the same outbound policy (an `http:` token URL
+  and a token URL resolving to a private address are both refused before any
+  request), that the token is reused across pages and re-fetched before it
+  lapses, and that a refused client secret reads as refused credentials rather
+  than an unreachable source.
+- `docs/reference/amp/adding-a-source.md` is the checklist, with the deployment
+  settings table and the HaloPSA sketch. The sketch lists six new files and
+  five one-line additions, and names the three things a new source does *not*
+  need: a transport, a job state, or a line of browser code.
+- Honesty fixes while writing it: the CLI's help and `cli.md` both claimed
+  "every request is a read-only GET" and "never connects to a database", which
+  stopped being true when ConnectWise arrived. They now distinguish an HTTP
+  source from a database source, and say the CLI never connects to an *Alga*
+  database.
+
+## What is left for a person (unchanged from the plan)
+
+- Deploy the rebuilt worker image (it now carries `tedious`) and set the new
+  deployment settings; confirm the worker's storage settings per the 2026-12-10
+  incident.
+- Apply `pull-egress-proxy/` in the cluster configuration repository and create
+  its Vault secret, if fixed egress addresses are wanted on hosted production.
+- Run acceptance pulls against a real MSP Manager account and a real
+  ConnectWise database, allowlisting the addresses the Connect tab shows, and
+  compare row counts with the proven manual export. That run is also what
+  confirms the ConnectWise physical column names (see C05 above).
