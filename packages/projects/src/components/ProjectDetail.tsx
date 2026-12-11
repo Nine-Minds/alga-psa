@@ -7,7 +7,7 @@ import { IPriority, IStandardPriority } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { ITaskResource } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
-import { filterTasks, type TaskFilterCriteria } from '../lib/taskFilters';
+import { filterTasks, filterTasksForPhase, type TaskFilterCriteria } from '../lib/taskFilters';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import {
   projectKanbanHiddenStatusesKey,
@@ -16,7 +16,7 @@ import {
   toggleHiddenStatusId,
 } from '../lib/kanbanPreferences';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
-import { findTagsByEntityId, findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { TagFilter } from '@alga-psa/ui/components';
 import { TagManager } from '@alga-psa/tags/components';
@@ -35,7 +35,7 @@ import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
 import ProjectGanttView, { DEFAULT_GANTT_SETTINGS, type GanttSettings } from './ProjectGanttView';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
-import { deletePhase, markPhaseComplete, reopenPhase } from '../actions/projectActions';
+import { deletePhase, getAuthorizedProjectTags, getAuthorizedProjectTagSuggestions, markPhaseComplete, reopenPhase } from '../actions/projectActions';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { PhaseStatusScopeChip } from './status-columns';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
@@ -438,6 +438,7 @@ export default function ProjectDetail({
 
   // Tag-related state
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
+  const [authorizedProjectTagSuggestions, setAuthorizedProjectTagSuggestions] = useState<ITag[]>([]);
   // The tag context is the viewer's own tenant; a shared project's tag filter must not list the viewer's tags.
   const { tags: viewerTags } = useTags();
   const allTags = sharedMode ? NO_TAGS : viewerTags;
@@ -526,7 +527,10 @@ export default function ProjectDetail({
       if (sharedMode) return;
 
       try {
-        const tags = await findTagsByEntityId(project.project_id, 'project').catch((error) => {
+        const suggestions = await getAuthorizedProjectTagSuggestions().catch(() => []);
+        if (stale) return;
+        setAuthorizedProjectTagSuggestions(suggestions);
+        const tags = await getAuthorizedProjectTags([project.project_id]).catch((error) => {
           console.warn('Failed to fetch project tags, continuing without tags:', error);
           return [];
         });
@@ -541,7 +545,7 @@ export default function ProjectDetail({
 
         // Notify parent component of tags update only once
         if (onTagsUpdate && !hasNotifiedParent.current) {
-          const projectTagTexts = allTags.filter(tag => tag.tagged_type === 'project').map(tag => tag.tag_text);
+          const projectTagTexts = suggestions.map(tag => tag.tag_text);
           onTagsUpdate(tags, projectTagTexts);
           hasNotifiedParent.current = true;
         }
@@ -602,7 +606,7 @@ export default function ProjectDetail({
 
   const filteredTasks = useMemo(() => {
     if (!selectedPhase) return [];
-    const phaseTasks = projectTasks.filter(task => task.wbs_code.startsWith(selectedPhase.wbs_code + '.'));
+    const phaseTasks = filterTasksForPhase(projectTasks, selectedPhase.phase_id);
 
     return filterTasks(phaseTasks, taskFilterCriteria, {
       tags: taskTags,
@@ -1578,7 +1582,7 @@ export default function ProjectDetail({
   const handleProjectTagsChange = (tags: ITag[]) => {
     setProjectTags(tags);
     if (onTagsUpdate) {
-      const projectTagTexts = allTags.filter(tag => tag.tagged_type === 'project').map(tag => tag.tag_text);
+      const projectTagTexts = authorizedProjectTagSuggestions.map(tag => tag.tag_text);
       onTagsUpdate(tags, projectTagTexts);
     }
   };
@@ -2613,7 +2617,7 @@ export default function ProjectDetail({
       // Use currentPhase as fallback for list view where selectedPhase might be null
       const activePhase = selectedPhase || currentPhase;
 
-      if (activePhase && newTask.wbs_code.startsWith(activePhase.wbs_code)) {
+      if (activePhase && newTask.phase_id === activePhase.phase_id) {
         const [checklistResult, taskResourcesResult] = await Promise.all([
           projectSource.tasks.checklist(newTask.task_id),
           projectSource.tasks.resources(newTask.task_id)

@@ -24,6 +24,10 @@
     "./services": {
       "types": "./dist/services/index.d.ts",
       "import": "./dist/services/index.mjs"
+    },
+    "./activityRead": {
+      "types": "./src/activityRead.ts",
+      "import": "./src/activityRead.ts"
     }
   },
   "scripts": {

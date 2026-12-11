@@ -37,13 +37,13 @@ describe('project authorization kernel contracts', () => {
     expect(projectTaskActionsSource).toContain('createProjectReadDecider');
     expect(projectActionsSource).not.toContain('async function createProjectReadAuthorizer(');
     expect(projectTaskActionsSource).not.toContain('async function createProjectReadAuthorizer(');
-    expect(projectActionsSource).toContain('async function filterAuthorizedProjects<T extends Partial<IProject>>(');
+    // One shared loader returns project rows; the post-fetch filter it replaced must not come back.
+    expect(projectActionsSource).not.toContain('async function filterAuthorizedProjects');
+    expect(projectActionsSource).toContain("import { loadAuthorizedProjectProjections } from '../lib/projectReadProjection';");
     expect(projectActionsSource).not.toContain('async function assertProjectReadAllowed(');
     expect(projectActionsSource).toContain('async function resolveProjectIdForPhase(');
     expect(projectActionsSource).toContain('async function resolveProjectIdsForStatus(');
-    expect(projectActionsSource).toContain('return await filterAuthorizedProjects(trx, tenant, user as IUserWithRoles, rows);');
-    expect(projectActionsSource).toContain('const authorizedProjects = await filterAuthorizedProjects(');
-    expect(projectActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
+    expect(projectActionsSource).toContain('await loadAuthorizedProjectProjections(trx, tenant, user as IUserWithRoles, [projectId]);');
     expect(projectActionsSource).toContain("const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');");
     expect(projectActionsSource).toContain('const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);');
     expect(projectActionsSource).toContain('const projectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);');
