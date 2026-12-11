@@ -389,6 +389,41 @@ describe('pull', () => {
     );
   });
 
+  it('a later sync rewrites the title and body and nothing else', async () => {
+    getArticlesMock.mockResolvedValue([article({ name: 'VPN Setup Guide v2' })]);
+    getHuduKbMappingRowsMock.mockResolvedValue([mappingRow()]);
+    documentRows = [
+      { document_id: 'doc-1', document_name: 'VPN Setup Guide', updated_at: '2026-12-01T10:00:00.000Z' },
+    ];
+    blockRows = [{ document_id: 'doc-1', block_data: JSON.stringify([{ type: 'paragraph' }]) }];
+    // The tenant has since published it to its client and restricted it.
+    kbArticleRows = [
+      {
+        article_id: 'article-1',
+        document_id: 'doc-1',
+        status: 'published',
+        audience: 'client',
+        client_scope: 'restricted',
+      },
+    ];
+
+    const { syncHuduKbRealmCore } = await loadCore();
+    const result = await syncHuduKbRealmCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
+
+    expect(result).toMatchObject({ state: 'ok', updated: 1 });
+    // Only the document's name and body were written: the editorial decisions
+    // made after the import are the tenant's, not the sync's.
+    expect(updatedDocuments.map((row) => Object.keys(row).sort())).toEqual([
+      ['document_id', 'document_name', 'edited_by', 'updated_at'],
+    ]);
+    expect(createKbArticleForDocumentMock).not.toHaveBeenCalled();
+    expect(kbArticleRows[0]).toMatchObject({
+      status: 'published',
+      audience: 'client',
+      client_scope: 'restricted',
+    });
+  });
+
   it('a Hudu DRAFT arrives as a draft even when new imports are configured published', async () => {
     getArticlesMock.mockResolvedValue([article({ draft: true })]);
     const { syncHuduKbRealmCore } = await loadCore();
