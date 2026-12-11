@@ -26,6 +26,10 @@
  * - NO DELETES, NO RESURRECTIONS: a missing or archived Hudu person flags the
  *   mapping `stale`; a contact a tenant deactivated is only reactivated on a
  *   real archived→live transition in Hudu, under the `mirror` policy.
+ * - NO WRITES TO AN ARCHIVED PERSON: Hudu lists its soft-deleted people, so
+ *   BOTH directions test `archived` per record. The push neither adopts one as
+ *   a contact's Hudu record nor updates one, and never clears the `stale` flag
+ *   the pull sets for it.
  * - NO AUTOMATIC CONFLICT WINNER: when both sides changed the same person since
  *   the last sync, neither change is applied. The link is flagged `conflict`
  *   (counted, badged, inert in BOTH directions) and waits for an operator to
@@ -482,6 +486,30 @@ export async function syncHuduClientContactsCore(
     };
 
     /**
+     * An archived Hudu person is SOFT-DELETED, and Hudu lists it anyway:
+     * GET /companies/{id}/assets narrows on `archived` only when the parameter
+     * is given, and this run needs the archived people (the pull mirrors them
+     * onto the contact), so every record is tested here instead.
+     *
+     * The link is flagged, in BOTH directions, and nothing is written to the
+     * record: a push that updated it filed this contact's details into a
+     * record nobody in Hudu can see, and cleared the very `stale` flag the
+     * pull had just set for the same person.
+     *
+     * Flagged once: a tenant whose People layout holds archived ex-staff must
+     * not re-count the same dead link on every run.
+     */
+    const flagArchivedPerson = async (mapping: HuduContactMappingRow): Promise<void> => {
+      const metadata = mapping.metadata ?? {};
+      if (metadata.stale === true && metadata.hudu_archived === true) {
+        counts.skipped += 1;
+        return;
+      }
+      counts.stale += 1;
+      await stamp(mapping, { stale: true, hudu_archived: true });
+    };
+
+    /**
      * One matcher for the whole run. BOTH directions read it: the pull to link
      * (or park) a person it would otherwise create a contact for, the push to
      * link a contact to the person already in the layout instead of creating a
@@ -564,8 +592,7 @@ export async function syncHuduClientContactsCore(
           );
           if (person.archived === true) {
             if (mapping) {
-              counts.stale += 1;
-              await stamp(mapping, { stale: true, hudu_archived: true });
+              await flagArchivedPerson(mapping);
               // A parked fuzzy link and a parked conflict are both inert: a
               // link waiting on a human must not take a write from Hudu.
               if (
@@ -848,6 +875,12 @@ export async function syncHuduClientContactsCore(
        * rule), a fuzzy NAME match is parked for review (same rule again — a
        * duplicate person is as unrecoverable as a wrong overwrite, and nothing
        * in AlgaPSA can delete either).
+       *
+       * An ARCHIVED match is parked too, whatever the match quality. Hudu lists
+       * its soft-deleted people, so a tenant whose People layout holds archived
+       * ex-staff matched an active contact to a record no write should ever
+       * reach; and whether that person should come back in Hudu or be replaced
+       * by a new one is a decision with no undo, so a human takes it.
        */
       const linkBeforeCreate = async (
         contact: AlgaContactRow
@@ -859,7 +892,8 @@ export async function syncHuduClientContactsCore(
         const person = personById.get(String(suggestion.personId));
         // Claimed by another contact during this very run ⇒ not ours to take.
         if (!person || mappingByPersonId.has(String(person.id))) return { kind: 'none' };
-        const parked = suggestion.source === 'fuzzy_name';
+        const archived = person.archived === true;
+        const parked = archived || suggestion.source === 'fuzzy_name';
         const write = await setHuduContactMappingRow(knex, tenant, {
           contactId: contact.contact_name_id,
           huduAssetId: person.id,
@@ -873,6 +907,9 @@ export async function syncHuduClientContactsCore(
             hudu_updated_at: isoOrNull(person.updated_at),
             match_source: suggestion.source,
             match_confidence: suggestion.confidence,
+            // Badged Stale next to Needs review, so the card says why the link
+            // is inert rather than leaving an admin to guess.
+            ...(archived ? { stale: true, hudu_archived: true } : {}),
           },
         });
         if (!write.ok) {
@@ -885,6 +922,11 @@ export async function syncHuduClientContactsCore(
         }
         mappingByPersonId.set(String(person.id), write.mapping);
         mappingByContactId.set(contact.contact_name_id, write.mapping);
+        if (archived) {
+          noteIssue(
+            `Contact "${contact.full_name}": the matching Hudu person "${person.name}" is archived, so the link is parked for review. Restore the person in Hudu and confirm the link, or clear the link to create a new person.`
+          );
+        }
         return { kind: 'linked', mapping: write.mapping };
       };
 
@@ -987,14 +1029,19 @@ export async function syncHuduClientContactsCore(
             counts.skipped += 1;
             continue;
           }
+          if (person.archived === true) {
+            // Soft-deleted in Hudu: no field write, and the `stale` flag the
+            // pull sets for this same person is NOT cleared here. The record
+            // waits for an admin to restore the person in Hudu (or to clear
+            // the link, which lets the next run create a live one).
+            await flagArchivedPerson(mapping);
+            continue;
+          }
           if (contact.is_inactive === true && deactivation === 'mirror') {
-            if (person.archived !== true) {
-              await client.archiveAsset(Number(huduCompanyId), Number(mapping.external_entity_id));
-              counts.pushedUpdated += 1;
-              await stamp(mapping, { stale: true, hudu_archived: true });
-            } else {
-              counts.skipped += 1;
-            }
+            // Already-archived people never reach this line (handled above).
+            await client.archiveAsset(Number(huduCompanyId), Number(mapping.external_entity_id));
+            counts.pushedUpdated += 1;
+            await stamp(mapping, { stale: true, hudu_archived: true });
             continue;
           }
 

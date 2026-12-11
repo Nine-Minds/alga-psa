@@ -487,9 +487,26 @@ checks) is written up in **SMOKE-2026-12-05.md** in this folder:
   number (DID)` has no key-shaped equivalent — a derived snake_case key is
   silently dropped as an invalid field.
 - **`GET /companies/{id}/assets` includes ARCHIVED assets** unless `archived`
-  is passed. Both sync cores therefore test `archived === true` explicitly
-  rather than assuming the list is live-only, and the archive-mirror branch
-  checks the current flag before archiving again.
+  is passed (`company.assets` carries no default scope; verified against the
+  local instance). The contact core therefore tests `archived === true` per
+  record, in BOTH directions, and the fetch stays unfiltered because the pull
+  needs the archived people to mirror the deactivation:
+  - pull: flag the link `stale` + `hudu_archived`, deactivate the contact under
+    the `mirror` policy, write no fields;
+  - push: adopt no archived person as a contact's Hudu record (the candidate is
+    parked for review, like a fuzzy name — restoring it in Hudu or replacing it
+    with a new person is a decision with no undo), update no archived person,
+    and never clear the `stale` flag the pull just set for it. Writing to a
+    soft-deleted record filed a live contact's details where nobody in Hudu can
+    see them, and in `two_way` the two phases flapped the Stale badge against
+    each other within one run.
+  - Flagged once, not re-counted: a People layout full of archived ex-staff
+    would otherwise inflate the stale counter on every run.
+  - The archive-mirror branch is reached only for a live person, so a
+    deactivated contact never re-archives a record that is already archived.
+- Hudu's **article** index is `.kept`-scoped (`articles.kept.page(...)`), so an
+  archived article simply leaves the list: the KB core's `archived` test is
+  defensive, and a vanished article is handled by the end-of-run stale sweep.
 - **Article list payloads already carry `content`**, so the pull does not need
   a GET per article; `loadArticleBody` only falls back to
   `GET /articles/{id}` when a body is missing.

@@ -1212,6 +1212,137 @@ describe('push', () => {
   });
 });
 
+/**
+ * ARCHIVED PEOPLE. Hudu lists its soft-deleted assets (GET
+ * /companies/{id}/assets narrows on `archived` only when the parameter is
+ * given), so an archived person reaches the push as an ordinary record. It
+ * takes no write in either direction: a push that adopted or updated one filed
+ * a live contact's details into a record nobody in Hudu can see, and cleared
+ * the `stale` flag the pull sets for that same person.
+ */
+describe('an archived Hudu person takes no write from the push', () => {
+  const liveContact = {
+    contact_name_id: 'contact-1',
+    client_id: CLIENT,
+    full_name: 'Sarah Chen',
+    email: 'sarah.chen@example.com',
+    role: 'Finance Manager',
+    notes: 'Primary billing contact.',
+    is_inactive: false,
+    updated_at: '2026-12-03T10:00:00.000Z',
+  };
+
+  it('never updates a mapped person that is archived in Hudu', async () => {
+    contactRows = [{ ...liveContact, role: 'Something new' }];
+    getAssetsMock.mockResolvedValue([huduPerson({ archived: true })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 0, stale: 1, failed: 0 });
+    expect(updateMetadataMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      'map-1',
+      expect.objectContaining({ stale: true, hudu_archived: true }),
+      expect.any(String)
+    );
+  });
+
+  it('flags an archived person once, not once per run', async () => {
+    contactRows = [{ ...liveContact, role: 'Something new' }];
+    getAssetsMock.mockResolvedValue([huduPerson({ archived: true })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({ metadata: { stale: true, hudu_archived: true } }),
+    ]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    // A People layout full of archived ex-staff must not inflate the counter.
+    expect(result).toMatchObject({ state: 'ok', stale: 0, skipped: 1 });
+    expect(updateMetadataMock).not.toHaveBeenCalled();
+  });
+
+  it('never re-archives a person Hudu already archived', async () => {
+    contactRows = [{ ...liveContact, is_inactive: true }];
+    getAssetsMock.mockResolvedValue([huduPerson({ archived: true })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([
+      mappingRow({ metadata: { stale: true, hudu_archived: true } }),
+    ]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(archiveAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ state: 'ok', pushedUpdated: 0, skipped: 1 });
+  });
+
+  it('parks an archived email match instead of adopting it', async () => {
+    contactRows = [liveContact];
+    // The same address, in the designated layout, soft-deleted: an ex-employee
+    // who came back, or a dead record to be replaced — a human decides which.
+    getAssetsMock.mockResolvedValue([huduPerson({ archived: true })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('push') });
+
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(createAssetMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      state: 'ok',
+      needsReview: 1,
+      pushedCreated: 0,
+      pushedUpdated: 0,
+      failed: 0,
+    });
+    expect(setHuduContactMappingRowMock).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      expect.objectContaining({
+        huduAssetId: 23,
+        pending: true,
+        metadata: expect.objectContaining({
+          match_source: 'email',
+          stale: true,
+          hudu_archived: true,
+        }),
+      })
+    );
+    expect((result as { issues: string[] }).issues[0]).toContain('archived');
+  });
+
+  it('two_way: the push does not clear the stale flag the pull just set', async () => {
+    contactRows = [{ ...liveContact, role: 'Something new' }];
+    getAssetsMock.mockResolvedValue([huduPerson({ archived: true })]);
+    getHuduContactMappingRowsMock.mockResolvedValue([mappingRow()]);
+
+    const { syncHuduClientContactsCore } = await loadCore();
+    const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, {
+      config: config('two_way', { deactivation: 'ignore' }),
+    });
+
+    // One record, one stale flag — and the badge does not depend on which
+    // phase stamped last.
+    expect(result).toMatchObject({
+      state: 'ok',
+      stale: 1,
+      skipped: 1,
+      updated: 0,
+      pushedUpdated: 0,
+      failed: 0,
+    });
+    expect(updateAssetMock).not.toHaveBeenCalled();
+    expect(updateContactMock).not.toHaveBeenCalled();
+    for (const call of updateMetadataMock.mock.calls) {
+      expect(call[3]).not.toHaveProperty('stale', false);
+    }
+  });
+});
+
 describe('two_way newest-wins', () => {
   /**
    * Metadata for a link that HAS synced before. The recorded timestamps only
