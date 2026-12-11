@@ -20,7 +20,7 @@ describe('ticket redaction interpretation', () => {
     }
   );
 
-  it('keeps attributes.description scoped to that JSON key', () => {
+  it('masks the derived description projection while keeping attributes.description key-scoped', () => {
     const interpretation = interpretTicketRedactions(['attributes.description']);
     const projected = projectTicketRow({
       description: 'PERMITTED-BUILT-IN-DESCRIPTION',
@@ -32,8 +32,8 @@ describe('ticket redaction interpretation', () => {
       },
     }, interpretation);
 
-    expect(interpretation.hiddenFields.has('description')).toBe(false);
-    expect(projected).toEqual({ description: 'PERMITTED-BUILT-IN-DESCRIPTION', attributes: { visible_alias: 'PRESERVED' } });
+    expect(interpretation.hiddenFields.has('description')).toBe(true);
+    expect(projected).toEqual({ description: null, attributes: { visible_alias: 'PRESERVED' } });
   });
 
   it.each([

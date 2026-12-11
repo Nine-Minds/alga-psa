@@ -105,6 +105,21 @@ function isResourceWideTicketRedaction(redaction: string): boolean {
   return ['ticket', 'tickets', 'ticket.*', 'tickets.*'].includes(redaction.trim().toLowerCase());
 }
 
+function hideTicketProjectionsDerivedFromAttribute(
+  attributeName: string,
+  hiddenFields: Set<string>
+): void {
+  const source = `attributes.${attributeName}`.toLowerCase();
+  for (const projection of TICKET_FIELD_PROJECTIONS) {
+    // The whole attributes object contains every key; a key-level restriction
+    // must not turn into a whole-object restriction.
+    if (projection.field === 'attributes') continue;
+    if (!projection.sources.some((candidate) => candidate.toLowerCase() === source)) continue;
+    hiddenFields.add(projection.field);
+    for (const alias of projection.aliases) hiddenFields.add(alias);
+  }
+}
+
 /** Resolve policy names against stable ticket fields and custom keys declared by policy. */
 export function interpretTicketRedactions(
   redactions: readonly string[],
@@ -140,6 +155,9 @@ export function interpretTicketRedactions(
         throw new Error(`Unsupported ticket redaction: ${name}`);
       }
       hiddenAttributes.add(attributeName.toLowerCase());
+      // The JSON-key restriction stays scoped to this key, while fields
+      // projected from that source are masked before they leave SQL.
+      hideTicketProjectionsDerivedFromAttribute(attributeName, hiddenFields);
       continue;
     }
     const fieldMatch = TICKET_FIELD_PROJECTIONS.some((projection) =>
