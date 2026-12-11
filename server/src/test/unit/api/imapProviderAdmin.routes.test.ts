@@ -15,11 +15,14 @@ const mocks = vi.hoisted(() => ({
   posts: [] as string[],
   tokenBodies: [] as URLSearchParams[],
   persistedState: null as ImapOAuthState | null,
+  persistedGrant: null as any,
+  grantConsumed: false,
   callbackToken: '',
 }));
 
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: () => mocks.user }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: () => mocks.permission }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: () => mocks.permission }));
 vi.mock('@/lib/db', () => ({
   createTenantKnex: async () => ({ knex: { fn: { now: () => new Date() } }, tenant: 'tenant-1' }),
 }));
@@ -32,6 +35,8 @@ vi.mock('@alga-psa/db', () => ({
         where: (criteria: any) => { where = criteria; return query; },
         first: async () => name === 'email_providers'
           ? { id: where?.id, provider_type: 'imap', inbound_paused_at: null }
+          : name === 'users'
+            ? { user_id: 'admin-1', user_type: 'internal', is_inactive: false }
           : {
               email_provider_id: where?.email_provider_id,
               tenant: 'tenant-1',
@@ -43,8 +48,21 @@ vi.mock('@alga-psa/db', () => ({
               oauth_client_secret: mocks.clientSecret,
               refresh_token: null,
             },
-        update: async (changes: any) => { mocks.writes.push(`${name}:${JSON.stringify(changes)}`); return 1; },
-        insert: async (row: any) => { mocks.persistedState = row.state; return 1; },
+        update: (changes: any) => {
+          if (name === 'email_oauth_grants') {
+            if (mocks.grantConsumed || !mocks.persistedGrant) return { returning: async () => [] };
+            mocks.grantConsumed = true;
+            Object.assign(mocks.persistedGrant, changes);
+            return { returning: async () => [mocks.persistedGrant] };
+          }
+          mocks.writes.push(`${name}:${JSON.stringify(changes)}`);
+          return Promise.resolve(1);
+        },
+        insert: async (row: any) => {
+          if (name === 'email_oauth_grants') mocks.persistedGrant = row;
+          else mocks.persistedState = row.state;
+          return 1;
+        },
         delete: () => {
           const state = mocks.persistedState;
           mocks.persistedState = null;
@@ -115,6 +133,18 @@ describe('IMAP provider route administration boundary', () => {
       redirectUri: 'https://app.example.test/callback',
     });
     mocks.persistedState = state;
+    mocks.persistedGrant = {
+      tenant: admin.tenant,
+      id: 'grant-id',
+      nonce: state.nonce,
+      provider_id: 'provider-1',
+      initiated_by_user_id: admin.user_id,
+      purpose: state.purpose,
+      redirect_uri: state.redirectUri,
+      expires_at: new Date(state.expiresAt),
+      consumed_at: null,
+    };
+    mocks.grantConsumed = false;
     mocks.callbackToken = token;
   });
 

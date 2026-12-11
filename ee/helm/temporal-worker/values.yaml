@@ -232,6 +232,13 @@ fixPermissions:
 db:
   host: "postgresql.default.svc.cluster.local"
   port: "5432"
+  # Direct PostgreSQL endpoint for native migration apply's session advisory lock.
+  # Set both explicitly; never point these at a transaction-pooling PgBouncer.
+  # Uses db.user/serverPasswordSecret, not the administrator credentials.
+  # Unset values omit the corresponding environment variables; apply then fails
+  # with MIGRATION_DIRECT_DATABASE_REQUIRED instead of using an unsafe fallback.
+  adminHost: ""
+  adminPort: ""
   serverDatabase: "app_server"
   user: "app_user_pgbouncer"
   # Secret references for passwords

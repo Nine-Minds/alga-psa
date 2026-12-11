@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createImapOAuthState } from '@/utils/email/imapOAuthState';
 import { createTenantKnex } from '@/lib/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
-import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
+import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,16 +18,15 @@ export async function POST(request: NextRequest) {
     if (tenant !== user.tenant) {
       return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
     }
-    const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return NextResponse.json({ error: access.message }, { status: 403 });
-    }
+    await assertProviderMutationAuthority(user, knex);
     await assertTenantProductAccess({
       tenantId: user.tenant,
       userId: user.user_id,
       capability: 'email_to_ticket',
       allowedProducts: ['psa', 'algadesk'],
     });
+
+    if (!tenant || tenant !== user.tenant) return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
 
     const body = await request.json();
     const { providerId } = body;
@@ -75,6 +75,20 @@ export async function POST(request: NextRequest) {
       expires_at: new Date(state.expiresAt).toISOString(),
     });
 
+    const expiresAt = new Date(state.expiresAt);
+    await db.table('email_oauth_grants').insert({
+      id: randomUUID(),
+      nonce: state.nonce,
+      tenant,
+      provider_id: providerId,
+      initiated_by_user_id: user.user_id,
+      redirect_uri: effectiveRedirectUri,
+      purpose: state.purpose,
+      created_at: knex.fn.now(),
+      expires_at: expiresAt,
+      consumed_at: null,
+    });
+
     const scopes = imapConfig.oauth_scopes ? imapConfig.oauth_scopes : '';
 
     const params = new URLSearchParams({
@@ -93,9 +107,12 @@ export async function POST(request: NextRequest) {
       success: true,
       authUrl,
       provider: 'imap',
-      state: signedState
+      state: signedState,
     });
   } catch (error: any) {
+    if (error instanceof ProviderMutationForbiddenError) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     if (isProductAccessError(error)) {
       return toProductAccessDeniedResponse(error);
     }

@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { prepareAssetIdentity } from '../services/assetNumbering';
 import { applyRmmSignedInUserAssignment } from './autoAssignFromSignedInUser';
 import type {
@@ -272,7 +272,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
   const knex = input.knex ?? (await createTenantKnex()).knex;
   const assetType = normalizeAssetType(snapshot.assetType);
 
-  return knex.transaction(async (trx) => {
+  return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
 
     const exactMapping = await db.table('tenant_external_entity_mappings')

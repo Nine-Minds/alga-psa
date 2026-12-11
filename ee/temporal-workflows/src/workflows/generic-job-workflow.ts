@@ -158,6 +158,15 @@ const migrationPrepareActivities = proxyActivities<{
   },
 });
 
+// Apply resumes committed records through its identity ledger. Heartbeats
+// detect a lost worker promptly; the workflow budget covers all three attempts.
+const MIGRATION_APPLY_JOB = 'migration_apply';
+const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '4h',
+  heartbeatTimeout: '2m',
+  retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
+});
+
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -284,7 +293,9 @@ export async function genericJobWorkflow(
       ? kbArticleImportActivities
       : jobName === MIGRATION_PREPARE_JOB
         ? migrationPrepareActivities
-        : activities;
+        : jobName === MIGRATION_APPLY_JOB
+          ? migrationApplyActivities
+          : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,
