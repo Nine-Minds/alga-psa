@@ -4284,9 +4284,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     // Keyed on the comment row, never on the rendered body: a resolution typed as nothing but an
     // attached file renders to no text at all, and that file is exactly what has to travel. When
     // the only resolution is internal there is no client-visible row, so nothing is quoted.
-    const externalQuotedComment = latestClientVisibleResolutionComment?.is_internal
-      ? undefined
-      : quoteResolution(latestClientVisibleResolutionComment);
+    const externalQuotedComment = quoteResolution(latestClientVisibleResolutionComment);
     // A resolution written to close the ticket has its own comment email
     // suppressed (metadata.closes_ticket), so this message is the one that
     // carries its one-off Cc/Bcc. Only that comment's recipients are used: a
