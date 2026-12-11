@@ -3305,6 +3305,7 @@
         "sourceConnectionRemoved": "Die gespeicherte Verbindung dieses Imports wurde entfernt. Speichern Sie sie erneut, um fortzufahren.",
         "sourcePullStalled": "Die Quelle hat keine Daten mehr gesendet, daher wurde der Abruf beendet. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
         "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
+        "sourcePullIncomplete": "Ein Teil der kopierten Daten war nicht mehr vorhanden und wurde daher nicht importiert. Versuchen Sie es erneut, um alles von Anfang an zu kopieren.",
         "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
         "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
       },
@@ -3426,6 +3427,8 @@
             "actions": "Aktionen"
           },
           "never": "Nie",
+          "on": "Ein",
+          "off": "Aus",
           "inUse": "Ein Import verwendet diese Verbindung."
         },
         "trustedCertificate": "Diese Verbindung akzeptiert ein Zertifikat, dessen Zugehörigkeit das Quellsystem nicht nachweisen kann. Die Daten sind weiterhin verschlüsselt unterwegs, es ist aber nicht bestätigt, welcher Server geantwortet hat."

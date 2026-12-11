@@ -14,8 +14,10 @@
  * it reaches its size bound, and the records behind it are dropped.
  */
 import { Readable } from 'node:stream';
+import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { deleteMigrationSourceObject, migrationPullPartMetadata } from './migrationSourceObjects';
 import {
   PULL_PART_BYTES,
   pullPartName,
@@ -45,30 +47,58 @@ export interface PullStorageSinkOptions {
   /** Parts stored by an earlier attempt; never stored again (FR24). */
   existing?: readonly StoredPullPart[];
   partBytes?: number;
+  /**
+   * Called with the whole series the moment it changes, before the puller is
+   * told the part flushed. It is how the job row comes to name a part object in
+   * the same update that moves the checkpoint past it; the sink itself never
+   * writes a row.
+   */
+  onPartsChanged?: (parts: readonly StoredPullPart[]) => void;
+  /** Needed by the real store to remove an object without a document event. */
+  knex?: Knex;
   /** Injected for tests; the default is the real object store. */
   store?: PullPartStore;
 }
 
-/** The two things the sink needs of storage, so a test can stand in for it. */
+/** What a part object is stored and removed with, so a test can stand in. */
 export interface PullPartStore {
-  put(name: string, body: Buffer, context: { tenant: string; userId: string }): Promise<{ fileId: string }>;
+  put(
+    name: string,
+    body: Buffer,
+    context: { tenant: string; userId: string; migrationJobId: string },
+    tag: { feed: string; fileName: string; part: number },
+  ): Promise<{ fileId: string }>;
   remove(fileId: string, context: { tenant: string; userId: string }): Promise<void>;
 }
 
-const storageBackedStore: PullPartStore = {
-  async put(name, body, { tenant, userId }) {
-    const stored = await StorageService.uploadStream(tenant, Readable.from(body), name, {
-      mime_type: PART_MIME,
-      uploaded_by_id: userId,
-      size: body.byteLength,
-      origin: 'system-artifact',
-    });
-    return { fileId: stored.file_id };
-  },
-  async remove(fileId, { tenant: _tenant, userId }) {
-    await StorageService.deleteFile(fileId, userId);
-  },
-};
+/**
+ * The real store. A part is tagged with its job and part number so an object
+ * stored by an attempt that died before recording it can still be found and
+ * removed, and it is deleted the way the retention sweep deletes a source file:
+ * provider plus file store, never `StorageService.deleteFile`, because a part
+ * is not a document and must publish no document event (FR22).
+ */
+function storageBackedStore(knex: Knex | undefined): PullPartStore {
+  const required = (): Knex => {
+    if (!knex) throw new Error('A pull storage sink needs a database handle to remove a stored part');
+    return knex;
+  };
+  return {
+    async put(name, body, { tenant, userId, migrationJobId }, tag) {
+      const stored = await StorageService.uploadStream(tenant, Readable.from(body), name, {
+        mime_type: PART_MIME,
+        uploaded_by_id: userId,
+        size: body.byteLength,
+        origin: 'system-artifact',
+        metadata: migrationPullPartMetadata({ migrationJobId, ...tag }),
+      });
+      return { fileId: stored.file_id };
+    },
+    async remove(fileId, { userId }) {
+      await deleteMigrationSourceObject(required(), fileId, userId);
+    },
+  };
+}
 
 export class PullStorageSink implements PullSink {
   private readonly options: PullStorageSinkOptions;
@@ -77,8 +107,13 @@ export class PullStorageSink implements PullSink {
 
   constructor(options: PullStorageSinkOptions) {
     this.options = options;
-    this.store = options.store ?? storageBackedStore;
+    this.store = options.store ?? storageBackedStore(options.knex);
     this.parts = [...(options.existing ?? [])];
+  }
+
+  /** Tell the owner of the job row what the series is now. */
+  private changed(): void {
+    this.options.onPartsChanged?.(this.storedParts());
   }
 
   /** Every part this job has stored, in feed and part order. */
@@ -99,7 +134,9 @@ export class PullStorageSink implements PullSink {
         // adding a second one under the same name; the superseded object is
         // removed so a resumed pull leaves nothing orphaned.
         const superseded = this.parts.find((candidate) => candidate.fileName === feed.fileName && candidate.part === part);
-        const { fileId } = await this.store.put(name, body, this.options);
+        const { fileId } = await this.store.put(name, body, this.options, {
+          feed: feed.feed, fileName: feed.fileName, part,
+        });
         if (superseded) {
           await this.store.remove(superseded.fileId, this.options).catch((error: unknown) => {
             logger.warn('[migration_pull] could not remove a superseded part', {
@@ -110,7 +147,12 @@ export class PullStorageSink implements PullSink {
         }
         return { fileId };
       },
-      (stored) => { this.parts.push(stored); },
+      (stored) => {
+        this.parts.push(stored);
+        // Before the writer returns, so the checkpoint the puller saves next
+        // cannot reach the row without this part beside it.
+        this.changed();
+      },
     );
   }
 
@@ -127,6 +169,7 @@ export class PullStorageSink implements PullSink {
       });
       this.parts.splice(this.parts.indexOf(part), 1);
     }
+    this.changed();
   }
 }
 

@@ -180,6 +180,19 @@ export interface MigrationPullProgress {
    * so a runner that died holding the claim stops counting as one.
    */
   claimedAt?: string | null;
+  /**
+   * The attempt that owns this row, and the condition of every write it makes.
+   * A claim says a pull is being copied; this says *by which attempt*, so one
+   * that stalled past being given up on cannot wake and overwrite a newer
+   * attempt's checkpoint and parts with its own.
+   */
+  attemptId?: string | null;
+  /**
+   * Where a resumed pull continues from — written in the same update as
+   * `storedParts`, always. The two are one fact: a position past part four is
+   * only true if the row also names parts one to four, and `pullPartLedger`
+   * is what checks that before a resume or a hand-off is allowed.
+   */
   checkpoint?: MigrationPullCheckpoint | null;
   /** The part objects stored so far, so a retry never stores one twice. */
   storedParts?: MigrationPullStoredPart[];

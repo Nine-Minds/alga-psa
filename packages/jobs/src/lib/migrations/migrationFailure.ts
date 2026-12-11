@@ -39,7 +39,7 @@ export const MIGRATION_FAILURE_CODES = [
   'checksum_mismatch',
   /** Staging the validated package into Postgres failed. */
   'staging_failed',
-  // Pulling from the source system. The same eleven strings are
+  // Pulling from the source system. The same twelve strings are
   // `PULL_FAILURE_CODES` in `@alga-psa/migration-sources`, which is where a
   // puller raises them; they are repeated here rather than imported because
   // this module is read by the browser, and the puller package carries an HTTP
@@ -63,6 +63,8 @@ export const MIGRATION_FAILURE_CODES = [
   'source_pull_stalled',
   /** The pull failed for a reason of its own. */
   'source_pull_failed',
+  /** What the copy stored and what the job can name no longer agree. */
+  'source_pull_incomplete',
   /** The deployment's outbound proxy could not be reached. */
   'pull_proxy_unavailable',
   /** The outbound proxy refused the credentials or the destination. */

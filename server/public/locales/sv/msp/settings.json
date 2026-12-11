@@ -3305,6 +3305,7 @@
         "sourceConnectionRemoved": "Den sparade anslutning som importen hämtar från har tagits bort. Spara den igen för att fortsätta.",
         "sourcePullStalled": "Källan slutade skicka data, så hämtningen stoppades. Försök igen: den fortsätter där den avbröts.",
         "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullIncomplete": "En del av de kopierade uppgifterna gick inte längre att hitta och importerades därför inte. Försök igen för att kopiera allt från början.",
         "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
         "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
       },
@@ -3426,6 +3427,8 @@
             "actions": "Åtgärder"
           },
           "never": "Aldrig",
+          "on": "På",
+          "off": "Av",
           "inUse": "En import använder den här anslutningen."
         },
         "trustedCertificate": "Den här anslutningen godtar ett certifikat som källan inte kan styrka är dess eget. Data är fortfarande krypterad under överföringen, men inget bekräftar vilken server som svarade."

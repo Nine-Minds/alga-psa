@@ -497,6 +497,7 @@ export const PULL_FAILURE_CODES = [
   'source_connection_removed',
   'source_pull_stalled',
   'source_pull_failed',
+  'source_pull_incomplete',
   'pull_proxy_unavailable',
   'pull_proxy_refused',
 ] as const;

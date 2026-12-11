@@ -3321,6 +3321,7 @@
         "sourceConnectionRemoved": "Zapisane połączenie tego importu zostało usunięte. Zapisz je ponownie, aby kontynuować.",
         "sourcePullStalled": "Źródło przestało przesyłać dane, więc pobieranie zostało zatrzymane. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
         "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
         "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
         "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
       },
@@ -3442,6 +3443,8 @@
             "actions": "Działania"
           },
           "never": "Nigdy",
+          "on": "Włączone",
+          "off": "Wyłączone",
           "inUse": "Z tego połączenia korzysta import."
         },
         "trustedCertificate": "To połączenie przyjmuje certyfikat, którego źródło nie potrafi potwierdzić jako własnego. Dane nadal są szyfrowane w przesyle, ale nic nie potwierdza, który serwer odpowiedział."

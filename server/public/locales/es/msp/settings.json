@@ -3305,6 +3305,7 @@
         "sourceConnectionRemoved": "La conexión guardada que usa esta importación fue eliminada. Vuelva a guardarla para continuar.",
         "sourcePullStalled": "El origen dejó de enviar datos, por lo que se detuvo la descarga. Vuelva a intentarlo: continúa desde donde quedó.",
         "sourcePullFailed": "No se pudo completar la descarga. Vuelva a intentarlo: continúa desde donde quedó.",
+        "sourcePullIncomplete": "Parte de los datos copiados ya no se encontraba, por lo que no se importó. Vuelva a intentarlo para copiarlos desde el principio.",
         "pullProxyUnavailable": "Esta instalación envía el tráfico de migración por un proxy que no estuvo accesible. Pida a su administración que lo revise; el sistema de origen no es la causa.",
         "pullProxyRefused": "El proxy de salida de esta instalación rechazó la conexión. Pida a su administración que revise sus credenciales y los destinos permitidos; las credenciales del origen no fueron rechazadas."
       },
@@ -3426,6 +3427,8 @@
             "actions": "Acciones"
           },
           "never": "Nunca",
+          "on": "Activado",
+          "off": "Desactivado",
           "inUse": "Una importación está usando esta conexión."
         },
         "trustedCertificate": "Esta conexión acepta un certificado que el origen no puede acreditar como propio. Los datos siguen cifrados en tránsito, pero nada confirma qué servidor respondió."

@@ -43,7 +43,12 @@ const hoisted = vi.hoisted(() => ({
   scheduled: [] as Array<[string, Record<string, unknown>]>,
   deferred: [] as Array<[string, Record<string, unknown>, Date]>,
   uploaded: [] as Array<{ name: string; body: string }>,
+  /** Objects removed the way a migration's own bytes must be removed. */
   deletedFiles: [] as string[],
+  /** Removals that would publish a document event; a part must make none. */
+  documentDeletes: [] as string[],
+  /** Part objects storage holds for this job, as the orphan sweep reads them. */
+  partObjects: [] as Array<{ file_id: string; original_name: string }>,
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -72,15 +77,20 @@ vi.mock('@alga-psa/db', () => ({
         compare?: Array<[string, string, unknown]>;
         /** Only one raw predicate is used: the claim marker's presence. */
         claimed?: boolean;
+        /** The attempt a write requires the row to still belong to. */
+        attemptId?: string;
       } = { where: {} };
       const rows = (): Record<string, unknown>[] => {
         if (name === 'migration_source_connections') return hoisted.connection ? [hoisted.connection] : [];
+        if (name === 'external_files') return hoisted.partObjects as unknown as Record<string, unknown>[];
         return [hoisted.job, ...hoisted.otherJobs];
       };
-      const claimedAtOf = (row: Record<string, unknown>): string => {
+      const progressOf = (row: Record<string, unknown>): Record<string, unknown> | null => {
         const raw = row.pull_progress;
-        const progress = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        const claimedAt = (progress as { claimedAt?: unknown } | null)?.claimedAt;
+        return (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown> | null;
+      };
+      const claimedAtOf = (row: Record<string, unknown>): string => {
+        const claimedAt = progressOf(row)?.claimedAt;
         return typeof claimedAt === 'string' ? claimedAt : '';
       };
       const selected = (): Record<string, unknown>[] => rows().filter((row) => {
@@ -88,6 +98,7 @@ vi.mock('@alga-psa/db', () => ({
         if (state.whereIn && !state.whereIn[1].includes(String(row[state.whereIn[0]]))) return false;
         for (const [column, value] of Object.entries(state.whereNot ?? {})) if (row[column] === value) return false;
         if (state.claimed && claimedAtOf(row).length === 0) return false;
+        if (state.attemptId !== undefined && progressOf(row)?.attemptId !== state.attemptId) return false;
         for (const [column, operator, value] of state.compare ?? []) {
           const left = row[column] instanceof Date ? (row[column] as Date).getTime() : Number(row[column] ?? 0);
           const right = value instanceof Date ? value.getTime() : Number(value);
@@ -104,7 +115,11 @@ vi.mock('@alga-psa/db', () => ({
           state.where = { ...state.where, ...criteria };
           return builder;
         },
-        whereRaw: (sql: string) => { if (sql.includes('claimedAt')) state.claimed = true; return builder; },
+        whereRaw: (sql: string, bindings?: unknown[]) => {
+          if (sql.includes('claimedAt')) state.claimed = true;
+          if (sql.includes('attemptId')) state.attemptId = String(bindings?.[0] ?? '');
+          return builder;
+        },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
         whereNot: (criteria: Record<string, unknown>) => { state.whereNot = criteria; return builder; },
         whereNotNull: () => builder,
@@ -131,7 +146,22 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
       hoisted.uploaded.push({ name, body: Buffer.concat(chunks).toString('utf8') });
       return { file_id: `file-${hoisted.uploaded.length}` };
     }),
-    deleteFile: vi.fn(async (fileId: string) => { hoisted.deletedFiles.push(fileId); }),
+    // A part object must never leave through here: this one publishes
+    // DOCUMENT_DELETED, and a part was never a document.
+    deleteFile: vi.fn(async (fileId: string) => { hoisted.documentDeletes.push(fileId); }),
+  },
+}));
+
+vi.mock('@alga-psa/storage/models/storage', () => ({
+  FileStoreModel: {
+    findById: vi.fn(async (_knex: unknown, fileId: string) => ({ file_id: fileId, storage_path: `objects/${fileId}` })),
+    softDelete: vi.fn(async (_knex: unknown, fileId: string) => { hoisted.deletedFiles.push(fileId); }),
+  },
+}));
+
+vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
+  StorageProviderFactory: {
+    createProvider: vi.fn(async () => ({ delete: vi.fn(async () => undefined) })),
   },
 }));
 
@@ -255,6 +285,8 @@ beforeEach(() => {
   hoisted.deferred.length = 0;
   hoisted.uploaded.length = 0;
   hoisted.deletedFiles.length = 0;
+  hoisted.documentDeletes.length = 0;
+  hoisted.partObjects.length = 0;
 });
 
 afterEach(() => {
@@ -513,6 +545,9 @@ describe('migration_pull: the pulling phase', () => {
     expect(hoisted.job.state).toBe('cancelled');
     expect(hoisted.job.failure_code).toBeFalsy();
     expect(hoisted.deletedFiles).toEqual(['file-1']);
+    // Through the provider and the file store, so nothing announces the
+    // deletion of a document that never existed.
+    expect(hoisted.documentDeletes).toEqual([]);
     expect(progress().storedParts).toEqual([]);
     expect(hoisted.scheduled).toEqual([]);
   });
@@ -600,6 +635,7 @@ describe('migration_pull: the pulling phase', () => {
     // attempt's, so the checkpoint that points past them must go as well: a Try
     // again starts from the check rather than resuming into missing objects.
     expect([...hoisted.deletedFiles].sort()).toEqual(['file-1', 'file-earlier']);
+    expect(hoisted.documentDeletes).toEqual([]);
     expect(progress().storedParts).toEqual([]);
     expect(progress().checkpoint).toBeNull();
     // What the operator watched is kept, not the counts this attempt began with.

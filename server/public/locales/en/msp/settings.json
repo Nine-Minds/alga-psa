@@ -3305,6 +3305,7 @@
         "sourceConnectionRemoved": "The saved connection this import pulls from was removed. Save it again to continue.",
         "sourcePullStalled": "The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.",
         "sourcePullFailed": "The pull could not be completed. Try again: it continues from where it left off.",
+        "sourcePullIncomplete": "Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.",
         "pullProxyUnavailable": "This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.",
         "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
       },
@@ -3426,6 +3427,8 @@
             "actions": "Actions"
           },
           "never": "Never",
+          "on": "On",
+          "off": "Off",
           "inUse": "An import is using this connection."
         },
         "trustedCertificate": "This connection accepts a certificate the source cannot prove is its own. The data is still encrypted in transit, but nothing confirms which server answered."

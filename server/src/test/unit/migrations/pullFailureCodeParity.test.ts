@@ -21,7 +21,7 @@ describe('pull failure codes', () => {
     for (const code of PULL_FAILURE_CODES) {
       expect(known.has(code), `${code} is raised by a puller but is not a migration failure code`).toBe(true);
     }
-    expect(PULL_FAILURE_CODES).toHaveLength(11);
+    expect(PULL_FAILURE_CODES).toHaveLength(12);
   });
 
   it('has operator-facing copy for every one of them', () => {

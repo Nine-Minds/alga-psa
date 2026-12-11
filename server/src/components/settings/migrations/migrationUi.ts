@@ -17,6 +17,7 @@ import type {
   MigrationMatchKey,
   MigrationOutcomeClaim,
   MigrationPlannedOutcome,
+  MigrationPullSourceDescriptor,
   MigrationSkipProvenance,
   MigrationSourceOrigin,
 } from '@/lib/migrations/types';
@@ -817,6 +818,10 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.sourcePullFailed',
     defaultValue: 'The pull could not be completed. Try again: it continues from where it left off.',
   },
+  source_pull_incomplete: {
+    key: 'importExport.migration.failures.sourcePullIncomplete',
+    defaultValue: 'Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.',
+  },
   pull_proxy_unavailable: {
     key: 'importExport.migration.failures.pullProxyUnavailable',
     defaultValue: 'This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.',
@@ -839,6 +844,39 @@ export function migrationFailureMessage(
 
 /** Every failure code, exposed so a test can assert copy coverage. */
 export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
+
+/**
+ * A saved connection's non-secret summary, in the operator's own language.
+ *
+ * The stored summary is keyed by the puller's field names — `baseUrl`,
+ * `trustServerCertificate` — which are code, not copy. The descriptors that
+ * built the form carry the label for each one, and a select's choices carry
+ * theirs, so the same words appear in the list as in the form that made it.
+ * A field no descriptor knows (a source whose puller is gone) falls back to its
+ * own name rather than disappearing.
+ */
+export function migrationConnectionSummary(
+  connection: { sourceType: string; summary: Record<string, string | number | boolean> },
+  sources: readonly MigrationPullSourceDescriptor[],
+  translate: MigrationTranslate,
+): string {
+  const fields = sources.find((source) => source.sourceType === connection.sourceType)?.fields ?? [];
+  const described = new Map(fields.map((field) => [field.name, field] as const));
+  return Object.entries(connection.summary ?? {})
+    .map(([name, value]) => {
+      const field = described.get(name);
+      const label = field ? translate(field.labelKey, { defaultValue: name }) : name;
+      if (typeof value === 'boolean') {
+        return `${label}: ${translate(
+          `importExport.migration.pull.connections.${value ? 'on' : 'off'}`,
+          { defaultValue: value ? 'On' : 'Off' },
+        )}`;
+      }
+      const choice = field?.choices?.find((candidate) => candidate.value === String(value));
+      return `${label}: ${choice ? translate(choice.labelKey, { defaultValue: choice.value }) : String(value)}`;
+    })
+    .join(' · ');
+}
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {

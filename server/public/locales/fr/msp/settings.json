@@ -3305,6 +3305,7 @@
         "sourceConnectionRemoved": "La connexion enregistrée utilisée par cet import a été supprimée. Enregistrez-la à nouveau pour continuer.",
         "sourcePullStalled": "La source a cessé d’envoyer des données, la récupération a donc été arrêtée. Réessayez : elle reprend là où elle s’est arrêtée.",
         "sourcePullFailed": "La récupération n’a pas pu être terminée. Réessayez : elle reprend là où elle s’est arrêtée.",
+        "sourcePullIncomplete": "Une partie des données copiées était introuvable et n’a donc pas été importée. Réessayez pour tout copier depuis le début.",
         "pullProxyUnavailable": "Cette installation fait passer le trafic de migration par un mandataire qui était inaccessible. Demandez à votre administration de le vérifier ; le système source n’est pas en cause.",
         "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
       },
@@ -3426,6 +3427,8 @@
             "actions": "Actions"
           },
           "never": "Jamais",
+          "on": "Activé",
+          "off": "Désactivé",
           "inUse": "Un import utilise cette connexion."
         },
         "trustedCertificate": "Cette connexion accepte un certificat dont la source ne peut pas prouver qu’il est le sien. Les données restent chiffrées pendant le transfert, mais rien ne confirme quel serveur a répondu."

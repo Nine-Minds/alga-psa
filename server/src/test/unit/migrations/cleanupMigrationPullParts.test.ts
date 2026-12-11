@@ -122,7 +122,13 @@ describe('a pull\'s stored parts', () => {
     // reads stay, so the job page still explains what was copied.
     expect(hoisted.updates[0].jobId).toBe('job-1');
     expect(hoisted.updates[0].update.pull_progress).toMatchObject({ sql: expect.stringContaining('storedParts') });
-    expect(String((hoisted.updates[0].update.pull_progress as { sql: string }).sql)).toContain('jsonb_set');
+    const cleared = String((hoisted.updates[0].update.pull_progress as { sql: string }).sql);
+    expect(cleared).toContain('jsonb_set');
+    // The checkpoint goes in the same update as the parts: a position past part
+    // four claims to hold parts one to four, and this sweep has just deleted
+    // them, so a Try again on the checkpoint alone would import a fraction of
+    // the source and call it done.
+    expect(cleared).toContain('checkpoint');
   });
 
   it('counts a completed pull\'s parts once, whether listed as sources or as parts', async () => {
