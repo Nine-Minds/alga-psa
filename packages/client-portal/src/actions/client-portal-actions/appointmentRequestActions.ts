@@ -1,11 +1,14 @@
 'use server';
 
+import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
+import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { createTenantKnex } from '@alga-psa/db';
 import { withTransaction, normalizeIanaTimeZone, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
-import { withAuth, type AuthContext } from '@alga-psa/auth';
+import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import {
@@ -1558,6 +1561,7 @@ export const getAvailableServicesAndTickets = withAuth(async (
     ticket_id: string;
     ticket_number: string;
     title: string;
+    source_ticket_numbers: string[];
   }>;
 }>> => {
   try {
@@ -1650,17 +1654,42 @@ export const getAvailableServicesAndTickets = withAuth(async (
       ? bookingConfig.defaultServiceId
       : null;
 
-    // Get open tickets for the client
-    const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tickets')
-        .where({
-          client_id: clientId
+    // Apply the same board/contact/profile scope as the portal ticket list
+    // before limiting results or loading any external identities.
+    const canReadTickets = await hasPermission(currentUser, 'ticket', 'read', db);
+    const tickets = canReadTickets ? await withTransaction(db, async (trx: Knex.Transaction) => {
+      const scopedDb = tenantDb(trx, tenant);
+      const visibility = await getClientContactVisibilityContext(trx, tenant, currentUser.contact_id!);
+      // The visibility filter hands back an untyped builder, so name the
+      // selected shape here rather than letting the rows decay to `any`.
+      const rows: Array<{ ticket_id: string; ticket_number: string; title: string }> =
+        await applyTicketVisibilityFilter(scopedDb.table('tickets'), visibility, {
+          boardColumn: 'tickets.board_id', contactColumn: 'tickets.contact_name_id',
+          billingProfileColumn: 'tickets.billing_profile_id', watchListColumn: 'tickets.attributes',
+          sharedWorkspaceTickets: { ticketIdColumn: 'tickets.ticket_id', closedColumn: 'tickets.is_closed' },
         })
-        .whereNull('closed_at')
-        .select('ticket_id', 'ticket_number', 'title')
-        .orderBy('entered_at', 'desc')
-        .limit(50); // Limit to recent 50 tickets
-    });
+          .where({
+            client_id: clientId
+          })
+          .whereNull('closed_at')
+          .select('ticket_id', 'ticket_number', 'title')
+          .orderBy('entered_at', 'desc')
+          .limit(50); // Limit to recent 50 tickets
+      // Only public origin links on tickets already authorized for this client
+      // may reach the browser. Keep separate tickets when source numbers overlap.
+      const canReadOrigins = rows.length > 0 && await canSearchTicketOrigins(trx, tenant, currentUser);
+      const origins = !canReadOrigins ? [] : await scopedDb.table('external_entity_links')
+        .where({ entity_type: 'ticket', relationship: 'origin', portal_visible: true })
+        .whereRaw('?? = ??', ['entity_id', 'ticket_id'])
+        .whereIn('ticket_id', rows.map(row => row.ticket_id))
+        .select('ticket_id', 'external_id');
+      return rows.map(row => ({
+        ...row,
+        source_ticket_numbers: [...new Set(origins
+          .filter(origin => origin.ticket_id === row.ticket_id)
+          .map(origin => origin.external_id as string))],
+      }));
+    }) : [];
 
     return {
       success: true,
@@ -1681,7 +1710,8 @@ export const getAvailableServicesAndTickets = withAuth(async (
         tickets: tickets.map(t => ({
           ticket_id: t.ticket_id,
           ticket_number: t.ticket_number,
-          title: t.title
+          title: t.title,
+          source_ticket_numbers: t.source_ticket_numbers,
         }))
       }
     };

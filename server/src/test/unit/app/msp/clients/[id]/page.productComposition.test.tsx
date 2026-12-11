@@ -17,6 +17,11 @@ vi.mock('@/lib/productAccess', () => ({
   getCurrentTenantProduct: getCurrentTenantProductMock,
 }));
 
+// The submit-on-behalf door has its own coverage (service-requests/mspSubmitAccess.test.tsx); here it is closed.
+vi.mock('@/lib/service-requests/mspSubmitAccess', () => ({
+  currentUserCanSubmitOnBehalf: async () => false,
+}));
+
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: getClientByIdMock,
   getContactsByClient: getContactsByClientMock,

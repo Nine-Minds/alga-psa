@@ -136,6 +136,20 @@ export {
   isSeatTechnicianGuardError,
 } from './lib/seatTechnicianGuard';
 export type { SeatTechnicianGuardCode, SeatTechnicianWrite } from './lib/seatTechnicianGuard';
+export {
+  MANAGED_ROLE_TABLES,
+  admitManagedRoleWrite,
+  currentRoleOwner,
+  isManagedRoleTable,
+  listManagedRoles,
+  registerManagedRoleIdentity,
+  registerManagedRoleRefusal,
+  registeredManagedRoleIdentities,
+  runAsRoleOwner,
+  runAsTenantTeardown,
+  currentTeardownTenant,
+} from './lib/managedRoleOwnership';
+export type { ManagedRoleIdentity, ManagedRoleOwnershipCode, ManagedRoleRefusalFactory, ManagedRoleTable, ManagedRoleWrite } from './lib/managedRoleOwnership';
 
 // QBO item-target advisory lock (shared by integrations mapping CRUD and billing item import)
 export { lockQboItemTarget, lockQboItemTargets, qboItemTargetLockKey } from './lib/qboItemTargetLock';
@@ -148,7 +162,7 @@ export { isTenantSuspended, suspendTenant, resumeTenant } from './lib/tenantSusp
 export type { TenantSuspensionReason } from './lib/tenantSuspension';
 
 // User with Roles utilities (session-independent)
-export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRoles';
+export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRolesCore';
 
 // DB models (tenant-scoped data access patterns)
 export * from './models/index';

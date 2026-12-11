@@ -1853,6 +1853,7 @@
       "boardInactive": "El tablero de destino está inactivo. Elija un tablero activo."
     },
     "bundle": {
+      "ambiguousNumber": "Más de un ticket coincide con este número. Seleccione un ticket de las sugerencias.",
       "masterAlreadyBundleMaster": "El ticket {{tickets}} ya es un ticket principal de agrupación y no puede añadirse como ticket secundario. Deshaga la agrupación primero o utilícelo como principal.",
       "masterAlreadyBundleMasters": "Los tickets {{tickets}} ya son tickets principales de agrupación y no pueden añadirse como tickets secundarios. Deshaga las agrupaciones primero o utilice uno de ellos como principal.",
       "selectChild": "Seleccione al menos un ticket secundario distinto del principal.",
@@ -2025,7 +2026,8 @@
   "tickets": {
     "conversation": {
       "closeStatus": "Cerrar estado",
-      "noStatusChange": "No cambiar el estado"
+      "noStatusChange": "No cambiar el estado",
+      "statusAfterPosting": "Estado después de publicar"
     }
   },
   "common": {
@@ -2523,6 +2525,7 @@
       "loadError": "No se pudo cargar la cronología",
       "closeStatus": "Estado de cierre",
       "noStatusChange": "No cambiar el estado",
+      "statusAfterPosting": "Estado después de publicar",
       "showAllActivity": "Mostrar toda la actividad",
       "collapseActivity": "Contraer actividad anterior",
       "replyingToComment": "Respondiendo a {{name}}",
@@ -2581,6 +2584,7 @@
       "externalId": "ID externo",
       "externalIdPlaceholder": "p. ej., 42 o 1234567890",
       "realm": "Ámbito",
+      "sourceSystem": "Sistema de origen",
       "url": "URL",
       "urlOptional": "Anulación opcional",
       "urlRequired": "https://...",
@@ -2622,7 +2626,8 @@
       "internal": "Solo interno",
       "shared": "Visible en el portal del cliente",
       "help": "Los clientes con acceso a este ticket pueden ver este enlace. Compartir el enlace no concede acceso al sistema externo."
-    }
+    },
+    "previousPsa": "PSA anterior"
   },
   "smartSearch": {
     "run": "Búsqueda inteligente",
@@ -3383,7 +3388,8 @@
     "externalSystemFallback": "un sistema externo",
     "annotation": {
       "silentAll": "silencioso — sin notificaciones",
-      "silentContact": "silencioso — contacto no notificado"
+      "silentContact": "silencioso — contacto no notificado",
+      "contactNotifiedInComment": "contacto notificado en el comentario"
     },
     "events": {
       "created": "{{actor}} creó el ticket",
@@ -3538,5 +3544,57 @@
     "technicianNone": "Dejar el asignado como está",
     "handToMsp": "Pasar al MSP",
     "noteLabelMsp": "Nota compartida para el MSP"
+  },
+  "fixedFeeServices": {
+    "title": "Servicios",
+    "add": "Añadir servicio",
+    "service": "Servicio",
+    "selectService": "Buscar servicios",
+    "currency": "Moneda",
+    "quantity": "Cantidad",
+    "decreaseQuantity": "Disminuir cantidad",
+    "increaseQuantity": "Aumentar cantidad",
+    "rate": "Precio unitario",
+    "total": "Total",
+    "description": "Descripción",
+    "loading": "Cargando servicios…",
+    "empty": "No se han añadido servicios.",
+    "billed": "Facturado",
+    "unbilled": "Sin facturar",
+    "remove": "Eliminar servicio",
+    "confirmRemove": "¿Eliminar del ticket este servicio sin facturar?",
+    "errors": {
+      "load": "No se pudieron cargar los servicios. Inténtelo de nuevo.",
+      "prices": "No se pudieron cargar los precios del catálogo. Inténtelo de nuevo.",
+      "add": "No se pudo añadir este servicio. Inténtelo de nuevo.",
+      "remove": "No se pudo eliminar este servicio. Inténtelo de nuevo.",
+      "invalidInput": "Seleccione un servicio, una moneda y una cantidad entera positiva.",
+      "ticketMissing": "El ticket ya no existe. Actualice la página e inténtelo de nuevo.",
+      "serviceInvalid": "Seleccione un servicio de tarifa fija activo.",
+      "priceInvalid": "Se requiere un precio de catálogo válido para esta moneda y cantidad.",
+      "cannotDelete": "Esta entrada de servicio ya se ha facturado o eliminado. Actualice la página e inténtelo de nuevo."
+    }
+  },
+  "chargeEdit": {
+    "title": "Editar cargo del ticket",
+    "save": "Guardar cambios",
+    "edit": "Editar cargo",
+    "errors": {
+      "save": "No se pudo guardar este cargo. Inténtelo de nuevo.",
+      "invalidInput": "Introduzca una cantidad entera positiva y una descripción de hasta 2.000 caracteres.",
+      "notEditable": "No se pueden editar entradas facturadas o eliminadas. Actualice la página e inténtelo de nuevo.",
+      "amountTooLarge": "Esta cantidad superaría el importe total admitido.",
+      "serialized": "Los materiales con número de serie deben mantener una cantidad de 1. Añada o elimine unidades individuales.",
+      "trackingChanged": "El seguimiento del inventario cambió después de añadir este material. Concilie sus existencias antes de cambiar la cantidad.",
+      "locationInvalid": "La ubicación de almacén original no existe o es incoherente. Concilie este material antes de cambiar la cantidad.",
+      "costCurrency": "Los costes de existencias utilizan monedas distintas. Concilie este material antes de reducir la cantidad."
+    }
+  },
+  "catalogFilter": {
+    "category": "Categoría",
+    "allCategories": "Todas las categorías",
+    "loading": "Cargando categorías...",
+    "loadError": "No se pudieron cargar las categorías. Inténtelo de nuevo.",
+    "retry": "Reintentar"
   }
 }

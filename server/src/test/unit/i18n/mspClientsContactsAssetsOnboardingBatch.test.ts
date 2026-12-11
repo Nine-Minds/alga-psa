@@ -197,9 +197,10 @@ describe('MSP clients/contacts/assets/onboarding locale batch', () => {
     // These routes can also open ticket details (including the shared SLA
     // badge and time-entry launcher), so they carry those namespaces too.
     const clientNamespaces = ['common', 'msp/core', 'msp/clients', 'msp/licensing', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/billing', 'features/documents'];
-    expect(getNamespacesForRoute('/msp/clients')).toEqual(clientNamespaces);
+    expect(getNamespacesForRoute('/msp/clients')).toEqual(['common', 'msp/core', 'msp/clients']);
     expect(getNamespacesForRoute('/msp/clients/client-1')).toEqual(clientNamespaces);
-    expect(getNamespacesForRoute('/msp/contacts')).toEqual(['common', 'msp/core', 'msp/contacts', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
+    expect(getNamespacesForRoute('/msp/contacts')).toEqual(['common', 'msp/core', 'msp/contacts', 'msp/clients']);
+    expect(getNamespacesForRoute('/msp/contacts/contact-1')).toEqual(['common', 'msp/core', 'msp/contacts', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
     expect(getNamespacesForRoute('/msp/interactions')).toEqual(['common', 'msp/core', 'msp/clients', 'msp/integrations', 'msp/time-entry', 'msp/schedule']);
     expect(getNamespacesForRoute('/msp/assets')).toEqual(['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
     expect(getNamespacesForRoute('/msp/assets/maintenance')).toEqual(['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);

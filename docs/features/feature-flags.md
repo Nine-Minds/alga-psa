@@ -16,7 +16,7 @@ FEATURE_FLAG_TENANTS__<KEY>=<tenant-uuid>[,<tenant-uuid>...]
 ```
 
 `<KEY>` is the flag key upper-cased with each run of non-alphanumeric characters
-replaced by `_` (`release-v2-0-feature` becomes `RELEASE_V2_0_FEATURE`).
+replaced by `_` (`contract-simulator` becomes `CONTRACT_SIMULATOR`).
 
 - Unset: not targeted; PostHog (or the existing evaluator) decides.
 - Set and valid: authoritative for that flag only. On for the listed tenants, off
@@ -31,29 +31,22 @@ capability probe and the browser bootstrap) and by the `FeatureFlags` runtime
 separate from the in-process `FeatureFlags.setOverride`, which is untenanted,
 set from code and cannot be configured by an operator.
 
-#### Co-managed review: only `release-v2-0-feature` is needed
+#### Co-managed review: no flag is needed
 
-Co-managed is gated by `release-v2-0-feature` AND a durable entitlement. To run
-the production review:
+Co-managed shipped with 2.0 and reads no release flag. It admits on a durable
+entitlement row and serves on durable participation, so the production review
+needs no environment configuration:
 
-1. Set `FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE=<oz-uuid>,<emerald-uuid>` on
-   the server, using the fixture uuidv5 tenant IDs (never names: the wired
-   database has two tenants named "Oz"). Leave Kansas out.
-2. Restart the server only after the Temporal worker reports the deployed SHA.
-3. Keep `FORCE_CAPABILITIES` unset (`co-managed:on` bypasses eligibility).
+1. Keep `FORCE_CAPABILITIES` unset (`co-managed:on` bypasses eligibility).
+2. Seed the review fixtures (`scripts/dev/co-managed-fixtures`).
 
-Oz (flag on plus the fixture `admin_grant` entitlement) is admitted and served.
-Emerald (flag on, no entitlement) sees no co-managed UI. Kansas (flag off) is
-closed. Existing participants remain served independently of the flag. Workers
-use participation and never evaluate targeting.
+Oz (the fixture `admin_grant` entitlement) is admitted and served. Emerald and
+Kansas (no entitlement, no relationship) see no co-managed UI. Existing
+participants stay served whatever PostHog does; workers use participation and
+never evaluate a flag.
 
 Kill switch: `FORCE_CAPABILITIES=co-managed:off` closes admission and service for
-every tenant, listed or not, and overrides targeting and participation. To stop
-new admission only, set the variable to an empty value and restart; to return to
-PostHog, remove it and restart.
-
-This does not prove PostHog targeting is configured; that remains an accepted
-limitation.
+every tenant and overrides entitlement and participation.
 
 ### 1. `billing-enabled`
 Controls access to billing-related features across the application.
@@ -255,40 +248,45 @@ Controls discovery of the Contract Simulator while it is being rolled out.
 - Simulator routes, APIs, server actions, and all other entry points remain unchanged. This
   flag controls only the Contract Details tab and is not an authorization boundary.
 
-### 14. `release-v2-0-feature`
-Gates the project Timeline (Gantt) view while the 2.0 release is prepared. It has two
-consumers: the Timeline view (below) and the `co-managed` capability gate (see
-[Capabilities](#capabilities)), which admits a tenant only when this flag is on **and** the
-tenant is eligible.
+### 14. `asset-checkout`
+Controls the asset checkout and check-in UI rollout across MSP and client-portal asset surfaces.
 
 **Affected Areas:**
-- **MSP Portal:**
-  - Project Details → view switcher → Timeline
-- **Capability `co-managed`:** flag term of the admission decision. No co-managed UI exists yet.
+- **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
+  - Identity tile holder row (`AssetHolderRow` replacing `AssetAssigneeRow`) with holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+  - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
 
 **Behavior:**
-- When disabled (default): The Timeline option is not offered in the project view switcher.
-  A saved Timeline preference or a `?view=gantt` link falls back to the Kanban view; the
-  preference itself is left untouched, so it applies again once the flag is on.
-- When enabled: The Timeline option is available alongside Kanban, List and Billing.
-- Task start dates, the dependency warnings, CSV, API, templates, mobile and client portal
-  changes that shipped with the timeline are not gated. This flag controls only the view's
-  entry point and is not an authorization boundary.
-- The server evaluates the flag per tenant (distinct id `tenant_<id>`, group `tenant`) in the
-  root layout and passes it through `PostHogProvider initialFeatureFlags`, so the Timeline
-  follows the flag even when posthog-js is blocked in the browser. A flag evaluation failure
-  omits the value and the Timeline falls back to posthog-js, as before.
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) unchanged and omits the Checkouts panel.
+- When enabled: The asset detail page renders `AssetHolderRow` (supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs) and the `AssetCheckoutsPanel` ledger view.
+- Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
+- Backend checkout tables, engine, and server actions remain active regardless of flag state.
 
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed` and
-`co-managed-seat` are both keyed on `release-v2-0-feature`; each has its own resolvers and
-its own `FORCE_CAPABILITIES` key.
+`co-managed-seat` each have their own resolvers and their own `FORCE_CAPABILITIES` key.
+Neither carries a release flag any more: both shipped with 2.0. A gate may still declare one
+(`registerCapabilityGate({ capability, featureFlag })`) while a capability is rolling out, and
+then `admits` is flag AND eligibility.
 
-| Capability | Admits (with the flag) | Serves |
+| Capability | Admits | Serves |
 | --- | --- | --- |
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
+
+**Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
+`serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
+subject exists: the technician's list views need their own live scope, and the MSP list's
+responsibility column and handoff need the tenant to hold a seat subject at all (the native
+tenant probe loads those facts only then). A PSA tenant with no seat technician therefore still
+reads no co-managed table on the ticket list and ticket screen paths.
+
+**Purchase surface.** A purchase is how the first entitlement row comes to exist, so the
+purchase/offer surface cannot be gated by `admits`. It is open for every tenant that reaches it
+(hosted Pro, `account_management` read+update) whenever a co-managed offer is configured, and is
+closed only by an unconfigured offer or `FORCE_CAPABILITIES=co-managed:off`. Unsetting the offer
+(`STRIPE_CO_MANAGED_USER_PRICE_ID` / the catalog publication) is what keeps the entry point dark.
 
 `co-managed-seat` eligibility has a second path for the hosted 15-day Seat trial (EE). A
 `psa` tenant with no operational entitlement row is eligible when it appears in the
@@ -299,12 +297,13 @@ check requires a configured offer and reads the `co-managed` key, not `co-manage
 `FORCE_CAPABILITIES=co-managed:off` therefore also closes trial eligibility, while
 `co-managed-seat:off` closes the seat shape as usual. The gate only decides whether a trial
 may start; whether a trial-funded technician is served is decided at Seat admission from the
-trial deadline and the base-subscription access end, independent of the flag.
+trial deadline and the base-subscription access end.
 
-- `admits(capability, tenantId)`: may start new state. Forced value, else flag AND eligibility.
-  Eligibility defaults to false until a resolver is registered.
+- `admits(capability, tenantId)`: may start new state. Forced value, else eligibility (AND the
+  gate's release flag while it declares one). Eligibility defaults to false until a resolver is
+  registered.
 - `serves(capability, tenantId)` / `filterServed`: keep serving existing state (workers,
-  reads, inbound). Forced value, else participation. Never evaluates the flag.
+  reads, inbound). Forced value, else participation. Never evaluates a flag.
 - Every branch fails closed; errors never escape the gate. Decisions are cached for
   `CAPABILITY_CACHE_TTL_MS` (default 30000).
 - Adapters: server action (`CapabilityUnavailableError`), REST (the standard 404
@@ -317,27 +316,29 @@ trial deadline and the base-subscription access end, independent of the flag.
   separately survive a re-declaration. Remove one explicitly with
   `registerCapabilityEligibility(key, null)` / `registerCapabilityParticipation(key, null)`.
 
-**Server-bootstrapped flags.** The root layout evaluates `release-v2-0-feature` for the tenant
-(`tenant_<id>`, group `tenant`) and passes it to `PostHogProvider initialFeatureFlags`.
-`useFeatureFlag` treats a bootstrapped flag as decided: it does not re-evaluate it in
-posthog-js, which identifies the person (`anonymous_<tenant>_<user>`, no group) and could
-answer a group, person or percentage rule differently. Target `release-v2-0-feature` by the
-`tenant` group or the `tenant` person property; both are what the server sends. Flags that are
-not bootstrapped still follow PostHog updates.
+**Server-bootstrapped values.** The root layout passes `capability:<key>` (served),
+`capability:<key>:admit` (admitted), and evaluated rollout flags such as `asset-checkout` to
+`PostHogProvider initialFeatureFlags`. `useCapability` reads only the capability keys. `useFeatureFlag`
+treats a bootstrapped flag as decided: it does not re-evaluate it in posthog-js, which
+identifies the person (`anonymous_<tenant>_<user>`, no group) and could answer a group, person
+or percentage rule differently. A gate that declares a flag again should therefore be targeted
+by the `tenant` group or the `tenant` person property; both are what the server sends. Flags
+that are not bootstrapped still follow PostHog updates.
 
-Cost per server process: one PostHog evaluation per tenant per 60 s (flag cache) and one
-`tenants` read per tenant per 5 min (`TENANT_FLAG_PROPERTIES_TTL_MS`, the person properties
-every server flag evaluation sends). The capability decision itself makes no query and no
-PostHog call until resolvers are registered.
+Cost per server process: the bootstrap makes no PostHog call and no query at all, and the
+capability decision itself makes none either until resolvers are registered. A flag evaluated
+elsewhere costs one PostHog evaluation per tenant per 60 s (flag cache) and one `tenants` read
+per tenant per 5 min (`TENANT_FLAG_PROPERTIES_TTL_MS`, the person properties every server flag
+evaluation sends).
 
 **Probe:** `GET /api/v1/capabilities/co-managed` (authenticated MSP session; the probe path is exempted from the middleware API-key check by exact match (`exactApiKeySkipPaths`) because the route authenticates the session itself; other paths under `/api/v1/capabilities/` still need an API key) returns the
 caller's own tenant decision and reasons with `Cache-Control: no-store`, or the standard 404
 while the gate is closed. It accepts no parameters.
 
 **Kill switch `FORCE_CAPABILITIES`** (server env): comma-separated `key:on|off`, e.g.
-`co-managed:off`. A malformed value on a known key forces that capability off. It overrides
-the flag and resolvers for that capability only; `release-v2-0-feature` and the Timeline are
-unaffected. Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
+`co-managed:off`. A malformed value on a known key forces that capability off. It overrides the
+resolvers (and any declared flag) for that capability only, and no feature flag is affected.
+Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
 

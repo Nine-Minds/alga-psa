@@ -294,6 +294,8 @@ export const MAX_SIMULATION_PERIODS = 120;
 /** Thrown when a simulation horizon exceeds MAX_SIMULATION_PERIODS. */
 export class ContractSimulationBoundsError extends Error {
   public readonly code = "CONTRACT_SIMULATION_HORIZON_TOO_LONG";
+  public readonly messageKey = "msp/contracts:contractSimulator.errors.horizonTooLong";
+  public readonly messageParams = { maxPeriods: MAX_SIMULATION_PERIODS };
   public readonly maxPeriods = MAX_SIMULATION_PERIODS;
   public readonly requestedPeriods: unknown;
 
@@ -427,6 +429,8 @@ export interface ContractWizardFixedLine {
   /** Muted line under the bundle title on invoices. */
   invoice_line_subtitle?: string | null;
   location_id?: string | null;
+  /** Explicit line cadence, retained when resuming a mixed-cadence draft. */
+  cadence_owner?: CadenceOwner;
   /** Falls back to the contract billing_frequency. */
   billing_frequency?: string;
   /** Falls back to the contract billing_timing. */
@@ -480,6 +484,13 @@ export interface ContractDraftBucketPoolInput {
 /** A wizard Prepaid Block line: its own Hourly services plus the block config (minor units of the draft currency). */
 export interface ContractDraftPrepaidBlockLine {
   name?: string;
+  /**
+   * The block line's OWN schedule, carried per line like every other line group's,
+   * so the projection uses the cadence the save will persist for this entry instead
+   * of the contract-wide answer. Absent inherits the contract-wide values.
+   */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: {
     block_minutes: number;
@@ -511,12 +522,18 @@ export interface ContractDraftSimulationInput {
   /** Products line's own timing; undefined inherits `billing_timing`. */
   product_billing_timing?: "arrears" | "advance";
   product_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     quantity: number;
     custom_rate?: number;
   }>;
   hourly_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
@@ -526,6 +543,9 @@ export interface ContractDraftSimulationInput {
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
   usage_services?: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number;
@@ -550,6 +570,16 @@ export type SimulatedPeriodMarker =
   | "cadence_coincidence"
   | "contract_end";
 
+/**
+ * A recurring charge's billed period as structure rather than prose ("3 months",
+ * "2 weeks"), so the presentation layer renders it through its own locale keys
+ * instead of an English label assembled server-side.
+ */
+export interface ChargePeriodQuantity {
+  unit: "month" | "week";
+  count: number;
+}
+
 export interface SimulatedInvoiceLine {
   line_key: string;
   /**
@@ -564,6 +594,11 @@ export interface SimulatedInvoiceLine {
   service_name: string;
   charge_type: string;
   quantity_label: string;
+  /**
+   * Set on a recurring charge whose quantity IS its billed period; the screen
+   * localizes this and ignores `quantity_label` (kept for non-UI readers).
+   */
+  quantity_period?: ChargePeriodQuantity;
   rate_label: string;
   quantity?: number;
   /** Integer minor-unit unit price. */
@@ -679,8 +714,14 @@ export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_INVALID_REPLAY_RANGE",
   "CONTRACT_SIMULATION_SCENARIO_INVALID",
   "CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID",
+  /** The horizon is not a whole number of periods or exceeds MAX_SIMULATION_PERIODS. */
+  "CONTRACT_SIMULATION_HORIZON_TOO_LONG",
   /** Not a refusal the simulator chose: an unexpected failure the action boundary logged. */
   "CONTRACT_SIMULATION_UNEXPECTED",
+  /** The caller may not use the simulator: not an internal user, or no billing:read. */
+  "CONTRACT_SIMULATOR_FORBIDDEN",
+  /** The tenant's tier does not include the simulator. */
+  "CONTRACT_SIMULATOR_TIER_REQUIRED",
 ] as const;
 
 export type ContractSimulationErrorCode =

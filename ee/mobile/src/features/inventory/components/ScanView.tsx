@@ -119,7 +119,7 @@ export function ScanView() {
             navigation.navigate("ProjectDetail", { projectId: id });
             return;
           default:
-            // rma, staging_container: no mobile screen. Rebuild the URL on the
+            // rma, staging_container, product: no mobile screen. Rebuild the URL on the
             // connected server; never open the scanned string.
             if (baseUrl) {
               setRecordNotice({ kind: "browser", url: recordUrl(entityType, id, baseUrl, { projectId }) });

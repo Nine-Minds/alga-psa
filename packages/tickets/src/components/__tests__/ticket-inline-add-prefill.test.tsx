@@ -343,8 +343,11 @@ vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: vi.fn()
 }));
 
-const checkCurrentUserPermissionsMock = vi.hoisted(() =>
-  vi.fn().mockResolvedValue([{ resource: 'ticket_settings', action: 'update', granted: true }]));
+const DEFAULT_PERMISSION_RESULTS = [
+  { resource: 'ticket_settings', action: 'update', granted: true },
+  { resource: 'contact', action: 'create', granted: true },
+];
+const checkCurrentUserPermissionsMock = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
   checkCurrentUserPermissions: (...args: unknown[]) => checkCurrentUserPermissionsMock(...args),
 }));
@@ -670,6 +673,8 @@ async function waitForDefaultStatusSelected() {
 
 describe('QuickAddTicket prefills', () => {
   beforeEach(() => {
+    // The server suite shuffles test order; the T041 cases narrow this mock, so restore the default grants.
+    checkCurrentUserPermissionsMock.mockResolvedValue(DEFAULT_PERMISSION_RESULTS);
     addTicketMock.mockReset();
     pushMock.mockReset();
     updateTicketMock.mockReset();

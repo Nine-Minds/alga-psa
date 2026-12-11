@@ -18,7 +18,9 @@
  *    date, ignores future-dated (scheduled) revisions, and supersedes earlier
  *    revisions;
  *  - keeps bundle Fixed lines on their line-level rate;
- *  - normalizes non-monthly cadences to a monthly value;
+ *  - normalizes non-monthly cadences to a monthly value, by the cadence the
+ *    engine bills the line on: its own frequency under contract cadence, the
+ *    owning client's billing cycle under client cadence;
  *  - flags Usage lines as variable revenue instead of valuing them as zero;
  *  - aggregates currencies separately, never summing CAD and USD minor units.
  */
@@ -135,13 +137,18 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
 
   async function createBundleFixedLine(customRateCents: number, options: {
     billingFrequency?: string;
+    cadenceOwner?: 'client' | 'contract';
   } = {}): Promise<string> {
     return context.createEntity('contract_lines', {
       contract_line_name: 'Fixed Bundle',
       billing_frequency: options.billingFrequency ?? 'monthly',
       is_custom: false,
       contract_line_type: 'Fixed',
-      custom_rate: customRateCents
+      custom_rate: customRateCents,
+      // Default 'client' (the column default) only bills per client period, so
+      // a non-monthly frequency here needs the contract's own cadence to mean
+      // anything. Stated explicitly wherever the frequency matters.
+      cadence_owner: options.cadenceOwner ?? 'client'
     }, 'contract_line_id');
   }
 
@@ -437,8 +444,12 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
   });
 
   it('keeps bundle Fixed lines on their line rate, normalizes cadence, and flags usage as variable', async () => {
-    // Quarterly bundle: 30000 per quarter is 10000 per month.
-    const bundleLineId = await createBundleFixedLine(30000, { billingFrequency: 'quarterly' });
+    // Quarterly bundle billing on the CONTRACT's own schedule, which is where
+    // the engine reads `billing_frequency`: 30000 per quarter is 10000 a month.
+    const bundleLineId = await createBundleFixedLine(30000, {
+      billingFrequency: 'quarterly',
+      cadenceOwner: 'contract'
+    });
     const usageLineId = await createUsageLine();
     const contractId = uuidv4();
     const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
@@ -459,6 +470,29 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
     expect(value.monthlyValueCents).toBe(10000);
     // The usage line is flagged as variable revenue, not valued at zero.
     expect(value.hasVariableUsage).toBe(true);
+  });
+
+  // A client-cadence line takes its service periods from the client's billing
+  // cycle and the engine never reads its own `billing_frequency`, so a
+  // "quarterly" line on a monthly client invoices 30000 EVERY month. The
+  // valuation normalizes by the cadence actually billed, so reports match the
+  // invoices instead of showing a third of them.
+  it('values a client-cadence line by the client cycle, not its stored frequency', async () => {
+    const bundleLineId = await createBundleFixedLine(30000, {
+      billingFrequency: 'quarterly',
+      cadenceOwner: 'client'
+    });
+    const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
+      startDate: '2023-01-01'
+    });
+
+    const values = await getContractMonthlyValuesByAssignment(
+      context.db, context.tenantId, [clientContractId], '2023-01-15'
+    );
+    // The client bills monthly, so the full line rate lands every month.
+    expect(values.get(clientContractId)!.monthlyValueCents).toBe(30000);
+    expect(values.get(clientContractId)!.monthlyValueCents)
+      .not.toBe(normalizeToMonthlyCents(30000, 'quarterly'));
   });
 
   it('treats a zero seat quantity as zero, never one', async () => {
@@ -737,7 +771,13 @@ describe('Canonical recurring-value valuation (R7 / T011)', () => {
 
   it('nets a line-attached fixed discount in the line cadence and keeps line headers gross', async () => {
     // 30000 a quarter less $60.00 of that quarter is 24000 a quarter: 8000 a month.
-    const bundleLineId = await createBundleFixedLine(30000, { billingFrequency: 'quarterly' });
+    // The quarter is the line's own cadence, so the line has to own it: under
+    // the client's cadence the engine bills 30000 every client period and the
+    // valuation follows the client cycle instead.
+    const bundleLineId = await createBundleFixedLine(30000, {
+      billingFrequency: 'quarterly',
+      cadenceOwner: 'contract'
+    });
     const contractId = uuidv4();
     const { clientContractId } = await assignContractLineToClient(context, bundleLineId, {
       contractId,

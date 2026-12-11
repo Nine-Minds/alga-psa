@@ -245,6 +245,35 @@ describe('ordinary team assignment with real close rules', () => {
   });
 });
 
+describe('default drawer close status-event suppression', () => {
+  it.each([
+    { suppressContactNotifications: false, suppressInternalNotifications: false },
+    { suppressContactNotifications: true, suppressInternalNotifications: false },
+    { suppressContactNotifications: true, suppressInternalNotifications: true },
+  ])('publishes the selected suppression on both close events: %j', async suppression => {
+    const lifecycle = await vi.importActual<typeof import('@alga-psa/shared/lib/tickets/ticketLifecycleEvents')>(
+      '@alga-psa/shared/lib/tickets/ticketLifecycleEvents',
+    );
+    vi.mocked(publishTicketTransitionsAfterCommit).mockImplementationOnce(lifecycle.publishTicketTransitionsAfterCommit);
+    const closedStatus = id(90);
+    state.rows.tickets[0].master_ticket_id = null;
+    state.rows.statuses.push({ status_id: closedStatus, board_id: board, status_type: 'ticket', is_closed: true });
+
+    // TicketDetails without onBatchTicketUpdate uses this writer for a suppressed close.
+    expect(await updateTicket(ticketId, { status_id: closedStatus }, suppression)).toBe('success');
+    expect(state.rows.tickets[0]).toMatchObject({ status_id: closedStatus, is_closed: true });
+    const statusEvents = state.events.filter(event => event.eventType === 'TICKET_STATUS_CHANGED');
+    expect(statusEvents).toHaveLength(1);
+    expect(statusEvents[0].payload).toMatchObject({
+      ticketId, previousStatusId: status, newStatusId: closedStatus, ...suppression,
+    });
+    expect(state.eventsBeforeCommit.some(event => event.eventType === 'TICKET_STATUS_CHANGED')).toBe(false);
+    const closeEvents = state.events.filter(event => event.eventType === 'TICKET_CLOSED');
+    expect(closeEvents).toHaveLength(1);
+    expect(closeEvents[0].payload).toMatchObject({ ticketId, ...suppression });
+  });
+});
+
 describe.each(['ordinary', 'inbound'])('%s team updates through the core', surface => {
   it('locks the ticket snapshot before clearing its principal and team', async () => {
     state.rows.ticket_bundle_settings = [];

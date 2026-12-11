@@ -46,6 +46,7 @@ import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 
 interface AssetDetailDrawerClientProps {
   isOpen: boolean;
@@ -698,6 +699,25 @@ function InfoGrid({
                 defaultValue: '{{name}} · bundle',
                 name: asset.group.name,
               })}
+        />
+      ) : null}
+      {asset.import_sources && asset.import_sources.length > 0 ? (
+        <InfoRow
+          label={t('assetDetailDrawer.info.importedFrom', { defaultValue: 'Imported from' })}
+          value={(
+            <span id="asset-drawer-import-source" className="flex flex-col gap-0.5">
+              {asset.import_sources.map((source) => {
+                const systemLabel = source.source_system_label
+                  || formatImportSourceSystem(source.source_system, source.namespace);
+                return (
+                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-1.5">
+                    {systemLabel ? <span>{systemLabel}</span> : null}
+                    <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
+                  </span>
+                );
+              })}
+            </span>
+          )}
         />
       ) : null}
       <InfoRow label={t('assetDetailDrawer.info.created', { defaultValue: 'Created' })} value={formatDate(asset.created_at)} />

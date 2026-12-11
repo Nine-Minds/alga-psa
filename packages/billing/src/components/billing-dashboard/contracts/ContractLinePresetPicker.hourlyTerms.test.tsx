@@ -196,6 +196,8 @@ describe('ContractLinePresetPicker hourly terms', () => {
     await waitFor(() => {
       expect(terms('p-custom')).toContain('Min 45 min');
     });
-    expect(overridesFor('p-custom')).toEqual({ minimum_billable_time: 45, round_up_to_nearest: 10 });
+    // Unedited terms stay on the preset; the copy service merges only overrides.
+    expect(overridesFor('p-custom')).toEqual({ minimum_billable_time: 45 });
+    expect(terms('p-custom')).toContain('Rounds to 10 min');
   });
 });

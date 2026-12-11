@@ -104,6 +104,7 @@ const addTicketWatchers = inTenant(ticketWatcherActions.addTicketWatchers);
 const getTicketStatuses = inTenant(statusActions.getTicketStatuses);
 const searchAssociations = inTenant(documentActions.searchDocumentAssociationEntities);
 const getAssociationContacts = inTenant(documentActions.getDocumentAssociationContactsForPicker);
+const getAssociationEntityTypes = inTenant(documentActions.getDocumentAssociationEntityTypes);
 const searchPickerWorkItems = inTenant(workItemActions.searchPickerWorkItems);
 const createWorkItem = inTenant(workItemActions.createWorkItem);
 const getWorkItemPickerOptions = inTenant(workItemActions.getWorkItemPickerOptions);
@@ -315,6 +316,23 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     } finally {
       testState.grantsByUser.delete(s.cX.userId);
     }
+  });
+
+  it('T002b: the documents screens offer a seat only the association types it can search or attach to', async () => {
+    as(s.A);
+    // No billing or CRM permission: never a contract, quote, opportunity, invoice or sales order.
+    expect(await getAssociationEntityTypes('read')).toEqual(['client', 'contact', 'ticket', 'asset', 'project_task']);
+    // Attaching changes the target, so it needs update on it: tickets and shared project tasks only.
+    expect(await getAssociationEntityTypes('create')).toEqual(['ticket', 'project_task']);
+    // Every type a seat is offered for search is one the search answers rather than refusing.
+    expect(((await searchAssociations('contract', '', 1, 10)) as any).options).toEqual([]);
+
+    // Positive control: an authorized MSP user is offered every type.
+    as(s.admin);
+    expect(await getAssociationEntityTypes('read')).toEqual([
+      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+    ]);
+    expect(await getAssociationEntityTypes('create')).toContain('contract');
   });
 
   // ---------------------------------------------------------------- T003 / F003

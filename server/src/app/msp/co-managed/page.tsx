@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return {};
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManaged.title', { defaultValue: 'Co-Managed IT' }) };
+  return { title: t('msp.coManaged.title', { defaultValue: 'Co-managed IT' }) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,5 +53,6 @@ export default async function CoManagedPage({ searchParams }: { searchParams?: P
   // When both paths apply, the existing overview carries the pool in place of its capacity line.
   return <CoManagedOverview
     initialClientId={typeof clientId === 'string' && UUID.test(clientId) ? clientId : undefined}
+    archiveHref={access.operational ? '/msp/co-managed/archive' : undefined}
     purchasePool={access.commercial ? <CoManagedPurchasePool clientsHref={canOpenClients ? '/msp/clients' : undefined} /> : access.trial ? <CoManagedSeatTrialSection /> : undefined} />;
 }

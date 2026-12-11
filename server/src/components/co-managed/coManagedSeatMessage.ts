@@ -48,7 +48,7 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
       return t('coManaged.seat.error.emailInvited', { defaultValue: 'This email already has a pending invitation.' });
     case 'SEAT_LIMIT':
     case 'CO_MANAGED_SEAT_LIMIT':
-      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use. Add seats, or withdraw an invitation, first.' });
+      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use and your pool has none free. Buy more co-managed seats, or withdraw an invitation, first.' });
     case 'CO_MANAGED_POOL_LIMIT':
       return t('coManaged.seat.error.poolLimit', { defaultValue: 'The pool does not have that many seats available.' });
     case 'CO_MANAGED_LICENSE_LAPSED':
@@ -66,6 +66,9 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
       return t('coManaged.seat.error.handoffUser', { defaultValue: 'The selected person is no longer available. Choose someone else.' });
     case 'ASSIGNMENT_NOT_PENDING':
       return t('coManaged.seat.error.notPending', { defaultValue: 'This technician already accepted, so the invitation cannot be changed.' });
+    case 'ASSIGNMENT_NOT_FOUND':
+    case 'ASSIGNMENT_NOT_LIVE':
+      return t('coManaged.seat.error.assignmentGone', { defaultValue: 'This technician no longer holds a seat. Refresh to see the current list.' });
     case 'ARRANGEMENT_ENDED':
     case 'ARRANGEMENT_NOT_FOUND':
       return t('coManaged.seat.error.arrangementGone', { defaultValue: 'This seat arrangement is no longer active. Refresh to see its state.' });

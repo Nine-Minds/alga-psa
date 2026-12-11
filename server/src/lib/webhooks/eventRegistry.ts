@@ -24,7 +24,7 @@
  * `classifyEventTypes` / `assertEventTypesAllowed`.
  */
 
-export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote';
+export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote' | 'asset' | 'checkout';
 
 export interface WebhookEventDefinition {
   readonly name: string;
@@ -126,6 +126,13 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'quote.conversion_reverted', entity: 'quote', sourceEvents: ['QUOTE_CONVERSION_REVERTED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.superseded', entity: 'quote', sourceEvents: ['QUOTE_SUPERSEDED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.cancelled', entity: 'quote', sourceEvents: ['QUOTE_CANCELLED'], entityIdKeys: ['quote_id', 'client_id'] }),
+
+  // ---- asset -------------------------------------------------------------
+  def({ name: 'asset.created', entity: 'asset', sourceEvents: ['ASSET_CREATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.updated', entity: 'asset', sourceEvents: ['ASSET_UPDATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.deleted', entity: 'asset', sourceEvents: ['ASSET_DELETED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_out', entity: 'asset', sourceEvents: ['ASSET_CHECKED_OUT'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];
@@ -184,6 +191,7 @@ export const LEGACY_WEBHOOK_EVENT_PREFIXES = ['time.entry.', 'invoice.', 'asset.
 export const LEGACY_WEBHOOK_EVENT_NAMES = ['custom.event'] as const;
 
 export function isKnownLegacyWebhookEvent(name: string): boolean {
+  if (isRegisteredWebhookEvent(name)) return false;
   return (
     (LEGACY_WEBHOOK_EVENT_NAMES as readonly string[]).includes(name) ||
     LEGACY_WEBHOOK_EVENT_PREFIXES.some((p) => name.startsWith(p))

@@ -96,6 +96,18 @@
       "types": "./src/editor/hasEditorContent.ts",
       "import": "./dist/editor/hasEditorContent.mjs"
     },
+    "./editor/clipboardImageUtils": {
+      "types": "./src/editor/clipboardImageUtils.ts",
+      "import": "./dist/editor/clipboardImageUtils.js"
+    },
+    "./editor/documentViewUrl": {
+      "types": "./src/editor/documentViewUrl.ts",
+      "import": "./dist/editor/documentViewUrl.js"
+    },
+    "./editor/useRichTextUploadSession": {
+      "types": "./src/editor/useRichTextUploadSession.ts",
+      "import": "./dist/editor/useRichTextUploadSession.js"
+    },
     "./editor/*": {
       "types": "./src/editor/*.tsx",
       "import": "./dist/editor/*.mjs"

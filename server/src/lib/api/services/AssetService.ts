@@ -555,7 +555,7 @@ export class AssetService extends BaseService<any> {
     // One transaction: a rejected assignee must not leave an asset behind
     // without the contact the caller asked for, and a failed extension write
     // must not leave a committed asset with no extension row.
-    const asset = await knex.transaction(async (trx) => {
+    const asset = await withTransaction(knex, async (trx) => {
       const identity = await prepareAssetIdentity(trx, {
         tenant: context.tenant,
         clientId: assetColumns.client_id,
@@ -718,7 +718,7 @@ export class AssetService extends BaseService<any> {
     // extension row: separately, a failed assignment left the client move
     // committed without its FR-E5 group removal (or the other way round), and a
     // failed extension write left the rest of the same PUT committed.
-    const after = await knex.transaction(async (trx) => {
+    const after = await withTransaction(knex, async (trx) => {
       if (Object.prototype.hasOwnProperty.call(updateData, 'asset_tag')) {
         const physicalTag = String(updateData.asset_tag ?? '');
         const normalizedTag = normalizeAssetTag(physicalTag);
@@ -764,8 +764,13 @@ export class AssetService extends BaseService<any> {
     });
 
     // Publish event
+    const resolvedClientId =
+      (typeof (after as any)?.client_id === 'string' && (after as any).client_id)
+      || (typeof (before as any)?.client_id === 'string' && (before as any).client_id)
+      || undefined;
     const updatePayload = buildAssetUpdatedPayload({
       assetId: id,
+      ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
       before: (before ?? {}) as Record<string, unknown>,
       after: after as Record<string, unknown>,
       updatedPaths: Object.keys(updateData).filter((key) => key !== 'updated_at'),
@@ -1015,6 +1020,7 @@ export class AssetService extends BaseService<any> {
       payload: {
         tenantId: context.tenant,
         assetId: id,
+        ...(typeof asset.client_id === 'string' && asset.client_id.length > 0 ? { clientId: asset.client_id } : {}),
         userId: context.userId,
         timestamp: new Date().toISOString()
       }

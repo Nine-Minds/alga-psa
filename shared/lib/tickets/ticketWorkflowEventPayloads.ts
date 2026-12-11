@@ -180,6 +180,14 @@ export function buildTicketUpdatedPayload(
     userId?: string;
     updatedByUserId?: string;
     changes: TicketChangeMap;
+    /**
+     * Says WHY the customer copy is suppressed: a customer-visible comment
+     * committed with this update carries it (the composer's "status after
+     * posting" picker). Notification consumers drop the customer copy only
+     * while that comment email can actually be sent, so a tenant with comment
+     * emails switched off still hears about the change.
+     */
+    contactNotificationCarriedByComment?: boolean;
   }
 ) {
   return builtWorkflowPayload('TICKET_UPDATED', {
@@ -187,6 +195,7 @@ export function buildTicketUpdatedPayload(
     ...withDefined({ userId: input.userId, updatedByUserId: input.updatedByUserId }),
     changes: input.changes,
     ...suppressionFields(input),
+    ...withDefined({ contactNotificationCarriedByComment: input.contactNotificationCarriedByComment }),
   });
 }
 

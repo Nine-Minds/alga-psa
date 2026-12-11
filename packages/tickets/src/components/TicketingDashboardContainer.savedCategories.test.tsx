@@ -61,6 +61,7 @@ vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() })
 vi.mock('@alga-psa/core/config/deletion', () => ({
   countBoardChecklistApplyRules: async () => 0, countCoManagedBoardScopes: async () => 0,
   countLiveCoManagedEscalationsForBoard: async () => 0,
+  describeBoardDependencies: async () => ({}),
 }));
 vi.mock('@alga-psa/event-bus/publishers', async original => ({ ...await original<any>(), publishEvent: vi.fn() }));
 vi.mock('../actions/board-actions/boardTicketStatusActions', () => ({ saveBoardTicketStatusesForBoard: vi.fn() }));

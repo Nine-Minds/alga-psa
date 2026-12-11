@@ -3,6 +3,7 @@ export const citusRuntimeFiles = Object.freeze([
   'ee/temporal-workflows/src/__tests__/integration/workflowInvocationPersistence.integration.test.ts',
   'server/src/test/integration/invoiceTicketImmutable.integration.test.ts',
   'server/src/test/integration/remainingBucketUnits.integration.test.ts',
+  'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts',
   'server/src/test/integration/coManagedInternalEmailClaim.integration.test.ts',
   'server/src/test/integration/coManagedSeatAcceptance.db.test.ts',
   'server/src/test/integration/coManagedSeatInvitation.db.test.ts',

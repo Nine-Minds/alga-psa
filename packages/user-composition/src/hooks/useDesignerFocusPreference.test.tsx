@@ -156,6 +156,7 @@ describe('useDesignerFocusPreference', () => {
 
     expect(keys).toEqual([
       'designer_focus_mode_service_request_form',
+      'designer_focus_mode_survey_response_form',
       'designer_focus_mode_invoice_layout',
       'designer_focus_mode_quote_layout',
       'designer_focus_mode_document_layout',

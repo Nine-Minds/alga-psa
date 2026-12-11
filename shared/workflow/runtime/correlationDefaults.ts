@@ -30,6 +30,7 @@ export const DEFAULT_WORKFLOW_EVENT_CORRELATION_PATHS: Record<string, string[]> 
   INVOICE_FINALIZED: ['invoiceId', 'clientId'],
   INVOICE_SENT: ['invoiceId', 'clientId'],
   INVOICE_STATUS_CHANGED: ['invoiceId', 'clientId'],
+  SERVICE_REQUEST_SUBMITTED: ['submissionId', 'definitionId', 'clientId', 'createdTicketId'],
 };
 
 export const WORKFLOW_EVENT_CORRELATION_PATHS_ENV = 'WORKFLOW_RUNTIME_V2_EVENT_CORRELATION_PATHS_JSON';

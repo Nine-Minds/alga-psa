@@ -102,6 +102,7 @@ export function buildAssetCreatedPayload(params: {
 
 export function buildAssetUpdatedPayload(params: {
   assetId: string;
+  clientId?: string;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
   updatedPaths: string[];
@@ -124,8 +125,14 @@ export function buildAssetUpdatedPayload(params: {
     };
   }
 
+  const resolvedClientId =
+    nonEmptyString(params.clientId)
+    ?? nonEmptyString(typeof params.after.client_id === 'string' ? params.after.client_id : undefined)
+    ?? nonEmptyString(typeof params.before.client_id === 'string' ? params.before.client_id : undefined);
+
   return builtWorkflowPayload('ASSET_UPDATED', {
     assetId: params.assetId,
+    ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
     ...(params.updatedByUserId ? { updatedByUserId: params.updatedByUserId } : {}),
     ...(params.updatedAt ? { updatedAt: normalizeChangeValue(params.updatedAt) } : {}),
     ...(updatedFields.length ? { updatedFields } : {}),
@@ -213,5 +220,191 @@ export function buildAssetCustodyChangedPayload(params: {
     ...(params.holderUserId ? { holderUserId: params.holderUserId } : {}),
     ...(params.actorUserId ? { actorUserId: params.actorUserId } : {}),
     occurredAt: normalizeChangeValue(params.occurredAt),
+  });
+}
+
+export type CheckoutEventItemKind = 'asset' | 'license' | 'product';
+export type CheckoutEventHolderKind = 'contact' | 'user' | 'location' | 'asset' | 'client';
+export type CheckoutEventSource =
+  | 'manual'
+  | 'api'
+  | 'rmm'
+  | 'bundle'
+  | 'import'
+  | 'merge'
+  | 'system'
+  | 'request'
+  | 'receiving'
+  | 'delivery'
+  | 'staging';
+export type CheckoutEventAcceptanceState = 'not_required' | 'pending' | 'accepted' | 'declined';
+export type CheckoutAcceptanceMethod = 'email_link' | 'portal' | 'msp_marked';
+
+function nonEmptyString(value: string | null | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function buildAssetCheckedOutPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  expectedCheckinAt?: Date | string | null;
+  source: CheckoutEventSource;
+  acceptanceState: CheckoutEventAcceptanceState;
+  checkedOutAt: Date | string;
+  checkedOutByUserId?: string | null;
+  note?: string | null;
+  transfer?: boolean | null;
+  previousCheckoutId?: string | null;
+}): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_OUT'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('ASSET_CHECKED_OUT', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    ...(params.expectedCheckinAt ? { expectedCheckinAt: normalizeChangeValue(params.expectedCheckinAt) } : {}),
+    source: params.source,
+    acceptanceState: params.acceptanceState,
+    checkedOutAt: normalizeChangeValue(params.checkedOutAt),
+    ...(params.checkedOutByUserId ? { checkedOutByUserId: params.checkedOutByUserId } : {}),
+    ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
+    ...(params.transfer != null ? { transfer: params.transfer } : {}),
+    ...(params.previousCheckoutId ? { previousCheckoutId: params.previousCheckoutId } : {}),
+  });
+}
+
+export function buildAssetCheckedInPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  expectedCheckinAt?: Date | string | null;
+  source: CheckoutEventSource;
+  acceptanceState: CheckoutEventAcceptanceState;
+  checkedInAt: Date | string;
+  checkedInByUserId?: string | null;
+  note?: string | null;
+  status?: string | null;
+  previousStatus?: string | null;
+  locationId?: string | null;
+  transfer?: boolean | null;
+}): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_IN'> {
+  const holderName = nonEmptyString(params.holderName);
+  const status = nonEmptyString(params.status);
+  const previousStatus = nonEmptyString(params.previousStatus);
+  return builtWorkflowPayload('ASSET_CHECKED_IN', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    ...(params.expectedCheckinAt ? { expectedCheckinAt: normalizeChangeValue(params.expectedCheckinAt) } : {}),
+    source: params.source,
+    acceptanceState: params.acceptanceState,
+    checkedInAt: normalizeChangeValue(params.checkedInAt),
+    ...(params.checkedInByUserId ? { checkedInByUserId: params.checkedInByUserId } : {}),
+    ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
+    ...(status ? { status } : {}),
+    ...(previousStatus ? { previousStatus } : {}),
+    ...(params.locationId ? { locationId: params.locationId } : {}),
+    ...(params.transfer != null ? { transfer: params.transfer } : {}),
+  });
+}
+
+export function buildCheckoutAcceptedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  acceptanceRequestId: string;
+  decisionId?: string | null;
+  method: CheckoutAcceptanceMethod;
+  signerName: string;
+  signerEmail?: string | null;
+  agreementVersion?: string | null;
+  agreementHash?: string | null;
+  acceptedAt: Date | string;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_ACCEPTED'> {
+  const signerEmail = nonEmptyString(params.signerEmail);
+  const agreementVersion = nonEmptyString(params.agreementVersion);
+  const agreementHash = nonEmptyString(params.agreementHash);
+  return builtWorkflowPayload('CHECKOUT_ACCEPTED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    acceptanceRequestId: params.acceptanceRequestId,
+    ...(params.decisionId ? { decisionId: params.decisionId } : {}),
+    method: params.method,
+    signerName: params.signerName,
+    ...(signerEmail ? { signerEmail } : {}),
+    ...(agreementVersion ? { agreementVersion } : {}),
+    ...(agreementHash ? { agreementHash } : {}),
+    acceptedAt: normalizeChangeValue(params.acceptedAt),
+  });
+}
+
+export function buildCheckoutDeclinedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  acceptanceRequestId: string;
+  decisionId?: string | null;
+  method: CheckoutAcceptanceMethod;
+  signerName?: string | null;
+  signerEmail?: string | null;
+  comment?: string | null;
+  declinedAt: Date | string;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_DECLINED'> {
+  const signerName = nonEmptyString(params.signerName);
+  const signerEmail = nonEmptyString(params.signerEmail);
+  return builtWorkflowPayload('CHECKOUT_DECLINED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    acceptanceRequestId: params.acceptanceRequestId,
+    ...(params.decisionId ? { decisionId: params.decisionId } : {}),
+    method: params.method,
+    ...(signerName ? { signerName } : {}),
+    ...(signerEmail ? { signerEmail } : {}),
+    ...(params.comment != null && params.comment !== '' ? { comment: params.comment } : {}),
+    declinedAt: normalizeChangeValue(params.declinedAt),
   });
 }

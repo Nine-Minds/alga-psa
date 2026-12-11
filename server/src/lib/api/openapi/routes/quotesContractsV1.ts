@@ -301,7 +301,7 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Update contract assignment', description: 'Updates dates/terms; is_active:true activates the assignment and contract.', family: 'contract' },
     { method: 'patch', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Patch contract assignment', description: 'Alias of PUT.', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}/assignments/{clientContractId}', summary: 'Delete contract assignment', description: 'Removes an assignment unless invoices reference it (409; end it with an update instead). 204 on success.', family: 'contract' },
-    { method: 'post', path: '/api/v1/contracts/{contractId}/contract-lines', summary: 'Attach contract line', description: 'Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate.', family: 'contract' },
+    { method: 'post', path: '/api/v1/contracts/{contractId}/contract-lines', summary: 'Attach contract line', description: 'Attaches contract line to contract via addContractLine() using body contract_line_id/custom_rate. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400).', family: 'contract' },
     { method: 'delete', path: '/api/v1/contracts/{contractId}/contract-lines/{contractLineId}', summary: 'Detach contract line', description: 'Detaches contract line from contract via removeContractLine().', family: 'contract' },
   ];
 
@@ -333,6 +333,14 @@ export function registerQuotesContractsV1Routes(registry: ApiOpenApiRegistry) {
         schema: zOpenApi.object({
           contract_line_id: zOpenApi.string().guid(),
           custom_rate: zOpenApi.number().optional(),
+          // A template line that bills on the client's schedule at a frequency
+          // the client's cycle does not match needs an explicit answer: the
+          // engine bills one client period at a time and would otherwise charge
+          // the full rate every client period. Omitting it on such a copy is a
+          // 400 describing both options.
+          divergent_frequency_resolution: zOpenApi
+            .enum(['contract-cadence', 'client-period'])
+            .optional(),
         }),
       };
     }

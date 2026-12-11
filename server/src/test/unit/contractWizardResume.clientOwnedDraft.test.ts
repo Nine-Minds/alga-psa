@@ -24,8 +24,9 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => hasPermission(...args),
 }));
 
-// Resume checks the draft client against the actor's client scope; these drafts
-// are in scope, so the fake knex never has to answer bundle-rule queries.
+// Resume reads the owning client's billing cycle through the client read scope
+// and checks the draft client against the actor's client scope; these drafts are
+// in scope, so the narrowing is a pass-through over this file's fake knex.
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }),

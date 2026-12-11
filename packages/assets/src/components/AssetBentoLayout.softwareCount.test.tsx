@@ -24,6 +24,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       String(o?.defaultValue ?? k).replace('{{count}}', String(o?.count ?? '')),
   }),
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/components', () => ({
   ContentCardVariantProvider: ({ children }: any) => <>{children}</>,
@@ -33,6 +36,8 @@ vi.mock('./shared/useAssetStatusOptions', () => ({
   useAssetStatusRegistry: () => ({ statuses: [] }),
 }));
 vi.mock('./AssetAssigneeRow', () => ({ AssetAssigneeRow: () => null }));
+vi.mock('./checkouts/AssetHolderRow', () => ({ AssetHolderRow: () => null }));
+vi.mock('./checkouts/AssetCheckoutsPanel', () => ({ AssetCheckoutsPanel: () => null }));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
 vi.mock('./AssetTimeline', () => ({ AssetTimeline: () => null }));
@@ -133,6 +138,40 @@ describe('AssetBentoLayout software tile count', () => {
     expect(screen.queryByText('No software inventory reported.')).not.toBeInTheDocument();
     expect(screen.queryByText(/packages reported/)).not.toBeInTheDocument();
     expect(document.getElementById('asset-bento-software-open')).toBeNull();
+  });
+});
+
+describe('AssetBentoLayout security tile vulnerabilities', () => {
+  beforeEach(() => {
+    getAssetSoftwareSummary.mockReset();
+    getAssetSoftwareSummary.mockResolvedValue({ total_installed: 0 });
+  });
+  afterEach(cleanup);
+
+  const withCounts = (vulnerabilities: unknown) => ({
+    ...asset,
+    server: { installed_software: [], system_info: { vulnerabilities } },
+  });
+
+  const securityRow = () => document.getElementById('asset-bento-security-vulnerabilities');
+
+  it('shows the critical count the RMM reported, with the other count beside it', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 3, other: 12 }));
+    expect(await screen.findByText('3 critical')).toBeInTheDocument();
+    expect(screen.getByText('+12 other')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities3 critical +12 other');
+  });
+
+  it('leaves the other count out when nothing else is outstanding', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 0, other: 0 }));
+    expect(await screen.findByText('0 critical')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities0 critical');
+  });
+
+  it('shows no count for a provider that never reported vulnerabilities', async () => {
+    renderLayout(vi.fn(), undefined, asset);
+    expect(await screen.findByText('No software inventory reported.')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities—');
   });
 });
 

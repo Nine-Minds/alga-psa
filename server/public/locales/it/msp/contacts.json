@@ -40,6 +40,7 @@
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
     "resetFilters": "Reimposta",
+    "loadFailed": "Impossibile caricare i contatti.",
     "unknownClient": "Cliente sconosciuto",
     "noClient": "Nessun cliente",
     "thisContact": "questo contatto",
@@ -500,7 +501,8 @@
       "role": "Ruolo",
       "rolePlaceholder": "es. Manager, Developer, ecc.",
       "notes": "Note",
-      "notesPlaceholder": "Aggiungi eventuali note aggiuntive sul contatto..."
+      "notesPlaceholder": "Aggiungi eventuali note aggiuntive sul contatto...",
+      "client": "Cliente *"
     },
     "status": {
       "label": "Stato",
@@ -538,7 +540,13 @@
       "validationPrefix": "Correggi quanto segue:",
       "emailExistsPrefix": "Email già esistente:",
       "invalidReferencePrefix": "Riferimento non valido:",
-      "systemPrefix": "Errore di sistema:"
+      "systemPrefix": "Errore di sistema:",
+      "clientRequired": "Il cliente è obbligatorio"
+    },
+    "duplicate": {
+      "message": "Esiste già un contatto con questo indirizzo email.",
+      "existing": "Contatto esistente: {{name}}",
+      "useExisting": "Usa il contatto esistente"
     }
   },
   "contactDetailsEdit": {
@@ -929,7 +937,8 @@
       "cancel": "Annulla",
       "empty": "Ancora nessuna nota",
       "add": "Aggiungi note"
-    }
+    },
+    "submitServiceRequest": "Invia richiesta di servizio"
   },
   "errors": {
     "contact": {
@@ -1007,6 +1016,7 @@
         "readContacts": "Impossibile leggere i contatti",
         "deleteContacts": "Impossibile eliminare i contatti",
         "createContacts": "Impossibile creare i contatti",
+        "setClientDefaultContact": "Impossibile impostare il contatto predefinito del cliente",
         "updateContacts": "Impossibile aggiornare i contatti",
         "managePhoneTypes": "Impossibile gestire i tipi di telefono",
         "updateClientUsers": "Non hai l’autorizzazione per aggiornare gli utenti dei clienti",
@@ -1015,7 +1025,8 @@
       "field": "campo",
       "locationClientMismatch": "Questa sede appartiene a un altro cliente.",
       "importLocationUnknown": "Impossibile importare {{name}}: la sede «{{location}}» non esiste per quel cliente",
-      "importLocationNoClient": "Impossibile importare {{name}}: le sedi richiedono un cliente sulla stessa riga"
+      "importLocationNoClient": "Impossibile importare {{name}}: le sedi richiedono un cliente sulla stessa riga",
+      "emailInUse": "Questo indirizzo email è già in uso."
     }
   },
   "portal": {

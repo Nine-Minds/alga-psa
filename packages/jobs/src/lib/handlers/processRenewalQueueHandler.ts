@@ -334,9 +334,7 @@ export async function runAutoRenewalExtensionPass(
 /**
  * Append-only record of one extension, in the extension's own transaction: which
  * assignment, the term it left, the term it entered, when, and that no person did it
- * (`user_id = null`). `audit_logs` carries a BEFORE INSERT trigger that reads
- * `app.current_tenant`, so the GUC is set transaction-locally first — the same pattern
- * `writeAccountingAudit` uses.
+ * (`user_id = null`). The owning tenant is supplied explicitly.
  */
 async function recordAutoRenewalExtensionAudit(
   trx: Knex.Transaction,
@@ -353,7 +351,6 @@ async function recordAutoRenewalExtensionAudit(
     newStatus: RenewalWorkItemStatus;
   },
 ): Promise<void> {
-  await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenant]);
   await tenantScopedTable(trx, 'audit_logs', tenant).insert({
     audit_id: randomUUID(),
     tenant,

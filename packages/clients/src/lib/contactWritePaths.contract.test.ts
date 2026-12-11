@@ -105,7 +105,7 @@ const ACTOR_CREATE_PATHS: Record<string, { call: string; min: number }> = {
   // Operator "resolve as new": the route's signed-in user (`requireEntraAccess('update')`) is the actor.
   'ee/server/src/lib/integrations/entra/reconciliationQueueService.ts': { call: 'createContactAs(trx', min: 1 },
   // Interactive migration run: `ApplierContext.actorUserId` is the user who started it (`migrationActions`).
-  'server/src/lib/migrations/appliers/entityAppliers.ts': { call: 'createContactAs(trx', min: 1 },
+  'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': { call: 'createContactAs(trx', min: 1 },
 };
 
 /**

@@ -114,6 +114,12 @@ export const ticketUpdatedEventPayloadSchema = BaseDomainEventPayloadSchema.exte
   updatedFields: updatedFieldsSchema,
   changes: changesSchema,
   ...notificationSuppressionPayloadFields,
+  contactNotificationCarriedByComment: z
+    .boolean()
+    .optional()
+    .describe(
+      'Why contact notifications are suppressed: a customer-visible comment published in the same transaction carries the customer copy of this update. Consumers preserve the explicit suppression even if comment-email settings change',
+    ),
 }).describe('Payload for TICKET_UPDATED');
 
 export type TicketUpdatedEventPayload = z.infer<typeof ticketUpdatedEventPayloadSchema>;
@@ -129,6 +135,7 @@ export type TicketResponseStateChangedEventPayload = z.infer<
 >;
 
 export const ticketStatusChangedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  ...notificationSuppressionPayloadFields,
   ticketId: ticketIdSchema,
   previousStatusId: statusIdSchema('Previous status ID'),
   newStatusId: statusIdSchema('New status ID'),

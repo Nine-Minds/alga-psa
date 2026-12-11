@@ -100,6 +100,7 @@ export function StockLocationsManager({
     // a person (see the Assigned to field), not a specific kind of van.
     van: t('locations.type.van', 'Vehicle'),
     office: t('locations.type.office', 'Office'),
+    client_site: t('locations.type.clientSite', 'Client site'),
     other: t('locations.type.other', 'Other'),
   };
 

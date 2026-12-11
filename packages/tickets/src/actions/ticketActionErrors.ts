@@ -120,6 +120,7 @@ const EXPECTED_TICKET_MESSAGE_PREFIXES = [
   'Ticket not found',
   'Ticket resource not found',
   'This ticket is bundled',
+  'You can only delete your own comments',
   'You can only edit your own comments',
   'limit must be a positive integer',
   'selected status does not belong to the selected board',

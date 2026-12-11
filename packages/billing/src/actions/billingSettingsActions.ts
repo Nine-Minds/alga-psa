@@ -10,6 +10,13 @@ import { assertBoardScopedTicketStatusSelection } from '@shared/lib/boardScopedT
 import { CONTRACT_CADENCE_ROLLOUT_BLOCK_MESSAGE } from '@shared/billingClients/cadenceOwnerRollout';
 import { updateClientBillingSettings as updateClientBillingSettingsShared } from '@shared/billingClients/billingSettings';
 import {
+  DEFAULT_CREDIT_EXPIRATION_DAYS,
+  DEFAULT_ENABLE_CREDIT_EXPIRATION,
+  DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+  DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+  getDefaultCreditExpirationNotificationDays,
+} from '@alga-psa/shared/billingClients/billingSettingsDefaults';
+import {
   assertValidTenantDefaultTimeEntryService,
   InvalidDefaultTimeEntryServiceError,
 } from '@shared/billingClients/defaultTimeEntryServiceValidation';
@@ -121,12 +128,12 @@ export const getDefaultBillingSettings = withAuth(async (
   if (!settings) {
     // Return default settings if none exist
     return {
-      zeroDollarInvoiceHandling: 'normal',
-      suppressZeroDollarInvoices: false,
+      zeroDollarInvoiceHandling: DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+      suppressZeroDollarInvoices: DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
       defaultCurrencyCode: 'USD',
-      enableCreditExpiration: true,
-      creditExpirationDays: 365,
-      creditExpirationNotificationDays: [30, 7, 1],
+      enableCreditExpiration: DEFAULT_ENABLE_CREDIT_EXPIRATION,
+      creditExpirationDays: DEFAULT_CREDIT_EXPIRATION_DAYS,
+      creditExpirationNotificationDays: getDefaultCreditExpirationNotificationDays(),
       defaultRenewalMode: DEFAULT_RENEWAL_MODE,
       defaultNoticePeriodDays: DEFAULT_NOTICE_PERIOD_DAYS,
       defaultQuoteValidityDays: DEFAULT_QUOTE_VALIDITY_DAYS,
@@ -157,12 +164,12 @@ export const getDefaultBillingSettings = withAuth(async (
       : DEFAULT_RENEWAL_DUE_DATE_ACTION_POLICY;
 
     return {
-      zeroDollarInvoiceHandling: settings.zero_dollar_invoice_handling,
-      suppressZeroDollarInvoices: settings.suppress_zero_dollar_invoices,
+      zeroDollarInvoiceHandling: settings.zero_dollar_invoice_handling ?? DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+      suppressZeroDollarInvoices: settings.suppress_zero_dollar_invoices ?? DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
       defaultCurrencyCode: settings.default_currency_code ?? 'USD',
-      enableCreditExpiration: settings.enable_credit_expiration ?? true,
-      creditExpirationDays: settings.credit_expiration_days ?? 365,
-      creditExpirationNotificationDays: settings.credit_expiration_notification_days ?? [30, 7, 1],
+      enableCreditExpiration: settings.enable_credit_expiration ?? DEFAULT_ENABLE_CREDIT_EXPIRATION,
+      creditExpirationDays: settings.credit_expiration_days ?? DEFAULT_CREDIT_EXPIRATION_DAYS,
+      creditExpirationNotificationDays: settings.credit_expiration_notification_days ?? getDefaultCreditExpirationNotificationDays(),
       defaultRenewalMode: renewalMode,
       defaultNoticePeriodDays: settings.default_notice_period_days ?? DEFAULT_NOTICE_PERIOD_DAYS,
       defaultQuoteValidityDays: settings.default_quote_validity_days ?? DEFAULT_QUOTE_VALIDITY_DAYS,
@@ -345,11 +352,11 @@ export const updateDefaultBillingSettings = withAuth(async (
       } else {
         await tenantScopedTable(trx, tenant, 'default_billing_settings').insert({
           tenant,
-          zero_dollar_invoice_handling: data.zeroDollarInvoiceHandling ?? 'normal',
-          suppress_zero_dollar_invoices: data.suppressZeroDollarInvoices ?? false,
-          enable_credit_expiration: data.enableCreditExpiration ?? true,
-          credit_expiration_days: data.creditExpirationDays ?? 365,
-          credit_expiration_notification_days: data.creditExpirationNotificationDays ?? [30, 7, 1],
+          zero_dollar_invoice_handling: data.zeroDollarInvoiceHandling ?? DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+          suppress_zero_dollar_invoices: data.suppressZeroDollarInvoices ?? DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+          enable_credit_expiration: data.enableCreditExpiration ?? DEFAULT_ENABLE_CREDIT_EXPIRATION,
+          credit_expiration_days: data.creditExpirationDays ?? DEFAULT_CREDIT_EXPIRATION_DAYS,
+          credit_expiration_notification_days: data.creditExpirationNotificationDays ?? getDefaultCreditExpirationNotificationDays(),
           default_currency_code: requestedCurrencyCode,
           default_renewal_mode: renewalMode,
           default_notice_period_days: noticePeriodDays,

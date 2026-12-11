@@ -1068,6 +1068,7 @@ export const upsertEmailProvider = withAuth(async (
       } else if (data.providerType === 'imap') {
         base.imapConfig = await persistImapConfig(trx, tenant, base.id, data.imapConfig, imapState);
         await auditLog(trx, {
+          tenant: tenant,
           userId: user.user_id,
           operation: 'upsert',
           tableName: 'imap_email_provider_config',
@@ -1238,6 +1239,7 @@ export const updateEmailProvider = withAuth(async (
       } else if (data.providerType === 'imap') {
         base.imapConfig = await persistImapConfig(trx, tenant, base.id, data.imapConfig, imapState);
         await auditLog(trx, {
+          tenant: tenant,
           userId: user.user_id,
           operation: 'update',
           tableName: 'imap_email_provider_config',

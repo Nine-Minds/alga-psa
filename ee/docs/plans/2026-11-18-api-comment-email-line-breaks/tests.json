@@ -1,0 +1,27 @@
+[
+  {
+    "id": "T001",
+    "description": "Render synthetic numbered lines with each supported line ending, blank lines and escaped markup.",
+    "featureIds": [
+      "F001"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "description": "Check derived API HTML for a multiline comment alongside the rich-text cases.",
+    "featureIds": [
+      "F001"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "description": "Process a comment event and check HTML, plain text and reply markers on the outgoing message.",
+    "featureIds": [
+      "F001",
+      "F002"
+    ],
+    "implemented": true
+  }
+]

@@ -67,6 +67,9 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
     },
   });
   if (!offer) return null;
+  // A trial converted to a paid seat is over: its seat now lives in the pool and the client's seat panel,
+  // and a "15-day trial ends …" card beside "Using a paid seat" only contradicts them.
+  if (pilot?.status === 'paid' && !pilot.pendingPurchase && !pilot.conversionFailed && !offer.canStart) return null;
   const refresh = async () => { await onReload(); onChanged?.(); };
   // Same contract as CoManagedSeatPanel.run: a refusal the server names comes back as data and is
   // worded by coManagedSeatMessage; anything thrown is unknown and gets the generic message.

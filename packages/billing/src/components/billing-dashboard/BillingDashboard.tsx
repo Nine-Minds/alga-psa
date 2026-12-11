@@ -16,6 +16,7 @@ import RecurringServicePeriodsTab from './RecurringServicePeriodsTab';
 import UsageTracking from './UsageTracking';
 import TemplatesTab from './contracts/TemplatesTab';
 import ClientContractsTab from './contracts/ClientContractsTab';
+import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceFrequencyAuditPanel';
 import ContractDetailSwitcher from './contracts/ContractDetailSwitcher';
 import { ContractLinePresetTypeRouter } from './contract-lines/ContractLinePresetTypeRouter';
 import BackNav from '@alga-psa/ui/components/BackNav';
@@ -181,7 +182,10 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
               renderClientDetails={renderClientDetails}
             />
           ) : (
-            <ClientContractsTab />
+            <>
+              <ContractCadenceFrequencyAuditPanel />
+              <ClientContractsTab />
+            </>
           )}
         </Tabs.Content>
 

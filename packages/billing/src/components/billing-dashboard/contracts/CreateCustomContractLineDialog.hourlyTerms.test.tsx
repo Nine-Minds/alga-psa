@@ -47,7 +47,7 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useBillingFrequencyOptions: () => [],
 }));
 vi.mock('../../../hooks/useClientBillingSchedule', () => ({
-  useClientBillingSchedule: () => ({ schedule: null }),
+  useClientBillingSchedule: () => ({ isLoading: false, schedule: { billingCycle: 'monthly', anchor: {} } }),
 }));
 vi.mock('./BucketOverlayFields', () => ({ BucketOverlayFields: () => null }));
 vi.mock('../service-configurations/UsageServiceConfigPanel', () => ({ UsageServiceConfigPanel: () => null }));

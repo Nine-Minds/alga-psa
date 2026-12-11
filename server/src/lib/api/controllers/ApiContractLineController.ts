@@ -557,10 +557,11 @@ export class ApiContractLineController {
       }
 
       const contractLineMapping = await this.contractLineService.addContractLine(
-        params.contractId, 
-        validation.data.contract_line_id, 
-        validation.data.custom_rate, 
-        requestContext
+        params.contractId,
+        validation.data.contract_line_id,
+        validation.data.custom_rate,
+        requestContext,
+        validation.data.divergent_frequency_resolution
       );
       
       return createApiResponse(contractLineMapping, 201);

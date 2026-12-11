@@ -827,14 +827,15 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
         baseQuery = baseQuery.whereIn('c.client_id', tagSubquery);
       }
 
-      // Get total count
-      const countResult = await baseQuery.clone().countDistinct('c.client_id as count').first();
-      const totalCount = parseInt(countResult?.count as string || '0', 10);
+      // The total is counted from the same scoped, filtered base (before the display-only join below).
+      // It runs after the page read so a short first page can skip it.
+      const countQuery = baseQuery.clone();
 
       // Get paginated clients with location data and default flag
       let clientsQuery = scopedDb
         .tenantJoin(baseQuery, 'tenant_companies as tc', 'c.client_id', 'tc.client_id', { type: 'left' })
         .select(
+          // LEVERAGE: friction client-list-columns — the list select takes every clients column ('c.*'); callers share this query, so a list-only projection needs its own layer
           'c.*',
           'tc.is_default',
           trx.raw(`CASE WHEN u.first_name IS NOT NULL AND u.last_name IS NOT NULL THEN CONCAT(u.first_name, ' ', u.last_name) ELSE NULL END as account_manager_full_name`),
@@ -885,6 +886,16 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
       const clients = await clientsQuery
         .limit(pageSize)
         .offset(offset);
+
+      // A first page that is not full holds the whole scoped result, so its distinct ids are the total and
+      // the count statement is skipped; a full first page, or any later page, counts as before.
+      let totalCount: number;
+      if (offset === 0 && pageSize > 0 && clients.length < pageSize) {
+        totalCount = new Set(clients.map((client: { client_id: string }) => client.client_id)).size;
+      } else {
+        const countResult = await countQuery.countDistinct('c.client_id as count').first();
+        totalCount = parseInt(countResult?.count as string || '0', 10);
+      }
 
       return { clients, totalCount };
     });

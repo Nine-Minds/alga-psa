@@ -358,6 +358,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
       items: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).min(1),
       expirationDate: zOpenApi.string().optional(),
       isPrepayment: zOpenApi.boolean().optional(),
+      currency_code: zOpenApi.string().min(3).max(3).optional(),
     }),
   );
 

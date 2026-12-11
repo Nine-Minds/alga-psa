@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const actions = vi.hoisted(() => ({
   resize: vi.fn(), invite: vi.fn(), resend: vi.fn(), revoke: vi.fn(), options: vi.fn(),
-  boards: vi.fn(), projects: vi.fn(), handoff: vi.fn(), choices: vi.fn(),
+  boards: vi.fn(), projects: vi.fn(), handoff: vi.fn(), choices: vi.fn(), revokeSeat: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? _k).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
@@ -13,6 +13,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@/lib/actions/coManagedSeatActions', () => ({
   changeCoManagedSeatAllocationAction: actions.resize, inviteCoManagedSeatTechnicianAction: actions.invite,
   resendCoManagedSeatInvitationAction: actions.resend, revokeCoManagedSeatInvitationAction: actions.revoke,
+  revokeCoManagedSeatTechnicianAction: actions.revokeSeat,
   getCoManagedSeatAdminOptions: actions.options, setCoManagedSeatBoardScopeAction: actions.boards,
   getCoManagedSeatContactChoicesAction: actions.choices, setCoManagedSeatProjectGrantsAction: actions.projects, setCoManagedSeatHandoffDefaultsAction: actions.handoff,
 }));
@@ -24,6 +25,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const panel = (overrides: any = {}) => ({
   arrangementId: '11111111-1111-4111-8111-111111111111', clientId: '22222222-2222-4222-8222-222222222222', clientName: 'Acme',
   allocationId: '33333333-3333-4333-8333-333333333333', state: 'active', revision: 2, seats: 3, usedSeats: 2,
+  fundingSource: 'paid',
   technicians: [
     { assignmentId: 'as-active', contactId: 'c-ada', state: 'active', name: 'Ada Active', email: 'ada@client.example', expiresAt: null, expired: false },
     { assignmentId: 'as-invited', contactId: 'c-ian', state: 'invited', name: 'Ian Invited', email: 'ian@client.example', expiresAt: '2030-01-01T00:00:00.000Z', expired: false },
@@ -91,14 +93,16 @@ describe('seat arrangement panel', () => {
     await waitFor(() => expect(screen.getByText(/Every seat is in use/)).toBeInTheDocument());
   });
 
-  // F085: resend and withdraw exist for a pending invitation only; an accepted technician has neither.
-  it('offers resend and withdraw for the pending invitation only', async () => {
+  // F085: resend and withdraw exist for a pending invitation only; an accepted technician's seat can be revoked.
+  it('offers resend and withdraw for the pending invitation, and revoke for the accepted technician', async () => {
     actions.resend.mockResolvedValue({ resent: true, delivered: true });
     actions.revoke.mockResolvedValue({ revoked: true });
     mount();
     expect(screen.getAllByRole('button', { name: 'Resend' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Withdraw' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /revoke/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Revoke seat' })).toHaveLength(1);
+    expect(document.getElementById('t-revoke-as-active')).not.toBeNull();
+    expect(document.getElementById('t-revoke-as-invited')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Resend' }));
     await waitFor(() => expect(actions.resend).toHaveBeenCalledWith({ assignmentId: 'as-invited' }));
     expect(await screen.findByText('Invitation sent.')).toBeInTheDocument();
@@ -106,6 +110,27 @@ describe('seat arrangement panel', () => {
     // The confirmation dialog's own Withdraw button is the last one in the document.
     fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw' }).at(-1)!);
     await waitFor(() => expect(actions.revoke).toHaveBeenCalledWith({ assignmentId: 'as-invited' }));
+  });
+
+  it('revokes an accepted technician only after confirmation, and refreshes the panel', async () => {
+    actions.revokeSeat.mockResolvedValue({ revoked: true });
+    const onChanged = vi.fn();
+    mount({ onChanged });
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke seat' }));
+    expect(actions.revokeSeat).not.toHaveBeenCalled();
+    expect(screen.getByText(/Revoke the seat held by ada@client\.example\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Revoke seat' }).at(-1)!);
+    await waitFor(() => expect(actions.revokeSeat).toHaveBeenCalledWith({ arrangementId: panel().arrangementId, assignmentId: 'as-active' }));
+    expect(await screen.findByText('Seat revoked.')).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('names a refused revoke', async () => {
+    actions.revokeSeat.mockResolvedValue({ rejected: true, errorCode: 'ASSIGNMENT_NOT_LIVE' });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke seat' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Revoke seat' }).at(-1)!);
+    expect(await screen.findByText('This technician no longer holds a seat. Refresh to see the current list.')).toBeInTheDocument();
   });
 
   it('says so when the invitation email did not send', async () => {
@@ -135,6 +160,30 @@ describe('seat arrangement panel', () => {
     expect(actions.choices).toHaveBeenCalledWith(panel().clientId);
     // No free-text name or email: the only fields are the contact picker and the seat count.
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('invites into a full arrangement when the pool has a free seat, and says the seat comes from the pool', async () => {
+    actions.invite.mockResolvedValue({ invited: true, delivered: true });
+    mount({ panel: panel({ seats: 2, usedSeats: 2 }), poolAvailable: 2 });
+    expect(screen.getByText(/Inviting adds one of the 2 free seats in your pool/)).toBeInTheDocument();
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite technician' }));
+    await waitFor(() => expect(actions.invite).toHaveBeenCalledWith({ arrangementId: panel().arrangementId, contactId: 'c-dana' }));
+  });
+
+  it('keeps invite disabled, and says why, when the arrangement is full and the pool has no free seat', async () => {
+    mount({ panel: panel({ seats: 2, usedSeats: 2 }), poolAvailable: 0 });
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).toBeDisabled();
+    expect(screen.getByText(/your pool has none free\. Buy more co-managed seats/)).toBeInTheDocument();
+  });
+
+  it('never draws a pool seat for a trial-funded arrangement', async () => {
+    mount({ panel: panel({ seats: 1, usedSeats: 1, fundingSource: 'seat_trial' }), poolAvailable: 5 });
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).toBeDisabled();
+    expect(screen.getByText(/The seat trial covers one technician/)).toBeInTheDocument();
   });
 
   it('names a contact the server refused', async () => {

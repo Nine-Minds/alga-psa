@@ -1,0 +1,459 @@
+'use server';
+
+import type { Knex } from 'knex';
+import { withAuth, hasPermission } from '@alga-psa/auth';
+import {
+  createAssetReadContext,
+  isAssetMutationAllowed,
+  isAssetReadAllowed,
+  loadReadableAssetById,
+  type AssetAuthUser,
+  type AssetAuthorizationInput,
+} from '@alga-psa/authorization/assetReadAuthorization';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type {
+  AssetCheckoutRecord,
+  AssetCheckoutsResult,
+  CheckoutAcceptanceState,
+  CheckoutHolderKind,
+  CheckoutItemKind,
+  CheckoutSource,
+  CheckoutState,
+} from '@alga-psa/types';
+import {
+  AssetCheckoutError,
+  checkIn,
+  checkOut,
+  type CheckInOptions,
+  type CheckInResult,
+  type CheckOutOptions,
+  type CheckOutResult,
+  type CheckoutHolderRef,
+} from '@alga-psa/shared/models/assetCheckoutModel';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
+import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
+
+export type CheckOutAssetOptions = Omit<CheckOutOptions, 'actorUserId'>;
+export type CheckInAssetOptions = Omit<CheckInOptions, 'actorUserId'>;
+
+function toIsoRequired(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'string' && value.length > 0) {
+    const parsed = new Date(value);
+    return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : value;
+  }
+  return '';
+}
+
+function toIsoOrNull(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = new Date(trimmed);
+    return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : trimmed;
+  }
+  return null;
+}
+
+function trimOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function formatUserDisplayName(row: {
+  first_name?: string | null;
+  last_name?: string | null;
+  username?: string | null;
+}): string | null {
+  const fullName = [row.first_name, row.last_name]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
+  if (fullName) return fullName;
+  return trimOrNull(row.username);
+}
+
+/**
+ * Returns an asset's checkout ledger (newest first) and its current open checkout,
+ * with holder and actor display names resolved server-side (never exposing raw UUIDs).
+ * Requires coarse `asset:read` and record-level read authorization on `assetId`;
+ * missing or unreadable assets fail closed as `AssetActionError`.
+ */
+export const getAssetCheckouts = withAuth(async (
+  user,
+  { tenant },
+  assetId: string
+): Promise<AssetCheckoutsResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'read')) {
+    return permissionError('Permission denied: Cannot read assets', 'msp/assets:errors.permissions.readAssets');
+  }
+
+  const normalizedAssetId = typeof assetId === 'string' ? assetId.trim() : '';
+  if (!normalizedAssetId) {
+    return assetActionErrorFrom(new AssetCheckoutError('asset_not_found', 'Asset not found'))!;
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const readableAsset = await loadReadableAssetById(
+        trx,
+        tenant,
+        user as AssetAuthUser,
+        normalizedAssetId
+      );
+      if (!readableAsset) {
+        throw new AssetCheckoutError('asset_not_found', 'Asset not found');
+      }
+
+      const db = tenantDb(trx, tenant);
+      const rows = await db
+        .table('checkouts')
+        .where({ item_kind: 'asset', item_id: normalizedAssetId })
+        .orderBy('checked_out_at', 'desc')
+        .orderBy('checkout_id', 'desc')
+        .select<Array<Record<string, unknown>>>(
+          'checkout_id',
+          'item_kind',
+          'item_id',
+          'quantity',
+          'holder_kind',
+          'holder_id',
+          'client_id',
+          'checked_out_at',
+          'checked_out_by',
+          'expected_checkin_at',
+          'checked_in_at',
+          'checked_in_by',
+          'checkout_note',
+          'checkin_note',
+          'source',
+          'state',
+          'acceptance_state',
+          'acceptance_request_id'
+        );
+
+      if (rows.length === 0) {
+        return { open_checkout: null, checkouts: [] };
+      }
+
+      const contactIds = new Set<string>();
+      const userIds = new Set<string>();
+      const locationIds = new Set<string>();
+      const assetHolderIds = new Set<string>();
+      const clientIds = new Set<string>();
+
+      for (const row of rows) {
+        const holderKind = row.holder_kind as CheckoutHolderKind;
+        const holderId = typeof row.holder_id === 'string' ? row.holder_id : '';
+        if (holderId) {
+          if (holderKind === 'contact') contactIds.add(holderId);
+          else if (holderKind === 'user') userIds.add(holderId);
+          else if (holderKind === 'location') locationIds.add(holderId);
+          else if (holderKind === 'asset') assetHolderIds.add(holderId);
+          else if (holderKind === 'client') clientIds.add(holderId);
+        }
+        if (typeof row.checked_out_by === 'string' && row.checked_out_by) {
+          userIds.add(row.checked_out_by);
+        }
+        if (typeof row.checked_in_by === 'string' && row.checked_in_by) {
+          userIds.add(row.checked_in_by);
+        }
+      }
+
+      type ContactLookupRow = { contact_name_id: string; full_name?: string | null; client_id?: string | null };
+      type UserLookupRow = { user_id: string; first_name?: string | null; last_name?: string | null; username?: string | null };
+      type LocationLookupRow = { location_id: string; location_name?: string | null; client_id?: string | null };
+      type AssetHolderLookupRow = { asset_id: string; name?: string | null; asset_tag?: string | null; client_id?: string | null };
+      type ClientLookupRow = { client_id: string; client_name?: string | null };
+
+      const [contacts, users, locations, holderAssets, clients] = await Promise.all([
+        contactIds.size > 0
+          ? (db
+              .table('contacts')
+              .whereIn('contact_name_id', Array.from(contactIds))
+              .select('contact_name_id', 'full_name', 'client_id') as Promise<ContactLookupRow[]>)
+          : Promise.resolve<ContactLookupRow[]>([]),
+        userIds.size > 0
+          ? (db
+              .table('users')
+              .whereIn('user_id', Array.from(userIds))
+              .select('user_id', 'first_name', 'last_name', 'username') as Promise<UserLookupRow[]>)
+          : Promise.resolve<UserLookupRow[]>([]),
+        locationIds.size > 0
+          ? (db
+              .table('client_locations')
+              .whereIn('location_id', Array.from(locationIds))
+              .select('location_id', 'location_name', 'client_id') as Promise<LocationLookupRow[]>)
+          : Promise.resolve<LocationLookupRow[]>([]),
+        assetHolderIds.size > 0
+          ? (db
+              .table('assets')
+              .whereIn('asset_id', Array.from(assetHolderIds))
+              .select('asset_id', 'name', 'asset_tag', 'client_id') as Promise<AssetHolderLookupRow[]>)
+          : Promise.resolve<AssetHolderLookupRow[]>([]),
+        clientIds.size > 0
+          ? (db
+              .table('clients')
+              .whereIn('client_id', Array.from(clientIds))
+              .select('client_id', 'client_name') as Promise<ClientLookupRow[]>)
+          : Promise.resolve<ClientLookupRow[]>([]),
+      ]);
+
+      const contactMap = new Map<string, { name: string | null; clientId: string | null }>(
+        contacts.map((c): [string, { name: string | null; clientId: string | null }] => [
+          c.contact_name_id,
+          { name: trimOrNull(c.full_name), clientId: c.client_id ?? null },
+        ])
+      );
+      const userMap = new Map<string, string | null>(
+        users.map((u): [string, string | null] => [u.user_id, formatUserDisplayName(u)])
+      );
+      const locationMap = new Map<string, { name: string | null; clientId: string | null }>(
+        locations.map((l): [string, { name: string | null; clientId: string | null }] => [
+          l.location_id,
+          { name: trimOrNull(l.location_name), clientId: l.client_id ?? null },
+        ])
+      );
+
+      const assetMap = new Map<string, { name: string | null; clientId: string | null }>();
+      if (holderAssets.length > 0) {
+        const readContext = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+        for (const holderAsset of holderAssets) {
+          const allowed = await isAssetReadAllowed(trx, tenant, readContext, {
+            asset_id: holderAsset.asset_id,
+            client_id: holderAsset.client_id ?? null,
+          });
+          if (allowed) {
+            assetMap.set(holderAsset.asset_id, {
+              name: trimOrNull(holderAsset.name) ?? trimOrNull(holderAsset.asset_tag),
+              clientId: holderAsset.client_id ?? null,
+            });
+          }
+        }
+      }
+
+      const clientMap = new Map<string, { name: string | null; clientId: string }>(
+        clients.map((c): [string, { name: string | null; clientId: string }] => [
+          c.client_id,
+          { name: trimOrNull(c.client_name), clientId: c.client_id },
+        ])
+      );
+
+      const nowMs = Date.now();
+      const checkouts: AssetCheckoutRecord[] = rows.map((row) => {
+        const holderKind = row.holder_kind as CheckoutHolderKind;
+        const holderId = String(row.holder_id ?? '');
+        const checkedOutBy = trimOrNull(row.checked_out_by);
+        const checkedInBy = trimOrNull(row.checked_in_by);
+        const expectedCheckinAt = toIsoOrNull(row.expected_checkin_at);
+        const checkedInAt = toIsoOrNull(row.checked_in_at);
+        const state = row.state as CheckoutState;
+
+        let holderName: string | null = null;
+        let holderClientId: string | null = null;
+
+        switch (holderKind) {
+          case 'contact': {
+            const match = contactMap.get(holderId);
+            holderName = match?.name ?? null;
+            holderClientId = match?.clientId ?? null;
+            break;
+          }
+          case 'user': {
+            holderName = userMap.get(holderId) ?? null;
+            holderClientId = null;
+            break;
+          }
+          case 'location': {
+            const match = locationMap.get(holderId);
+            holderName = match?.name ?? null;
+            holderClientId = match?.clientId ?? null;
+            break;
+          }
+          case 'asset': {
+            const match = assetMap.get(holderId);
+            holderName = match?.name ?? null;
+            holderClientId = match?.clientId ?? null;
+            break;
+          }
+          case 'client': {
+            const match = clientMap.get(holderId);
+            holderName = match?.name ?? null;
+            holderClientId = match?.clientId ?? null;
+            break;
+          }
+        }
+
+        const expectedMs = expectedCheckinAt ? Date.parse(expectedCheckinAt) : Number.NaN;
+        const isOverdue =
+          state === 'open' &&
+          !checkedInAt &&
+          expectedCheckinAt !== null &&
+          Number.isFinite(expectedMs) &&
+          expectedMs < nowMs;
+
+        return {
+          checkout_id: String(row.checkout_id),
+          item_kind: row.item_kind as CheckoutItemKind,
+          item_id: String(row.item_id),
+          quantity: Number(row.quantity ?? 1),
+          holder_kind: holderKind,
+          holder_id: holderId,
+          holder_name: holderName,
+          holder_client_id: holderClientId,
+          client_id: String(row.client_id),
+          checked_out_at: toIsoRequired(row.checked_out_at),
+          checked_out_by: checkedOutBy,
+          checked_out_by_name: checkedOutBy ? (userMap.get(checkedOutBy) ?? null) : null,
+          expected_checkin_at: expectedCheckinAt,
+          checked_in_at: checkedInAt,
+          checked_in_by: checkedInBy,
+          checked_in_by_name: checkedInBy ? (userMap.get(checkedInBy) ?? null) : null,
+          checkout_note: typeof row.checkout_note === 'string' ? row.checkout_note : null,
+          checkin_note: typeof row.checkin_note === 'string' ? row.checkin_note : null,
+          source: row.source as CheckoutSource,
+          state,
+          acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
+          acceptance_request_id: trimOrNull(row.acceptance_request_id),
+          is_overdue: isOverdue,
+        };
+      });
+
+      const openCheckout =
+        checkouts.find((entry) => entry.state === 'open' && entry.checked_in_at === null) ?? null;
+
+      return {
+        open_checkout: openCheckout,
+        checkouts,
+      };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Dark checkout server action (F072): requires coarse `asset:update` plus
+ * record-level `read` and `update` authorization on the target asset.
+ * When `holder.kind === 'asset'`, also verifies the caller can read the holder
+ * asset so unreadable asset IDs cannot be probed.
+ */
+export const checkOutAsset = withAuth(async (
+  user,
+  { tenant },
+  assetId: string,
+  holder: CheckoutHolderRef,
+  options?: CheckOutAssetOptions
+): Promise<CheckOutResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const { context } = await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, assetId);
+
+      if (holder?.kind === 'asset') {
+        const holderAssetId = typeof holder.id === 'string' ? holder.id.trim() : '';
+        const holderAsset = holderAssetId
+          ? await tenantDb(trx, tenant)
+              .table('assets')
+              .where({ asset_id: holderAssetId })
+              .first<AssetAuthorizationInput>('asset_id', 'client_id')
+          : undefined;
+        if (!holderAsset || !await isAssetReadAllowed(trx, tenant, context, holderAsset)) {
+          throw new AssetCheckoutError('holder_not_found', `Asset holder "${holderAssetId}" not found`);
+        }
+      }
+
+      return checkOut(
+        trx,
+        tenant,
+        { kind: 'asset', id: assetId },
+        holder,
+        {
+          ...options,
+          actorUserId: user.user_id,
+        }
+      );
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Dark check-in server action (F072): requires coarse `asset:update` plus
+ * record-level `read` and `update` authorization on the checked-out asset.
+ * Missing checkouts and checkouts for unreadable assets fail closed with the
+ * same not-found error so existence is never leaked.
+ */
+export const checkInAsset = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  options?: CheckInAssetOptions
+): Promise<CheckInResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      const context = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+      const asset = await tenantDb(trx, tenant)
+        .table('assets')
+        .where({ asset_id: row.item_id })
+        .first<AssetAuthorizationInput>('asset_id', 'client_id');
+
+      if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
+        throw new Error('Permission denied: Cannot update assets');
+      }
+
+      return checkIn(trx, tenant, row.checkout_id, {
+        ...options,
+        actorUserId: user.user_id,
+      });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});

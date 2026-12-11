@@ -35,6 +35,10 @@ describe('product surface registry resolves per principal (S12 F029)', () => {
       '/msp/profile',
       '/msp/profile?tab=api-keys',
       '/desk/profile',
+      '/msp/search',
+      '/msp/search?q=printer&type=ticket',
+      '/msp/create-ticket',
+      '/msp/create-ticket?clientId=6f1c0b8e-0000-4000-8000-000000000000',
     ])('reaches the operational route %s', (pathname) => {
       expect(resolveProductRouteBehavior(seat(), pathname)).toBe('allowed');
     });
@@ -65,6 +69,8 @@ describe('product surface registry resolves per principal (S12 F029)', () => {
       ['security settings', '/msp/security-settings'],
       ['the account page', '/msp/account'],
       ['user administration with a profile-like query', '/msp/settings/users?next=/msp/profile'],
+      ['a sub-path of the search page', '/msp/search/anything'],
+      ['a sub-path of the create-ticket route', '/msp/create-ticket/anything'],
     ])('gets not_found for %s', (_label, pathname) => {
       expect(resolveProductRouteBehavior(seat(), pathname)).toBe('not_found');
     });

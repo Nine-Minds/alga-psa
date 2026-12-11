@@ -40,6 +40,7 @@
     "actions": "Akcje",
     "searchPlaceholder": "Szukaj kontaktów, notatek i interakcji",
     "resetFilters": "Resetuj",
+    "loadFailed": "Nie udało się załadować kontaktów.",
     "unknownClient": "Nieznany klient",
     "noClient": "Brak klienta",
     "thisContact": "ten kontakt",
@@ -502,7 +503,8 @@
       "role": "Rola",
       "rolePlaceholder": "np. Manager, Developer itd.",
       "notes": "Notatki",
-      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie..."
+      "notesPlaceholder": "Dodaj dodatkowe notatki o kontakcie...",
+      "client": "Klient *"
     },
     "status": {
       "label": "Status",
@@ -540,7 +542,13 @@
       "validationPrefix": "Popraw następujące:",
       "emailExistsPrefix": "E-mail już istnieje:",
       "invalidReferencePrefix": "Nieprawidłowe odwołanie:",
-      "systemPrefix": "Błąd systemu:"
+      "systemPrefix": "Błąd systemu:",
+      "clientRequired": "Klient jest wymagany"
+    },
+    "duplicate": {
+      "message": "Kontakt z tym adresem e-mail już istnieje.",
+      "existing": "Istniejący kontakt: {{name}}",
+      "useExisting": "Użyj istniejącego kontaktu"
     }
   },
   "contactDetailsEdit": {
@@ -939,7 +947,8 @@
       "cancel": "Anuluj",
       "empty": "Brak notatek",
       "add": "Dodaj notatki"
-    }
+    },
+    "submitServiceRequest": "Prześlij zgłoszenie usługi"
   },
   "errors": {
     "contact": {
@@ -1017,6 +1026,7 @@
         "readContacts": "Nie można odczytać kontaktów",
         "deleteContacts": "Nie można usunąć kontaktów",
         "createContacts": "Nie można utworzyć kontaktów",
+        "setClientDefaultContact": "Nie można ustawić domyślnego kontaktu klienta",
         "updateContacts": "Nie można zaktualizować kontaktów",
         "managePhoneTypes": "Nie można zarządzać typami telefonów",
         "updateClientUsers": "Nie masz uprawnień do aktualizowania użytkowników klientów",
@@ -1025,7 +1035,8 @@
       "field": "pole",
       "locationClientMismatch": "Ta lokalizacja należy do innego klienta.",
       "importLocationUnknown": "Nie można zaimportować {{name}}: lokalizacja „{{location}}” nie istnieje dla tego klienta",
-      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu"
+      "importLocationNoClient": "Nie można zaimportować {{name}}: lokalizacje wymagają klienta w tym samym wierszu",
+      "emailInUse": "Ten adres e-mail jest już używany."
     }
   },
   "portal": {

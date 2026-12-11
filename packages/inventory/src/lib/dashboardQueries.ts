@@ -1,5 +1,5 @@
 import { Knex } from 'knex';
-import { queryGhostUsageReport } from './ghostUsage';
+import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
 
 /**
  * Query layer for the redesigned Inventory dashboard ("money before lunch").
@@ -352,10 +352,14 @@ export interface GhostWeek {
  * falling back to assigned_to). Dollar estimate = median billed ticket_materials
  * value per ticket over the trailing 90 days × count, always labeled "est."
  * by the UI; when no billed baseline exists the estimate is omitted.
+ *
+ * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
+ * here is a client's closed ticket, so the tile has to count the same tickets the
+ * report lists, or clicking through to it would show a different number.
  */
-export async function queryGhostWeek(db: Db, tenant: string): Promise<GhostWeek> {
+export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from });
+  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
   const medRow = await db
     .from(

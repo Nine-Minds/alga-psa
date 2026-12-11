@@ -21,6 +21,7 @@ import { getBillingOverview } from '@alga-psa/reporting';
 import type { ReportResult, FormattedMetricValue } from '@alga-psa/reporting';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceFrequencyAuditPanel';
 
 interface MetricCardProps {
   title: string;
@@ -144,6 +145,10 @@ const Overview = () => {
           </AlertDescription>
         </Alert>
       )}
+
+      {/* Lines whose stored frequency is not what they actually bill. Listed,
+          never rewritten: each is resolved by an explicit choice on the line. */}
+      <ContractCadenceFrequencyAuditPanel />
 
       {/* Primary Billing Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

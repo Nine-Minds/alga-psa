@@ -27,6 +27,7 @@ describe('emulator suite', () => {
   it('boots all emulators with distinct ports and a full catalog', async () => {
     const catalog = ((await (await fetch(`${control}/control/catalog`)).json()) as any).result;
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
+      'action1',
       'google-calendar',
       'huntress',
       'levelio',
@@ -37,6 +38,7 @@ describe('emulator suite', () => {
       'threecx',
       'webhook-sink',
       'xero',
+      'yeastar',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);
@@ -51,9 +53,17 @@ describe('emulator suite', () => {
     expect(threecx.wire).toBeUndefined();
   });
 
+  it('T010: yeastar is a plain HTTP surface, so it rides the shared transport faults', () => {
+    const yeastar = SUITE_EMULATORS.find((emulator) => emulator.id === 'yeastar')!;
+    expect(typeof yeastar.wire).toBe('function');
+    expect(yeastar.serve).toBeUndefined();
+    expect(yeastar.defaultPort).toBe(4120);
+  });
+
   it('runs the bundled scenarios end to end', async () => {
     const scenarios = ((await (await fetch(`${control}/control/scenarios`)).json()) as any).result;
     expect(scenarios.map((s: any) => s.name).sort()).toEqual([
+      'action1-endpoint-lifecycle',
       'demo-billing-cycle',
       'entra-diagnostics-customer-consent',
       'entra-diagnostics-customer-role',
@@ -71,6 +81,7 @@ describe('emulator suite', () => {
       'single-tenant-common-rejected',
       'single-tenant-tenant-authority-ok',
       'token-trouble',
+      'yeastar-call-journey',
     ]);
 
     const run = await fetch(`${control}/control/scenarios/demo-billing-cycle/run`, { method: 'POST' });
@@ -80,6 +91,35 @@ describe('emulator suite', () => {
     expect(invoices).toHaveLength(1);
     const messages = ((await (await fetch(`${control}/control/msgraph/state/messages`)).json()) as any).result;
     expect(messages[0].subject).toBe('Server down at Acme');
+  });
+
+  it('drives the Action1 endpoint lifecycle scenario to its drifted state', async () => {
+    const run = await fetch(`${control}/control/scenarios/action1-endpoint-lifecycle/run`, { method: 'POST' });
+    expect(run.status).toBe(200);
+
+    const state = async (view: string) =>
+      ((await (await fetch(`${control}/control/action1/state/${view}`)).json()) as any).result;
+    const organizations = (await state('organizations')) as Array<{ id: string; name: string }>;
+    // A reset restores the emulator's default MSP dataset, so the scenario's
+    // own two organizations sit alongside it rather than replacing it.
+    expect(organizations.map((organization) => organization.name)).toEqual(
+      expect.arrayContaining(['Northwind Traders', 'Wonderland Tea Co.', 'Looking Glass Ltd.']),
+    );
+
+    const endpoints = (await state('endpoints')) as Array<Record<string, any>>;
+    const workstation = endpoints.find((endpoint) => endpoint.name === 'HATTER-WS01')!;
+    // The scenario ends on the recovery step, so the drifted conditions are
+    // all cleared again — which is what makes it a full open-and-resolve walk.
+    expect(workstation).toMatchObject({
+      status: 'Connected',
+      reboot_required: 'No',
+      missing_updates: { critical: 0, other: 1 },
+      vulnerabilities: { critical: 0, other: 1 },
+    });
+    expect(endpoints.find((endpoint) => endpoint.name === 'DORMOUSE-MBP')).toBeDefined();
+    const software = (await state('software')) as Array<{ endpointId: string; rows: Array<{ Name: string }> }>;
+    const macSoftware = software.find((entry) => entry.endpointId === 'a10002-0000-4000-8000-00000000e002')!;
+    expect(macSoftware.rows.map((row) => row.Name)).toEqual(['Google Chrome', '1Password']);
   });
 
   it('loads the Entra green and empty fixtures and arms every diagnostic fault', async () => {

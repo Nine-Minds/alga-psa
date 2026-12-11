@@ -8,6 +8,8 @@ const table = (rows: unknown[][]) => ({
   content: { type: 'tableContent', rows: rows.map((cells) => ({ cells })) },
 });
 
+const td = (value: string) => `<td style="border:1px solid #9ca3af;padding:6px 10px;vertical-align:top;">${value}</td>`;
+
 describe('table cell shapes (alga-2026-0003184)', () => {
   it('legacy array cells keep their text in both renditions', () => {
     const blocks = [table([[inline('Host'), inline('State')], [inline('web01'), inline('DOWN')]])];
@@ -15,8 +17,8 @@ describe('table cell shapes (alga-2026-0003184)', () => {
     expect(md).toContain('| Host | State |');
     expect(md).toContain('| web01 | DOWN |');
     const { html } = formatBlockNoteContent(blocks as any);
-    expect(html).toContain('<td>web01</td>');
-    expect(html).toContain('<td>DOWN</td>');
+    expect(html).toContain(td('web01'));
+    expect(html).toContain(td('DOWN'));
   });
 
   it('tableCell object cells keep their text in both renditions', () => {
@@ -25,8 +27,8 @@ describe('table cell shapes (alga-2026-0003184)', () => {
     expect(md).toContain('| Host | State |');
     expect(md).toContain('| web01 | DOWN |');
     const { html, text } = formatBlockNoteContent(blocks as any);
-    expect(html).toContain('<td>web01</td>');
-    expect(html).toContain('<td>DOWN</td>');
+    expect(html).toContain(td('web01'));
+    expect(html).toContain(td('DOWN'));
     expect(text).toContain('web01');
   });
 
@@ -41,7 +43,7 @@ describe('table cell shapes (alga-2026-0003184)', () => {
     expect(md).toContain('| a | b |');
     expect(md).toContain('| c | d |');
     const { html } = formatBlockNoteContent(blocks as any);
-    for (const t of ['a', 'b', 'c', 'd']) expect(html).toContain(`<td>${t}</td>`);
+    for (const t of ['a', 'b', 'c', 'd']) expect(html).toContain(td(t));
   });
 
   it('empty cells stay structurally empty', () => {
@@ -50,14 +52,15 @@ describe('table cell shapes (alga-2026-0003184)', () => {
     expect(md).toContain('| x |   |');
     expect(md).toContain('|   | y |');
     const { html } = formatBlockNoteContent(blocks as any);
-    expect(html).toContain('<td>x</td><td><br></td>');
-    expect(html).toContain('<td></td><td>y</td>');
+    expect(html).toContain(td('x') + td('<br>'));
+    expect(html).toContain(td('') + td('y'));
   });
 
-  it('unrecognised cell shapes render empty, not throw', () => {
+  it('preserves string cells and keeps unsupported shapes empty', () => {
     const blocks = [table([['str', null, 5, { type: 'tableCell' }]])];
     const { html } = formatBlockNoteContent(blocks as any);
-    expect(html).toContain('<td><br></td><td><br></td><td><br></td><td><br></td>');
+    expect(html).toContain(td('str'));
+    expect(html.split(td('<br>'))).toHaveLength(4);
   });
 
   it('paragraph-only output is unchanged', () => {

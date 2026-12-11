@@ -667,6 +667,24 @@ describe('tickets: REST reads serialize the projection', () => {
     }
   });
 
+  it('materials GET passes billing_mode, contract and asset_ownership through the projection; contract_name follows the contracts dependency', async () => {
+    const controller = new ApiTicketController();
+    const material = {
+      ticket_material_id: P2, ticket_id: TICKET, rate: 0, quantity: 1, service_id: 'service-1', service_name: 'Visible service',
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    };
+    (controller as any).ticketService.getTicketMaterials = vi.fn(async () => [material]);
+    const get = () => controller.getMaterials()(request(`/api/v1/tickets/${TICKET}/materials`, { id: TICKET }));
+    expect((await (await get()).json()).data[0]).toMatchObject({
+      billing_mode: 'contract_covered', contract_id: P3, contract_name: 'Gold Support', asset_ownership: 'msp',
+    });
+    state.decisions.set(TICKET, { allowed: true, redactedFields: ['contracts.contract_name'] });
+    const redacted = (await (await get()).json()).data[0];
+    expect(redacted.contract_name).toBeNull();
+    expect(redacted).toMatchObject({ billing_mode: 'contract_covered', contract_id: P3, asset_ownership: 'msp' });
+    state.decisions.delete(TICKET);
+  });
+
   it('checklist GET projects fields and suppresses hidden checklist identifiers', async () => {
     state.checklistItems = [{ checklist_item_id: P2, ticket_id: TICKET, item_name: 'Visible task', completed_by_name: 'Sam Doe' }];
     const controller = new ApiTicketController();

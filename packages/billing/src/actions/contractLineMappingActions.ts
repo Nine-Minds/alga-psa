@@ -18,12 +18,16 @@ import {
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
 import { normalizeLiveRecurringStorage, normalizeRecurringStorageForLineType } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
+import { isClientCadenceFrequencyNotAllowedError, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { isProtectedContractLineCadenceError } from '../lib/billing/contractLineUpdate';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { toDateOnly } from '../lib/billing/dateOnly';
 import { assertContractLineMutationAuthorized, ContractScopeError } from '../lib/billing/contractAuthorization';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
 
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 type TenantScopedKnex = Knex | Knex.Transaction;
@@ -37,19 +41,25 @@ class ContractLineMappingDomainError extends Error {
 }
 
 function contractLineMappingActionErrorFrom(error: unknown): ContractLineMappingActionError | null {
+  if (isProtectedContractLineCadenceError(error)) {
+    return actionError((error as Error).message, 'msp/contracts:contractLines.errors.protectedCadenceOwner');
+  }
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }
 
   if (error instanceof ContractLineMappingDomainError || error instanceof ContractScopeError) {
     if (error.message.startsWith('Permission denied:')) {
-      return permissionError(error.message);
+      return permissionError(error.message, getActionErrorMessageKey(error));
     }
     return actionError(error.message);
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {
@@ -628,7 +638,8 @@ export const addContractLine = withAuth(async (
   { tenant },
   contractId: string,
   contractLineId: string,
-  customRate?: number
+  customRate?: number,
+  divergentFrequencyResolution?: DivergentFrequencyResolution,
 ): Promise<IContractLineMapping | ContractLineMappingActionError> => {
   try {
     const { knex } = await createTenantKnex();
@@ -690,9 +701,12 @@ export const addContractLine = withAuth(async (
       }
 
       await assertContractIsAuthorable(trx, tenant, contractId);
+      // Attaching resolves the copied frequency against the destination
+      // client's cycle, so authorize that client before the cycle is read.
+      await assertContractClientScope(trx, tenant, user, contractId);
 
       return normalizeContractLineMapping(
-        await ContractLineMapping.addContractLine(contractId, contractLineId, customRate),
+        await ContractLineMapping.addContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution),
       );
     });
   } catch (error) {
@@ -831,6 +845,9 @@ export const updateContractLineAssociation = withAuth(async (
       }
 
       await assertContractIsAuthorable(trx, tenant, contractId);
+      // Same calendar read as the attachment above: the authoring policy here
+      // compares the requested frequency with the owning client's cycle.
+      await assertContractClientScope(trx, tenant, user, contractId);
 
       return normalizeContractLineMapping(
         await ContractLineMapping.updateContractLineAssociation(trx, tenant, contractId, contractLineId, dbUpdateData),

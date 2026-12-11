@@ -53,6 +53,13 @@ export interface ResourceParentRef {
 /** Where, in the outer (polymorphic) query, the SQL facet finds the row's tenant and id. */
 export interface PolymorphicRowRefs {
   tenantRef: string;
+  /**
+   * The tenant being read, as a constant. When given, the subquery also pins its first relation to it besides
+   * correlating on `tenantRef`. Citus plans a query on one shard only when it sees every relation restricted to the
+   * same tenant value, and it does not carry the correlation into a subquery nested under an OR beside other
+   * subqueries (a co-managed seat's document scope); without the constant such a query fails to plan.
+   */
+  tenant?: string;
   idRef: string;
 }
 
@@ -103,6 +110,7 @@ function pointedAt(subquery: Knex.QueryBuilder, path: ClientPath, refs: Polymorp
   subquery
     .whereRaw('?? = ??', ['p0.tenant', refs.tenantRef])
     .whereRaw('?? = ??', [`p0.${path.idColumn}`, refs.idRef]);
+  if (refs.tenant) subquery.where('p0.tenant', refs.tenant);
   return last;
 }
 

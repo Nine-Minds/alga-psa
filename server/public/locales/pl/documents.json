@@ -144,7 +144,30 @@
     "returnBy": "Zwrot do",
     "returnShipTo": "Adres wysyłki zwrotnej",
     "yes": "Tak",
-    "no": "Nie"
+    "no": "Nie",
+    "worksheet": {
+      "ticketNumber": "Zgłoszenie nr",
+      "customer": "Klient",
+      "assetTag": "Tag zasobu",
+      "serial": "Numer seryjny",
+      "custodyLocation": "Miejsce przechowywania",
+      "nextAction": "Następne działanie",
+      "assetSpecifications": "Specyfikacja zasobu",
+      "ticketDetails": "Szczegóły zgłoszenia",
+      "imageNotIncluded": "[Obraz nie został dołączony]",
+      "imageNotIncludedNamed": "[Obraz nie został dołączony: {{name}}]",
+      "assetName": "Nazwa",
+      "make": "Producent",
+      "model": "Model",
+      "os": "System operacyjny",
+      "cpu": "Procesor",
+      "ram": "Pamięć RAM",
+      "storage": "Pamięć masowa",
+      "cpuCoreCount_one": "{{count}} rdzeń",
+      "cpuCoreCount_other": "{{count}} rdzenia",
+      "cpuCoreCount_few": "{{count}} rdzenie",
+      "cpuCoreCount_many": "{{count}} rdzeni"
+    }
   },
   "errors": {
     "permissions": {

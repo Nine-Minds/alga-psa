@@ -110,10 +110,16 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
         ],
       },
       { group: 'seat_tickets', access: 'open', staticPrefixes: ['/msp/tickets'] },
+      // The routed create-ticket dialog every "Add Ticket" opens (intercepted over the current page). Exact: the
+      // prefill travels in the query string. Creating stays authorized by the seat's ticket rules.
+      { group: 'seat_create_ticket', access: 'open', exact: true, staticPrefixes: ['/msp/create-ticket'] },
       { group: 'seat_projects', access: 'open', staticPrefixes: ['/msp/projects'] },
       { group: 'seat_devices', access: 'open', staticPrefixes: ['/msp/assets'] },
       { group: 'seat_documents', access: 'open', staticPrefixes: ['/msp/documents'] },
       { group: 'seat_time', access: 'open', staticPrefixes: ['/msp/time-entry'] },
+      // The full results page behind the header search's "See all results". The search action scopes every result to
+      // what the seat may read, the same way the typeahead does. Exact: the page takes its query in the search string.
+      { group: 'seat_search', access: 'open', exact: true, staticPrefixes: ['/msp/search'] },
       // A technician's own details. Exact: no sub-path of the profile route opens.
       { group: 'seat_self_profile', access: 'open', exact: true, staticPrefixes: ['/msp/profile'] },
     ],

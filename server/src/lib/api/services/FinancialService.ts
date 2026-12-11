@@ -423,6 +423,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'transaction_created',
@@ -1133,6 +1134,7 @@ export class FinancialService extends BaseService<ITransaction> {
         .returning('*');
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'payment_method_created',
@@ -1689,6 +1691,7 @@ export class FinancialService extends BaseService<ITransaction> {
     // One summary audit row recording the canonical per-id outcomes. The
     // canonical engines wrote their own per-invoice rows already.
     await withTransaction(knex, (trx) => auditLog(trx, {
+      tenant: context.tenant,
       userId: context.userId,
       operation: 'bulk_invoice_operation',
       tableName: 'invoices',
@@ -1819,6 +1822,7 @@ export class FinancialService extends BaseService<ITransaction> {
       }
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_transaction_operation',
@@ -1960,6 +1964,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
     await withTransaction(knex, async (trx) => {
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_credit_operation',

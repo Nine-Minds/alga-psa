@@ -55,6 +55,9 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
   withDataAutomationId: ({ id }: { id: string }) => ({ 'data-testid': id }),
 }));
 
+// TicketBentoLayout gates the contact picker's Add new on contact:create; without a bootstrap seed it asks the server.
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({ checkCurrentUserPermissions: vi.fn().mockResolvedValue([]) }));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getUserAvatarUrlsBatchAction: vi.fn().mockResolvedValue({}),
 }));

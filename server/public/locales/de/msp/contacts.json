@@ -40,6 +40,7 @@
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
     "resetFilters": "Zurücksetzen",
+    "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
     "thisContact": "dieser Kontakt",
@@ -496,7 +497,8 @@
       "role": "Rolle",
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
-      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu..."
+      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
+      "client": "Kunde *"
     },
     "status": {
       "label": "Status",
@@ -534,7 +536,13 @@
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
-      "systemPrefix": "Systemfehler:"
+      "systemPrefix": "Systemfehler:",
+      "clientRequired": "Kunde ist erforderlich"
+    },
+    "duplicate": {
+      "message": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits.",
+      "existing": "Vorhandener Kontakt: {{name}}",
+      "useExisting": "Vorhandenen Kontakt verwenden"
     }
   },
   "contactDetailsEdit": {
@@ -925,7 +933,8 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {
@@ -1003,6 +1012,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",
@@ -1011,7 +1021,8 @@
       "field": "Feld",
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
-      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile"
+      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },
   "portal": {

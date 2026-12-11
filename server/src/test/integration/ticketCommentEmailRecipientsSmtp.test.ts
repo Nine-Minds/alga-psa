@@ -92,6 +92,7 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
     /** Author-less comment, as a workflow's tickets.add_comment writes it. */
     systemAuthored?: boolean;
     suppressContactNotifications?: boolean;
+    suppressInternalNotifications?: boolean;
     threadedReply?: boolean;
   }) {
     const ticket = randomUUID(), comment = randomUUID(), thread = randomUUID();
@@ -139,6 +140,7 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
       payload: {
         tenantId: tenant, ticketId: ticket, actorUserId: options.systemAuthored ? undefined : agent,
         ...(options.suppressContactNotifications ? { suppressContactNotifications: true } : {}),
+        ...(options.suppressInternalNotifications ? { suppressInternalNotifications: true } : {}),
         comment: { id: comment, content: note, author: 'Agent Smith', isInternal: Boolean(options.isInternal) },
       },
     };
@@ -300,20 +302,22 @@ describe('per-comment Cc/Bcc delivery over isolated SMTP', () => {
     expect(addressList(log.cc_addresses)).toEqual([cc]);
   }, 60_000);
 
-  it('T025: a suppressed requester notification still delivers the chosen Cc', async () => {
-    const requester = address('requester'), cc = address('cc');
+  it.each([false, true])('T025: suppression filters customer copies and honors internal=%s', async (suppressInternalNotifications) => {
+    const requester = address('requester'), cc = address('cc'), bcc = address('bcc'), staff = address('staff');
     const { event } = await commentFixture({
       requesterEmail: requester,
+      assignedEmail: staff,
       suppressContactNotifications: true,
-      recipients: { cc: [{ email: cc }] },
+      suppressInternalNotifications,
+      recipients: { cc: [{ email: cc }], bcc: [{ email: bcc }, { email: staff }] },
     });
 
     await deliver(event);
 
     expect(await inbox(requester)).toHaveLength(0);
-    const [combined] = await inbox(cc);
-    expect(combined).toBeDefined();
-    expect(addressText(combined.to)).toBe(cc);
+    expect(await inbox(cc)).toHaveLength(0);
+    expect(await inbox(bcc)).toHaveLength(0);
+    expect(await inbox(staff)).toHaveLength(suppressInternalNotifications ? 0 : 1);
   }, 60_000);
 
   it('T027: a tenant that switched comment notifications off mails nobody, Cc included', async () => {

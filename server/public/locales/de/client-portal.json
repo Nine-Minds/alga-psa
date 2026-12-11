@@ -46,7 +46,11 @@
     "goToDashboard": "Zum Dashboard",
     "logoAlt": "Kundenportal-Logo",
     "expandSidebar": "Seitenleiste erweitern",
-    "collapseSidebar": "Seitenleiste einklappen"
+    "collapseSidebar": "Seitenleiste einklappen",
+    "needHelp": {
+      "title": "Benötigen Sie Hilfe?",
+      "trigger": "Supportkontakt anzeigen"
+    }
   },
   "devices": {
     "pageTitle": "Meine Geräte",
@@ -155,7 +159,8 @@
           "_default": "Service-Anfrage: {{name}}",
           "pending": "Service-Anfrage eingereicht: {{name}}",
           "succeeded": "Service-Anfrage erfüllt: {{name}}",
-          "failed": "Service-Anfrage fehlgeschlagen: {{name}}"
+          "failed": "Service-Anfrage fehlgeschlagen: {{name}}",
+          "cancelled": "Service-Anfrage abgebrochen: {{name}}"
         },
         "appointment": {
           "_default": "Termin: {{name}}",
@@ -225,7 +230,9 @@
       "emailPlaceholder": "Geben Sie Ihre E-Mail-Adresse ein",
       "sendResetButton": "Link zum Zurücksetzen senden",
       "backToLogin": "← Zurück zur Anmeldung",
-      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet."
+      "resetLinkSent": "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen des Passworts gesendet.",
+      "rateLimited_one": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut."
     },
     "resetPassword": "Passwort zurücksetzen",
     "backToSignIn": "Zurück zur Anmeldung",
@@ -354,6 +361,8 @@
       "submitting": "Wird gesendet...",
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
       "linksSent": "Prüfen Sie Ihren Posteingang auf Anmeldelinks",
+      "rateLimited_one": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut.",
       "sent": {
         "title": "Prüfen Sie Ihre E-Mails",
         "description": "Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir Ihnen Anmeldelinks für jede Organisation gesendet, auf die Sie Zugriff haben.",
@@ -703,7 +712,9 @@
       "cropFromWide": "Aus breitem Logo ausschneiden",
       "recropSuccess": "Zeichen aktualisiert.",
       "recropError": "Das Zeichen konnte nicht aktualisiert werden.",
-      "fileNameLabel": "Gespeicherte Datei"
+      "fileNameLabel": "Gespeicherte Datei",
+      "changeLogo": "Logo ändern",
+      "changeAvatar": "Avatar ändern"
     },
     "validation": {
       "clientNameRequired": "Firmenname ist erforderlich",
@@ -978,6 +989,13 @@
       "endDate": "Enddatum",
       "apply": "Filter anwenden"
     },
+    "export": {
+      "csv": "CSV exportieren",
+      "client": "Kunde",
+      "dateRange": "Datumsbereich",
+      "period": "Zeitraum",
+      "rangeValue": "{{start}} bis {{end}}"
+    },
     "usageMetrics": {
       "title": "Nutzungsmetriken",
       "bucketHistoryTitle": "Nutzungsverlauf des Stundenkontingents",
@@ -988,9 +1006,19 @@
       "empty": {
         "title": "Keine Nutzungsmetriken verfügbar",
         "description": "Für den ausgewählten Datumsbereich wurden keine Nutzungsmetriken erfasst."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Beginn des Zeitraums",
+          "periodEnd": "Ende des Zeitraums",
+          "hoursUsed": "Genutzte Stunden",
+          "hoursTotal": "Stunden gesamt",
+          "percentUsed": "% genutzt"
+        }
       }
     },
     "hoursByService": {
+      "title": "Stunden nach Leistung",
       "columns": {
         "serviceType": "Diensttyp",
         "hours": "Stunden"
@@ -1073,13 +1101,24 @@
       }
     },
     "segments": {
+      "title": "Abrechnung nach Segment",
       "allSegments": "Gesamte Organisation",
       "organizationTotalLabel": "Gesamtsumme Ihrer Organisation",
       "periodLabel": "{{start}} bis {{end}}",
       "selectorLabel": "Anzeigen",
       "empty": "Keine abgerechneten Buchungen in diesem Zeitraum.",
       "chargesTitle": "Buchungen in diesem Segment",
-      "noCharges": "Keine Buchungen in diesem Zeitraum."
+      "noCharges": "Keine Buchungen in diesem Zeitraum.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Gesamt",
+        "share": "Anteil %",
+        "currency": "Währung",
+        "description": "Beschreibung",
+        "invoiceNumber": "Rechnungsnummer",
+        "invoiceDate": "Rechnungsdatum",
+        "amount": "Betrag"
+      }
     }
   },
   "assets": {

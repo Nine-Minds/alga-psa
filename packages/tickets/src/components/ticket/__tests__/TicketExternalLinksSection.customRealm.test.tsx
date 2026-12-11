@@ -19,6 +19,7 @@ vi.mock('../../../actions/externalLinks/externalLinkActions', () => actionMocks)
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, fallbackOrOptions?: string | { defaultValue?: string }) => {
+      if (key === 'externalLinks.fields.sourceSystem') return 'Quellsystem';
       if (typeof fallbackOrOptions === 'string') {
         return fallbackOrOptions;
       }
@@ -55,6 +56,8 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 import { TicketExternalLinksSection } from '../TicketExternalLinksSection';
+import { ExternalLinkFields } from '../ExternalLinkFields';
+import { BUILT_IN_EXTERNAL_SYSTEMS } from '@alga-psa/types';
 
 const CUSTOM_TEMPLATE = 'https://vendor.example/{realm}/cases/{external_id}';
 
@@ -110,4 +113,12 @@ describe('TicketExternalLinksSection custom-system realm', () => {
       }),
     );
   });
+});
+
+it('localizes the Previous PSA realm label through its registry key', () => {
+  const system = BUILT_IN_EXTERNAL_SYSTEMS.find(system => system.key === 'psa_import')!;
+  render(<ExternalLinkFields id="previous" systems={[{ ...system, isCustom: false, url_template: null }]}
+    value={{ system: 'psa_import', externalId: '10421', realm: '', url: '', title: '' }} onChange={() => {}} />);
+  expect(screen.getByLabelText('Quellsystem')).toBeTruthy();
+  expect(screen.queryByText('Source system')).toBeNull();
 });

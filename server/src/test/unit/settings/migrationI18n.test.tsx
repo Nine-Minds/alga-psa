@@ -1,0 +1,471 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import type { MigrationJobDetails, MigrationJobState } from '../../../lib/migrations/types';
+import {
+  MIGRATION_FIELD_KINDS, MIGRATION_FIELD_OWNERSHIP_LABELS, MIGRATION_FIELD_RESOLUTION_LABELS,
+  MIGRATION_MATCH_KEY_LABELS, MIGRATION_OUTCOME_LABELS,
+  MIGRATION_STATE_BADGES, MIGRATION_STEPS, MIGRATION_TARGET_ENTITIES,
+  migrationAssetTypeLabel, migrationDiagnosticMessage, migrationDiffFieldLabel,
+  migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
+  migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
+  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
+  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
+} from '../../../components/settings/migrations/migrationUi';
+
+const locale = vi.hoisted(() => ({ language: 'fr' }));
+const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
+  const { createInstance } = await import('i18next');
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const i18n = createInstance();
+  const resources = Object.fromEntries(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'].map(language => [language, {
+    'msp/settings': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')),
+    'msp/assets': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/assets.json`), 'utf8')),
+  }]));
+  await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
+  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
+});
+const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), preflightRecords: vi.fn(), resolveConflict: vi.fn(), setImporterWins: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
+vi.mock('@/lib/migrations/migrationActions', () => ({
+  cancelMigrationJob: actions.cancel, getMigrationOutcomeSummary: actions.summary,
+  getMigrationOutcomeRecords: actions.records, getMigrationSkipProvenance: actions.provenance,
+  getMigrationRetainedHistory: actions.retained,
+  listMigrationJobs: actions.jobs, getMigrationJobDetails: actions.details,
+  getMigrationConfigurationOptions: actions.options, getMigrationPreflightReport: actions.preflight,
+  getMigrationPreflightRecords: actions.preflightRecords,
+  resolveMigrationConflict: actions.resolveConflict,
+  setMigrationRecordImporterWinsFields: actions.setImporterWins,
+  saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
+  getMigrationUploadLimit: actions.limit,
+}));
+// Source files travel through the chunked session client now; the dialog's own
+// behaviour is what these cases are about, not the transport.
+vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/documents/lib/uploadSessionClient')>()),
+  uploadFileInSession: actions.upload,
+}));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, placeholder }: any) => (
+  <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
+    <option value="">{placeholder}</option>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+  </select>
+) }));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
+vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant, ...props }: any) => <button {...props}>{children}</button> }));
+vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => <span /> }));
+vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children, variant }: any) => <span data-variant={variant}>{children}</span> }));
+vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <span>{children}</span> }));
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: ({ isOpen, title, message, confirmLabel, cancelLabel, onConfirm, onClose, isConfirming }: any) => isOpen ? (
+  <div role="dialog" aria-label={title}><p>{message}</p><button disabled={isConfirming} onClick={onConfirm}>{confirmLabel}</button><button onClick={onClose}>{cancelLabel}</button></div>
+) : null }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null,
+  DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
+}));
+import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';
+import MigrationResultsPanel from '../../../components/settings/migrations/MigrationResultsPanel';
+import MigrationJobsHome from '../../../components/settings/migrations/MigrationJobsHome';
+import MigrationJobDetail from '../../../components/settings/migrations/MigrationJobDetail';
+import MigrationConfigurePanel from '../../../components/settings/migrations/MigrationConfigurePanel';
+import MigrationPreflightPanel from '../../../components/settings/migrations/MigrationPreflightPanel';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+
+const progress = { phase: 1, state: 'pending', plannedCount: 3, appliedCount: 1, skippedCount: 0, failedCount: 2 };
+const details = { migrationJobId: 'job-123', state: 'queued', sourceFileName: 'Customer.amp', configuration: {}, entityCounts: { contacts: progress, work_items: progress } } as unknown as MigrationJobDetails;
+const copy = (language = locale.language) => JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/settings.json`), 'utf8')).importExport.migration;
+const translator = (namespace = 'msp/settings') => renderHook(() => useTranslation(namespace)).result.current.t;
+const element = (id: string) => document.getElementById(id)!;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  locale.language = 'fr';
+  actions.options.mockResolvedValue({ stagedEntityTypes: [], assetTypes: [], packageAssetTypeNames: [], packageAssetCustomFields: [] });
+  actions.cancel.mockResolvedValue(undefined);
+  actions.summary.mockResolvedValue([{ entityType: 'work_items', created: 1, skipped: 0, failed: 0 }]);
+  actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'work_items', action: 'created', targetEntityType: 'project_tasks', targetEntityId: 'TARGET-123', errors: [], warnings: [] }]);
+  actions.provenance.mockResolvedValue(null);
+  // The results panel claims nothing about retention until this resolves; null
+  // is the same "no claim" default the provenance report takes.
+  actions.retained.mockResolvedValue(null);
+  actions.jobs.mockResolvedValue([details]);
+  actions.details.mockResolvedValue(details);
+  actions.preflight.mockResolvedValue(null);
+  actions.preflightRecords.mockResolvedValue({
+    records: [],
+    totalCount: 0,
+    outcomeCounts: { matched: 0, new: 0, skipped: 0, conflict: 0 },
+    jobOutcomeCounts: { matched: 0, new: 0, skipped: 0, conflict: 0 },
+    entityTypes: [],
+    hasMore: false,
+  });
+  actions.resolveConflict.mockResolvedValue({ state: 'ready', issues: [], plan: [], preflightedAt: '2026-12-02T08:45:00Z' });
+  actions.setImporterWins.mockResolvedValue({ migrationStagedRecordId: 'rec-1', importerWinsFields: [], fieldDifferences: [] });
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+describe.each(locales)('AMP in %s with English fallback disabled', language => {
+  beforeEach(() => { locale.language = language; });
+
+  it('translates every state, lifecycle step, entity, target type and custom field kind', () => {
+    const t = translator(), pack = copy();
+    expect(Object.keys(pack.entities).sort()).toEqual([...AMP_ENTITY_TABLES].sort());
+    for (const state of Object.keys(MIGRATION_STATE_BADGES) as MigrationJobState[]) {
+      expect(migrationStateBadge(state, t)).toEqual({ label: pack.states[state], variant: MIGRATION_STATE_BADGES[state].variant });
+      expect(migrationOutcomeBadge(state, {}, t)).toEqual(migrationStateBadge(state, t));
+    }
+    for (const state of ['pending', 'applying', 'completed', 'cancelled']) expect(migrationProgressStateLabel(state, t)).toBe(pack.states[state]);
+    for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
+    for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
+    for (const [target, entity] of Object.entries(MIGRATION_TARGET_ENTITIES)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.entities[entity]);
+    for (const target of Object.keys(pack.targetEntities)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.targetEntities[target]);
+    for (const kind of Object.keys(MIGRATION_FIELD_KINDS) as (keyof typeof MIGRATION_FIELD_KINDS)[]) expect(migrationFieldKindLabel(kind, t)).toBe(pack.customFields.kinds[kind]);
+    for (const outcome of Object.keys(MIGRATION_OUTCOME_LABELS) as (keyof typeof MIGRATION_OUTCOME_LABELS)[]) {
+      expect(migrationOutcomeLabel(outcome, t)).toBe(pack.preflight.outcomes[outcome]);
+    }
+    for (const key of Object.keys(MIGRATION_MATCH_KEY_LABELS) as (keyof typeof MIGRATION_MATCH_KEY_LABELS)[]) {
+      expect(migrationMatchKeyLabel(key, t)).toBe(pack.preflight.matchKeys[key]);
+    }
+    for (const ownership of Object.keys(MIGRATION_FIELD_OWNERSHIP_LABELS) as (keyof typeof MIGRATION_FIELD_OWNERSHIP_LABELS)[]) {
+      expect(migrationFieldOwnershipLabel(ownership, t)).toBe(pack.preflight.fieldOwnership[ownership]);
+    }
+    for (const resolution of Object.keys(MIGRATION_FIELD_RESOLUTION_LABELS) as (keyof typeof MIGRATION_FIELD_RESOLUTION_LABELS)[]) {
+      expect(migrationFieldResolutionLabel(resolution, t)).toBe(pack.preflight.fieldResolution[resolution]);
+    }
+    expect(migrationDiffFieldLabel('serial_number', t)).toBe(pack.preflight.fields.serial_number);
+    expect(migrationDiffFieldLabel('attributes.cost_center', t)).toBe(
+      t('importExport.migration.preflight.fields.customAttribute', { name: 'Cost center' })
+    );
+    expect(migrationEntityLabel('future_entity', t)).toBe('future_entity');
+    expect(migrationTargetEntityLabel('future_target', t)).toBe('future_target');
+  });
+
+
+  it('formats every timestamp with the application locale on an en-US host', async () => {
+    const timestamp = '2026-12-02T08:45:00Z';
+    const expectedLocale = language === 'es' ? 'es-419' : language === 'pt' ? 'pt-BR' : language;
+    const nativeFormat = Date.prototype.toLocaleString;
+    const expected = nativeFormat.call(new Date(timestamp), expectedLocale);
+    const format = vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(function (this: Date, locale, options) {
+      return nativeFormat.call(this, locale ?? 'en-US', options);
+    });
+    const dated = { ...details, state: 'completed' as const, createdAt: timestamp, completedAt: timestamp };
+    actions.jobs.mockResolvedValue([dated]);
+    actions.details.mockResolvedValue(dated);
+    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
+    actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [], warnings: [] }]);
+    try {
+      render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+      expect(await screen.findByText(expected)).toBeTruthy();
+      cleanup();
+      render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+      expect(await screen.findByText(new RegExp(copy().detail.uploaded.replace('{{timestamp}}', '').trim()))).toHaveTextContent(expected);
+      cleanup();
+      render(<MigrationPreflightPanel details={dated} onStateChanged={vi.fn()} />);
+      expect(await screen.findByText(translator()('importExport.migration.preflight.preflightedAt', { timestamp: expected }))).toBeTruthy();
+      cleanup();
+      render(<MigrationResultsPanel details={dated} />);
+      expect(await screen.findByText(translator()('importExport.migration.results.finishedAt', { timestamp: expected }))).toBeTruthy();
+      expect(await screen.findByText(expected)).toBeTruthy();
+      expect(format.mock.calls.length).toBeGreaterThanOrEqual(5);
+      for (const [locale] of format.mock.calls) expect(locale).toBe(expectedLocale);
+    } finally {
+      format.mockRestore();
+    }
+  });
+
+  it('localizes seeded asset types while preserving tenant names, edits and saved slugs', async () => {
+    const seeded = [
+      ['workstation', 'Workstation'], ['network_device', 'Network Device'], ['server', 'Server'],
+      ['mobile_device', 'Mobile Device'], ['printer', 'Printer'], ['unknown', 'Unknown'],
+    ];
+    const assetTypes = seeded.map(([slug, name]) => ({ slug, name, isBuiltin: true, fields: [] }));
+    const configuration = { assets: { assetTypeMapping: { Source: 'workstation' } } };
+    actions.options.mockResolvedValue({ stagedEntityTypes: ['assets'], assetTypes, packageAssetTypeNames: ['Source'], packageAssetCustomFields: [] });
+    const onSaved = vi.fn();
+    const view = render(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
+    await screen.findByRole('button', { name: copy().configure.save });
+    const checkLabels = () => {
+      const pack = JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${locale.language}/msp/assets.json`), 'utf8'));
+      for (const [slug] of seeded) {
+        expect(screen.getByRole('option', { name: pack.quickAddAsset.assetTypes[slug] })).toHaveValue(slug);
+      }
+      const tAssets = translator('msp/assets');
+      for (const [slug, name] of seeded) {
+        expect(migrationAssetTypeLabel({ slug, name: `Tenant ${name}`, isBuiltin: true }, tAssets)).toBe(`Tenant ${name}`);
+        expect(migrationAssetTypeLabel({ slug, name, isBuiltin: false }, tAssets)).toBe(name);
+      }
+      expect(migrationAssetTypeLabel({ slug: 'future_type', name: 'Future Type', isBuiltin: true }, tAssets)).toBe('Future Type');
+    };
+    checkLabels();
+    fireEvent.change(element('amp-config-asset-type-mapping-0-select'), { target: { value: 'printer' } });
+    locale.language = language === 'fr' ? 'de' : 'fr';
+    view.rerender(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={onSaved} />);
+    checkLabels();
+    expect(element('amp-config-asset-type-mapping-0-select')).toHaveValue('printer');
+    expect(actions.options).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: copy().configure.save }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalledExactlyOnceWith('job-123', expect.objectContaining({ assets: { assetTypeMapping: { Source: 'printer' }, customFieldMapping: {} } })));
+  });
+
+  it('renders progress, all headings, waiting copy and the cancel interaction without changing arguments', async () => {
+    const pack = copy(), onStateChanged = vi.fn();
+    const view = render(<MigrationRunPanel details={details} onStateChanged={onStateChanged} />);
+    expect(screen.getByText(pack.run.description)).toBeTruthy();
+    for (const heading of Object.values(pack.run.columns) as string[]) expect(screen.getByRole('columnheader', { name: heading })).toBeTruthy();
+    expect(screen.getByText(pack.entities.work_items)).toBeTruthy();
+    expect(screen.getAllByText(pack.states.pending)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: pack.run.cancel }));
+    const dialog = screen.getByRole('dialog', { name: pack.run.cancelTitle });
+    expect(within(dialog).getByText(pack.run.cancelMessage)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: pack.run.keepRunning }));
+    expect(actions.cancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: pack.run.cancel }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: pack.run.cancel }));
+    await waitFor(() => expect(onStateChanged).toHaveBeenCalledOnce());
+    expect(actions.cancel).toHaveBeenCalledExactlyOnceWith('job-123');
+    view.rerender(<MigrationRunPanel details={{ ...details, entityCounts: {} }} onStateChanged={onStateChanged} />);
+    expect(screen.getByText(pack.run.waiting)).toBeTruthy();
+    actions.cancel.mockRejectedValueOnce(null);
+    fireEvent.click(screen.getByRole('button', { name: pack.run.cancel }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: pack.run.cancel }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(pack.run.cancelError);
+    actions.cancel.mockRejectedValueOnce(new Error('Job in state completed cannot be cancelled.'));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: pack.run.cancel })).not.toBeDisabled());
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: pack.run.cancel }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(translator()('importExport.migration.errors.cancelState', { state: pack.states.completed })));
+  });
+
+  it('translates known errors and structured diagnostics without guessing at dynamic prose', () => {
+    const t = translator(), pack = copy();
+    expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
+    expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
+    for (const [code, value] of Object.entries(pack.diagnostics)) {
+      expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));
+      expect(value).not.toBe('');
+    }
+    expect(migrationDiagnosticMessage({ code: 'PRODUCT_SKU_MATCHES_EXISTING', message: 'retain incomplete diagnostic' }, t)).toBe('retain incomplete diagnostic');
+    expect(migrationDiagnosticMessage({ code: 'ASSET_TYPE_UNMAPPED', message: 'Source type: My custom type' }, t)).toBe('Source type: My custom type');
+    expect(migrationErrorMessage(new Error('Unstructured server detail'), 'fallback', t)).toBe('Unstructured server detail');
+    const masked = Object.assign(new Error('Minified React error #441; visit https://react.dev/errors/441'), { digest: '1375682503' });
+    expect(migrationErrorMessage(masked, 'fallback', t)).toBe(`fallback ${t('importExport.migration.errors.serverNoDetailsReference', { reference: '1375682503' })}`);
+    expect(migrationErrorMessage(new Error('Minified React error #441; visit https://react.dev/errors/441'), 'fallback', t)).toBe(`fallback ${pack.errors.serverNoDetails}`);
+  });
+});
+
+it('updates result filter and target labels on a language switch without reloading records', async () => {
+  const view = render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
+  await screen.findByText('SOURCE-123');
+  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  locale.language = 'sv';
+  view.rerender(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
+  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  expect(screen.getByText(`${copy().entities.work_items}: TARGET-123`)).toBeTruthy();
+  expect(actions.summary).toHaveBeenCalledOnce();
+  expect(actions.records).toHaveBeenCalledOnce();
+  expect(actions.provenance).toHaveBeenCalledOnce();
+  fireEvent.change(element('amp-outcome-entity-filter'), { target: { value: 'work_items' } });
+  await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', { entityType: 'work_items', action: undefined, limit: 200 }));
+});
+
+it('updates the lifecycle labels without restarting the job fetch', async () => {
+  const view = render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText('Customer.amp');
+  for (const step of MIGRATION_STEPS) expect(element(`amp-step-${step}-button`)).toHaveTextContent(copy().steps[step]);
+  locale.language = 'de';
+  view.rerender(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  for (const step of MIGRATION_STEPS) expect(element(`amp-step-${step}-button`)).toHaveTextContent(copy().steps[step]);
+  expect(actions.details).toHaveBeenCalledOnce();
+});
+
+it('renders all six field kinds while preserving custom field names and saved values', async () => {
+  const kinds = Object.keys(MIGRATION_FIELD_KINDS);
+  const configuration = { assets: { assetTypeMapping: { Source: 'custom' } } };
+  actions.options.mockResolvedValue({ stagedEntityTypes: ['assets'], assetTypes: [{ slug: 'custom', name: 'Custom', isBuiltin: false, fields: kinds.map(kind => ({ key: kind, label: `Field-${kind}`, kind })) }], packageAssetTypeNames: ['Source'], packageAssetCustomFields: [{ assetTypeName: 'Source', fieldName: 'Header', sampleValue: 'User data', recordCount: 1 }] });
+  const view = render(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={vi.fn()} />);
+  await screen.findByText('Header');
+  for (const kind of kinds) expect(screen.getByRole('option', { name: `Field-${kind} · ${copy().customFields.kinds[kind]}` })).toHaveValue(kind);
+  locale.language = 'pl';
+  view.rerender(<MigrationConfigurePanel details={{ ...details, configuration }} onSaved={vi.fn()} />);
+  for (const kind of kinds) expect(screen.getByRole('option', { name: `Field-${kind} · ${copy().customFields.kinds[kind]}` })).toHaveValue(kind);
+  expect(actions.options).toHaveBeenCalledOnce();
+});
+
+it('renders translated failed counts in the job list', async () => {
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  await screen.findByText('Customer.amp');
+  expect(screen.getAllByText(`(${translator()('importExport.migration.home.failedCount', { count: 2 })})`)).toHaveLength(2);
+});
+
+it('renders a rejected job\'s persisted findings with translated captions and protocol identifiers', async () => {
+  // The findings used to be the upload response; a conversion now outlives the
+  // dialog, so they are read from the job the background job wrote them on.
+  actions.details.mockResolvedValue({
+    ...details,
+    state: 'rejected',
+    failureCode: 'package_rejected',
+    failureDiagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText('AMP_UNKNOWN_TABLE');
+  expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
+  expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
+});
+
+it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {
+  // A valid package can still have carried surprises: a skipped row, a column
+  // that became a custom field. The dialog used to show these after staging; it
+  // closes before the conversion finishes now, so the job has to.
+  actions.details.mockResolvedValue({
+    ...details,
+    state: 'needs_configuration',
+    conversionNotes: [
+      { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
+    ],
+    conversionNoteCount: 240,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(copy().detail.conversionNotes);
+  // Translated through the conversion map, not the connector's English prose.
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
+  expect(panel).not.toHaveTextContent('English fallback');
+  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 239 }));
+});
+
+it('shows no conversion-notes panel for a job that carried none', async () => {
+  actions.details.mockResolvedValue({ ...details, state: 'needs_configuration', conversionNotes: [], conversionNoteCount: 0 });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText('Customer.amp');
+  expect(screen.queryByTestId('amp-job-conversion-notes')).toBeNull();
+});
+
+it('renders structured preflight diagnostics in the selected language', async () => {
+  actions.preflight.mockResolvedValue({ issues: [{ code: 'ORPHAN_NO_DEFAULT_CLIENT', severity: 'blocking', message: 'English diagnostic', entityType: 'contacts', recordCount: 2, sampleRecordIds: ['SOURCE-ID'] }], plan: [] });
+  render(<MigrationPreflightPanel details={{ ...details, state: 'blocked' }} onStateChanged={vi.fn()} />);
+  expect(await screen.findByText(translator()('importExport.migration.diagnostics.ORPHAN_NO_DEFAULT_CLIENT', { count: 2, entity: copy().entities.contacts }))).toBeTruthy();
+  expect(screen.queryByText('English diagnostic')).toBeNull();
+  expect(screen.getByText(/SOURCE-ID/)).toBeTruthy();
+});
+
+it('renders a board mismatch by its message code, never the raw token', async () => {
+  actions.preflight.mockResolvedValue({ issues: [
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_STATUS_INVALID', entityType: 'tickets' },
+    { code: 'CONFIG_TICKET_BOARD_MISMATCH', severity: 'blocking', message: 'BOARD_CATEGORY_INVALID BOARD_SUBCATEGORY_INVALID', entityType: 'tickets' },
+  ], plan: [] });
+  render(<MigrationPreflightPanel details={{ ...details, state: 'blocked' }} onStateChanged={vi.fn()} />);
+  const messages = copy().messages;
+  expect(await screen.findByText(messages.BOARD_STATUS_INVALID)).toBeTruthy();
+  expect(screen.getByText(`${messages.BOARD_CATEGORY_INVALID} ${messages.BOARD_SUBCATEGORY_INVALID}`)).toBeTruthy();
+  expect(screen.queryByText('BOARD_STATUS_INVALID')).toBeNull();
+  expect(screen.queryByText(/BOARD_CATEGORY_INVALID/)).toBeNull();
+});
+
+it('keeps the presentation target map aligned with native workspace targets', () => {
+  const mappingSource = readFileSync(resolve(__dirname, '../../../../../packages/jobs/src/lib/migrations/apply/workspaceMapping.ts'), 'utf8');
+  for (const [, entity, table] of mappingSource.matchAll(/  (\w+): \{ table: '(\w+)'/g)) {
+    expect(MIGRATION_TARGET_ENTITIES[table as keyof typeof MIGRATION_TARGET_ENTITIES]).toBe(entity);
+  }
+});
+
+describe.each([
+  ['fallback', null],
+  ['known action error', new Error('Permission denied for imports & exports')],
+] as const)('displayed %s follows language switches', (_kind, failure) => {
+  const expected = (key: string) => translator()(failure ? 'importExport.migration.errors.permissionDenied' : `importExport.migration.${key}`);
+
+  it.each([
+    ['configuration', 'options', 'configure.errors.loadOptions'],
+    ['preflight', 'preflight', 'preflight.errors.loadReport'],
+    ['results summary', 'summary', 'results.errors.loadSummary'],
+    ['results records', 'records', 'results.errors.loadRecords'],
+    ['home', 'jobs', 'errors.loadJobs'],
+    ['detail', 'details', 'errors.loadJob'],
+  ] as const)('updates the %s load error without refetching', async (panel, action, key) => {
+    locale.language = 'en';
+    actions[action].mockRejectedValue(failure);
+    const content = panel === 'configuration' ? <MigrationConfigurePanel details={details} onSaved={vi.fn()} />
+      : panel === 'preflight' ? <MigrationPreflightPanel details={details} onStateChanged={vi.fn()} />
+      : panel.startsWith('results') ? <MigrationResultsPanel details={{ ...details, state: 'completed' }} />
+      : panel === 'home' ? <MigrationJobsHome onSelectJob={vi.fn()} />
+      : <MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />;
+    const view = render(content);
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected(key));
+    const calls = Object.fromEntries(Object.entries(actions).map(([name, mock]) => [name, mock.mock.calls.length]));
+    locale.language = 'fr';
+    view.rerender(React.cloneElement(content));
+    expect(screen.getByRole('alert')).toHaveTextContent(expected(key));
+    for (const [name, mock] of Object.entries(actions)) expect(mock).toHaveBeenCalledTimes(calls[name]);
+  });
+
+  it.each([
+    ['cancel', 'cancel', 'run.cancelError', 'amp-cancel-migration-button'],
+    ['save', 'save', 'configure.errors.save', 'amp-save-configuration-button'],
+    ['preflight', 'runPreflight', 'preflight.errors.runFailed', 'amp-run-preflight-button'],
+    ['execute', 'execute', 'preflight.errors.startMigration', 'amp-run-migration-button'],
+    ['preflight CSV', 'csv', 'preflight.errors.downloadCsv', 'amp-download-preflight-csv-button'],
+    ['preflight JSON', 'preflight', 'preflight.errors.downloadJson', 'amp-download-preflight-json-button'],
+    ['outcome CSV', 'csv', 'results.errors.downloadCsv', 'amp-download-outcome-csv-button'],
+  ] as const)('updates the %s action error without repeating the action', async (panel, action, key, buttonId) => {
+    locale.language = 'en';
+    actions.preflight.mockResolvedValue({ plan: [], issues: [] });
+    const onStateChanged = vi.fn();
+    const content = panel === 'cancel' ? <MigrationRunPanel details={details} onStateChanged={onStateChanged} />
+      : panel === 'save' ? <MigrationConfigurePanel details={details} onSaved={onStateChanged} />
+      : panel === 'outcome CSV' ? <MigrationResultsPanel details={{ ...details, state: 'completed' }} />
+      : <MigrationPreflightPanel details={{ ...details, state: 'ready' }} onStateChanged={onStateChanged} />;
+    const view = render(content);
+    await waitFor(() => expect(element(buttonId)).toBeEnabled());
+    // Let the initial fetch finish before making the JSON download fail.
+    if (panel !== 'cancel' && panel !== 'save' && panel !== 'outcome CSV') await screen.findByRole('button', { name: copy().preflight.downloadJson });
+    actions[action].mockRejectedValueOnce(failure);
+    fireEvent.click(element(buttonId));
+    if (panel === 'cancel') fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy().run.cancel }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected(key));
+    const calls = Object.fromEntries(Object.entries(actions).map(([name, mock]) => [name, mock.mock.calls.length]));
+    locale.language = 'fr';
+    view.rerender(React.cloneElement(content));
+    expect(screen.getByRole('alert')).toHaveTextContent(expected(key));
+    for (const [name, mock] of Object.entries(actions)) expect(mock).toHaveBeenCalledTimes(calls[name]);
+    if (panel === 'cancel') expect(actions.cancel).toHaveBeenCalledExactlyOnceWith('job-123');
+  });
+});
+
+it('updates the state inside an existing cancellation error on a language switch', async () => {
+  locale.language = 'en';
+  actions.cancel.mockRejectedValueOnce(new Error('Job in state completed cannot be cancelled.'));
+  const onStateChanged = vi.fn();
+  const view = render(<MigrationRunPanel details={details} onStateChanged={onStateChanged} />);
+  fireEvent.click(element('amp-cancel-migration-button'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy().run.cancel }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(translator()('importExport.migration.errors.cancelState', { state: copy().states.completed }));
+  locale.language = 'fr';
+  view.rerender(<MigrationRunPanel details={details} onStateChanged={onStateChanged} />);
+  expect(screen.getByRole('alert')).toHaveTextContent(translator()('importExport.migration.errors.cancelState', { state: copy().states.completed }));
+  expect(actions.cancel).toHaveBeenCalledExactlyOnceWith('job-123');
+  expect(onStateChanged).not.toHaveBeenCalled();
+});
+
+it('updates an upload error without resubmitting the file', async () => {
+  locale.language = 'en';
+  // The job endpoint refuses after the bytes are already in storage.
+  const fetch = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  const view = render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  await screen.findByText('Customer.amp');
+  fireEvent.click(screen.getByRole('button', { name: copy().actions.upload }));
+  fireEvent.change(element('amp-package-file-input'), { target: { files: [new File(['amp'], 'Customer.amp')] } });
+  fireEvent.click(screen.getByRole('button', { name: copy().upload.submit }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy().errors.permissionDenied);
+  locale.language = 'fr';
+  view.rerender(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  expect(screen.getByRole('alert')).toHaveTextContent(copy().errors.permissionDenied);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(actions.jobs).toHaveBeenCalledOnce();
+  expect(onSelectJob).not.toHaveBeenCalled();
+});

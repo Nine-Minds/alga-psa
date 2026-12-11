@@ -7,6 +7,8 @@ import {
   parseQuery,
   runSearchPage,
   runSearchQuery,
+  runSearchTypeaheadQuery,
+  countSearchMatchesByType,
   sanitizeHeadline,
   SearchQueryError,
 } from '@alga-psa/search/query';
@@ -14,6 +16,40 @@ import {
 type SearchTestKnex = Knex & { raw: ReturnType<typeof vi.fn> };
 
 const createdKnex: Knex[] = [];
+
+describe('origin field restrictions precede indexed search', () => {
+  it.each([runSearchQuery, runSearchPage, runSearchTypeaheadQuery, countSearchMatchesByType])(
+    'projects legacy origin fields before matching for %s', async search => {
+      const knex = createSearchKnex();
+      await search({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+        acl: { userId: 'viewer', permissions: ['ticket:read'], clientAccess: { mode: 'all' }, canSearchTicketOrigins: false } });
+      const [sql, bindings] = knex.raw.mock.calls[0];
+      expect(sql).toContain("origin_raw.metadata - 'originIdentifier'");
+      expect(sql).toContain('ELSE NULL END ELSE origin_raw.subtitle END');
+      expect(sql).toContain('public.process_large_lexemes(coalesce(origin_safe.subtitle');
+      expect(sql.indexOf('AS search_vector')).toBeLessThan(sql.indexOf('s.search_vector @@ q.tsq'));
+      expect(bindings).toContain('tenant-1');
+      expect(bindings).toContain('SR-77421');
+    },
+  );
+
+  it('keeps the indexed number available for an explicitly permitted principal', async () => {
+    const knex = createSearchKnex();
+    await runSearchQuery({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+      acl: { userId: 'viewer', permissions: ['ticket:read'], clientAccess: { mode: 'all' }, canSearchTicketOrigins: true } });
+    expect(knex.raw.mock.calls[0][0]).not.toContain('origin_masked');
+  });
+
+  it('also wraps a project-redacted relation and fails closed without a field grant', async () => {
+    const knex = createSearchKnex();
+    await runSearchPage({ knex, tenant: 'tenant-1', query: 'SR-77421', allowedTypes: ['ticket'],
+      searchIndex: { sql: '(SELECT * FROM admitted_search WHERE tenant = ?) s', bindings: ['tenant-1'] } });
+    const [sql, bindings] = knex.raw.mock.calls[0];
+    expect(sql).toContain('FROM admitted_search WHERE tenant = ?');
+    expect(sql).toContain('origin_masked');
+    expect(bindings.filter((value: unknown) => value === 'tenant-1')).toHaveLength(1);
+  });
+});
 
 function createSearchKnex(
   rawImplementation: (...args: any[]) => any = async () => ({ rows: [] }),
@@ -279,6 +315,47 @@ describe('search query parsing', () => {
       type: 'asset',
       id: 'asset-42',
       title: 'Lenovo Laptop',
+      score: 1000,
+    });
+  });
+
+  it('pins an exact project-number match at the top', async () => {
+    expect(parseQuery('PROJECT0004')).toMatchObject({
+      normalized: 'project0004',
+      isIdentifierLike: true,
+      identifier: 'project0004',
+    });
+
+    const knex = createSearchKnex(async () => ({
+        rows: [{
+          object_type: 'project',
+          object_id: 'project-4',
+          parent_type: null,
+          parent_id: null,
+          title: 'Exchange rollout',
+          subtitle: 'ACME Corp | PROJECT0004',
+          url: '/msp/projects/project-4',
+          score: 1000,
+          source_updated_at: '2026-05-13T12:00:00.000Z',
+          metadata: { identifier: 'PROJECT0004' },
+          snippet: null,
+        }],
+      }));
+
+    const results = await runSearchQuery({
+      knex: knex as never,
+      tenant: '00000000-0000-0000-0000-000000000001',
+      query: 'PROJECT0004',
+      allowedTypes: ['project'],
+    });
+
+    const [sql, bindings] = knex.raw.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("lower(coalesce(s.metadata->>'identifier', '')) = q.identifier");
+    expect(bindings[4]).toBe('project0004');
+    expect(results[0]).toMatchObject({
+      type: 'project',
+      id: 'project-4',
+      title: 'Exchange rollout',
       score: 1000,
     });
   });

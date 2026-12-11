@@ -694,10 +694,9 @@ export class StripeService {
       const customer = await this.importStripeCustomer(tenantId, stripeCustomerId, trx);
       await this.importCustomerSubscriptions(tenantId, stripeCustomerId, trx);
 
-      // audit_logs stamps tenant from the GUC; auditLog skips when it is unset.
-      await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenantId]);
       const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       await auditLog(trx, {
+        tenant: tenantId,
         userId: uuidLike.test(actor) ? actor : undefined,
         operation: 'stripe_customer_link',
         tableName: 'stripe_customers',

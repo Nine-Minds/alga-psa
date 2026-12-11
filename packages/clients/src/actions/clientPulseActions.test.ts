@@ -89,6 +89,7 @@ function recordingKnex(respond: (sql: string) => Rows) {
 
 const clientRow = {
   client_id: CLIENT_ID,
+  client_name: 'Acme Corp',
   created_at: '2024-01-01T00:00:00.000Z',
   client_since: null,
   url: 'example.com',
@@ -122,6 +123,17 @@ describe('getClientPulse', () => {
     authorizedDocumentMock.mockResolvedValue({ document_id: 'note-document', content: '' });
     assignmentRows.rows = [];
     assignmentRows.timezone = null;
+  });
+
+  it('selects client_name and populates record.clientName', async () => {
+    const { knex, statements } = recordingKnex(defaultRespond);
+    createTenantKnexMock.mockResolvedValue({ knex });
+
+    const pulse = await getClientPulse(CLIENT_ID) as any;
+
+    const clientQuery = findStatement(statements, 'from "clients" as "c"');
+    expect(clientQuery).toContain('"c"."client_name"');
+    expect(pulse.record.clientName).toBe('Acme Corp');
   });
 
   it('joins the completed-payments aggregate on the tenant distribution key', async () => {
