@@ -138,7 +138,7 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
         return actionError('Checkout record not found. Please refresh and try again.');
       }
       if (code === 'holder_not_found') {
-        return actionError('Selected holder could not be found. Please choose another holder.');
+        return actionError('Selected holder was not found. Please choose another holder.');
       }
       return actionError(message);
     }
