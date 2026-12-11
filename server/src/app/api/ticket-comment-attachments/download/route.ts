@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
@@ -59,9 +60,15 @@ export async function POST(request: NextRequest) {
   // link's own recipient is already in the token, so refusing it discloses nothing new.
   if (!authorized && !entered) return denied();
   if (form.get('action') === 'send') {
-    if (!authorized) return verificationPage(token, true, '', entered);
-    try {
-      const browser = await issueAttachmentChallenge(knex, claims, token, secret, async code => {
+    // Every address is answered with the same code page and the same browser cookie, in the
+    // audience or not, code sent or not. A status, a message or a missing cookie that only one of
+    // them gets answers "is this address on the message?" — which is what a Bcc recipient must
+    // never have disclosed. Only an address the audience admits is sent a code.
+    // Whatever nonce this browser already holds is kept when no new code is issued, so a stranger's
+    // address typed into the form never invalidates a code the recipient is about to enter.
+    let browser = request.cookies.get(cookieName)?.value || randomBytes(32).toString('base64url');
+    if (authorized) try {
+      browser = await issueAttachmentChallenge(knex, claims, token, secret, async code => {
         const text = `Your attachment download code is ${code}. It expires in ten minutes. If you did not request it, ignore this email.`;
         const ticket = await tenantDb(knex, claims.tenant).table('tickets')
           .where({ ticket_id: claims.ticketId }).first('board_id');
@@ -73,12 +80,12 @@ export async function POST(request: NextRequest) {
         });
         if (!result.success || result.queued) throw new Error('Verification email could not be sent.');
       }, Date.now(), address);
-      const response = verificationPage(token, true, '', entered);
-      response.cookies.set(cookieName, browser, { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', maxAge: 600, path: '/api/ticket-comment-attachments/download' });
-      return response;
     } catch {
-      return new NextResponse('Unable to send a verification code. Please retry in one minute.', { status: 429, headers });
+      // Throttled, or the code email failed: the answer still says nothing about the address.
     }
+    const response = verificationPage(token, true, '', entered);
+    response.cookies.set(cookieName, browser, { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', maxAge: 600, path: '/api/ticket-comment-attachments/download' });
+    return response;
   }
   if (!authorized || form.get('action') !== 'verify' ||
     !await redeemAttachmentChallenge(knex, claims, token, secret, request.cookies.get(cookieName)?.value || '', String(form.get('code') || ''), Date.now(), address)) return denied();

@@ -4,7 +4,10 @@ import { getActiveWatchListEmails } from '@shared/lib/tickets/watchList';
 import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import { canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { admitInternalReaderAudienceSql } from '@alga-psa/shared/lib/commentAudience';
-import { loadBoardNotificationRules, resolveBoardNotificationAudienceForRules } from '@alga-psa/shared/lib/tickets/boardNotificationRules';
+import {
+  resolveBoardNotificationAudience,
+  type BoardNotificationTicketContext,
+} from '@alga-psa/shared/lib/tickets/boardNotificationRules';
 
 type Connection = Knex | Knex.Transaction;
 
@@ -41,14 +44,30 @@ async function clientDefaultAddressMatches(
     .whereRaw('lower(email) = ?', [address]).first('location_id'));
 }
 
-/** A board notification rule of this ticket's board names the address, as a user or a plain address. */
-async function boardRuleRecipient(conn: Connection, tenant: string, boardId: string, address: string): Promise<boolean> {
-  const rules = (await loadBoardNotificationRules(conn, tenant, boardId))
-    .filter((rule) => rule.is_enabled && rule.deliver_email);
-  if (!rules.length) return false;
-  const audience = await resolveBoardNotificationAudienceForRules(conn, tenant, rules);
-  return [...audience.emailUsers, ...audience.emailAddresses]
-    .some((recipient) => normalize(recipient.email) === address);
+/**
+ * A board notification rule that fires for this ticket names the address, as a user or a plain
+ * address. Only the two triggers whose emails quote a comment are asked, and only for a client's
+ * comment, which is what they fire on: a rule that notifies on creation or on a status, or one
+ * this ticket's priority, category or origin filters out, addresses no message quoting this
+ * comment and so grants nothing. The rules' own filters decide, from current rows.
+ */
+async function boardRuleRecipient(
+  conn: Connection, tenant: string, ticket: Record<string, any>, comment: Record<string, any>, address: string,
+): Promise<boolean> {
+  if (!ticket.board_id || comment.author_type !== 'client') return false;
+  const ticketContext: BoardNotificationTicketContext = {
+    assignedTo: ticket.assigned_to ?? null,
+    priorityId: ticket.priority_id ?? null,
+    categoryId: ticket.category_id ?? null,
+    ticketOrigin: ticket.ticket_origin ?? null,
+    source: ticket.source ?? null,
+    emailMetadata: ticket.email_metadata ?? null,
+  };
+  for (const kind of ['customer_reply', 'client_reply_unassigned'] as const) {
+    const audience = await resolveBoardNotificationAudience(conn, tenant, { kind, boardId: ticket.board_id }, { ticketContext });
+    if ([...audience.emailUsers, ...audience.emailAddresses].some((recipient) => normalize(recipient.email) === address)) return true;
+  }
+  return false;
 }
 
 /** The recipients a ticket email of this comment is addressed to, read from the rows that build them. */
@@ -79,7 +98,7 @@ async function addressInTicketAudience(
   const resourceQuery = db.table('ticket_resources as tr').where({ 'tr.ticket_id': ticket.ticket_id });
   db.tenantJoin(resourceQuery, 'users as u', 'tr.additional_user_id', 'u.user_id');
   if (await resourceQuery.whereRaw('lower(u.email) = ?', [address]).first('tr.ticket_id')) return true;
-  if (ticket.board_id && await boardRuleRecipient(conn, tenant, ticket.board_id, address)) return true;
+  if (await boardRuleRecipient(conn, tenant, ticket, comment, address)) return true;
   // A bundle child requester receives the master's public comment, so its files are theirs too —
   // on the master's own client, where that contact already stands. Bundling shares public updates,
   // not document permissions, so a child of another client is still decided by its own standing.
@@ -117,8 +136,9 @@ async function admitsInternalReader(
 /**
  * One audience check for a comment's files. Grants when the comment is still visible to that
  * audience AND the address is one of: the requester contact or the client's default address, an
- * active watcher, a one-off Cc/Bcc of that comment, the assigned or an additional agent, a board
- * notification rule recipient, or a bundle child requester.
+ * active watcher, a one-off Cc/Bcc of that comment, the assigned or an additional agent, a
+ * recipient of a board notification rule that fires for this client reply, or a bundle child
+ * requester.
  *
  * An active client account that cannot open the ticket in the portal still receives the files of a
  * message it is in the audience of — the text already goes out. A deactivated account is refused,
@@ -135,7 +155,8 @@ export async function resolveCommentEmailAudience(
   if (!address || !tenant || !ticketId || !commentId) return REFUSED;
   const db = tenantDb(conn, tenant);
   const ticket = await db.table('tickets').where({ ticket_id: ticketId })
-    .first('ticket_id', 'client_id', 'board_id', 'attributes', 'contact_name_id', 'assigned_to');
+    .first('ticket_id', 'client_id', 'board_id', 'attributes', 'contact_name_id', 'assigned_to',
+      'priority_id', 'category_id', 'ticket_origin', 'source', 'email_metadata');
   if (!ticket) return REFUSED;
   const comment = await db.table('comments').where({ comment_id: commentId, ticket_id: ticketId }).first();
   if (!comment || comment.deleted_at || comment.publish_state === 'canceled') return REFUSED;
@@ -148,15 +169,4 @@ export async function resolveCommentEmailAudience(
   // Nothing non-public reaches anyone but an internal reader.
   if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return REFUSED;
   return { admitted: await addressInTicketAudience(conn, tenant, ticket, comment, address), internalReader: false };
-}
-
-/** `resolveCommentEmailAudience`, for callers that only need the grant. */
-export async function recipientInCommentEmailAudience(
-  conn: Connection,
-  tenant: string,
-  ticketId: string,
-  commentId: string,
-  recipient: string,
-): Promise<boolean> {
-  return (await resolveCommentEmailAudience(conn, tenant, ticketId, commentId, recipient)).admitted;
 }

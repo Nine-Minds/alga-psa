@@ -548,6 +548,38 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     expect(await authorizedRecipientCommentDocument(trx, tenant, ticket, comment, pdf.document, watcher)).toBeNull();
   });
 
+  // A board notification rule addresses the message that quotes a client's reply, so its plain
+  // address is sent that comment's files — but only a rule that fires for this ticket and this kind
+  // of comment. A create-only rule addresses no message quoting it and grants nothing.
+  it('grants a board-rule address the files of the reply it is emailed, and nothing else', async () => {
+    const board = randomUUID();
+    await table('boards').insert({ tenant, board_id: board, board_name: 'Replies', is_inactive: false });
+    await table('tickets').where({ ticket_id: ticket }).update({ board_id: board });
+    const rule = async (flags: Record<string, unknown>, email: string) => {
+      const rule_id = randomUUID();
+      await table('board_notification_rules').insert({ tenant, rule_id, board_id: board, is_enabled: true, deliver_email: true,
+        notify_on_create: false, notify_on_unassigned_client_reply: false, notify_on_customer_reply: false, ...flags });
+      await table('board_notification_rule_recipients').insert({ tenant, rule_id, recipient_type: 'email', email });
+      return rule_id;
+    };
+    const replyRecipient = 'board-reply-list@example.test', createRecipient = 'board-create-list@example.test';
+    await rule({ notify_on_customer_reply: true }, replyRecipient);
+    await rule({ notify_on_create: true }, createRecipient);
+
+    const clientReply = await makeComment({ author_type: 'client', user_id: clientUser });
+    await attachPdfAndImage(clientReply);
+    const prepareReply = (to: string) => prepareFor(to, { commentId: clientReply });
+    expect((await prepareReply(replyRecipient)).attachments).toHaveLength(2);
+    expect((await prepareReply(createRecipient)).attachments).toEqual([]);
+
+    // The same rule address is not in the audience of an agent's own comment, which no board reply
+    // email quotes, and a disabled rule addresses nothing at all.
+    await attachPdfAndImage(comment);
+    expect((await prepareFor(replyRecipient)).attachments).toEqual([]);
+    await table('board_notification_rules').update({ is_enabled: false });
+    expect((await prepareReply(replyRecipient)).attachments).toEqual([]);
+  });
+
   it('redeems an oversized-file link for a watcher and a copied address, and refuses an unrelated one', async () => {
     const { TenantEmailService } = await import('@alga-psa/email');
     const { POST } = await import('@/app/api/ticket-comment-attachments/download/route');
@@ -586,14 +618,23 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
         expect(download.status).toBe(200);
         expect(await download.text()).toBe('%PDF-oversized');
       }
-      // An unknown address is answered exactly like a known one, so Bcc membership stays secret,
-      // but no code is sent to it and nothing can be redeemed.
+      // An unknown address is answered exactly like a known one — same status, same page, same
+      // browser cookie — so Bcc membership stays secret. Only the audience is sent a code, and a
+      // stranger holding the cookie still redeems nothing.
+      const known = await POST(post('send', copied));
       const refused = await POST(post('send', stranger));
-      expect(refused.status).toBe(200);
-      expect(await refused.text()).toContain('six-digit code');
-      expect(refused.headers.get('set-cookie')).toBeNull();
+      // Nothing but the address the caller typed back differs: not the status, not the page, not
+      // the shape of the cookie (its value is a fresh nonce either way).
+      const page = (html: string) => html.replace(/name="email" value="[^"]*"/, 'name="email"');
+      const cookieShape = (value: string) => value.replace(/^attachment-verification=[^;]+/, 'attachment-verification=');
+      expect(refused.status).toBe(known.status);
+      expect(page(await refused.text())).toBe(page(await known.text()));
+      expect(cookieShape(refused.headers.get('set-cookie')!)).toBe(cookieShape(known.headers.get('set-cookie')!));
       expect(codes.has(stranger)).toBe(false);
-      expect((await POST(post('verify', stranger, '000000'))).status).toBe(403);
+      const strangerCookie = refused.headers.get('set-cookie')!.split(';')[0];
+      expect((await POST(post('verify', stranger, '000000', strangerCookie))).status).toBe(403);
+      // Nor does a stranger's attempt let them in with a code the audience was sent.
+      expect((await POST(post('verify', stranger, codes.get(copied)!, strangerCookie))).status).toBe(403);
     } finally { connection.mockRestore(); storage.mockRestore(); send.mockRestore(); }
   });
 
