@@ -490,6 +490,13 @@
       "recordInvalid": "Een van die gekose rekords vir aanlandingskoste is nie meer geldig nie. Verfris en probeer weer."
     },
     "loaners": {
+      "alreadyCheckedOut": "Die bate wat aan hierdie eenheid gekoppel is, is reeds uitgereik. Neem die bate terug voordat u die eenheid uitleen.",
+      "holderClientMismatch": "Die gekose kontakpersoon behoort nie aan die gekose kliënt of aan die eienaar van hierdie eenheid nie.",
+      "holderNotFound": "Die gekose kliënt of kontakpersoon is nie gevind nie. Verfris en probeer weer.",
+      "invalidStockLocation": "Die gekose ligging vir terugbesorging is ongeldig of onaktief. Kies ’n ander ligging.",
+      "missingDefaultCompany": "Stel eers ’n verstekmaatskappy onder Instellings in voordat u die MSP se voorraad uitleen.",
+      "noOpenCheckout": "Daar is geen oop uitleenrekord vir hierdie eenheid nie. Verfris en probeer weer.",
+      "sharedMailboxContact": "’n Gedeelde posbus kan nie ’n leeneenheid ontvang nie. Kies ’n persoon of laat die veld Kontakpersoon leeg.",
       "cannotLoanOut": "Hierdie eenheid kan nie uitgeleen word nie.",
       "cannotLoanOutStatus": {
         "allocated": "Hierdie eenheid kan nie uitgeleen word nie. Die huidige status is “Toegewys”.",
@@ -524,6 +531,7 @@
       "recordInvalid": "Een van die gekose beginsaldorekords is nie meer geldig nie. Valideer die lêer weer en probeer weer."
     },
     "permissions": {
+      "assetRead": "Toegang geweier. U het leestoegang tot bates nodig.",
       "inventoryRead": "Toegang geweier. U het leestoegang tot die voorraad nodig.",
       "inventoryUpdate": "Toegang geweier. U het toestemming nodig om voorraad by te werk.",
       "settingsUpdate": "Toegang geweier. U het toestemming nodig om instellings by te werk.",
@@ -532,6 +540,7 @@
     },
     "productSettings": {
       "alreadyExists": "Daar is reeds voorraadinstellings vir hierdie produk. Verfris en probeer weer.",
+      "invalidAssetRole": "Kies ’n geldige baterol.",
       "invalidDefaultAssetOwnership": "Kies ’n geldige verstekopsie vir bate-eienaarskap.",
       "invalidKitPricingMode": "Kies ’n geldige metode om die stel se prys te bepaal.",
       "productNotFound": "Die produk is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",
@@ -664,6 +673,13 @@
       "unitCostNonNegative": "Eenheidskoste mag nie negatief wees nie."
     },
     "stockLocations": {
+      "clientRequired": "Kies ’n kliënt vir ’n voorraadligging by ’n kliëntvestiging.",
+      "clientNotFound": "Die gekose kliënt is nie gevind nie. Kies ’n ander kliënt.",
+      "clientOnlyForClientSite": "Slegs liggings van die tipe Kliëntvestiging kan aan ’n kliënt toegewys word.",
+      "clientSiteCannotBeDefault": "’n Kliëntvestiging kan nie as die verstekvoorraadligging ingestel word nie.",
+      "cannotChangeOwnershipWithStock": "Skuif al die voorraad uit hierdie ligging voordat u die kliënt aan wie die ligging behoort, verander.",
+      "cannotChangeOwnershipWithUnits": "Skuif al die eenhede uit hierdie ligging of stel dit uit diens voordat u die kliënt aan wie die ligging behoort, verander.",
+      "cannotChangeOwnershipWithCheckouts": "Neem alle uitstaande produkte wat vanaf hierdie ligging uitgereik is, terug voordat u die kliënt aan wie die ligging behoort, verander.",
       "duplicate": "’n Ligging met hierdie besonderhede bestaan reeds.",
       "invalidType": "Kies ’n geldige liggingtipe.",
       "moveStockBeforeDeactivate": "Skuif al die voorraad uit hierdie ligging voordat u dit deaktiveer.",
@@ -671,6 +687,22 @@
       "nameRequired": "Die ligging se naam word vereis.",
       "notFound": "Die ligging is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",
       "recordInvalid": "Een van die gekose liggingrekords is nie meer geldig nie. Verfris en probeer weer."
+    },
+    "stockPools": {
+      "clientNotFound": "Die kliënt is nie gevind nie. Die kliënt is dalk geskrap. Verfris en probeer weer.",
+      "holderClientMismatch": "Die gekose houer behoort nie aan hierdie kliënt nie.",
+      "holderNotFound": "Die gekose houer is nie gevind nie. Kies ’n ander houer.",
+      "inactiveLocation": "Die gekose ligging is onaktief.",
+      "inactiveUser": "Die gekose gebruiker is onaktief en kan nie toerusting in besit neem nie.",
+      "insufficientStock": "Daar is nie genoeg voorraad by hierdie ligging beskikbaar nie.",
+      "invalidHolderKind": "Die gekose tipe houer word nie vir hierdie item toegelaat nie.",
+      "invalidQuantity": "Die hoeveelheid moet ’n positiewe heelgetal wees.",
+      "invalidStockLocation": "Die voorraadligging is nie vir hierdie kliënt aktief nie.",
+      "nonMspUser": "Die gekose gebruiker is nie ’n personeellid van die MSP nie.",
+      "productNotFound": "Die produk is nie gevind nie. Verfris en probeer weer.",
+      "serializedProductNotSupported": "Produkte met reeksnommers kan nie uit reserwevoorraad uitgereik word nie.",
+      "sharedMailboxContact": "’n Gedeelde posbus kan nie as houer van toerusting dien nie.",
+      "unsupportedProductRole": "Hierdie produk is nie as ’n bykomstigheid, verbruiksartikel of komponent opgestel nie."
     },
     "stockUnits": {
       "conflict": "Hierdie soektog na ’n voorraadeenheid bots met ’n bestaande rekord. Verfris en probeer weer.",
@@ -991,6 +1023,7 @@
     "history": "Geskiedenis",
     "loadFailed": "Die leeneenhede kon nie gelaai word nie. Probeer weer.",
     "loadLocationsFailed": "Die voorraadliggings kon nie gelaai word nie. Probeer weer.",
+    "loadContactsFailed": "Die kontakpersone vir hierdie kliënt kon nie gelaai word nie.",
     "loanDialogTitle": "Leen ’n eenheid uit",
     "loaningOut": "Leen tans uit…",
     "loanedOut": "{{serial}} is uitgeleen.",
@@ -1022,6 +1055,7 @@
       "serial": "Reeksnommer",
       "product": "Produk",
       "client": "Kliënt",
+      "contact": "Kontakpersoon",
       "loaned": "Uitgeleen",
       "due": "Terugbesorgingsdatum"
     },
@@ -1047,6 +1081,11 @@
       "unitSearchPlaceholder": "bv. SSD990-0007",
       "noInStockUnits": "Geen eenhede in voorraad gevind nie",
       "client": "Kliënt",
+      "contact": "Kontakpersoon (opsioneel)",
+      "contactPlaceholder": "Opsioneel — laat leeg om direk aan die kliënt uit te leen",
+      "contactSelectClientFirst": "Kies eers ’n kliënt",
+      "contactLoading": "Laai kontakpersone…",
+      "clearContact": "Vee kontakpersoon uit",
       "dueDate": "Terugbesorgingsdatum",
       "returnLocation": "Ligging vir terugbesorging",
       "locationPlaceholder": "Kies ’n ligging…"
@@ -1058,9 +1097,11 @@
     "assignedPlaceholder": "Aan wie behoort hierdie ligging?",
     "cityPlaceholder": "Stad",
     "clearSearch": "Vee soektog uit",
+    "clientRequired": "Kies ’n kliënt vir die kliëntvestiging.",
     "columns": {
       "assignedTo": "Toegewys aan",
       "available": "Beskikbaar",
+      "client": "Kliënt",
       "onHand": "Voorhande",
       "product": "Produk",
       "sku": "SKU",
@@ -1707,6 +1748,9 @@
       "receive": "Ontvang"
     },
     "badge": {
+      "accessory": "Bykomstigheid",
+      "consumable": "Verbruiksartikel",
+      "component": "Komponent",
       "serial": "Reeksnommer"
     },
     "bulk": {
@@ -1786,6 +1830,45 @@
     },
     "title": "Voorraad",
     "unnamedProduct": "Produk sonder naam"
+  },
+  "stockPools": {
+    "title": "Reserwevoorraad per ligging",
+    "subtitle": "Bykomstighede, verbruiksartikels en komponente by hierdie kliënt se voorraadliggings.",
+    "loadError": "Die reserwevoorraad kan nie tans gelaai word nie.",
+    "emptyTitle": "Nog geen reserwevoorraad nie",
+    "emptyDescription": "Teken die ontvangs van bykomstighede, verbruiksartikels of komponente by hierdie kliënt se voorraadliggings aan om dit hier uit te leen, uit te reik of te installeer.",
+    "availableCount": "{{count}} beskikbaar",
+    "roles": {
+      "accessories": "Bykomstighede",
+      "consumables": "Verbruiksartikels",
+      "components": "Komponente"
+    },
+    "columns": {
+      "product": "Produk",
+      "location": "Ligging",
+      "onHand": "Voorhande",
+      "checkedOut": "Uitgeleen"
+    },
+    "actions": {
+      "checkOut": "Leen uit",
+      "checkingOut": "Leen tans uit…",
+      "issue": "Reik uit",
+      "issuing": "Reik tans uit…",
+      "install": "Installeer",
+      "installing": "Installeer tans…"
+    },
+    "dialog": {
+      "checkOutTitle": "Leen bykomstigheid uit",
+      "issueTitle": "Reik verbruiksartikel uit",
+      "installTitle": "Installeer komponent",
+      "itemSummary": "{{product}} — {{location}} ({{available}} beskikbaar)",
+      "quantityInvalid": "Voer ’n heelgetal tussen 1 en {{max}} in."
+    },
+    "toast": {
+      "checkedOut": "Bykomstigheid uitgeleen.",
+      "issued": "Verbruiksartikel uitgereik.",
+      "installed": "Komponent geïnstalleer."
+    }
   },
   "stockUnits": {
     "columns": {

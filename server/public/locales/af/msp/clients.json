@@ -1400,6 +1400,7 @@
         "unnamed": "Ligging sonder naam",
         "contactCount_one": "1 kontakpersoon",
         "contactCount_other": "{{count}} kontakpersone",
+        "equipment": "Toerusting",
         "contactPrimary": "Primêr"
       },
       "dialog": {

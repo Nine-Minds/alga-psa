@@ -651,6 +651,8 @@
       "locationsLoadFailed": "Die liggings vir hierdie kliënt kon nie gelaai word nie.",
       "updateFailed": "Die bate kon nie bygewerk word nie.",
       "validation": "Maak die gemerkte velde reg voordat u stoor.",
+      "mspDefaultCompanyMissing": "Geen verstekmaatskappy is vir u organisasie ingestel nie. Stel ’n verstekmaatskappy onder Instellings in voordat u ’n bate stoor wat aan die MSP behoort.",
+      "mspDefaultCompanyLoadFailed": "U verstekmaatskappy se rekord kon nie gelaai word nie.",
       "contactsLoadFailed": "Die kontakpersone vir hierdie kliënt kon nie gelaai word nie."
     },
     "actions": {
@@ -717,6 +719,7 @@
     },
     "placeholders": {
       "loadingClients": "Laai kliënte…",
+      "loadingOwnCompany": "Laai u maatskappy…",
       "selectClient": "Kies kliënt",
       "loadingLocations": "Laai liggings…",
       "selectLocation": "Kies ligging",
@@ -767,6 +770,7 @@
     },
     "additionalFields": "Bykomende velde",
     "help": {
+      "mspOwnedClient": "Die MSP se bates behoort aan u eie maatskappy ({{companyName}}).",
       "assignedTo": "Gebruikers met beperkte sigbaarheid in die kliënteportaal sien hierdie toestel slegs as dit aan hulle toegewys is of aan iemand wat aan hulle rapporteer."
     },
     "ownership": {
@@ -2039,6 +2043,9 @@
   "errors": {
     "permissions": {
       "readAssets": "Toegang geweier. U kan nie bates lees nie.",
+      "readUsers": "Toegang geweier. U kan nie gebruikers lees nie.",
+      "readContacts": "Toegang geweier. U kan nie kontakpersone lees nie.",
+      "readClients": "Toegang geweier. U kan nie kliënte lees nie.",
       "readAssetTypes": "Toegang geweier. U kan nie batetipes lees nie.",
       "manageAssetTypes": "Toegang geweier. U kan nie batetipes bestuur nie.",
       "readDocuments": "Toegang geweier. U kan nie batedokumente lees nie.",
@@ -2050,6 +2057,8 @@
     },
     "asset": {
       "tagAlreadyExists": "Hierdie bate-etiket is reeds in gebruik of gereserveer. Skandeer dit om die bestaande bate te vind of voer ’n ander etiket in.",
+      "mspDefaultCompanyMissing": "Die MSP se bate kan nie gestoor word nie omdat daar geen verstekmaatskappy vir hierdie huurder ingestel is nie.",
+      "mspClientMismatch": "Die MSP se bates moet aan u eie maatskappy se kliëntrekord gekoppel wees.",
       "notFoundRefresh": "Die bate is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
       "ticketNotFound": "Die ondersteuningskaartjie is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
       "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
@@ -2585,6 +2594,7 @@
     },
     "actions": {
       "checkOut": "Reik uit",
+      "transfer": "Dra oor",
       "checkIn": "Neem terug"
     },
     "badges": {
@@ -2600,6 +2610,13 @@
     },
     "checkOut": {
       "title": "Reik bate uit",
+      "thisClient": "Hierdie kliënt",
+      "transferTitle": "Dra bate oor",
+      "transferToLabel": "Dra oor aan",
+      "transferSubmit": "Dra oor",
+      "transferring": "Dra tans oor...",
+      "transferSuccess": "Bate oorgedra",
+      "clientOwnedClientHint": "’n Bate wat aan ’n kliënt behoort, kan slegs aan daardie kliënt uitgereik word.",
       "holderKindLabel": "Reik uit aan",
       "expectedCheckinLabel": "Verwagte terugbesorgingsdatum",
       "noteLabel": "Nota",
@@ -2609,6 +2626,7 @@
       "emptyAssets": "Geen ander bates vir hierdie kliënt beskikbaar nie",
       "placeholders": {
         "selectUser": "Kies gebruiker",
+        "selectClient": "Kies ’n kliënt",
         "selectLocation": "Kies ligging",
         "selectAsset": "Kies ’n bate",
         "searchAssets": "Soek kliëntbates...",
@@ -2652,6 +2670,82 @@
         "due": "Verwagte terugbesorging",
         "checkedIn": "Teruggeneem",
         "details": "Besonderhede"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Toerusting",
+    "loading": "Laai toerusting...",
+    "viaAsset": "Deur middel van {{asset}}",
+    "dueDate": "Terug teen {{date}}",
+    "expiresOn": "Verval op {{date}}",
+    "quantityBadge": "Hoev. {{quantity}}",
+    "installedIn": "Geïnstalleer in {{asset}}",
+    "actions": {
+      "printSheet": "Druk toerustinglys"
+    },
+    "badges": {
+      "overdue": "Agterstallig"
+    },
+    "sections": {
+      "assets": "Bates",
+      "licenseSeats": "Lisensieplekke",
+      "accessories": "Bykomstighede",
+      "components": "Komponente"
+    },
+    "empty": {
+      "contact": "Hierdie kontakpersoon het tans geen toerusting in besit nie.",
+      "user": "Hierdie gebruiker het tans geen toerusting in besit nie.",
+      "location": "Daar is tans geen toerusting by hierdie ligging nie."
+    },
+    "errors": {
+      "permissionDenied": "U het nie toestemming om die toerusting in hierdie houer se besit te bekyk nie."
+    },
+    "sheet": {
+      "title": "Toerusting in besit van {{name}}",
+      "fallbackTitle": "Toerusting in besit",
+      "back": "Terug",
+      "previewCaption": "Drukbare opsomming van die toerusting in die houer se besit",
+      "direct": "Regstreeks",
+      "holderKinds": {
+        "contact": "Kontakpersoon",
+        "user": "MSP-gebruiker",
+        "location": "Kliëntligging"
+      },
+      "fields": {
+        "holderType": "Tipe houer",
+        "client": "Kliënt",
+        "email": "E-pos",
+        "address": "Adres",
+        "generatedAt": "Gegenereer"
+      },
+      "sections": {
+        "components": "Komponente (geïnstalleer in bates in die houer se besit)"
+      },
+      "columns": {
+        "assetName": "Naam",
+        "assetTag": "Bate-etiket",
+        "type": "Tipe",
+        "serialNumber": "Reeksnommer",
+        "status": "Status",
+        "checkedOut": "Uitgereik",
+        "dueDate": "Terugbesorgingsdatum",
+        "notes": "Notas",
+        "licenseName": "Lisensie",
+        "manufacturer": "Vervaardiger",
+        "expiration": "Vervaldatum",
+        "heldVia": "Verkry via",
+        "accessoryName": "Bykomstigheid",
+        "quantity": "Hoeveelheid",
+        "originLocation": "Bronligging",
+        "componentName": "Komponent",
+        "installedInAsset": "Geïnstalleer in bate"
+      },
+      "empty": {
+        "assets": "Die houer het tans geen bates in besit nie.",
+        "licenseSeats": "Geen lisensieplekke is tans aan die houer toegewys nie.",
+        "accessories": "Die houer het tans geen bykomstighede in besit nie.",
+        "components": "Geen komponente is in die bates in die houer se besit geïnstalleer nie."
       }
     }
   }
