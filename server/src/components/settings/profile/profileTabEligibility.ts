@@ -4,16 +4,25 @@ import { surfaceAllowsProfileSection } from '@shared/services/productSurfaceKind
 export const DASHBOARD_ONBOARDING_PROFILE_SECTION = 'dashboard-onboarding';
 /** The upload/delete control for the user's own profile picture on the Profile tab. */
 export const AVATAR_UPLOAD_PROFILE_SECTION = 'avatar-upload';
+/** Read-only Equipment tab showing open checkouts held by the signed-in MSP user (F060). */
+export const EQUIPMENT_PROFILE_TAB = 'equipment';
 
 interface ProfileTabEligibilityInput {
   /** Principal kind of the signed-in user; absent for an ordinary MSP user. */
   surfaceKind?: string | null;
   isCalendarTabAvailable: boolean;
+  /** False in AlgaDesk, where the assets/equipment module is absent. Defaults to true. */
+  isEquipmentTabAvailable?: boolean;
 }
 
 /** The profile tabs this principal may use, in display order. The first is the fallback. */
-export function getEligibleProfileTabIds({ surfaceKind, isCalendarTabAvailable }: ProfileTabEligibilityInput): string[] {
-  const tabs = getVisibleUserProfileTabs(isCalendarTabAvailable);
+export function getEligibleProfileTabIds({
+  surfaceKind,
+  isCalendarTabAvailable,
+  isEquipmentTabAvailable = true,
+}: ProfileTabEligibilityInput): string[] {
+  const baseTabs = getVisibleUserProfileTabs(isCalendarTabAvailable);
+  const tabs = isEquipmentTabAvailable ? [...baseTabs, EQUIPMENT_PROFILE_TAB] : baseTabs;
   return surfaceKind ? tabs.filter((tab) => surfaceAllowsProfileSection(surfaceKind, tab)) : tabs;
 }
 

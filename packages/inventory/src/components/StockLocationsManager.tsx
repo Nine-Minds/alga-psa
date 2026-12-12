@@ -12,6 +12,7 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -42,7 +43,7 @@ function userDisplayName(users: IUser[], userId: string | null | undefined): str
   return `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.username || u.email;
 }
 
-const LOCATION_TYPES: StockLocationType[] = ['warehouse', 'van', 'office', 'other'];
+const LOCATION_TYPES: StockLocationType[] = ['warehouse', 'van', 'office', 'client_site', 'other'];
 
 type ReturnedActionError = ActionMessageError | ActionPermissionError;
 
@@ -52,6 +53,7 @@ const isReturnedActionError = (value: unknown): value is ReturnedActionError =>
 interface FormState {
   name: string;
   location_type: StockLocationType;
+  client_id: string | null;
   is_default: boolean;
   assigned_user_id: string | null;
   address_line1: string;
@@ -65,6 +67,7 @@ interface FormState {
 const emptyForm = (): FormState => ({
   name: '',
   location_type: 'warehouse',
+  client_id: null,
   is_default: false,
   assigned_user_id: null,
   address_line1: '',
@@ -115,6 +118,8 @@ export function StockLocationsManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<IStockLocation | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
+  const [clientFilter, setClientFilter] = useState<'all' | 'active' | 'inactive'>('active');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [showInactive, setShowInactive] = useState(false);
@@ -184,6 +189,7 @@ export function StockLocationsManager({
     setForm({
       name: loc.name,
       location_type: loc.location_type,
+      client_id: loc.client_id ?? null,
       is_default: loc.is_default,
       assigned_user_id: loc.assigned_user_id ?? null,
       address_line1: loc.address_line1 ?? '',
@@ -201,17 +207,26 @@ export function StockLocationsManager({
       toast.error(t('locations.nameRequired', 'Location name is required'));
       return;
     }
+    if (form.location_type === 'client_site' && !form.client_id) {
+      toast.error(t('locations.clientRequired', 'Select a client for a client-site location'));
+      return;
+    }
+    const payload = {
+      ...form,
+      client_id: form.location_type === 'client_site' ? form.client_id : null,
+      is_default: form.location_type === 'client_site' ? false : form.is_default,
+    };
     setSaving(true);
     try {
       if (editing) {
-        const result = await updateStockLocation(editing.location_id, form);
+        const result = await updateStockLocation(editing.location_id, payload);
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
           return;
         }
         toast.success(t('locations.updated', 'Location updated.'));
       } else {
-        const result = await createStockLocation(form);
+        const result = await createStockLocation(payload);
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
           return;
@@ -305,7 +320,14 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
-      render: (v: any) => LOCATION_TYPE_LABELS[v as StockLocationType] ?? v,
+      render: (v: any, rec: IStockLocation) => (
+        <div>
+          <div>{LOCATION_TYPE_LABELS[v as StockLocationType] ?? v}</div>
+          {rec.client_name && (
+            <div className="text-xs text-[rgb(var(--color-text-500))]">{rec.client_name}</div>
+          )}
+        </div>
+      ),
     },
     {
       title: t('locations.columns.stock', 'Stock'),
@@ -352,7 +374,7 @@ export function StockLocationsManager({
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>
-          {rec.is_active && !rec.is_default && (
+          {rec.is_active && !rec.is_default && rec.location_type !== 'client_site' && (
             <Button id={`set-default-location-${rec.location_id}`} variant="ghost" size="sm" onClick={() => setDefault(rec)}>
               {t('locations.setDefault', 'Set default')}
             </Button>
@@ -382,7 +404,13 @@ export function StockLocationsManager({
   const inactiveCount = locations.filter((l) => !l.is_active).length;
   const q = search.trim().toLowerCase();
   const byStatus = showInactive ? locations : locations.filter((l) => l.is_active);
-  const visible = q ? byStatus.filter((l) => l.name.toLowerCase().includes(q)) : byStatus;
+  const visible = q
+    ? byStatus.filter(
+        (l) =>
+          l.name.toLowerCase().includes(q) ||
+          (l.client_name ?? '').toLowerCase().includes(q),
+      )
+    : byStatus;
 
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
@@ -508,8 +536,40 @@ export function StockLocationsManager({
             value={form.location_type}
             placeholder={t('locations.selectType', 'Select a type…')}
             options={LOCATION_TYPE_OPTIONS}
-            onValueChange={(val: string) => setForm({ ...form, location_type: val as StockLocationType })}
+            onValueChange={(val: string) => {
+              const nextType = val as StockLocationType;
+              setForm((prev) => ({
+                ...prev,
+                location_type: nextType,
+                client_id: nextType === 'client_site' ? prev.client_id : null,
+                is_default: nextType === 'client_site' ? false : prev.is_default,
+              }));
+            }}
           />
+          {form.location_type === 'client_site' && (
+            <div className="space-y-1">
+              <label
+                htmlFor="stock-location-client"
+                className="block text-sm font-medium text-[rgb(var(--color-text-700))]"
+              >
+                {t('locations.columns.client', 'Client')}
+              </label>
+              <ClientPicker
+                id="stock-location-client"
+                selectedClientId={form.client_id}
+                onSelect={(id) => setForm((prev) => ({ ...prev, client_id: id }))}
+                knownClients={
+                  editing?.client_id && editing?.client_name
+                    ? [{ client_id: editing.client_id, client_name: editing.client_name }]
+                    : undefined
+                }
+                filterState={clientFilter}
+                onFilterStateChange={setClientFilter}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+              />
+            </div>
+          )}
           <UserPicker
             label={t('locations.columns.assignedTo', 'Assigned to')}
             value={form.assigned_user_id ?? ''}
@@ -560,12 +620,14 @@ export function StockLocationsManager({
               />
             </div>
           </div>
-          <Checkbox
-            id="stock-location-default"
-            label={t('locations.makeDefault', 'Make this the default location')}
-            checked={form.is_default}
-            onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-          />
+          {form.location_type !== 'client_site' && (
+            <Checkbox
+              id="stock-location-default"
+              label={t('locations.makeDefault', 'Make this the default location')}
+              checked={form.is_default}
+              onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button id="stock-location-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}

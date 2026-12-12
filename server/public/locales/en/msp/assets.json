@@ -2050,7 +2050,10 @@
       "removeDocuments": "Permission denied: Cannot remove documents from assets",
       "readAssetStatuses": "Permission denied: Cannot read asset statuses",
       "manageAssetStatuses": "Permission denied: Cannot manage asset statuses",
-      "updateAssets": "Permission denied: Cannot update assets"
+      "updateAssets": "Permission denied: Cannot update assets",
+      "readUsers": "Permission denied: Cannot read users",
+      "readContacts": "Permission denied: Cannot read contacts",
+      "readClients": "Permission denied: Cannot read clients"
     },
     "asset": {
       "tagAlreadyExists": "This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.",
@@ -2190,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Equipment",
     "empty": "No assets assigned to this contact.",
     "sharedWorkspaces": "Shared workspaces",
     "memberCount_one": "{{count}} asset",
@@ -2627,6 +2630,7 @@
         "holderRequired": "Select a holder before checking out.",
         "failed": "Failed to check out asset."
       },
+      "thisClient": "This client",
       "transferTitle": "Transfer asset",
       "transferToLabel": "Transfer to",
       "transferSubmit": "Transfer",
@@ -2666,6 +2670,82 @@
         "due": "Expected check-in",
         "checkedIn": "Checked in",
         "details": "Details"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Equipment",
+    "loading": "Loading equipment...",
+    "viaAsset": "Via {{asset}}",
+    "dueDate": "Due {{date}}",
+    "expiresOn": "Expires {{date}}",
+    "quantityBadge": "Qty {{quantity}}",
+    "installedIn": "In {{asset}}",
+    "actions": {
+      "printSheet": "Print equipment sheet"
+    },
+    "badges": {
+      "overdue": "Overdue"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "License seats",
+      "accessories": "Accessories",
+      "components": "Components"
+    },
+    "empty": {
+      "contact": "No equipment currently held by this contact.",
+      "user": "No equipment currently held by this user.",
+      "location": "No equipment currently held at this location."
+    },
+    "errors": {
+      "permissionDenied": "You do not have permission to view held equipment."
+    },
+    "sheet": {
+      "title": "Equipment Held — {{name}}",
+      "fallbackTitle": "Equipment Held",
+      "back": "Back",
+      "previewCaption": "Printable equipment-held summary",
+      "direct": "Direct",
+      "holderKinds": {
+        "contact": "Contact",
+        "user": "MSP User",
+        "location": "Client Location"
+      },
+      "fields": {
+        "holderType": "Holder Type",
+        "client": "Client",
+        "email": "Email",
+        "address": "Address",
+        "generatedAt": "Generated"
+      },
+      "sections": {
+        "components": "Components (Installed in Held Assets)"
+      },
+      "columns": {
+        "assetName": "Name",
+        "assetTag": "Asset Tag",
+        "type": "Type",
+        "serialNumber": "Serial Number",
+        "status": "Status",
+        "checkedOut": "Checked Out",
+        "dueDate": "Due Date",
+        "notes": "Notes",
+        "licenseName": "License",
+        "manufacturer": "Manufacturer",
+        "expiration": "Expiration",
+        "heldVia": "Held Via",
+        "accessoryName": "Accessory",
+        "quantity": "Quantity",
+        "originLocation": "Origin Location",
+        "componentName": "Component",
+        "installedInAsset": "Installed In Asset"
+      },
+      "empty": {
+        "assets": "No assets currently held.",
+        "licenseSeats": "No license seats currently held.",
+        "accessories": "No accessories currently held.",
+        "components": "No components installed in held assets."
       }
     }
   }

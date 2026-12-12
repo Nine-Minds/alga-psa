@@ -1211,7 +1211,13 @@
         "reorderQuantity": "〖Řḗȯřḓḗř Ɋŭȧƞŧīŧẏ ·······〗",
         "kitPricingMode": "〖Ķīŧ Ƥřīƈīƞɠ Ḿȯḓḗ ·······〗",
         "kitPricingSum": "〖Şŭḿ ȯƒ ƈȯḿƥȯƞḗƞŧş ·······〗",
-        "kitPricingFixed": "〖Ƒīẋḗḓ ƥřīƈḗ ·····〗"
+        "kitPricingFixed": "〖Ƒīẋḗḓ ƥřīƈḗ ·····〗",
+        "assetRole": "〖Ȧşşḗŧ řȯŀḗ ····〗",
+        "assetRoleNone": "〖Ƞȯƞḗ ··〗",
+        "assetRoleAccessory": "〖Ȧƈƈḗşşȯřẏ ····〗",
+        "assetRoleConsumable": "〖Ƈȯƞşŭḿȧƀŀḗ ····〗",
+        "assetRoleComponent": "〖Ƈȯḿƥȯƞḗƞŧ ····〗",
+        "assetRoleSerializedHint": "〖Ƥřȯḓŭƈŧ ƈħḗƈķȯŭŧş ƒřȯḿ ƈŀīḗƞŧ şŧȯƈķ ƥȯȯŀş ȧřḗ ȯƞŀẏ şŭƥƥȯřŧḗḓ ƒȯř ƞȯƞ-şḗřīȧŀīẑḗḓ ƥřȯḓŭƈŧş. ····································〗"
       },
       "barcode": {
         "label": "〖Ɓȧřƈȯḓḗ (ŬƤƇ/ḖȦȠ) ·······〗"

@@ -145,7 +145,7 @@
   {
     "id": "T016",
     "description": "DB integration: acceptance engine creates request and hashed link, rejects expired/revoked/reused tokens, records one decision with ip/user agent/agreement hash, and acceptance_decisions refuses update on plain Postgres",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F031",
       "F032"
@@ -204,7 +204,7 @@
   {
     "id": "T022",
     "description": "Integration: product key is stored via secret provider, masked in list/detail API, and revealed only with license:update; license RBAC enforced on CRUD",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F045",
       "F046",
@@ -252,7 +252,7 @@
   {
     "id": "T027",
     "description": "Playwright: admin creates a client stock location and accessory product, then checks 2 out to a contact from the client Assets tab and sees counts update",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F054",
       "F059"
@@ -261,7 +261,7 @@
   {
     "id": "T028",
     "description": "Playwright: printable equipment-held sheet for a contact lists assets, seats and accessories",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F061"
     ]

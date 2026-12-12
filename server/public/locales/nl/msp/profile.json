@@ -7,7 +7,8 @@
       "apiKeys": "API-sleutels",
       "notifications": "Meldingen",
       "calendar": "Agenda",
-      "keyboardShortcuts": "Sneltoetsen"
+      "keyboardShortcuts": "Sneltoetsen",
+      "equipment": "Uitrusting"
     },
     "basicInfo": {
       "title": "Basisinformatie"
