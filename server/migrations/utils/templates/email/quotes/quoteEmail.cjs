@@ -27,6 +27,7 @@ const SUBJECTS = {
   it: 'Preventivo {{quote.number}} da {{company.name}}',
   pl: 'Wycena {{quote.number}} od {{company.name}}',
   pt: 'Cotação {{quote.number}} de {{company.name}}',
+  af: 'Kwotasie {{quote.number}} van {{company.name}}',
   sv: 'Offert {{quote.number}} från {{company.name}}',
 };
 
@@ -183,6 +184,25 @@ const COPY = {
     textHeader: 'Cotação {{quote.number}} de {{company.name}}',
     textDetailsHeader: 'Detalhes da cotação:',
     textNoteLabel: 'Observação',
+  },
+  af: {
+    headerLabel: 'Kwotasie',
+    headerMeta: 'Van {{company.name}}',
+    greeting: 'Goeiedag,',
+    intro: 'U kan die aangehegte kwotasie van <strong>{{company.name}}</strong> nou nagaan.',
+    textIntro: 'U kan die aangehegte kwotasie van {{company.name}} nou nagaan.',
+    quoteNumberLabel: 'Kwotasienommer',
+    totalLabel: 'Totaal',
+    validUntilLabel: 'Geldig tot',
+    customMessageLabel: 'Nota van {{company.name}}',
+    portalLinkLabel: 'Gaan hierdie kwotasie in die kliënteportaal na',
+    reviewCta: 'Gaan die kwotasie na en keur dit goed',
+    attachmentNote: 'Die kwotasie is as ’n PDF by hierdie e-posboodskap aangeheg. Kontak ons gerus as u enige vrae het.',
+    thankYou: 'Baie dankie,',
+    footer: 'Moontlik gemaak deur AlgaPSA',
+    textHeader: 'Kwotasie {{quote.number}} van {{company.name}}',
+    textDetailsHeader: 'Kwotasiebesonderhede:',
+    textNoteLabel: 'Nota',
   },
   sv: {
     headerLabel: 'Offert',

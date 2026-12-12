@@ -27,6 +27,7 @@ const SUBJECTS = {
   it: 'Promemoria: il preventivo {{quote.number}} scade il {{quote.validUntil}}',
   pl: 'Przypomnienie: wycena {{quote.number}} wygasa {{quote.validUntil}}',
   pt: 'Lembrete: a cotação {{quote.number}} expira em {{quote.validUntil}}',
+  af: 'Herinnering: Kwotasie {{quote.number}} verval op {{quote.validUntil}}',
   sv: 'Påminnelse: Offert {{quote.number}} går ut {{quote.validUntil}}',
 };
 
@@ -183,6 +184,25 @@ const COPY = {
     textHeader: 'Lembrete: a cotação {{quote.number}} expira em {{quote.validUntil}}',
     textDetailsHeader: 'Detalhes da cotação:',
     textNoteLabel: 'Observação',
+  },
+  af: {
+    headerLabel: 'Herinnering oor u kwotasie',
+    headerMeta: 'Van {{company.name}}',
+    greeting: 'Goeiedag,',
+    intro: 'Ons herinner u daaraan dat u kwotasie van <strong>{{company.name}}</strong> op <strong>{{quote.validUntil}}</strong> verval.',
+    textIntro: 'Ons herinner u daaraan dat u kwotasie van {{company.name}} op {{quote.validUntil}} verval.',
+    quoteNumberLabel: 'Kwotasienommer',
+    totalLabel: 'Totaal',
+    validUntilLabel: 'Geldig tot',
+    customMessageLabel: 'Nota van {{company.name}}',
+    portalLinkLabel: 'Gaan hierdie kwotasie in die kliënteportaal na',
+    reviewCta: 'Gaan die kwotasie na en keur dit goed',
+    closingNote: 'Kontak ons gerus as u enige vrae oor hierdie kwotasie het.',
+    thankYou: 'Baie dankie,',
+    footer: 'Moontlik gemaak deur AlgaPSA',
+    textHeader: 'Herinnering: Kwotasie {{quote.number}} verval op {{quote.validUntil}}',
+    textDetailsHeader: 'Kwotasiebesonderhede:',
+    textNoteLabel: 'Nota',
   },
   sv: {
     headerLabel: 'Offertpåminnelse',

@@ -3339,7 +3339,13 @@
       "max-width",
       "max-height",
       "Contract.pdf",
-      "Minimum"
+      "Minimum",
+      ".",
+      "{{amount}} MRR",
+      "{{amount}} NRR",
+      "1 item",
+      "{{count}} items",
+      "({{title}})"
     ],
     "caseInsensitive": [
       "agent",
