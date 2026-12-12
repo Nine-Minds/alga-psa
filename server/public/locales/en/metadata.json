@@ -224,6 +224,10 @@
       "audits": {
         "title": "Site audits",
         "detailTitle": "Site audit"
+      },
+      "licenses": {
+        "title": "Licenses",
+        "detailTitle": "License"
       }
     },
     "billing": {

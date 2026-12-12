@@ -242,6 +242,9 @@ describe('HolderEquipmentSection', () => {
     // License seats
     expect(screen.getByText('Microsoft 365 Business Premium')).toBeInTheDocument();
     expect(screen.getByText('Adobe Acrobat Pro')).toBeInTheDocument();
+    // License expiry is a calendar date stored at UTC midnight: it must not shift a day in
+    // time zones west of UTC (run with TZ=America/New_York to exercise the shift).
+    expect(container.textContent).toContain(`Expires ${new Date(2027, 5, 30).toLocaleDateString()}`);
 
     // Accessories with quantity & origin stock location
     expect(screen.getByText('USB-C Mechanical Keyboard')).toBeInTheDocument();

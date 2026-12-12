@@ -2748,5 +2748,142 @@
         "components": "Inga komponenter installerade i innehavda tillgångar."
       }
     }
+  },
+  "licenses": {
+    "title": "Licenser",
+    "mspInternal": "Intern för MSP",
+    "loading": "Läser in licens...",
+    "backToList": "Alla licenser",
+    "search": "Sök licenser",
+    "empty": "Inga licenser hittades.",
+    "noExpiry": "Inget utgångsdatum",
+    "yes": "Ja",
+    "no": "Nej",
+    "seatsUsedTitle": "{{used}} av {{total}} platser används",
+    "filters": {
+      "client": "Kund"
+    },
+    "columns": {
+      "name": "Licens",
+      "client": "Kund",
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "actions": "Åtgärder"
+    },
+    "expiry": {
+      "expired": "Utgången",
+      "expiringSoon": "Löper snart ut"
+    },
+    "actions": {
+      "create": "Skapa licens",
+      "edit": "Redigera",
+      "delete": "Ta bort",
+      "cancel": "Avbryt",
+      "checkOutSeat": "Lämna ut plats",
+      "checkInSeat": "Lämna tillbaka"
+    },
+    "errors": {
+      "deleteFailed": "Det gick inte att ta bort licensen.",
+      "loadFailed": "Det gick inte att läsa in licenser.",
+      "seatsLoadFailed": "Det gick inte att läsa in platsinnehavare."
+    },
+    "delete": {
+      "title": "Ta bort licens",
+      "message": "Ta bort ”{{name}}”? Det går inte att ångra. Licenser med utlämnade platser kan inte tas bort."
+    },
+    "toast": {
+      "created": "Licens skapad",
+      "updated": "Licens uppdaterad",
+      "deleted": "Licens borttagen",
+      "seatCheckedOut": "Plats utlämnad",
+      "seatCheckedIn": "Plats återlämnad"
+    },
+    "form": {
+      "createTitle": "Skapa licens",
+      "editTitle": "Redigera licens",
+      "create": "Skapa licens",
+      "save": "Spara ändringar",
+      "saving": "Sparar...",
+      "name": "Licensnamn",
+      "client": "Kund",
+      "clientPlaceholder": "Intern för MSP (ingen kund)",
+      "seats": "Platser",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "noVendor": "Ingen leverantör",
+      "licensedToName": "Licensierad till (namn)",
+      "licensedToEmail": "Licensierad till (e-post)",
+      "purchaseDate": "Inköpsdatum",
+      "orderNumber": "Ordernummer",
+      "purchaseCost": "Inköpskostnad",
+      "currency": "Valuta",
+      "expirationDate": "Utgångsdatum",
+      "reassignable": "Platser kan tilldelas om (lämnas tillbaka)",
+      "notes": "Anteckningar",
+      "productKey": "Produktnyckel",
+      "newProductKey": "Ersätt produktnyckel (lämna tomt för att behålla)",
+      "currentKey": "Nuvarande produktnyckel:",
+      "removeKey": "Ta bort den sparade produktnyckeln",
+      "errors": {
+        "nameRequired": "Ange ett licensnamn.",
+        "seatsInvalid": "Antalet platser måste vara ett heltal på minst 1.",
+        "saveFailed": "Det gick inte att spara licensen."
+      }
+    },
+    "productKey": {
+      "reveal": "Visa",
+      "hide": "Dölj",
+      "none": "Ingen produktnyckel sparad",
+      "revealFailed": "Det gick inte att visa produktnyckeln."
+    },
+    "fields": {
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "reassignable": "Kan tilldelas om",
+      "purchaseCost": "Inköpskostnad",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "software": "Programvara",
+      "orderNumber": "Ordernummer",
+      "purchaseDate": "Inköpsdatum",
+      "licensedTo": "Licensierad till",
+      "productKey": "Produktnyckel",
+      "notes": "Anteckningar"
+    },
+    "seatTable": {
+      "title": "Platsinnehavare",
+      "holder": "Innehavare",
+      "checkedOut": "Utlämnad",
+      "expectedCheckin": "Förväntad återlämning",
+      "note": "Anteckning",
+      "actions": "Åtgärder",
+      "empty": "Inga platser är utlämnade.",
+      "consumedNote": "Den här licensen kan inte tilldelas om: en plats förbrukas när den lämnas ut och kan inte lämnas tillbaka."
+    },
+    "checkOut": {
+      "title": "Lämna ut plats",
+      "submit": "Lämna ut plats",
+      "noSeatsTooltip": "Alla platser är utlämnade. Lämna först tillbaka en plats.",
+      "errors": {
+        "holderKind": "Platser kan bara lämnas ut till en kontakt, en användare eller en tillgång."
+      }
+    },
+    "checkIn": {
+      "title": "Lämna tillbaka plats",
+      "submit": "Lämna tillbaka plats",
+      "submitting": "Lämnar tillbaka...",
+      "summary": "Lämna tillbaka en plats för {{license}}.",
+      "summaryWithHolder": "Lämna tillbaka platsen för {{license}} som innehas av {{holder}}.",
+      "noteLabel": "Anteckning",
+      "notePlaceholder": "Valfri återlämningsanteckning",
+      "errors": {
+        "failed": "Det gick inte att lämna tillbaka platsen."
+      }
+    },
+    "assetCard": {
+      "title": "Licensplatser",
+      "checkedOut": "Utlämnad {{date}}",
+      "expectedCheckin": "ska återlämnas {{date}}"
+    }
   }
 }

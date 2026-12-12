@@ -378,6 +378,10 @@
       "audits": {
         "title": "Audyty lokalizacji",
         "detailTitle": "Audyt lokalizacji"
+      },
+      "licenses": {
+        "title": "Licencje",
+        "detailTitle": "Licencja"
       }
     },
     "createContact": {

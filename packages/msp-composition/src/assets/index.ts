@@ -5,3 +5,4 @@ export { MspMaintenanceCommandCenter } from './MspMaintenanceCommandCenter';
 export { MspCustodyQueue } from './MspCustodyQueue';
 export { MspAssetAudits } from './MspAssetAudits';
 export { MspAssetAuditDetail } from './MspAssetAuditDetail';
+export { MspLicenses, MspLicenseDetail } from './MspLicenses';

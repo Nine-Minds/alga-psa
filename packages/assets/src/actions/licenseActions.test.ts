@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   listLicenseSeatsService: vi.fn(),
   checkOutLicenseSeatService: vi.fn(),
   checkInLicenseSeatService: vi.fn(),
+  listOpenLicenseSeatsForAssetService: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -62,6 +63,7 @@ vi.mock('../lib/licenses/service', () => ({
   listLicenseSeatsService: (...args: any[]) => mocks.listLicenseSeatsService(...args),
   checkOutLicenseSeatService: (...args: any[]) => mocks.checkOutLicenseSeatService(...args),
   checkInLicenseSeatService: (...args: any[]) => mocks.checkInLicenseSeatService(...args),
+  listOpenLicenseSeatsForAssetService: (...args: any[]) => mocks.listOpenLicenseSeatsForAssetService(...args),
 }));
 
 import {
@@ -70,6 +72,7 @@ import {
   createLicense,
   deleteLicense,
   getLicense,
+  listAssetLicenseSeats,
   listLicenseSeats,
   listLicenses,
   revealLicenseProductKey,
@@ -256,5 +259,70 @@ describe('license server actions (F045, F046, F051)', () => {
     expect(narrowing).toHaveBeenCalledWith('contact', 'contacts');
     expect(apply).toHaveBeenCalledTimes(1);
     expect(mocks.isAssetReadAllowed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('listAssetLicenseSeats (S19 / F049)', () => {
+  const seat = {
+    checkout_id: CHECKOUT_ID,
+    license_id: LICENSE_ID,
+    license_name: 'Office 365',
+    reassignable: true,
+    checked_out_at: '2026-12-01T10:00:00.000Z',
+    expected_checkin_at: null,
+  };
+
+  function mockAsset(row: unknown) {
+    const first = vi.fn().mockResolvedValue(row);
+    const where = vi.fn().mockReturnValue({ first });
+    mocks.tenantDb.mockReturnValue({ table: vi.fn().mockReturnValue({ where }) });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.createTenantKnex.mockResolvedValue({ knex: mocks.knex, tenant: mocks.user.tenant });
+    mocks.createAssetReadContext.mockResolvedValue({});
+  });
+
+  it('requires license:read before touching the database', async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+
+    expect(await listAssetLicenseSeats(ASSET_ID)).toMatchObject({ permissionError: expect.stringContaining('read') });
+    expect(mocks.hasPermission).toHaveBeenCalledWith(mocks.user, 'license', 'read');
+    expect(mocks.listOpenLicenseSeatsForAssetService).not.toHaveBeenCalled();
+  });
+
+  it('fails closed as not found when the asset is missing or not readable by the caller', async () => {
+    mocks.hasPermission.mockResolvedValue(true);
+
+    mockAsset(undefined);
+    expect(await listAssetLicenseSeats(ASSET_ID)).toMatchObject({ actionError: expect.stringMatching(/not found/i) });
+
+    mockAsset({ asset_id: ASSET_ID, client_id: 'c1' });
+    mocks.isAssetReadAllowed.mockResolvedValue(false);
+    expect(await listAssetLicenseSeats(ASSET_ID)).toMatchObject({ actionError: expect.stringMatching(/not found/i) });
+    expect(mocks.listOpenLicenseSeatsForAssetService).not.toHaveBeenCalled();
+  });
+
+  it('returns the held seats and reports check-in capability from license:update', async () => {
+    mockAsset({ asset_id: ASSET_ID, client_id: 'c1' });
+    mocks.isAssetReadAllowed.mockResolvedValue(true);
+    mocks.listOpenLicenseSeatsForAssetService.mockResolvedValue([seat]);
+
+    mocks.hasPermission.mockResolvedValue(true);
+    expect(await listAssetLicenseSeats(ASSET_ID)).toEqual({ seats: [seat], can_check_in: true });
+    expect(mocks.listOpenLicenseSeatsForAssetService).toHaveBeenCalledWith(mocks.knex, mocks.user.tenant, ASSET_ID);
+
+    mocks.hasPermission.mockImplementation(async (_u: unknown, _r: string, action: string) => action === 'read');
+    expect(await listAssetLicenseSeats(ASSET_ID)).toEqual({ seats: [seat], can_check_in: false });
+  });
+
+  it('reports no check-in capability and skips the update check when the asset holds no seats', async () => {
+    mockAsset({ asset_id: ASSET_ID, client_id: 'c1' });
+    mocks.isAssetReadAllowed.mockResolvedValue(true);
+    mocks.hasPermission.mockResolvedValue(true);
+    mocks.listOpenLicenseSeatsForAssetService.mockResolvedValue([]);
+
+    expect(await listAssetLicenseSeats(ASSET_ID)).toEqual({ seats: [], can_check_in: false });
   });
 });

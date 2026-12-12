@@ -32,6 +32,7 @@ import {
   HelpCircle,
   Home,
   KeyRound,
+  FileKey,
   Layers3,
   LayoutTemplate,
   MessageSquareText,
@@ -217,6 +218,7 @@ export const navigationSections: NavigationSection[] = [
           { name: 'All Assets', translationKey: 'nav.assetsAll', icon: HardDrive, href: '/msp/assets' },
           { name: 'Maintenance', translationKey: 'nav.assetsMaintenance', icon: Wrench, href: '/msp/assets/maintenance' },
           { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' },
+          { name: 'Licenses', translationKey: 'nav.assetsLicenses', icon: FileKey, href: '/msp/assets/licenses' },
           { name: 'Site audits', translationKey: 'nav.assetsAudits', icon: ClipboardCheck, href: '/msp/assets/audits' }
         ]
       },

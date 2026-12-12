@@ -2748,5 +2748,142 @@
         "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
       }
     }
+  },
+  "licenses": {
+    "title": "Lizenzen",
+    "mspInternal": "MSP-intern",
+    "loading": "Lizenz wird geladen...",
+    "backToList": "Alle Lizenzen",
+    "search": "Lizenzen suchen",
+    "empty": "Keine Lizenzen gefunden.",
+    "noExpiry": "Kein Ablaufdatum",
+    "yes": "Ja",
+    "no": "Nein",
+    "seatsUsedTitle": "{{used}} von {{total}} Plätzen belegt",
+    "filters": {
+      "client": "Kunde"
+    },
+    "columns": {
+      "name": "Lizenz",
+      "client": "Kunde",
+      "seats": "Plätze",
+      "expires": "Läuft ab",
+      "actions": "Aktionen"
+    },
+    "expiry": {
+      "expired": "Abgelaufen",
+      "expiringSoon": "Läuft bald ab"
+    },
+    "actions": {
+      "create": "Lizenz erstellen",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "cancel": "Abbrechen",
+      "checkOutSeat": "Platz ausgeben",
+      "checkInSeat": "Zurücknehmen"
+    },
+    "errors": {
+      "deleteFailed": "Lizenz konnte nicht gelöscht werden.",
+      "loadFailed": "Lizenzen konnten nicht geladen werden.",
+      "seatsLoadFailed": "Platzinhaber konnten nicht geladen werden."
+    },
+    "delete": {
+      "title": "Lizenz löschen",
+      "message": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden. Lizenzen mit ausgegebenen Plätzen können nicht gelöscht werden."
+    },
+    "toast": {
+      "created": "Lizenz erstellt",
+      "updated": "Lizenz aktualisiert",
+      "deleted": "Lizenz gelöscht",
+      "seatCheckedOut": "Platz ausgegeben",
+      "seatCheckedIn": "Platz zurückgenommen"
+    },
+    "form": {
+      "createTitle": "Lizenz erstellen",
+      "editTitle": "Lizenz bearbeiten",
+      "create": "Lizenz erstellen",
+      "save": "Änderungen speichern",
+      "saving": "Wird gespeichert...",
+      "name": "Lizenzname",
+      "client": "Kunde",
+      "clientPlaceholder": "MSP-intern (kein Kunde)",
+      "seats": "Plätze",
+      "manufacturer": "Hersteller",
+      "vendor": "Lieferant",
+      "noVendor": "Kein Lieferant",
+      "licensedToName": "Lizenziert für (Name)",
+      "licensedToEmail": "Lizenziert für (E-Mail)",
+      "purchaseDate": "Kaufdatum",
+      "orderNumber": "Bestellnummer",
+      "purchaseCost": "Anschaffungskosten",
+      "currency": "Währung",
+      "expirationDate": "Ablaufdatum",
+      "reassignable": "Plätze können neu zugewiesen werden (zurückgenommen)",
+      "notes": "Notizen",
+      "productKey": "Produktschlüssel",
+      "newProductKey": "Produktschlüssel ersetzen (leer lassen, um ihn beizubehalten)",
+      "currentKey": "Aktueller Produktschlüssel:",
+      "removeKey": "Gespeicherten Produktschlüssel entfernen",
+      "errors": {
+        "nameRequired": "Geben Sie einen Lizenznamen ein.",
+        "seatsInvalid": "Die Anzahl der Plätze muss eine ganze Zahl von mindestens 1 sein.",
+        "saveFailed": "Lizenz konnte nicht gespeichert werden."
+      }
+    },
+    "productKey": {
+      "reveal": "Anzeigen",
+      "hide": "Ausblenden",
+      "none": "Kein Produktschlüssel gespeichert",
+      "revealFailed": "Produktschlüssel konnte nicht angezeigt werden."
+    },
+    "fields": {
+      "seats": "Plätze",
+      "expires": "Läuft ab",
+      "reassignable": "Neu zuweisbar",
+      "purchaseCost": "Anschaffungskosten",
+      "manufacturer": "Hersteller",
+      "vendor": "Lieferant",
+      "software": "Software",
+      "orderNumber": "Bestellnummer",
+      "purchaseDate": "Kaufdatum",
+      "licensedTo": "Lizenziert für",
+      "productKey": "Produktschlüssel",
+      "notes": "Notizen"
+    },
+    "seatTable": {
+      "title": "Platzinhaber",
+      "holder": "Inhaber",
+      "checkedOut": "Ausgegeben",
+      "expectedCheckin": "Erwartete Rückgabe",
+      "note": "Notiz",
+      "actions": "Aktionen",
+      "empty": "Es sind keine Plätze ausgegeben.",
+      "consumedNote": "Diese Lizenz ist nicht neu zuweisbar: Ein Platz wird beim Ausgeben verbraucht und kann nicht zurückgenommen werden."
+    },
+    "checkOut": {
+      "title": "Platz ausgeben",
+      "submit": "Platz ausgeben",
+      "noSeatsTooltip": "Alle Plätze sind ausgegeben. Nehmen Sie zuerst einen Platz zurück.",
+      "errors": {
+        "holderKind": "Plätze können nur an einen Kontakt, Benutzer oder Asset ausgegeben werden."
+      }
+    },
+    "checkIn": {
+      "title": "Platz zurücknehmen",
+      "submit": "Platz zurücknehmen",
+      "submitting": "Wird zurückgenommen...",
+      "summary": "Einen Platz der Lizenz {{license}} zurückgeben.",
+      "summaryWithHolder": "Den Platz der Lizenz {{license}} von {{holder}} zurücknehmen.",
+      "noteLabel": "Notiz",
+      "notePlaceholder": "Optionale Rückgabenotiz",
+      "errors": {
+        "failed": "Platz konnte nicht zurückgenommen werden."
+      }
+    },
+    "assetCard": {
+      "title": "Lizenzplätze",
+      "checkedOut": "Ausgegeben am {{date}}",
+      "expectedCheckin": "fällig am {{date}}"
+    }
   }
 }

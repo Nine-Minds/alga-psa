@@ -2748,5 +2748,142 @@
         "components": "Aucun composant installé dans les actifs détenus."
       }
     }
+  },
+  "licenses": {
+    "title": "Licences",
+    "mspInternal": "Interne MSP",
+    "loading": "Chargement de la licence...",
+    "backToList": "Toutes les licences",
+    "search": "Rechercher des licences",
+    "empty": "Aucune licence trouvée.",
+    "noExpiry": "Aucune expiration",
+    "yes": "Oui",
+    "no": "Non",
+    "seatsUsedTitle": "{{used}} postes sur {{total}} utilisés",
+    "filters": {
+      "client": "Client"
+    },
+    "columns": {
+      "name": "Licence",
+      "client": "Client",
+      "seats": "Postes",
+      "expires": "Expire le",
+      "actions": "Actions"
+    },
+    "expiry": {
+      "expired": "Expirée",
+      "expiringSoon": "Expire bientôt"
+    },
+    "actions": {
+      "create": "Créer une licence",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "cancel": "Annuler",
+      "checkOutSeat": "Attribuer un poste",
+      "checkInSeat": "Restituer"
+    },
+    "errors": {
+      "deleteFailed": "Échec de la suppression de la licence.",
+      "loadFailed": "Impossible de charger les licences.",
+      "seatsLoadFailed": "Impossible de charger les détenteurs de postes."
+    },
+    "delete": {
+      "title": "Supprimer la licence",
+      "message": "Supprimer « {{name}} » ? Cette action est irréversible. Les licences dont des postes sont attribués ne peuvent pas être supprimées."
+    },
+    "toast": {
+      "created": "Licence créée",
+      "updated": "Licence mise à jour",
+      "deleted": "Licence supprimée",
+      "seatCheckedOut": "Poste attribué",
+      "seatCheckedIn": "Poste restitué"
+    },
+    "form": {
+      "createTitle": "Créer une licence",
+      "editTitle": "Modifier la licence",
+      "create": "Créer la licence",
+      "save": "Enregistrer les modifications",
+      "saving": "Enregistrement...",
+      "name": "Nom de la licence",
+      "client": "Client",
+      "clientPlaceholder": "Interne MSP (aucun client)",
+      "seats": "Postes",
+      "manufacturer": "Fabricant",
+      "vendor": "Fournisseur",
+      "noVendor": "Aucun fournisseur",
+      "licensedToName": "Titulaire de la licence (nom)",
+      "licensedToEmail": "Titulaire de la licence (e-mail)",
+      "purchaseDate": "Date d’achat",
+      "orderNumber": "Numéro de commande",
+      "purchaseCost": "Coût d’achat",
+      "currency": "Devise",
+      "expirationDate": "Date d’expiration",
+      "reassignable": "Les postes peuvent être réaffectés (restitués)",
+      "notes": "Notes",
+      "productKey": "Clé de produit",
+      "newProductKey": "Remplacer la clé de produit (laisser vide pour la conserver)",
+      "currentKey": "Clé de produit actuelle :",
+      "removeKey": "Supprimer la clé de produit enregistrée",
+      "errors": {
+        "nameRequired": "Saisissez un nom de licence.",
+        "seatsInvalid": "Le nombre de postes doit être un entier d’au moins 1.",
+        "saveFailed": "Échec de l’enregistrement de la licence."
+      }
+    },
+    "productKey": {
+      "reveal": "Afficher",
+      "hide": "Masquer",
+      "none": "Aucune clé de produit enregistrée",
+      "revealFailed": "Impossible d’afficher la clé de produit."
+    },
+    "fields": {
+      "seats": "Postes",
+      "expires": "Expire le",
+      "reassignable": "Réaffectable",
+      "purchaseCost": "Coût d’achat",
+      "manufacturer": "Fabricant",
+      "vendor": "Fournisseur",
+      "software": "Logiciel",
+      "orderNumber": "Numéro de commande",
+      "purchaseDate": "Date d’achat",
+      "licensedTo": "Titulaire de la licence",
+      "productKey": "Clé de produit",
+      "notes": "Notes"
+    },
+    "seatTable": {
+      "title": "Détenteurs de postes",
+      "holder": "Détenteur",
+      "checkedOut": "Attribué le",
+      "expectedCheckin": "Restitution prévue",
+      "note": "Note",
+      "actions": "Actions",
+      "empty": "Aucun poste n’est attribué.",
+      "consumedNote": "Cette licence n’est pas réaffectable : un poste est consommé lorsqu’il est attribué et ne peut pas être restitué."
+    },
+    "checkOut": {
+      "title": "Attribuer un poste",
+      "submit": "Attribuer un poste",
+      "noSeatsTooltip": "Tous les postes sont attribués. Restituez d’abord un poste.",
+      "errors": {
+        "holderKind": "Les postes ne peuvent être attribués qu’à un contact, un utilisateur ou un actif."
+      }
+    },
+    "checkIn": {
+      "title": "Restituer le poste",
+      "submit": "Restituer le poste",
+      "submitting": "Restitution...",
+      "summary": "Restituer un poste de la licence {{license}}.",
+      "summaryWithHolder": "Restituer le poste de la licence {{license}} détenu par {{holder}}.",
+      "noteLabel": "Note",
+      "notePlaceholder": "Note de restitution facultative",
+      "errors": {
+        "failed": "Échec de la restitution du poste."
+      }
+    },
+    "assetCard": {
+      "title": "Postes de licence",
+      "checkedOut": "Attribué le {{date}}",
+      "expectedCheckin": "à restituer le {{date}}"
+    }
   }
 }

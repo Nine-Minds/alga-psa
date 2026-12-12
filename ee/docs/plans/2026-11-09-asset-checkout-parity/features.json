@@ -389,7 +389,7 @@
   {
     "id": "F048",
     "description": "Licenses list and detail screens with seats used/total, expiry, seat holder table and seat check out / check in",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F3"
     ]
@@ -397,7 +397,7 @@
   {
     "id": "F049",
     "description": "License seats show in holder Equipment sections and on assets holding seats",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F4"
     ]

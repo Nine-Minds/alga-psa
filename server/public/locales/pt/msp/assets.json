@@ -2748,5 +2748,142 @@
         "components": "Sem componentes instalados em ativos em posse."
       }
     }
+  },
+  "licenses": {
+    "title": "Licenças",
+    "mspInternal": "Interna do MSP",
+    "loading": "A carregar licença...",
+    "backToList": "Todas as licenças",
+    "search": "Pesquisar licenças",
+    "empty": "Nenhuma licença encontrada.",
+    "noExpiry": "Sem validade",
+    "yes": "Sim",
+    "no": "Não",
+    "seatsUsedTitle": "{{used}} de {{total}} lugares em uso",
+    "filters": {
+      "client": "Cliente"
+    },
+    "columns": {
+      "name": "Licença",
+      "client": "Cliente",
+      "seats": "Lugares",
+      "expires": "Expira em",
+      "actions": "Ações"
+    },
+    "expiry": {
+      "expired": "Expirada",
+      "expiringSoon": "A expirar em breve"
+    },
+    "actions": {
+      "create": "Criar licença",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "cancel": "Cancelar",
+      "checkOutSeat": "Entregar lugar",
+      "checkInSeat": "Devolver"
+    },
+    "errors": {
+      "deleteFailed": "Falha ao eliminar a licença.",
+      "loadFailed": "Não foi possível carregar as licenças.",
+      "seatsLoadFailed": "Não foi possível carregar os titulares dos lugares."
+    },
+    "delete": {
+      "title": "Eliminar licença",
+      "message": "Eliminar «{{name}}»? Esta ação não pode ser anulada. Não é possível eliminar licenças com lugares entregues."
+    },
+    "toast": {
+      "created": "Licença criada",
+      "updated": "Licença atualizada",
+      "deleted": "Licença eliminada",
+      "seatCheckedOut": "Lugar entregue",
+      "seatCheckedIn": "Lugar devolvido"
+    },
+    "form": {
+      "createTitle": "Criar licença",
+      "editTitle": "Editar licença",
+      "create": "Criar licença",
+      "save": "Guardar alterações",
+      "saving": "A guardar...",
+      "name": "Nome da licença",
+      "client": "Cliente",
+      "clientPlaceholder": "Interna do MSP (sem cliente)",
+      "seats": "Lugares",
+      "manufacturer": "Fabricante",
+      "vendor": "Fornecedor",
+      "noVendor": "Sem fornecedor",
+      "licensedToName": "Licenciada a (nome)",
+      "licensedToEmail": "Licenciada a (e-mail)",
+      "purchaseDate": "Data de compra",
+      "orderNumber": "Número da encomenda",
+      "purchaseCost": "Custo de compra",
+      "currency": "Moeda",
+      "expirationDate": "Data de expiração",
+      "reassignable": "Os lugares podem ser reatribuídos (devolvidos)",
+      "notes": "Notas",
+      "productKey": "Chave do produto",
+      "newProductKey": "Substituir a chave do produto (deixe em branco para manter)",
+      "currentKey": "Chave do produto atual:",
+      "removeKey": "Remover a chave do produto guardada",
+      "errors": {
+        "nameRequired": "Introduza um nome para a licença.",
+        "seatsInvalid": "O número de lugares tem de ser um número inteiro de pelo menos 1.",
+        "saveFailed": "Falha ao guardar a licença."
+      }
+    },
+    "productKey": {
+      "reveal": "Mostrar",
+      "hide": "Ocultar",
+      "none": "Nenhuma chave do produto guardada",
+      "revealFailed": "Não foi possível mostrar a chave do produto."
+    },
+    "fields": {
+      "seats": "Lugares",
+      "expires": "Expira em",
+      "reassignable": "Reatribuível",
+      "purchaseCost": "Custo de compra",
+      "manufacturer": "Fabricante",
+      "vendor": "Fornecedor",
+      "software": "Software",
+      "orderNumber": "Número da encomenda",
+      "purchaseDate": "Data de compra",
+      "licensedTo": "Licenciada a",
+      "productKey": "Chave do produto",
+      "notes": "Notas"
+    },
+    "seatTable": {
+      "title": "Titulares dos lugares",
+      "holder": "Titular",
+      "checkedOut": "Entregue em",
+      "expectedCheckin": "Devolução prevista",
+      "note": "Nota",
+      "actions": "Ações",
+      "empty": "Nenhum lugar está entregue.",
+      "consumedNote": "Esta licença não é reatribuível: um lugar é consumido quando é entregue e não pode ser devolvido."
+    },
+    "checkOut": {
+      "title": "Entregar lugar",
+      "submit": "Entregar lugar",
+      "noSeatsTooltip": "Todos os lugares estão entregues. Devolva primeiro um lugar.",
+      "errors": {
+        "holderKind": "Os lugares só podem ser entregues a um contacto, utilizador ou ativo."
+      }
+    },
+    "checkIn": {
+      "title": "Devolver lugar",
+      "submit": "Devolver lugar",
+      "submitting": "A devolver...",
+      "summary": "Devolver um lugar de {{license}}.",
+      "summaryWithHolder": "Devolver o lugar de {{license}} detido por {{holder}}.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Nota de devolução opcional",
+      "errors": {
+        "failed": "Falha ao devolver o lugar."
+      }
+    },
+    "assetCard": {
+      "title": "Lugares de licença",
+      "checkedOut": "Entregue em {{date}}",
+      "expectedCheckin": "devolução em {{date}}"
+    }
   }
 }

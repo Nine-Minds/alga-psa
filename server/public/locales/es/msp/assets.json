@@ -2748,5 +2748,142 @@
         "components": "No hay componentes instalados en activos en posesión."
       }
     }
+  },
+  "licenses": {
+    "title": "Licencias",
+    "mspInternal": "Interna del MSP",
+    "loading": "Cargando licencia...",
+    "backToList": "Todas las licencias",
+    "search": "Buscar licencias",
+    "empty": "No se encontraron licencias.",
+    "noExpiry": "Sin caducidad",
+    "yes": "Sí",
+    "no": "No",
+    "seatsUsedTitle": "{{used}} de {{total}} puestos en uso",
+    "filters": {
+      "client": "Cliente"
+    },
+    "columns": {
+      "name": "Licencia",
+      "client": "Cliente",
+      "seats": "Puestos",
+      "expires": "Caduca",
+      "actions": "Acciones"
+    },
+    "expiry": {
+      "expired": "Caducada",
+      "expiringSoon": "Caduca pronto"
+    },
+    "actions": {
+      "create": "Crear licencia",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "cancel": "Cancelar",
+      "checkOutSeat": "Entregar puesto",
+      "checkInSeat": "Devolver"
+    },
+    "errors": {
+      "deleteFailed": "No se pudo eliminar la licencia.",
+      "loadFailed": "No se pudieron cargar las licencias.",
+      "seatsLoadFailed": "No se pudieron cargar los titulares de los puestos."
+    },
+    "delete": {
+      "title": "Eliminar licencia",
+      "message": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer. No se pueden eliminar licencias con puestos entregados."
+    },
+    "toast": {
+      "created": "Licencia creada",
+      "updated": "Licencia actualizada",
+      "deleted": "Licencia eliminada",
+      "seatCheckedOut": "Puesto entregado",
+      "seatCheckedIn": "Puesto devuelto"
+    },
+    "form": {
+      "createTitle": "Crear licencia",
+      "editTitle": "Editar licencia",
+      "create": "Crear licencia",
+      "save": "Guardar cambios",
+      "saving": "Guardando...",
+      "name": "Nombre de la licencia",
+      "client": "Cliente",
+      "clientPlaceholder": "Interna del MSP (sin cliente)",
+      "seats": "Puestos",
+      "manufacturer": "Fabricante",
+      "vendor": "Proveedor",
+      "noVendor": "Sin proveedor",
+      "licensedToName": "Licenciada a (nombre)",
+      "licensedToEmail": "Licenciada a (correo electrónico)",
+      "purchaseDate": "Fecha de compra",
+      "orderNumber": "Número de pedido",
+      "purchaseCost": "Costo de compra",
+      "currency": "Moneda",
+      "expirationDate": "Fecha de caducidad",
+      "reassignable": "Los puestos se pueden reasignar (devolver)",
+      "notes": "Notas",
+      "productKey": "Clave de producto",
+      "newProductKey": "Reemplazar la clave de producto (déjelo en blanco para conservarla)",
+      "currentKey": "Clave de producto actual:",
+      "removeKey": "Eliminar la clave de producto almacenada",
+      "errors": {
+        "nameRequired": "Introduzca un nombre de licencia.",
+        "seatsInvalid": "El número de puestos debe ser un entero de al menos 1.",
+        "saveFailed": "No se pudo guardar la licencia."
+      }
+    },
+    "productKey": {
+      "reveal": "Mostrar",
+      "hide": "Ocultar",
+      "none": "No hay ninguna clave de producto almacenada",
+      "revealFailed": "No se pudo mostrar la clave de producto."
+    },
+    "fields": {
+      "seats": "Puestos",
+      "expires": "Caduca",
+      "reassignable": "Reasignable",
+      "purchaseCost": "Costo de compra",
+      "manufacturer": "Fabricante",
+      "vendor": "Proveedor",
+      "software": "Software",
+      "orderNumber": "Número de pedido",
+      "purchaseDate": "Fecha de compra",
+      "licensedTo": "Licenciada a",
+      "productKey": "Clave de producto",
+      "notes": "Notas"
+    },
+    "seatTable": {
+      "title": "Titulares de puestos",
+      "holder": "Titular",
+      "checkedOut": "Entregado",
+      "expectedCheckin": "Devolución prevista",
+      "note": "Nota",
+      "actions": "Acciones",
+      "empty": "No hay puestos entregados.",
+      "consumedNote": "Esta licencia no es reasignable: un puesto se consume al entregarlo y no se puede devolver."
+    },
+    "checkOut": {
+      "title": "Entregar puesto",
+      "submit": "Entregar puesto",
+      "noSeatsTooltip": "Todos los puestos están entregados. Devuelva primero un puesto.",
+      "errors": {
+        "holderKind": "Los puestos solo se pueden entregar a un contacto, un usuario o un activo."
+      }
+    },
+    "checkIn": {
+      "title": "Devolver puesto",
+      "submit": "Devolver puesto",
+      "submitting": "Devolviendo...",
+      "summary": "Devolver un puesto de {{license}}.",
+      "summaryWithHolder": "Devolver el puesto de {{license}} en poder de {{holder}}.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Nota de devolución opcional",
+      "errors": {
+        "failed": "No se pudo devolver el puesto."
+      }
+    },
+    "assetCard": {
+      "title": "Puestos de licencia",
+      "checkedOut": "Entregado el {{date}}",
+      "expectedCheckin": "vence el {{date}}"
+    }
   }
 }

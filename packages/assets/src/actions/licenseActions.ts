@@ -12,6 +12,7 @@ import {
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type {
+  AssetLicenseSeatsResult,
   CheckInLicenseSeatInput,
   CheckOutLicenseSeatInput,
   CreateSoftwareLicenseInput,
@@ -24,7 +25,7 @@ import type {
   SoftwareLicenseView,
   UpdateSoftwareLicenseInput,
 } from '@alga-psa/types';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   checkInLicenseSeatService,
   checkOutLicenseSeatService,
@@ -33,6 +34,7 @@ import {
   getLicenseService,
   listLicenseSeatsService,
   listLicensesService,
+  listOpenLicenseSeatsForAssetService,
   revealLicenseProductKeyService,
   updateLicenseService,
   type SeatEnrichmentAuthorization,
@@ -265,6 +267,41 @@ export const checkInLicenseSeat = withAuth(async (
       actorUserId: user.user_id,
       enrichmentAuth: buildSeatEnrichmentAuth(knex, tenant, user),
     });
+  } catch (error) {
+    return mapLicenseActionError(error);
+  }
+});
+
+/**
+ * Open license seats held by an asset, for the asset detail page. Requires `license:read`
+ * and read access to the asset itself (same asset-read authorization as seat holder enrichment).
+ */
+export const listAssetLicenseSeats = withAuth(async (
+  user,
+  { tenant },
+  assetId: string,
+): Promise<AssetLicenseSeatsResult | AssetActionError> => {
+  if (!(await hasPermission(user, 'license', 'read'))) {
+    return permissionError('Permission denied: Cannot read software license seats');
+  }
+
+  const { knex } = await createTenantKnex();
+  try {
+    const asset = await tenantDb(knex, tenant)
+      .table('assets')
+      .where({ asset_id: assetId })
+      .first<AssetAuthorizationInput>('asset_id', 'client_id');
+    if (!asset) {
+      return actionError('Asset not found');
+    }
+    const readContext = await createAssetReadContext(knex, tenant, user as AssetAuthUser);
+    if (!(await isAssetReadAllowed(knex, tenant, readContext, asset))) {
+      return actionError('Asset not found');
+    }
+
+    const seats = await listOpenLicenseSeatsForAssetService(knex, tenant, assetId);
+    const canCheckIn = seats.length > 0 && (await hasPermission(user, 'license', 'update'));
+    return { seats, can_check_in: canCheckIn };
   } catch (error) {
     return mapLicenseActionError(error);
   }

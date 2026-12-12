@@ -2748,5 +2748,142 @@
         "components": "Geen componenten geïnstalleerd in toegewezen apparaten."
       }
     }
+  },
+  "licenses": {
+    "title": "Licenties",
+    "mspInternal": "MSP-intern",
+    "loading": "Licentie laden...",
+    "backToList": "Alle licenties",
+    "search": "Licenties zoeken",
+    "empty": "Geen licenties gevonden.",
+    "noExpiry": "Geen vervaldatum",
+    "yes": "Ja",
+    "no": "Nee",
+    "seatsUsedTitle": "{{used}} van {{total}} plaatsen in gebruik",
+    "filters": {
+      "client": "Klant"
+    },
+    "columns": {
+      "name": "Licentie",
+      "client": "Klant",
+      "seats": "Plaatsen",
+      "expires": "Verloopt op",
+      "actions": "Acties"
+    },
+    "expiry": {
+      "expired": "Verlopen",
+      "expiringSoon": "Verloopt binnenkort"
+    },
+    "actions": {
+      "create": "Licentie maken",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "cancel": "Annuleren",
+      "checkOutSeat": "Plaats uitgeven",
+      "checkInSeat": "Innemen"
+    },
+    "errors": {
+      "deleteFailed": "Licentie verwijderen mislukt.",
+      "loadFailed": "Licenties kunnen niet worden geladen.",
+      "seatsLoadFailed": "Plaatshouders kunnen niet worden geladen."
+    },
+    "delete": {
+      "title": "Licentie verwijderen",
+      "message": "“{{name}}” verwijderen? Dit kan niet ongedaan worden gemaakt. Licenties met uitgegeven plaatsen kunnen niet worden verwijderd."
+    },
+    "toast": {
+      "created": "Licentie gemaakt",
+      "updated": "Licentie bijgewerkt",
+      "deleted": "Licentie verwijderd",
+      "seatCheckedOut": "Plaats uitgegeven",
+      "seatCheckedIn": "Plaats ingenomen"
+    },
+    "form": {
+      "createTitle": "Licentie maken",
+      "editTitle": "Licentie bewerken",
+      "create": "Licentie maken",
+      "save": "Wijzigingen opslaan",
+      "saving": "Opslaan...",
+      "name": "Licentienaam",
+      "client": "Klant",
+      "clientPlaceholder": "MSP-intern (geen klant)",
+      "seats": "Plaatsen",
+      "manufacturer": "Fabrikant",
+      "vendor": "Leverancier",
+      "noVendor": "Geen leverancier",
+      "licensedToName": "Gelicentieerd aan (naam)",
+      "licensedToEmail": "Gelicentieerd aan (e-mail)",
+      "purchaseDate": "Aankoopdatum",
+      "orderNumber": "Ordernummer",
+      "purchaseCost": "Aanschafkosten",
+      "currency": "Valuta",
+      "expirationDate": "Vervaldatum",
+      "reassignable": "Plaatsen kunnen opnieuw worden toegewezen (ingenomen)",
+      "notes": "Notities",
+      "productKey": "Productsleutel",
+      "newProductKey": "Productsleutel vervangen (leeg laten om te behouden)",
+      "currentKey": "Huidige productsleutel:",
+      "removeKey": "Opgeslagen productsleutel verwijderen",
+      "errors": {
+        "nameRequired": "Voer een licentienaam in.",
+        "seatsInvalid": "Het aantal plaatsen moet een geheel getal van minimaal 1 zijn.",
+        "saveFailed": "Licentie opslaan mislukt."
+      }
+    },
+    "productKey": {
+      "reveal": "Tonen",
+      "hide": "Verbergen",
+      "none": "Geen productsleutel opgeslagen",
+      "revealFailed": "Productsleutel kan niet worden getoond."
+    },
+    "fields": {
+      "seats": "Plaatsen",
+      "expires": "Verloopt op",
+      "reassignable": "Opnieuw toewijsbaar",
+      "purchaseCost": "Aanschafkosten",
+      "manufacturer": "Fabrikant",
+      "vendor": "Leverancier",
+      "software": "Software",
+      "orderNumber": "Ordernummer",
+      "purchaseDate": "Aankoopdatum",
+      "licensedTo": "Gelicentieerd aan",
+      "productKey": "Productsleutel",
+      "notes": "Notities"
+    },
+    "seatTable": {
+      "title": "Plaatshouders",
+      "holder": "Houder",
+      "checkedOut": "Uitgegeven",
+      "expectedCheckin": "Verwachte inname",
+      "note": "Notitie",
+      "actions": "Acties",
+      "empty": "Er zijn geen plaatsen uitgegeven.",
+      "consumedNote": "Deze licentie is niet opnieuw toewijsbaar: een plaats wordt verbruikt wanneer die wordt uitgegeven en kan niet worden ingenomen."
+    },
+    "checkOut": {
+      "title": "Plaats uitgeven",
+      "submit": "Plaats uitgeven",
+      "noSeatsTooltip": "Alle plaatsen zijn uitgegeven. Neem eerst een plaats in.",
+      "errors": {
+        "holderKind": "Plaatsen kunnen alleen worden uitgegeven aan een contactpersoon, gebruiker of asset."
+      }
+    },
+    "checkIn": {
+      "title": "Plaats innemen",
+      "submit": "Plaats innemen",
+      "submitting": "Bezig met innemen...",
+      "summary": "Een plaats van {{license}} terugnemen.",
+      "summaryWithHolder": "De plaats van {{license}} die {{holder}} heeft, innemen.",
+      "noteLabel": "Notitie",
+      "notePlaceholder": "Optionele retournotitie",
+      "errors": {
+        "failed": "Plaats innemen mislukt."
+      }
+    },
+    "assetCard": {
+      "title": "Licentieplaatsen",
+      "checkedOut": "Uitgegeven op {{date}}",
+      "expectedCheckin": "retour op {{date}}"
+    }
   }
 }

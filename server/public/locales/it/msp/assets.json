@@ -2748,5 +2748,142 @@
         "components": "Nessun componente installato negli asset in uso."
       }
     }
+  },
+  "licenses": {
+    "title": "Licenze",
+    "mspInternal": "Interna MSP",
+    "loading": "Caricamento della licenza...",
+    "backToList": "Tutte le licenze",
+    "search": "Cerca licenze",
+    "empty": "Nessuna licenza trovata.",
+    "noExpiry": "Nessuna scadenza",
+    "yes": "Sì",
+    "no": "No",
+    "seatsUsedTitle": "{{used}} postazioni su {{total}} in uso",
+    "filters": {
+      "client": "Cliente"
+    },
+    "columns": {
+      "name": "Licenza",
+      "client": "Cliente",
+      "seats": "Postazioni",
+      "expires": "Scade il",
+      "actions": "Azioni"
+    },
+    "expiry": {
+      "expired": "Scaduta",
+      "expiringSoon": "In scadenza"
+    },
+    "actions": {
+      "create": "Crea licenza",
+      "edit": "Modifica",
+      "delete": "Elimina",
+      "cancel": "Annulla",
+      "checkOutSeat": "Assegna postazione",
+      "checkInSeat": "Riconsegna"
+    },
+    "errors": {
+      "deleteFailed": "Impossibile eliminare la licenza.",
+      "loadFailed": "Impossibile caricare le licenze.",
+      "seatsLoadFailed": "Impossibile caricare i titolari delle postazioni."
+    },
+    "delete": {
+      "title": "Elimina licenza",
+      "message": "Eliminare «{{name}}»? L’operazione non può essere annullata. Le licenze con postazioni assegnate non possono essere eliminate."
+    },
+    "toast": {
+      "created": "Licenza creata",
+      "updated": "Licenza aggiornata",
+      "deleted": "Licenza eliminata",
+      "seatCheckedOut": "Postazione assegnata",
+      "seatCheckedIn": "Postazione riconsegnata"
+    },
+    "form": {
+      "createTitle": "Crea licenza",
+      "editTitle": "Modifica licenza",
+      "create": "Crea licenza",
+      "save": "Salva modifiche",
+      "saving": "Salvataggio...",
+      "name": "Nome della licenza",
+      "client": "Cliente",
+      "clientPlaceholder": "Interna MSP (nessun cliente)",
+      "seats": "Postazioni",
+      "manufacturer": "Produttore",
+      "vendor": "Fornitore",
+      "noVendor": "Nessun fornitore",
+      "licensedToName": "Intestata a (nome)",
+      "licensedToEmail": "Intestata a (e-mail)",
+      "purchaseDate": "Data di acquisto",
+      "orderNumber": "Numero d’ordine",
+      "purchaseCost": "Costo di acquisto",
+      "currency": "Valuta",
+      "expirationDate": "Data di scadenza",
+      "reassignable": "Le postazioni possono essere riassegnate (riconsegnate)",
+      "notes": "Note",
+      "productKey": "Chiave del prodotto",
+      "newProductKey": "Sostituisci la chiave del prodotto (lascia vuoto per mantenerla)",
+      "currentKey": "Chiave del prodotto attuale:",
+      "removeKey": "Rimuovi la chiave del prodotto memorizzata",
+      "errors": {
+        "nameRequired": "Inserisci un nome per la licenza.",
+        "seatsInvalid": "Il numero di postazioni deve essere un numero intero di almeno 1.",
+        "saveFailed": "Impossibile salvare la licenza."
+      }
+    },
+    "productKey": {
+      "reveal": "Mostra",
+      "hide": "Nascondi",
+      "none": "Nessuna chiave del prodotto memorizzata",
+      "revealFailed": "Impossibile mostrare la chiave del prodotto."
+    },
+    "fields": {
+      "seats": "Postazioni",
+      "expires": "Scade il",
+      "reassignable": "Riassegnabile",
+      "purchaseCost": "Costo di acquisto",
+      "manufacturer": "Produttore",
+      "vendor": "Fornitore",
+      "software": "Software",
+      "orderNumber": "Numero d’ordine",
+      "purchaseDate": "Data di acquisto",
+      "licensedTo": "Intestata a",
+      "productKey": "Chiave del prodotto",
+      "notes": "Note"
+    },
+    "seatTable": {
+      "title": "Titolari delle postazioni",
+      "holder": "Titolare",
+      "checkedOut": "Assegnata il",
+      "expectedCheckin": "Riconsegna prevista",
+      "note": "Nota",
+      "actions": "Azioni",
+      "empty": "Nessuna postazione è assegnata.",
+      "consumedNote": "Questa licenza non è riassegnabile: una postazione viene consumata quando è assegnata e non può essere riconsegnata."
+    },
+    "checkOut": {
+      "title": "Assegna postazione",
+      "submit": "Assegna postazione",
+      "noSeatsTooltip": "Tutte le postazioni sono assegnate. Riconsegna prima una postazione.",
+      "errors": {
+        "holderKind": "Le postazioni possono essere assegnate solo a un contatto, un utente o un asset."
+      }
+    },
+    "checkIn": {
+      "title": "Riconsegna postazione",
+      "submit": "Riconsegna postazione",
+      "submitting": "Riconsegna in corso...",
+      "summary": "Riconsegna una postazione della licenza {{license}}.",
+      "summaryWithHolder": "Riconsegna la postazione della licenza {{license}} assegnata a {{holder}}.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Nota di riconsegna facoltativa",
+      "errors": {
+        "failed": "Impossibile riconsegnare la postazione."
+      }
+    },
+    "assetCard": {
+      "title": "Postazioni licenza",
+      "checkedOut": "Assegnata il {{date}}",
+      "expectedCheckin": "da riconsegnare il {{date}}"
+    }
   }
 }

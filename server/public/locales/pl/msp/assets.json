@@ -2756,5 +2756,142 @@
         "components": "Brak komponentów zainstalowanych w posiadanych zasobach."
       }
     }
+  },
+  "licenses": {
+    "title": "Licencje",
+    "mspInternal": "Wewnętrzna MSP",
+    "loading": "Ładowanie licencji...",
+    "backToList": "Wszystkie licencje",
+    "search": "Szukaj licencji",
+    "empty": "Nie znaleziono licencji.",
+    "noExpiry": "Brak daty wygaśnięcia",
+    "yes": "Tak",
+    "no": "Nie",
+    "seatsUsedTitle": "Wykorzystane stanowiska: {{used}} z {{total}}",
+    "filters": {
+      "client": "Klient"
+    },
+    "columns": {
+      "name": "Licencja",
+      "client": "Klient",
+      "seats": "Stanowiska",
+      "expires": "Wygasa",
+      "actions": "Akcje"
+    },
+    "expiry": {
+      "expired": "Wygasła",
+      "expiringSoon": "Wkrótce wygasa"
+    },
+    "actions": {
+      "create": "Utwórz licencję",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "cancel": "Anuluj",
+      "checkOutSeat": "Wydaj stanowisko",
+      "checkInSeat": "Przyjmij zwrot"
+    },
+    "errors": {
+      "deleteFailed": "Nie udało się usunąć licencji.",
+      "loadFailed": "Nie można załadować licencji.",
+      "seatsLoadFailed": "Nie można załadować posiadaczy stanowisk."
+    },
+    "delete": {
+      "title": "Usuń licencję",
+      "message": "Usunąć „{{name}}”? Tej operacji nie można cofnąć. Nie można usuwać licencji z wydanymi stanowiskami."
+    },
+    "toast": {
+      "created": "Licencja utworzona",
+      "updated": "Licencja zaktualizowana",
+      "deleted": "Licencja usunięta",
+      "seatCheckedOut": "Stanowisko wydane",
+      "seatCheckedIn": "Zwrot stanowiska przyjęty"
+    },
+    "form": {
+      "createTitle": "Utwórz licencję",
+      "editTitle": "Edytuj licencję",
+      "create": "Utwórz licencję",
+      "save": "Zapisz zmiany",
+      "saving": "Zapisywanie...",
+      "name": "Nazwa licencji",
+      "client": "Klient",
+      "clientPlaceholder": "Wewnętrzna MSP (brak klienta)",
+      "seats": "Stanowiska",
+      "manufacturer": "Producent",
+      "vendor": "Dostawca",
+      "noVendor": "Brak dostawcy",
+      "licensedToName": "Licencjobiorca (nazwa)",
+      "licensedToEmail": "Licencjobiorca (e-mail)",
+      "purchaseDate": "Data zakupu",
+      "orderNumber": "Numer zamówienia",
+      "purchaseCost": "Koszt zakupu",
+      "currency": "Waluta",
+      "expirationDate": "Data wygaśnięcia",
+      "reassignable": "Stanowiska można przypisać ponownie (po przyjęciu zwrotu)",
+      "notes": "Notatki",
+      "productKey": "Klucz produktu",
+      "newProductKey": "Zastąp klucz produktu (pozostaw puste, aby zachować)",
+      "currentKey": "Bieżący klucz produktu:",
+      "removeKey": "Usuń zapisany klucz produktu",
+      "errors": {
+        "nameRequired": "Wpisz nazwę licencji.",
+        "seatsInvalid": "Liczba stanowisk musi być liczbą całkowitą nie mniejszą niż 1.",
+        "saveFailed": "Nie udało się zapisać licencji."
+      }
+    },
+    "productKey": {
+      "reveal": "Pokaż",
+      "hide": "Ukryj",
+      "none": "Brak zapisanego klucza produktu",
+      "revealFailed": "Nie można wyświetlić klucza produktu."
+    },
+    "fields": {
+      "seats": "Stanowiska",
+      "expires": "Wygasa",
+      "reassignable": "Można przypisać ponownie",
+      "purchaseCost": "Koszt zakupu",
+      "manufacturer": "Producent",
+      "vendor": "Dostawca",
+      "software": "Oprogramowanie",
+      "orderNumber": "Numer zamówienia",
+      "purchaseDate": "Data zakupu",
+      "licensedTo": "Licencjobiorca",
+      "productKey": "Klucz produktu",
+      "notes": "Notatki"
+    },
+    "seatTable": {
+      "title": "Posiadacze stanowisk",
+      "holder": "Posiadacz",
+      "checkedOut": "Wydano",
+      "expectedCheckin": "Planowany zwrot",
+      "note": "Notatka",
+      "actions": "Akcje",
+      "empty": "Żadne stanowisko nie jest wydane.",
+      "consumedNote": "Ta licencja nie może być przypisana ponownie: stanowisko jest zużywane w momencie wydania i nie można przyjąć jego zwrotu."
+    },
+    "checkOut": {
+      "title": "Wydaj stanowisko",
+      "submit": "Wydaj stanowisko",
+      "noSeatsTooltip": "Wszystkie stanowiska są wydane. Najpierw przyjmij zwrot stanowiska.",
+      "errors": {
+        "holderKind": "Stanowiska można wydawać tylko kontaktowi, użytkownikowi lub zasobowi."
+      }
+    },
+    "checkIn": {
+      "title": "Przyjmij zwrot stanowiska",
+      "submit": "Przyjmij zwrot stanowiska",
+      "submitting": "Przyjmowanie zwrotu...",
+      "summary": "Zwróć stanowisko licencji {{license}}.",
+      "summaryWithHolder": "Przyjmij zwrot stanowiska licencji {{license}} należącego do: {{holder}}.",
+      "noteLabel": "Notatka",
+      "notePlaceholder": "Opcjonalna notatka o zwrocie",
+      "errors": {
+        "failed": "Nie udało się przyjąć zwrotu stanowiska."
+      }
+    },
+    "assetCard": {
+      "title": "Stanowiska licencji",
+      "checkedOut": "Wydano {{date}}",
+      "expectedCheckin": "termin zwrotu: {{date}}"
+    }
   }
 }
