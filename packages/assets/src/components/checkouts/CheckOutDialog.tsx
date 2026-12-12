@@ -53,6 +53,8 @@ export interface CheckOutDialogProps {
   /** Asset ID to check out when using the default `checkOutAsset` action. */
   assetId?: string;
   clientId: string;
+  /** Optional display name for `clientId`, shown when `holderKind === 'client'` (never show raw UUIDs). */
+  clientName?: string;
   /** Asset ID excluded from the asset-holder picker (defaults to `assetId`). */
   excludeAssetId?: string;
   /** Allowed holder kinds in the segmented control. Defaults to S13 kinds: contact, user, location, asset. */
@@ -63,6 +65,14 @@ export interface CheckOutDialogProps {
   itemSummary?: string;
   /** Optional dialog title override. */
   title?: string;
+  /** Optional submit button label override (e.g. "Issue" or "Install"). */
+  submitLabel?: string;
+  /** Optional submitting button label override (e.g. "Issuing..." or "Installing..."). */
+  submittingLabel?: string;
+  /** Whether to render the expected check-in date picker (default true; false for non-returnable consumables). */
+  showExpectedCheckin?: boolean;
+  /** Additional submit disable flag (e.g. when injected `extraFields` has invalid input). */
+  isSubmitDisabled?: boolean;
   /** Pass true to atomically transfer an already-checked-out asset. */
   transfer?: boolean;
   /** Extension point for later slices (acceptance, email toggles, etc.). */
@@ -90,11 +100,16 @@ export function CheckOutDialog({
   onClose,
   assetId,
   clientId,
+  clientName,
   excludeAssetId,
   allowedHolderKinds = DEFAULT_CHECKOUT_HOLDER_KINDS,
   defaultHolderKind,
   itemSummary,
   title,
+  submitLabel,
+  submittingLabel,
+  showExpectedCheckin = true,
+  isSubmitDisabled = false,
   transfer = false,
   extraFields,
   onConfirm,
@@ -132,12 +147,12 @@ export function CheckOutDialog({
   useEffect(() => {
     if (!isOpen) return;
     setHolderKind(initialKind);
-    setHolderId('');
+    setHolderId(initialKind === 'client' ? clientId : '');
     setSelectedAssetLabel('');
     setExpectedCheckinDate(undefined);
     setNote('');
     setErrorMessage(null);
-  }, [isOpen, initialKind]);
+  }, [isOpen, initialKind, clientId]);
 
   useEffect(() => {
     if (!isOpen || !clientId) return;
@@ -208,7 +223,7 @@ export function CheckOutDialog({
   const handleKindChange = (nextKind: CheckoutHolderKind) => {
     if (nextKind === holderKind) return;
     setHolderKind(nextKind);
-    setHolderId('');
+    setHolderId(nextKind === 'client' ? clientId : '');
     setSelectedAssetLabel('');
     setErrorMessage(null);
   };
@@ -236,7 +251,7 @@ export function CheckOutDialog({
     setErrorMessage(null);
 
     // Serialize local calendar date safely without UTC off-by-one-day drift.
-    const expectedCheckinAt = expectedCheckinDate
+    const expectedCheckinAt = showExpectedCheckin && expectedCheckinDate
       ? (toCalendarDateString(expectedCheckinDate) ?? null)
       : null;
     const trimmedNote = note.trim() || null;
@@ -309,12 +324,12 @@ export function CheckOutDialog({
       <Button
         id={`${id}-submit`}
         type="button"
-        disabled={saving || !holderId.trim()}
+        disabled={saving || !holderId.trim() || isSubmitDisabled}
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {saving
-          ? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' })
-          : t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' })}
+          ? (submittingLabel ?? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' }))
+          : (submitLabel ?? t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' }))}
       </Button>
     </div>
   );
@@ -466,28 +481,46 @@ export function CheckOutDialog({
                 })}
               />
             ) : null}
+
+            {holderKind === 'client' ? (
+              <div className="space-y-1.5">
+                <Label>{t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}</Label>
+                <div
+                  id={`${id}-client-summary`}
+                  className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]"
+                >
+                  <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+                  <span>
+                    {clientName?.trim() ||
+                      t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' })}
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-expected-checkin`}>
-              {t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-            </Label>
-            <DatePicker
-              id={`${id}-expected-checkin`}
-              label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-              value={expectedCheckinDate}
-              onChange={setExpectedCheckinDate}
-              clearable={true}
-              disabled={saving}
-              placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
-                defaultValue: 'Optional return date',
-              })}
-            />
-          </div>
+          {showExpectedCheckin ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-expected-checkin`}>
+                {t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+              </Label>
+              <DatePicker
+                id={`${id}-expected-checkin`}
+                label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+                value={expectedCheckinDate}
+                onChange={setExpectedCheckinDate}
+                clearable={true}
+                disabled={saving}
+                placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
+                  defaultValue: 'Optional return date',
+                })}
+              />
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <TextArea

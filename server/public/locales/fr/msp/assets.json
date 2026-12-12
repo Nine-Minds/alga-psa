@@ -2618,7 +2618,8 @@
       "errors": {
         "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
         "failed": "Impossible d’attribuer l’actif."
-      }
+      },
+      "thisClient": "Ce client"
     },
     "checkIn": {
       "title": "Restituer l’actif",

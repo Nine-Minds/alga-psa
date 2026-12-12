@@ -311,4 +311,63 @@ describe('CheckOutDialog (F019)', () => {
     expect(mockToastError).toHaveBeenCalledWith('Asset is already checked out');
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('supports client holder kind (showing clientName, never raw clientId) and optional product checkout props', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+
+    render(
+      <CheckOutDialog
+        isOpen={true}
+        onClose={onClose}
+        clientId={CLIENT_ID}
+        clientName="Acme Corp"
+        allowedHolderKinds={['contact', 'user', 'location', 'client']}
+        defaultHolderKind="contact"
+        submitLabel="Issue"
+        submittingLabel="Issuing..."
+        showExpectedCheckin={false}
+        onConfirm={onConfirm}
+      />
+    );
+
+    // Expected check-in date picker is hidden for consumables
+    expect(document.getElementById('asset-checkout-dialog-expected-checkin')).toBeNull();
+    expect(document.getElementById('asset-checkout-dialog-submit')).toHaveTextContent('Issue');
+
+    // Switch to client holder tab -> auto-selects clientId and displays clientName (never raw UUID)
+    fireEvent.click(document.getElementById('asset-checkout-dialog-kind-client')!);
+    const summary = document.getElementById('asset-checkout-dialog-client-summary');
+    expect(summary).not.toBeNull();
+    expect(summary).toHaveTextContent('Acme Corp');
+    expect(summary).not.toHaveTextContent(CLIENT_ID);
+
+    fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+    await waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledWith({
+        holder: { kind: 'client', id: CLIENT_ID },
+        expectedCheckinAt: null,
+        note: null,
+      });
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('falls back to "This client" when clientName is omitted and honors isSubmitDisabled', () => {
+    render(
+      <CheckOutDialog
+        isOpen={true}
+        onClose={vi.fn()}
+        clientId={CLIENT_ID}
+        allowedHolderKinds={['client']}
+        defaultHolderKind="client"
+        isSubmitDisabled={true}
+      />
+    );
+
+    const summary = document.getElementById('asset-checkout-dialog-client-summary');
+    expect(summary).toHaveTextContent('This client');
+    expect(summary).not.toHaveTextContent(CLIENT_ID);
+    expect(document.getElementById('asset-checkout-dialog-submit')).toBeDisabled();
+  });
 });

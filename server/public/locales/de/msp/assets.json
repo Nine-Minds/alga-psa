@@ -2618,7 +2618,8 @@
       "errors": {
         "holderRequired": "Bitte wählen Sie vor der Ausgabe einen Empfänger aus.",
         "failed": "Asset konnte nicht ausgegeben werden."
-      }
+      },
+      "thisClient": "Dieser Kunde"
     },
     "checkIn": {
       "title": "Asset zurücknehmen",

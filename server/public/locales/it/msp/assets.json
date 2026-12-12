@@ -2618,7 +2618,8 @@
       "errors": {
         "holderRequired": "Seleziona un assegnatario prima di procedere.",
         "failed": "Impossibile assegnare l’asset in uscita."
-      }
+      },
+      "thisClient": "Questo cliente"
     },
     "checkIn": {
       "title": "Riconsegna asset",

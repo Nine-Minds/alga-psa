@@ -528,7 +528,8 @@
       "inventoryUpdate": "Permission denied: inventory update required",
       "settingsUpdate": "Permission denied: settings update required",
       "vendorCreate": "Permission denied: vendor create required",
-      "vendorUpdate": "Permission denied: vendor update required"
+      "vendorUpdate": "Permission denied: vendor update required",
+      "assetRead": "Permission denied: asset read required"
     },
     "productSettings": {
       "alreadyExists": "Inventory settings already exist for this product. Please refresh and try again.",
@@ -537,7 +538,8 @@
       "productNotFound": "Product not found. It may have been updated or deleted. Please refresh and try again.",
       "productsOnly": "Inventory can only be enabled on products.",
       "removeComponentsFirst": "Remove all kit components before clearing the kit flag.",
-      "serializedUnitsExist": "This product has serialized units. Move, retire, or remove those units before disabling serialization."
+      "serializedUnitsExist": "This product has serialized units. Move, retire, or remove those units before disabling serialization.",
+      "invalidAssetRole": "Choose a valid asset role."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "This purchase order is cancelled and cannot be edited.",
@@ -670,7 +672,14 @@
       "moveUnitsBeforeDeactivate": "Move or retire all units from this location before deactivating it.",
       "nameRequired": "Location name is required.",
       "notFound": "Location not found. It may have been updated or deleted. Please refresh and try again.",
-      "recordInvalid": "One of the selected location records is no longer valid. Please refresh and try again."
+      "recordInvalid": "One of the selected location records is no longer valid. Please refresh and try again.",
+      "clientRequired": "Select a client for a client-site stock location.",
+      "clientNotFound": "Selected client was not found. Please choose another client.",
+      "clientOnlyForClientSite": "Only client-site locations can be assigned to a client.",
+      "clientSiteCannotBeDefault": "A client-site location cannot be set as the default stock location.",
+      "cannotChangeOwnershipWithStock": "Move all stock out of this location before changing its client ownership.",
+      "cannotChangeOwnershipWithUnits": "Move or retire all units from this location before changing its client ownership.",
+      "cannotChangeOwnershipWithCheckouts": "Check in all open product checkouts from this location before changing its client ownership."
     },
     "stockUnits": {
       "conflict": "This stock-unit lookup conflicts with an existing record. Please refresh and try again.",
@@ -711,6 +720,22 @@
       "hasOpenPurchaseOrders": "Cannot deactivate a vendor with open purchase orders",
       "nameRequired": "Vendor name is required",
       "notFound": "Vendor not found"
+    },
+    "stockPools": {
+      "clientNotFound": "Client not found. It may have been deleted. Please refresh and try again.",
+      "holderClientMismatch": "Selected holder does not belong to this client.",
+      "holderNotFound": "Selected holder was not found. Please choose another holder.",
+      "inactiveLocation": "Selected location is inactive.",
+      "inactiveUser": "Selected user is inactive and cannot hold equipment.",
+      "insufficientStock": "Not enough available stock at this location.",
+      "invalidHolderKind": "Selected holder type is not allowed for this item.",
+      "invalidQuantity": "Quantity must be a positive whole number.",
+      "invalidStockLocation": "Stock location is not active for this client.",
+      "nonMspUser": "Selected user is not an MSP staff user.",
+      "productNotFound": "Product not found. Refresh and try again.",
+      "serializedProductNotSupported": "Serialized products cannot be checked out from spare-stock pools.",
+      "sharedMailboxContact": "Shared mailbox contacts cannot hold equipment.",
+      "unsupportedProductRole": "This product is not configured as an accessory, consumable, or component."
     }
   },
   "ghostUsage": {
@@ -1065,7 +1090,8 @@
       "product": "Product",
       "sku": "SKU",
       "stock": "Stock",
-      "type": "Type"
+      "type": "Type",
+      "client": "Client"
     },
     "count": "{{n}} location",
     "countPlural": "{{n}} locations",
@@ -1122,7 +1148,8 @@
       "warehouse": "Warehouse"
     },
     "updated": "Location updated.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Select a client for a client-site location"
   },
   "margin": {
     "columns": {
@@ -1707,7 +1734,10 @@
       "receive": "Receive"
     },
     "badge": {
-      "serial": "Serial"
+      "serial": "Serial",
+      "accessory": "Accessory",
+      "consumable": "Consumable",
+      "component": "Component"
     },
     "bulk": {
       "printLabels": "Print labels",
@@ -2129,5 +2159,44 @@
       "writtenOff": "Written off: "
     },
     "truncatedNotice": "Showing the most recent {{count}} events — the totals above still cover the whole period. Narrow the date range to see everything itemized."
+  },
+  "stockPools": {
+    "title": "Spare-stock pools",
+    "subtitle": "Accessories, consumables, and components held at this client’s stock locations.",
+    "loadError": "Unable to load spare-stock pools right now.",
+    "emptyTitle": "No spare stock yet",
+    "emptyDescription": "Receive accessory, consumable, or component products into this client’s stock locations to check out, issue, or install them here.",
+    "availableCount": "{{count}} available",
+    "roles": {
+      "accessories": "Accessories",
+      "consumables": "Consumables",
+      "components": "Components"
+    },
+    "columns": {
+      "product": "Product",
+      "location": "Location",
+      "onHand": "On hand",
+      "checkedOut": "Checked out"
+    },
+    "actions": {
+      "checkOut": "Check out",
+      "checkingOut": "Checking out…",
+      "issue": "Issue",
+      "issuing": "Issuing…",
+      "install": "Install",
+      "installing": "Installing…"
+    },
+    "dialog": {
+      "checkOutTitle": "Check out accessory",
+      "issueTitle": "Issue consumable",
+      "installTitle": "Install component",
+      "itemSummary": "{{product}} — {{location}} ({{available}} available)",
+      "quantityInvalid": "Enter a whole number between 1 and {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Accessory checked out.",
+      "issued": "Consumable issued.",
+      "installed": "Component installed."
+    }
   }
 }

@@ -528,7 +528,8 @@
       "inventoryUpdate": "Toestemming geweigerd: bijwerkrechten voor voorraad vereist",
       "settingsUpdate": "Toestemming geweigerd: bijwerkrechten voor instellingen vereist",
       "vendorCreate": "Toestemming geweigerd: aanmaakrechten voor leveranciers vereist",
-      "vendorUpdate": "Toestemming geweigerd: bijwerkrechten voor leveranciers vereist"
+      "vendorUpdate": "Toestemming geweigerd: bijwerkrechten voor leveranciers vereist",
+      "assetRead": "Toegang geweigerd: leesrechten voor assets vereist"
     },
     "productSettings": {
       "alreadyExists": "Er bestaan al voorraadinstellingen voor dit product. Vernieuw de pagina en probeer het opnieuw.",
@@ -537,7 +538,8 @@
       "productNotFound": "Product niet gevonden. Dit is mogelijk bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "productsOnly": "Voorraadbeheer kan alleen voor producten worden ingeschakeld.",
       "removeComponentsFirst": "Verwijder alle kitcomponenten voordat u de kitmarkering opheft.",
-      "serializedUnitsExist": "Dit product heeft eenheden met serienummer. Verplaats, buiten gebruik stel of verwijder die eenheden voordat u serienummers uitschakelt."
+      "serializedUnitsExist": "Dit product heeft eenheden met serienummer. Verplaats, buiten gebruik stel of verwijder die eenheden voordat u serienummers uitschakelt.",
+      "invalidAssetRole": "Kies een geldige assetrol."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Deze inkooporder is geannuleerd en kan niet worden bewerkt.",
@@ -670,7 +672,14 @@
       "moveUnitsBeforeDeactivate": "Verplaats alle eenheden van deze locatie of stel ze buiten gebruik voordat u deze deactiveert.",
       "nameRequired": "De locatienaam is verplicht.",
       "notFound": "Locatie niet gevonden. Deze is mogelijk bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "recordInvalid": "Een van de geselecteerde locatierecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw."
+      "recordInvalid": "Een van de geselecteerde locatierecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
+      "clientRequired": "Selecteer een klant voor een klantlocatie.",
+      "clientNotFound": "De geselecteerde klant is niet gevonden. Kies een andere klant.",
+      "clientOnlyForClientSite": "Alleen klantlocaties kunnen aan een klant worden gekoppeld.",
+      "clientSiteCannotBeDefault": "Een klantlocatie kan niet worden ingesteld als standaard voorraadlocatie.",
+      "cannotChangeOwnershipWithStock": "Verplaats alle voorraad uit deze locatie voordat u de klanteigenaar wijzigt.",
+      "cannotChangeOwnershipWithUnits": "Verplaats of verwijder alle eenheden van deze locatie voordat u de klanteigenaar wijzigt.",
+      "cannotChangeOwnershipWithCheckouts": "Check alle openstaande productuitgiftes van deze locatie in voordat u de klanteigenaar wijzigt."
     },
     "stockUnits": {
       "conflict": "Deze zoekopdracht naar voorraadeenheden is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
@@ -711,6 +720,22 @@
       "hasOpenPurchaseOrders": "Een leverancier met openstaande inkooporders kan niet worden gedeactiveerd",
       "nameRequired": "Leveranciersnaam is verplicht",
       "notFound": "Leverancier niet gevonden"
+    },
+    "stockPools": {
+      "clientNotFound": "Klant niet gevonden. Deze is mogelijk verwijderd. Vernieuw en probeer opnieuw.",
+      "holderClientMismatch": "De geselecteerde houder behoort niet tot deze klant.",
+      "holderNotFound": "De geselecteerde houder is niet gevonden. Kies een andere houder.",
+      "inactiveLocation": "De geselecteerde locatie is inactief.",
+      "inactiveUser": "De geselecteerde gebruiker is inactief en kan geen apparatuur beheren.",
+      "insufficientStock": "Onvoldoende beschikbare voorraad op deze locatie.",
+      "invalidHolderKind": "Het geselecteerde type houder is niet toegestaan voor dit artikel.",
+      "invalidQuantity": "De hoeveelheid moet een positief geheel getal zijn.",
+      "invalidStockLocation": "De voorraadlocatie is niet actief voor deze klant.",
+      "nonMspUser": "De geselecteerde gebruiker is geen MSP-medewerker.",
+      "productNotFound": "Product niet gevonden. Vernieuw en probeer opnieuw.",
+      "serializedProductNotSupported": "Geserialiseerde producten kunnen niet vanuit reservevoorraadpools worden uitgegeven.",
+      "sharedMailboxContact": "Gedeelde postvakcontacten kunnen geen apparatuur beheren.",
+      "unsupportedProductRole": "Dit product is niet geconfigureerd als accessoire, verbruiksartikel of onderdeel."
     }
   },
   "ghostUsage": {
@@ -1065,7 +1090,8 @@
       "product": "Product",
       "sku": "SKU",
       "stock": "Voorraad",
-      "type": "Type"
+      "type": "Type",
+      "client": "Klant"
     },
     "count": "{{n}} locatie",
     "countPlural": "{{n}} locaties",
@@ -1122,7 +1148,8 @@
       "warehouse": "Magazijn"
     },
     "updated": "Locatie bijgewerkt.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Selecteer een klant voor een klantlocatie"
   },
   "margin": {
     "columns": {
@@ -1707,7 +1734,10 @@
       "receive": "Ontvangen"
     },
     "badge": {
-      "serial": "Serienummer"
+      "serial": "Serienummer",
+      "accessory": "Accessoire",
+      "consumable": "Verbruiksartikel",
+      "component": "Onderdeel"
     },
     "bulk": {
       "printLabels": "Labels afdrukken",
@@ -2129,5 +2159,44 @@
       "writtenOff": "Afgeschreven: "
     },
     "truncatedNotice": "De meest recente {{count}} gebeurtenissen worden getoond — de totalen hierboven dekken nog steeds de hele periode. Verklein het datumbereik om alles gespecificeerd te zien."
+  },
+  "stockPools": {
+    "title": "Reservevoorraadpools",
+    "subtitle": "Accessoires, verbruiksartikelen en onderdelen op de voorraadlocaties van deze klant.",
+    "loadError": "Kan reservevoorraadpools momenteel niet laden.",
+    "emptyTitle": "Nog geen reservevoorraad",
+    "emptyDescription": "Ontvang accessoires, verbruiksartikelen of onderdelen op de voorraadlocaties van deze klant om ze hier uit te geven of te installeren.",
+    "availableCount": "{{count}} beschikbaar",
+    "roles": {
+      "accessories": "Accessoires",
+      "consumables": "Verbruiksartikelen",
+      "components": "Onderdelen"
+    },
+    "columns": {
+      "product": "Product",
+      "location": "Locatie",
+      "onHand": "Op voorraad",
+      "checkedOut": "Uitgegeven"
+    },
+    "actions": {
+      "checkOut": "Uitchecken",
+      "checkingOut": "Uitchecken…",
+      "issue": "Uitgeven",
+      "issuing": "Uitgeven…",
+      "install": "Installeren",
+      "installing": "Installeren…"
+    },
+    "dialog": {
+      "checkOutTitle": "Accessoire uitchecken",
+      "issueTitle": "Verbruiksartikel uitgeven",
+      "installTitle": "Onderdeel installeren",
+      "itemSummary": "{{product}} — {{location}} ({{available}} beschikbaar)",
+      "quantityInvalid": "Voer een geheel getal tussen 1 en {{max}} in."
+    },
+    "toast": {
+      "checkedOut": "Accessoire uitgecheckt.",
+      "issued": "Verbruiksartikel uitgegeven.",
+      "installed": "Onderdeel geïnstalleerd."
+    }
   }
 }

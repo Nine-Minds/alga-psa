@@ -2626,7 +2626,8 @@
       "errors": {
         "holderRequired": "Wybierz odbiorcę przed wydaniem zasobu.",
         "failed": "Nie udało się wydać zasobu."
-      }
+      },
+      "thisClient": "Ten klient"
     },
     "checkIn": {
       "title": "Przyjmij zwrot zasobu",

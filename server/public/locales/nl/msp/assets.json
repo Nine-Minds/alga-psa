@@ -2618,7 +2618,8 @@
       "errors": {
         "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
         "failed": "Kan asset niet uitgeven."
-      }
+      },
+      "thisClient": "Deze klant"
     },
     "checkIn": {
       "title": "Asset innemen",

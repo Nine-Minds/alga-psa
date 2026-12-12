@@ -58,9 +58,15 @@ export async function queryStockLocations(
   opts?: { includeInactive?: boolean; includeStock?: boolean },
 ): Promise<IStockLocation[]> {
   if (!opts?.includeStock) {
-    const query = trx('stock_locations').where({ tenant });
-    if (!opts?.includeInactive) query.andWhere({ is_active: true });
-    return (await query.orderBy('name', 'asc')) as IStockLocation[];
+    const query = trx('stock_locations as loc')
+      .leftJoin('clients as c', function () {
+        this.on('loc.client_id', '=', 'c.client_id').andOn('loc.tenant', '=', 'c.tenant');
+      })
+      .where('loc.tenant', tenant);
+    if (!opts?.includeInactive) query.andWhere('loc.is_active', true);
+    return (await query
+      .orderBy('loc.name', 'asc')
+      .select('loc.*', 'c.client_name as client_name')) as IStockLocation[];
   }
 
   const levelAgg = trx('stock_levels')
@@ -79,6 +85,9 @@ export async function queryStockLocations(
     .groupBy('tenant', 'location_id')
     .as('un');
   const query = trx('stock_locations as loc')
+    .leftJoin('clients as c', function () {
+      this.on('loc.client_id', '=', 'c.client_id').andOn('loc.tenant', '=', 'c.tenant');
+    })
     .leftJoin(levelAgg, function () {
       this.on('lvl.location_id', '=', 'loc.location_id').andOn('lvl.tenant', '=', 'loc.tenant');
     })
@@ -91,6 +100,7 @@ export async function queryStockLocations(
     .orderBy('loc.name', 'asc')
     .select(
       'loc.*',
+      'c.client_name as client_name',
       trx.raw('COALESCE(lvl.item_type_count, 0) as item_type_count'),
       trx.raw('COALESCE(lvl.on_hand_qty, 0) as on_hand_qty'),
       trx.raw('COALESCE(un.unit_count, 0) as unit_count'),
@@ -108,6 +118,12 @@ export async function queryStockLocation(
   tenant: string,
   locationId: string,
 ): Promise<IStockLocation | null> {
-  const row = await trx('stock_locations').where({ tenant, location_id: locationId }).first();
+  const row = await trx('stock_locations as loc')
+    .leftJoin('clients as c', function () {
+      this.on('loc.client_id', '=', 'c.client_id').andOn('loc.tenant', '=', 'c.tenant');
+    })
+    .where({ 'loc.tenant': tenant, 'loc.location_id': locationId })
+    .select('loc.*', 'c.client_name as client_name')
+    .first();
   return (row ?? null) as IStockLocation | null;
 }
