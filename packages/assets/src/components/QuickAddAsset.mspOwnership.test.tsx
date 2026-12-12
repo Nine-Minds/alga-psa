@@ -179,14 +179,13 @@ describe('QuickAddAsset MSP ownership binding (F087)', () => {
       expect(lockedPicker).not.toBeNull();
       expect(lockedPicker).toBeDisabled();
       expect(lockedPicker.value).toBe(OWN_CLIENT_ID);
+      expect(document.getElementById('quick-add-asset-msp-client-hint')).toHaveTextContent(
+        'MSP-owned assets belong to your own company (Nine Minds MSP).'
+      );
+      expect(mockPreviewAssetNumber).toHaveBeenCalledWith(OWN_CLIENT_ID);
+      expect(mockGetLocations).toHaveBeenCalledWith(OWN_CLIENT_ID);
+      expect(mockGetContacts).toHaveBeenCalledWith(OWN_CLIENT_ID);
     });
-
-    expect(document.getElementById('quick-add-asset-msp-client-hint')).toHaveTextContent(
-      'MSP-owned assets belong to your own company (Nine Minds MSP).'
-    );
-    expect(mockPreviewAssetNumber).toHaveBeenCalledWith(OWN_CLIENT_ID);
-    expect(mockGetLocations).toHaveBeenCalledWith(OWN_CLIENT_ID);
-    expect(mockGetContacts).toHaveBeenCalledWith(OWN_CLIENT_ID);
 
     // Fill required fields and submit
     fireEvent.change(document.getElementById('asset-name-input')!, { target: { value: 'MSP Spare Laptop' } });

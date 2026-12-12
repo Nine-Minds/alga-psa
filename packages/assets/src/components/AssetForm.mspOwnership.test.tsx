@@ -222,13 +222,13 @@ describe('AssetForm MSP ownership binding (F087)', () => {
       expect(mockGetTenantOwnClient).toHaveBeenCalled();
       expect(clientSelect.value).toBe(OWN_CLIENT_ID);
       expect(clientSelect).toBeDisabled();
+      expect(document.getElementById('asset-msp-client-hint')).toHaveTextContent(
+        'MSP-owned assets belong to your own company (Nine Minds MSP).'
+      );
+      expect(mockGetLocations).toHaveBeenCalledWith(OWN_CLIENT_ID);
+      expect(mockGetContacts).toHaveBeenCalledWith(OWN_CLIENT_ID, null);
+      expect(mockPreviewAssetNumber).toHaveBeenCalledWith(OWN_CLIENT_ID);
     });
-
-    const hint = document.getElementById('asset-msp-client-hint');
-    expect(hint).toHaveTextContent('MSP-owned assets belong to your own company (Nine Minds MSP).');
-    expect(mockGetLocations).toHaveBeenCalledWith(OWN_CLIENT_ID);
-    expect(mockGetContacts).toHaveBeenCalledWith(OWN_CLIENT_ID, null);
-    expect(mockPreviewAssetNumber).toHaveBeenCalledWith(OWN_CLIENT_ID);
 
     // Fill name and submit
     fireEvent.change(document.getElementById('name')!, { target: { value: 'Loaner ThinkPad' } });
