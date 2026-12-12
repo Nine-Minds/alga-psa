@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Staged migration record not found.",
         "invalidConflictResolution": "Invalid conflict resolution.",
         "conflictResolutionState": "Conflict resolutions cannot change while the job is {{state}}.",
-        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}."
+        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}.",
+        "snipeItFilesInvalid": "Select non-empty Snipe-IT JSON export files (including hardware.json).",
+        "snipeItFeedMissing": "Missing required Snipe-IT feed(s): {{files}}.",
+        "snipeItFeedDuplicate": "Duplicate Snipe-IT feeds: {{files}}. Select only one file per feed.",
+        "snipeItFeedUnknown": "Unrecognized Snipe-IT files: {{files}}. Use only the documented Snipe-IT JSON filenames.",
+        "snipeItUrlInvalid": "Enter a valid Snipe-IT http:// or https:// base URL without embedded credentials.",
+        "snipeItUrlUnsafe": "That Snipe-IT URL is not publicly reachable or attempted a redirect. Use the canonical public Snipe-IT URL.",
+        "snipeItTokenMissing": "Enter a Snipe-IT API token to pull data.",
+        "snipeItAuthFailed": "Snipe-IT rejected the API token. Verify the token and its read permissions.",
+        "snipeItRateLimited": "Snipe-IT rate-limited the pull request. Wait a moment and try again.",
+        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token."
       },
       "carried": {
         "title": "History retained",
@@ -2978,7 +2988,24 @@
         },
         "saved": "Configuration saved. Run preflight to validate it against the staged records.",
         "saving": "Saving…",
-        "save": "Save configuration"
+        "save": "Save configuration",
+        "assetStatusMapping": {
+          "title": "Asset status mapping",
+          "description": "Confirm how source status labels map to tenant asset statuses (pre-matched by label and kind).",
+          "empty": "No source status labels found.",
+          "kind": "Kind: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Supplier to vendor mapping",
+          "description": "Optionally map source suppliers to existing vendors. Leave blank to auto-match or create by supplier name.",
+          "empty": "No source suppliers found."
+        },
+        "checkouts": {
+          "title": "Checkouts (MSP staff holders)",
+          "userMappingTitle": "MSP staff user mapping",
+          "userMappingDescription": "Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).",
+          "userMappingEmpty": "No MSP staff holders in staged checkouts."
+        }
       },
       "home": {
         "title": "Migrations",
@@ -3211,7 +3238,8 @@
         "service_policy_alerts": "Service policy alerts",
         "service_categories": "Service categories",
         "document_folder_rules": "Document folder rules",
-        "knowledge_article_clients": "Knowledge base article client restrictions"
+        "knowledge_article_clients": "Knowledge base article client restrictions",
+        "checkouts": "Checkouts"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3284,6 +3312,19 @@
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
         "unknown": "This import could not be prepared."
+      },
+      "snipeIt": {
+        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.",
+        "modeLabel": "Import method",
+        "modeApi": "Connect to Snipe-IT API (read-only)",
+        "modeFiles": "Upload pulled Snipe-IT JSON files",
+        "baseUrlLabel": "Snipe-IT base URL",
+        "apiTokenLabel": "API token",
+        "tokenSecurityHint": "Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.",
+        "accountHelp": "Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.",
+        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.",
+        "pulling": "Pulling from Snipe-IT…",
+        "connectSubmit": "Pull & start import"
       }
     },
     "jobDetails": {

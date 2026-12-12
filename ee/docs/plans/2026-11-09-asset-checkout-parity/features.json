@@ -625,7 +625,7 @@
   {
     "id": "F077",
     "description": "Migration spec and appliers support checkouts, licenses, client stock locations and product stock as importable entities with external identifiers",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4",
       "FR-J J6"
@@ -634,7 +634,7 @@
   {
     "id": "F078",
     "description": "Snipe-IT connector authenticates with base URL and API token and pulls companies, locations, users, categories, manufacturers, models, status labels, suppliers and hardware with custom fields",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -650,7 +650,7 @@
   {
     "id": "F080",
     "description": "Snipe-IT mapping: companies to clients, users to contacts or MSP users, locations to client locations, models/categories to asset types and manufacturer/model, status labels to statuses, suppliers to vendors, with operator confirmation in preview (through FR-K reconciliation)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J2"
     ]
@@ -658,7 +658,7 @@
   {
     "id": "F081",
     "description": "Snipe-IT hardware imports as assets with serial, tag, purchase, warranty, notes and custom fields, and open checkouts import as engine checkouts preserving dates",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J3"
     ]
@@ -808,7 +808,7 @@
   {
     "id": "F099",
     "description": "Snipe-IT connector pulls open checkouts and checkout activity history in part 1",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1",
       "FR-J J7"
@@ -876,7 +876,7 @@
   {
     "id": "F107",
     "description": "Snipe-IT hardware reconciles against existing assets through FR-K so RMM-synced devices are enriched, not duplicated",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J9"
     ]

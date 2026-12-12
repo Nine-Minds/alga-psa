@@ -14,6 +14,7 @@ import {
 import type { AssetTypeField } from '@alga-psa/types';
 import { normalizeAssetTag } from '@alga-psa/shared/services/assetNumbering';
 import { normalizeProductSku } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import {
   asNonEmptyString,
   computeAssetEnrichment,
@@ -22,6 +23,7 @@ import {
   computeOrganizationEnrichment,
   expectedTargetEntityTypeForStagedEntity,
   extractAssetAssigneeRef,
+  extractPurchaseExtensionFields,
   extractSuppliedAssetTag,
   parseConflictResolution,
   parseImporterWinsFields,
@@ -623,7 +625,7 @@ async function populateMatchedFieldDifferences(
   );
   if (matchedAssets.length > 0) {
     const assetIds = [...new Set(matchedAssets.map((d) => d.targetEntityId!))];
-    const [assetRows, typeRows, statusRows] = await Promise.all([
+    const [assetRows, typeRows, statusRows, vendorRows, tenantCurrency] = await Promise.all([
       db
         .table<ExistingAssetEnrichmentRow>('assets')
         .whereIn('asset_id', assetIds)
@@ -657,9 +659,14 @@ async function populateMatchedFieldDifferences(
         .table<{ slug: string; fields_schema: unknown }>('asset_type_registry')
         .select('slug', 'fields_schema'),
       db
-        .table<{ slug: string; label: string; is_active: boolean }>('asset_statuses')
+        .table<{ slug: string; label: string; kind: string | null; display_order: number | null; is_active: boolean }>('asset_statuses')
         .where({ is_active: true })
-        .select('slug', 'label'),
+        .orderBy('display_order', 'asc')
+        .select('slug', 'label', 'kind', 'display_order'),
+      db
+        .table<{ vendor_id: string; vendor_name: string | null }>('vendors')
+        .select('vendor_id', 'vendor_name'),
+      resolveConfiguredTenantCurrency(knex, tenant).catch(() => null),
     ]);
 
     const assetsById = new Map(assetRows.map((row) => [row.asset_id, row]));
@@ -672,18 +679,39 @@ async function populateMatchedFieldDifferences(
       typeFieldsBySlug.set(row.slug, Array.isArray(parsed) ? parsed : []);
     }
 
-    const resolveStatus = (rawStatus: unknown): string | null => {
+    const vendorsByLowerName = new Map<string, string>();
+    const vendorIdSet = new Set<string>();
+    for (const vendor of vendorRows) {
+      vendorIdSet.add(vendor.vendor_id);
+      const nameKey = normalizeText(vendor.vendor_name);
+      if (nameKey && !vendorsByLowerName.has(nameKey)) {
+        vendorsByLowerName.set(nameKey, vendor.vendor_id);
+      }
+    }
+
+    const assetConfig = configuration.assets;
+    const statusMapping = assetConfig?.statusMapping ?? {};
+    const vendorMapping = assetConfig?.vendorMapping ?? {};
+
+    const resolveStatus = (rawStatus: unknown, rawStatusKind: string | undefined): string | null => {
       const raw = asNonEmptyString(rawStatus);
       if (!raw) return null;
+      if (Object.prototype.hasOwnProperty.call(statusMapping, raw) && statusMapping[raw]) {
+        return statusMapping[raw];
+      }
       const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
       const rawLower = raw.toLowerCase();
       const match = statusRows.find(
         (s) => s.slug.toLowerCase() === slugCandidate || s.label.toLowerCase() === rawLower
       );
-      return match?.slug ?? 'active';
+      if (match) return match.slug;
+      if (rawStatusKind) {
+        const kindMatch = statusRows.find((s) => (s.kind ?? '').toLowerCase() === rawStatusKind.toLowerCase());
+        if (kindMatch) return kindMatch.slug;
+      }
+      return 'active';
     };
 
-    const assetConfig = configuration.assets;
     for (const decision of matchedAssets) {
       const existing = assetsById.get(decision.targetEntityId!);
       if (!existing) continue;
@@ -711,6 +739,17 @@ async function populateMatchedFieldDifferences(
       const locRef = asNonEmptyString(decision.payload.location_package_record_id);
       const assigneeRef = extractAssetAssigneeRef(decision.payload);
       const notesRef = asNonEmptyString(decision.payload.notes_document_package_record_id);
+      const purchaseExt = extractPurchaseExtensionFields(decision.payload);
+      const mappedVendorId =
+        purchaseExt.vendor_name &&
+        Object.prototype.hasOwnProperty.call(vendorMapping, purchaseExt.vendor_name) &&
+        vendorIdSet.has(vendorMapping[purchaseExt.vendor_name])
+          ? vendorMapping[purchaseExt.vendor_name]
+          : null;
+      const resolvedVendorId =
+        mappedVendorId ??
+        (purchaseExt.vendor_id && vendorIdSet.has(purchaseExt.vendor_id) ? purchaseExt.vendor_id : null) ??
+        (purchaseExt.vendor_name ? vendorsByLowerName.get(purchaseExt.vendor_name.toLowerCase()) ?? null : null);
 
       const plan = computeAssetEnrichment({
         existing,
@@ -723,9 +762,15 @@ async function populateMatchedFieldDifferences(
         fallbackLocationRef: locRef,
         resolvedAssigneeContactId: assigneeRef ? plannedIds.contacts.get(assigneeRef) ?? null : null,
         fallbackAssigneeRef: assigneeRef,
-        resolvedStatusSlug: resolveStatus(decision.payload.status),
+        resolvedStatusSlug: resolveStatus(decision.payload.status, purchaseExt.status_kind),
         resolvedNotesDocumentId: notesRef ? plannedIds.documents.get(notesRef) ?? null : null,
         fallbackNotesRef: notesRef,
+        resolvedVendorId,
+        resolvedPurchaseCostCurrency:
+          purchaseExt.purchase_cost !== undefined
+            ? purchaseExt.purchase_cost_currency ?? tenantCurrency
+            : purchaseExt.purchase_cost_currency ?? null,
+        fallbackVendorName: purchaseExt.vendor_name ?? null,
       });
       decision.fieldDifferences = plan.differences;
     }
@@ -1111,6 +1156,21 @@ export async function computeReconciliationPlan(
             );
             const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
             result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
+          } else if (entityType === 'checkouts') {
+            // S11 applies open checkouts only; closed checkout history rows pulled
+            // from Snipe-IT activity logs (F099) are skipped cleanly without writing
+            // ledger rows or identity mappings so S12 can apply them later.
+            const isClosedHistory =
+              payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
+            result = isClosedHistory
+              ? {
+                  outcome: 'skipped',
+                  matchKey: null,
+                  targetEntityType: null,
+                  targetEntityId: null,
+                  conflictCandidates: [],
+                }
+              : newDecisionBase();
           } else {
             result = newDecisionBase();
           }
