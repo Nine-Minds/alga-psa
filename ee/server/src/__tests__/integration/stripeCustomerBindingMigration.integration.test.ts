@@ -1,10 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
+import type Stripe from 'stripe';
+import type { CoManagedUpgradePurchase } from '@alga-psa/co-managed';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { saveCustomer } from '../../lib/stripe/coManagedUpgradeCheckout';
 
 const require = createRequire(import.meta.url);
 const migration = require('../../../migrations/20261031090000_create_stripe_customer_bindings.cjs');
@@ -81,21 +84,131 @@ async function expectSentinelsIntact(ownerSchema = sentinelSchema) {
   expect(constraint.rows).toEqual([{ convalidated: true }]);
 }
 
-async function createFixture(options: { nullableExternalId?: boolean; distributeCustomers?: boolean } = {}) {
+async function createFixture(
+  options: { nullableExternalId?: boolean; distributeCustomers?: boolean; includeCustomerMetadata?: boolean } = {}
+) {
+  await db.raw(`DROP TABLE IF EXISTS ${fixtureTable('co_managed_upgrade_purchases')} CASCADE`);
+  await db.raw(`DROP TABLE IF EXISTS ${fixtureTable('license_state')} CASCADE`);
   await db.raw(`DROP TABLE IF EXISTS ${fixtureTable('stripe_customers')} CASCADE`);
   await db.raw(`DROP TABLE IF EXISTS ${fixtureTable('stripe_customer_bindings')} CASCADE`);
   await db.raw(`DROP TABLE IF EXISTS ${fixtureTable('tenants')} CASCADE`);
+  const metadataColumns = options.includeCustomerMetadata
+    ? `,
+      email text NOT NULL DEFAULT '',
+      name text,
+      metadata jsonb,
+      billing_tenant uuid`
+    : '';
   await db.raw(`
     CREATE TABLE ${fixtureTable('stripe_customers')} (
       tenant uuid NOT NULL,
       stripe_customer_id uuid NOT NULL DEFAULT gen_random_uuid(),
-      stripe_customer_external_id text ${options.nullableExternalId ? '' : 'NOT NULL'},
+      stripe_customer_external_id text ${options.nullableExternalId ? '' : 'NOT NULL'}${metadataColumns},
       PRIMARY KEY (tenant, stripe_customer_id),
       UNIQUE (tenant, stripe_customer_external_id)
     )`);
   if (isCitus && options.distributeCustomers !== false) {
     await db.raw(`SELECT create_distributed_table('${schema}.stripe_customers', 'tenant')`);
   }
+}
+
+async function createCoManagedCheckoutFixture(
+  options: { operationId?: string; customerId?: string } = {}
+): Promise<{ purchase: CoManagedUpgradePurchase; customer: Stripe.Customer }> {
+  const operationId = options.operationId ?? '00000000-0000-4000-8000-000000000101';
+  const customerId = options.customerId ?? 'cus_comanaged_checkout_1';
+  await createFixture({ includeCustomerMetadata: true });
+  await db.raw(`CREATE TABLE ${fixtureTable('tenants')} (tenant uuid PRIMARY KEY)`);
+  await db.raw(`CREATE TABLE ${fixtureTable('license_state')} (id integer PRIMARY KEY)`);
+  await db.raw(`
+    CREATE TABLE ${fixtureTable('co_managed_upgrade_purchases')} (
+      tenant uuid NOT NULL,
+      operation_id uuid NOT NULL,
+      requested_by uuid NOT NULL,
+      quantity integer NOT NULL,
+      billing_interval text NOT NULL,
+      price_id text NOT NULL,
+      state text NOT NULL,
+      customer_id text,
+      checkout_session_id text,
+      subscription_id text,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (tenant, operation_id)
+    )`);
+  await db('tenants').insert([{ tenant: tenantA }, { tenant: tenantB }]);
+  const now = new Date();
+  const [purchase] = await db<CoManagedUpgradePurchase>('co_managed_upgrade_purchases')
+    .insert({
+      tenant: tenantA,
+      operation_id: operationId,
+      requested_by: '00000000-0000-4000-8000-000000000201',
+      quantity: 3,
+      billing_interval: 'month',
+      price_id: 'price_test_monthly',
+      state: 'preparing',
+      customer_id: null,
+      checkout_session_id: null,
+      subscription_id: null,
+      created_at: now,
+      updated_at: now,
+    })
+    .returning('*');
+  const customer = {
+    id: customerId,
+    object: 'customer',
+    email: 'billing@tenant-a.example',
+    name: 'Tenant A',
+    metadata: { tenant_id: tenantA, operation_id: operationId },
+  } as unknown as Stripe.Customer;
+  return { purchase, customer };
+}
+
+function pauseAfterFirstStripeCustomersQuery(trx: Knex.Transaction) {
+  let resolveQueried!: () => void;
+  let releaseQuery!: () => void;
+  const stripeCustomersQueried = new Promise<void>((resolve) => {
+    resolveQueried = resolve;
+  });
+  const resumeAfterStripeCustomersQuery = new Promise<void>((resolve) => {
+    releaseQuery = resolve;
+  });
+  let intercepted = false;
+
+  const wrappedTrx = new Proxy(trx, {
+    apply(target, thisArg, argArray) {
+      const result = Reflect.apply(target, thisArg, argArray);
+      if (!intercepted && argArray[0] === 'stripe_customers' && result && typeof result.then === 'function') {
+        intercepted = true;
+        const originalThen = result.then.bind(result);
+        result.then = (onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) =>
+          originalThen(async (rows: unknown) => {
+            resolveQueried();
+            await resumeAfterStripeCustomersQuery;
+            return onFulfilled ? onFulfilled(rows) : rows;
+          }, onRejected);
+      }
+      return result;
+    },
+  });
+
+  return { wrappedTrx, stripeCustomersQueried, releaseQuery };
+}
+
+async function waitForAnyOwnershipMigrationTableLock(timeoutMs = 5_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const { rows } = await admin.raw(`
+      SELECT a.query
+      FROM pg_stat_activity a
+      JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted
+      WHERE a.application_name = 'stripe-binding-migration-regression'
+        AND a.query ILIKE 'LOCK TABLE stripe_customer%'
+      LIMIT 1`);
+    if (rows.length > 0) return String(rows[0].query);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('Ownership migration did not block on a Stripe customer table lock in time');
 }
 
 async function createLocalCustomerDistributedTenantGraph() {
@@ -531,5 +644,227 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     expect((await migrationResult).error).toBeNull();
     expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_binding_race' }).first('tenant'))
       .toEqual({ tenant: tenantA });
+  });
+
+  it('saveCustomer locks stripe_customer_bindings before stripe_customers so concurrent enforceOwnership never deadlocks', async () => {
+    const { purchase, customer } = await createCoManagedCheckoutFixture({
+      customerId: 'cus_comanaged_enforce_concurrent',
+    });
+    await db.schema.withSchema(schema).createTable('stripe_customer_bindings', (table) => {
+      table.text('stripe_customer_external_id').notNullable().primary();
+      table.uuid('tenant').notNullable();
+      table.timestamp('bound_at', { useTz: true }).notNullable().defaultTo(db.fn.now());
+      table.unique(['stripe_customer_external_id', 'tenant'], 'stripe_customer_bindings_owner_key');
+    });
+    if (isCitus) await db.raw(`SELECT create_reference_table('${schema}.stripe_customer_bindings')`);
+
+    let stripeCustomersQueried!: Promise<void>;
+    let releaseQuery: () => void = () => undefined;
+    let resolveReady!: () => void;
+    const hookReady = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+
+    const saveResult = db
+      .transaction(async (trx) => {
+        const hook = pauseAfterFirstStripeCustomersQuery(trx);
+        stripeCustomersQueried = hook.stripeCustomersQueried;
+        releaseQuery = hook.releaseQuery;
+        resolveReady();
+        await saveCustomer(hook.wrappedTrx, purchase, customer);
+      })
+      .then(
+        () => ({ error: null as (Error & { code?: string }) | null }),
+        (error: Error & { code?: string }) => ({ error })
+      );
+
+    await hookReady;
+    let blockedQuery = '';
+    let migrationResult!: Promise<{ error: (Error & { code?: string }) | null }>;
+    try {
+      await stripeCustomersQueried;
+      migrationResult = migration.enforceOwnership(db).then(
+        () => ({ error: null as (Error & { code?: string }) | null }),
+        (error: Error & { code?: string }) => ({ error })
+      );
+      blockedQuery = await waitForAnyOwnershipMigrationTableLock();
+    } finally {
+      releaseQuery();
+    }
+
+    const [saveOutcome, migrationOutcome] = await Promise.all([saveResult, migrationResult]);
+    expect(saveOutcome.error).toBeNull();
+    expect(migrationOutcome.error).toBeNull();
+    expect(blockedQuery).toMatch(/LOCK TABLE stripe_customer_bindings/i);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: false }]);
+    expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: customer.id }).first('tenant'))
+      .toEqual({ tenant: tenantA });
+    expect(await db('stripe_customers').where({ tenant: tenantA }).first('stripe_customer_external_id'))
+      .toEqual({ stripe_customer_external_id: customer.id });
+    expect(
+      await db('co_managed_upgrade_purchases')
+        .where({ tenant: tenantA, operation_id: purchase.operation_id })
+        .first('customer_id')
+    ).toEqual({ customer_id: customer.id });
+  });
+
+  it('saveCustomer locks stripe_customer_bindings before stripe_customers so concurrent validate_stripe_customer_binding_ownership never deadlocks', async () => {
+    const { purchase, customer } = await createCoManagedCheckoutFixture({
+      operationId: '00000000-0000-4000-8000-000000000102',
+      customerId: 'cus_comanaged_validate_concurrent',
+    });
+    await migration.enforceOwnership(db);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: false }]);
+
+    let stripeCustomersQueried!: Promise<void>;
+    let releaseQuery: () => void = () => undefined;
+    let resolveReady!: () => void;
+    const hookReady = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+
+    const saveResult = db
+      .transaction(async (trx) => {
+        const hook = pauseAfterFirstStripeCustomersQuery(trx);
+        stripeCustomersQueried = hook.stripeCustomersQueried;
+        releaseQuery = hook.releaseQuery;
+        resolveReady();
+        await saveCustomer(hook.wrappedTrx, purchase, customer);
+      })
+      .then(
+        () => ({ error: null as (Error & { code?: string }) | null }),
+        (error: Error & { code?: string }) => ({ error })
+      );
+
+    await hookReady;
+    let blockedQuery = '';
+    let migrationResult!: Promise<{ error: (Error & { code?: string }) | null }>;
+    try {
+      await stripeCustomersQueried;
+      migrationResult = validateMigration.up(db).then(
+        () => ({ error: null as (Error & { code?: string }) | null }),
+        (error: Error & { code?: string }) => ({ error })
+      );
+      blockedQuery = await waitForAnyOwnershipMigrationTableLock();
+    } finally {
+      releaseQuery();
+    }
+
+    const [saveOutcome, migrationOutcome] = await Promise.all([saveResult, migrationResult]);
+    expect(saveOutcome.error).toBeNull();
+    expect(migrationOutcome.error).toBeNull();
+    expect(blockedQuery).toMatch(/LOCK TABLE stripe_customer_bindings/i);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
+    expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: customer.id }).first('tenant'))
+      .toEqual({ tenant: tenantA });
+    expect(await db('stripe_customers').where({ tenant: tenantA }).first('stripe_customer_external_id'))
+      .toEqual({ stripe_customer_external_id: customer.id });
+    expect(
+      await db('co_managed_upgrade_purchases')
+        .where({ tenant: tenantA, operation_id: purchase.operation_id })
+        .first('customer_id')
+    ).toEqual({ customer_id: customer.id });
+  });
+
+  it('saveCustomer rolls back the binding insert when workspace billing ownership mismatches', async () => {
+    const { purchase, customer: rejectedCustomer } = await createCoManagedCheckoutFixture({
+      operationId: '00000000-0000-4000-8000-000000000103',
+      customerId: 'cus_comanaged_rejected_new',
+    });
+    await migration.enforceOwnership(db);
+    await validateMigration.up(db);
+
+    await db('stripe_customer_bindings').insert({
+      stripe_customer_external_id: 'cus_comanaged_existing_owner',
+      tenant: tenantA,
+    });
+    await db('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_comanaged_existing_owner',
+      email: 'existing@tenant-a.example',
+    });
+
+    await expect(
+      db.transaction((trx) => saveCustomer(trx, purchase, rejectedCustomer))
+    ).rejects.toThrow('Workspace billing ownership changed');
+
+    expect(
+      await db('stripe_customer_bindings').where({ stripe_customer_external_id: rejectedCustomer.id }).first()
+    ).toBeUndefined();
+    expect(
+      await db('stripe_customer_bindings').select('stripe_customer_external_id', 'tenant')
+    ).toEqual([{ stripe_customer_external_id: 'cus_comanaged_existing_owner', tenant: tenantA }]);
+    expect(
+      await db('stripe_customers').where({ tenant: tenantA }).select('stripe_customer_external_id')
+    ).toEqual([{ stripe_customer_external_id: 'cus_comanaged_existing_owner' }]);
+    expect(
+      await db('co_managed_upgrade_purchases')
+        .where({ tenant: tenantA, operation_id: purchase.operation_id })
+        .first('customer_id')
+    ).toEqual({ customer_id: null });
+  });
+
+  citusIt('drops pre-existing stripe_customers_binding_owner_fk from stripe_customers before undistributing stripe_customer_bindings', async () => {
+    await createFixture({ distributeCustomers: false });
+    await db.schema.withSchema(schema).createTable('stripe_customer_bindings', (table) => {
+      table.text('stripe_customer_external_id').notNullable().primary();
+      table.uuid('tenant').notNullable();
+      table.timestamp('bound_at', { useTz: true }).notNullable().defaultTo(db.fn.now());
+      table.unique(['stripe_customer_external_id', 'tenant'], 'stripe_customer_bindings_owner_key');
+    });
+    await db.raw('SELECT create_reference_table(?::regclass)', [`${schema}.stripe_customer_bindings`]);
+    await db('stripe_customer_bindings').insert({
+      stripe_customer_external_id: 'cus_preexisting_local_fk',
+      tenant: tenantA,
+    });
+    await db('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_preexisting_local_fk',
+    });
+    await db.raw(`
+      ALTER TABLE ${fixtureTable('stripe_customers')}
+      ADD CONSTRAINT stripe_customers_binding_owner_fk
+      FOREIGN KEY (stripe_customer_external_id, tenant)
+      REFERENCES ${fixtureTable('stripe_customer_bindings')} (stripe_customer_external_id, tenant)
+      NOT VALID`);
+
+    await migration.enforceOwnership(db);
+
+    const bindingDist = await db.raw(
+      "SELECT 1 FROM pg_catalog.pg_dist_partition WHERE logicalrelid = 'stripe_customer_bindings'::regclass"
+    );
+    expect(bindingDist.rows).toHaveLength(0);
+    const customersDist = await db.raw(
+      "SELECT 1 FROM pg_catalog.pg_dist_partition WHERE logicalrelid = 'stripe_customers'::regclass"
+    );
+    expect(customersDist.rows).toHaveLength(0);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: false }]);
+
+    await validateMigration.up(db);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
+
+    const rejectedUnboundWrite = db('stripe_customers')
+      .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_unbound_after_undistribute' })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedUnboundWrite).toBeInstanceOf(Error);
+
+    const rejectedCrossTenantWrite = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_preexisting_local_fk' })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedCrossTenantWrite).toBeInstanceOf(Error);
+
+    await db.transaction(async (trx) => {
+      await trx('stripe_customer_bindings').insert({
+        stripe_customer_external_id: 'cus_valid_after_undistribute',
+        tenant: tenantB,
+      });
+      await trx('stripe_customers').insert({
+        tenant: tenantB,
+        stripe_customer_external_id: 'cus_valid_after_undistribute',
+      });
+    });
+    expect(
+      await db('stripe_customers').where({ stripe_customer_external_id: 'cus_valid_after_undistribute' }).first('tenant')
+    ).toEqual({ tenant: tenantB });
   });
 });

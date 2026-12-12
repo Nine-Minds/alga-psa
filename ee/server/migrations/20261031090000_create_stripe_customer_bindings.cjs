@@ -24,9 +24,19 @@ async function isCitus(knex) {
 async function customersAreDistributed(knex, citus) {
   if (!citus) return false;
   const result = await knex.raw(
-    "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_dist_partition WHERE logicalrelid = 'stripe_customers'::regclass) AS present"
+    "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_dist_partition WHERE logicalrelid = 'stripe_customers'::regclass AND (partkey IS NOT NULL OR repmodel = 't')) AS present"
   );
   return Boolean(result.rows?.[0]?.present);
+}
+
+async function dropOwnerConstraintIfPresent(knex) {
+  const existing = await knex.raw(
+    "SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = 'stripe_customers'::regclass",
+    [OWNER_CONSTRAINT]
+  );
+  if (existing.rows.length > 0) {
+    await knex.raw(`ALTER TABLE stripe_customers DROP CONSTRAINT IF EXISTS ${OWNER_CONSTRAINT}`);
+  }
 }
 
 async function ensureBindingTable(knex, { citus, customersDistributed }) {
@@ -55,14 +65,20 @@ async function ensureBindingTable(knex, { citus, customersDistributed }) {
   );
   if (citus && hasReferenceFunction.rows?.[0]?.present) {
     const distribution = await knex.raw(
-      'SELECT partmethod FROM pg_catalog.pg_dist_partition WHERE logicalrelid = ?::regclass',
+      'SELECT partmethod, partkey, repmodel FROM pg_catalog.pg_dist_partition WHERE logicalrelid = ?::regclass',
       [TABLE]
     );
-    const bindingIsReference = distribution.rows?.[0]?.partmethod === 'n';
-    const bindingIsDistributed = distribution.rows?.length > 0;
+    const bindingPartition = distribution.rows?.[0];
+    const bindingIsReference = Boolean(
+      bindingPartition && bindingPartition.partmethod === 'n' && bindingPartition.repmodel === 't'
+    );
+    const bindingIsDistributed = Boolean(
+      bindingPartition && (bindingPartition.partkey !== null || bindingPartition.repmodel === 't')
+    );
 
     if (customersDistributed && !bindingIsReference) {
       if (bindingIsDistributed) {
+        await dropOwnerConstraintIfPresent(knex);
         await knex.raw('SELECT pg_catalog.undistribute_table(?::regclass)', [TABLE]);
       }
       // Citus requires reference-table conversion to finish before distributed
@@ -72,7 +88,7 @@ async function ensureBindingTable(knex, { citus, customersDistributed }) {
       // A prior rollout may already have replicated the binding table. Restore
       // it to a coordinator-local table before adding the local-to-local FK;
       // undistribution must run outside the enforcement transaction.
-      await knex.raw(`ALTER TABLE ${TABLE} DROP CONSTRAINT IF EXISTS ${OWNER_CONSTRAINT}`);
+      await dropOwnerConstraintIfPresent(knex);
       await knex.raw('SELECT pg_catalog.undistribute_table(?::regclass)', [TABLE]);
     }
   }
