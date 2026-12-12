@@ -214,7 +214,7 @@
   {
     "id": "T023",
     "description": "Playwright: create a license, check seats out from the detail screen, see used/total and seat on the contact Equipment section",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F048",
       "F049",
