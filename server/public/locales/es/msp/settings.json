@@ -3238,6 +3238,7 @@
         "service_policy_alerts": "Alertas de políticas de servicio",
         "service_categories": "Categorías de servicio",
         "document_folder_rules": "Reglas de carpetas de documentos",
+        "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos",
         "checkouts": "Asignaciones"
       },
       "states": {
@@ -3288,7 +3289,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Productos que coinciden con un SKU existente: {{count}}. Se vincularán y se dejarán sin cambios, sin crearlos de nuevo.",
         "VENDOR_PRODUCT_UNRESOLVED": "Filas de la lista de precios del proveedor sin un producto existente o preparado que coincida con su SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sin organización ({{entity}}): {{count}}. Configure un cliente predeterminado para ellos.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de ubicaciones sin los campos de dirección obligatorios: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Ubicaciones omitidas por no tener línea de dirección, ciudad o código de país de dos letras: {{count}}. Sus clientes, contactos, tickets y activos se importan de todos modos.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",

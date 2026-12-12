@@ -10,8 +10,14 @@ import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
+import {
+  KB_ARTICLE_CLIENTS_TABLE,
+  kbArticleClientScopeViolation,
+  type KbArticleClientScope,
+} from '@alga-psa/authorization/knowledgeBaseClientScope';
 import type {
   ArticleAudience,
+  ArticleStatus,
   ArticleType,
   IDocument,
   IKBArticleWithDocument,
@@ -25,6 +31,12 @@ export interface CreateKbArticleInput {
   categoryId?: string;
   reviewCycleDays?: number;
   content?: any; // BlockNote JSON
+  /** `draft` (the default) or `published`. Nothing else is created directly. */
+  status?: Extract<ArticleStatus, 'draft' | 'published'>;
+  /** `all` (the default) or `restricted` to `clientIds`. */
+  clientScope?: KbArticleClientScope;
+  /** The clients a `restricted` article is visible to. Ignored when the scope is `all`. */
+  clientIds?: string[];
 }
 
 export interface CreateKbArticleContext {
@@ -48,6 +60,7 @@ export const KB_ARTICLE_SELECT_COLUMNS = [
   'helpful_count',
   'not_helpful_count',
   'category_id',
+  'client_scope',
   'created_at',
   'updated_at',
   'created_by',
@@ -211,34 +224,6 @@ export async function createKbArticle(
     throw new Error(KB_ARTICLE_TITLE_REQUIRED);
   }
 
-  let slug = input.slug?.trim() || generateKbArticleSlug(input.title);
-  const articleType = input.articleType || 'how_to';
-  const audience = input.audience || 'internal';
-
-  // Ensure slug uniqueness — append a numeric suffix if needed
-  const existingSlug = await tenantScopedTable(knex, 'kb_articles', tenant)
-    .where({ slug })
-    .first();
-  if (existingSlug) {
-    // If the caller provided an explicit slug, treat collision as an error
-    if (input.slug?.trim()) {
-      throw new Error(KB_ARTICLE_SLUG_TAKEN);
-    }
-    // Otherwise auto-deduplicate
-    let suffix = 2;
-    while (true) {
-      const candidate = `${slug}-${suffix}`;
-      const collision = await tenantScopedTable(knex, 'kb_articles', tenant)
-        .where({ slug: candidate })
-        .first();
-      if (!collision) {
-        slug = candidate;
-        break;
-      }
-      suffix++;
-    }
-  }
-
   // Create the underlying document.
   const documentId = randomUUID();
   const now = new Date();
@@ -272,35 +257,135 @@ export async function createKbArticle(
     .where({ document_id: documentId })
     .first() as IDocument;
 
-  // Callers own the transaction, so a failed insert here rolls the document back too.
-  const articleId = randomUUID();
-  const nextReviewDue = input.reviewCycleDays
-    ? new Date(Date.now() + input.reviewCycleDays * 24 * 60 * 60 * 1000)
-    : null;
-
-  await tenantScopedTable(knex, 'kb_articles', tenant).insert({
-    tenant,
-    article_id: articleId,
-    document_id: document.document_id,
-    slug,
-    article_type: articleType,
-    audience,
-    status: 'draft',
-    review_cycle_days: input.reviewCycleDays || null,
-    next_review_due: nextReviewDue,
-    category_id: input.categoryId || null,
-    created_by: userId,
-    updated_by: userId,
-  });
-
-  const article = await tenantScopedTable(knex, 'kb_articles', tenant)
-    .select(KB_ARTICLE_SELECT_COLUMNS)
-    .where({ article_id: articleId })
-    .first();
+  const article = await createKbArticleForDocument(knex, context, document.document_id, input);
 
   return {
     ...article,
     document,
     document_name: document.document_name,
   } as unknown as IKBArticleWithDocument;
+}
+
+/**
+ * Creates the `kb_articles` row (and its client restriction) for a document
+ * that already exists. The single place a KB article row is written, so an
+ * importer that already owns a document — the Hudu KB pull, and the conversion
+ * of the documents it filed under `/Hudu KB` before articles existed — reuses
+ * the slug rules, the audience defaults and the restriction write instead of
+ * growing a second creation path.
+ *
+ * Callers own the transaction (a failed article insert must roll the document
+ * back too) and the authorization.
+ */
+export async function createKbArticleForDocument(
+  knex: Knex | Knex.Transaction,
+  context: CreateKbArticleContext,
+  documentId: string,
+  input: CreateKbArticleInput,
+): Promise<Record<string, unknown>> {
+  const { tenant, userId } = context;
+
+  if (!input.title?.trim()) {
+    throw new Error(KB_ARTICLE_TITLE_REQUIRED);
+  }
+
+  const articleType = input.articleType || 'how_to';
+  const audience = input.audience || 'internal';
+  const status = input.status === 'published' ? 'published' : 'draft';
+  const clientScope = input.clientScope === 'restricted' ? 'restricted' : 'all';
+
+  const violation = kbArticleClientScopeViolation(audience, clientScope);
+  if (violation) throw new Error(violation);
+
+  let slug = input.slug?.trim() || generateKbArticleSlug(input.title);
+  // Ensure slug uniqueness — append a numeric suffix if needed
+  const existingSlug = await tenantScopedTable(knex, 'kb_articles', tenant)
+    .where({ slug })
+    .first();
+  if (existingSlug) {
+    // If the caller provided an explicit slug, treat collision as an error
+    if (input.slug?.trim()) {
+      throw new Error(KB_ARTICLE_SLUG_TAKEN);
+    }
+    // Otherwise auto-deduplicate
+    let suffix = 2;
+    while (true) {
+      const candidate = `${slug}-${suffix}`;
+      const collision = await tenantScopedTable(knex, 'kb_articles', tenant)
+        .where({ slug: candidate })
+        .first();
+      if (!collision) {
+        slug = candidate;
+        break;
+      }
+      suffix++;
+    }
+  }
+
+  const articleId = randomUUID();
+  const nextReviewDue = input.reviewCycleDays
+    ? new Date(Date.now() + input.reviewCycleDays * 24 * 60 * 60 * 1000)
+    : null;
+  const publishedAt = status === 'published' ? new Date() : null;
+
+  await tenantScopedTable(knex, 'kb_articles', tenant).insert({
+    tenant,
+    article_id: articleId,
+    document_id: documentId,
+    slug,
+    article_type: articleType,
+    audience,
+    status,
+    client_scope: clientScope,
+    review_cycle_days: input.reviewCycleDays || null,
+    next_review_due: nextReviewDue,
+    category_id: input.categoryId || null,
+    published_at: publishedAt,
+    published_by: publishedAt ? userId : null,
+    created_by: userId,
+    updated_by: userId,
+  });
+
+  await replaceKbArticleClients(knex, tenant, articleId, clientScope === 'restricted' ? input.clientIds ?? [] : [], userId);
+
+  const article = await tenantScopedTable(knex, 'kb_articles', tenant)
+    .select(KB_ARTICLE_SELECT_COLUMNS)
+    .where({ article_id: articleId })
+    .first();
+
+  if (status === 'published') {
+    await syncKbArticleClientVisibility(knex as Knex.Transaction, tenant, article as never);
+  }
+
+  return article as Record<string, unknown>;
+}
+
+/**
+ * Replace the clients a restricted article is visible to. An `all` article
+ * keeps no rows at all, so the join table can never contradict the column.
+ * Callers own the transaction and the authorization, and must have validated
+ * that the client ids belong to the tenant.
+ */
+export async function replaceKbArticleClients(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  articleId: string,
+  clientIds: readonly string[],
+  userId: string,
+): Promise<string[]> {
+  const unique = [...new Set(clientIds.filter((id) => typeof id === 'string' && id.length > 0))];
+  await tenantScopedTable(knex, KB_ARTICLE_CLIENTS_TABLE, tenant)
+    .where({ article_id: articleId })
+    .del();
+  if (unique.length > 0) {
+    await tenantScopedTable(knex, KB_ARTICLE_CLIENTS_TABLE, tenant).insert(
+      unique.map((clientId) => ({
+        tenant,
+        article_id: articleId,
+        client_id: clientId,
+        created_by: userId,
+      })),
+    );
+  }
+  return unique;
 }

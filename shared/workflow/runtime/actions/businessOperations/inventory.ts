@@ -54,7 +54,7 @@ async function loadInventoryCore(): Promise<any> {
   // Keep shared independent from the inventory package at build time: inventory
   // already depends on shared, while deployed workflow runtimes compose both.
   const moduleName = '@alga-psa/inventory/lib';
-  return import(moduleName);
+  return import(/* webpackIgnore: true */ moduleName);
 }
 
 function numberValue(value: unknown): number {

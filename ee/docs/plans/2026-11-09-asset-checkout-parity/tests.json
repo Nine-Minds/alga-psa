@@ -96,7 +96,7 @@
   {
     "id": "T011",
     "description": "Playwright: technician checks an asset out to a user with expected check-in and note from the holder row, sees the chip and due date, checks it in with a condition note and status, and the Checkouts panel shows the stay",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F018",
       "F019",
@@ -232,7 +232,7 @@
   {
     "id": "T025",
     "description": "DB integration: accessory checkout from a client stock location decrements on-hand with issue_out, partial check-in splits and returns stock with issue_in; consumable issue decrements and records a closed row; component install and removal move stock to and from an asset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052",
       "F053",
@@ -244,7 +244,7 @@
   {
     "id": "T026",
     "description": "DB integration guard: concurrent product checkouts cannot drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F058"
     ]
@@ -363,7 +363,7 @@
   {
     "id": "T039",
     "description": "Integration: with asset-checkout off, the asset page and list show the existing Assign UI and portal has no My equipment; with it on, the new surfaces render",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F088"
     ]

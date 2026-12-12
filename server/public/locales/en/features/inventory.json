@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Suite, unit, floor (optional)",
     "title": "Stock Locations",
     "type": {
+      "clientSite": "Client site",
       "office": "Office",
       "other": "Other",
       "van": "Vehicle",

@@ -35,6 +35,7 @@ import {
   BENTO_TONE_TEXT,
 } from '@alga-psa/ui/components/bento';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import useSWR from 'swr';
 import { getAssetLinkedTickets, getAssetMaintenanceReport } from '../actions/assetActions';
 import { CustodyCard } from './custody/CustodyCard';
@@ -62,6 +63,8 @@ import { assetStatusLabel } from '../lib/assetStatus';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
+import { AssetCheckoutsPanel } from './checkouts/AssetCheckoutsPanel';
+import { AssetHolderRow } from './checkouts/AssetHolderRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
 import { AssetGroupDrawer } from './groups/AssetGroupDrawer';
 import { AssetTimeline } from './AssetTimeline';
@@ -118,6 +121,9 @@ export function AssetBentoLayout({
   onFocusChange: (viewId: string | null) => void;
 }) {
   const { t } = useTranslation('msp/assets');
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // Treat both loading and disabled as off so unfinished/gated checkout UI never flickers.
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
   // Provided by MspClientDrawerProvider in WorkspaceProviders, so it is present
   // on every /msp route. Optional by design — fall back to a link if absent.
   const clientDrawer = useClientDrawer();
@@ -309,20 +315,37 @@ export function AssetBentoLayout({
                 <BentoLabelValue label={t('assetBento.tag', { defaultValue: 'Tag' })} value={asset.asset_tag} mono />
                 <BentoLabelValue label={t('assetBento.serial', { defaultValue: 'Serial' })} value={asset.serial_number} mono />
                 <BentoLabelValue label={t('assetBento.status', { defaultValue: 'Status' })} value={assetStatusLabel(t, asset.status, assetStatuses)} />
-                {/* FR-C6: the assignee is always shown, even when empty. */}
-                <AssetAssigneeRow
-                  assetId={asset.asset_id}
-                  clientId={asset.client_id}
-                  contactNameId={asset.contact_name_id ?? null}
-                  contactName={asset.contact_name ?? null}
-                  sharedWorkspace={asset.group?.kind === 'shared_workspace'
-                    ? {
-                        group_id: asset.group.group_id,
-                        name: asset.group.name,
-                        user_count: asset.group.user_count ?? 0,
-                      }
-                    : null}
-                />
+                {/* FR-C6 / F018 / F088: render holder row when asset-checkout is on; preserve Assign UI when off. */}
+                {assetCheckoutEnabled ? (
+                  <AssetHolderRow
+                    assetId={asset.asset_id}
+                    clientId={asset.client_id}
+                    assetName={asset.name}
+                    assetTag={asset.asset_tag}
+                    currentStatus={asset.status}
+                    sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                      ? {
+                          group_id: asset.group.group_id,
+                          name: asset.group.name,
+                          user_count: asset.group.user_count ?? 0,
+                        }
+                      : null}
+                  />
+                ) : (
+                  <AssetAssigneeRow
+                    assetId={asset.asset_id}
+                    clientId={asset.client_id}
+                    contactNameId={asset.contact_name_id ?? null}
+                    contactName={asset.contact_name ?? null}
+                    sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                      ? {
+                          group_id: asset.group.group_id,
+                          name: asset.group.name,
+                          user_count: asset.group.user_count ?? 0,
+                        }
+                      : null}
+                  />
+                )}
                 <BentoLabelValue label={t('assetBento.location', { defaultValue: 'Location' })} value={asset.location} />
                 {/* FR-A1 rows are hidden when empty rather than showing a dash. */}
                 {asset.manufacturer ? (
@@ -558,8 +581,9 @@ export function AssetBentoLayout({
           </div>
 
           {/* Centre — the spine */}
-          <div className="order-1 lg:order-2 lg:col-span-8 xl:col-span-6 min-w-0">
+          <div className="order-1 lg:order-2 lg:col-span-8 xl:col-span-6 space-y-4 min-w-0">
             <AssetTimeline id="asset-bento-timeline" asset={asset} />
+            {assetCheckoutEnabled ? <AssetCheckoutsPanel assetId={asset.asset_id} /> : null}
           </div>
 
           {/* Right rail — how it's doing */}

@@ -1115,6 +1115,7 @@
     "suitePlaceholder": "Lokal, våning (valfritt)",
     "title": "Lagerplatser",
     "type": {
+      "clientSite": "Kundplats",
       "office": "Kontor",
       "other": "Annat",
       "van": "Fordon",
