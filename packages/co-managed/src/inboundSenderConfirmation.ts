@@ -151,6 +151,7 @@ async function sendConfirmation(tenant: string, id: string, recipient: string, p
       .update({ state: 'sent', payload: { ...payload, state: 'expired' }, updated_at: db.fn.now() });
     return 'skipped';
   }
+  // LEVERAGE: pattern deferred-confirmation-send — see requestInboundContactSenderConfirmation; both settle the same ledger row by hand.
   let email: ReturnType<typeof getWorkflowEmailProvider>;
   try { email = getWorkflowEmailProvider(); } catch { return 'skipped'; }
   const origin = process.env.NEXTAUTH_URL || process.env.APP_BASE_URL;
@@ -289,9 +290,13 @@ export async function requestInboundContactSenderConfirmation(input: {
       .update({ state: 'sent', payload: { ...stored, state: 'expired' }, updated_at: db.fn.now() });
     return;
   }
+  // The inbound email-service has no workflow mail provider; the persisted pending
+  // request is delivered by scheduled sender-confirmation recovery instead.
+  // LEVERAGE: pattern deferred-confirmation-send — native sendConfirmation and this contact request each resolve the provider, claim, send and settle the same ledger row.
+  let email: ReturnType<typeof getWorkflowEmailProvider>;
+  try { email = getWorkflowEmailProvider(); } catch { return; }
   let attemptId: string | undefined;
   try {
-    const email = getWorkflowEmailProvider();
     const origin = process.env.NEXTAUTH_URL || process.env.APP_BASE_URL;
     if (!origin) return;
     const url = new URL('/api/co-managed/inbound-confirmation', origin);

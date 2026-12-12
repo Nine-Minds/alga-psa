@@ -1247,6 +1247,69 @@ describe('email-service boot registers co-managed inbound', () => {
   });
 
 
+  it('holds an unsigned contact reply for confirmation in a process without a mail provider and lets scheduled recovery deliver it', async () => {
+    // The inbound email-service consumes the unified queue without registering the workflow mail provider.
+    // Requesting a contact confirmation there must persist it for recovery, not surface as a token lookup failure.
+    const { simpleParser } = await import('mailparser');
+    const { mapParsedMimeToEmailMessageDetails } = await vi.importActual<typeof import('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor')>('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor');
+    const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const { approveInboundContactSenderConfirmation } = await import('@alga-psa/co-managed/inboundSenderConfirmation');
+    const { registerServerMaintenanceJobs } = await import('../../lib/jobs/registerServerMaintenanceJobs');
+    const { runMaintenanceJob } = await import('@alga-psa/jobs/fanout');
+    const plainTenant = await createTenant(db, 'Unregistered mail provider', { productCode: 'psa' });
+    tenants.push(plainTenant);
+    const enteredBy = await createUser(db, plainTenant);
+    const clientId = uuidv4(), boardId = uuidv4(), statusId = uuidv4(), priorityId = uuidv4(), contactId = uuidv4(), nativeTicketId = uuidv4();
+    const contactEmail = `noprov-${MARK}@example.test`, nativeToken = `native:${uuidv4()}`;
+    await db('clients').insert({ tenant: plainTenant, client_id: clientId, client_name: 'No Provider Client', billing_cycle: 'monthly', is_tax_exempt: false });
+    await db('contacts').insert({ tenant: plainTenant, contact_name_id: contactId, full_name: 'No Provider Requester', email: contactEmail, client_id: clientId, is_inactive: false });
+    await db('boards').insert({ tenant: plainTenant, board_id: boardId, board_name: 'Support', is_default: true, is_inactive: false });
+    await db('priorities').insert({ tenant: plainTenant, priority_id: priorityId, priority_name: 'High', item_type: 'ticket', color: '#EF4444', order_number: 10, created_by: enteredBy });
+    await db('statuses').insert({ tenant: plainTenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', is_closed: false, is_default: true, order_number: 10, created_by: enteredBy });
+    await db('tickets').insert({ tenant: plainTenant, ticket_id: nativeTicketId, ticket_number: `NP-${MARK}`, title: 'No provider reply', client_id: clientId, contact_name_id: contactId, board_id: boardId, status_id: statusId, priority_id: priorityId, entered_by: enteredBy });
+    await db('email_reply_tokens').insert({ tenant: plainTenant, token: nativeToken, ticket_id: nativeTicketId, entity_type: 'ticket', recipient_email: contactEmail });
+    const text = `no-provider-contact-${MARK}`;
+    const raw = Buffer.from([
+      `From: No Provider Requester <${contactEmail}>`, 'To: support@example.test', 'Subject: Re: No provider reply',
+      `Message-ID: <no-provider-${MARK}@example.test>`, 'Authentication-Results: outlook.com; dmarc=pass header.from=example.test',
+      '', `${text}\n\n[ALGA-REPLY-TOKEN ${nativeToken} ticketId=${nativeTicketId}]`,
+    ].join('\r\n'));
+    const message = await mapParsedMimeToEmailMessageDetails({ provider: 'microsoft', providerId: PROVIDER_ID, tenant: plainTenant, rawMimeBuffer: raw, parsed: await simpleParser(raw), fallbackMessageId: `no-provider-${MARK}` });
+    const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL, priorCapability = process.env.FORCE_CAPABILITIES;
+    process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
+    process.env.APP_BASE_URL = 'https://psa.example.test';
+    delete process.env.FORCE_CAPABILITIES;
+    const comments = () => db('comments').where({ tenant: plainTenant, ticket_id: nativeTicketId });
+    const confirmation = () => db('co_management_deliveries').where({ tenant: plainTenant, delivery_kind: 'sender_contact_confirmation' }).first('state', 'payload');
+    resetWorkflowEmailProvider();
+    try {
+      const held: any = await processInbound({ tenantId: plainTenant, providerId: PROVIDER_ID, emailData: message });
+      expect(held).toMatchObject({ outcome: 'quarantined', ticketId: nativeTicketId, matchedBy: 'reply_token' });
+      expect(await comments()).toHaveLength(0);
+      expect(await db('tickets').where({ tenant: plainTenant }).count({ n: '*' }).first()).toMatchObject({ n: '1' });
+      const pending = await confirmation();
+      expect(pending.state).toBe('pending');
+      expect((typeof pending.payload === 'string' ? JSON.parse(pending.payload) : pending.payload).state).toBe('pending');
+
+      const sendEmail = vi.fn(async () => ({ success: true }));
+      registerWorkflowEmailProvider({ TenantEmailService: { getInstance: () => ({ sendEmail }) }, StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } } } as any);
+      registerServerMaintenanceJobs();
+      expect(await runMaintenanceJob('inbound-sender-confirmation-recovery')).toMatchObject({ failed: 0 });
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      expect((sendEmail.mock.calls[0] as any)[0].to).toBe(contactEmail);
+      const url = String((sendEmail.mock.calls[0] as any)[0].templateProcessor.text).match(/https:\/\/[^\s]+/)![0];
+      expect(await approveInboundContactSenderConfirmation(new URL(url).searchParams.get('token')!)).toMatchObject({ outcome: 'replied', ticketId: nativeTicketId });
+      expect(await comments()).toHaveLength(1);
+      expect((await comments())[0]).toMatchObject({ author_type: 'client', contact_id: contactId });
+      expect(await db('tickets').where({ tenant: plainTenant }).count({ n: '*' }).first()).toMatchObject({ n: '1' });
+    } finally {
+      resetWorkflowEmailProvider();
+      if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
+      if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
+      if (priorCapability === undefined) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = priorCapability;
+    }
+  });
+
   it('schedules failed and pending forged-header internal Microsoft confirmations for an ordinary PSA tenant', async () => {
     const { simpleParser } = await import('mailparser');
     const { mapParsedMimeToEmailMessageDetails } = await vi.importActual<typeof import('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor')>('../../../../shared/services/email/unifiedInboundEmailQueueJobProcessor');
