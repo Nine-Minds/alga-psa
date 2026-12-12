@@ -212,6 +212,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Atualização da solicitação de agendamento - {{serviceName}}';
+SUBJECTS.af = 'Terugvoer oor u afspraakversoek – {{serviceName}}';
 SUBJECTS.sv = 'Uppdatering av bokningsförfrågan – {{serviceName}}';
 COPY.pt = {
   headerLabel: 'Atualização da solicitação de agendamento',
@@ -238,6 +239,33 @@ COPY.pt = {
   textReasonHeader: 'MOTIVO',
   textHelpHeader: 'AINDA QUEREMOS AJUDAR',
   textRequestButton: 'Solicitar outro horário',
+};
+
+COPY.af = {
+  headerLabel: 'Terugvoer oor u afspraakversoek',
+  headerSub: 'Oor u onlangse afspraakversoek',
+  greeting: 'Goeiedag{{#if requesterName}} {{requesterName}}{{/if}},',
+  intro: 'Dankie dat u ’n afspraak met ons wil maak. Ons is ongelukkig nie op die aangevraagde tyd beskikbaar nie.',
+  detailsTitle: 'Oorspronklike versoek',
+  service: 'Diens:',
+  requestedDate: 'Aangevraagde datum:',
+  requestedTime: 'Aangevraagde tyd:',
+  reference: 'Verwysing:',
+  reasonTitle: 'Rede',
+  helpTitle: 'Ons help u steeds graag',
+  helpBody: 'Ons vra om verskoning vir enige ongerief. Dien gerus ’n nuwe versoek in vir ’n ander datum en tyd wanneer ons beskikbaar is.',
+  requestButton: 'Versoek ’n ander tyd',
+  contactMsg: 'As u vrae het of hulp nodig het om ’n beskikbare tyd te kry, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}. Ons span help u graag om ’n tyd te vind wat u pas.',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  textHeader: 'Terugvoer oor u afspraakversoek',
+  textDetailsHeader: 'OORSPRONKLIKE VERSOEK',
+  textService: 'Diens',
+  textRequestedDate: 'Aangevraagde datum',
+  textRequestedTime: 'Aangevraagde tyd',
+  textReference: 'Verwysing',
+  textReasonHeader: 'REDE',
+  textHelpHeader: 'ONS HELP U STEEDS GRAAG',
+  textRequestButton: 'Versoek ’n ander tyd',
 };
 
 COPY.sv = {

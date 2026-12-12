@@ -3289,7 +3289,13 @@
       "Metadata",
       "STOP",
       "Parameters",
-      "YOLO"
+      "YOLO",
+      "{{start}} – {{end}}",
+      "15",
+      "00000000-0000-0000-0000-000000000000",
+      "{{count}} min",
+      "{{type}} • {{client}}",
+      "{{service}} — {{contract}} / {{line}}"
     ],
     "caseInsensitive": [
       "agent",

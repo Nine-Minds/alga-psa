@@ -381,6 +381,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Nova solicitação de agendamento - {{clientName}}{{#if serviceName}} - {{serviceName}}{{/if}}';
+SUBJECTS.af = 'Nuwe afspraakversoek – {{clientName}}{{#if serviceName}} – {{serviceName}}{{/if}}';
 SUBJECTS.sv = 'Ny bokningsförfrågan – {{clientName}}{{#if serviceName}} – {{serviceName}}{{/if}}';
 COPY.pt = {
   headerLabel: 'Nova solicitação de agendamento',
@@ -431,6 +432,57 @@ COPY.pt = {
   textPreferredTechnician: 'Técnico preferido',
   textNotesHeader: 'OBSERVAÇÕES ADICIONAIS',
   textReviewHeader: 'REVISAR E APROVAR',
+};
+
+COPY.af = {
+  headerLabel: 'Nuwe afspraakversoek',
+  headerSub: 'Aksie vereis',
+  greeting: 'Goeiedag span,',
+  intro: '’n Nuwe afspraakversoek is vir u oorweging en goedkeuring ingedien.',
+  requesterTitle: 'Besonderhede van die versoeker',
+  requesterEmail: 'E-pos:',
+  requesterPhone: 'Telefoon:',
+  company: 'Maatskappy:',
+  client: 'Kliënt:',
+  requestTitle: 'Besonderhede van die versoek',
+  referenceLabel: 'Verwysing:',
+  submittedLabel: 'Ingedien:',
+  ticketLabel: 'Ondersteuningskaartjie:',
+  appointmentTitle: 'Afspraakbesonderhede',
+  service: 'Diens:',
+  requestedDate: 'Aangevraagde datum:',
+  requestedTime: 'Aangevraagde tyd:',
+  duration: 'Tydsduur:',
+  durationUnit: 'minute',
+  preferredTechnician: 'Voorkeurtegnikus:',
+  notesTitle: 'Bykomende notas',
+  reviewButton: 'Gaan na en keur goed',
+  reviewMsg: 'Gaan asseblief hierdie versoek na en doen wat nodig is. Die versoeker wag op bevestiging.',
+  referenceMsg: 'Verwysing vir die versoek: {{referenceNumber}}',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  textHeader: 'Nuwe afspraakversoek – aksie vereis',
+  textRequesterHeader: 'BESONDERHEDE VAN DIE VERSOEKER',
+  textName: 'Naam',
+  textEmail: 'E-pos',
+  textPhone: 'Telefoon',
+  textCompany: 'Maatskappy',
+  textClient: 'Kliënt',
+  textRequestHeader: 'BESONDERHEDE VAN DIE VERSOEK',
+  textReference: 'Verwysing',
+  textSubmitted: 'Ingedien',
+  textTicket: 'Ondersteuningskaartjie',
+  textType: 'Tipe',
+  textTypeAuth: 'Versoek via die kliënteportaal',
+  textTypePublic: 'Openbare versoek',
+  textAppointmentHeader: 'AFSPRAAKBESONDERHEDE',
+  textService: 'Diens',
+  textRequestedDate: 'Aangevraagde datum',
+  textRequestedTime: 'Aangevraagde tyd',
+  textDuration: 'Tydsduur',
+  textDurationUnit: 'minute',
+  textPreferredTechnician: 'Voorkeurtegnikus',
+  textNotesHeader: 'BYKOMENDE NOTAS',
+  textReviewHeader: 'GAAN NA EN KEUR GOED',
 };
 
 COPY.sv = {
@@ -486,7 +538,11 @@ COPY.sv = {
 
 /* eslint-enable max-len */
 
-function buildBodyHtml(c) {
+function quotedDescription(lang) {
+  return lang === 'af' ? '“{{description}}”' : '"{{description}}"';
+}
+
+function buildBodyHtml(c, lang) {
   return `<p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.greeting}</p>
                 <p style="margin:0 0 16px 0;font-size:15px;color:#1f2933;line-height:1.5;">${c.intro}</p>
                 <div style="margin:24px 0;padding:20px;border-left:4px solid ${BRAND_PRIMARY};background:${INFO_BOX_BG};border-radius:6px;">
@@ -545,7 +601,7 @@ function buildBodyHtml(c) {
                 {{#if description}}
                 <div style="margin:24px 0;padding:16px 20px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;">
                   <div style="font-weight:600;color:#475569;margin-bottom:8px;font-size:14px;">${c.notesTitle}</div>
-                  <div style="color:#1e293b;font-size:14px;font-style:italic;">"{{description}}"</div>
+                  <div style="color:#1e293b;font-size:14px;font-style:italic;">${quotedDescription(lang)}</div>
                 </div>
                 {{/if}}
                 {{#if approvalLink}}
@@ -556,7 +612,7 @@ function buildBodyHtml(c) {
                 <p style="margin:0;font-size:14px;color:#64748b;text-align:center;line-height:1.5;">${c.reviewMsg}</p>`;
 }
 
-function buildText(c) {
+function buildText(c, lang) {
   return `${c.textHeader}
 
 ${c.greeting}
@@ -579,7 +635,7 @@ ${c.textDuration}: {{duration}} ${c.textDurationUnit}
 
 {{#if description}}
 ${c.textNotesHeader}:
-"{{description}}"
+${quotedDescription(lang)}
 {{/if}}
 
 ${c.referenceMsg}
@@ -604,10 +660,10 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{clientName}}',
         headerMeta: copy.headerSub,
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(copy, lang),
         footerText: copy.footer,
       }),
-      textContent: buildText(copy),
+      textContent: buildText(copy, lang),
     })),
   };
 }

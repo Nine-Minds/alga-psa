@@ -123,6 +123,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Lançamento de horas enviado para revisão';
+SUBJECTS.af = 'Tydinskrywing vir beoordeling ingedien';
 SUBJECTS.sv = 'Tidpost inskickad för granskning';
 COPY.pt = {
   headerLabel: 'Lançamento de horas enviado',
@@ -137,6 +138,20 @@ COPY.pt = {
   textHeader: 'Lançamento de horas enviado',
   textIntro: 'Um lançamento de horas foi enviado para revisão:',
   textView: 'Revisar lançamento de horas em',
+};
+COPY.af = {
+  headerLabel: 'Tydinskrywing ingedien',
+  intro: '’n Tydinskrywing is vir beoordeling ingedien.',
+  submittedBy: 'Ingedien deur',
+  date: 'Datum',
+  duration: 'Tydsduur',
+  project: 'Projek',
+  task: 'Taak',
+  viewButton: 'Beoordeel tydinskrywing',
+  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde golflengte',
+  textHeader: 'Tydinskrywing ingedien',
+  textIntro: '’n Tydinskrywing is vir beoordeling ingedien:',
+  textView: 'Beoordeel die tydinskrywing hier',
 };
 COPY.sv = {
   headerLabel: 'Tidpost inskickad',

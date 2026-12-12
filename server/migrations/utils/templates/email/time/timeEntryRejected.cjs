@@ -130,6 +130,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Lançamento de horas rejeitado';
+SUBJECTS.af = 'Tydinskrywing afgekeur';
 SUBJECTS.sv = 'Tidpost avvisad';
 COPY.pt = {
   headerLabel: 'Lançamento de horas rejeitado',
@@ -145,6 +146,21 @@ COPY.pt = {
   textHeader: 'Lançamento de horas rejeitado',
   textIntro: 'Seu lançamento de horas foi rejeitado:',
   textView: 'Ver lançamento de horas em',
+};
+COPY.af = {
+  headerLabel: 'Tydinskrywing afgekeur',
+  intro: 'U tydinskrywing is afgekeur.',
+  date: 'Datum',
+  duration: 'Tydsduur',
+  project: 'Projek',
+  task: 'Taak',
+  rejectedBy: 'Afgekeur deur',
+  reason: 'Rede',
+  viewButton: 'Bekyk tydinskrywing',
+  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde golflengte',
+  textHeader: 'Tydinskrywing afgekeur',
+  textIntro: 'U tydinskrywing is afgekeur:',
+  textView: 'Bekyk die tydinskrywing hier',
 };
 COPY.sv = {
   headerLabel: 'Tidpost avvisad',
