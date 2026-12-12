@@ -126,6 +126,10 @@
     "./lib/ticketCloseRules/index.js": "./dist/lib/ticketCloseRules/index.js",
     "./lib/recurrence": "./dist/lib/recurrence/index.js",
     "./lib/recurrence/index.js": "./dist/lib/recurrence/index.js",
+    "./lib/algapay": "./dist/lib/algapay/index.js",
+    "./lib/algapay/index.js": "./dist/lib/algapay/index.js",
+    "./lib/algapay/v1": "./dist/lib/algapay/v1/index.js",
+    "./lib/algapay/v1/index.js": "./dist/lib/algapay/v1/index.js",
     "./*": "./dist/*"
   },
   "scripts": {
