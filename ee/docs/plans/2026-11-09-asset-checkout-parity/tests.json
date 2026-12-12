@@ -346,7 +346,7 @@
   {
     "id": "T037",
     "description": "Integration: Snipe-IT history imports as closed ledger rows and a second apply creates no duplicates",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F083",
       "F084"

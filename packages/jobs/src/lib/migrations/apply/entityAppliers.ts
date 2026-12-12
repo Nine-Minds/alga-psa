@@ -25,7 +25,7 @@ import {
   type AmpTicketRecord,
 } from '@alga-psa/migration-spec';
 import { isLicensedUserType } from '@alga-psa/types';
-import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
+import { checkOut, recordHistoricalCheckout } from '@alga-psa/shared/models/assetCheckoutModel';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
@@ -2105,12 +2105,11 @@ export class VendorProductMigrationApplier implements EntityApplier {
 }
 
 /**
- * Applies open AMP checkouts through the transactional checkout engine (`checkOut`
- * in `shared/models/assetCheckoutModel.ts`) with `source: 'import'`, preserving
- * `checked_out_at`, `expected_checkin_at`, and `checkout_note`.
- *
- * Closed checkout history rows (`is_open === 0` or `checked_in_at != null`) are
- * planned as `skipped` by preflight in S11 (and deferred to S12).
+ * Applies open and closed historical AMP checkouts through the transactional
+ * checkout engine (`checkOut` and `recordHistoricalCheckout` in
+ * `shared/models/assetCheckoutModel.ts`) with `source: 'import'`, preserving
+ * `checked_out_at`, `expected_checkin_at`, `checked_in_at`, `checkout_note`,
+ * and `checkin_note`.
  */
 export class CheckoutMigrationApplier implements EntityApplier {
   readonly entityType = 'checkouts' as const;
@@ -2123,17 +2122,14 @@ export class CheckoutMigrationApplier implements EntityApplier {
   ): Promise<AppliedTarget> {
     const record = payload as unknown as AmpCheckoutRecord;
 
-    if (record.is_open === 0 || asNonEmptyString(record.checked_in_at) !== null) {
-      throw new Error(
-        'Closed checkout history rows are skipped in this release; run preflight before applying.',
-      );
-    }
-
     if (record.item_kind !== 'asset') {
       throw new Error(
         `Checkout item_kind "${String(record.item_kind)}" is not supported in this release.`,
       );
     }
+
+    const isClosedHistory =
+      record.is_open === 0 || asNonEmptyString(record.checked_in_at) !== null;
 
     const assetId = await context.resolveReference(trx, 'assets', record.item_package_record_id);
     if (!assetId) {
@@ -2142,11 +2138,43 @@ export class CheckoutMigrationApplier implements EntityApplier {
       );
     }
 
-    const holderId = await this.resolveHolderId(trx, context, record);
+    const holderId = await this.resolveHolderId(trx, context, record, {
+      historical: isClosedHistory,
+    });
     if (!holderId) {
       throw new Error(
         `Checkout holder (${record.holder_kind}: ${record.holder_name ?? record.holder_user_email ?? record.holder_external_identifier ?? 'unknown'}) could not be resolved in this tenant.`,
       );
+    }
+
+    if (isClosedHistory) {
+      const checkedInAt = asNonEmptyString(record.checked_in_at);
+      if (!checkedInAt) {
+        throw new Error(
+          `Closed historical checkout "${record.package_record_id ?? record.source_record_id ?? 'unknown'}" is missing checked_in_at.`,
+        );
+      }
+
+      const result = await recordHistoricalCheckout(
+        trx,
+        context.tenant,
+        { kind: 'asset', id: assetId },
+        { kind: record.holder_kind, id: holderId },
+        {
+          actorUserId: context.actorUserId,
+          source: 'import',
+          checkedOutAt: record.checked_out_at,
+          checkedInAt,
+          expectedCheckinAt: record.expected_checkin_at ?? null,
+          checkoutNote: record.checkout_note ?? null,
+          checkinNote: record.checkin_note ?? null,
+        },
+      );
+
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: result.checkout.checkout_id,
+      };
     }
 
     // If the matched asset already has an open checkout to the exact same holder
@@ -2270,7 +2298,10 @@ export class CheckoutMigrationApplier implements EntityApplier {
     trx: Knex.Transaction,
     context: ApplierContext,
     record: AmpCheckoutRecord,
+    options?: { historical?: boolean },
   ): Promise<string | null> {
+    const isHistorical = options?.historical === true;
+
     switch (record.holder_kind) {
       case 'contact': {
         if (!record.holder_contact_package_record_id) return null;
@@ -2300,30 +2331,48 @@ export class CheckoutMigrationApplier implements EntityApplier {
             .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
             .where({ user_id: mappedUserId })
             .first('user_id', 'user_type', 'is_inactive');
-          if (mapped && mapped.is_inactive === false && isLicensedUserType(mapped.user_type)) {
+          if (
+            mapped &&
+            isLicensedUserType(mapped.user_type) &&
+            (isHistorical || mapped.is_inactive === false)
+          ) {
             return mapped.user_id;
           }
           return null;
         }
 
+        const pickLicensedUser = (
+          rows: Array<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>,
+        ): string | null => {
+          const licensed = rows.filter((u) => isLicensedUserType(u.user_type));
+          const active = licensed.find((u) => u.is_inactive === false);
+          if (active) return active.user_id;
+          if (isHistorical && licensed.length > 0) return licensed[0].user_id;
+          return null;
+        };
+
         if (identity.emailLower) {
-          const byEmail = await db
+          let query = db
             .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
-            .where({ is_inactive: false })
-            .whereRaw('lower(email) = ?', [identity.emailLower])
-            .select('user_id', 'user_type', 'is_inactive');
-          const match = byEmail.find((u) => isLicensedUserType(u.user_type));
-          if (match) return match.user_id;
+            .whereRaw('lower(email) = ?', [identity.emailLower]);
+          if (!isHistorical) {
+            query = query.where({ is_inactive: false });
+          }
+          const byEmail = await query.select('user_id', 'user_type', 'is_inactive');
+          const matchId = pickLicensedUser(byEmail);
+          if (matchId) return matchId;
         }
 
         if (identity.extLower) {
-          const byUsername = await db
+          let query = db
             .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
-            .where({ is_inactive: false })
-            .whereRaw('lower(username) = ?', [identity.extLower])
-            .select('user_id', 'user_type', 'is_inactive');
-          const match = byUsername.find((u) => isLicensedUserType(u.user_type));
-          if (match) return match.user_id;
+            .whereRaw('lower(username) = ?', [identity.extLower]);
+          if (!isHistorical) {
+            query = query.where({ is_inactive: false });
+          }
+          const byUsername = await query.select('user_id', 'user_type', 'is_inactive');
+          const matchId = pickLicensedUser(byUsername);
+          if (matchId) return matchId;
         }
 
         return null;

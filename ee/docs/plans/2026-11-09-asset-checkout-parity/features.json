@@ -674,7 +674,7 @@
   {
     "id": "F083",
     "description": "Snipe-IT checkout activity history imports as closed ledger rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J5"
     ]
@@ -682,7 +682,7 @@
   {
     "id": "F084",
     "description": "Snipe-IT connector runs through migration preview/apply and is idempotent on re-run",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J6"
     ]

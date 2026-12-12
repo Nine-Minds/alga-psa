@@ -312,4 +312,36 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
       },
     ]);
   });
+
+  it('produces identical deterministic source_account_key and namespace across two pulls of the same Snipe-IT instance', async () => {
+    const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
+    const { mspManagerImportNamespace } = await import('@alga-psa/jobs/lib/migrations/mspManagerUpload');
+    const mockFetch = (async () =>
+      new Response(JSON.stringify({ total: 0, rows: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+
+    await createSnipeItApiMigrationJob(
+      { fn: { now: () => 'now()' } } as never,
+      'tenant-snipeit',
+      'user-snipeit',
+      { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
+    );
+    await createSnipeItApiMigrationJob(
+      { fn: { now: () => 'now()' } } as never,
+      'tenant-snipeit',
+      'user-snipeit',
+      { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
+    );
+
+    expect(hoisted.inserted).toHaveLength(2);
+    const key1 = String(hoisted.inserted[0].source_account_key);
+    const key2 = String(hoisted.inserted[1].source_account_key);
+    expect(key1).toBe('default');
+    expect(key2).toBe(key1);
+    expect(mspManagerImportNamespace('tenant-snipeit', key1)).toBe(
+      mspManagerImportNamespace('tenant-snipeit', key2),
+    );
+  });
 });

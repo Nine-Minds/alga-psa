@@ -1157,20 +1157,36 @@ export async function computeReconciliationPlan(
             const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
             result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
           } else if (entityType === 'checkouts') {
-            // S11 applies open checkouts only; closed checkout history rows pulled
-            // from Snipe-IT activity logs (F099) are skipped cleanly without writing
-            // ledger rows or identity mappings so S12 can apply them later.
+            // Closed checkout history rows import as closed ledger rows (F083 / FR-J J5),
+            // except when their holder could not be packaged (e.g., deleted Snipe-IT user
+            // or skipped location with incomplete address -> null package ref): those
+            // cannot satisfy `checkouts.holder_id NOT NULL` and are skipped cleanly with
+            // a preflight warning (`CHECKOUT_HISTORY_HOLDER_UNRESOLVED`).
             const isClosedHistory =
               payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
-            result = isClosedHistory
-              ? {
-                  outcome: 'skipped',
-                  matchKey: null,
-                  targetEntityType: null,
-                  targetEntityId: null,
-                  conflictCandidates: [],
-                }
-              : newDecisionBase();
+            const holderKind = asNonEmptyString(payload.holder_kind);
+            const hasPackagedHolderRef =
+              holderKind === 'user'
+                ? true
+                : holderKind === 'contact'
+                  ? asNonEmptyString(payload.holder_contact_package_record_id) !== null
+                  : holderKind === 'location'
+                    ? asNonEmptyString(payload.holder_location_package_record_id) !== null
+                    : holderKind === 'asset'
+                      ? asNonEmptyString(payload.holder_asset_package_record_id) !== null
+                      : holderKind === 'client'
+                        ? asNonEmptyString(payload.holder_organization_package_record_id) !== null
+                        : false;
+            result =
+              isClosedHistory && !hasPackagedHolderRef
+                ? {
+                    outcome: 'skipped',
+                    matchKey: null,
+                    targetEntityType: null,
+                    targetEntityId: null,
+                    conflictCandidates: [],
+                  }
+                : newDecisionBase();
           } else {
             result = newDecisionBase();
           }
