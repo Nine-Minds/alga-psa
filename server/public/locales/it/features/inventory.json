@@ -490,6 +490,7 @@
       "recordInvalid": "Uno dei record di costo accessorio selezionati non è più valido. Aggiorna la pagina e riprova."
     },
     "loaners": {
+      "alreadyCheckedOut": "L'asset collegato a questa unità è già in consegna. Registralo come rientrato prima di darlo in prestito.",
       "cannotLoanOut": "Questa unità non può essere data in prestito.",
       "cannotLoanOutStatus": {
         "allocated": "Questa unità non può essere data in prestito: attualmente è allocata.",
@@ -504,7 +505,12 @@
       "clientRequired": "Scegli un cliente prima di dare in prestito l'unità.",
       "conflict": "Questo aggiornamento del prestito è in conflitto con un record esistente. Aggiorna la pagina e riprova.",
       "dueDateInvalid": "Scegli una data di scadenza valida.",
+      "holderClientMismatch": "Il contatto selezionato non appartiene al cliente scelto o al proprietario di questa unità.",
+      "holderNotFound": "Impossibile trovare il cliente o il contatto selezionato. Aggiorna e riprova.",
       "invalidReferenceUnitClient": "Questo non sembra un riferimento a record valido. Scegli l'unità e il cliente dagli elenchi.",
+      "invalidStockLocation": "La posizione di rientro selezionata non è valida o non è attiva. Scegli un'altra posizione.",
+      "missingDefaultCompany": "Configura un'azienda predefinita nelle Impostazioni prima di prestare scorte MSP.",
+      "noOpenCheckout": "Non esiste alcun prestito aperto per questa unità. Aggiorna e riprova.",
       "notOnLoan": "Questa unità non è in prestito.",
       "notOnLoanStatus": {
         "allocated": "Questa unità non è in prestito: attualmente è allocata.",
@@ -517,7 +523,8 @@
         "returned": "Questa unità non è in prestito: attualmente è resa."
       },
       "recordInvalid": "Uno dei record di prestito selezionati non è più valido. Aggiorna la pagina e riprova.",
-      "returnLocationRequired": "Scegli un'ubicazione di reso."
+      "returnLocationRequired": "Scegli un'ubicazione di reso.",
+      "sharedMailboxContact": "Le caselle condivise non possono detenere un prestito. Scegli una persona o lascia Contatto vuoto."
     },
     "openingBalance": {
       "conflict": "L'importazione è in conflitto con record di giacenza esistenti. Valida di nuovo il file e riprova.",
@@ -1017,13 +1024,14 @@
     "daysOverdue": "scaduto da {{n}}g",
     "dueToday": "In scadenza oggi",
     "dueInDays": "In scadenza tra {{n}}g",
-    "searchPlaceholder": "Cerca numero di serie, MAC, cliente o prodotto",
+    "searchPlaceholder": "Cerca numero di serie, MAC, cliente, contatto o prodotto",
     "columns": {
       "serial": "Numero di serie",
       "product": "Prodotto",
       "client": "Cliente",
       "loaned": "Concesso in prestito",
-      "due": "Scadenza"
+      "due": "Scadenza",
+      "contact": "Contatto"
     },
     "summary": {
       "out": "{{n}} in prestito",
@@ -1049,8 +1057,14 @@
       "client": "Cliente",
       "dueDate": "Data di scadenza",
       "returnLocation": "Restituisci all'ubicazione",
-      "locationPlaceholder": "Seleziona un'ubicazione…"
-    }
+      "locationPlaceholder": "Seleziona un'ubicazione…",
+      "contact": "Contatto (opzionale)",
+      "contactPlaceholder": "Opzionale — lascia vuoto per prestito a livello cliente",
+      "contactSelectClientFirst": "Seleziona prima un cliente",
+      "contactLoading": "Caricamento contatti…",
+      "clearContact": "Rimuovi contatto"
+    },
+    "loadContactsFailed": "Impossibile caricare i contatti di questo cliente."
   },
   "locations": {
     "addLocation": "Aggiungi ubicazione",

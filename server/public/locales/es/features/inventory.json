@@ -490,6 +490,7 @@
       "recordInvalid": "Uno de los registros de costo de importación seleccionados ya no es válido. Actualice la página e inténtelo de nuevo."
     },
     "loaners": {
+      "alreadyCheckedOut": "El activo vinculado a esta unidad ya está prestado. Regístrelo de vuelta antes de prestarlo.",
       "cannotLoanOut": "Esta unidad no se puede prestar.",
       "cannotLoanOutStatus": {
         "allocated": "Esta unidad no se puede prestar: actualmente está asignada.",
@@ -504,7 +505,12 @@
       "clientRequired": "Elija un cliente antes de prestar la unidad.",
       "conflict": "Esta actualización del préstamo entra en conflicto con un registro existente. Actualice la página e inténtelo de nuevo.",
       "dueDateInvalid": "Elija una fecha de vencimiento válida.",
+      "holderClientMismatch": "El contacto seleccionado no pertenece al cliente elegido ni al propietario de esta unidad.",
+      "holderNotFound": "No se pudo encontrar el cliente o contacto seleccionado. Actualice e inténtelo de nuevo.",
       "invalidReferenceUnitClient": "Eso no parece una referencia de registro válida. Elija la unidad y el cliente de las listas.",
+      "invalidStockLocation": "La ubicación de devolución seleccionada no es válida o está inactiva. Elija otra ubicación.",
+      "missingDefaultCompany": "Configure una empresa predeterminada en Configuración antes de prestar inventario del MSP.",
+      "noOpenCheckout": "No existe un préstamo abierto para esta unidad. Actualice e inténtelo de nuevo.",
       "notOnLoan": "Esta unidad no está prestada.",
       "notOnLoanStatus": {
         "allocated": "Esta unidad no está prestada: actualmente está asignada.",
@@ -517,7 +523,8 @@
         "returned": "Esta unidad no está prestada: actualmente está devuelta."
       },
       "recordInvalid": "Uno de los registros de préstamo seleccionados ya no es válido. Actualice la página e inténtelo de nuevo.",
-      "returnLocationRequired": "Elija una ubicación de devolución."
+      "returnLocationRequired": "Elija una ubicación de devolución.",
+      "sharedMailboxContact": "Los contactos de buzón compartido no pueden recibir préstamos. Elija una persona o deje Contacto vacío."
     },
     "openingBalance": {
       "conflict": "La importación entra en conflicto con registros de inventario existentes. Valide el archivo de nuevo y reinténtelo.",
@@ -1017,13 +1024,14 @@
     "daysOverdue": "{{n}} d de atraso",
     "dueToday": "Vence hoy",
     "dueInDays": "Vence en {{n}} d",
-    "searchPlaceholder": "Buscar por número de serie, MAC, cliente o producto",
+    "searchPlaceholder": "Buscar por número de serie, MAC, cliente, contacto o producto",
     "columns": {
       "serial": "Número de serie",
       "product": "Producto",
       "client": "Cliente",
       "loaned": "Prestado",
-      "due": "Vencimiento"
+      "due": "Vencimiento",
+      "contact": "Contacto"
     },
     "summary": {
       "out": "{{n}} en préstamo",
@@ -1049,8 +1057,14 @@
       "client": "Cliente",
       "dueDate": "Fecha de vencimiento",
       "returnLocation": "Devolver a la ubicación",
-      "locationPlaceholder": "Seleccione una ubicación…"
-    }
+      "locationPlaceholder": "Seleccione una ubicación…",
+      "contact": "Contacto (opcional)",
+      "contactPlaceholder": "Opcional — déjelo vacío para préstamo a nivel de cliente",
+      "contactSelectClientFirst": "Seleccione primero un cliente",
+      "contactLoading": "Cargando contactos…",
+      "clearContact": "Quitar contacto"
+    },
+    "loadContactsFailed": "No se pudieron cargar los contactos de este cliente."
   },
   "locations": {
     "addLocation": "Añadir ubicación",

@@ -9,6 +9,7 @@
  * They are the layer that keeps raw Knex SQL (`22P02`) and snake_case enum values out
  * of user-facing toasts — the exact defects the adversarial review flagged.
  */
+import { isAssetCheckoutError } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   actionError,
   permissionError,
@@ -71,6 +72,47 @@ export function normalizeDueDate(value: string | Date | null | undefined): strin
 }
 
 export function loanerActionErrorFrom(error: unknown): InventoryActionError | null {
+  if (isAssetCheckoutError(error)) {
+    switch (error.code) {
+      case 'shared_mailbox_contact':
+        return actionError(
+          "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank.",
+          'features/inventory:errors.loaners.sharedMailboxContact',
+        );
+      case 'holder_not_found':
+        return actionError(
+          'The selected client or contact could not be found. Refresh and try again.',
+          'features/inventory:errors.loaners.holderNotFound',
+        );
+      case 'holder_client_mismatch':
+        return actionError(
+          "The selected contact doesn't belong to the chosen client or this unit's owner.",
+          'features/inventory:errors.loaners.holderClientMismatch',
+        );
+      case 'already_checked_out':
+        return actionError(
+          "This unit's linked asset is already checked out. Check it in before loaning it out.",
+          'features/inventory:errors.loaners.alreadyCheckedOut',
+        );
+      case 'checkout_not_found':
+      case 'checkout_not_open':
+        return actionError(
+          'No open loan checkout exists for this unit. Refresh and try again.',
+          'features/inventory:errors.loaners.noOpenCheckout',
+        );
+      case 'invalid_stock_location':
+        return actionError(
+          'The selected return location is invalid or inactive. Choose another location.',
+          'features/inventory:errors.loaners.invalidStockLocation',
+        );
+      case 'missing_default_company':
+        return actionError(
+          'Configure a default company in Settings before loaning out MSP stock.',
+          'features/inventory:errors.loaners.missingDefaultCompany',
+        );
+    }
+  }
+
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);

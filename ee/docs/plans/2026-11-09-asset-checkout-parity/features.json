@@ -241,7 +241,7 @@
   {
     "id": "F030",
     "description": "Loaner loanOut, loanReturn and updateLoanDueDate go through the checkout engine (client required, contact optional), keep stock_units status and loan_due_at mirrored, and the Loaners screen, loaners-out report and overdue view read the ledger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C5"
     ]
