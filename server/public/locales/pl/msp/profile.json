@@ -560,6 +560,8 @@
           "rejected_by_user_id": "ID użytkownika odrzucającego",
           "rejected_at": "Odrzucono",
           "rejection_note": "Powód odrzucenia",
+          "checkin_requested_by_user_id": "ID użytkownika wnioskującego o zwrot",
+          "checkin_requested_at": "Data wniosku o zwrot",
           "transfer": "Przekazanie",
           "previous_checkout_id": "ID poprzedniego wydania",
           "purchase_cost": "Koszt zakupu",

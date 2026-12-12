@@ -558,6 +558,8 @@
           "rejected_by_user_id": "Afgewezen door gebruikers-ID",
           "rejected_at": "Afgewezen op",
           "rejection_note": "Afwijzingsnotitie",
+          "checkin_requested_by_user_id": "Inname aangevraagd door gebruikers-ID",
+          "checkin_requested_at": "Inname aangevraagd op",
           "transfer": "Overdracht",
           "previous_checkout_id": "Vorige uitgifte-ID",
           "purchase_cost": "Aankoopprijs",

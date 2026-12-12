@@ -631,6 +631,8 @@
           "rejected_by_user_id": "⟦Řḗĵḗƈŧḗḓ ƀẏ ŭşḗř ĪḒ⟧",
           "rejected_at": "⟦Řḗĵḗƈŧḗḓ ȧŧ⟧",
           "rejection_note": "⟦Řḗĵḗƈŧīȯƞ ƞȯŧḗ⟧",
+          "checkin_requested_by_user_id": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ƀẏ ŭşḗř ĪḒ⟧",
+          "checkin_requested_at": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ȧŧ⟧",
           "transfer": "⟦Ŧřȧƞşƒḗř⟧",
           "previous_checkout_id": "⟦Ƥřḗṽīȯŭş ƈħḗƈķȯŭŧ ĪḒ⟧",
           "purchase_cost": "⟦Ƥŭřƈħȧşḗ ƈȯşŧ⟧",

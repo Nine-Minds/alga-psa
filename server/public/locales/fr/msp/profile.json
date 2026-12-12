@@ -558,6 +558,8 @@
           "rejected_by_user_id": "ID utilisateur du refus",
           "rejected_at": "Refusé le",
           "rejection_note": "Motif du refus",
+          "checkin_requested_by_user_id": "ID utilisateur du demandeur de la restitution",
+          "checkin_requested_at": "Restitution demandée le",
           "transfer": "Transfert",
           "previous_checkout_id": "ID d’attribution précédente",
           "purchase_cost": "Coût d’achat",

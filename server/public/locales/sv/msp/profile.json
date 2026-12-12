@@ -631,6 +631,8 @@
           "rejected_by_user_id": "Avvisad av användar-ID",
           "rejected_at": "Avvisad",
           "rejection_note": "Avslagsanteckning",
+          "checkin_requested_by_user_id": "Återlämning begärd av användar-ID",
+          "checkin_requested_at": "Återlämning begärd",
           "transfer": "Överföring",
           "previous_checkout_id": "Föregående utlånings-ID",
           "purchase_cost": "Inköpskostnad",

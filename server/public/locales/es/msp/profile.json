@@ -558,6 +558,8 @@
           "rejected_by_user_id": "ID de usuario que rechazó",
           "rejected_at": "Rechazado el",
           "rejection_note": "Nota de rechazo",
+          "checkin_requested_by_user_id": "ID de usuario solicitante de la devolución",
+          "checkin_requested_at": "Devolución solicitada el",
           "transfer": "Transferencia",
           "previous_checkout_id": "ID de asignación anterior",
           "purchase_cost": "Costo de compra",
