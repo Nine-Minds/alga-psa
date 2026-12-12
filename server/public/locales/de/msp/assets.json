@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Standorte für diesen Client können nicht geladen werden",
       "updateFailed": "Das Asset konnte nicht aktualisiert werden",
       "validation": "Bitte korrigieren Sie die markierten Felder vor dem Speichern.",
-      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden"
+      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden",
+      "mspDefaultCompanyMissing": "Für Ihre Organisation ist kein Standardunternehmen konfiguriert. Legen Sie in den Einstellungen ein Standardunternehmen fest, bevor Sie ein MSP-eigenes Asset speichern.",
+      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden."
     },
     "actions": {
       "viewClient": "Kunden ansehen",
@@ -729,7 +731,8 @@
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Kundenstandard"
+      "clientDefaultProfile": "Kundenstandard",
+      "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
     "statusOptions": {
       "active": "Aktiv",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Zusätzliche Felder",
     "help": {
-      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist."
+      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist.",
+      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}})."
     },
     "ownership": {
       "client": "Im Kundeneigentum",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Der ausgewählte Kontakt ist für diesen Kunden nicht verfügbar.",
       "vendorUnavailable": "Der ausgewählte Lieferant ist nicht verfügbar.",
       "workspaceMember": "Dieses Asset gehört zu einem gemeinsamen Arbeitsplatz und kann nicht einer einzelnen Person zugewiesen werden.",
-      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar."
+      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
+      "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
+      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein."
     },
     "assetGroup": {
       "not_found": "Asset-Gruppe nicht gefunden.",
@@ -2555,5 +2561,112 @@
     "createPrint": "Erstellen und Etikettenpaar drucken",
     "modePrint": "Neue Etiketten drucken",
     "modeResume": "Über Etikett fortsetzen"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Benutzer",
+      "location": "Standort",
+      "asset": "Asset",
+      "client": "Kunde"
+    },
+    "acceptance": {
+      "pending": "Annahme ausstehend",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "notRequired": "Nicht erforderlich"
+    },
+    "sources": {
+      "manual": "Manuell",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Paket",
+      "import": "Datenimport",
+      "merge": "Zusammenführung",
+      "system": "System",
+      "request": "Anfrage",
+      "receiving": "Wareneingang",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "actions": {
+      "checkOut": "Ausgeben",
+      "checkIn": "Zurücknehmen",
+      "transfer": "Übertragen"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "states": {
+      "open": "Offen"
+    },
+    "holderRow": {
+      "heldBy": "Ausgegeben an",
+      "available": "Verfügbar",
+      "dueDate": "Fällig am {{date}}"
+    },
+    "checkOut": {
+      "title": "Asset ausgeben",
+      "holderKindLabel": "Ausgeben an",
+      "expectedCheckinLabel": "Erwartetes Rückgabedatum",
+      "noteLabel": "Notiz",
+      "submit": "Ausgeben",
+      "submitting": "Wird ausgegeben...",
+      "success": "Asset ausgegeben",
+      "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
+      "placeholders": {
+        "selectUser": "Benutzer auswählen",
+        "selectLocation": "Standort auswählen",
+        "selectAsset": "Asset auswählen",
+        "searchAssets": "Kunden-Assets suchen...",
+        "expectedCheckin": "Optionales Rückgabedatum",
+        "note": "Optionale Ausgabenotiz",
+        "selectClient": "Kunden auswählen"
+      },
+      "errors": {
+        "holderRequired": "Bitte wählen Sie vor der Ausgabe einen Empfänger aus.",
+        "failed": "Asset konnte nicht ausgegeben werden."
+      },
+      "transferTitle": "Asset übertragen",
+      "transferToLabel": "Übertragen an",
+      "transferSubmit": "Übertragen",
+      "transferring": "Wird übertragen...",
+      "transferSuccess": "Asset übertragen",
+      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden."
+    },
+    "checkIn": {
+      "title": "Asset zurücknehmen",
+      "checkingInFrom": "Rücknahme von:",
+      "statusLabel": "Status nach Rücknahme",
+      "locationLabel": "Rückgabestandort (optional)",
+      "keepCurrentLocation": "Aktuellen Standort beibehalten",
+      "noteLabel": "Zustandsnotiz",
+      "submit": "Zurücknehmen",
+      "submitting": "Wird zurückgenommen...",
+      "success": "Asset zurückgenommen",
+      "placeholders": {
+        "note": "Optionale Zustands- oder Rückgabenotiz"
+      },
+      "errors": {
+        "failed": "Asset konnte nicht zurückgenommen werden."
+      }
+    },
+    "panel": {
+      "title": "Ausgaben",
+      "empty": "Für dieses Asset wurden noch keine Ausgaben erfasst.",
+      "loadError": "Ausgabeverlauf konnte nicht geladen werden.",
+      "showAll": "Alle anzeigen ({{count}})",
+      "showLess": "Weniger anzeigen",
+      "byActor": "von {{name}}",
+      "outNotePrefix": "Aus:",
+      "inNotePrefix": "Ein:",
+      "columns": {
+        "holder": "Empfänger",
+        "checkedOut": "Ausgegeben",
+        "due": "Erwartete Rückgabe",
+        "checkedIn": "Zurückgenommen",
+        "details": "Details"
+      }
+    }
   }
 }

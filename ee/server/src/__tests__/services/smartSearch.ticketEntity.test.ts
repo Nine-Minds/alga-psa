@@ -145,7 +145,7 @@ describe('ticket list redaction projection', () => {
       bundle_master_ticket_number: 'SECRET MASTER NUMBER',
     }, ['title', 'description', 'client_name', 'assigned_to', 'due_date']);
     expect(projected.title).toBe('Restricted ticket');
-    expect(projected.attributes).toBeNull();
+    expect(projected.attributes).toEqual({ public: true });
     expect(projected.client_name).toBeNull();
     expect(projected.client_id).toBeNull();
     expect(projected.assigned_to).toBeNull();

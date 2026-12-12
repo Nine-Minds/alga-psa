@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Servicerichtlinieneinstellungen",
         "service_policy_alerts": "Servicerichtlinienwarnungen",
         "service_categories": "Servicekategorien",
-        "document_folder_rules": "Dokumentordnerregeln"
+        "document_folder_rules": "Dokumentordnerregeln",
+        "knowledge_article_clients": "Kundeneinschränkungen für Wissensdatenbank-Artikel"
       },
       "states": {
         "uploaded": "Hochgeladen",
@@ -3260,7 +3261,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkte mit vorhandener SKU: {{count}}. Sie werden zugeordnet und unverändert belassen, nicht neu erstellt.",
         "VENDOR_PRODUCT_UNRESOLVED": "Lieferantenpreislistenzeilen ohne vorhandenes oder bereitgestelltes Produkt mit passender SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Ohne Adresszeile, Ort oder zweistelligen Ländercode ausgelassene Standorte: {{count}}. Die zugehörigen Kunden, Kontakte, Tickets und Assets werden trotzdem importiert.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
         "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",

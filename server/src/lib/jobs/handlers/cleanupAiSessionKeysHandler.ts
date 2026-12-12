@@ -12,14 +12,7 @@ export async function cleanupAiSessionKeysHandler(): Promise<void> {
   }
 
   try {
-    const chatEntryModule = '@product/chat/entry';
-    const { TemporaryApiKeyService } = await import(chatEntryModule);
-
-    if (!TemporaryApiKeyService || typeof TemporaryApiKeyService.cleanupExpiredAiKeys !== 'function') {
-      logger.warn('[cleanupAiSessionKeysHandler] TemporaryApiKeyService unavailable; skipping cleanup');
-      return;
-    }
-
+    const { TemporaryApiKeyService } = await import('@enterprise/services/temporaryApiKeyService');
     const deactivated = await TemporaryApiKeyService.cleanupExpiredAiKeys();
     if (deactivated > 0) {
       logger.info(`[cleanupAiSessionKeysHandler] Deactivated ${deactivated} expired AI session keys.`);

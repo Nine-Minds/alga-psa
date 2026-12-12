@@ -1,5 +1,15 @@
-import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
-export { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
+import {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
+export {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -158,6 +168,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'asset_not_found') {
         return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
       }
+      if (code === 'asset_holder_cycle') {
+        return actionError('Cannot check this asset out to the selected asset because it would create a circular holder chain.');
+      }
+      if (code === 'already_checked_out') {
+        return actionError('This asset is already checked out. Refresh the page or check it in first.');
+      }
+      if (code === 'checkout_not_found') {
+        return actionError('Checkout record not found. Please refresh and try again.');
+      }
+      if (code === 'holder_not_found') {
+        return actionError('Selected holder was not found. Please choose another holder.');
+      }
       return actionError(message);
     }
     if (message === 'Asset not found') {
@@ -204,6 +226,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     }
     if (message === ASSET_VENDOR_UNAVAILABLE_MESSAGE) {
       return actionError('Selected vendor is not available.', 'msp/assets:errors.asset.vendorUnavailable');
+    }
+    if (message === ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE) {
+      return actionError(
+        ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+        'msp/assets:errors.asset.mspDefaultCompanyMissing',
+      );
+    }
+    if (message === ASSET_MSP_CLIENT_MISMATCH_MESSAGE) {
+      return actionError(
+        ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+        'msp/assets:errors.asset.mspClientMismatch',
+      );
     }
     if (message === 'Selected billing profile is not available for this client') {
       return actionError(

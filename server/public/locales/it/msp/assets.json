@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Impossibile caricare posizioni per questo client",
       "updateFailed": "Impossibile aggiornare l'asset",
       "validation": "Correggi i campi evidenziati prima di salvare.",
-      "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente"
+      "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente",
+      "mspDefaultCompanyMissing": "Nessuna azienda predefinita è configurata per la tua organizzazione. Imposta un’azienda predefinita nelle impostazioni prima di salvare un asset di proprietà MSP.",
+      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita."
     },
     "actions": {
       "viewClient": "Visualizza cliente",
@@ -729,7 +731,8 @@
       "noVendor": "Nessun fornitore",
       "selectVendor": "Seleziona un fornitore",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Predefinito del cliente"
+      "clientDefaultProfile": "Predefinito del cliente",
+      "loadingOwnCompany": "Caricamento della tua azienda…"
     },
     "statusOptions": {
       "active": "Attivo",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Campi aggiuntivi",
     "help": {
-      "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro."
+      "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro.",
+      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}})."
     },
     "ownership": {
       "client": "Di proprietà del cliente",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Il contatto selezionato non è disponibile per questo cliente.",
       "vendorUnavailable": "Il fornitore selezionato non è disponibile.",
       "workspaceMember": "Questo asset appartiene a una postazione condivisa, quindi non può essere assegnato a una sola persona.",
-      "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente."
+      "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
+      "mspDefaultCompanyMissing": "Impossibile salvare un asset di proprietà MSP perché questo tenant non ha un’azienda predefinita configurata.",
+      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda."
     },
     "assetGroup": {
       "not_found": "Gruppo di asset non trovato.",
@@ -2555,5 +2561,112 @@
     "createPrint": "Crea e stampa la coppia",
     "modePrint": "Stampa nuove etichette",
     "modeResume": "Riprendi da un'etichetta"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contatto",
+      "user": "Utente",
+      "location": "Sede",
+      "asset": "Asset",
+      "client": "Cliente"
+    },
+    "acceptance": {
+      "pending": "Accettazione in attesa",
+      "accepted": "Accettato",
+      "declined": "Rifiutato",
+      "notRequired": "Non richiesta"
+    },
+    "sources": {
+      "manual": "Manuale",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pacchetto",
+      "import": "Importazione",
+      "merge": "Unione",
+      "system": "Sistema",
+      "request": "Richiesta",
+      "receiving": "Ricezione",
+      "delivery": "Consegna",
+      "staging": "Allestimento"
+    },
+    "actions": {
+      "checkOut": "Assegna in uscita",
+      "checkIn": "Riconsegna",
+      "transfer": "Trasferisci"
+    },
+    "badges": {
+      "overdue": "Scaduto"
+    },
+    "states": {
+      "open": "Aperto"
+    },
+    "holderRow": {
+      "heldBy": "In uso a",
+      "available": "Disponibile",
+      "dueDate": "Scadenza {{date}}"
+    },
+    "checkOut": {
+      "title": "Assegna asset in uscita",
+      "holderKindLabel": "Assegna a",
+      "expectedCheckinLabel": "Data di riconsegna prevista",
+      "noteLabel": "Nota",
+      "submit": "Assegna in uscita",
+      "submitting": "Assegnazione in corso...",
+      "success": "Asset assegnato in uscita",
+      "emptyAssets": "Nessun altro asset disponibile per questo cliente",
+      "placeholders": {
+        "selectUser": "Seleziona un utente",
+        "selectLocation": "Seleziona una sede",
+        "selectAsset": "Seleziona un asset",
+        "searchAssets": "Cerca asset del cliente...",
+        "expectedCheckin": "Data di rientro facoltativa",
+        "note": "Nota di consegna facoltativa",
+        "selectClient": "Seleziona un cliente"
+      },
+      "errors": {
+        "holderRequired": "Seleziona un assegnatario prima di procedere.",
+        "failed": "Impossibile assegnare l’asset in uscita."
+      },
+      "transferTitle": "Trasferisci asset",
+      "transferToLabel": "Trasferisci a",
+      "transferSubmit": "Trasferisci",
+      "transferring": "Trasferimento in corso...",
+      "transferSuccess": "Asset trasferito",
+      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente."
+    },
+    "checkIn": {
+      "title": "Riconsegna asset",
+      "checkingInFrom": "Riconsegna da:",
+      "statusLabel": "Stato dopo la riconsegna",
+      "locationLabel": "Sede di rientro (facoltativa)",
+      "keepCurrentLocation": "Mantieni sede attuale",
+      "noteLabel": "Nota sulle condizioni",
+      "submit": "Riconsegna",
+      "submitting": "Riconsegna in corso...",
+      "success": "Asset riconsegnato",
+      "placeholders": {
+        "note": "Nota facoltativa sulle condizioni o sul rientro"
+      },
+      "errors": {
+        "failed": "Impossibile riconsegnare l’asset."
+      }
+    },
+    "panel": {
+      "title": "Assegnazioni",
+      "empty": "Nessuna assegnazione registrata per questo asset.",
+      "loadError": "Impossibile caricare la cronologia delle assegnazioni.",
+      "showAll": "Mostra tutte ({{count}})",
+      "showLess": "Mostra meno",
+      "byActor": "da {{name}}",
+      "outNotePrefix": "Uscita:",
+      "inNotePrefix": "Rientro:",
+      "columns": {
+        "holder": "Assegnatario",
+        "checkedOut": "Assegnato",
+        "due": "Riconsegna prevista",
+        "checkedIn": "Riconsegnato",
+        "details": "Dettagli"
+      }
+    }
   }
 }

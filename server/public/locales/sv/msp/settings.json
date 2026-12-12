@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Inställningar för tjänstepolicyer",
         "service_policy_alerts": "Varningar för tjänstepolicyer",
         "service_categories": "Tjänstekategorier",
-        "document_folder_rules": "Regler för dokumentmappar"
+        "document_folder_rules": "Regler för dokumentmappar",
+        "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3260,7 +3261,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkter som matchar ett befintligt SKU: {{count}}. De matchas och lämnas oförändrade, utan att skapas på nytt.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rader i leverantörsprislistan utan befintlig eller förberedd produkt med matchande SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Platsposter som saknar obligatoriska adressfält: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Platser som utelämnats eftersom adressrad, ort eller tvåbokstavig landskod saknas: {{count}}. Deras kunder, kontakter, ärenden och tillgångar importeras ändå.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
         "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",

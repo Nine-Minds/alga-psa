@@ -3226,7 +3226,8 @@
         "service_policy_settings": "Ustawienia zasad usług",
         "service_policy_alerts": "Alerty zasad usług",
         "service_categories": "Kategorie usług",
-        "document_folder_rules": "Reguły folderów dokumentów"
+        "document_folder_rules": "Reguły folderów dokumentów",
+        "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3276,7 +3277,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkty pasujące do istniejącego SKU: {{count}}. Zostaną powiązane i pozostawione bez zmian, bez ponownego tworzenia.",
         "VENDOR_PRODUCT_UNRESOLVED": "Wiersze cennika dostawcy bez istniejącego lub przygotowanego produktu o pasującym SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",

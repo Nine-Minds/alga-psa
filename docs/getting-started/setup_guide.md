@@ -98,6 +98,13 @@ echo 'your-client-id' > secrets/google_oauth_client_id
 echo 'your-client-secret' > secrets/google_oauth_client_secret
 ```
 
+IMAP OAuth signing key (required to connect or reconnect IMAP mailboxes with OAuth):
+```bash
+umask 077
+openssl rand -hex 32 > secrets/OAUTH_STATE_SIGNING_KEY
+```
+IMAP OAuth initiation and callback sign a short-lived, single-use state grant with `OAUTH_STATE_SIGNING_KEY`. Without the key, IMAP OAuth fails closed and the mailbox cannot be authorized. With the prebuilt Compose stacks the file is only mounted when you add the `docker-compose.prebuilt.oauth-state-signing-key.yaml` overlay after the edition file; alternatively, supply the key through the environment or Vault provider. Every server instance must read the same value. See [IMAP OAuth state signing key](../security/imap-oauth-state-signing-key.md) for all provider options and verification steps.
+
 2. Set proper permissions:
 ```bash
 chmod 600 secrets/*

@@ -664,7 +664,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/ui/src/components/CustomSelect.tsx', 1],
   ['packages/ui/src/components/EditableField.tsx', 5],
   ['packages/ui/src/components/EditableText.tsx', 2],
-  ['packages/ui/src/components/EntityImageUpload.tsx', 2],
+  ['packages/ui/src/components/EntityImageUpload.tsx', 1],
   ['packages/ui/src/components/IconPicker.tsx', 6],
   ['packages/ui/src/components/InlineReplyComposer.tsx', 2],
   ['packages/ui/src/components/InteractionIcon.tsx', 3],

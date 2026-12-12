@@ -490,6 +490,7 @@
       "recordInvalid": "Um dos registros de custo de importação selecionados não é mais válido. Atualize a página e tente novamente."
     },
     "loaners": {
+      "alreadyCheckedOut": "O ativo vinculado a esta unidade já está emprestado. Registre a devolução antes de emprestá-lo.",
       "cannotLoanOut": "Esta unidade não pode ser emprestada.",
       "cannotLoanOutStatus": {
         "allocated": "Esta unidade não pode ser emprestada: no momento está alocada.",
@@ -504,7 +505,12 @@
       "clientRequired": "Escolha um cliente antes de emprestar a unidade.",
       "conflict": "Esta atualização de empréstimo está em conflito com um registro existente. Atualize a página e tente novamente.",
       "dueDateInvalid": "Escolha uma data de vencimento válida.",
+      "holderClientMismatch": "O contato selecionado não pertence ao cliente escolhido ou ao proprietário desta unidade.",
+      "holderNotFound": "O cliente ou contato selecionado não foi encontrado. Atualize e tente novamente.",
       "invalidReferenceUnitClient": "Isso não parece uma referência de registro válida. Escolha a unidade e o cliente nas listas.",
+      "invalidStockLocation": "O local de devolução selecionado é inválido ou está inativo. Escolha outro local.",
+      "missingDefaultCompany": "Configure uma empresa padrão em Configurações antes de emprestar estoque do MSP.",
+      "noOpenCheckout": "Não existe empréstimo aberto para esta unidade. Atualize e tente novamente.",
       "notOnLoan": "Esta unidade não está emprestada.",
       "notOnLoanStatus": {
         "allocated": "Esta unidade não está emprestada: no momento está alocada.",
@@ -517,7 +523,8 @@
         "returned": "Esta unidade não está emprestada: no momento está devolvida."
       },
       "recordInvalid": "Um dos registros de empréstimo selecionados não é mais válido. Atualize a página e tente novamente.",
-      "returnLocationRequired": "Escolha uma localização de devolução."
+      "returnLocationRequired": "Escolha uma localização de devolução.",
+      "sharedMailboxContact": "Caixas de correio compartilhadas não podem receber empréstimos. Escolha uma pessoa ou deixe Contato em branco."
     },
     "openingBalance": {
       "conflict": "A importação está em conflito com registros de estoque existentes. Valide o arquivo novamente e tente de novo.",
@@ -1017,13 +1024,14 @@
     "daysOverdue": "{{n}} dias em atraso",
     "dueToday": "Vence hoje",
     "dueInDays": "Vence em {{n}} dias",
-    "searchPlaceholder": "Buscar série, MAC, cliente ou produto",
+    "searchPlaceholder": "Buscar série, MAC, cliente, contato ou produto",
     "columns": {
       "serial": "Série",
       "product": "Produto",
       "client": "Cliente",
       "loaned": "Emprestada",
-      "due": "Vencimento"
+      "due": "Vencimento",
+      "contact": "Contato"
     },
     "summary": {
       "out": "{{n}} emprestadas",
@@ -1049,8 +1057,14 @@
       "client": "Cliente",
       "dueDate": "Data de vencimento",
       "returnLocation": "Devolver para a localização",
-      "locationPlaceholder": "Selecione uma localização…"
-    }
+      "locationPlaceholder": "Selecione uma localização…",
+      "contact": "Contato (opcional)",
+      "contactPlaceholder": "Opcional — deixe em branco para empréstimo ao cliente",
+      "contactSelectClientFirst": "Selecione um cliente primeiro",
+      "contactLoading": "Carregando contatos…",
+      "clearContact": "Limpar contato"
+    },
+    "loadContactsFailed": "Não foi possível carregar os contatos deste cliente."
   },
   "locations": {
     "addLocation": "Adicionar Localização",
@@ -1115,6 +1129,7 @@
     "suitePlaceholder": "Sala, unidade, andar (opcional)",
     "title": "Localizações de Estoque",
     "type": {
+      "clientSite": "Local do cliente",
       "office": "Escritório",
       "other": "Outro",
       "van": "Veículo",

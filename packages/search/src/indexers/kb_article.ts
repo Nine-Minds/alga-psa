@@ -9,6 +9,9 @@ interface KbArticleSearchRow {
   document_id: string;
   document_name: string;
   audience?: string | null;
+  client_scope?: string | null;
+  /** Clients a restricted article is visible to, aggregated by the query. */
+  restricted_client_ids?: string[] | null;
   content: string | null;
   updated_at?: Date | string | null;
   created_at?: Date | string | null;
@@ -33,8 +36,16 @@ function toSearchDoc(tenant: string, row: KbArticleSearchRow): SearchDoc {
     body,
     url: `/msp/knowledge-base/${row.article_id}`,
     // The audience rides with the row so a reader the kernel narrows to external audiences is answered in the index
-    // query itself (see `kbAudienceIndexSql`). A row without one is hidden from such a reader.
-    metadata: { ...(row.audience ? { audience: row.audience } : {}) },
+    // query itself (see `kbAudienceIndexSql`). A row without one is hidden from such a reader. The client
+    // restriction rides with it for the same reason (`kbClientScopeIndexSql`); a restricted row with no client
+    // list is hidden from every narrowed reader, which is the fail-closed answer.
+    metadata: {
+      ...(row.audience ? { audience: row.audience } : {}),
+      ...(row.client_scope ? { client_scope: row.client_scope } : {}),
+      ...(row.client_scope === 'restricted'
+        ? { restricted_client_ids: (row.restricted_client_ids ?? []).filter(Boolean) }
+        : {}),
+    },
     acl: {
       requiredPermission: 'kb:read',
     },
@@ -51,11 +62,18 @@ function baseKbArticleQuery(knex: Knex, tenant: string) {
       'ka.article_id',
       'ka.document_id',
       'ka.audience',
+      'ka.client_scope',
       'ka.created_at',
       'ka.updated_at',
       'd.document_name',
       'd.content',
       'd.updated_at as document_updated_at',
+      // Correlated so the restriction travels with the row without a group-by over the body.
+      knex.raw(
+        `(select coalesce(array_agg(kac.client_id::text), '{}'::text[])
+            from kb_article_clients kac
+           where kac.tenant = ka.tenant and kac.article_id = ka.article_id) as restricted_client_ids`,
+      ),
     );
 }
 

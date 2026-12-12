@@ -42,6 +42,7 @@ export default defineConfig({
     'services/tickets/teamAssignmentCore': 'services/tickets/teamAssignmentCore.ts',
     'services/tickets/ticketSlaStageEvents': 'services/tickets/ticketSlaStageEvents.ts',
     'lib/assets/assetConditions': 'lib/assets/assetConditions.ts',
+    'lib/inventory/stockMovements': 'lib/inventory/stockMovements.ts',
     'lib/itil/priorityMatrix': 'lib/itil/priorityMatrix.ts',
     'lib/notifications/chatChannelProvider': 'lib/notifications/chatChannelProvider.ts',
     'lib/tickets/ticketEmailAudience': 'lib/tickets/ticketEmailAudience.ts',

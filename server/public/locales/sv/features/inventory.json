@@ -490,6 +490,7 @@
       "recordInvalid": "En av de valda inköpsomkostnadsposterna är inte längre giltig. Ladda om sidan och försök igen."
     },
     "loaners": {
+      "alreadyCheckedOut": "Enhetens länkade tillgång är redan utcheckad. Checka in den innan du lånar ut den.",
       "cannotLoanOut": "Enheten kan inte lånas ut.",
       "cannotLoanOutStatus": {
         "allocated": "Enheten kan inte lånas ut – den är för närvarande reserverad.",
@@ -504,7 +505,12 @@
       "clientRequired": "Välj en kund innan du lånar ut enheten.",
       "conflict": "Den här uppdateringen av en låneenhet står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
       "dueDateInvalid": "Välj ett giltigt återlämningsdatum.",
+      "holderClientMismatch": "Den valda kontakten tillhör inte den valda kunden eller enhetens ägare.",
+      "holderNotFound": "Den valda kunden eller kontakten kunde inte hittas. Uppdatera och försök igen.",
       "invalidReferenceUnitClient": "Det verkar inte vara en giltig postreferens. Välj enheten och kunden från listorna.",
+      "invalidStockLocation": "Den valda återlämningsplatsen är ogiltig eller inaktiv. Välj en annan plats.",
+      "missingDefaultCompany": "Konfigurera ett standardföretag i Inställningar innan du lånar ut MSP-lager.",
+      "noOpenCheckout": "Det finns ingen öppen utlåning för denna enhet. Uppdatera och försök igen.",
       "notOnLoan": "Enheten är inte utlånad.",
       "notOnLoanStatus": {
         "allocated": "Enheten är inte utlånad – den är för närvarande reserverad.",
@@ -517,7 +523,8 @@
         "returned": "Enheten är inte utlånad – den är för närvarande returnerad."
       },
       "recordInvalid": "En av de valda låneposterna är inte längre giltig. Ladda om sidan och försök igen.",
-      "returnLocationRequired": "Välj en returplats."
+      "returnLocationRequired": "Välj en returplats.",
+      "sharedMailboxContact": "Delade postlådor kan inte hålla ett lån. Välj en personkontakt eller lämna Kontakt tomt."
     },
     "openingBalance": {
       "conflict": "Importen står i konflikt med befintliga lagerposter. Validera filen igen och försök på nytt.",
@@ -1017,13 +1024,14 @@
     "daysOverdue": "{{n}} d försenad",
     "dueToday": "Ska återlämnas i dag",
     "dueInDays": "Ska återlämnas om {{n}} d",
-    "searchPlaceholder": "Sök serienummer, MAC-adress, kund eller produkt",
+    "searchPlaceholder": "Sök serienummer, MAC-adress, kund, kontakt eller produkt",
     "columns": {
       "serial": "Serienummer",
       "product": "Produkt",
       "client": "Kund",
       "loaned": "Utlånad",
-      "due": "Ska återlämnas"
+      "due": "Ska återlämnas",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "utlånade: {{n}}",
@@ -1049,8 +1057,14 @@
       "client": "Kund",
       "dueDate": "Återlämningsdatum",
       "returnLocation": "Återlämna till plats",
-      "locationPlaceholder": "Välj en plats…"
-    }
+      "locationPlaceholder": "Välj en plats…",
+      "contact": "Kontakt (valfritt)",
+      "contactPlaceholder": "Valfritt — lämna tomt för utlåning på kundnivå",
+      "contactSelectClientFirst": "Välj en kund först",
+      "contactLoading": "Läser in kontakter…",
+      "clearContact": "Rensa kontakt"
+    },
+    "loadContactsFailed": "Kunde inte läsa in kontakter för denna kund."
   },
   "locations": {
     "addLocation": "Lägg till plats",
@@ -1115,6 +1129,7 @@
     "suitePlaceholder": "Lokal, våning (valfritt)",
     "title": "Lagerplatser",
     "type": {
+      "clientSite": "Kundplats",
       "office": "Kontor",
       "other": "Annat",
       "van": "Fordon",

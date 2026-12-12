@@ -144,7 +144,7 @@
   {
     "id": "F018",
     "description": "Asset detail holder row shows holder chip with kind icon and link, expected check-in, overdue badge and acceptance badge, with Check out / Check in actions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B1"
     ]
@@ -152,7 +152,7 @@
   {
     "id": "F019",
     "description": "Check out dialog supports contact, user, location, asset and client holders with expected check-in (defaulted from settings), note, requires-acceptance and email-holder options, each control appearing once its slice has landed",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B2",
       "FR-C C1"
@@ -161,7 +161,7 @@
   {
     "id": "F020",
     "description": "Check in dialog captures condition note, status and optional return location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B3"
     ]
@@ -169,7 +169,7 @@
   {
     "id": "F021",
     "description": "Checkouts panel on the asset detail page lists ledger history for the asset",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B4"
     ]
@@ -241,7 +241,7 @@
   {
     "id": "F030",
     "description": "Loaner loanOut, loanReturn and updateLoanDueDate go through the checkout engine (client required, contact optional), keep stock_units status and loan_due_at mirrored, and the Loaners screen, loaners-out report and overdue view read the ledger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C5"
     ]
@@ -421,7 +421,7 @@
   {
     "id": "F052",
     "description": "Migration adds stock_locations.client_id and location type client_site so a client's spare pool is inventory stock",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G1"
     ]
@@ -429,7 +429,7 @@
   {
     "id": "F053",
     "description": "Migration adds product_inventory_settings.asset_role (none, accessory, consumable, component) and requestable, plus issue_out/issue_in stock movement types",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G2",
       "FR-H H3"
@@ -447,7 +447,7 @@
   {
     "id": "F055",
     "description": "Engine supports accessory checkout of quantity N to contact, user, location or client holders, writing issue_out and returning stock with issue_in on check-in, with partial check-in by split",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G3"
     ]
@@ -455,7 +455,7 @@
   {
     "id": "F056",
     "description": "Engine supports consumable issue of quantity N, decrementing stock and recording a closed checkout",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G4"
     ]
@@ -463,7 +463,7 @@
   {
     "id": "F057",
     "description": "Engine supports component install of quantity N into an asset holder and removal back to a chosen stock location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G5"
     ]
@@ -471,7 +471,7 @@
   {
     "id": "F058",
     "description": "Product checkouts use stock-movement locking and never drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G7"
     ]
@@ -698,7 +698,7 @@
   {
     "id": "F086",
     "description": "Checkout to a client holder is supported and shown with a client chip on asset, list, ledger and client pages",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A1",
       "Decisions"
@@ -707,7 +707,7 @@
   {
     "id": "F087",
     "description": "MSP-owned assets use the tenant's own client record as client_id and can be created and checked out to MSP users or lent to any client's contact, location or client",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A4",
       "Decisions"
@@ -716,7 +716,7 @@
   {
     "id": "F088",
     "description": "Feature flag asset-checkout gates the changed MSP assignment surfaces, ledger screen, portal My equipment and acceptance, and the Equipment service-request field; with the flag off the existing Assign UI behaves as today",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Rollout / Migration",
       "Decisions"

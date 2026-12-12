@@ -331,7 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
-    "submitServiceRequest": "Invia richiesta di servizio"
+    "submitServiceRequest": "Invia richiesta di servizio",
+    "editDetails": "Modifica dettagli"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Responsabile account",
       "additionalInfo": "Informazioni aggiuntive",
+      "clientName": "Nome del cliente",
       "clientSince": "Cliente dal",
       "defaultContact": "Contatto predefinito",
       "edit": "Modifica",

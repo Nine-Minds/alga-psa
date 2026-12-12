@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Unable to load locations for this client",
       "updateFailed": "Failed to update asset",
       "validation": "Please fix the highlighted fields before saving.",
-      "contactsLoadFailed": "Unable to load contacts for this client"
+      "contactsLoadFailed": "Unable to load contacts for this client",
+      "mspDefaultCompanyMissing": "No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.",
+      "mspDefaultCompanyLoadFailed": "Unable to load your default company record."
     },
     "actions": {
       "viewClient": "View client",
@@ -729,7 +731,8 @@
       "noVendor": "No vendor",
       "selectVendor": "Select a vendor",
       "purchaseCost": "0.00",
-      "clientDefaultProfile": "Client default"
+      "clientDefaultProfile": "Client default",
+      "loadingOwnCompany": "Loading your company…"
     },
     "statusOptions": {
       "active": "Active",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Additional fields",
     "help": {
-      "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them."
+      "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.",
+      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}})."
     },
     "ownership": {
       "client": "Client-owned",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Selected contact is not available for this client.",
       "vendorUnavailable": "Selected vendor is not available.",
       "workspaceMember": "This asset belongs to a shared workspace, so it cannot be assigned to one person.",
-      "billingProfileUnavailable": "Selected billing profile is not available for this client."
+      "billingProfileUnavailable": "Selected billing profile is not available for this client.",
+      "mspDefaultCompanyMissing": "Cannot save an MSP-owned asset because this tenant has no default company configured",
+      "mspClientMismatch": "MSP-owned assets must belong to your own company client record"
     },
     "assetGroup": {
       "not_found": "Asset group not found.",
@@ -2555,5 +2561,112 @@
     "createPrint": "Create and print pair",
     "modePrint": "Print new labels",
     "modeResume": "Resume from label"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "User",
+      "location": "Location",
+      "asset": "Asset",
+      "client": "Client"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "notRequired": "Not required"
+    },
+    "sources": {
+      "manual": "Manual",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Bundle",
+      "import": "Import",
+      "merge": "Merge",
+      "system": "System",
+      "request": "Request",
+      "receiving": "Receiving",
+      "delivery": "Delivery",
+      "staging": "Staging"
+    },
+    "actions": {
+      "checkOut": "Check out",
+      "checkIn": "Check in",
+      "transfer": "Transfer"
+    },
+    "badges": {
+      "overdue": "Overdue"
+    },
+    "states": {
+      "open": "Open"
+    },
+    "holderRow": {
+      "heldBy": "Held by",
+      "available": "Available",
+      "dueDate": "Due {{date}}"
+    },
+    "checkOut": {
+      "title": "Check out asset",
+      "holderKindLabel": "Check out to",
+      "expectedCheckinLabel": "Expected check-in date",
+      "noteLabel": "Note",
+      "submit": "Check out",
+      "submitting": "Checking out...",
+      "success": "Asset checked out",
+      "emptyAssets": "No other assets available for this client",
+      "placeholders": {
+        "selectUser": "Select a user",
+        "selectLocation": "Select a location",
+        "selectAsset": "Select an asset",
+        "searchAssets": "Search client assets...",
+        "expectedCheckin": "Optional return date",
+        "note": "Optional checkout note",
+        "selectClient": "Select a client"
+      },
+      "errors": {
+        "holderRequired": "Select a holder before checking out.",
+        "failed": "Failed to check out asset."
+      },
+      "transferTitle": "Transfer asset",
+      "transferToLabel": "Transfer to",
+      "transferSubmit": "Transfer",
+      "transferring": "Transferring...",
+      "transferSuccess": "Asset transferred",
+      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client."
+    },
+    "checkIn": {
+      "title": "Check in asset",
+      "checkingInFrom": "Checking in from:",
+      "statusLabel": "Status after check-in",
+      "locationLabel": "Return location (optional)",
+      "keepCurrentLocation": "Keep current location",
+      "noteLabel": "Condition note",
+      "submit": "Check in",
+      "submitting": "Checking in...",
+      "success": "Asset checked in",
+      "placeholders": {
+        "note": "Optional condition or return note"
+      },
+      "errors": {
+        "failed": "Failed to check in asset."
+      }
+    },
+    "panel": {
+      "title": "Checkouts",
+      "empty": "No checkouts recorded for this asset yet.",
+      "loadError": "Unable to load checkout history.",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less",
+      "byActor": "by {{name}}",
+      "outNotePrefix": "Out:",
+      "inNotePrefix": "In:",
+      "columns": {
+        "holder": "Holder",
+        "checkedOut": "Checked out",
+        "due": "Expected check-in",
+        "checkedIn": "Checked in",
+        "details": "Details"
+      }
+    }
   }
 }

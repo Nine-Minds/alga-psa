@@ -1255,6 +1255,18 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
     const result = await deleteEntityWithValidation('client', clientId, db, tenant, async (trx, tenantId) => {
       await deleteEntityTags(trx, clientId, 'client');
 
+      // A knowledge base article restricted to this client loses the client, not the
+      // restriction: it stays `restricted` with one fewer client — hidden — rather than
+      // becoming readable by everyone. Deleted explicitly because a foreign key does not
+      // act on its own on Citus.
+      const deletedArticleRestrictions = await tenantScopedTable(trx, 'kb_article_clients', tenantId)
+        .where({ client_id: clientId })
+        .delete();
+
+      if (deletedArticleRestrictions > 0) {
+        console.log(`Deleted ${deletedArticleRestrictions} knowledge base article client restrictions`);
+      }
+
       const deletedTaxSettings = await tenantScopedTable(trx, 'client_tax_settings', tenantId)
         .where({ client_id: clientId })
         .delete();

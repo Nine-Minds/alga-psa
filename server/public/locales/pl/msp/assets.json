@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Nie można załadować lokalizacji dla tego klienta",
       "updateFailed": "Nie udało się zaktualizować zasobu",
       "validation": "Popraw wyróżnione pola przed zapisaniem.",
-      "contactsLoadFailed": "Nie można załadować kontaktów tego klienta"
+      "contactsLoadFailed": "Nie można załadować kontaktów tego klienta",
+      "mspDefaultCompanyMissing": "Dla Twojej organizacji nie skonfigurowano domyślnej firmy. Ustaw domyślną firmę w ustawieniach przed zapisaniem zasobu należącego do MSP.",
+      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy."
     },
     "actions": {
       "viewClient": "Zobacz klienta",
@@ -729,7 +731,8 @@
       "noVendor": "Brak dostawcy",
       "selectVendor": "Wybierz dostawcę",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Domyślny klienta"
+      "clientDefaultProfile": "Domyślny klienta",
+      "loadingOwnCompany": "Wczytywanie Twojej firmy…"
     },
     "statusOptions": {
       "active": "Aktywny",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Pola dodatkowe",
     "help": {
-      "assignedTo": "W portalu klienta osoby z ograniczoną widocznością widzą to urządzenie tylko wtedy, gdy jest przypisane do nich lub do osoby im podlegającej."
+      "assignedTo": "W portalu klienta osoby z ograniczoną widocznością widzą to urządzenie tylko wtedy, gdy jest przypisane do nich lub do osoby im podlegającej.",
+      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}})."
     },
     "ownership": {
       "client": "Własność klienta",
@@ -2078,7 +2082,9 @@
       "contactUnavailable": "Wybrany kontakt jest niedostępny dla tego klienta.",
       "vendorUnavailable": "Wybrany dostawca jest niedostępny.",
       "workspaceMember": "Ten zasób należy do współdzielonego stanowiska, więc nie można przypisać go jednej osobie.",
-      "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta."
+      "billingProfileUnavailable": "Wybrany profil rozliczeniowy jest niedostępny dla tego klienta.",
+      "mspDefaultCompanyMissing": "Nie można zapisać zasobu należącego do MSP, ponieważ ta organizacja nie ma skonfigurowanej domyślnej firmy.",
+      "mspClientMismatch": "Zasoby należące do MSP muszą należeć do rekordu klienta Twojej firmy."
     },
     "assetGroup": {
       "not_found": "Nie znaleziono grupy zasobów.",
@@ -2563,5 +2569,112 @@
     "createPrint": "Utwórz i wydrukuj parę",
     "modePrint": "Wydrukuj nowe etykiety",
     "modeResume": "Wznów z etykiety"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Użytkownik",
+      "location": "Lokalizacja",
+      "asset": "Zasób",
+      "client": "Klient"
+    },
+    "acceptance": {
+      "pending": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono",
+      "notRequired": "Niewymagana"
+    },
+    "sources": {
+      "manual": "Ręcznie",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Pakiet",
+      "import": "Importowanie",
+      "merge": "Scalenie",
+      "system": "System",
+      "request": "Zgłoszenie",
+      "receiving": "Przyjęcie",
+      "delivery": "Dostawa",
+      "staging": "Przygotowanie"
+    },
+    "actions": {
+      "checkOut": "Wydaj",
+      "checkIn": "Przyjmij zwrot",
+      "transfer": "Przekaż"
+    },
+    "badges": {
+      "overdue": "Po terminie"
+    },
+    "states": {
+      "open": "Otwarte"
+    },
+    "holderRow": {
+      "heldBy": "U posiadacza",
+      "available": "Dostępny",
+      "dueDate": "Termin {{date}}"
+    },
+    "checkOut": {
+      "title": "Wydaj zasób",
+      "holderKindLabel": "Wydaj do",
+      "expectedCheckinLabel": "Planowana data zwrotu",
+      "noteLabel": "Notatka",
+      "submit": "Wydaj",
+      "submitting": "Wydawanie...",
+      "success": "Zasób został wydany",
+      "emptyAssets": "Brak innych zasobów dostępnych dla tego klienta",
+      "placeholders": {
+        "selectUser": "Wybierz użytkownika",
+        "selectLocation": "Wybierz lokalizację",
+        "selectAsset": "Wybierz zasób",
+        "searchAssets": "Szukaj zasobów klienta...",
+        "expectedCheckin": "Opcjonalna data zwrotu",
+        "note": "Opcjonalna notatka wydania",
+        "selectClient": "Wybierz klienta"
+      },
+      "errors": {
+        "holderRequired": "Wybierz odbiorcę przed wydaniem zasobu.",
+        "failed": "Nie udało się wydać zasobu."
+      },
+      "transferTitle": "Przekaż zasób",
+      "transferToLabel": "Przekaż do",
+      "transferSubmit": "Przekaż",
+      "transferring": "Przekazywanie...",
+      "transferSuccess": "Zasób przekazany",
+      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi."
+    },
+    "checkIn": {
+      "title": "Przyjmij zwrot zasobu",
+      "checkingInFrom": "Zwrot od:",
+      "statusLabel": "Status po zwrocie",
+      "locationLabel": "Lokalizacja zwrotu (opcjonalna)",
+      "keepCurrentLocation": "Zachowaj bieżącą lokalizację",
+      "noteLabel": "Notatka o stanie",
+      "submit": "Przyjmij zwrot",
+      "submitting": "Przyjmowanie zwrotu...",
+      "success": "Zasób został zwrócony",
+      "placeholders": {
+        "note": "Opcjonalna notatka o stanie lub zwrocie"
+      },
+      "errors": {
+        "failed": "Nie udało się przyjąć zwrotu zasobu."
+      }
+    },
+    "panel": {
+      "title": "Wydania",
+      "empty": "Brak zarejestrowanych wydań dla tego zasobu.",
+      "loadError": "Nie udało się załadować historii wydań.",
+      "showAll": "Pokaż wszystkie ({{count}})",
+      "showLess": "Pokaż mniej",
+      "byActor": "przez {{name}}",
+      "outNotePrefix": "Wydanie:",
+      "inNotePrefix": "Zwrot:",
+      "columns": {
+        "holder": "Posiadacz",
+        "checkedOut": "Wydano",
+        "due": "Planowany zwrot",
+        "checkedIn": "Zwrócono",
+        "details": "Szczegóły"
+      }
+    }
   }
 }
