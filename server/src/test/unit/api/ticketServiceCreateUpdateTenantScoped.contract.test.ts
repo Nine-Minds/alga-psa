@@ -31,7 +31,12 @@ describe('ticket service create and update tenant-scoped query contract', () => 
     expect(updateSection).not.toContain('.where({ status_id: currentTicket.status_id, tenant: context.tenant })');
     expect(updateSection).not.toContain('.where({ status_id: data.status_id, tenant: context.tenant })');
 
-    expect(createFromAssetSection).toContain("tenantScopedTable(trx, 'assets', context.tenant)");
+    const assetReadSource = readFileSync(
+      resolve(__dirname, '../../../../../packages/authorization/src/assetReadAuthorization.ts'),
+      'utf8',
+    );
+    expect(createFromAssetSection).toContain('loadReadableAssetById(');
+    expect(assetReadSource).toContain("tenantDb(trx, tenant)\n    .table('assets')");
     expect(createFromAssetSection).toContain("tenantScopedTable(trx, 'tickets', context.tenant)");
     expect(createFromAssetSection).not.toContain('.where({ asset_id: data.asset_id, tenant: context.tenant })');
     expect(createFromAssetSection).not.toContain('.where({ ticket_id: ticketResult.ticket_id, tenant: context.tenant })');

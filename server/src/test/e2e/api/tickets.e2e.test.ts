@@ -5,6 +5,7 @@ import {
   createTestUserWithPermissions,
   E2ETestEnvironment
 } from '../utils/e2eTestSetup';
+import { grantTestUserPermission } from '../utils/simpleRoleSetup';
 import { 
   createTestTicket,
   createTestTickets,
@@ -1130,6 +1131,10 @@ describe('Ticket API E2E Tests', () => {
         status_id: statusIds.open, board_id: boardId,
       };
       try {
+        // createFromAsset requires asset:read RBAC in addition to ticket:create (F011).
+        assertError(await env.apiClient.post(`${API_BASE}/from-asset`, ticketData), 403, 'FORBIDDEN');
+        await grantTestUserPermission(env.db, env.userId, env.tenant, 'asset', 'read');
+
         const response = await env.apiClient.post(`${API_BASE}/from-asset`, ticketData);
         assertSuccess(response, 201);
         expect(response.data.data).toMatchObject({ title: ticketData.title, client_id: env.clientId });

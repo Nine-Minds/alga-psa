@@ -216,6 +216,16 @@ vi.mock('../lib/validateTicketClosure', () => ({
 vi.mock('./ticketBundleUtils', () => ({
   maybeReopenBundleMasterFromChildReply: vi.fn(async () => undefined),
   revertBundlePropagationForChild: vi.fn(async () => undefined),
+  planBundlePropagation: vi.fn(async () => ({
+    settings: null,
+    mode: 'link_only',
+    crossesBoundary: null,
+    writeSet: [],
+    unaffectedChildren: [],
+    propagateFields: {},
+    nextStatusId: null,
+    master: null,
+  })),
   previewBundleStatusPropagation: vi.fn(async () => ({
     mode: 'sync_updates',
     masterTicketId: '',

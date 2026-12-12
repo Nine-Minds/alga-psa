@@ -178,6 +178,30 @@ vi.mock('../lib/validateTicketClosure', () => ({
   enforceTicketCloseRules: vi.fn(async () => undefined),
 }));
 
+vi.mock('../lib/ticketRecordAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    authorizeTicketRecordSet: vi.fn(async ({ ticketIds }: { ticketIds?: readonly string[] }) => {
+      const ids = [...(ticketIds ?? [])];
+      const decisions = ids.map((ticketId) => ({
+        ticketId,
+        row: null,
+        allowed: true,
+        redactedFields: [] as const,
+        missing: false,
+      }));
+      return {
+        decisions,
+        decisionById: new Map(decisions.map((decision) => [decision.ticketId, decision])),
+        allowedRows: [],
+        deniedIds: [],
+        missingIds: [],
+      };
+    }),
+  };
+});
+
 vi.mock('./ticketBundleUtils', async (importOriginal) => ({
   ...await importOriginal<typeof import('./ticketBundleUtils')>(),
   revertBundlePropagationForChild: vi.fn(async () => undefined),

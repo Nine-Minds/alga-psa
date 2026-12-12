@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { itilSqliteKnex } from '../../../../shared/test-utils/itilSqliteKnex';
 const state = vi.hoisted(() => ({ db: null as any, searchOrigins: true, viewer: null as any }));
-vi.mock('@alga-psa/db', async () => ({ tenantDb: (await import('../../../db/src/lib/tenantDb')).tenantDb,
+vi.mock('@alga-psa/db', async () => ({
+  tenantDb: (await import('../../../db/src/lib/tenantDb')).tenantDb,
+  ...(await import('../../../db/src/lib/escapeLike')),
   createTenantKnex: async () => ({ knex: state.db, tenant: 'tenant-a' }),
   withTransaction: async (_: unknown, fn: any) => fn(state.db),
 }));

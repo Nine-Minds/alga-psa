@@ -1461,6 +1461,23 @@ export async function planBundlePropagation(
     .first();
   const mode: BundleMode = settings?.mode === 'sync_updates' ? 'sync_updates' : 'link_only';
 
+  if (mode !== 'sync_updates') {
+    const nextStatusId =
+      (typeof updateData.status_id === 'string' ? updateData.status_id : undefined) ??
+      previousStatusId ??
+      null;
+    return {
+      settings: settings ?? null,
+      mode,
+      crossesBoundary: null,
+      writeSet: [],
+      unaffectedChildren: [],
+      propagateFields: {},
+      nextStatusId,
+      master: null,
+    };
+  }
+
   const masterRow = await tenantScopedTable(trx, 'tickets', tenant)
     .select('status_id', 'is_closed', 'closed_at', 'closed_by')
     .where({ ticket_id: masterId })
@@ -1481,19 +1498,6 @@ export async function planBundlePropagation(
     effectivePreviousStatusId ??
     master?.status_id ??
     null;
-
-  if (mode !== 'sync_updates') {
-    return {
-      settings: settings ?? null,
-      mode,
-      crossesBoundary: null,
-      writeSet: [],
-      unaffectedChildren: [],
-      propagateFields: {},
-      nextStatusId,
-      master,
-    };
-  }
 
   const previousIsClosed = await readStatusIsClosed(trx, tenant, effectivePreviousStatusId);
   const nextIsClosed = await readStatusIsClosed(trx, tenant, nextStatusId);
@@ -1747,6 +1751,10 @@ export async function propagateBundleMasterStatus(
   updateData: Record<string, unknown>,
   options: PropagateBundleMasterStatusOptions = {}
 ): Promise<PropagateBundleMasterStatusResult> {
+  if (options.preflightMode === 'link_only') {
+    return { propagated: false, action: null, affectedChildIds: [] };
+  }
+
   const plan = await planBundlePropagation(
     trx,
     ctx.tenant,

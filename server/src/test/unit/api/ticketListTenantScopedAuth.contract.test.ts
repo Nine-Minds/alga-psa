@@ -13,14 +13,17 @@ function readSource(relativePath: string): string {
 describe('API ticket list tenant-scoped authorization contract', () => {
   it('uses tenant-scoped query wrappers for SQL read authorization', () => {
     const controllerSource = readSource('server/src/lib/api/controllers/ApiTicketController.ts');
+    const sharedReadSource = readSource('packages/authorization/src/ticketReadAuthorization.ts');
     const serviceSource = readSource('server/src/lib/api/services/TicketService.ts');
     const typesSource = readSource('server/src/lib/api/controllers/types.ts');
 
-    expect(controllerSource).toContain('compileTenantScopedResourceReadAuthorizationSql');
-    expect(controllerSource).toContain("tenantDb(knex, subject.tenant).scoped('tickets as t')");
+    expect(controllerSource).toContain('buildTicketReadSqlNarrower');
     expect(controllerSource).toContain('TenantScopedQuery');
     expect(controllerSource).not.toContain('createTenantScopedQuery');
     expect(controllerSource).not.toContain('compileResourceReadAuthorizationSql');
+
+    expect(sharedReadSource).toContain('compileTenantScopedResourceReadAuthorizationSql');
+    expect(sharedReadSource).toContain('tenantDb(conn, input.subject.tenant).scoped(');
 
     // The facade binding and .scoped() calls are now split across statements;
     // both the data and count queries root in the same tenant-scoped facade.

@@ -83,6 +83,8 @@ export interface PropagateBundleMasterStatusOptions {
   propagateToChildren?: boolean;
   suppressContactNotifications?: boolean;
   suppressInternalNotifications?: boolean;
+  /** Mode observed during preflight in the same transaction; lets non-sync tickets skip re-querying `ticket_bundle_settings`. */
+  preflightMode?: 'link_only' | 'sync_updates';
 }
 
 export interface PropagateBundleMasterStatusResult {

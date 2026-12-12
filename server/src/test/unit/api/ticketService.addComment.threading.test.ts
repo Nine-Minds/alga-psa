@@ -87,6 +87,8 @@ describe('TicketService.addComment threading contract', () => {
     const body = addCommentBody(readTicketServiceSource());
 
     expect(body).toContain('const notificationSuppression = resolveTicketNotificationSuppression(data);');
-    expect(body).toContain('maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression)');
+    expect(body).toContain('await maybeReopenBundleMasterFromChildReply(');
+    expect(body).toContain("kind: 'actor',");
+    expect(body).toContain('notificationSuppression,');
   });
 });

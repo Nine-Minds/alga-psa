@@ -52,7 +52,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   hasPermission: (...args: any[]) => optimizedPathMocks.hasPermission(...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: optimizedPathMocks.hasPermission }));
-vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', () => ({
+vi.mock('@alga-psa/tickets/actions/ticketBundleUtils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/tickets/actions/ticketBundleUtils')>()),
   maybeReopenBundleMasterFromChildReply: optimizedPathMocks.maybeReopenBundleMasterFromChildReply,
   propagateBundleMasterStatus: vi.fn(),
   revertBundlePropagationForChild: vi.fn(),

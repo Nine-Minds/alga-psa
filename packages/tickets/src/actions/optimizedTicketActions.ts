@@ -3269,6 +3269,7 @@ export async function updateTicketInTransaction(
     // ticket:update on the complete planned write set (or refuses collaborator
     // fan-out), and gates boundary-crossing status changes on propagateToChildren.
     // Nothing is written and no publications are queued when we bail here.
+    let preflightPlanMode: 'link_only' | 'sync_updates' | undefined;
     if (typeof planBundlePropagation === 'function') {
       const preflightPlan = await planBundlePropagation(
         trx,
@@ -3278,6 +3279,7 @@ export async function updateTicketInTransaction(
         currentTicket.status_id,
         { lock: true },
       );
+      preflightPlanMode = preflightPlan.mode;
       if (preflightPlan.mode === 'sync_updates') {
         if (preflightPlan.crossesBoundary === null) {
           if (preflightPlan.writeSet.length > 0) {
@@ -3792,6 +3794,7 @@ export async function updateTicketInTransaction(
         propagateToChildren: options?.propagateToChildren,
         suppressContactNotifications,
         suppressInternalNotifications,
+        ...(preflightPlanMode ? { preflightMode: preflightPlanMode } : {}),
       },
     );
 

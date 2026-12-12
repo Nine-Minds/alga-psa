@@ -41,9 +41,10 @@ describe('asset billing profile reaches tickets from assets', () => {
       .toMatch(/createTicketFromAssetSchema = z\.object\(\{[\s\S]*?billing_profile_id: z\.string\(\)\.guid\(\)\.nullable\(\)\.optional\(\)/);
     expect(source('server/src/lib/api/schemas/ticket.ts'))
       .toMatch(/createTicketFromAssetSchema = z\.object\(\{[\s\S]*?billing_profile_id: uuidSchema\.nullable\(\)\.optional\(\)/);
-    // The REST service must forward it rather than dropping it on the floor.
-    expect(source('server/src/lib/api/services/TicketService.ts'))
-      .toContain('billing_profile_id: data.billing_profile_id ?? null');
+    // The REST service must forward it rather than dropping it on the floor (when belonging to the asset's client).
+    const ticketServiceSource = source('server/src/lib/api/services/TicketService.ts');
+    expect(ticketServiceSource).toContain('let effectiveBillingProfileId: string | null = data.billing_profile_id ?? null;');
+    expect(ticketServiceSource).toContain('billing_profile_id: effectiveBillingProfileId');
   });
 
   it('T130: addTicket inherits the asset profile for the QuickAddTicket surfaces', () => {

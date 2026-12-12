@@ -6,9 +6,32 @@ vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (input: unknown) => fn
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/db', async importOriginal => ({ ...await importOriginal<any>(),
   createTenantKnex: async () => ({ knex: state.db }), withTransaction: async (_: unknown, fn: any) => fn(state.db) }));
-vi.mock('@alga-psa/authorization/ticketScopeAuthorization', () => ({ createTicketReadScope: async () => ({
-  apply: (query: any) => query.where('t.client_id', 'allowed-client'),
-}) }));
+vi.mock('@alga-psa/authorization/ticketReadAuthorization', () => ({
+  createTicketReadScope: async () => ({
+    tenant: 'tenant-a',
+    subject: { tenant: 'tenant-a', userId: 'user', userType: 'internal' },
+    rules: [],
+    contactVisibility: undefined,
+    selectedBoardIds: undefined,
+    requestCache: {},
+  }),
+  hasTicketReadFieldRedactions: () => false,
+  narrowTicketQueryToReadable: async (_trx: unknown, _scope: unknown, query: any) =>
+    query.where('t.client_id', 'allowed-client'),
+}));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>();
+  return {
+    ...actual,
+    createTicketKernelRecordDecider: () => ({
+      prepareContext: async () => ({}),
+      evaluateRow: async ({ row }: { row: { client_id?: string | null } }) => ({
+        allowed: row.client_id === 'allowed-client',
+        redactedFields: [],
+      }),
+    }),
+  };
+});
 import { findTicketByNumberAction, searchEligibleChildTicketsAction } from './ticketBundleActions';
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const board = '11111111-1111-4111-8111-111111111111';
@@ -16,8 +39,8 @@ beforeEach(async () => {
   state.searchOrigins = true;
   fixture = itilSqliteKnex(); state.db = fixture.db;
   const execute = (fixture.db.client as any)._query;
-  (fixture.db.client as any)._query = (_: unknown, query: any) => execute(_, { ...query, sql: query.sql.replace(/\bilike (\$\d+)/gi, "like $1 escape '\\'") });
-  fixture.sqlite.exec(`CREATE TABLE tickets (tenant text, ticket_id text, ticket_number text, title text, client_id text, board_id text, status_id text, master_ticket_id text, entered_at text);
+  (fixture.db.client as any)._query = (_: unknown, query: any) => execute(_, { ...query, sql: query.sql.replace(/\bilike\b/gi, 'like') });
+  fixture.sqlite.exec(`CREATE TABLE tickets (tenant text, ticket_id text, ticket_number text, title text, client_id text, board_id text, status_id text, master_ticket_id text, entered_at text, assigned_to text, entered_by text, assigned_team_id text, contact_name_id text, billing_profile_id text, attributes text);
     CREATE TABLE statuses (tenant text, status_id text, is_closed boolean);
     CREATE TABLE clients (tenant text, client_id text, client_name text);
     CREATE TABLE external_entity_links (tenant text, link_id text, entity_type text, entity_id text, ticket_id text, relationship text, external_id text);`);

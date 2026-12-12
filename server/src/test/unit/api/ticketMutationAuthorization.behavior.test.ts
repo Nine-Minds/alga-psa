@@ -221,7 +221,7 @@ describe('ticket mutations are authorized against update/delete scope, not read'
       TICKET,
       { entered_at },
       expect.anything(),
-      { authorize: expect.any(Function) }
+      expect.objectContaining({ authorize: expect.any(Function) })
     );
     expect((await commentPOST(req('POST', '/comments', { comment_text: 'history', created_at }), ctx as any)).status).toBe(201);
     expect(svc.addComment).toHaveBeenCalledWith(TICKET, expect.objectContaining({ created_at }), expect.anything());

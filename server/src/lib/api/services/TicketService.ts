@@ -2432,6 +2432,7 @@ export class TicketService extends BaseService<ITicket> {
         unaffectedChildren: BundlePropagationUnaffectedChild[];
       }) => this.projectBundleConfirmationPreviewChildren(trx, context, preview);
 
+      let preflightPlanMode: 'link_only' | 'sync_updates' | undefined;
       if (typeof planBundlePropagation === 'function') {
         const preflightPlan = await planBundlePropagation(
           trx,
@@ -2441,6 +2442,7 @@ export class TicketService extends BaseService<ITicket> {
           currentTicket.status_id,
           { lock: true }
         );
+        preflightPlanMode = preflightPlan.mode;
         if (preflightPlan.mode === 'sync_updates') {
           if (preflightPlan.crossesBoundary === null) {
             if (preflightPlan.writeSet.length > 0 && authorizeBundleChildren) {
@@ -2701,7 +2703,12 @@ export class TicketService extends BaseService<ITicket> {
         },
         id,
         propagationData as Record<string, unknown>,
-        { propagateToChildren, suppressContactNotifications, suppressInternalNotifications }
+        {
+          propagateToChildren,
+          suppressContactNotifications,
+          suppressInternalNotifications,
+          ...(preflightPlanMode ? { preflightMode: preflightPlanMode } : {}),
+        }
       );
 
       // A sync_updates child can no longer be reopened through this REST path:
