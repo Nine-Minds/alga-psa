@@ -25,6 +25,7 @@ import {
   pruneIncomingCalls,
   reduceIncomingCalls,
   serializeIncomingCalls,
+  touchIncomingCall,
   type IncomingCallCardEntry,
 } from './incomingCall';
 import { subscribeNotificationSignals } from './notificationSignalTransport';
@@ -115,6 +116,12 @@ interface UseInternalNotificationsReturn {
   /** Agent-typed notes for one card; kept until the agent saves or dismisses. */
   setIncomingCallNotes: (key: string, notes: string) => void;
   setIncomingCallCollapsed: (key: string, collapsed: boolean) => void;
+  /**
+   * Says the agent is still working this call, so the wrap-up window (counted
+   * from the hangup) starts again. For the card's actions that take them to
+   * another screen rather than change the card.
+   */
+  touchIncomingCall: (key: string) => void;
   /** Applies a server answer (picked party, opened claim) to one card. */
   patchIncomingCallEntry: (key: string, patch: Partial<IncomingCallCardEntry>) => void;
 }
@@ -433,6 +440,11 @@ export function useInternalNotifications(
     [applyCards],
   );
 
+  const touchCard = useCallback(
+    (key: string) => applyCards((cards) => touchIncomingCall(cards, key)),
+    [applyCards],
+  );
+
   const patchIncomingCallEntry = useCallback(
     (key: string, patch: Partial<IncomingCallCardEntry>) =>
       applyCards((cards) => patchIncomingCall(cards, key, patch)),
@@ -457,6 +469,7 @@ export function useInternalNotifications(
     dismissIncomingCall,
     setIncomingCallNotes,
     setIncomingCallCollapsed,
+    touchIncomingCall: touchCard,
     patchIncomingCallEntry,
   };
 }

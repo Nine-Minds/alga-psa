@@ -16,6 +16,7 @@ import {
   reduceIncomingCalls,
   serializeIncomingCalls,
   STORED_CALL_MAX_AGE_MS,
+  touchIncomingCall,
   WRAP_UP_IDLE_MS,
   type IncomingCallEntry,
 } from './incomingCallCard';
@@ -227,6 +228,29 @@ describe('pruneIncomingCalls', () => {
     const ring = reduceIncomingCalls([], ringing, now);
     expect(pruneIncomingCalls(ring, now + INCOMING_CALL_MAX_AGE_MS + 1)).toEqual([]);
   });
+
+  it('gives a long call its full wrap-up window after the hangup', () => {
+    // The window was once measured from the answer, so any call longer than
+    // WRAP_UP_IDLE_MS — a support call, in other words — lost its card seconds
+    // after hanging up, exactly as the technician reached for "New ticket".
+    const hangup = now + 12 * 60_000;
+    const answered = reduceIncomingCalls(connected, event('ended', {}, new Date(hangup).toISOString()), hangup);
+    expect(answered[0]).toMatchObject({ state: 'wrapUp', notes: '' });
+    expect(pruneIncomingCalls(answered, hangup + 1_000)).toHaveLength(1);
+    expect(pruneIncomingCalls(answered, hangup + WRAP_UP_IDLE_MS - 1)).toHaveLength(1);
+    expect(pruneIncomingCalls(answered, hangup + WRAP_UP_IDLE_MS + 1)).toEqual([]);
+  });
+
+  it('starts the wrap-up window again when the agent acts on the card', () => {
+    // "New ticket" and "Log this call here" leave for another screen without
+    // changing the card, so they say so explicitly — otherwise the card is
+    // swept while the ticket they opened is still being typed.
+    const wrapUp = reduceIncomingCalls(connected, event('ended'), now);
+    const clicked = touchIncomingCall(wrapUp, 'yeastar|call-1', now + 9 * 60_000);
+    expect(clicked[0]).toMatchObject({ state: 'wrapUp', notes: '', endedAt: wrapUp[0].endedAt });
+    expect(pruneIncomingCalls(clicked, now + 9 * 60_000 + WRAP_UP_IDLE_MS - 1)).toHaveLength(1);
+    expect(pruneIncomingCalls(clicked, now + 9 * 60_000 + WRAP_UP_IDLE_MS + 1)).toEqual([]);
+  });
 });
 
 describe('the in-call timer', () => {
@@ -329,6 +353,69 @@ describe('restore and several tabs', () => {
     expect(mergeIncomingCalls(typed, theirs)[0].notes).toBe('vpn drops at 4pm');
     expect(mergeIncomingCalls(typed, [])).toEqual([]);
     expect(mergeIncomingCalls([], theirs)).toHaveLength(1);
+  });
+
+  /**
+   * A busy shift leaves more cards than the screen holds: three calls already
+   * handled, each carrying notes (which nothing retires but the agent), and a
+   * fourth call in progress. A reload must not be the thing that throws the
+   * live call away.
+   */
+  const busyShift = (oldestNotes: string) => {
+    let handled = reduceIncomingCalls([], ringing, now);
+    for (const callId of ['call-2', 'call-3']) {
+      handled = reduceIncomingCalls(handled, event('ringing', { callId }), now);
+    }
+    handled = handled.map((card, index) => ({
+      ...card,
+      state: 'wrapUp' as const,
+      endedAt: '2026-09-15T10:00:25.000Z',
+      notes: index === 0 ? oldestNotes : `note ${card.key}`,
+    }));
+    const live = reduceIncomingCalls(
+      handled,
+      event('ringing', { callId: 'call-4' }, '2026-09-15T10:00:28.000Z'),
+      now,
+    );
+    return patchIncomingCall(live, 'yeastar|call-4', { state: 'connected', notes: 'on the phone now' }, now);
+  };
+
+  it('restoring keeps the call in progress, never cutting the newest card off', () => {
+    // Stored lists are oldest-first, so truncating at the cap dropped the one
+    // card that must not go — the live call, with what the agent just typed.
+    const cards = busyShift('note yeastar|call-1');
+    const restored = parseStoredIncomingCalls(serializeIncomingCalls(cards), now + 5_000);
+    expect(restored.map((card) => card.key)).toEqual([
+      'yeastar|call-1',
+      'yeastar|call-2',
+      'yeastar|call-3',
+      'yeastar|call-4',
+    ]);
+    expect(restored[3]).toMatchObject({ state: 'connected', notes: 'on the phone now' });
+  });
+
+  it('restoring over the cap drops the oldest card nobody typed into', () => {
+    // A list that outgrew the cap while nothing was droppable, whose oldest
+    // card has since had its notes filed away: that is the one to let go of.
+    const stored = busyShift('note yeastar|call-1').map((card, index) =>
+      index === 0 ? { ...card, notes: '' } : card,
+    );
+    const restored = parseStoredIncomingCalls(serializeIncomingCalls(stored), now + 5_000);
+    expect(restored.map((card) => card.key)).toEqual([
+      'yeastar|call-2',
+      'yeastar|call-3',
+      'yeastar|call-4',
+    ]);
+  });
+
+  it('a second tab cannot erase the live call by holding fewer cards', () => {
+    // What the other tab stored is read back the same way, so the live card is
+    // in its list too and the merge no longer reads it as "closed there".
+    const cards = busyShift('note yeastar|call-1');
+    const theirs = parseStoredIncomingCalls(serializeIncomingCalls(cards), now + 5_000);
+    const merged = mergeIncomingCalls(cards, theirs);
+    expect(merged.map((card) => card.key)).toContain('yeastar|call-4');
+    expect(merged.find((card) => card.key === 'yeastar|call-4')?.notes).toBe('on the phone now');
   });
 });
 

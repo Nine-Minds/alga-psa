@@ -37,6 +37,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
     dismissIncomingCall,
     setIncomingCallNotes,
     setIncomingCallCollapsed,
+    touchIncomingCall,
     patchIncomingCallEntry,
   } = useInternalNotifications({
     tenant,
@@ -57,6 +58,10 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
    */
   const openNewTicket = React.useCallback(
     (entry: IncomingCallCardEntry) => {
+      // Writing the ticket is working the call: the wrap-up window starts again
+      // from this click, so a form that takes a while to fill does not have the
+      // card swept out from under it ten minutes after the hangup.
+      touchIncomingCall(entry.key);
       router.push(
         buildQuickCallHref({
           number: entry.call.numberE164 ?? entry.call.number ?? null,
@@ -76,7 +81,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
         }),
       );
     },
-    [router],
+    [router, touchIncomingCall],
   );
 
   const openCreateContact = React.useCallback(
@@ -175,6 +180,9 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
   const linkTicket = React.useCallback(
     async (entry: IncomingCallCardEntry, ticketId: string) => {
       setBusyKey(entry.key);
+      // Logging the call on a ticket is working the call too, and the refusal
+      // path has to keep the card up long enough to read the reason.
+      touchIncomingCall(entry.key);
       try {
         const result = await linkCallToTicket({
           ticketId,
@@ -202,7 +210,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
         setBusyKey(null);
       }
     },
-    [patchIncomingCallEntry, t, toast],
+    [patchIncomingCallEntry, t, toast, touchIncomingCall],
   );
 
   const saveNumber = React.useCallback(

@@ -123,7 +123,7 @@ export function reduceIncomingCalls(
         card.key === key ? { ...card, call: { ...entry.call, ...pickedParty(card) } } : card,
       );
     }
-    return capCards([...current, newCard(entry, 'ringing', now)]);
+    return capIncomingCalls([...current, newCard(entry, 'ringing', now)]);
   }
 
   if (entry.event === 'connected') {
@@ -134,7 +134,7 @@ export function reduceIncomingCalls(
       // carries one is a call to show, one carrying only identity would be a
       // nameless card for the technician's own outgoing call.
       return hasCallerContext(entry.call)
-        ? capCards([...current, newCard(entry, 'connected', now)])
+        ? capIncomingCalls([...current, newCard(entry, 'connected', now)])
         : (current as IncomingCallCardEntry[]);
     }
     if (existing.state !== 'ringing') {
@@ -155,8 +155,11 @@ export function reduceIncomingCalls(
   if (!answeredHere && !hasNotes(existing)) {
     return current.filter((card) => card.key !== key);
   }
+  // The wrap-up window runs from the hangup, not from the connect: a call that
+  // lasted longer than WRAP_UP_IDLE_MS would otherwise be swept within seconds
+  // of hanging up — exactly when the technician reaches for "New ticket".
   return current.map((card) =>
-    card.key === key ? { ...card, state: 'wrapUp', endedAt: entry.receivedAt } : card,
+    card.key === key ? { ...card, state: 'wrapUp', endedAt: entry.receivedAt, touchedAt: stamp } : card,
   );
 }
 
@@ -174,19 +177,31 @@ function pickedParty(card: IncomingCallCardEntry): Partial<IncomingCallPayload> 
     : {};
 }
 
-function capCards(cards: IncomingCallCardEntry[]): IncomingCallCardEntry[] {
-  if (cards.length <= MAX_INCOMING_CALL_CARDS) return cards;
-  // The oldest wrap-up card nobody typed into goes first, then the oldest
-  // untouched card of any state. Nothing the agent wrote is ever thrown away to
-  // make room: a fourth card on a busy phone is a crowded screen, while a
-  // dropped card is notes gone with no warning and nothing to copy them from.
-  // The list shrinks again as they close the ones they are done with.
-  // Only a card that was already here may go: the last one is the call ringing
-  // now, which is the one the agent is about to need.
-  const older = cards.slice(0, -1);
-  const droppable = older.findIndex((card) => card.state === 'wrapUp' && !hasNotes(card));
-  const index = droppable >= 0 ? droppable : older.findIndex((card) => !hasNotes(card));
-  return index >= 0 ? cards.filter((_, position) => position !== index) : cards;
+/**
+ * Trims a card list to what the screen holds, by one rule used everywhere a
+ * list is assembled — a new ring, a restore from storage, a merge with another
+ * tab. The oldest wrap-up card nobody typed into goes first, then the oldest
+ * untouched card of any state. Nothing the agent wrote is ever thrown away to
+ * make room: a fourth card on a busy phone is a crowded screen, while a dropped
+ * card is notes gone with no warning and nothing to copy them from. The list
+ * shrinks again as they close the ones they are done with.
+ *
+ * The newest card is never the one dropped: it is the call ringing (or running)
+ * now, which is the one the agent is about to need. Lists are held oldest-first,
+ * so that is the last entry.
+ */
+export function capIncomingCalls(
+  cards: readonly IncomingCallCardEntry[],
+): IncomingCallCardEntry[] {
+  let kept = cards as IncomingCallCardEntry[];
+  while (kept.length > MAX_INCOMING_CALL_CARDS) {
+    const older = kept.slice(0, -1);
+    const droppable = older.findIndex((card) => card.state === 'wrapUp' && !hasNotes(card));
+    const index = droppable >= 0 ? droppable : older.findIndex((card) => !hasNotes(card));
+    if (index < 0) return kept;
+    kept = kept.filter((_, position) => position !== index);
+  }
+  return kept;
 }
 
 /**
@@ -280,6 +295,22 @@ export function patchIncomingCall(
   );
 }
 
+/**
+ * Says the agent is still working this call, changing nothing else.
+ *
+ * The card's own actions that leave it for another screen — "New ticket", which
+ * navigates to the quick call form, and "Log this call here" — restart the
+ * wrap-up window, which otherwise runs out ten minutes after the hangup while
+ * the technician is still typing the ticket.
+ */
+export function touchIncomingCall(
+  current: readonly IncomingCallCardEntry[],
+  key: string,
+  now: number = Date.now(),
+): IncomingCallCardEntry[] {
+  return patchIncomingCall(current, key, {}, now);
+}
+
 /** Prefix every identity's stored card list shares. */
 export const INCOMING_CALL_STORAGE_PREFIX = 'alga.telephony.incomingCalls.';
 
@@ -356,7 +387,10 @@ export function parseStoredIncomingCalls(
       touchedAt: typeof card.touchedAt === 'string' ? card.touchedAt : card.receivedAt,
     });
   }
-  return pruneIncomingCalls(restored, now).slice(0, MAX_INCOMING_CALL_CARDS);
+  // Trimmed by the same rule a new ring uses, never by position: stored lists
+  // are oldest-first, so cutting the tail would drop the call in progress and
+  // whatever the agent had just typed into it.
+  return capIncomingCalls(pruneIncomingCalls(restored, now));
 }
 
 /**
@@ -378,5 +412,8 @@ export function mergeIncomingCalls(
     }
     byKey.set(card.key, Date.parse(card.touchedAt) >= Date.parse(other.touchedAt) ? card : other);
   }
-  return [...byKey.values()].sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
+  const merged = [...byKey.values()].sort(
+    (a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt),
+  );
+  return capIncomingCalls(merged);
 }

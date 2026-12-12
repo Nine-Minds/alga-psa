@@ -4,6 +4,7 @@
  * module stays the notification layer's entry point to it.
  */
 export {
+  capIncomingCalls,
   foreignIncomingCallStorageKeys,
   incomingCallElapsedMs,
   incomingCallKey,
@@ -20,6 +21,7 @@ export {
   reduceIncomingCalls,
   serializeIncomingCalls,
   STORED_CALL_MAX_AGE_MS,
+  touchIncomingCall,
   WRAP_UP_IDLE_MS,
 } from '@alga-psa/telephony/lib/incomingCallCard';
 export type {

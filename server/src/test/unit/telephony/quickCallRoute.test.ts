@@ -149,4 +149,25 @@ describe('/msp/call', () => {
     expect(routeSource).toContain('QuickCallPartyPicker');
     expect(routeSource).toContain('candidates={candidates}');
   });
+
+  it('keeps the card alive while this screen is being filled in', () => {
+    // The wrap-up window runs from the hangup, and writing the ticket here is
+    // the slow part of working a call. Leaving the card for this screen — and
+    // logging the call on an existing ticket — says the agent is still on it,
+    // so the card is not swept out from under a half-typed ticket.
+    const cardSource = fs.readFileSync(
+      path.join(repoRoot, 'server/src/components/layout/IncomingCallProvider.tsx'),
+      'utf8',
+    );
+    const openNewTicket = cardSource.slice(
+      cardSource.indexOf('const openNewTicket'),
+      cardSource.indexOf('const openCreateContact'),
+    );
+    expect(openNewTicket).toContain('touchIncomingCall(entry.key);');
+    const linkTicket = cardSource.slice(
+      cardSource.indexOf('const linkTicket'),
+      cardSource.indexOf('const saveNumber'),
+    );
+    expect(linkTicket).toContain('touchIncomingCall(entry.key);');
+  });
 });
