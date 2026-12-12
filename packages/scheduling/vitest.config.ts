@@ -35,6 +35,7 @@ export default defineConfig({
       'tests/stopwatchProvider.test.tsx',
       'tests/timeEntryDialog.saveLifecycle.test.tsx',
       'tests/workItemDrawer.adHocAssignees.test.tsx',
+      'tests/dispatchAdHocDetail.assignees.test.tsx',
     ],
     // 20s, matching the other heavy action-layer packages (billing, tickets,
     // client-portal, integrations). Mock factories here close over module-level

@@ -140,6 +140,11 @@ export function WorkItemDetailsDrawer({
                         toast.error(getErrorMessage(scheduleEntry));
                         return null;
                     }
+                    if (!scheduleEntry) {
+                        toast.error(t('details.toasts.failedToLoadAdHocEntryData', { defaultValue: 'Failed to load ad-hoc entry data' }));
+                        return null;
+                    }
+                    const canEditScheduleEntry = scheduleEntry.access !== 'busy' && scheduleEntry.can_edit === true;
                     
                     return (
                         <div className="h-full">
@@ -148,25 +153,14 @@ export function WorkItemDetailsDrawer({
                                 canAssignMultipleAgents={true}
                                 users={users}
                                 currentUserId={currentUser.user_id}
-                                event={{
-                                    entry_id: adHocData.work_item_id,
-                                    work_item_id: adHocData.work_item_id,
-                                    work_item_type: adHocData.type,
-                                    title: adHocData.name,
-                                    notes: adHocData.description,
-                                    scheduled_start: new Date(adHocData.scheduled_start || new Date()),
-                                    scheduled_end: new Date(adHocData.scheduled_end || new Date()),
-                                    status: 'SCHEDULED',
-                                    assigned_user_ids: scheduleEntry?.assigned_user_ids || [],
-                                    created_at: new Date(),
-                                    updated_at: new Date()
-                                }}
+                                event={scheduleEntry}
                                 onClose={onClose}
                                 onSave={onScheduleUpdate}
                                 isInDrawer={true}
-                                canModifySchedule={true}
+                                canModifySchedule={canEditScheduleEntry}
                                 focusedTechnicianId={currentUser.user_id}
-                                canAssignOthers={true}
+                                canAssignOthers={canEditScheduleEntry}
+                                viewOnly={!canEditScheduleEntry}
                             />
                             )}
                         </div>
