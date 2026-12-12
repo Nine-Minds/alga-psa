@@ -425,7 +425,8 @@
       "group": "Group",
       "groupSharedWorkspace": "{{name}} · shared workspace",
       "groupBundle": "{{name}} · bundle",
-      "importedFrom": "Imported from"
+      "importedFrom": "Imported from",
+      "heldBy": "Held by"
     },
     "typeDetails": {
       "workstation": "Workstation details",
@@ -653,13 +654,16 @@
       "validation": "Please fix the highlighted fields before saving.",
       "contactsLoadFailed": "Unable to load contacts for this client",
       "mspDefaultCompanyMissing": "No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.",
-      "mspDefaultCompanyLoadFailed": "Unable to load your default company record."
+      "mspDefaultCompanyLoadFailed": "Unable to load your default company record.",
+      "holderSaveFailed": "Asset saved, but the holder was not changed: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} was created, but it could not be checked out: {{message}}"
     },
     "actions": {
       "viewClient": "View client",
       "manageClientLocations": "Manage client locations",
       "saveChanges": "Save Changes",
-      "createVendor": "Create vendor"
+      "createVendor": "Create vendor",
+      "clearHolder": "Clear holder"
     },
     "alerts": {
       "noLocationsSaved": "This client doesn’t have any saved locations yet. Use custom entry or create one from the client record."
@@ -715,7 +719,8 @@
       "purchaseCost": "Purchase cost",
       "orderNumber": "Order no.",
       "billingProfile": "Billing profile",
-      "ownership": "Ownership"
+      "ownership": "Ownership",
+      "heldBy": "Held by"
     },
     "placeholders": {
       "loadingClients": "Loading clients…",
@@ -771,7 +776,8 @@
     "additionalFields": "Additional fields",
     "help": {
       "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.",
-      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}})."
+      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}}).",
+      "heldBy": "Saving checks the asset out to this holder. Clear it to check the asset in."
     },
     "ownership": {
       "client": "Client-owned",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Failed to fetch clients",
-      "createFailed": "Failed to create asset"
+      "createFailed": "Failed to create asset",
+      "holderCheckoutFailed": "Asset created, but it could not be checked out: {{message}}"
     },
     "validation": {
       "client": "Client",
@@ -2747,6 +2754,7 @@
         "accessories": "No accessories currently held.",
         "components": "No components installed in held assets."
       }
-    }
+    },
+    "heldBy": "Held by"
   }
 }

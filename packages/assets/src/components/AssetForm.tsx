@@ -27,6 +27,10 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createAsset, getAsset, updateAsset } from '../actions/assetActions';
+import { getAssetCheckouts } from '../actions/assetCheckoutActions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { AssetHolderField } from './checkouts/AssetHolderField';
+import { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder } from './checkouts/applyAssetHolder';
 import { previewAssetNumber } from '../actions/assetNumberingActions';
 import {
   assetActionErrorFrom,
@@ -122,6 +126,12 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   const [locationsError, setLocationsError] = useState<string | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
   const [customLocation, setCustomLocation] = useState('');
+  // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
+  const [openHolder, setOpenHolder] = useState<AssetOpenHolder | null>(null);
+  const [openHolderLoaded, setOpenHolderLoaded] = useState(false);
+  const holderBaselineClientRef = React.useRef<string>('');
   const [clientContacts, setClientContacts] = useState<IContact[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
   const [contactsError, setContactsError] = useState<string | null>(null);
@@ -231,6 +241,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           ? data.warranty_end_date.split('T')[0]
           : '';
   
+        holderBaselineClientRef.current = data.client_id ?? '';
         setFormData({
           asset_type: data.asset_type,
           client_id: data.client_id,
@@ -676,6 +687,44 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
       setClientContacts([]);
     }
   };
+
+  // F024: the asset's current holder comes from its open checkout (the ledger is the source of truth).
+  useEffect(() => {
+    if (!assetCheckoutFlag || createMode || !assetId) return;
+    let cancelled = false;
+    void getAssetCheckouts(assetId)
+      .then((result) => {
+        if (cancelled) return;
+        const open = result && 'open_checkout' in result ? result.open_checkout : null;
+        if (open) {
+          setOpenHolder({
+            checkoutId: open.checkout_id,
+            kind: open.holder_kind,
+            id: open.holder_id,
+            name: open.holder_name,
+            clientId: open.holder_client_id,
+          });
+          setHolder({ kind: open.holder_kind, id: open.holder_id });
+        } else {
+          setOpenHolder(null);
+        }
+        // An error result leaves the holder untouched and unsaved: saving must not guess at it.
+        setOpenHolderLoaded(Boolean(result && 'open_checkout' in result));
+      })
+      .catch((err) => {
+        console.error('Error loading asset holder:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [assetCheckoutFlag, createMode, assetId]);
+
+  // A holder belonging to the previous client is invalid for the new one (users are not client-bound).
+  useEffect(() => {
+    if (formData.client_id === holderBaselineClientRef.current) return;
+    holderBaselineClientRef.current = formData.client_id;
+    setHolder((current) => (current.kind === 'user' ? current : { kind: current.kind, id: '' }));
+  }, [formData.client_id]);
 
   const handleClientChange = (clientId: string) => {
     setFormData(prev => ({
@@ -1393,6 +1442,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         )
       ) as UpdateAssetRequest;
 
+      // F024: the holder is saved through the checkout engine, never as a direct assignee write.
+      if (assetCheckoutFlag) delete (cleanedData as Record<string, unknown>).contact_name_id;
+
       const safeFormData = retainReadableAssetUpdateFields(cleanedData, asset);
 
       // updateAsset RETURNS expected failures (validation, permission, not found)
@@ -1426,6 +1478,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
       if (createMode) {
         const created = result as Asset;
+        if (assetCheckoutFlag && holder.id) {
+          // The asset exists now, so a refused checkout must not block leaving the form (or re-create the asset).
+          const holderResult = await applyAssetHolder(created.asset_id, null, holder);
+          if (!holderResult.ok) {
+            toast.error(t('assetForm.errors.holderSaveFailedCreate', {
+              defaultValue: 'Asset {{tag}} was created, but it could not be checked out: {{message}}',
+              tag: created.asset_tag,
+              message: holderResult.message,
+            }));
+          }
+        }
         toast.success(t('assetForm.create.success', { defaultValue: 'Asset {{tag}} created', tag: created.asset_tag }));
         if (addAnother) {
           setFormData((current) => ({ ...current, name: '', asset_tag: '', serial_number: '', manufacturer: '', model: '' }));
@@ -1440,6 +1503,21 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           router.refresh();
         }
         return;
+      }
+
+      if (assetCheckoutFlag && openHolderLoaded) {
+        const holderResult = await applyAssetHolder(assetId!, openHolder, holder, formData.status);
+        if (!holderResult.ok) {
+          // The asset fields are saved; keep the form open so the holder can be corrected and saved again.
+          const message = t('assetForm.errors.holderSaveFailed', {
+            defaultValue: 'Asset saved, but the holder was not changed: {{message}}',
+            message: holderResult.message,
+          });
+          setSaveError(message);
+          toast.error(message);
+          await mutateCache(matchAssetCacheKeys([assetId!]));
+          return;
+        }
       }
 
       // The detail page renders from the client-side asset cache, so
@@ -1660,36 +1738,50 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                   )}
                 </div>
 
-                <div>
-                  <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
-                    {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                  </label>
-                  <ContactPicker
-                    id="asset-contact-select"
-                    label={t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                    contacts={clientContacts}
-                    value={formData.contact_name_id ?? ''}
-                    onValueChange={handleContactSelect}
-                    clientId={formData.client_id || undefined}
-                    placeholder={formData.client_id
-                      ? (contactsLoading
-                        ? t('assetForm.placeholders.loadingContacts', { defaultValue: 'Loading contacts…' })
-                        : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' }))
-                      : t('assetForm.placeholders.selectClientFirst', {
-                        defaultValue: 'Select a client first'
-                      })}
-                    disabled={!formData.client_id || contactsLoading || saving}
-                    buttonWidth="full"
+                {assetCheckoutFlag ? (
+                  <AssetHolderField
+                    id="asset-holder-field"
+                    value={holder}
+                    onChange={setHolder}
+                    clientId={formData.client_id}
+                    ownership={formData.ownership ?? 'client'}
+                    excludeAssetId={createMode ? null : assetId}
+                    valueLabel={openHolder?.kind === 'asset' && openHolder.id === holder.id ? openHolder.name : null}
+                    valueClientId={openHolder?.clientId ?? null}
+                    disabled={saving}
                   />
-                  {contactsError && (
-                    <p className="mt-2 text-sm text-red-600">{contactsError}</p>
-                  )}
-                  <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
-                    {t('assetForm.help.assignedTo', {
-                      defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
-                    })}
-                  </p>
-                </div>
+                ) : (
+                  <div>
+                    <label htmlFor="asset-contact-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                      {t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                    </label>
+                    <ContactPicker
+                      id="asset-contact-select"
+                      label={t('assetForm.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                      contacts={clientContacts}
+                      value={formData.contact_name_id ?? ''}
+                      onValueChange={handleContactSelect}
+                      clientId={formData.client_id || undefined}
+                      placeholder={formData.client_id
+                        ? (contactsLoading
+                          ? t('assetForm.placeholders.loadingContacts', { defaultValue: 'Loading contacts…' })
+                          : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' }))
+                        : t('assetForm.placeholders.selectClientFirst', {
+                          defaultValue: 'Select a client first'
+                        })}
+                      disabled={!formData.client_id || contactsLoading || saving}
+                      buttonWidth="full"
+                    />
+                    {contactsError && (
+                      <p className="mt-2 text-sm text-red-600">{contactsError}</p>
+                    )}
+                    <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                      {t('assetForm.help.assignedTo', {
+                        defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
+                      })}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

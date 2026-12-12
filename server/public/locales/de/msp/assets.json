@@ -425,7 +425,8 @@
       "group": "Gruppe",
       "groupSharedWorkspace": "{{name}} · gemeinsamer Arbeitsplatz",
       "groupBundle": "{{name}} · Paket",
-      "importedFrom": "Importiert aus"
+      "importedFrom": "Importiert aus",
+      "heldBy": "Gehalten von"
     },
     "typeDetails": {
       "workstation": "Details zur Workstation",
@@ -653,13 +654,16 @@
       "validation": "Bitte korrigieren Sie die markierten Felder vor dem Speichern.",
       "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden",
       "mspDefaultCompanyMissing": "Für Ihre Organisation ist kein Standardunternehmen konfiguriert. Legen Sie in den Einstellungen ein Standardunternehmen fest, bevor Sie ein MSP-eigenes Asset speichern.",
-      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden."
+      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden.",
+      "holderSaveFailed": "Asset gespeichert, der Halter wurde jedoch nicht geändert: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} wurde erstellt, konnte aber nicht ausgegeben werden: {{message}}"
     },
     "actions": {
       "viewClient": "Kunden ansehen",
       "manageClientLocations": "Kundenstandorte verwalten",
       "saveChanges": "Änderungen speichern",
-      "createVendor": "Lieferant anlegen"
+      "createVendor": "Lieferant anlegen",
+      "clearHolder": "Halter entfernen"
     },
     "alerts": {
       "noLocationsSaved": "Dieser Kunde hat noch keine gespeicherten Standorte. Verwenden Sie einen benutzerdefinierten Eintrag oder erstellen Sie einen aus dem Kundendatensatz."
@@ -715,7 +719,8 @@
       "purchaseCost": "Kaufpreis",
       "orderNumber": "Bestellnr.",
       "billingProfile": "Abrechnungsprofil",
-      "ownership": "Eigentum"
+      "ownership": "Eigentum",
+      "heldBy": "Gehalten von"
     },
     "placeholders": {
       "loadingClients": "Kunden werden geladen…",
@@ -771,7 +776,8 @@
     "additionalFields": "Zusätzliche Felder",
     "help": {
       "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist.",
-      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}})."
+      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}}).",
+      "heldBy": "Beim Speichern wird das Asset an diesen Halter ausgegeben. Leeren Sie das Feld, um das Asset zurückzunehmen."
     },
     "ownership": {
       "client": "Im Kundeneigentum",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Clients konnten nicht abgerufen werden",
-      "createFailed": "Asset konnte nicht erstellt werden"
+      "createFailed": "Asset konnte nicht erstellt werden",
+      "holderCheckoutFailed": "Asset erstellt, konnte aber nicht ausgegeben werden: {{message}}"
     },
     "validation": {
       "client": "Kunde",
@@ -2747,6 +2754,7 @@
         "accessories": "Derzeit kein Zubehör gehalten.",
         "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
       }
-    }
+    },
+    "heldBy": "Gehalten von"
   }
 }

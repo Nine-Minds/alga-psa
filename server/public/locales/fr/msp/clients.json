@@ -1750,7 +1750,8 @@
         "agent": "Agent",
         "patching": "Correctifs",
         "coverage": "Couverture",
-        "assignedTo": "Attribué à"
+        "assignedTo": "Attribué à",
+        "heldBy": "Détenu par"
       },
       "details": {
         "local": "Local",

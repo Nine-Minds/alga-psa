@@ -1777,7 +1777,8 @@
         "agent": "Medewerker",
         "patching": "Patches",
         "coverage": "Dekking",
-        "assignedTo": "Toegewezen aan"
+        "assignedTo": "Toegewezen aan",
+        "heldBy": "In bezit van"
       },
       "details": {
         "local": "Lokaal",

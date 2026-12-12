@@ -425,7 +425,8 @@
       "group": "Grupp",
       "groupSharedWorkspace": "{{name}} · delad arbetsplats",
       "groupBundle": "{{name}} · paket",
-      "importedFrom": "Importerad från"
+      "importedFrom": "Importerad från",
+      "heldBy": "Innehas av"
     },
     "typeDetails": {
       "workstation": "Arbetsstationsdetaljer",
@@ -654,13 +655,16 @@
       "validation": "Korrigera de markerade fälten innan du sparar.",
       "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden",
       "mspDefaultCompanyMissing": "Inget standardföretag är konfigurerat för din organisation. Ange ett standardföretag i inställningarna innan du sparar en MSP-ägd tillgång.",
-      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag."
+      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag.",
+      "holderSaveFailed": "Tillgången sparades, men innehavaren ändrades inte: {{message}}",
+      "holderSaveFailedCreate": "Tillgången {{tag}} skapades, men kunde inte lämnas ut: {{message}}"
     },
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
       "saveChanges": "Spara ändringar",
-      "createVendor": "Skapa leverantör"
+      "createVendor": "Skapa leverantör",
+      "clearHolder": "Rensa innehavare"
     },
     "alerts": {
       "noLocationsSaved": "Den här kunden har inga sparade platser än. Ange en anpassad plats eller skapa en från kundposten."
@@ -716,7 +720,8 @@
       "purchaseCost": "Inköpskostnad",
       "orderNumber": "Ordernr.",
       "billingProfile": "Faktureringsprofil",
-      "ownership": "Ägarskap"
+      "ownership": "Ägarskap",
+      "heldBy": "Innehas av"
     },
     "placeholders": {
       "loadingClients": "Läser in kunder…",
@@ -771,7 +776,8 @@
     },
     "help": {
       "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem.",
-      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}})."
+      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}}).",
+      "heldBy": "När du sparar lämnas tillgången ut till den här innehavaren. Rensa fältet för att lämna tillbaka tillgången."
     },
     "ownership": {
       "client": "Kundägd",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Det gick inte att hämta kunder",
-      "createFailed": "Det gick inte att skapa tillgången"
+      "createFailed": "Det gick inte att skapa tillgången",
+      "holderCheckoutFailed": "Tillgången skapades, men kunde inte lämnas ut: {{message}}"
     },
     "validation": {
       "client": "Kund",
@@ -2747,6 +2754,7 @@
         "accessories": "Inga tillbehör innehavda för närvarande.",
         "components": "Inga komponenter installerade i innehavda tillgångar."
       }
-    }
+    },
+    "heldBy": "Innehas av"
   }
 }

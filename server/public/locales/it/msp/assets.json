@@ -425,7 +425,8 @@
       "group": "Gruppo",
       "groupSharedWorkspace": "{{name}} · postazione condivisa",
       "groupBundle": "{{name}} · pacchetto",
-      "importedFrom": "Importato da"
+      "importedFrom": "Importato da",
+      "heldBy": "In carico a"
     },
     "typeDetails": {
       "workstation": "Dettagli della postazione di lavoro",
@@ -653,13 +654,16 @@
       "validation": "Correggi i campi evidenziati prima di salvare.",
       "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente",
       "mspDefaultCompanyMissing": "Nessuna azienda predefinita è configurata per la tua organizzazione. Imposta un’azienda predefinita nelle impostazioni prima di salvare un asset di proprietà MSP.",
-      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita."
+      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita.",
+      "holderSaveFailed": "Asset salvato, ma il titolare non è stato modificato: {{message}}",
+      "holderSaveFailedCreate": "L'asset {{tag}} è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "actions": {
       "viewClient": "Visualizza cliente",
       "manageClientLocations": "Gestisci le posizioni dei clienti",
       "saveChanges": "Salva modifiche",
-      "createVendor": "Crea fornitore"
+      "createVendor": "Crea fornitore",
+      "clearHolder": "Rimuovi titolare"
     },
     "alerts": {
       "noLocationsSaved": "Questo cliente non ha ancora alcuna posizione salvata. Utilizza una voce personalizzata o creane una dal record del cliente."
@@ -715,7 +719,8 @@
       "purchaseCost": "Costo di acquisto",
       "orderNumber": "N. ordine",
       "billingProfile": "Profilo di fatturazione",
-      "ownership": "Proprietà"
+      "ownership": "Proprietà",
+      "heldBy": "In carico a"
     },
     "placeholders": {
       "loadingClients": "Caricamento clienti…",
@@ -771,7 +776,8 @@
     "additionalFields": "Campi aggiuntivi",
     "help": {
       "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro.",
-      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}})."
+      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}}).",
+      "heldBy": "Il salvataggio assegna l'asset a questo titolare. Svuota il campo per registrarne la restituzione."
     },
     "ownership": {
       "client": "Di proprietà del cliente",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Impossibile recuperare i client",
-      "createFailed": "Impossibile creare l'asset"
+      "createFailed": "Impossibile creare l'asset",
+      "holderCheckoutFailed": "L'asset è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "validation": {
       "client": "Cliente",
@@ -2747,6 +2754,7 @@
         "accessories": "Nessun accessorio attualmente in uso.",
         "components": "Nessun componente installato negli asset in uso."
       }
-    }
+    },
+    "heldBy": "In carico a"
   }
 }

@@ -1750,7 +1750,8 @@
         "agent": "Agente",
         "patching": "Parches",
         "coverage": "Cobertura",
-        "assignedTo": "Asignado a"
+        "assignedTo": "Asignado a",
+        "heldBy": "En poder de"
       },
       "details": {
         "local": "Local",

@@ -425,7 +425,8 @@
       "group": "Groep",
       "groupSharedWorkspace": "{{name}} · gedeelde werkplek",
       "groupBundle": "{{name}} · bundel",
-      "importedFrom": "Geïmporteerd uit"
+      "importedFrom": "Geïmporteerd uit",
+      "heldBy": "In bezit van"
     },
     "typeDetails": {
       "workstation": "Details van het werkstation",
@@ -653,13 +654,16 @@
       "validation": "Corrigeer de gemarkeerde velden voordat u opslaat.",
       "contactsLoadFailed": "Contacten voor deze klant konden niet worden geladen",
       "mspDefaultCompanyMissing": "Er is geen standaardbedrijf geconfigureerd voor uw organisatie. Stel een standaardbedrijf in via de instellingen voordat u een MSP-eigen asset opslaat.",
-      "mspDefaultCompanyLoadFailed": "Kan uw standaardbedrijf niet laden."
+      "mspDefaultCompanyLoadFailed": "Kan uw standaardbedrijf niet laden.",
+      "holderSaveFailed": "Asset opgeslagen, maar de houder is niet gewijzigd: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} is aangemaakt, maar kon niet worden uitgegeven: {{message}}"
     },
     "actions": {
       "viewClient": "Klant bekijken",
       "manageClientLocations": "Beheer klantlocaties",
       "saveChanges": "Wijzigingen opslaan",
-      "createVendor": "Leverancier aanmaken"
+      "createVendor": "Leverancier aanmaken",
+      "clearHolder": "Houder wissen"
     },
     "alerts": {
       "noLocationsSaved": "Deze klant heeft nog geen opgeslagen locaties. Gebruik aangepaste invoer of maak er een vanuit het klantrecord."
@@ -715,7 +719,8 @@
       "purchaseCost": "Aanschafkosten",
       "orderNumber": "Ordernr.",
       "billingProfile": "Factureringsprofiel",
-      "ownership": "Eigendom"
+      "ownership": "Eigendom",
+      "heldBy": "In bezit van"
     },
     "placeholders": {
       "loadingClients": "Klanten laden…",
@@ -771,7 +776,8 @@
     "additionalFields": "Extra velden",
     "help": {
       "assignedTo": "In het klantportaal zien personen met beperkte zichtbaarheid dit apparaat alleen als het aan hen of aan iemand die aan hen rapporteert is toegewezen.",
-      "mspOwnedClient": "MSP-eigen assets behoren toe aan uw eigen bedrijf ({{companyName}})."
+      "mspOwnedClient": "MSP-eigen assets behoren toe aan uw eigen bedrijf ({{companyName}}).",
+      "heldBy": "Bij opslaan wordt het asset uitgegeven aan deze houder. Maak het veld leeg om het asset in te nemen."
     },
     "ownership": {
       "client": "Eigendom van klant",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Kan klanten niet ophalen",
-      "createFailed": "Kan item niet maken"
+      "createFailed": "Kan item niet maken",
+      "holderCheckoutFailed": "Asset aangemaakt, maar kon niet worden uitgegeven: {{message}}"
     },
     "validation": {
       "client": "Klant",
@@ -2747,6 +2754,7 @@
         "accessories": "Momenteel geen accessoires in gebruik.",
         "components": "Geen componenten geïnstalleerd in toegewezen apparaten."
       }
-    }
+    },
+    "heldBy": "In bezit van"
   }
 }

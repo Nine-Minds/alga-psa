@@ -1,0 +1,430 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Building2, HardDrive, MapPin, User, UserCog, type LucideIcon } from 'lucide-react';
+import {
+  isLicensedUserType,
+  type CheckoutHolderKind,
+  type IClientLocation,
+  type IContact,
+} from '@alga-psa/types';
+import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Label } from '@alga-psa/ui/components/Label';
+import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { listAssets } from '../../actions/assetActions';
+import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
+import {
+  getClientByIdForAssets,
+  getClientContactsForAssets,
+  getClientLocationsForAssets,
+} from '../../actions/clientLookupActions';
+import { useCustodyUsers } from '../custody/custodyClient';
+import { DEFAULT_CHECKOUT_HOLDER_KINDS, holderKindLabel } from './checkoutUiUtils';
+
+const KIND_ICONS: Record<CheckoutHolderKind, LucideIcon> = {
+  contact: User,
+  user: UserCog,
+  location: MapPin,
+  asset: HardDrive,
+  client: Building2,
+};
+
+const ASSET_PICKER_PAGE_SIZE = 15;
+
+/** Holder selection value: kind plus holder ID (`id` is empty until a holder is picked). */
+export interface HolderPickerValue {
+  kind: CheckoutHolderKind;
+  id: string;
+}
+
+export interface HolderPickerProps {
+  /** Prefix for element IDs (the kind group is `${id}-kind-group`, pickers are `${id}-<kind>-picker`). */
+  id: string;
+  value: HolderPickerValue;
+  onChange: (next: HolderPickerValue) => void;
+  /** Owning client of the item being checked out. Empty while a form has no client yet. */
+  clientId: string;
+  clientName?: string | null;
+  /** MSP-owned items unlock cross-client pickers for contact, location and client holders (F087). */
+  ownership?: 'client' | 'msp';
+  /** Asset ID excluded from the asset picker (the item itself). */
+  excludeAssetId?: string | null;
+  allowedHolderKinds?: readonly CheckoutHolderKind[];
+  /** Heading above the kind control. */
+  kindHeading: string;
+  disabled?: boolean;
+  /** Display label for an already-saved asset holder (shown until the user picks another). */
+  valueLabel?: string | null;
+  /** Owning client of an already-saved contact/location holder, so MSP-owned items re-open on it. */
+  valueClientId?: string | null;
+  /** Lookups only run, and internal state only resets, while active (e.g. a dialog being open). */
+  active?: boolean;
+}
+
+/**
+ * Holder-kind segmented control with one picker per kind, shared by `CheckOutDialog` and the
+ * asset form / quick-add holder field (S37). Controlled: the parent owns `{ kind, id }`.
+ * Eligibility rules (A3/A4) stay in the checkout engine; this only scopes the pickers.
+ */
+export function HolderPicker({
+  id,
+  value,
+  onChange,
+  clientId,
+  clientName,
+  ownership = 'client',
+  excludeAssetId,
+  allowedHolderKinds = DEFAULT_CHECKOUT_HOLDER_KINDS,
+  kindHeading,
+  valueLabel,
+  valueClientId,
+  disabled = false,
+  active = true,
+}: HolderPickerProps) {
+  const { t } = useTranslation('msp/assets');
+  const isMspOwned = ownership === 'msp';
+  const holderKind = value.kind;
+  const holderId = value.id;
+  const saving = disabled;
+  const isOpen = active;
+  const effectiveExcludedAssetId = excludeAssetId ?? null;
+
+  const [targetClientId, setTargetClientId] = useState('');
+  const [resolvedOwnClientName, setResolvedOwnClientName] = useState<string | null>(
+    clientName?.trim() || null
+  );
+  const [selectedAssetLabel, setSelectedAssetLabel] = useState('');
+  const [contacts, setContacts] = useState<IContact[]>([]);
+  const [locations, setLocations] = useState<IClientLocation[]>([]);
+  const rawInternalUsers = useCustodyUsers(isOpen && allowedHolderKinds.includes('user'));
+
+  // Match validateAndResolveHolder: active licensed MSP users only.
+  const eligibleUsers = useMemo(
+    () => rawInternalUsers.filter((user) => user.is_inactive === false && isLicensedUserType(user.user_type)),
+    [rawInternalUsers]
+  );
+
+  // Selection state that is local to the picker resets whenever it (re)activates.
+  useEffect(() => {
+    if (!isOpen) return;
+    setTargetClientId('');
+    setSelectedAssetLabel('');
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (valueClientId) setTargetClientId(valueClientId);
+  }, [valueClientId]);
+
+  // A cleared selection (e.g. the parent changed the client) drops the cached asset label.
+  useEffect(() => {
+    if (!holderId) setSelectedAssetLabel('');
+  }, [holderId]);
+
+  // Resolve client display name for locked client-owned `client` holder display (never render raw UUID).
+  useEffect(() => {
+    const trimmed = clientName?.trim() || null;
+    if (trimmed) {
+      setResolvedOwnClientName(trimmed);
+      return;
+    }
+    if (!isOpen || isMspOwned || !clientId || !allowedHolderKinds.includes('client')) {
+      setResolvedOwnClientName(null);
+      return;
+    }
+    let mounted = true;
+    void getClientByIdForAssets(clientId)
+      .then((client) => {
+        if (mounted) setResolvedOwnClientName(client?.client_name?.trim() || null);
+      })
+      .catch((err) => {
+        console.error('Error loading client name for checkout:', err);
+        if (mounted) setResolvedOwnClientName(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, isMspOwned, clientId, clientName, allowedHolderKinds]);
+
+  // For MSP-owned items, contacts/locations are scoped to the user-selected target client.
+  // For client-owned items, contacts/locations are always scoped to the asset's owning client.
+  const lookupClientId = isMspOwned ? targetClientId : clientId;
+
+  useEffect(() => {
+    if (!isOpen || !lookupClientId) {
+      setContacts([]);
+      setLocations([]);
+      return;
+    }
+    let mounted = true;
+
+    if (allowedHolderKinds.includes('contact')) {
+      void getClientContactsForAssets(lookupClientId)
+        .then((rows) => {
+          if (mounted) setContacts(Array.isArray(rows) ? rows : []);
+        })
+        .catch((err) => {
+          console.error('Error loading client contacts for checkout:', err);
+          if (mounted) setContacts([]);
+        });
+    }
+
+    if (allowedHolderKinds.includes('location')) {
+      void getClientLocationsForAssets(lookupClientId)
+        .then((rows) => {
+          if (mounted) setLocations(Array.isArray(rows) ? rows : []);
+        })
+        .catch((err) => {
+          console.error('Error loading client locations for checkout:', err);
+          if (mounted) setLocations([]);
+        });
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, lookupClientId, allowedHolderKinds]);
+
+  const locationOptions = useMemo<SelectOption[]>(
+    () =>
+      locations.map((loc) => ({
+        value: loc.location_id,
+        label: loc.location_name?.trim() || t('assetCheckouts.holderKinds.location', { defaultValue: 'Location' }),
+      })),
+    [locations, t]
+  );
+
+  const loadAssetOptions = useCallback(
+    async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
+      if (!clientId) return { options: [], total: 0 };
+      const response = unwrapAssetActionResult(
+        await listAssets({
+          client_id: clientId,
+          search: search || undefined,
+          page,
+          limit,
+        })
+      );
+      const filtered = effectiveExcludedAssetId
+        ? response.assets.filter((item) => item.asset_id !== effectiveExcludedAssetId)
+        : response.assets;
+      const excludedCount = response.assets.length - filtered.length;
+      return {
+        options: filtered.map((item) => ({
+          value: item.asset_id,
+          label: item.name,
+          secondaryLabel: item.asset_tag || undefined,
+        })),
+        total: Math.max(0, response.total - excludedCount),
+      };
+    },
+    [clientId, effectiveExcludedAssetId]
+  );
+
+  const emit = (next: HolderPickerValue) => onChange(next);
+
+  const handleKindChange = (nextKind: CheckoutHolderKind) => {
+    if (nextKind === holderKind) return;
+    setTargetClientId('');
+    setSelectedAssetLabel('');
+    emit({ kind: nextKind, id: !isMspOwned && nextKind === 'client' ? clientId : '' });
+  };
+
+  const handleTargetClientChange = (nextClientId: string | null) => {
+    const normalized = nextClientId ?? '';
+    if (normalized === targetClientId) return;
+    setTargetClientId(normalized);
+    setContacts([]);
+    setLocations([]);
+    emit({ kind: holderKind, id: '' });
+  };
+
+  const setHolderId = (next: string) => emit({ kind: holderKind, id: next });
+
+  return (
+    <>
+          <div className="space-y-1.5">
+            <Label>{kindHeading}</Label>
+            <div
+              id={`${id}-kind-group`}
+              role="tablist"
+              aria-label={kindHeading}
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length}, minmax(0, 1fr))` }}
+            >
+              {allowedHolderKinds.map((kind) => {
+                const Icon = KIND_ICONS[kind] ?? User;
+                const active = holderKind === kind;
+                return (
+                  <button
+                    key={kind}
+                    id={`${id}-kind-${kind}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    disabled={saving}
+                    onClick={() => handleKindChange(kind)}
+                    className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
+                        : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                    <span className="truncate">{holderKindLabel(t, kind)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {isMspOwned && (holderKind === 'contact' || holderKind === 'location') ? (
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-target-client-picker`}>
+                  {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                </Label>
+                <ClientPicker
+                  id={`${id}-target-client-picker`}
+                  selectedClientId={targetClientId || null}
+                  onSelect={handleTargetClientChange}
+                  placeholder={t('assetCheckouts.checkOut.placeholders.selectClient', {
+                    defaultValue: 'Select a client',
+                  })}
+                  disabled={saving}
+                  modal
+                />
+              </div>
+            ) : null}
+
+            {holderKind === 'contact' ? (
+              <ContactPicker
+                id={`${id}-contact-picker`}
+                label={t('assetCheckouts.holderKinds.contact', { defaultValue: 'Contact' })}
+                contacts={contacts}
+                value={holderId}
+                onValueChange={(value) => {
+                  setHolderId(value);
+                }}
+                clientId={lookupClientId || undefined}
+                placeholder={
+                  isMspOwned && !targetClientId
+                    ? t('assetForm.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })
+                    : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })
+                }
+                disabled={saving || (isMspOwned && !targetClientId)}
+                buttonWidth="full"
+              />
+            ) : null}
+
+            {holderKind === 'user' ? (
+              <UserPicker
+                id={`${id}-user-picker`}
+                label={t('assetCheckouts.holderKinds.user', { defaultValue: 'User' })}
+                users={eligibleUsers}
+                value={holderId}
+                onValueChange={(value) => {
+                  setHolderId(value);
+                }}
+                placeholder={t('assetCheckouts.checkOut.placeholders.selectUser', {
+                  defaultValue: 'Select a user',
+                })}
+                disabled={saving}
+                buttonWidth="full"
+                userTypeFilter={null}
+              />
+            ) : null}
+
+            {holderKind === 'location' ? (
+              <CustomSelect
+                id={`${id}-location-picker`}
+                label={t('assetCheckouts.holderKinds.location', { defaultValue: 'Location' })}
+                options={locationOptions}
+                value={holderId || null}
+                onValueChange={(value) => {
+                  setHolderId(value);
+                }}
+                placeholder={
+                  isMspOwned && !targetClientId
+                    ? t('assetForm.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })
+                    : t('assetCheckouts.checkOut.placeholders.selectLocation', {
+                        defaultValue: 'Select a location',
+                      })
+                }
+                disabled={saving || (isMspOwned && !targetClientId)}
+              />
+            ) : null}
+
+            {holderKind === 'asset' ? (
+              <AsyncSearchableSelect
+                id={`${id}-asset-picker`}
+                label={t('assetCheckouts.holderKinds.asset', { defaultValue: 'Asset' })}
+                value={holderId}
+                selectedLabel={selectedAssetLabel || valueLabel || undefined}
+                onChange={(value, option) => {
+                  setHolderId(value);
+                  setSelectedAssetLabel(
+                    option ? [option.label, option.secondaryLabel].filter(Boolean).join(' · ') : ''
+                  );
+                }}
+                loadOptions={loadAssetOptions}
+                limit={ASSET_PICKER_PAGE_SIZE}
+                disabled={saving}
+                placeholder={t('assetCheckouts.checkOut.placeholders.selectAsset', {
+                  defaultValue: 'Select an asset',
+                })}
+                searchPlaceholder={t('assetCheckouts.checkOut.placeholders.searchAssets', {
+                  defaultValue: 'Search client assets...',
+                })}
+                emptyMessage={t('assetCheckouts.checkOut.emptyAssets', {
+                  defaultValue: 'No other assets available for this client',
+                })}
+              />
+            ) : null}
+
+            {holderKind === 'client' ? (
+              isMspOwned ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${id}-client-picker`}>
+                    {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                  </Label>
+                  <ClientPicker
+                    id={`${id}-client-picker`}
+                    selectedClientId={holderId || null}
+                    onSelect={(selectedId) => {
+                      setHolderId(selectedId ?? '');
+                    }}
+                    placeholder={t('assetCheckouts.checkOut.placeholders.selectClient', {
+                      defaultValue: 'Select a client',
+                    })}
+                    disabled={saving}
+                    modal
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label>{t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}</Label>
+                  <div
+                    id={`${id}-locked-client`}
+                    className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
+                  >
+                    <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+                    <span className="truncate">
+                      {resolvedOwnClientName || t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' })}
+                    </span>
+                  </div>
+                  <p id={`${id}-locked-client-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('assetCheckouts.checkOut.clientOwnedClientHint', {
+                      defaultValue: 'Client-owned assets can only be checked out to their own client.',
+                    })}
+                  </p>
+                </div>
+              )
+            ) : null}
+          </div>
+    </>
+  );
+}

@@ -400,6 +400,11 @@ export async function loadHolderEquipment(
         checkout_note: trimOrNull(row.checkout_note),
         held_via_asset_id: isTransitive ? row.holder_id : null,
         held_via_asset_name: isTransitive ? (parentInfo?.name ?? null) : null,
+        // S37: direct holder for the shared holder chip. Asset holders must belong to the item's client (A4).
+        holder_kind: isTransitive ? 'asset' : holderKind,
+        holder_id: isTransitive ? row.holder_id : normalizedHolderId,
+        holder_name: isTransitive ? (parentInfo?.name ?? null) : holder.holder_name,
+        holder_client_id: isTransitive ? row.client_id : holder.client_id,
       });
     }
 

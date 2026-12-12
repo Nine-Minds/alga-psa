@@ -37,6 +37,8 @@ import {
   type AssetDrawerServerData,
 } from '@alga-psa/assets/components/AssetDetailDrawer.types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { CheckoutHolderChip } from '@alga-psa/assets/components/checkouts/CheckoutHolderChip';
 
 interface ClientAssetsProps {
   clientId: string;
@@ -44,6 +46,7 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   const searchParams = useSearchParams();
   const router = useRouter();
   // A tech already looking at the client's devices can open a walk from here;
@@ -321,12 +324,29 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     },
         {
       // FR-C6: who has the device is as much a part of "the client's assets"
-      // as where it is.
-      title: t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
+      // as where it is. S37 / F025: with `asset-checkout` on, every holder kind
+      // renders the shared holder chip (name resolved by `listAssets`, never an ID).
+      title: assetCheckoutFlag
+        ? t('clientTabs.assets.columns.heldBy', { defaultValue: 'Held by' })
+        : t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
       dataIndex: 'contact_name',
-      render: (value: string | null) => (
-        <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
-      )
+      render: (value: string | null, record: Asset) =>
+        assetCheckoutFlag && record.holder_kind && record.holder_id ? (
+          // The chip is itself a link/drawer trigger; keep it from also opening the row's asset drawer.
+          <span className="inline-flex max-w-full" onClick={(event) => event.stopPropagation()}>
+            <CheckoutHolderChip
+              id={`client-asset-holder-${record.asset_id}`}
+              holderKind={record.holder_kind}
+              holderId={record.holder_id}
+              holderName={record.holder_name}
+              holderClientId={record.holder_client_id}
+              revalidateAssetId={record.asset_id}
+              className="text-sm"
+            />
+          </span>
+        ) : (
+          <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
+        )
     },
         {
       title: t('clientTabs.assets.columns.location', { defaultValue: 'Location' }),

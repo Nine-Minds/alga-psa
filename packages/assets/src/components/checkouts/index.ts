@@ -8,3 +8,6 @@ export {
   assetCheckoutsCacheKey,
   resolveDefaultCheckInStatus,
 } from './checkoutUiUtils';
+export { HolderPicker, type HolderPickerProps, type HolderPickerValue } from './HolderPicker';
+export { AssetHolderField, type AssetHolderFieldProps } from './AssetHolderField';
+export { applyAssetHolder, type AssetHolderSelection, type AssetOpenHolder, type ApplyAssetHolderResult } from './applyAssetHolder';

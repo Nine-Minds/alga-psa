@@ -425,7 +425,8 @@
       "group": "Grupo",
       "groupSharedWorkspace": "{{name}} · espaço de trabalho compartilhado",
       "groupBundle": "{{name}} · pacote",
-      "importedFrom": "Importado de"
+      "importedFrom": "Importado de",
+      "heldBy": "Em posse de"
     },
     "typeDetails": {
       "workstation": "Detalhes da estação de trabalho",
@@ -653,13 +654,16 @@
       "validation": "Corrija os campos destacados antes de salvar.",
       "contactsLoadFailed": "Não foi possível carregar os contatos deste cliente",
       "mspDefaultCompanyMissing": "Nenhuma empresa padrão está configurada para sua organização. Defina uma empresa padrão nas configurações antes de salvar um ativo de propriedade do MSP.",
-      "mspDefaultCompanyLoadFailed": "Não foi possível carregar o registro da sua empresa padrão."
+      "mspDefaultCompanyLoadFailed": "Não foi possível carregar o registro da sua empresa padrão.",
+      "holderSaveFailed": "Ativo salvo, mas o responsável não foi alterado: {{message}}",
+      "holderSaveFailedCreate": "O ativo {{tag}} foi criado, mas não foi possível entregá-lo: {{message}}"
     },
     "actions": {
       "viewClient": "Ver cliente",
       "manageClientLocations": "Gerenciar locais de clientes",
       "saveChanges": "Salvar alterações",
-      "createVendor": "Criar fornecedor"
+      "createVendor": "Criar fornecedor",
+      "clearHolder": "Remover responsável"
     },
     "alerts": {
       "noLocationsSaved": "Este cliente ainda não tem locais salvos. Use a entrada personalizada ou crie uma a partir do registro do cliente."
@@ -715,7 +719,8 @@
       "purchaseCost": "Custo de compra",
       "orderNumber": "N.º do pedido",
       "billingProfile": "Perfil de faturamento",
-      "ownership": "Propriedade"
+      "ownership": "Propriedade",
+      "heldBy": "Em posse de"
     },
     "placeholders": {
       "loadingClients": "Carregando clientes…",
@@ -771,7 +776,8 @@
     "additionalFields": "Campos adicionais",
     "help": {
       "assignedTo": "No portal do cliente, as pessoas com visibilidade limitada só veem este dispositivo se estiver atribuído a elas ou a alguém que se reporta a elas.",
-      "mspOwnedClient": "Ativos de propriedade do MSP pertencem à sua própria empresa ({{companyName}})."
+      "mspOwnedClient": "Ativos de propriedade do MSP pertencem à sua própria empresa ({{companyName}}).",
+      "heldBy": "Ao salvar, o ativo é entregue a este responsável. Limpe o campo para registrar a devolução do ativo."
     },
     "ownership": {
       "client": "Propriedade do cliente",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Falha ao buscar clientes",
-      "createFailed": "Falha ao criar recurso"
+      "createFailed": "Falha ao criar recurso",
+      "holderCheckoutFailed": "O ativo foi criado, mas não foi possível entregá-lo: {{message}}"
     },
     "validation": {
       "client": "Cliente",
@@ -2747,6 +2754,7 @@
         "accessories": "Sem acessórios em posse de momento.",
         "components": "Sem componentes instalados em ativos em posse."
       }
-    }
+    },
+    "heldBy": "Em posse de"
   }
 }
