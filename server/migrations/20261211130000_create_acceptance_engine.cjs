@@ -47,7 +47,7 @@ const T = { requests: 'acceptance_requests', links: 'acceptance_links', decision
 
 exports.up = async function up(knex) {
   await knex.raw(`
-    CREATE TABLE IF NOT EXISTS ${T.requests} (
+    CREATE TABLE IF NOT EXISTS acceptance_requests (
       tenant uuid NOT NULL,
       request_id uuid NOT NULL DEFAULT gen_random_uuid(),
       subject_kind text NOT NULL,
@@ -63,19 +63,19 @@ exports.up = async function up(knex) {
       created_by uuid NULL,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now(),
-      CONSTRAINT ${T.requests}_pkey PRIMARY KEY (tenant, request_id),
-      CONSTRAINT ${T.requests}_state_check CHECK (state IN ('pending', 'accepted', 'declined', 'cancelled')),
-      CONSTRAINT ${T.requests}_subject_kind_check CHECK (subject_kind ~ '^[a-z][a-z0-9_]{0,62}$'),
-      CONSTRAINT ${T.requests}_recipient_check CHECK (num_nonnulls(contact_id, user_id) = 1),
-      CONSTRAINT ${T.requests}_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
+      CONSTRAINT acceptance_requests_pkey PRIMARY KEY (tenant, request_id),
+      CONSTRAINT acceptance_requests_state_check CHECK (state IN ('pending', 'accepted', 'declined', 'cancelled')),
+      CONSTRAINT acceptance_requests_subject_kind_check CHECK (subject_kind ~ '^[a-z][a-z0-9_]{0,62}$'),
+      CONSTRAINT acceptance_requests_recipient_check CHECK (num_nonnulls(contact_id, user_id) = 1),
+      CONSTRAINT acceptance_requests_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
     )
   `);
   await knex.raw(
-    `CREATE INDEX IF NOT EXISTS idx_${T.requests}_subject ON ${T.requests} (tenant, subject_kind, subject_id, state)`
+    `CREATE INDEX IF NOT EXISTS idx_acceptance_requests_subject ON acceptance_requests (tenant, subject_kind, subject_id, state)`
   );
 
   await knex.raw(`
-    CREATE TABLE IF NOT EXISTS ${T.links} (
+    CREATE TABLE IF NOT EXISTS acceptance_links (
       tenant uuid NOT NULL,
       link_id uuid NOT NULL DEFAULT gen_random_uuid(),
       request_id uuid NOT NULL,
@@ -88,19 +88,19 @@ exports.up = async function up(knex) {
       last_used_at timestamptz NULL,
       created_by uuid NULL,
       created_at timestamptz NOT NULL DEFAULT now(),
-      CONSTRAINT ${T.links}_pkey PRIMARY KEY (tenant, link_id),
-      CONSTRAINT uq_${T.links}_token_hash UNIQUE (tenant, token_hash),
-      CONSTRAINT ${T.links}_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
+      CONSTRAINT acceptance_links_pkey PRIMARY KEY (tenant, link_id),
+      CONSTRAINT uq_acceptance_links_token_hash UNIQUE (tenant, token_hash),
+      CONSTRAINT acceptance_links_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
     )
   `);
   await knex.raw(
-    `CREATE INDEX IF NOT EXISTS idx_${T.links}_tenant_request ON ${T.links} (tenant, request_id, revoked_at)`
+    `CREATE INDEX IF NOT EXISTS idx_acceptance_links_tenant_request ON acceptance_links (tenant, request_id, revoked_at)`
   );
   // Tenantless lookup (hash -> tenant only): the public link does not know its tenant.
-  await knex.raw(`CREATE INDEX IF NOT EXISTS idx_${T.links}_token_hash ON ${T.links} (token_hash)`);
+  await knex.raw(`CREATE INDEX IF NOT EXISTS idx_acceptance_links_token_hash ON acceptance_links (token_hash)`);
 
   await knex.raw(`
-    CREATE TABLE IF NOT EXISTS ${T.decisions} (
+    CREATE TABLE IF NOT EXISTS acceptance_decisions (
       tenant uuid NOT NULL,
       decision_id uuid NOT NULL DEFAULT gen_random_uuid(),
       request_id uuid NOT NULL,
@@ -117,11 +117,11 @@ exports.up = async function up(knex) {
       ip text NULL,
       user_agent text NULL,
       decided_at timestamptz NOT NULL DEFAULT now(),
-      CONSTRAINT ${T.decisions}_pkey PRIMARY KEY (tenant, decision_id),
-      CONSTRAINT uq_${T.decisions}_request UNIQUE (tenant, request_id),
-      CONSTRAINT ${T.decisions}_decision_check CHECK (decision IN ('accepted', 'declined')),
-      CONSTRAINT ${T.decisions}_method_check CHECK (method IN ('email_link', 'portal', 'msp_marked')),
-      CONSTRAINT ${T.decisions}_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
+      CONSTRAINT acceptance_decisions_pkey PRIMARY KEY (tenant, decision_id),
+      CONSTRAINT uq_acceptance_decisions_request UNIQUE (tenant, request_id),
+      CONSTRAINT acceptance_decisions_decision_check CHECK (decision IN ('accepted', 'declined')),
+      CONSTRAINT acceptance_decisions_method_check CHECK (method IN ('email_link', 'portal', 'msp_marked')),
+      CONSTRAINT acceptance_decisions_tenant_foreign FOREIGN KEY (tenant) REFERENCES tenants (tenant)
     )
   `);
 
@@ -132,16 +132,16 @@ exports.up = async function up(knex) {
   const fk = (table, constraint, columns, referencedTable, referencedColumns, onDelete) =>
     ensureCompositeFk(knex, { table, constraint, columns, referencedTable, referencedColumns, onDelete });
 
-  await fk(T.requests, `${T.requests}_contact_fk`, ['tenant', 'contact_id'], 'contacts', ['tenant', 'contact_name_id']);
-  await fk(T.requests, `${T.requests}_user_fk`, ['tenant', 'user_id'], 'users', ['tenant', 'user_id']);
-  await fk(T.requests, `${T.requests}_created_by_fk`, ['tenant', 'created_by'], 'users', ['tenant', 'user_id']);
+  await fk(T.requests, `acceptance_requests_contact_fk`, ['tenant', 'contact_id'], 'contacts', ['tenant', 'contact_name_id']);
+  await fk(T.requests, `acceptance_requests_user_fk`, ['tenant', 'user_id'], 'users', ['tenant', 'user_id']);
+  await fk(T.requests, `acceptance_requests_created_by_fk`, ['tenant', 'created_by'], 'users', ['tenant', 'user_id']);
 
-  await fk(T.links, `${T.links}_request_fk`, ['tenant', 'request_id'], T.requests, ['tenant', 'request_id'], 'CASCADE');
-  await fk(T.links, `${T.links}_created_by_fk`, ['tenant', 'created_by'], 'users', ['tenant', 'user_id']);
+  await fk(T.links, `acceptance_links_request_fk`, ['tenant', 'request_id'], T.requests, ['tenant', 'request_id'], 'CASCADE');
+  await fk(T.links, `acceptance_links_created_by_fk`, ['tenant', 'created_by'], 'users', ['tenant', 'user_id']);
 
-  await fk(T.decisions, `${T.decisions}_request_fk`, ['tenant', 'request_id'], T.requests, ['tenant', 'request_id'], 'CASCADE');
-  await fk(T.decisions, `${T.decisions}_actor_user_fk`, ['tenant', 'actor_user_id'], 'users', ['tenant', 'user_id']);
-  await fk(T.decisions, `${T.decisions}_contact_fk`, ['tenant', 'contact_id'], 'contacts', ['tenant', 'contact_name_id']);
+  await fk(T.decisions, `acceptance_decisions_request_fk`, ['tenant', 'request_id'], T.requests, ['tenant', 'request_id'], 'CASCADE');
+  await fk(T.decisions, `acceptance_decisions_actor_user_fk`, ['tenant', 'actor_user_id'], 'users', ['tenant', 'user_id']);
+  await fk(T.decisions, `acceptance_decisions_contact_fk`, ['tenant', 'contact_id'], 'contacts', ['tenant', 'contact_name_id']);
 
   const citus = await knex.raw("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'citus') AS enabled");
   if (!citus.rows?.[0]?.enabled) {
@@ -149,7 +149,7 @@ exports.up = async function up(knex) {
       CREATE OR REPLACE FUNCTION forbid_acceptance_decision_mutation() RETURNS trigger AS $$
       BEGIN
         IF TG_OP = 'DELETE' AND NOT EXISTS (
-          SELECT 1 FROM ${T.requests} r WHERE r.tenant = OLD.tenant AND r.request_id = OLD.request_id
+          SELECT 1 FROM acceptance_requests r WHERE r.tenant = OLD.tenant AND r.request_id = OLD.request_id
         ) THEN
           -- ON DELETE CASCADE from the request (and so tenant teardown): the parent is already gone.
           RETURN OLD;
@@ -158,17 +158,17 @@ exports.up = async function up(knex) {
       END;
       $$ LANGUAGE plpgsql
     `);
-    await knex.raw(`DROP TRIGGER IF EXISTS trg_${T.decisions}_immutable ON ${T.decisions}`);
+    await knex.raw(`DROP TRIGGER IF EXISTS trg_acceptance_decisions_immutable ON acceptance_decisions`);
     await knex.raw(`
-      CREATE TRIGGER trg_${T.decisions}_immutable
-        BEFORE UPDATE OR DELETE ON ${T.decisions}
+      CREATE TRIGGER trg_acceptance_decisions_immutable
+        BEFORE UPDATE OR DELETE ON acceptance_decisions
         FOR EACH ROW EXECUTE FUNCTION forbid_acceptance_decision_mutation()
     `);
   }
 };
 
 exports.down = async function down(knex) {
-  await knex.raw(`DROP TRIGGER IF EXISTS trg_${T.decisions}_immutable ON ${T.decisions}`);
+  await knex.raw(`DROP TRIGGER IF EXISTS trg_acceptance_decisions_immutable ON acceptance_decisions`);
   await knex.raw('DROP FUNCTION IF EXISTS forbid_acceptance_decision_mutation()');
   await knex.schema.dropTableIfExists(T.decisions);
   await knex.schema.dropTableIfExists(T.links);
