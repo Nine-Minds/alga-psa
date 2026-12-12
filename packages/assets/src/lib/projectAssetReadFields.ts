@@ -30,6 +30,36 @@ export function projectAssetReadFields<T>(value: T, redactedFields: readonly str
       // alongside its display name. Do not recreate that derived object after
       // the authorization projection has hidden the client's name.
       if (!path && key === 'client' && mask.isMasked('client_name')) continue;
+      // Derived identity summaries (FR-M M3) must never leak redacted source fields.
+      if (!path && key === 'owner' && (
+        mask.isMasked('ownership')
+        || mask.isMasked('client_id')
+        || mask.isMasked('client_name')
+        || mask.isMasked('clients')
+        || mask.isMasked('clients.client_name')
+      )) continue;
+      if (!path && key === 'holder' && (
+        mask.isMasked('holder_kind')
+        || mask.isMasked('holder_id')
+        || mask.isMasked('contact_name_id')
+        || mask.isMasked('contact_name')
+        || mask.isMasked('contacts')
+        || mask.isMasked('contacts.full_name')
+      )) continue;
+      if (!path && key === 'physical_location' && (
+        mask.isMasked('location_id')
+        || mask.isMasked('location')
+        || mask.isMasked('client_locations')
+        || mask.isMasked('client_locations.location_name')
+        || mask.isMasked('asset_custody')
+        || mask.isMasked('asset_custody.custody_id')
+        || mask.isMasked('asset_custody.state')
+        || mask.isMasked('asset_custody.location_id')
+        || mask.isMasked('asset_custody.bin')
+        || mask.isMasked('stock_locations')
+        || mask.isMasked('stock_locations.location_id')
+        || mask.isMasked('stock_locations.name')
+      )) continue;
       // History stores asset values below a `changes`/`fields` wrapper. Match
       // asset paths at any depth there, and also support flattened dotted keys.
       const isHistoryValue = path === 'changes' || path.startsWith('changes.');

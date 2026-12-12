@@ -399,7 +399,7 @@
   {
     "id": "T043",
     "description": "Integration: physical location follows an open custody episode then reverts; custody intake leaves the checkout open; API returns owner, holder and physical location",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F094",
       "F098"
