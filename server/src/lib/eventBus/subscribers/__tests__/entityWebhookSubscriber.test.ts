@@ -32,6 +32,7 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 import {
   assetWebhookSubscriber,
+  checkoutWebhookSubscriber,
   clientLocationWebhookSubscriber,
   clientWebhookSubscriber,
   contactWebhookSubscriber,
@@ -731,5 +732,162 @@ describe('asset webhooks (F108, F109)', () => {
 
     expect(state.listForEventType).not.toHaveBeenCalled();
     expect(state.enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkout webhooks (S24: checkout.requested, checkout.approved, checkout.rejected)', () => {
+  const ASSET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const CHECKOUT = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const REQUESTER = '22222222-2222-4222-8222-222222222222';
+  const APPROVER = '33333333-3333-4333-8333-333333333333';
+  const VENDOR = '12121212-1212-4121-8121-121212121212';
+
+  function mockAssetDb(row: Record<string, unknown> | null) {
+    const first = vi.fn().mockResolvedValue(row);
+    const qb: any = { first };
+    const where = vi.fn().mockReturnValue(qb);
+    qb.where = where;
+    qb.andWhere = where;
+    const knexFn: any = vi.fn().mockReturnValue(qb);
+    knexFn.raw = vi.fn();
+    state.getConnection.mockResolvedValue(knexFn);
+    return { knexFn, where, first };
+  }
+
+  it('maps CHECKOUT_REQUESTED, CHECKOUT_APPROVED, and CHECKOUT_REJECTED, filters by checkout_id/asset_id/client_id, and protects commercial fields', async () => {
+    mockAssetDb({
+      name: 'Loaner ThinkPad',
+      asset_tag: 'MSP-009',
+      serial_number: 'SN-MSP-009',
+      asset_type: 'workstation',
+      status: 'active',
+      location_id: null,
+      client_id: CLIENT,
+      created_at: TS,
+      updated_at: TS,
+      purchase_cost: '150000',
+      purchase_cost_currency: 'USD',
+      purchase_date: TS,
+      order_number: 'PO-MSP-9',
+      vendor_id: VENDOR,
+    });
+
+    state.listForEventType.mockResolvedValue([
+      sub({ webhookId: 'by-checkout', eventFilter: { entity_ids: [CHECKOUT] }, payloadFields: null }),
+      sub({ webhookId: 'by-asset', eventFilter: { entity_ids: [ASSET] }, payloadFields: { checkout: ['asset_id', 'holder_name', 'purchase_cost'] } }),
+      sub({ webhookId: 'by-client', eventFilter: { entity_ids: [CLIENT] }, payloadFields: null }),
+      sub({ webhookId: 'wrong-client', eventFilter: { entity_ids: [OTHER_CLIENT] }, payloadFields: null }),
+    ]);
+
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_REQUESTED', {
+        checkoutId: CHECKOUT,
+        itemKind: 'asset',
+        itemId: ASSET,
+        assetId: ASSET,
+        clientId: CLIENT,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: REQUESTER,
+        holderName: 'Morgan Tech',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        requestedByUserId: REQUESTER,
+        requestedAt: TS,
+        note: 'Field kit request',
+      }),
+    );
+
+    const reqById = Object.fromEntries(state.enqueue.mock.calls.map((c) => [c[0].webhookId, c[0]]));
+    expect(Object.keys(reqById).sort()).toEqual(['by-asset', 'by-checkout', 'by-client']);
+    expect(reqById['by-checkout'].eventType).toBe('checkout.requested');
+    expect(reqById['by-checkout'].payload).toMatchObject({
+      checkout_id: CHECKOUT,
+      asset_id: ASSET,
+      client_id: CLIENT,
+      name: 'Loaner ThinkPad',
+      holder_kind: 'user',
+      holder_id: REQUESTER,
+      holder_name: 'Morgan Tech',
+      requested_by_user_id: REQUESTER,
+      requested_at: TS,
+      note: 'Field kit request',
+    });
+    expect(reqById['by-checkout'].payload).not.toHaveProperty('purchase_cost');
+    expect(reqById['by-asset'].payload).toEqual({
+      checkout_id: CHECKOUT,
+      asset_id: ASSET,
+      holder_name: 'Morgan Tech',
+      purchase_cost: 150000,
+    });
+
+    state.enqueue.mockClear();
+    state.listForEventType.mockResolvedValue([sub()]);
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_APPROVED', {
+        checkoutId: CHECKOUT,
+        itemKind: 'asset',
+        itemId: ASSET,
+        assetId: ASSET,
+        clientId: CLIENT,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: REQUESTER,
+        holderName: 'Morgan Tech',
+        source: 'manual',
+        acceptanceState: 'not_required',
+        requestedByUserId: REQUESTER,
+        approvedByUserId: APPROVER,
+        approvedAt: TS,
+        note: 'Approved by manager',
+      }),
+    );
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'checkout.approved',
+        payload: expect.objectContaining({
+          checkout_id: CHECKOUT,
+          asset_id: ASSET,
+          approved_by_user_id: APPROVER,
+          approved_at: TS,
+        }),
+      }),
+    );
+
+    // Non-asset (license) checkout rejection safely skips asset hydration.
+    state.enqueue.mockClear();
+    state.getConnection.mockClear();
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_REJECTED', {
+        checkoutId: CHECKOUT,
+        itemKind: 'license',
+        itemId: LOCATION,
+        clientId: CLIENT,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: REQUESTER,
+        holderName: 'Morgan Tech',
+        source: 'manual',
+        requestedByUserId: REQUESTER,
+        rejectedByUserId: APPROVER,
+        rejectedAt: TS,
+        rejectionNote: 'Use shared seat',
+      }),
+    );
+    expect(state.getConnection).not.toHaveBeenCalled();
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'checkout.rejected',
+        payload: expect.objectContaining({
+          checkout_id: CHECKOUT,
+          item_kind: 'license',
+          item_id: LOCATION,
+          client_id: CLIENT,
+          rejected_by_user_id: APPROVER,
+          rejected_at: TS,
+          rejection_note: 'Use shared seat',
+        }),
+      }),
+    );
   });
 });

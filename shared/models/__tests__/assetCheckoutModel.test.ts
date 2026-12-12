@@ -378,10 +378,15 @@ const { withTransaction } = await import('@alga-psa/db');
 
 const {
   AssetCheckoutError,
+  approveCheckout,
+  assertActorCanApproveCheckout,
+  assertActorCanCheckInCheckout,
+  assertActorCanMarkCheckoutAccepted,
   checkIn,
   checkOut,
   getOpenAssetCheckout,
   isAssetCheckoutError,
+  rejectCheckout,
   resolveEffectiveContact,
   validateAndResolveHolder,
 } = await import('../assetCheckoutModel');
@@ -441,6 +446,9 @@ function assertPublishedEventsSchemaValid() {
       ASSET_CHECKED_IN: 'payload.AssetCheckedIn.v1',
       ASSET_ASSIGNED: 'payload.AssetAssigned.v1',
       ASSET_UNASSIGNED: 'payload.AssetUnassigned.v1',
+      CHECKOUT_REQUESTED: 'payload.CheckoutRequested.v1',
+      CHECKOUT_APPROVED: 'payload.CheckoutApproved.v1',
+      CHECKOUT_REJECTED: 'payload.CheckoutRejected.v1',
     };
     const workflowSchema = workflowEventPayloadSchemas[refMap[call.eventType]];
     expect(workflowSchema.safeParse(built).success, `${call.eventType} failed workflowEventPayloadSchemas`).toBe(true);
@@ -3652,5 +3660,194 @@ describe('component product install & removal (F057, F058)', () => {
     expect(stockLevel(PROD_COMPONENT, STOCK_LOC_CLIENT_A2)).toBeUndefined();
     expect(h.dbState.checkouts).toHaveLength(0);
     expect(h.dbState.stock_movements).toHaveLength(0);
+  });
+});
+
+describe('S24 — requested checkouts, approval, rejection, and separation of duties (F089, F090)', () => {
+  it('starts an explicit requested asset checkout holding nothing and emits only CHECKOUT_REQUESTED', async () => {
+    const req = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        actorUserId: USER_1,
+        requested: true,
+        source: 'request',
+        note: 'Requested via portal',
+      },
+    );
+
+    expect(req.checkout).toMatchObject({
+      state: 'requested',
+      requested_by: USER_1,
+      approved_by: null,
+      approved_at: null,
+      rejection_note: null,
+      checked_in_at: null,
+      checked_in_by: null,
+    });
+    expect(assetRow(ASSET_1)).toMatchObject({
+      holder_kind: null,
+      holder_id: null,
+      contact_name_id: null,
+    });
+    expect(await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_1)).toBeNull();
+    expect(h.dbState.asset_history.at(-1)).toMatchObject({
+      asset_id: ASSET_1,
+      change_type: 'checkout_requested',
+    });
+    expect(h.publishWorkflowEvent.mock.calls.map(([c]) => c.eventType)).toEqual(['CHECKOUT_REQUESTED']);
+    assertPublishedEventsSchemaValid();
+  });
+
+  it('auto-records MSP-owned self-checkout as requested, refuses self-approval and self-custody, and opens when approved by another user', async () => {
+    const req = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: USER_1, note: 'Need loaner laptop' },
+    );
+    expect(req.checkout.state).toBe('requested');
+    expect(req.checkout.requested_by).toBe(USER_1);
+    expect(assetRow(ASSET_MSP).holder_id).toBeNull();
+
+    // Missing approver
+    await expectCheckoutError(
+      approveCheckout(h.knexMock, TENANT, req.checkout.checkout_id, { actorUserId: '' }),
+      'approver_required',
+    );
+    // Requester cannot approve their own request
+    await expectCheckoutError(
+      approveCheckout(h.knexMock, TENANT, req.checkout.checkout_id, { actorUserId: USER_1 }),
+      'self_approval_forbidden',
+    );
+
+    // Different user requesting on behalf of USER_1: USER_1 still cannot approve their own held checkout
+    const reqForUser1 = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: ACTOR, requested: true, requestedByUserId: ACTOR },
+    );
+    await expectCheckoutError(
+      approveCheckout(h.knexMock, TENANT, reqForUser1.checkout.checkout_id, { actorUserId: USER_1 }),
+      'self_custody_forbidden',
+    );
+
+    // Manager (ACTOR) approves USER_1's request
+    h.publishWorkflowEvent.mockClear();
+    const approved = await approveCheckout(h.knexMock, TENANT, req.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      note: 'Approved for field work',
+    });
+    expect(approved.checkout).toMatchObject({
+      checkout_id: req.checkout.checkout_id,
+      state: 'open',
+      requested_by: USER_1,
+      approved_by: ACTOR,
+      checked_out_by: ACTOR,
+    });
+    expect(approved.checkout.approved_at).toBeTruthy();
+    expect(assetRow(ASSET_MSP)).toMatchObject({
+      holder_kind: 'user',
+      holder_id: USER_1,
+    });
+    expect(h.publishWorkflowEvent.mock.calls.map(([c]) => c.eventType)).toEqual([
+      'CHECKOUT_APPROVED',
+      'ASSET_CHECKED_OUT',
+      'ASSET_ASSIGNED',
+    ]);
+    assertPublishedEventsSchemaValid();
+
+    // Cannot approve an already-open checkout
+    await expectCheckoutError(
+      approveCheckout(h.knexMock, TENANT, req.checkout.checkout_id, { actorUserId: ACTOR }),
+      'checkout_not_requested',
+    );
+  });
+
+  it('enforces separation of duties on mark-accepted and check-in (including approver waiver when another user requested check-in)', async () => {
+    const heldByUser1 = { holder_kind: 'user' as const, holder_id: USER_1, requested_by: ACTOR };
+
+    expect(() => assertActorCanMarkCheckoutAccepted(heldByUser1, USER_1)).toThrow(AssetCheckoutError);
+    expect(() => assertActorCanMarkCheckoutAccepted(heldByUser1, ACTOR)).not.toThrow();
+
+    expect(() => assertActorCanApproveCheckout(heldByUser1, USER_1)).toThrow(AssetCheckoutError);
+    expect(() => assertActorCanApproveCheckout(heldByUser1, ACTOR)).toThrow(AssetCheckoutError);
+    expect(() => assertActorCanApproveCheckout(heldByUser1, USER_NO_NAME)).not.toThrow();
+
+    // Self-check-in blocked without waiver
+    expect(() => assertActorCanCheckInCheckout(heldByUser1, { actorUserId: USER_1 })).toThrow(AssetCheckoutError);
+    // Blocked if actorCanApprove is true but no other requester
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, {
+        actorUserId: USER_1,
+        actorCanApprove: true,
+        checkinRequestedByUserId: null,
+      }),
+    ).toThrow(AssetCheckoutError);
+    // Blocked if checkinRequestedByUserId === actorUserId
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, {
+        actorUserId: USER_1,
+        actorCanApprove: true,
+        checkinRequestedByUserId: USER_1,
+      }),
+    ).toThrow(AssetCheckoutError);
+    // Blocked if another user requested check-in but actor lacks approve permission
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, {
+        actorUserId: USER_1,
+        actorCanApprove: false,
+        checkinRequestedByUserId: ACTOR,
+      }),
+    ).toThrow(AssetCheckoutError);
+    // Allowed when actorCanApprove === true AND another user requested check-in
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, {
+        actorUserId: USER_1,
+        actorCanApprove: true,
+        checkinRequestedByUserId: ACTOR,
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects requested checkout with note, sets checked_in_at, and emits CHECKOUT_REJECTED', async () => {
+    const req = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { actorUserId: USER_1, requested: true },
+    );
+
+    h.publishWorkflowEvent.mockClear();
+    const rejected = await rejectCheckout(h.knexMock, TENANT, req.checkout.checkout_id, {
+      actorUserId: ACTOR,
+      note: 'Duplicate request',
+    });
+
+    expect(rejected.checkout).toMatchObject({
+      checkout_id: req.checkout.checkout_id,
+      state: 'rejected',
+      rejection_note: 'Duplicate request',
+      checked_in_by: ACTOR,
+    });
+    expect(rejected.checkout.checked_in_at).toBeTruthy();
+    expect(assetRow(ASSET_1).holder_id).toBeNull();
+    expect(h.dbState.asset_history.at(-1)).toMatchObject({
+      asset_id: ASSET_1,
+      change_type: 'checkout_rejected',
+    });
+    expect(h.publishWorkflowEvent.mock.calls.map(([c]) => c.eventType)).toEqual(['CHECKOUT_REJECTED']);
+    assertPublishedEventsSchemaValid();
+
+    await expectCheckoutError(
+      rejectCheckout(h.knexMock, TENANT, req.checkout.checkout_id, { actorUserId: ACTOR }),
+      'checkout_not_requested',
+    );
   });
 });

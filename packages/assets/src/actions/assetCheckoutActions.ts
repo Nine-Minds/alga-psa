@@ -22,20 +22,37 @@ import type {
 } from '@alga-psa/types';
 import {
   AssetCheckoutError,
+  approveCheckout,
   checkIn,
   checkOut,
+  rejectCheckout,
+  type ApproveCheckoutOptions,
+  type ApproveCheckoutResult,
   type CheckInOptions,
   type CheckInResult,
   type CheckOutOptions,
   type CheckOutResult,
   type CheckoutHolderRef,
+  type RejectCheckoutOptions,
+  type RejectCheckoutResult,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
 
-export type CheckOutAssetOptions = Omit<CheckOutOptions, 'actorUserId'>;
-export type CheckInAssetOptions = Omit<CheckInOptions, 'actorUserId'>;
+export type CheckOutAssetOptions = Omit<
+  CheckOutOptions,
+  'actorUserId' | 'actorCanApprove' | 'requestedByUserId' | 'checkinRequestedByUserId'
+>;
+export type CheckInAssetOptions = Omit<
+  CheckInOptions,
+  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+>;
+export type ApproveAssetCheckoutOptions = Omit<
+  ApproveCheckoutOptions,
+  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+>;
+export type RejectAssetCheckoutOptions = Omit<RejectCheckoutOptions, 'actorUserId'>;
 
 function toIsoRequired(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
@@ -134,6 +151,10 @@ export const getAssetCheckouts = withAuth(async (
           'checkin_note',
           'source',
           'state',
+          'requested_by',
+          'approved_by',
+          'approved_at',
+          'rejection_note',
           'acceptance_state',
           'acceptance_request_id'
         );
@@ -163,6 +184,12 @@ export const getAssetCheckouts = withAuth(async (
         }
         if (typeof row.checked_in_by === 'string' && row.checked_in_by) {
           userIds.add(row.checked_in_by);
+        }
+        if (typeof row.requested_by === 'string' && row.requested_by) {
+          userIds.add(row.requested_by);
+        }
+        if (typeof row.approved_by === 'string' && row.approved_by) {
+          userIds.add(row.approved_by);
         }
       }
 
@@ -251,6 +278,9 @@ export const getAssetCheckouts = withAuth(async (
         const holderId = String(row.holder_id ?? '');
         const checkedOutBy = trimOrNull(row.checked_out_by);
         const checkedInBy = trimOrNull(row.checked_in_by);
+        const requestedBy = trimOrNull(row.requested_by);
+        const approvedBy = trimOrNull(row.approved_by);
+        const approvedAt = toIsoOrNull(row.approved_at);
         const expectedCheckinAt = toIsoOrNull(row.expected_checkin_at);
         const checkedInAt = toIsoOrNull(row.checked_in_at);
         const state = row.state as CheckoutState;
@@ -319,6 +349,12 @@ export const getAssetCheckouts = withAuth(async (
           checkin_note: typeof row.checkin_note === 'string' ? row.checkin_note : null,
           source: row.source as CheckoutSource,
           state,
+          requested_by: requestedBy,
+          requested_by_name: requestedBy ? (userMap.get(requestedBy) ?? null) : null,
+          approved_by: approvedBy,
+          approved_by_name: approvedBy ? (userMap.get(approvedBy) ?? null) : null,
+          approved_at: approvedAt,
+          rejection_note: typeof row.rejection_note === 'string' ? row.rejection_note : null,
           acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
           acceptance_request_id: trimOrNull(row.acceptance_request_id),
           is_overdue: isOverdue,
@@ -376,6 +412,10 @@ export const checkOutAsset = withAuth(async (
         }
       }
 
+      const actorCanApprove = options?.transfer
+        ? await hasPermission(user, 'asset_checkout', 'approve')
+        : false;
+
       return checkOut(
         trx,
         tenant,
@@ -384,6 +424,9 @@ export const checkOutAsset = withAuth(async (
         {
           ...options,
           actorUserId: user.user_id,
+          requestedByUserId: user.user_id,
+          actorCanApprove,
+          checkinRequestedByUserId: null,
         }
       );
     });
@@ -446,7 +489,139 @@ export const checkInAsset = withAuth(async (
         throw new Error('Permission denied: Cannot update assets');
       }
 
+      const actorCanApprove = await hasPermission(user, 'asset_checkout', 'approve');
+
       return checkIn(trx, tenant, row.checkout_id, {
+        ...options,
+        actorUserId: user.user_id,
+        actorCanApprove,
+        checkinRequestedByUserId: null,
+      });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Dark approval server action (F089, F090, F091): requires coarse `asset_checkout:approve`
+ * plus record-level `read` and `update` authorization on the checkout's asset.
+ * Missing checkouts and checkouts for unreadable assets fail closed with `checkout_not_found`.
+ */
+export const approveAssetCheckout = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  options?: ApproveAssetCheckoutOptions
+): Promise<ApproveCheckoutResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      const context = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+      const asset = await tenantDb(trx, tenant)
+        .table('assets')
+        .where({ asset_id: row.item_id })
+        .first<AssetAuthorizationInput>('asset_id', 'client_id');
+
+      if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
+        throw new Error('Permission denied: Cannot update assets');
+      }
+
+      return approveCheckout(trx, tenant, row.checkout_id, {
+        ...options,
+        actorUserId: user.user_id,
+        actorCanApprove: true,
+        checkinRequestedByUserId: null,
+      });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Dark rejection server action (F089, F091): requires coarse `asset_checkout:approve`
+ * plus record-level `read` and `update` authorization on the checkout's asset.
+ * Missing checkouts and checkouts for unreadable assets fail closed with `checkout_not_found`.
+ */
+export const rejectAssetCheckout = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  options?: RejectAssetCheckoutOptions
+): Promise<RejectCheckoutResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      const context = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+      const asset = await tenantDb(trx, tenant)
+        .table('assets')
+        .where({ asset_id: row.item_id })
+        .first<AssetAuthorizationInput>('asset_id', 'client_id');
+
+      if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
+        throw new Error('Permission denied: Cannot update assets');
+      }
+
+      return rejectCheckout(trx, tenant, row.checkout_id, {
         ...options,
         actorUserId: user.user_id,
       });

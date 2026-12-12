@@ -380,7 +380,7 @@
   {
     "id": "T041",
     "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; MSP-owned self-checkout by the actor becomes requested; holder cannot mark-accept or approve their own",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F089",
       "F090",

@@ -13,7 +13,7 @@ import type { WebhookEntity } from '../../../webhooks/eventRegistry';
 
 export type EntityWebhookEntity = Extract<
   WebhookEntity,
-  'client' | 'contact' | 'client_location' | 'quote' | 'asset'
+  'client' | 'contact' | 'client_location' | 'quote' | 'asset' | 'checkout'
 >;
 
 /** Internal domain-event payload (camelCase, as published on the bus). */
@@ -21,7 +21,7 @@ export type DomainEventPayload = Record<string, unknown> & { tenantId: string };
 
 interface EntityPayloadSpec {
   /** Snake-case key of the entity's own id in the webhook payload. */
-  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id' | 'asset_id';
+  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id' | 'asset_id' | 'checkout_id';
   /** Camel-case key holding that id on the domain event, per internal event. */
   idSource: (internalEvent: string) => string;
   /** Whether the payload carries the parent `client_id` (contact / client_location / quote / asset). */
@@ -67,6 +67,31 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'locationId',
       'transfer',
       'previousCheckoutId',
+    ],
+  },
+  checkout: {
+    idKey: 'checkout_id',
+    idSource: () => 'checkoutId',
+    parentClient: true,
+    carriedFields: [
+      'assetId',
+      'itemKind',
+      'itemId',
+      'quantity',
+      'holderKind',
+      'holderId',
+      'holderName',
+      'expectedCheckinAt',
+      'source',
+      'acceptanceState',
+      'note',
+      'requestedByUserId',
+      'requestedAt',
+      'approvedByUserId',
+      'approvedAt',
+      'rejectedByUserId',
+      'rejectedAt',
+      'rejectionNote',
     ],
   },
 };

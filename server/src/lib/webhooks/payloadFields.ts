@@ -200,6 +200,13 @@ export const WEBHOOK_CHECKOUT_PAYLOAD_FIELDS = [
   'source',
   'acceptance_state',
   'note',
+  'requested_by_user_id',
+  'requested_at',
+  'approved_by_user_id',
+  'approved_at',
+  'rejected_by_user_id',
+  'rejected_at',
+  'rejection_note',
   'transfer',
   'previous_checkout_id',
   // Opt-in-only commercial fields
