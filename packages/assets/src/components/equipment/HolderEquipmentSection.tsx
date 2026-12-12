@@ -24,11 +24,10 @@ import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
-import { licenseDetailHref } from '../licenses/licenseUiUtils';
+import { formatLicenseDate, licenseDetailHref } from '../licenses/licenseUiUtils';
 import {
   acceptanceBadgeVariant,
   acceptanceStateLabel,
-  formatCheckoutInstant,
   formatExpectedCheckinDate,
 } from '../checkouts/checkoutUiUtils';
 
@@ -228,7 +227,7 @@ export function HolderEquipmentSection({
               </div>
               <div className="divide-y divide-[rgb(var(--color-border-100))]">
                 {licenseSeats.map((seat) => {
-                  const expirationDate = formatCheckoutInstant(seat.expiration_date);
+                  const expirationDate = formatLicenseDate(seat.expiration_date);
                   return (
                     <div
                       key={seat.checkout_id}

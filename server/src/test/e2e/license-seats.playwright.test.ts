@@ -122,7 +122,7 @@ test.describe('Licenses: seat usage and seat holders (T023)', () => {
       await expect(page.locator('#license-form-dialog-submit')).toBeHidden({ timeout: 20_000 });
 
       // The new license is listed with 0 / N seats in use.
-      const listRow = page.locator('#licenses-table tbody tr', { hasText: licenseName });
+      const listRow = page.locator('[data-automation-id="licenses-table"] tbody tr', { hasText: licenseName });
       await expect(listRow).toBeVisible({ timeout: 20_000 });
       await expect(listRow).toContainText(`0 / ${SEAT_COUNT}`);
 
@@ -142,11 +142,11 @@ test.describe('Licenses: seat usage and seat holders (T023)', () => {
 
       // 3a. Detail shows 1 / N and the holder by name.
       await expect(page.locator('#license-detail-seat-usage')).toContainText(`1 / ${SEAT_COUNT}`, { timeout: 20_000 });
-      await expect(page.locator('#license-seats-table')).toContainText(contactName);
+      await expect(page.locator('[data-automation-id="license-seats-table"]')).toContainText(contactName);
 
       // 3b. The list shows 1 / N too.
       await page.goto(`${getBaseUrl()}/msp/assets/licenses`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-      await expect(page.locator('#licenses-table tbody tr', { hasText: licenseName }))
+      await expect(page.locator('[data-automation-id="licenses-table"] tbody tr', { hasText: licenseName }))
         .toContainText(`1 / ${SEAT_COUNT}`, { timeout: 20_000 });
 
       // 4. The seat appears on the contact's Equipment section and links back to the license.
