@@ -558,11 +558,11 @@ describe('a comment paired with a status change sends the customer one email', (
     }
   });
 
-  // A close that wrote nothing is a notification in its own right: it keeps the resolution text
-  // already on the ticket and quotes no comment, so no earlier resolution's files travel with it.
-  it('quotes nothing when the close wrote no comment of its own', async () => {
+  // A resolution that had its own comment email — nothing marks it as closing the ticket — is
+  // text on the close email and nothing more: its files and copied recipients were mailed then.
+  it('quotes nothing when the resolution was not written to close the ticket', async () => {
     const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
-    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: {} };
 
     await handleTicketClosed({
       id: 'event-close-later',
@@ -575,6 +575,28 @@ describe('a comment paired with a status change sends the customer one email', (
     for (const send of closeSends) {
       expect(send.quotedComment).toBeUndefined();
       expect(send.attachments ?? []).toEqual([]);
+      expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
+    }
+  });
+
+  // A resolution written to close the ticket has no other message: its comment email is
+  // suppressed, and a close that names nothing — an abandoned close that left the resolution
+  // behind, a later status change from the portal or the API — is still the message that owes it
+  // its files.
+  it('quotes a resolution written to close the ticket that the close did not name', async () => {
+    const resolutionNote = JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text: 'Replaced the fuser unit.' }] }]);
+    state.resolutionRow = { comment_id: RESOLUTION_COMMENT_ID, is_internal: false, note: resolutionNote, metadata: { closes_ticket: true } };
+
+    await handleTicketClosed({
+      id: 'event-close-unnamed',
+      eventType: 'TICKET_CLOSED',
+      payload: { tenantId: TENANT, ticketId: 'ticket-1', userId: AGENT, changes: {} },
+    });
+
+    const closeSends = state.sends.filter((send) => send.template.startsWith('ticket-closed'));
+    expect(closeSends.length).toBeGreaterThan(0);
+    for (const send of closeSends) {
+      expect(send.quotedComment).toEqual({ ticketId: 'ticket-1', commentId: RESOLUTION_COMMENT_ID, contextTarget: 'ticket.resolution' });
       expect(send.context.ticket.resolution).toContain('Replaced the fuser unit.');
     }
   });

@@ -76,7 +76,7 @@ import {
   sendOneEmailPerWatcher,
   resolveInternalWatcherEmails,
 } from './watcherRecipients';
-import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
+import { readCommentClosesTicket, readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -4288,10 +4288,10 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       return closer ? `${closer.first_name} ${closer.last_name}` : 'System';
     }, optionalMeta);
 
-    // What THIS close wrote, named by the event (`closingCommentIds`) because nothing else can
-    // establish the pairing: a timestamp, "the latest resolution" and an old `closes_ticket` flag
-    // all pick up a resolution that was posted earlier and already had its own comment email.
-    // Re-read here, so a comment deleted or unpublished since the close is no longer paired.
+    // What THIS close wrote, named by the event (`closingCommentIds`), because a timestamp or
+    // "the latest resolution" alone picks up a resolution that was posted earlier and already had
+    // its own comment email. Re-read here, so a comment deleted or unpublished since the close is
+    // no longer paired.
     const closingCommentIds = readClosingCommentIds(payload);
     const closingComments: ResolutionCommentRow[] = closingCommentIds.length > 0
       ? await tenantDb(db, tenantId).table('comments')
@@ -4333,6 +4333,20 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     // also whose audience the message belongs to, paired or not.
     const internalSourceComment = pairedInternalComment ?? await storedResolution(false);
     const externalSourceComment = pairedExternalComment ?? await storedResolution(true);
+    // A close that names nothing at all still has to carry a resolution written FOR a close: the
+    // `closes_ticket` flag is what suppresses that comment's own email (see handleTicketCommentAdded),
+    // so without this no message ever carries its files, inline images or one-off Cc/Bcc. Such rows
+    // outlive the close they were written for — before this change the resolution was stored before
+    // the status, so a refused or abandoned close leaves one behind on an open ticket — and the
+    // close that finally lands (a status change in the portal, the REST API) wrote no comment to
+    // name. A resolution NOT written to close the ticket had its own comment email, with its files
+    // and its copied recipients, so it stays a quote-free text in the Resolution box. A close that
+    // DID name what it wrote is trusted exactly: it never reaches back to an older resolution the
+    // other audience happens to read.
+    const writtenToCloseTicket = (comment: ResolutionCommentRow): ResolutionCommentRow =>
+      (closingCommentIds.length === 0 && readCommentClosesTicket(comment?.metadata) ? comment : null);
+    const quotedInternalComment = pairedInternalComment ?? writtenToCloseTicket(internalSourceComment);
+    const quotedExternalComment = pairedExternalComment ?? writtenToCloseTicket(externalSourceComment);
     const { internalResolutionHtml, externalResolutionHtml } = resolveCloseEmailResolutions(
       internalSourceComment,
       externalSourceComment,
@@ -4346,24 +4360,25 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       const inlined = await resolutionImages(html, paired.comment_id);
       return { html: inlined.html, attachments: inlined.attachments, quotedComment: quoteResolution(paired) };
     };
-    const internalResolution = await renderResolution(internalResolutionHtml, pairedInternalComment);
+    const internalResolution = await renderResolution(internalResolutionHtml, quotedInternalComment);
     // One rewrite when both renderings quote the same comment: identical bodies, identical parts.
-    const externalResolution = pairedExternalComment === pairedInternalComment && externalResolutionHtml === internalResolutionHtml
+    const externalResolution = quotedExternalComment?.comment_id === quotedInternalComment?.comment_id && externalResolutionHtml === internalResolutionHtml
       ? internalResolution
-      : await renderResolution(externalResolutionHtml, pairedExternalComment);
+      : await renderResolution(externalResolutionHtml, quotedExternalComment);
     const internalQuotedComment = internalResolution.quotedComment;
     const externalQuotedComment = externalResolution.quotedComment;
     // A comment written to close the ticket has its own comment email suppressed, so this message
-    // is the one that carries its one-off Cc/Bcc. Only a comment of THIS close is read: a
-    // resolution left without a close already mailed its own copied recipients.
-    const closePairedResolutionComment = pairedExternalComment;
+    // is the one that carries its one-off Cc/Bcc — whether this close named it or an earlier,
+    // abandoned close left it behind. A resolution that was not written to close the ticket had its
+    // own comment email, and its copied recipients were mailed there.
+    const closePairedResolutionComment = quotedExternalComment;
     // Only a close that really carries files claims a delivery row. There the claim earns its
     // keep — nobody should be mailed the same attachments or download links twice, and an unknown
     // provider outcome has to be reconciled rather than repeated. A close with nothing managed
     // attached keeps the plain retry behaviour every other ticket email has: EventEmailRetryQueue
     // can replay it, because what a replay risks duplicating is only the notification.
     const quotedCloseCommentIds = [...new Set(
-      [pairedInternalComment?.comment_id, pairedExternalComment?.comment_id]
+      [quotedInternalComment?.comment_id, quotedExternalComment?.comment_id]
         .filter((id): id is string => typeof id === 'string'),
     )];
     const closeCarriesManagedFiles = quotedCloseCommentIds.length > 0 && Boolean(

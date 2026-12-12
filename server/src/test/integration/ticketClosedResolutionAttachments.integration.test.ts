@@ -255,8 +255,10 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
 
   // The ledger keys a comment email on (comment, recipient). The close email must not claim it, or
   // a resolution emailed before the close — or a second close after a reopen — would be dropped.
-  // Each close carries only what it wrote: the reopened ticket's second close wrote nothing, so it
-  // is a notification with the resolution text and none of the first close's files.
+  // The reopened ticket's second close names nothing and writes nothing, yet it quotes the same
+  // standing resolution: the resolution the customer reads in that message is the one whose files
+  // ride with it. Repeating a close repeats them; replaying one close does not (that is the close
+  // ledger's job, asserted below).
   it('sends the close email even when that resolution was already emailed, and again after a reopen', async () => {
     const { pdf, img } = await attachResolutionFiles();
     await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
@@ -270,19 +272,44 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     await closeTicket({ closingCommentIds: undefined });
     const requesterMails = messages.filter(mail => mail.to.value[0].address === requester);
     expect(requesterMails).toHaveLength(2);
-    expect(attachmentsOf(requesterMails[1])).toEqual([]);
     expect(requesterMails[1].text).toContain(resolutionText);
+    expect(attachmentsOf(requesterMails[1])).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
     expect(requesterMails[1].html).not.toContain('/api/documents/view/');
-    expect(requesterMails[1].html).not.toContain('cid:');
-    // The first close carried that resolution's copied recipients; the second must not repeat them.
-    expect(requesterMails[1].cc?.value ?? []).toEqual([]);
   });
 
-  // A resolution posted days before the close already had its own comment email, with its files
-  // and its copied recipients. The close is a notification in its own right: safe text, nothing
-  // resent, and no image left pointing at an authenticated URL.
+  // A resolution flagged as closing the ticket has its own comment email suppressed, so a close
+  // email is the only message that ever carries its files, inline images and one-off Cc/Bcc. Rows
+  // like this outlive the close they were written for — the pre-change flow stored the resolution
+  // before the status, so a refused or abandoned close left one behind — and a later close names
+  // nothing. It still carries them: alga-2026-0003565 on data written before this change.
+  it('carries a resolution written to close the ticket that this close did not name', async () => {
+    const { pdf, img } = await attachResolutionFiles();
+    await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
+
+    await closeTicket({ closingCommentIds: undefined });
+
+    for (const address of [requester, watcher, assigneeEmail, agentEmail, childRequester]) {
+      const mail = mailFor(address);
+      expect(mail, address).toBeTruthy();
+      expect(attachmentsOf(mail), address).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
+      expect(mail.text, address).toContain(resolutionText);
+      expect(mail.html, address).toContain('cid:comment-');
+    }
+    // The agent typed those copied addresses on the resolution; nothing else will ever mail them.
+    expect(mailFor(requester).cc.value.map((entry: any) => entry.address)).toEqual([copied]);
+    const roles = new Map((await table('ticket_close_email_deliveries'))
+      .map((row: any) => [row.recipient, row.recipient_role]));
+    expect(roles.get(copied)).toBe('cc');
+    expect(roles.get(blind)).toBe('bcc');
+  });
+
+  // A resolution posted days before the close, NOT written to close the ticket, already had its
+  // own comment email, with its files and its copied recipients. The close is a notification in
+  // its own right: safe text, nothing resent, and no image left pointing at an authenticated URL.
   it('sends a delayed close without the earlier resolution files, links or copied recipients', async () => {
     const { pdf, img } = await attachResolutionFiles();
+    await table('comments').where({ comment_id: resolutionComment })
+      .update({ metadata: JSON.stringify({ email_recipients: { cc: [{ email: copied }], bcc: [{ email: blind }] } }) });
     await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
 
     await closeTicket({ closingCommentIds: undefined });
@@ -392,26 +419,30 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     }
   });
 
-  it.each(['auto-close', 'workflow'])('delivers the files for a %s close', async source => {
+  // Automated closes, in the two shapes their writers really publish: the auto-close handler names
+  // the note it wrote, while a close published without one (the inbound/workflow publisher) names
+  // nothing and leans on the flag the note carries. Neither names a closing user — the handler
+  // closes as the system, the publisher as the workflow.
+  it.each([
+    ['auto_close', { closedByUserId: undefined }],
+    ['workflow', { closedByUserId: undefined, actorUserId: undefined, closingCommentIds: undefined }],
+  ] as const)('delivers the files for a %s close', async (source, payload) => {
     const { pdf, img } = await attachResolutionFiles();
-    await table('comments').where({ comment_id: resolutionComment }).update({ metadata: JSON.stringify({
-      closes_ticket: true, source: source === 'auto-close' ? 'auto_close' : 'workflow',
-    }) });
+    await table('comments').where({ comment_id: resolutionComment })
+      .update({ metadata: JSON.stringify({ closes_ticket: true, source }) });
     await wireEmail({ [pdf.file]: { bytes: pdfBytes, mime: 'application/pdf' }, [img.file]: { bytes: pngBytes, mime: 'image/png' } });
 
-    // Neither writer names a closing user: the automatic handler closes as the system, the
-    // workflow action as the workflow.
-    await closeTicket(source === 'auto-close' ? { closedByUserId: undefined } : { closedByUserId: undefined, actorUserId: undefined });
+    await closeTicket(payload);
 
     const mail = mailFor(requester);
     expect(attachmentsOf(mail)).toEqual([pdfBytes.toString(), pngBytes.toString()].sort());
     expect(mail.text).toContain(resolutionText);
   });
 
-  // A workflow close can write both notes at once. Each audience reads the note it may read, with
-  // that note's own files: the internal note never reaches the customer, and the public note's
-  // files are not withheld from the staff who were sent the internal one.
-  it('matches each audience to its own note for a workflow close with a public and an internal note', async () => {
+  // A close can write both notes at once. Each audience reads the note it may read, with that
+  // note's own files: the internal note never reaches the customer, and the public note's files
+  // are not withheld from the staff who were sent the internal one.
+  it('matches each audience to its own note when a close writes a public and an internal one', async () => {
     const publicFiles = await attachResolutionFiles();
     const internalNote = await makeResolution({ is_internal: true, metadata: JSON.stringify({ closes_ticket: true, source: 'workflow' }) });
     const internalPdf = await upload('internal-findings.pdf', 'application/pdf');
