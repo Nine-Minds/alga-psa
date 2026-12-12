@@ -139,7 +139,8 @@ export type AssetCheckoutErrorCode =
   | 'checkout_not_open'
   | 'invalid_status'
   | 'invalid_location'
-  | 'invalid_source';
+  | 'invalid_source'
+  | 'invalid_timestamp';
 
 export class AssetCheckoutError extends Error {
   readonly code: AssetCheckoutErrorCode;
@@ -228,6 +229,33 @@ export interface CheckInResult {
 export interface UpdateCheckoutExpectedCheckinOptions {
   actorUserId?: string | null;
   stockUnitId?: string | null;
+}
+
+export interface RecordHistoricalCheckoutOptions {
+  actorUserId?: string | null;
+  source?: CheckoutSource;
+  checkedOutAt: string | Date;
+  checkedInAt: string | Date;
+  expectedCheckinAt?: string | Date | null;
+  checkoutNote?: string | null;
+  checkinNote?: string | null;
+  /** Must be 1 for asset checkouts. */
+  quantity?: number;
+}
+
+export interface RecordHistoricalCheckoutResult {
+  checkout: Checkout;
+}
+
+export interface ValidateHolderOptions {
+  /**
+   * When true, relaxes live-only holder checks for already-closed historical stays:
+   * allows inactive licensed MSP users and inactive client locations, and skips live
+   * ancestor-chain cycle detection against the asset's current holder chain.
+   * Ownership/client scoping, tenant existence, shared-mailbox, licensed MSP user type,
+   * and self-holder checks remain enforced.
+   */
+  historical?: boolean;
 }
 
 export type CheckoutItemOwnership = 'client' | 'msp';
@@ -325,6 +353,17 @@ function normalizeTimestamp(value: string | Date, fieldName: string): string {
   return date.toISOString();
 }
 
+function normalizeHistoricalTimestamp(value: string | Date | null | undefined, fieldName: string): string {
+  if (value == null || (typeof value === 'string' && value.trim().length === 0)) {
+    throw new AssetCheckoutError('invalid_timestamp', `${fieldName} is required and must be a valid timestamp`);
+  }
+  const date = value instanceof Date ? value : new Date(String(value).trim());
+  if (!Number.isFinite(date.getTime())) {
+    throw new AssetCheckoutError('invalid_timestamp', `Invalid timestamp for ${fieldName}`);
+  }
+  return date.toISOString();
+}
+
 function mapCheckoutRow(row: any): Checkout {
   return {
     tenant: row.tenant,
@@ -399,8 +438,10 @@ export async function validateAndResolveHolder(
   tenant: string,
   item: CheckoutItemHolderContext,
   holder: CheckoutHolderRef,
+  options?: ValidateHolderOptions,
 ): Promise<ResolvedHolder> {
   const isMspOwned = item.ownership === 'msp';
+  const isHistorical = options?.historical === true;
 
   switch (holder.kind) {
     case 'contact': {
@@ -448,7 +489,7 @@ export async function validateAndResolveHolder(
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `User holder "${holder.id}" not found`);
       }
-      if (row.is_inactive !== false) {
+      if (!isHistorical && row.is_inactive !== false) {
         throw new AssetCheckoutError(
           'inactive_user',
           `User holder "${holder.id}" is inactive and cannot hold an item`,
@@ -478,7 +519,7 @@ export async function validateAndResolveHolder(
       if (!row) {
         throw new AssetCheckoutError('holder_not_found', `Location holder "${holder.id}" not found`);
       }
-      if (row.is_active !== true) {
+      if (!isHistorical && row.is_active !== true) {
         throw new AssetCheckoutError(
           'inactive_location',
           `Location holder "${holder.id}" is not active`,
@@ -523,7 +564,7 @@ export async function validateAndResolveHolder(
           `Asset holder "${holder.id}" does not belong to the item's client`,
         );
       }
-      if (item.itemKind === 'asset') {
+      if (!isHistorical && item.itemKind === 'asset') {
         const visited = new Set<string>([row.asset_id]);
         let nextAssetId: string | null =
           row.holder_kind === 'asset' && row.holder_id ? row.holder_id : null;
@@ -3020,6 +3061,131 @@ export async function findOpenLoanerCheckoutForUnit(
   }
 
   return null;
+}
+
+/**
+ * Records an already-closed historical asset checkout stay in the `checkouts`
+ * ledger (plan 2026-11-09-asset-checkout-parity, F083 / FR-J J5).
+ *
+ * Keeps the checkout engine as the single writer of `checkouts` while leaving
+ * the asset's current holder columns (`holder_kind`, `holder_id`, `contact_name_id`,
+ * `location_id`, `status`), any existing open checkout, and live checkout/assignment
+ * event streams completely untouched.
+ */
+export async function recordHistoricalCheckout(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  item: CheckoutItemRef,
+  holder: CheckoutHolderRef,
+  options: RecordHistoricalCheckoutOptions,
+): Promise<RecordHistoricalCheckoutResult> {
+  if (!item || item.kind !== 'asset') {
+    throw new AssetCheckoutError(
+      'unsupported_item_kind',
+      `Historical checkout item kind "${String(item?.kind ?? '')}" is not supported; only "asset" is supported`,
+    );
+  }
+
+  const itemId = typeof item.id === 'string' ? item.id.trim() : '';
+  if (!itemId) {
+    throw new AssetCheckoutError('asset_not_found', 'Asset ID is required');
+  }
+
+  const quantity = options?.quantity === undefined ? 1 : parsePositiveIntegerQuantity(options.quantity, 'Checkout quantity');
+  if (quantity !== 1) {
+    throw new AssetCheckoutError('invalid_quantity', 'Asset checkouts must have quantity 1');
+  }
+
+  if (!holder || !CHECKOUT_HOLDER_KINDS.includes(holder.kind)) {
+    throw new AssetCheckoutError(
+      'invalid_holder_kind',
+      `Invalid holder kind "${String(holder?.kind ?? '')}"`,
+    );
+  }
+
+  const holderId = typeof holder.id === 'string' ? holder.id.trim() : '';
+  if (!holderId) {
+    throw new AssetCheckoutError('holder_not_found', 'Holder ID is required');
+  }
+
+  const source: CheckoutSource = options?.source ?? 'import';
+  if (!CHECKOUT_SOURCES.includes(source)) {
+    throw new AssetCheckoutError('invalid_source', `Invalid checkout source "${String(source)}"`);
+  }
+
+  const checkedOutAt = normalizeHistoricalTimestamp(options?.checkedOutAt, 'checkedOutAt');
+  const checkedInAt = normalizeHistoricalTimestamp(options?.checkedInAt, 'checkedInAt');
+  if (Date.parse(checkedInAt) < Date.parse(checkedOutAt)) {
+    throw new AssetCheckoutError(
+      'invalid_timestamp',
+      'Historical checkout checkedInAt must be on or after checkedOutAt',
+    );
+  }
+
+  const expectedCheckinAt =
+    options?.expectedCheckinAt != null
+      ? normalizeHistoricalTimestamp(options.expectedCheckinAt, 'expectedCheckinAt')
+      : null;
+
+  const actorUserId = options?.actorUserId ?? null;
+  const checkoutNote = options?.checkoutNote ?? null;
+  const checkinNote = options?.checkinNote ?? null;
+
+  return withTransaction(conn, async (trx) => {
+    const asset = await table(trx, tenant, 'assets')
+      .where({ asset_id: itemId })
+      .first<Pick<AssetLockRow, 'asset_id' | 'client_id' | 'ownership'>>(
+        'asset_id',
+        'client_id',
+        'ownership',
+      );
+
+    if (!asset) {
+      throw new AssetCheckoutError('asset_not_found', `Asset "${itemId}" not found`);
+    }
+
+    const resolvedHolder = await validateAndResolveHolder(
+      trx,
+      tenant,
+      {
+        ownership: asset.ownership,
+        clientId: asset.client_id,
+        itemKind: 'asset',
+        itemId: asset.asset_id,
+      },
+      {
+        kind: holder.kind,
+        id: holderId,
+      },
+      { historical: true },
+    );
+
+    const [insertedRow] = await table(trx, tenant, 'checkouts')
+      .insert({
+        tenant,
+        item_kind: 'asset',
+        item_id: asset.asset_id,
+        quantity: 1,
+        holder_kind: resolvedHolder.kind,
+        holder_id: resolvedHolder.id,
+        client_id: asset.client_id,
+        checked_out_at: checkedOutAt,
+        checked_out_by: actorUserId,
+        expected_checkin_at: expectedCheckinAt,
+        checked_in_at: checkedInAt,
+        checked_in_by: actorUserId,
+        checkout_note: checkoutNote,
+        checkin_note: checkinNote,
+        source,
+        state: 'closed',
+        acceptance_state: 'not_required',
+      })
+      .returning('*');
+
+    return {
+      checkout: mapCheckoutRow(insertedRow),
+    };
+  });
 }
 
 /**

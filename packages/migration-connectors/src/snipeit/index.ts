@@ -373,6 +373,11 @@ export async function produceSnipeItAmpFromDataset(
       ensureInlineCompany(hw.assigned_to);
     }
   }
+  for (const row of dataset.activity) {
+    if (normalizeHolderKind(row.target?.type) === 'client') {
+      ensureInlineCompany(row.target);
+    }
+  }
 
   // Infer single owning company for company-less locations when referenced exclusively by one company.
   const inferredLocationCompanies = new Map<string, Set<string>>();
@@ -658,7 +663,10 @@ export async function produceSnipeItAmpFromDataset(
   const checkouts: AmpCheckoutRecord[] = [];
 
   // Group and chronologically order asset checkout/checkin activity rows by hardware id.
+  // Deduplicate identical activity IDs (e.g. from paginated pull overlap) so closed
+  // stays always carry unique, deterministic `source_record_id` / `package_record_id` values.
   const activityByHardwareId = new Map<string, Array<{ row: SnipeItActivityRow; kind: 'checkout' | 'checkin'; at: string }>>();
+  const seenActivityIds = new Set<string>();
   for (const row of dataset.activity) {
     const itemType = (row.item?.type ?? '').trim().toLowerCase();
     if (itemType && itemType !== 'asset' && itemType !== 'hardware') continue;
@@ -666,14 +674,41 @@ export async function produceSnipeItAmpFromDataset(
     if (!hwId || !assetPkgIdByHardwareId.has(hwId)) continue;
     const actionKind = normalizeActionType(row.action_type);
     if (actionKind === 'other') continue;
+    const actId = idKey(row.id);
+    if (actId) {
+      if (seenActivityIds.has(actId)) continue;
+      seenActivityIds.add(actId);
+    }
     const at = normalizeSnipeItTimestamp(row.action_date) ?? normalizeSnipeItTimestamp(row.created_at);
     if (!at) continue;
     const list = activityByHardwareId.get(hwId) ?? [];
     list.push({ row, kind: actionKind, at });
     activityByHardwareId.set(hwId, list);
   }
+  const compareActivityId = (aRaw: string | number | null | undefined, bRaw: string | number | null | undefined): number => {
+    const aId = idKey(aRaw) ?? '';
+    const bId = idKey(bRaw) ?? '';
+    if (aId === bId) return 0;
+    if (/^\d+$/.test(aId) && /^\d+$/.test(bId)) {
+      return Number(aId) - Number(bId);
+    }
+    return aId.localeCompare(bId);
+  };
   for (const list of activityByHardwareId.values()) {
-    list.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : String(a.row.id).localeCompare(String(b.row.id))));
+    list.sort((a, b) => {
+      const aMs = Date.parse(a.at);
+      const bMs = Date.parse(b.at);
+      if (Number.isFinite(aMs) && Number.isFinite(bMs) && aMs !== bMs) {
+        return aMs - bMs;
+      }
+      if (a.at !== b.at) {
+        return a.at < b.at ? -1 : 1;
+      }
+      const idCmp = compareActivityId(a.row.id, b.row.id);
+      if (idCmp !== 0) return idCmp;
+      if (a.kind !== b.kind) return a.kind === 'checkout' ? -1 : 1;
+      return 0;
+    });
   }
 
   const resolveHolderFields = (
@@ -772,9 +807,10 @@ export async function produceSnipeItAmpFromDataset(
     };
   };
 
-  // Track which checkout activity IDs correspond to currently open checkouts so
-  // we don't duplicate them as closed history rows.
+  // Track which checkout activity rows correspond to currently open checkouts so
+  // we never duplicate them as closed history rows.
   const openCheckoutActivityIds = new Set<string>();
+  const openCheckoutActivityRows = new Set<SnipeItActivityRow>();
   const nowFallbackIso = toRfc3339Seconds(new Date());
 
   // 5a. Open checkouts from hardware.assigned_to
@@ -805,6 +841,7 @@ export async function produceSnipeItAmpFromDataset(
       if (events[i].kind === 'checkin') break;
       if (events[i].kind === 'checkout') {
         latestOpenEvent = { row: events[i].row, at: events[i].at };
+        openCheckoutActivityRows.add(events[i].row);
         const actId = idKey(events[i].row.id);
         if (actId) openCheckoutActivityIds.add(actId);
         break;
@@ -847,9 +884,63 @@ export async function produceSnipeItAmpFromDataset(
     pushExtId('checkouts', checkoutPkgId, sourceRecordId);
   }
 
-  // 5b. Closed checkout history stays paired from /api/v1/reports/activity (F099).
-  // Carried in AMP with is_open = 0 and checked_in_at != null so S11 cleanly skips
-  // them during apply and S12 can apply them without re-pulling or spec changes.
+  // 5b. Closed checkout history stays paired from /api/v1/reports/activity (F083 / F099).
+  // Consecutive `checkout` rows without an intervening `checkin` (direct transfers or
+  // missing check-in logs) close the earlier stay at the next checkout's timestamp so
+  // no historical stay is silently dropped, while never duplicating an open checkout.
+  const emittedHistorySourceIds = new Set<string>();
+  const emitClosedHistoryStay = (
+    hwId: string,
+    assetPkgId: string,
+    pending: { row: SnipeItActivityRow; at: string },
+    rawCheckedInAt: string,
+    checkinNote: string | null,
+  ) => {
+    const checkoutActId = idKey(pending.row.id) ?? `${hwId}-${pending.at}`;
+    const sourceRecordId = `history:${checkoutActId}`;
+    if (emittedHistorySourceIds.has(sourceRecordId)) return;
+    emittedHistorySourceIds.add(sourceRecordId);
+
+    const outMs = Date.parse(pending.at);
+    const inMs = Date.parse(rawCheckedInAt);
+    const checkedInAt =
+      Number.isFinite(outMs) && Number.isFinite(inMs) && inMs < outMs
+        ? pending.at
+        : rawCheckedInAt;
+
+    const target = pending.row.target;
+    const holder = resolveHolderFields(target?.type ?? 'user', target?.id, target) ?? {
+      holderKind: 'contact' as const,
+      externalIdentifier: idKey(target?.id),
+      holderName: decodeSnipeItText(target?.name) ?? 'Historical holder',
+      resolvableForOpen: false,
+    };
+    const checkoutPkgId = `snipeit-checkout-history-${checkoutActId}`;
+    checkouts.push({
+      package_record_id: checkoutPkgId,
+      source_record_id: sourceRecordId,
+      external_identifier_namespace: namespace,
+      item_kind: 'asset',
+      item_package_record_id: assetPkgId,
+      holder_kind: holder.holderKind,
+      holder_contact_package_record_id: holder.contactPkgId ?? null,
+      holder_location_package_record_id: holder.locationPkgId ?? null,
+      holder_asset_package_record_id: holder.assetPkgId ?? null,
+      holder_organization_package_record_id: holder.orgPkgId ?? null,
+      holder_user_email: holder.userEmail ?? null,
+      holder_external_identifier: holder.externalIdentifier ?? null,
+      holder_name: holder.holderName ?? null,
+      quantity: 1,
+      checked_out_at: pending.at,
+      expected_checkin_at: null,
+      checked_in_at: checkedInAt,
+      checkout_note: decodeSnipeItText(pending.row.note),
+      checkin_note: checkinNote,
+      is_open: 0,
+    });
+    pushExtId('checkouts', checkoutPkgId, sourceRecordId);
+  };
+
   for (const [hwId, events] of activityByHardwareId.entries()) {
     const assetPkgId = assetPkgIdByHardwareId.get(hwId);
     if (!assetPkgId) continue;
@@ -857,46 +948,24 @@ export async function produceSnipeItAmpFromDataset(
     let pendingCheckout: { row: SnipeItActivityRow; at: string } | null = null;
     for (const event of events) {
       if (event.kind === 'checkout') {
+        if (pendingCheckout) {
+          emitClosedHistoryStay(hwId, assetPkgId, pendingCheckout, event.at, null);
+          pendingCheckout = null;
+        }
         const actId = idKey(event.row.id);
-        if (actId && openCheckoutActivityIds.has(actId)) {
+        if ((actId && openCheckoutActivityIds.has(actId)) || openCheckoutActivityRows.has(event.row)) {
           pendingCheckout = null;
           continue;
         }
         pendingCheckout = { row: event.row, at: event.at };
       } else if (event.kind === 'checkin' && pendingCheckout) {
-        const checkoutActId = idKey(pendingCheckout.row.id) ?? `${hwId}-${pendingCheckout.at}`;
-        const target = pendingCheckout.row.target;
-        const holder = resolveHolderFields(target?.type ?? 'user', target?.id, target) ?? {
-          holderKind: 'contact' as const,
-          externalIdentifier: idKey(target?.id),
-          holderName: decodeSnipeItText(target?.name) ?? 'Historical holder',
-          resolvableForOpen: false,
-        };
-        const checkoutPkgId = `snipeit-checkout-history-${checkoutActId}`;
-        const sourceRecordId = `history:${checkoutActId}`;
-        checkouts.push({
-          package_record_id: checkoutPkgId,
-          source_record_id: sourceRecordId,
-          external_identifier_namespace: namespace,
-          item_kind: 'asset',
-          item_package_record_id: assetPkgId,
-          holder_kind: holder.holderKind,
-          holder_contact_package_record_id: holder.contactPkgId ?? null,
-          holder_location_package_record_id: holder.locationPkgId ?? null,
-          holder_asset_package_record_id: holder.assetPkgId ?? null,
-          holder_organization_package_record_id: holder.orgPkgId ?? null,
-          holder_user_email: holder.userEmail ?? null,
-          holder_external_identifier: holder.externalIdentifier ?? null,
-          holder_name: holder.holderName ?? null,
-          quantity: 1,
-          checked_out_at: pendingCheckout.at,
-          expected_checkin_at: null,
-          checked_in_at: event.at,
-          checkout_note: decodeSnipeItText(pendingCheckout.row.note),
-          checkin_note: decodeSnipeItText(event.row.note),
-          is_open: 0,
-        });
-        pushExtId('checkouts', checkoutPkgId, sourceRecordId);
+        emitClosedHistoryStay(
+          hwId,
+          assetPkgId,
+          pendingCheckout,
+          event.at,
+          decodeSnipeItText(event.row.note),
+        );
         pendingCheckout = null;
       }
     }

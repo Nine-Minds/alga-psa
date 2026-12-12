@@ -684,4 +684,204 @@ describe('Snipe-IT AMP connector', () => {
       reader.close();
     }
   });
+
+  it('pairs multi-stay history, closes consecutive checkouts without dropping stays, never duplicates open checkouts, and emits deterministic external_identifiers across repeated pulls', async () => {
+    const dataset: SnipeItFeedDataset = {
+      companies: [{ id: 10, name: 'Acme Corp' }],
+      locations: [
+        {
+          id: 20,
+          name: 'Acme HQ',
+          address: '100 Main St',
+          city: 'Austin',
+          state: 'TX',
+          zip: '78701',
+          country: 'US',
+          company: { id: 10, name: 'Acme Corp' },
+        },
+      ],
+      users: [
+        {
+          id: 30,
+          first_name: 'Jane',
+          last_name: 'Doe',
+          name: 'Jane Doe',
+          email: 'jane@acme.example',
+          company: { id: 10, name: 'Acme Corp' },
+          permissions: { superuser: '0' },
+        },
+        // MSP staff referenced ONLY in historical activity (no open checkout)
+        {
+          id: 32,
+          first_name: 'Sam',
+          last_name: 'FormerAdmin',
+          name: 'Sam FormerAdmin',
+          username: 'sformer',
+          email: 'sam@msp.example',
+          permissions: { admin: '1' },
+        },
+      ],
+      categories: [{ id: 40, name: 'Laptop' }],
+      manufacturers: [{ id: 50, name: 'Dell' }],
+      models: [{ id: 60, name: 'Latitude', category: { id: 40, name: 'Laptop' }, manufacturer: { id: 50, name: 'Dell' } }],
+      statuslabels: [{ id: 70, name: 'Deployed', type: 'deployable' }],
+      suppliers: [],
+      hardware: [
+        {
+          id: 100,
+          name: 'ACME-LAPTOP-100',
+          asset_tag: 'TAG-H-100',
+          serial: 'SN-H-100',
+          model: { id: 60, name: 'Latitude' },
+          status_label: { id: 70, name: 'Deployed', status_type: 'deployable' },
+          company: { id: 10, name: 'Acme Corp' },
+          assigned_to: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane@acme.example' },
+          last_checkout: { datetime: '2025-04-01 12:00:00' },
+        },
+      ],
+      activity: [
+        // Stay 1: checkout -> checkin at identical timestamp with numeric IDs 99 < 100
+        {
+          id: 100,
+          action_type: 'checkin from',
+          action_date: { datetime: '2025-01-10 09:00:00' },
+          note: 'Quick check-in',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 32, name: 'Sam FormerAdmin', type: 'user', email: 'sam@msp.example' },
+        },
+        {
+          id: 99,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-01-10 09:00:00' },
+          note: 'Bench imaging by historical-only MSP user',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 32, name: 'Sam FormerAdmin', type: 'user', email: 'sam@msp.example' },
+        },
+        // Duplicate activity row (paginated overlap) must be deduplicated
+        {
+          id: 99,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-01-10 09:00:00' },
+          note: 'Bench imaging by historical-only MSP user',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 32, name: 'Sam FormerAdmin', type: 'user', email: 'sam@msp.example' },
+        },
+        // Stay 2: consecutive checkout to location WITHOUT intervening checkin -> closes at Stay 3 timestamp
+        {
+          id: 101,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-02-01 08:00:00' },
+          note: 'Staged in HQ conference room',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 20, name: 'Acme HQ', type: 'location' },
+        },
+        // Stay 3: consecutive checkout directly to company WITHOUT intervening checkin -> closes at open checkout timestamp
+        {
+          id: 102,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-03-01 10:00:00' },
+          note: 'Loaned to Acme company pool',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 10, name: 'Acme Corp', type: 'company' },
+        },
+        // Open checkout activity row -> must NOT be duplicated as a closed history stay
+        {
+          id: 103,
+          action_type: 'checkout',
+          action_date: { datetime: '2025-04-01 12:00:00' },
+          note: 'Currently held by Jane',
+          item: { id: 100, name: 'ACME-LAPTOP-100', type: 'asset' },
+          target: { id: 30, name: 'Jane Doe', type: 'user', email: 'jane@acme.example' },
+        },
+      ],
+    };
+
+    const outputPath1 = join(workDir, 'snipeit-history-pull-1.amp');
+    const outputPath2 = join(workDir, 'snipeit-history-pull-2.amp');
+    const calls1: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const calls2: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+
+    await pullAndProduceSnipeItAmp(
+      { baseUrl: 'https://snipeit.example.test', apiToken: SECRET_TOKEN, fetchImpl: createMockSnipeItFetch(dataset, calls1) },
+      { outputPath: outputPath1, namespace: 'determinism-check', defaultCurrency: 'EUR' },
+    );
+    await pullAndProduceSnipeItAmp(
+      { baseUrl: 'https://snipeit.example.test', apiToken: SECRET_TOKEN, fetchImpl: createMockSnipeItFetch(dataset, calls2) },
+      { outputPath: outputPath2, namespace: 'determinism-check', defaultCurrency: 'EUR' },
+    );
+
+    const reader1 = new AmpSqliteReader(outputPath1);
+    const reader2 = new AmpSqliteReader(outputPath2);
+    try {
+      const checkouts1 = reader1.allRows('checkouts');
+      // 1 open + 3 closed historical stays (99, 101, 102); activity 103 NOT duplicated as closed
+      expect(checkouts1).toHaveLength(4);
+      expect(checkouts1.some((c) => c.source_record_id === 'history:103')).toBe(false);
+
+      expect(checkouts1.find((c) => c.source_record_id === 'open:asset:100')).toMatchObject({
+        is_open: 1,
+        holder_kind: 'contact',
+        holder_contact_package_record_id: 'snipeit-contact-30',
+        checkout_note: 'Currently held by Jane',
+      });
+      expect(checkouts1.find((c) => c.source_record_id === 'history:99')).toMatchObject({
+        is_open: 0,
+        holder_kind: 'user',
+        holder_user_email: 'sam@msp.example',
+        holder_external_identifier: 'sformer',
+        holder_name: 'Sam FormerAdmin',
+        checked_out_at: '2025-01-10T09:00:00Z',
+        checked_in_at: '2025-01-10T09:00:00Z',
+        checkout_note: 'Bench imaging by historical-only MSP user',
+        checkin_note: 'Quick check-in',
+      });
+      expect(checkouts1.find((c) => c.source_record_id === 'history:101')).toMatchObject({
+        is_open: 0,
+        holder_kind: 'location',
+        holder_location_package_record_id: 'snipeit-loc-20',
+        checked_out_at: '2025-02-01T08:00:00Z',
+        checked_in_at: '2025-03-01T10:00:00Z',
+        checkout_note: 'Staged in HQ conference room',
+        checkin_note: null,
+      });
+      expect(checkouts1.find((c) => c.source_record_id === 'history:102')).toMatchObject({
+        is_open: 0,
+        holder_kind: 'client',
+        holder_organization_package_record_id: 'snipeit-org-10',
+        checked_out_at: '2025-03-01T10:00:00Z',
+        checked_in_at: '2025-04-01T12:00:00Z',
+        checkout_note: 'Loaned to Acme company pool',
+        checkin_note: null,
+      });
+
+      // Every entity emitted carries an external_identifier and identical identity keys across two pulls
+      const extractIds = (reader: AmpSqliteReader, table: 'organizations' | 'locations' | 'contacts' | 'assets' | 'checkouts') =>
+        reader.allRows(table).map((r) => ({
+          package_record_id: r.package_record_id,
+          source_record_id: r.source_record_id,
+          external_identifier_namespace: r.external_identifier_namespace,
+        }));
+
+      for (const table of ['organizations', 'locations', 'contacts', 'assets', 'checkouts'] as const) {
+        expect(extractIds(reader2, table)).toEqual(extractIds(reader1, table));
+      }
+
+      const ext1 = reader1.allRows('external_identifiers').map((e) => `${e.entity_type}:${e.entity_package_record_id}:${e.namespace}:${e.value}`).sort();
+      const ext2 = reader2.allRows('external_identifiers').map((e) => `${e.entity_type}:${e.entity_package_record_id}:${e.namespace}:${e.value}`).sort();
+      expect(ext2).toEqual(ext1);
+      expect(ext1).toEqual([
+        'assets:snipeit-asset-100:snipeit:determinism-check:100',
+        'checkouts:snipeit-checkout-history-101:snipeit:determinism-check:history:101',
+        'checkouts:snipeit-checkout-history-102:snipeit:determinism-check:history:102',
+        'checkouts:snipeit-checkout-history-99:snipeit:determinism-check:history:99',
+        'checkouts:snipeit-checkout-open-100:snipeit:determinism-check:open:asset:100',
+        'contacts:snipeit-contact-30:snipeit:determinism-check:30',
+        'locations:snipeit-loc-20:snipeit:determinism-check:20',
+        'organizations:snipeit-org-10:snipeit:determinism-check:10',
+      ]);
+    } finally {
+      reader1.close();
+      reader2.close();
+    }
+  });
 });

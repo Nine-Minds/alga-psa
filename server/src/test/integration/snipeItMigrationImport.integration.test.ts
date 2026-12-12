@@ -505,7 +505,7 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     await db?.destroy().catch(() => undefined);
   });
 
-  it('enriches matched RMM devices without duplicates, creates unmatched hardware, applies open checkouts across all holder kinds, and skips closed history cleanly in S11', async () => {
+  it('enriches matched RMM devices without duplicates, creates unmatched hardware, applies open checkouts across all holder kinds, and imports closed checkout history as closed ledger rows', async () => {
     const fixture = await createFixture();
     const dataset = buildSnipeItFixture();
     const packagePath = path.join(workDir, `snipeit-${uuidv4().slice(0, 8)}.amp`);
@@ -598,9 +598,9 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     expect(preflight.plan.find((p) => p.entityType === 'checkouts')).toEqual({
       entityType: 'checkouts',
       stagedCount: 5,
-      toCreate: 4,
+      toCreate: 5,
       matched: 0,
-      toSkipIdentityMapped: 1, // closed history row skipped cleanly in S11
+      toSkipIdentityMapped: 0, // 4 open + 1 closed history stay all planned for import
       conflicts: 0,
       blocked: 0,
     });
@@ -690,16 +690,35 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     expect(displayAsset.status).toBe('maintenance');
     expect(loanerAsset).toBeDefined();
 
-    // 8. Verify open checkouts applied through checkout engine across ALL 4 holder kinds
+    // 8. Verify open checkouts applied across ALL 4 holder kinds + closed history row imported
     const checkoutRows = await tenantTable(fixture.tenantId, 'checkouts').select('*');
-    expect(checkoutRows).toHaveLength(4); // ONLY the 4 open checkouts — zero closed history rows!
-    for (const row of checkoutRows) {
+    expect(checkoutRows).toHaveLength(5); // 4 open + 1 closed history stay
+    const openCheckoutRows = checkoutRows.filter((row: any) => row.state === 'open');
+    const closedCheckoutRows = checkoutRows.filter((row: any) => row.state === 'closed');
+    expect(openCheckoutRows).toHaveLength(4);
+    expect(closedCheckoutRows).toHaveLength(1);
+    for (const row of openCheckoutRows) {
       expect(row.source).toBe('import');
       expect(row.state).toBe('open');
       expect(row.checked_in_at).toBeNull();
     }
 
-    const laptopCheckout = checkoutRows.find((c: any) => c.item_id === fixture.rmmSerialAssetId);
+    const closedHistoryRow = closedCheckoutRows[0];
+    expect(closedHistoryRow).toMatchObject({
+      item_kind: 'asset',
+      item_id: fixture.rmmSerialAssetId,
+      holder_kind: 'user',
+      holder_id: fixture.mspStaffUserId,
+      checkout_note: 'Initial bench prep',
+      checkin_note: 'Prep complete',
+      source: 'import',
+      state: 'closed',
+      acceptance_state: 'not_required',
+    });
+    expect(new Date(closedHistoryRow.checked_out_at).toISOString()).toBe('2025-03-16T09:00:00.000Z');
+    expect(new Date(closedHistoryRow.checked_in_at).toISOString()).toBe('2025-03-18T16:00:00.000Z');
+
+    const laptopCheckout = openCheckoutRows.find((c: any) => c.item_id === fixture.rmmSerialAssetId);
     expect(laptopCheckout).toMatchObject({
       item_kind: 'asset',
       holder_kind: 'contact',
@@ -709,7 +728,7 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     expect(new Date(laptopCheckout.checked_out_at).toISOString()).toBe('2025-04-01T10:30:00.000Z');
     expect(new Date(laptopCheckout.expected_checkin_at).toISOString()).toBe('2027-04-01T00:00:00.000Z');
 
-    const dockCheckout = checkoutRows.find((c: any) => c.item_id === dockAsset.asset_id);
+    const dockCheckout = openCheckoutRows.find((c: any) => c.item_id === dockAsset.asset_id);
     expect(dockCheckout).toMatchObject({
       item_kind: 'asset',
       holder_kind: 'asset',
@@ -723,14 +742,14 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     expect(refreshedDock.holder_id).toBe(fixture.rmmSerialAssetId);
     expect(refreshedDock.contact_name_id).toBe(fixture.existingContactId);
 
-    const displayCheckout = checkoutRows.find((c: any) => c.item_id === displayAsset.asset_id);
+    const displayCheckout = openCheckoutRows.find((c: any) => c.item_id === displayAsset.asset_id);
     expect(displayCheckout).toMatchObject({
       item_kind: 'asset',
       holder_kind: 'location',
       holder_id: fixture.existingLocationId,
     });
 
-    const loanerCheckout = checkoutRows.find((c: any) => c.item_id === loanerAsset.asset_id);
+    const loanerCheckout = openCheckoutRows.find((c: any) => c.item_id === loanerAsset.asset_id);
     expect(loanerCheckout).toMatchObject({
       item_kind: 'asset',
       holder_kind: 'user',
@@ -738,7 +757,7 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
     });
     expect(new Date(loanerCheckout.expected_checkin_at).toISOString()).toBe('2026-12-31T00:00:00.000Z');
 
-    // 9. Verify migration_identity_mappings provenance (Snipe-IT IDs recorded; closed history NOT claimed)
+    // 9. Verify migration_identity_mappings provenance (Snipe-IT IDs recorded for assets, open & closed checkouts)
     const assetMappings = await tenantTable(fixture.tenantId, 'migration_identity_mappings')
       .where({ entity_type: 'assets' });
     expect(assetMappings).toHaveLength(5);
@@ -750,8 +769,12 @@ describe('T050 — Snipe-IT hardware, holders, and open checkouts import with RM
 
     const checkoutMappings = await tenantTable(fixture.tenantId, 'migration_identity_mappings')
       .where({ entity_type: 'checkouts' });
-    expect(checkoutMappings).toHaveLength(4);
-    expect(checkoutMappings.some((m: any) => String(m.source_record_id).startsWith('history:'))).toBe(false);
+    expect(checkoutMappings).toHaveLength(5);
+    expect(checkoutMappings.find((m: any) => m.source_record_id === 'history:500')).toMatchObject({
+      namespace: 'snipeit:t050',
+      target_entity_type: 'checkout',
+      target_entity_id: closedHistoryRow.checkout_id,
+    });
   }, HOOK_TIMEOUT);
 
   it('enriches an existing RMM open checkout for the same holder, supports client holders, and honors operator vendorMapping overrides', async () => {

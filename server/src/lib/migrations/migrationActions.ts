@@ -261,8 +261,7 @@ export async function loadMigrationConfigurationOptions(
       .table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
       .whereRaw(`payload ->> 'holder_kind' = 'user'`)
-      .whereRaw(`COALESCE(payload ->> 'is_open', '1') <> '0'`)
-      .whereRaw(`payload ->> 'checked_in_at' IS NULL`)
+      .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
       .select('payload'),
   ]);
   const customFieldQuery = await knex.raw(`

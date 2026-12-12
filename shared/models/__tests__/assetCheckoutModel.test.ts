@@ -400,6 +400,7 @@ const {
   findOpenLoanerCheckoutForUnit,
   getOpenAssetCheckout,
   isAssetCheckoutError,
+  recordHistoricalCheckout,
   resolveEffectiveContact,
   updateCheckoutExpectedCheckin,
   validateAndResolveHolder,
@@ -4057,5 +4058,314 @@ describe('assetCheckoutModel — S23 serialized loaner units (F030)', () => {
       asset_id: ASSET_MSP_LOANER,
     });
     expect(viaAsset?.checkout_id).toBe(assetCheckoutId);
+  });
+});
+
+describe('recordHistoricalCheckout (F083 / FR-J J5)', () => {
+  beforeEach(() => {
+    h.resetDb();
+    h.dbState.clients.push(
+      { tenant: TENANT, client_id: CLIENT_A, client_name: 'Client A' },
+      { tenant: TENANT, client_id: CLIENT_B, client_name: 'Client B' },
+      { tenant: TENANT, client_id: CLIENT_MSP, client_name: 'MSP Internal' },
+    );
+    h.dbState.assets.push(
+      {
+        tenant: TENANT,
+        asset_id: ASSET_1,
+        client_id: CLIENT_A,
+        ownership: 'client',
+        status: 'active',
+        location_id: LOCATION_A1,
+        holder_kind: null,
+        holder_id: null,
+        contact_name_id: null,
+        name: 'Laptop-1',
+        asset_tag: 'AST-001',
+      },
+      {
+        tenant: TENANT,
+        asset_id: ASSET_2,
+        client_id: CLIENT_A,
+        ownership: 'client',
+        status: 'active',
+        location_id: LOCATION_A1,
+        holder_kind: 'asset',
+        holder_id: ASSET_1,
+        contact_name_id: null,
+        name: 'Dock-2',
+        asset_tag: 'AST-002',
+      },
+      {
+        tenant: TENANT,
+        asset_id: ASSET_B1,
+        client_id: CLIENT_B,
+        ownership: 'client',
+        status: 'active',
+        location_id: LOCATION_B1,
+        holder_kind: null,
+        holder_id: null,
+        contact_name_id: null,
+        name: 'ClientB-Laptop',
+        asset_tag: 'AST-B01',
+      },
+      {
+        tenant: TENANT,
+        asset_id: ASSET_MSP,
+        client_id: CLIENT_MSP,
+        ownership: 'msp',
+        status: 'active',
+        location_id: null,
+        holder_kind: null,
+        holder_id: null,
+        contact_name_id: null,
+        name: 'MSP-Loaner',
+        asset_tag: 'AST-MSP-1',
+      },
+    );
+    h.dbState.contacts.push(
+      { tenant: TENANT, contact_name_id: CONTACT_1, client_id: CLIENT_A, full_name: 'Jane Doe', contact_kind: 'person' },
+      { tenant: TENANT, contact_name_id: CONTACT_B1, client_id: CLIENT_B, full_name: 'Bob ClientB', contact_kind: 'person' },
+      { tenant: TENANT, contact_name_id: CONTACT_SHARED_A, client_id: CLIENT_A, full_name: 'Support Inbox', contact_kind: 'shared_mailbox' },
+    );
+    h.dbState.users.push(
+      { tenant: TENANT, user_id: USER_1, first_name: 'Active', last_name: 'Tech', username: 'atech', user_type: 'internal', is_inactive: false },
+      { tenant: TENANT, user_id: USER_INACTIVE, first_name: 'Former', last_name: 'Tech', username: 'ftech', user_type: 'internal', is_inactive: true },
+      { tenant: TENANT, user_id: USER_PORTAL, first_name: 'Portal', last_name: 'User', username: 'puser', user_type: 'portal', is_inactive: false },
+    );
+    h.dbState.client_locations.push(
+      { tenant: TENANT, location_id: LOCATION_A1, client_id: CLIENT_A, location_name: 'HQ Active', is_active: true },
+      { tenant: TENANT, location_id: LOCATION_INACTIVE, client_id: CLIENT_A, location_name: 'Old Branch', is_active: false },
+      { tenant: TENANT, location_id: LOCATION_B1, client_id: CLIENT_B, location_name: 'Client B Site', is_active: true },
+    );
+  });
+
+  it('writes closed ledger rows across all 5 holder kinds without mutating open checkouts, assets, asset_history, or publishing live events', async () => {
+    // Open a live checkout on ASSET_1 first so we prove closed history coexists cleanly.
+    const live = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        actorUserId: ACTOR,
+        source: 'manual',
+        checkedOutAt: '2026-01-10T09:00:00Z',
+        note: 'Current live checkout',
+      },
+    );
+    const assetSnapshotBefore = { ...assetRow(ASSET_1) };
+    const historyCountBefore = h.dbState.asset_history.length;
+    h.publishWorkflowEvent.mockClear();
+
+    const holders: Array<{ kind: 'contact' | 'user' | 'location' | 'asset' | 'client'; id: string }> = [
+      { kind: 'contact', id: CONTACT_1 },
+      { kind: 'user', id: USER_INACTIVE }, // inactive licensed MSP user allowed for historical stays
+      { kind: 'location', id: LOCATION_INACTIVE }, // inactive client location allowed for historical stays
+      { kind: 'asset', id: ASSET_2 }, // ASSET_2 currently points at ASSET_1 — allowed (no live cycle check)
+      { kind: 'client', id: CLIENT_A },
+    ];
+
+    for (let i = 0; i < holders.length; i += 1) {
+      const holder = holders[i];
+      const outIso = `2025-0${i + 1}-01T08:00:00.000Z`;
+      const inIso = `2025-0${i + 1}-15T17:30:00.000Z`;
+      const result = await recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        holder,
+        {
+          actorUserId: ACTOR,
+          source: 'import',
+          checkedOutAt: outIso,
+          checkedInAt: inIso,
+          checkoutNote: `Out note ${holder.kind}`,
+          checkinNote: `In note ${holder.kind}`,
+        },
+      );
+
+      expect(result.checkout).toMatchObject({
+        item_kind: 'asset',
+        item_id: ASSET_1,
+        quantity: 1,
+        holder_kind: holder.kind,
+        holder_id: holder.id,
+        client_id: CLIENT_A,
+        checked_out_at: outIso,
+        checked_out_by: ACTOR,
+        checked_in_at: inIso,
+        checked_in_by: ACTOR,
+        expected_checkin_at: null,
+        checkout_note: `Out note ${holder.kind}`,
+        checkin_note: `In note ${holder.kind}`,
+        source: 'import',
+        state: 'closed',
+        acceptance_state: 'not_required',
+      });
+    }
+
+    // Open checkout untouched, all 5 historical stays recorded
+    expect(h.dbState.checkouts).toHaveLength(6);
+    const openCheckout = await getOpenAssetCheckout(h.knexMock, TENANT, ASSET_1);
+    expect(openCheckout?.checkout_id).toBe(live.checkout.checkout_id);
+
+    // Current asset holder columns, status, location untouched
+    expect(assetRow(ASSET_1)).toEqual(assetSnapshotBefore);
+    // No live asset_history mutations and ZERO live workflow/webhook events published
+    expect(h.dbState.asset_history).toHaveLength(historyCountBefore);
+    expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+
+  it('allows MSP-owned asset historical stays to cross-client holders while enforcing client ownership, timestamps, and holder invariants', async () => {
+    const mspStay = await recordHistoricalCheckout(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'contact', id: CONTACT_B1 },
+      {
+        actorUserId: ACTOR,
+        source: 'import',
+        checkedOutAt: '2025-02-01T10:00:00Z',
+        checkedInAt: '2025-02-01T10:00:00Z', // equal timestamps allowed
+      },
+    );
+    expect(mspStay.checkout.state).toBe('closed');
+    expect(mspStay.checkout.client_id).toBe(CLIENT_MSP);
+    expect(mspStay.checkout.holder_id).toBe(CONTACT_B1);
+
+    // Reject inverted timestamps
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        {
+          checkedOutAt: '2025-05-10T10:00:00Z',
+          checkedInAt: '2025-05-09T10:00:00Z',
+        },
+      ),
+      'invalid_timestamp',
+    );
+
+    // Reject invalid/blank timestamps
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        {
+          checkedOutAt: 'not-a-date',
+          checkedInAt: '2025-05-10T10:00:00Z',
+        },
+      ),
+      'invalid_timestamp',
+    );
+
+    // Reject non-asset item kind and quantity != 1
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'license', id: LICENSE_CLIENT },
+        { kind: 'contact', id: CONTACT_1 },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'unsupported_item_kind',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        { quantity: 2, checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'invalid_quantity',
+    );
+
+    // Reject client-ownership mismatches, shared mailbox, non-MSP user, and self-holder
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_B1 },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'location', id: LOCATION_B1 },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'asset', id: ASSET_B1 },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'client', id: CLIENT_B },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'holder_client_mismatch',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_SHARED_A },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'shared_mailbox_contact',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'user', id: USER_PORTAL },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'non_msp_user',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'asset', id: ASSET_1 },
+        { checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'self_holder',
+    );
+    await expectCheckoutError(
+      recordHistoricalCheckout(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_1 },
+        { kind: 'contact', id: CONTACT_1 },
+        { source: 'bogus' as any, checkedOutAt: '2025-05-01T10:00:00Z', checkedInAt: '2025-05-02T10:00:00Z' },
+      ),
+      'invalid_source',
+    );
   });
 });
