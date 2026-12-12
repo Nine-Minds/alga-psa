@@ -47,7 +47,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       asset_types: zOpenApi.array(AssetType).optional().describe('Filter to these asset types. Repeat the param or pass a comma-separated list.'),
       statuses: zOpenApi.array(zOpenApi.string()).optional().describe('Filter to these asset statuses. Repeat the param or pass a comma-separated list.'),
       client_ids: zOpenApi.array(zOpenApi.string().guid()).optional().describe('Filter to these client UUIDs. Repeat the param or pass a comma-separated list.'),
-      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set. Repeat the param or pass a comma-separated list.'),
+      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.'),
     }),
   );
 
@@ -362,7 +362,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetExportJsonPayload = registry.registerSchema(
     'AssetExportJsonPayload',
     zOpenApi.object({
-      data: zOpenApi.array(AssetResource).describe('All asset rows returned by AssetService.list with default list options. Export filters are currently not applied.'),
+      data: zOpenApi.array(AssetResource).describe('Exported asset rows after authorization and redaction. Every row also carries holder_kind (contact, user, location, asset or client), holder_name (display name of the holder, never an id) and checkout_due_date (ISO timestamp of the open checkout expected check-in); all three are empty strings when the asset has no open checkout. The CSV export has the same three columns.'),
     }),
   );
 

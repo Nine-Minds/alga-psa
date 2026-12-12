@@ -324,7 +324,7 @@
   {
     "id": "T035",
     "description": "Integration: CSV import with holder email/location columns checks assets out; export includes holder and due columns",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F075",
       "F076"

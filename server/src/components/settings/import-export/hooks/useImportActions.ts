@@ -43,6 +43,10 @@ const UI_FIELD_DEFINITIONS = [
   { field: 'ip_address', label: 'IP Address', required: false, example: '10.0.0.5' },
   { field: 'purchase_date', label: 'Purchase Date', required: false, example: '2025-01-15' },
   { field: 'warranty_end_date', label: 'Warranty End Date', required: false, example: '2027-01-15' },
+  { field: 'holder_email', label: 'Holder Email', required: false, example: 'jane.doe@example.com' },
+  { field: 'holder_username', label: 'Holder Username', required: false, example: 'jdoe' },
+  { field: 'holder_location', label: 'Holder Location', required: false, example: 'NYC Head Office' },
+  { field: 'expected_checkin_date', label: 'Expected Check-in Date', required: false, example: '2026-03-31' },
 ] as const;
 
 export const useImportActions = () => {
