@@ -8,6 +8,9 @@ import { ImportManager } from '@/lib/imports/ImportManager';
 import { ImportRegistry } from '@/lib/imports/ImportRegistry';
 import { CsvImporter } from '@/lib/imports/CsvImporter';
 import { getAssetFieldDefinitions } from '@/lib/imports/assetFieldDefinitions';
+import { AssetHolderResolver } from '@/lib/imports/assetHolderResolver';
+import { FieldMapper } from '@/lib/imports/FieldMapper';
+import { getConnection } from '@/lib/db/db';
 import { DuplicateDetector } from '@/lib/imports/DuplicateDetector';
 import { registerDefaultImporters } from '@/lib/imports/registerDefaultImporters';
 import { StorageService } from '@alga-psa/storage/StorageService';
@@ -328,12 +331,29 @@ export async function createImportPreview(formData: FormData): Promise<PreviewCo
 
   const duplicateDetector = new DuplicateDetector(tenant, duplicateStrategy);
 
+  // Row validator: field parsing/validation plus holder resolution, so bad holders
+  // (unknown, ambiguous, rejected by the checkout engine) surface as dry-run row errors.
+  const fieldDefinitions = getAssetFieldDefinitions();
+  const fieldMapper = new FieldMapper(fieldDefinitions);
+  const holderResolver = associatedClientId
+    ? new AssetHolderResolver(await getConnection(tenant), tenant)
+    : null;
+  const validator: NonNullable<PreviewGenerationOptions['validator']> = async (record) => {
+    const { errors, mapped } = await fieldMapper.mapRecord(record, fieldMapping);
+    if (errors.length > 0 || !holderResolver || !associatedClientId) {
+      return errors;
+    }
+    const { error } = await holderResolver.resolve(record, mapped, associatedClientId);
+    return error ? [error] : [];
+  };
+
   const options: PreviewGenerationOptions = {
     tenantId: tenant,
     importJobId: job.import_job_id,
     records: parsedRecords,
-    fieldDefinitions: getAssetFieldDefinitions(),
+    fieldDefinitions,
     fieldMapping,
+    validator,
     duplicateDetector,
   };
 

@@ -3,6 +3,7 @@
  * Handles HTTP requests for asset-related operations
  */
 
+import { loadAssetExportHolders, EMPTY_ASSET_EXPORT_HOLDER } from '../services/assetExportHolders';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { NextRequest, NextResponse } from 'next/server';
 import { AssetService } from '../services/AssetService';
@@ -953,6 +954,16 @@ export class ApiAssetController {
     // Project before filtering/serializing: nothing below sees a field or row the caller may not read.
     const projected: Record<string, any>[] = await this.projectAssetRows(context, rows);
     rows = projected;
+
+    // Holder columns come from the open checkout ledger in one batched query (display names
+    // only). They are added after projection so redaction has already run, and before `fields`
+    // filtering so `fields=holder_name` works for both CSV and JSON.
+    const holders = await loadAssetExportHolders(
+      await getConnection(context.tenant),
+      context.tenant,
+      rows.map((r) => String(r.asset_id)),
+    );
+    rows = rows.map((r) => ({ ...r, ...(holders.get(String(r.asset_id)) ?? EMPTY_ASSET_EXPORT_HOLDER) }));
 
     // Apply the export-only set filters in memory (list() takes single-value filters).
     if (assetTypes.length) rows = rows.filter((r) => assetTypes.includes(r.asset_type));

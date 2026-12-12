@@ -1981,8 +1981,9 @@ components:
           type: array
           items:
             type: string
-          description: Restrict exported columns to this set. Repeat the param or pass a
-            comma-separated list.
+          description: Restrict exported columns to this set (asset fields plus
+            holder_kind, holder_name and checkout_due_date). Repeat the param or
+            pass a comma-separated list.
     AssetIdParams:
       type: object
       properties:
@@ -2786,8 +2787,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssetResource"
-          description: All asset rows returned by AssetService.list with default list
-            options. Export filters are currently not applied.
+          description: Exported asset rows after authorization and redaction. Every row
+            also carries holder_kind (contact, user, location, asset or client),
+            holder_name (display name of the holder, never an id) and
+            checkout_due_date (ISO timestamp of the open checkout expected
+            check-in); all three are empty strings when the asset has no open
+            checkout. The CSV export has the same three columns.
       required:
         - data
     AssetExportJsonResponse:
@@ -33167,11 +33172,13 @@ paths:
             type: array
             items:
               type: string
-            description: Restrict exported columns to this set. Repeat the param or pass a
-              comma-separated list.
+            description: Restrict exported columns to this set (asset fields plus
+              holder_kind, holder_name and checkout_due_date). Repeat the param
+              or pass a comma-separated list.
           required: false
-          description: Restrict exported columns to this set. Repeat the param or pass a
-            comma-separated list.
+          description: Restrict exported columns to this set (asset fields plus
+            holder_kind, holder_name and checkout_due_date). Repeat the param or
+            pass a comma-separated list.
           name: fields
           in: query
       responses:
