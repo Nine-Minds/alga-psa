@@ -535,7 +535,8 @@
       "inventoryUpdate": "Permissão negada: é necessária permissão de atualização de estoque",
       "settingsUpdate": "Permissão negada: é necessária permissão de atualização das configurações",
       "vendorCreate": "Permissão negada: é necessária permissão de criação de fornecedores",
-      "vendorUpdate": "Permissão negada: é necessária permissão de atualização de fornecedores"
+      "vendorUpdate": "Permissão negada: é necessária permissão de atualização de fornecedores",
+      "assetRead": "Permissão negada: leitura de ativos necessária"
     },
     "productSettings": {
       "alreadyExists": "Já existem configurações de estoque para este produto. Atualize a página e tente novamente.",
@@ -544,7 +545,8 @@
       "productNotFound": "Produto não encontrado. Pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "productsOnly": "O estoque só pode ser ativado em produtos.",
       "removeComponentsFirst": "Remova todos os componentes do kit antes de desmarcar o indicador de kit.",
-      "serializedUnitsExist": "Este produto tem unidades serializadas. Mova, desative ou remova essas unidades antes de desativar a serialização."
+      "serializedUnitsExist": "Este produto tem unidades serializadas. Mova, desative ou remova essas unidades antes de desativar a serialização.",
+      "invalidAssetRole": "Escolha uma função de ativo válida."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Este pedido de compra está cancelado e não pode ser editado.",
@@ -677,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Mova ou desative todas as unidades desta localização antes de desativá-la.",
       "nameRequired": "O nome da localização é obrigatório.",
       "notFound": "Localização não encontrada. Pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
-      "recordInvalid": "Um dos registros de localização selecionados não é mais válido. Atualize a página e tente novamente."
+      "recordInvalid": "Um dos registros de localização selecionados não é mais válido. Atualize a página e tente novamente.",
+      "clientRequired": "Selecione um cliente para um local de estoque no cliente.",
+      "clientNotFound": "Cliente selecionado não encontrado. Escolha outro cliente.",
+      "clientOnlyForClientSite": "Apenas locais no cliente podem ser atribuídos a um cliente.",
+      "clientSiteCannotBeDefault": "Um local no cliente não pode ser definido como local de estoque padrão.",
+      "cannotChangeOwnershipWithStock": "Mova todo o estoque deste local antes de alterar o cliente proprietário.",
+      "cannotChangeOwnershipWithUnits": "Mova ou aposente todas as unidades deste local antes de alterar o cliente proprietário.",
+      "cannotChangeOwnershipWithCheckouts": "Faça o check-in de todos os empréstimos abertos de produtos deste local antes de alterar o cliente proprietário."
     },
     "stockUnits": {
       "conflict": "Esta busca de unidade de estoque está em conflito com um registro existente. Atualize a página e tente novamente.",
@@ -718,6 +727,22 @@
       "hasOpenPurchaseOrders": "Não é possível desativar um fornecedor com pedidos de compra em aberto",
       "nameRequired": "O nome do fornecedor é obrigatório",
       "notFound": "Fornecedor não encontrado"
+    },
+    "stockPools": {
+      "clientNotFound": "Cliente não encontrado. Pode ter sido excluído. Atualize e tente novamente.",
+      "holderClientMismatch": "O portador selecionado não pertence a este cliente.",
+      "holderNotFound": "O portador selecionado não foi encontrado. Escolha outro portador.",
+      "inactiveLocation": "O local selecionado está inativo.",
+      "inactiveUser": "O usuário selecionado está inativo e não pode manter equipamentos.",
+      "insufficientStock": "Estoque disponível insuficiente neste local.",
+      "invalidHolderKind": "O tipo de portador selecionado não é permitido para este item.",
+      "invalidQuantity": "A quantidade deve ser um número inteiro positivo.",
+      "invalidStockLocation": "O local de estoque não está ativo para este cliente.",
+      "nonMspUser": "O usuário selecionado não é membro da equipe MSP.",
+      "productNotFound": "Produto não encontrado. Atualize e tente novamente.",
+      "serializedProductNotSupported": "Produtos serializados não podem ser retirados das reservas de estoque.",
+      "sharedMailboxContact": "Contatos de caixa de correio compartilhada não podem manter equipamentos.",
+      "unsupportedProductRole": "Este produto não está configurado como acessório, consumível ou componente."
     }
   },
   "ghostUsage": {
@@ -1079,7 +1104,8 @@
       "product": "Produto",
       "sku": "SKU",
       "stock": "Estoque",
-      "type": "Tipo"
+      "type": "Tipo",
+      "client": "Cliente"
     },
     "count": "{{n}} localização",
     "countPlural": "{{n}} localizações",
@@ -1136,7 +1162,8 @@
       "warehouse": "Armazém"
     },
     "updated": "Localização atualizada.",
-    "zipPlaceholder": "CEP"
+    "zipPlaceholder": "CEP",
+    "clientRequired": "Selecione um cliente para um local no cliente"
   },
   "margin": {
     "columns": {
@@ -1721,7 +1748,10 @@
       "receive": "Receber"
     },
     "badge": {
-      "serial": "Série"
+      "serial": "Série",
+      "accessory": "Acessório",
+      "consumable": "Consumível",
+      "component": "Componente"
     },
     "bulk": {
       "printLabels": "Imprimir etiquetas",
@@ -2143,5 +2173,44 @@
       "writtenOff": "Baixado: "
     },
     "truncatedNotice": "Exibindo os {{count}} eventos mais recentes — os totais acima ainda cobrem todo o período. Restrinja o intervalo de datas para ver tudo detalhado."
+  },
+  "stockPools": {
+    "title": "Reservas de estoque",
+    "subtitle": "Acessórios, consumíveis e componentes mantidos nos locais de estoque deste cliente.",
+    "loadError": "Não foi possível carregar as reservas de estoque no momento.",
+    "emptyTitle": "Sem estoque de reserva ainda",
+    "emptyDescription": "Receba acessórios, consumíveis ou componentes nos locais de estoque deste cliente para emprestar, entregar ou instalar aqui.",
+    "availableCount": "{{count}} disponíveis",
+    "roles": {
+      "accessories": "Acessórios",
+      "consumables": "Consumíveis",
+      "components": "Componentes"
+    },
+    "columns": {
+      "product": "Produto",
+      "location": "Local",
+      "onHand": "Em estoque",
+      "checkedOut": "Emprestados"
+    },
+    "actions": {
+      "checkOut": "Fazer check-out",
+      "checkingOut": "Fazendo check-out…",
+      "issue": "Entregar",
+      "issuing": "Entregando…",
+      "install": "Instalar",
+      "installing": "Instalando…"
+    },
+    "dialog": {
+      "checkOutTitle": "Fazer check-out de acessório",
+      "issueTitle": "Entregar consumível",
+      "installTitle": "Instalar componente",
+      "itemSummary": "{{product}} — {{location}} ({{available}} disponíveis)",
+      "quantityInvalid": "Informe um número inteiro entre 1 e {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Acessório emprestado.",
+      "issued": "Consumível entregue.",
+      "installed": "Componente instalado."
+    }
   }
 }

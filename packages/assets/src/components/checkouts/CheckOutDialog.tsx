@@ -72,6 +72,14 @@ export interface CheckOutDialogProps {
   itemSummary?: string;
   /** Optional dialog title override. */
   title?: string;
+  /** Optional submit button label override (e.g. "Issue" or "Install"). */
+  submitLabel?: string;
+  /** Optional submitting button label override (e.g. "Issuing..." or "Installing..."). */
+  submittingLabel?: string;
+  /** Whether to render the expected check-in date picker (default true; false for non-returnable consumables). */
+  showExpectedCheckin?: boolean;
+  /** Additional submit disable flag (e.g. when injected `extraFields` has invalid input). */
+  isSubmitDisabled?: boolean;
   /** Pass true to atomically transfer an already-checked-out asset. */
   transfer?: boolean;
   /** Extension point for later slices (acceptance, email toggles, etc.). */
@@ -106,6 +114,10 @@ export function CheckOutDialog({
   defaultHolderKind,
   itemSummary,
   title,
+  submitLabel,
+  submittingLabel,
+  showExpectedCheckin = true,
+  isSubmitDisabled = false,
   transfer = false,
   extraFields,
   onConfirm,
@@ -297,7 +309,7 @@ export function CheckOutDialog({
     setErrorMessage(null);
 
     // Serialize local calendar date safely without UTC off-by-one-day drift.
-    const expectedCheckinAt = expectedCheckinDate
+    const expectedCheckinAt = showExpectedCheckin && expectedCheckinDate
       ? (toCalendarDateString(expectedCheckinDate) ?? null)
       : null;
     const trimmedNote = note.trim() || null;
@@ -382,16 +394,16 @@ export function CheckOutDialog({
       <Button
         id={`${id}-submit`}
         type="button"
-        disabled={saving || !holderId.trim()}
+        disabled={saving || !holderId.trim() || isSubmitDisabled}
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {saving
           ? transfer
             ? t('assetCheckouts.checkOut.transferring', { defaultValue: 'Transferring...' })
-            : t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' })
+            : (submittingLabel ?? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' }))
           : transfer
             ? t('assetCheckouts.checkOut.transferSubmit', { defaultValue: 'Transfer' })
-            : t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' })}
+            : (submitLabel ?? t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' }))}
       </Button>
     </div>
   );
@@ -599,7 +611,7 @@ export function CheckOutDialog({
                   >
                     <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
                     <span className="truncate">
-                      {resolvedOwnClientName || t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                      {resolvedOwnClientName || t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' })}
                     </span>
                   </div>
                   <p id={`${id}-locked-client-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
@@ -612,26 +624,28 @@ export function CheckOutDialog({
             ) : null}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-expected-checkin`}>
-              {t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-            </Label>
-            <DatePicker
-              id={`${id}-expected-checkin`}
-              label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-              value={expectedCheckinDate}
-              onChange={setExpectedCheckinDate}
-              clearable={true}
-              disabled={saving}
-              placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
-                defaultValue: 'Optional return date',
-              })}
-            />
-          </div>
+          {showExpectedCheckin ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-expected-checkin`}>
+                {t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+              </Label>
+              <DatePicker
+                id={`${id}-expected-checkin`}
+                label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+                value={expectedCheckinDate}
+                onChange={setExpectedCheckinDate}
+                clearable={true}
+                disabled={saving}
+                placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
+                  defaultValue: 'Optional return date',
+                })}
+              />
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <TextArea

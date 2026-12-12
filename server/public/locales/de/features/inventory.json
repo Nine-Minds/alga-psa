@@ -535,7 +535,8 @@
       "inventoryUpdate": "Berechtigung verweigert: Aktualisierungsberechtigung für den Bestand erforderlich",
       "settingsUpdate": "Berechtigung verweigert: Aktualisierungsberechtigung für die Einstellungen erforderlich",
       "vendorCreate": "Berechtigung verweigert: Erstellungsberechtigung für Lieferanten erforderlich",
-      "vendorUpdate": "Berechtigung verweigert: Aktualisierungsberechtigung für Lieferanten erforderlich"
+      "vendorUpdate": "Berechtigung verweigert: Aktualisierungsberechtigung für Lieferanten erforderlich",
+      "assetRead": "Zugriff verweigert: Asset-Leseberechtigung erforderlich"
     },
     "productSettings": {
       "alreadyExists": "Für dieses Produkt existieren bereits Bestandseinstellungen. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -544,7 +545,8 @@
       "productNotFound": "Produkt nicht gefunden. Es wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "productsOnly": "Die Bestandsführung kann nur für Produkte aktiviert werden.",
       "removeComponentsFirst": "Entfernen Sie alle Kit-Komponenten, bevor Sie die Kit-Markierung aufheben.",
-      "serializedUnitsExist": "Für dieses Produkt existieren serialisierte Einheiten. Verschieben, mustern oder entfernen Sie diese Einheiten, bevor Sie die Serialisierung deaktivieren."
+      "serializedUnitsExist": "Für dieses Produkt existieren serialisierte Einheiten. Verschieben, mustern oder entfernen Sie diese Einheiten, bevor Sie die Serialisierung deaktivieren.",
+      "invalidAssetRole": "Wählen Sie eine gültige Asset-Rolle."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Diese Bestellung ist storniert und kann nicht bearbeitet werden.",
@@ -677,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Verschieben oder mustern Sie alle Einheiten dieses Standorts, bevor Sie ihn deaktivieren.",
       "nameRequired": "Der Name des Standorts ist erforderlich.",
       "notFound": "Standort nicht gefunden. Er wurde möglicherweise aktualisiert oder gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "recordInvalid": "Einer der ausgewählten Standortdatensätze ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
+      "recordInvalid": "Einer der ausgewählten Standortdatensätze ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "clientRequired": "Wählen Sie einen Kunden für einen Kundenstandort.",
+      "clientNotFound": "Der ausgewählte Kunde wurde nicht gefunden. Bitte wählen Sie einen anderen Kunden.",
+      "clientOnlyForClientSite": "Nur Kundenstandorte können einem Kunden zugewiesen werden.",
+      "clientSiteCannotBeDefault": "Ein Kundenstandort kann nicht als Standard-Lagerort festgelegt werden.",
+      "cannotChangeOwnershipWithStock": "Lagern Sie den gesamten Bestand aus, bevor Sie die Kundenzuordnung ändern.",
+      "cannotChangeOwnershipWithUnits": "Verschieben oder mustern Sie alle Einheiten aus, bevor Sie die Kundenzuordnung ändern.",
+      "cannotChangeOwnershipWithCheckouts": "Buchen Sie alle offenen Produkt-Ausgaben von diesem Standort ein, bevor Sie die Kundenzuordnung ändern."
     },
     "stockUnits": {
       "conflict": "Diese Bestandseinheitsabfrage steht im Konflikt mit einem vorhandenen Datensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -718,6 +727,22 @@
       "hasOpenPurchaseOrders": "Ein Lieferant mit offenen Bestellungen kann nicht deaktiviert werden",
       "nameRequired": "Der Name des Lieferanten ist erforderlich",
       "notFound": "Lieferant nicht gefunden"
+    },
+    "stockPools": {
+      "clientNotFound": "Kunde nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite.",
+      "holderClientMismatch": "Der ausgewählte Inhaber gehört nicht zu diesem Kunden.",
+      "holderNotFound": "Der ausgewählte Inhaber wurde nicht gefunden. Bitte wählen Sie einen anderen Inhaber.",
+      "inactiveLocation": "Der ausgewählte Standort ist inaktiv.",
+      "inactiveUser": "Der ausgewählte Benutzer ist inaktiv und kann keine Geräte halten.",
+      "insufficientStock": "Nicht genügend verfügbarer Bestand an diesem Standort.",
+      "invalidHolderKind": "Der ausgewählte Inhabertyp ist für diesen Artikel nicht zulässig.",
+      "invalidQuantity": "Die Menge muss eine positive ganze Zahl sein.",
+      "invalidStockLocation": "Der Lagerort ist für diesen Kunden nicht aktiv.",
+      "nonMspUser": "Der ausgewählte Benutzer ist kein MSP-Mitarbeiter.",
+      "productNotFound": "Produkt nicht gefunden. Bitte aktualisieren und erneut versuchen.",
+      "serializedProductNotSupported": "Seriennummernpflichtige Produkte können nicht aus Ersatzteilpools ausgegeben werden.",
+      "sharedMailboxContact": "Freigegebene Postfächer können keine Geräte halten.",
+      "unsupportedProductRole": "Dieses Produkt ist nicht als Zubehör, Verbrauchsmaterial oder Komponente konfiguriert."
     }
   },
   "ghostUsage": {
@@ -1079,7 +1104,8 @@
       "product": "Produkt",
       "sku": "SKU",
       "stock": "Bestand",
-      "type": "Typ"
+      "type": "Typ",
+      "client": "Kunde"
     },
     "count": "{{n}} Standort",
     "countPlural": "{{n}} Standorte",
@@ -1136,7 +1162,8 @@
       "warehouse": "Lager"
     },
     "updated": "Standort aktualisiert.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Wählen Sie einen Kunden für einen Kundenstandort"
   },
   "margin": {
     "columns": {
@@ -1721,7 +1748,10 @@
       "receive": "Erfassen"
     },
     "badge": {
-      "serial": "Seriennummer"
+      "serial": "Seriennummer",
+      "accessory": "Zubehör",
+      "consumable": "Verbrauchsmaterial",
+      "component": "Komponente"
     },
     "bulk": {
       "printLabels": "Etiketten drucken",
@@ -2143,5 +2173,44 @@
       "writtenOff": "Abgeschrieben: "
     },
     "truncatedNotice": "Es werden die neuesten {{count}} Ereignisse angezeigt — die Summen oben decken weiterhin den gesamten Zeitraum ab. Grenzen Sie den Datumsbereich ein, um alles einzeln aufgeführt zu sehen."
+  },
+  "stockPools": {
+    "title": "Ersatzteil-Lagerpools",
+    "subtitle": "Zubehör, Verbrauchsmaterial und Komponenten an den Lagerorten dieses Kunden.",
+    "loadError": "Ersatzteil-Lagerpools können derzeit nicht geladen werden.",
+    "emptyTitle": "Noch kein Ersatzbestand",
+    "emptyDescription": "Buchen Sie Zubehör, Verbrauchsmaterial oder Komponenten an den Lagerorten dieses Kunden ein, um sie hier auszugeben oder einzubauen.",
+    "availableCount": "{{count}} verfügbar",
+    "roles": {
+      "accessories": "Zubehör",
+      "consumables": "Verbrauchsmaterial",
+      "components": "Komponenten"
+    },
+    "columns": {
+      "product": "Produkt",
+      "location": "Standort",
+      "onHand": "Bestand",
+      "checkedOut": "Ausgegeben"
+    },
+    "actions": {
+      "checkOut": "Ausgeben",
+      "checkingOut": "Wird ausgegeben…",
+      "issue": "Aushändigen",
+      "issuing": "Wird ausgehändigt…",
+      "install": "Einbauen",
+      "installing": "Wird eingebaut…"
+    },
+    "dialog": {
+      "checkOutTitle": "Zubehör ausgeben",
+      "issueTitle": "Verbrauchsmaterial aushändigen",
+      "installTitle": "Komponente einbauen",
+      "itemSummary": "{{product}} — {{location}} ({{available}} verfügbar)",
+      "quantityInvalid": "Geben Sie eine ganze Zahl zwischen 1 und {{max}} ein."
+    },
+    "toast": {
+      "checkedOut": "Zubehör ausgegeben.",
+      "issued": "Verbrauchsmaterial ausgehändigt.",
+      "installed": "Komponente eingebaut."
+    }
   }
 }

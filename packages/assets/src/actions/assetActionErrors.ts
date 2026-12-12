@@ -182,6 +182,9 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       }
       return actionError(message);
     }
+    if (error.name === 'LicenseServiceError' && typeof (error as { code?: unknown }).code === 'string') {
+      return actionError(message);
+    }
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
     }

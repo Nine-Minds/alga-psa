@@ -8,7 +8,8 @@
       "apiKeys": "API-nycklar",
       "notifications": "Aviseringar",
       "calendar": "Kalender",
-      "keyboardShortcuts": "Tangentbordsgenvägar"
+      "keyboardShortcuts": "Tangentbordsgenvägar",
+      "equipment": "Utrustning"
     },
     "basicInfo": {
       "title": "Grundläggande uppgifter"
