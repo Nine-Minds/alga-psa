@@ -49,8 +49,10 @@ export type CoManagedSeatCondition =
   | 'shared_project'
   /** The record is marked client-visible. */
   | 'client_visible'
-  /** The record's audience is `client` or `public`. Knowledge base articles carry an audience and no client. */
+  /** The record's audience is `client` or `public`. Knowledge base articles carry an audience. */
   | 'external_audience'
+  /** The record's own client restriction admits the arrangement's client (a knowledge base article's client list). */
+  | 'own_client_scope'
   /** Every ticket the record is attached to is one the technician can see (own client, board in scope). */
   | 'attached_tickets_in_scope'
   /** The record is client-visible, or is attached to a ticket the technician can see. */
@@ -91,8 +93,10 @@ export const SEAT_AUTHORITY_POLICY: Readonly<Record<string, CoManagedSeatResourc
     update: ['own_client', 'attached_tickets_in_scope', 'own_record'],
     delete: ['own_client', 'attached_tickets_in_scope', 'own_record'],
   } },
-  // The kernel resource type of a knowledge base article. An article has no client, so audience is the whole rule.
-  knowledge_base_article: { granted: { read: ['external_audience'] } },
+  // The kernel resource type of a knowledge base article. The audience decides whether a technician may see
+  // it at all; the article's optional client restriction then decides whether THIS technician may, so both
+  // conditions are named and the resolver ANDs them. An unrestricted article passes the second one.
+  knowledge_base_article: { granted: { read: ['external_audience', 'own_client_scope'] } },
   // Stored credentials are never available to a seat technician: not listed, read, revealed, searched or counted.
   credential: { denied: 'Stored credentials are never available to a seat technician.' },
   time_entry: { granted: {
@@ -249,6 +253,7 @@ function conditionRule(resource: string, action: string, condition: CoManagedSea
     case 'shared_project': return { ...rule, templateKey: 'selected_records', selectedRecordIds: scope.projectIds };
     case 'client_visible': return { ...rule, constraintKey: 'client_visible_only' };
     case 'external_audience': return { ...rule, constraintKey: 'external_audience_only' };
+    case 'own_client_scope': return { ...rule, constraintKey: 'client_scope_in_scope', selectedClientIds: [scope.clientId] };
     case 'own_record': return { ...rule, templateKey: 'own' };
     // Guards that read the technician's ticket scope carry it: the arrangement's client and its boards.
     case 'attached_tickets_in_scope':

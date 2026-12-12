@@ -296,6 +296,7 @@ const TENANT_TABLE_METADATA = {
   interaction_types: { scope: 'tenant' },
   job_details: { scope: 'tenant' },
   jobs: { scope: 'tenant' },
+  kb_article_clients: { scope: 'tenant' },
   kb_article_relations: { scope: 'tenant' },
   kb_article_reviewers: { scope: 'tenant' },
   kb_article_templates: { scope: 'tenant' },

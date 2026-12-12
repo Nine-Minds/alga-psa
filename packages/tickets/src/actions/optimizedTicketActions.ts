@@ -134,7 +134,7 @@ import {
 import { createTicketReadScopeFromRules, createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { buildTicketListItemsQuery, loadTicketRowsByReadTargets, type TicketReadTarget } from '../lib/ticketListReadProjection';
-import { redactTicketReadPayload, ticketReadMask } from '../lib/ticketReadRedaction';
+import { redactTicketReadPayload, ticketProjectionRedactions, ticketReadMask } from '../lib/ticketReadRedaction';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
@@ -432,7 +432,7 @@ async function authorizeTicketReads<T extends Partial<ITicket> & { ticket_id?: s
     if (!decision?.allowed || !Array.isArray(decision.redactedFields)) return [];
     const redactedFields = decision.redactedFields;
     if (ticketReadMask(redactedFields).dropResource) return [];
-    return projectReadableRecord('ticket', ticket, redactedFields) ? [{ ticket, redactedFields }] : [];
+    return projectReadableTicketRecord(ticket, redactedFields) ? [{ ticket, redactedFields }] : [];
   });
 }
 
@@ -449,9 +449,9 @@ async function filterAuthorizedTickets<T extends Partial<ITicket> & { ticket_id?
 ): Promise<T[]> {
   const authorized = await authorizeTicketReads(trx, context, tickets);
   return authorized.flatMap(({ ticket, redactedFields }) => {
-    const projected = projectReadableRecord('ticket', ticket, redactedFields);
+    const projected = projectReadableTicketRecord(ticket, redactedFields);
     return projected
-      ? [redactTicketReadPayload(projected as Record<string, any>, redactedFields) as T]
+      ? [projected as T]
       : [];
   });
 }
@@ -483,6 +483,21 @@ function readableTicketListItemsForTargets<T extends Partial<ITicket> & { ticket
 }
 
 type TicketAuthorizationContext = Awaited<ReturnType<typeof createTicketAuthorizationContext>>;
+
+/** Ticket attributes are open-ended JSON keys, not shared record-projection fields. */
+function projectReadableTicketRecord<T extends Record<string, any>>(
+  ticket: T,
+  redactedFields: readonly string[],
+): T | null {
+  if (ticketReadMask(redactedFields).dropResource) return null;
+  const recordFields = redactedFields.filter((raw) =>
+    !/^(?:(?:fields|values)\.)?(?:ticket|tickets)?\.?attributes(?:\.|$)/i.test(raw.trim()),
+  );
+  const projected = projectReadableRecord('ticket', ticket, ticketProjectionRedactions(recordFields));
+  return projected
+    ? redactTicketReadPayload(projected as Record<string, any>, redactedFields) as T
+    : null;
+}
 
 export type { TicketReadTarget } from '../lib/ticketListReadProjection';
 
@@ -1299,7 +1314,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       };
       const bundleChildren = bundleChildReads
         .flatMap(({ ticket, redactedFields }) => {
-          const projected = projectReadableRecord('ticket', ticket, redactedFields);
+          const projected = projectReadableTicketRecord(ticket, redactedFields);
           return projected ? [projected] : [];
         })
         .map(withoutAuthorizationOnlyColumns);
@@ -1374,7 +1389,7 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     // Return all data in a single consolidated object
     return {
       ...(seatResponsibility ? { seatResponsibility } : {}),
-      ticket: projectReadableRecord('ticket', {
+      ticket: projectReadableTicketRecord({
         ...normalizedTicketData,
         tenant,
         location
@@ -4580,7 +4595,7 @@ export const fetchBundleChildrenForMaster = withAuth(async (
           bundle_distinct_client_count: 0,
           bundle_master_ticket_number: bundle_master_ticket_number ?? null,
         };
-        const readable = projectReadableRecord('ticket', item, redactedFields);
+        const readable = projectReadableTicketRecord(item, redactedFields);
         return readable ? [readable] : [];
       });
 

@@ -150,6 +150,9 @@ export interface PurchaseExtensionFields {
   purchase_cost_currency?: string;
   order_number?: string;
   vendor_id?: string;
+  vendor_name?: string;
+  notes?: string;
+  status_kind?: string;
 }
 
 export function asNonEmptyString(value: unknown): string | null {
@@ -252,6 +255,21 @@ export function extractPurchaseExtensionFields(payload: Record<string, unknown>)
     out.vendor_id = vendorId;
   }
 
+  const vendorName = asNonEmptyString(read('vendor_name'));
+  if (vendorName) {
+    out.vendor_name = vendorName;
+  }
+
+  const notes = asNonEmptyString(read('notes'));
+  if (notes) {
+    out.notes = notes;
+  }
+
+  const statusKind = asNonEmptyString(read('status_kind'))?.toLowerCase();
+  if (statusKind && ['deployable', 'pending', 'undeployable', 'archived'].includes(statusKind)) {
+    out.status_kind = statusKind;
+  }
+
   return out;
 }
 
@@ -318,6 +336,7 @@ export interface AssetEnrichmentPlan {
   applyAssigneeContactId: string | null;
   applyStatus: string | null;
   applyNotesDocumentId: string | null;
+  applyPlainTextNotes: string | null;
 }
 
 export function computeAssetEnrichment(args: {
@@ -331,10 +350,13 @@ export function computeAssetEnrichment(args: {
   resolvedAssigneeContactId?: string | null;
   resolvedStatusSlug?: string | null;
   resolvedNotesDocumentId?: string | null;
+  resolvedVendorId?: string | null;
+  resolvedPurchaseCostCurrency?: string | null;
   /** Preflight may pass unresolved reference ids for diff visibility when a referenced row is new. */
   fallbackLocationRef?: string | null;
   fallbackAssigneeRef?: string | null;
   fallbackNotesRef?: string | null;
+  fallbackVendorName?: string | null;
 }): AssetEnrichmentPlan {
   const { existing, payload, customFieldValues, importerWinsFields } = args;
   const diffs: MigrationPlannedFieldDifference[] = [];
@@ -429,17 +451,18 @@ export function computeAssetEnrichment(args: {
       applyBaseFields.purchase_cost = purchaseExt.purchase_cost;
     }
   }
-  if (purchaseExt.purchase_cost_currency !== undefined) {
+  const effectiveCurrency = purchaseExt.purchase_cost_currency ?? args.resolvedPurchaseCostCurrency ?? undefined;
+  if (effectiveCurrency !== undefined) {
     const existingCurrency = asNonEmptyString(existing.purchase_cost_currency);
-    if (existingCurrency !== purchaseExt.purchase_cost_currency) {
+    if (existingCurrency !== effectiveCurrency) {
       diffs.push({
         field: 'purchase_cost_currency',
         existingValue: existingCurrency,
-        incomingValue: purchaseExt.purchase_cost_currency,
+        incomingValue: effectiveCurrency,
         ownership: 'importer_owned',
         resolution: 'apply_incoming',
       });
-      applyBaseFields.purchase_cost_currency = purchaseExt.purchase_cost_currency;
+      applyBaseFields.purchase_cost_currency = effectiveCurrency;
     }
   }
   if (purchaseExt.order_number !== undefined) {
@@ -455,17 +478,21 @@ export function computeAssetEnrichment(args: {
       applyBaseFields.order_number = purchaseExt.order_number;
     }
   }
-  if (purchaseExt.vendor_id !== undefined) {
+  const incomingVendorId = args.resolvedVendorId ?? purchaseExt.vendor_id ?? null;
+  const incomingVendorDisplay = incomingVendorId ?? args.fallbackVendorName ?? purchaseExt.vendor_name ?? null;
+  if (incomingVendorDisplay !== null) {
     const existingVendor = asNonEmptyString(existing.vendor_id);
-    if (existingVendor !== purchaseExt.vendor_id) {
+    if (existingVendor !== incomingVendorDisplay) {
       diffs.push({
         field: 'vendor_id',
         existingValue: existingVendor,
-        incomingValue: purchaseExt.vendor_id,
+        incomingValue: incomingVendorDisplay,
         ownership: 'importer_owned',
         resolution: 'apply_incoming',
       });
-      applyBaseFields.vendor_id = purchaseExt.vendor_id;
+      if (incomingVendorId !== null) {
+        applyBaseFields.vendor_id = incomingVendorId;
+      }
     }
   }
 
@@ -504,8 +531,9 @@ export function computeAssetEnrichment(args: {
     }
   }
 
-  // 5. Importer-owned: notes_document_id
+  // 5. Importer-owned: notes_document_id (or plain-text notes from Snipe-IT)
   let applyNotesDocumentId: string | null = null;
+  let applyPlainTextNotes: string | null = null;
   const incomingNotesId = args.resolvedNotesDocumentId ?? null;
   const notesDisplayIncoming = incomingNotesId ?? args.fallbackNotesRef ?? null;
   const existingNotesId = asNonEmptyString(existing.notes_document_id);
@@ -520,6 +548,15 @@ export function computeAssetEnrichment(args: {
     if (incomingNotesId !== null) {
       applyNotesDocumentId = incomingNotesId;
     }
+  } else if (notesDisplayIncoming === null && purchaseExt.notes) {
+    diffs.push({
+      field: 'notes',
+      existingValue: existingNotesId,
+      incomingValue: purchaseExt.notes,
+      ownership: 'importer_owned',
+      resolution: 'apply_incoming',
+    });
+    applyPlainTextNotes = purchaseExt.notes;
   }
 
   // 6. Fill-empty fields: location_id, contact_name_id, status
@@ -583,6 +620,7 @@ export function computeAssetEnrichment(args: {
     applyAssigneeContactId,
     applyStatus,
     applyNotesDocumentId,
+    applyPlainTextNotes,
   };
 }
 

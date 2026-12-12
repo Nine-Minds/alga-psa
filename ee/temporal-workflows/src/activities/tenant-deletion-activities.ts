@@ -554,6 +554,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   // KB import staging rows: a leaf (article_id / job_id are soft refs, no FK), so
   // it only has to precede tenants. Kept next to kb_articles for readability.
   'kb_import_files',
+  'kb_article_clients',
   'kb_article_relations',
   'kb_article_reviewers',
   'kb_article_templates',

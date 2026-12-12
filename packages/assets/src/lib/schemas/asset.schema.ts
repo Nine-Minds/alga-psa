@@ -125,6 +125,7 @@ export const assetSchema = z.object({
   serial_number: z.string().optional(),
   name: z.string(),
   status: z.string(),
+  ownership: z.enum(['client', 'msp']).optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),
@@ -233,11 +234,11 @@ export const assetMaintenanceHistorySchema = z.object({
   created_at: z.string()
 });
 
-export const createAssetSchema = z.object({
+const createAssetBaseSchema = z.object({
   // Built-in slug or tenant asset_type_registry slug; registry membership is
   // enforced in the action layer (typed 'invalid_asset_type' error).
   asset_type: z.string().min(1),
-  client_id: z.string().guid(),
+  client_id: z.string().guid().optional(),
   asset_tag: z.string().optional(),
   asset_number_reservation_id: z.string().guid().optional(),
   name: z.string(),
@@ -265,7 +266,17 @@ export const createAssetSchema = z.object({
   attributes: z.record(z.string(), z.unknown()).optional()
 });
 
-export const updateAssetSchema = createAssetSchema
+export const createAssetSchema = createAssetBaseSchema.superRefine((data, ctx) => {
+  if (data.ownership !== 'msp' && !data.client_id) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['client_id'],
+      message: 'Client is required for client-owned assets',
+    });
+  }
+});
+
+export const updateAssetSchema = createAssetBaseSchema
   .extend({
     workstation: workstationAssetSchema.omit({ tenant: true, asset_id: true }).partial().optional(),
     network_device: network_device_asset_schema.omit({ tenant: true, asset_id: true }).partial().optional(),

@@ -85,6 +85,14 @@ export interface AuthorizationRecord {
   /** Contact ids of the ticket's active contact watchers. */
   watcherContactIds?: string[];
   teamIds?: string[];
+  /**
+   * The record's own client restriction (`'all'` | `'restricted'`), for the
+   * `client_scope_in_scope` guard. A knowledge base article carries one; most
+   * resources do not, and the guard then passes.
+   */
+  clientScope?: string | null;
+  /** The clients a `restricted` record names. Absent on a restricted record is refused. */
+  restrictedClientIds?: string[];
   [key: string]: unknown;
 }
 

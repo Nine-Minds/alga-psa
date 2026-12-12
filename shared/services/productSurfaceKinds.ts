@@ -103,6 +103,7 @@ export const SURFACE_KINDS: Readonly<Record<string, SurfaceKind>> = Object.freez
           '/msp/assets/maintenance',
           '/msp/assets/custody',
           '/msp/assets/audits',
+          '/msp/assets/equipment-sheet',
           '/msp/assets/automation',
           '/msp/assets/imports',
           '/msp/assets/integrations',

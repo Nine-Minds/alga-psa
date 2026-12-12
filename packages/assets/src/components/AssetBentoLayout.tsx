@@ -320,6 +320,8 @@ export function AssetBentoLayout({
                   <AssetHolderRow
                     assetId={asset.asset_id}
                     clientId={asset.client_id}
+                    clientName={asset.client?.client_name ?? null}
+                    ownership={asset.ownership ?? 'client'}
                     assetName={asset.name}
                     assetTag={asset.asset_tag}
                     currentStatus={asset.status}

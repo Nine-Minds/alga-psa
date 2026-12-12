@@ -15,7 +15,7 @@ import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from '@alga-psa/search/acl';
 import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
 import { getAllMatchingTicketIds, getTicketReadTargetsByIds, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { ticketReadFieldHidden } from '@alga-psa/tickets/lib';
+import { ticketReadFieldHidden, ticketReadMask, ticketRedactionKey } from '@alga-psa/tickets/lib';
 import { ticketListFiltersSchema } from '@alga-psa/tickets/schemas/ticket.schema';
 import type { TicketSmartSearchRowMetadata, TicketSmartSearchScope } from '@alga-psa/tickets/lib/smartTicketSearch/types';
 import type { ITicketListItem, IUserWithRoles } from '@alga-psa/types';
@@ -24,7 +24,6 @@ import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/
 import { SMART_SEARCH_BUDGETS, type CandidateBudgets } from '../budgets';
 import {
   assembleCandidate,
-  fullName,
   nonEmpty,
   normalizeRichText,
   toIso,
@@ -33,7 +32,6 @@ import {
 } from '../candidate';
 import type { SmartSearchEntityDefinition } from '../entityDefinition';
 import type { RelevancePrompt } from '../scoreBatch';
-import { ticketReadMask, ticketRedactionKey } from '@alga-psa/tickets/lib';
 
 export type TicketCommentAuthor = 'technician' | 'client' | 'system';
 

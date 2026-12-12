@@ -171,4 +171,66 @@ describe('AssetCheckoutsPanel (F021)', () => {
     expect(screen.getByText('Holder 7')).toBeInTheDocument();
     expect(toggle).toHaveTextContent('Show less');
   });
+
+  it('renders a client holder row and multi-stay MSP user -> cross-client contact transfer history', () => {
+    const openClientStay = makeRecord({
+      checkout_id: 'co-client',
+      holder_kind: 'client',
+      holder_id: HOLDER_UUID_2,
+      holder_name: 'Acme Lending Corp',
+      holder_client_id: HOLDER_UUID_2,
+      checked_out_at: '2026-11-12T10:00:00.000Z',
+      checked_in_at: null,
+      state: 'open',
+      is_overdue: false,
+      acceptance_state: 'not_required',
+      checkout_note: 'Company loaner',
+    });
+    const closedContactStay = makeRecord({
+      checkout_id: 'co-contact',
+      holder_kind: 'contact',
+      holder_id: 'cccccccc-3333-4333-8333-333333333333',
+      holder_name: 'Bob Borrower',
+      holder_client_id: HOLDER_UUID_2,
+      checked_out_at: '2026-11-11T10:00:00.000Z',
+      checked_in_at: '2026-11-12T10:00:00.000Z',
+      state: 'closed',
+      is_overdue: false,
+      acceptance_state: 'not_required',
+      checkout_note: 'Loaner transferred to customer contact',
+    });
+    const closedUserStay = makeRecord({
+      checkout_id: 'co-user',
+      holder_kind: 'user',
+      holder_id: HOLDER_UUID_1,
+      holder_name: 'Sam Engineer',
+      holder_client_id: null,
+      checked_out_at: '2026-11-10T10:00:00.000Z',
+      checked_in_at: '2026-11-11T10:00:00.000Z',
+      state: 'closed',
+      is_overdue: false,
+      acceptance_state: 'not_required',
+      checkout_note: 'Issued to MSP tech',
+    });
+
+    render(
+      <AssetCheckoutsPanel
+        assetId={ASSET_ID}
+        checkoutsOverride={[openClientStay, closedContactStay, closedUserStay]}
+      />
+    );
+
+    const clientChip = document.getElementById('asset-checkout-row-holder-co-client')!;
+    expect(clientChip).toHaveAttribute('data-holder-kind', 'client');
+    expect(clientChip).toHaveAttribute('href', `/msp/clients/${HOLDER_UUID_2}`);
+    expect(clientChip.textContent).toContain('Acme Lending Corp');
+    expect(clientChip.textContent).not.toContain(HOLDER_UUID_2);
+
+    const panel = document.getElementById('asset-bento-checkouts')!;
+    expect(panel.textContent).toContain('Bob Borrower');
+    expect(panel.textContent).toContain('Sam Engineer');
+    expect(panel.textContent).toContain('Company loaner');
+    expect(panel.textContent).toContain('Loaner transferred to customer contact');
+    expect(panel.textContent).toContain('Issued to MSP tech');
+  });
 });

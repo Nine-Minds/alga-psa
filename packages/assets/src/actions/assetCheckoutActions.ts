@@ -32,6 +32,7 @@ import {
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
+import { isClientInAssetReadScope } from '../lib/assetClientReadAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
 
 export type CheckOutAssetOptions = Omit<CheckOutOptions, 'actorUserId'>;
@@ -343,8 +344,9 @@ export const getAssetCheckouts = withAuth(async (
 /**
  * Dark checkout server action (F072): requires coarse `asset:update` plus
  * record-level `read` and `update` authorization on the target asset.
- * When `holder.kind === 'asset'`, also verifies the caller can read the holder
- * asset so unreadable asset IDs cannot be probed.
+ * Also verifies the caller's read scope covers the holder asset (`holder.kind === 'asset'`)
+ * or target client (`holder.kind` in `'client' | 'contact' | 'location'`) so
+ * unreadable assets, clients, contacts, or locations cannot be probed.
  */
 export const checkOutAsset = withAuth(async (
   user,
@@ -361,7 +363,7 @@ export const checkOutAsset = withAuth(async (
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const { context } = await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, assetId);
+      const { asset, context } = await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, assetId);
 
       if (holder?.kind === 'asset') {
         const holderAssetId = typeof holder.id === 'string' ? holder.id.trim() : '';
@@ -373,6 +375,57 @@ export const checkOutAsset = withAuth(async (
           : undefined;
         if (!holderAsset || !await isAssetReadAllowed(trx, tenant, context, holderAsset)) {
           throw new AssetCheckoutError('holder_not_found', `Asset holder "${holderAssetId}" not found`);
+        }
+      } else if (holder?.kind === 'client') {
+        const holderClientId = typeof holder.id === 'string' ? holder.id.trim() : '';
+        const holderClient = holderClientId
+          ? await tenantDb(trx, tenant)
+              .table('clients')
+              .where({ client_id: holderClientId })
+              .first<{ client_id: string }>('client_id')
+          : undefined;
+        const readable = Boolean(
+          holderClient && (
+            holderClient.client_id === asset.client_id
+            || await isClientInAssetReadScope(trx, context, holderClient.client_id)
+          )
+        );
+        if (!readable) {
+          throw new AssetCheckoutError('holder_not_found', `Client holder "${holderClientId}" not found`);
+        }
+      } else if (holder?.kind === 'contact') {
+        const holderContactId = typeof holder.id === 'string' ? holder.id.trim() : '';
+        const holderContact = holderContactId
+          ? await tenantDb(trx, tenant)
+              .table('contacts')
+              .where({ contact_name_id: holderContactId })
+              .first<{ contact_name_id: string; client_id?: string | null }>('contact_name_id', 'client_id')
+          : undefined;
+        const readable = Boolean(
+          holderContact?.client_id && (
+            holderContact.client_id === asset.client_id
+            || await isClientInAssetReadScope(trx, context, holderContact.client_id)
+          )
+        );
+        if (!readable) {
+          throw new AssetCheckoutError('holder_not_found', `Contact holder "${holderContactId}" not found`);
+        }
+      } else if (holder?.kind === 'location') {
+        const holderLocationId = typeof holder.id === 'string' ? holder.id.trim() : '';
+        const holderLocation = holderLocationId
+          ? await tenantDb(trx, tenant)
+              .table('client_locations')
+              .where({ location_id: holderLocationId })
+              .first<{ location_id: string; client_id?: string | null }>('location_id', 'client_id')
+          : undefined;
+        const readable = Boolean(
+          holderLocation?.client_id && (
+            holderLocation.client_id === asset.client_id
+            || await isClientInAssetReadScope(trx, context, holderLocation.client_id)
+          )
+        );
+        if (!readable) {
+          throw new AssetCheckoutError('holder_not_found', `Location holder "${holderLocationId}" not found`);
         }
       }
 

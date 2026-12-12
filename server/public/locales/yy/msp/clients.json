@@ -1400,7 +1400,8 @@
         "unnamed": "〖Ŭƞƞȧḿḗḓ Ŀȯƈȧŧīȯƞ ·······〗",
         "contactCount_one": "〖1 ƈȯƞŧȧƈŧ ····〗",
         "contactCount_other": "〖{{count}} ƈȯƞŧȧƈŧş ········〗",
-        "contactPrimary": "〖Ƥřīḿȧřẏ ···〗"
+        "contactPrimary": "〖Ƥřīḿȧřẏ ···〗",
+        "equipment": "〖Ḗʠŭīƥḿḗƞŧ ····〗"
       },
       "dialog": {
         "addTitle": "〖Ȧḓḓ Ƞḗẇ Ŀȯƈȧŧīȯƞ ·······〗",
