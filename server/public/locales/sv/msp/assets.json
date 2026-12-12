@@ -2751,139 +2751,139 @@
   },
   "licenses": {
     "title": "Licenser",
-    "mspInternal": "MSP-internal",
-    "loading": "Loading license...",
-    "backToList": "All licenses",
-    "search": "Search licenses",
-    "empty": "No licenses found.",
-    "noExpiry": "No expiry",
-    "yes": "Yes",
-    "no": "No",
-    "seatsUsedTitle": "{{used}} of {{total}} seats in use",
+    "mspInternal": "Intern för MSP",
+    "loading": "Läser in licens...",
+    "backToList": "Alla licenser",
+    "search": "Sök licenser",
+    "empty": "Inga licenser hittades.",
+    "noExpiry": "Inget utgångsdatum",
+    "yes": "Ja",
+    "no": "Nej",
+    "seatsUsedTitle": "{{used}} av {{total}} platser används",
     "filters": {
-      "client": "Client"
+      "client": "Kund"
     },
     "columns": {
-      "name": "License",
-      "client": "Client",
-      "seats": "Seats",
-      "expires": "Expires",
-      "actions": "Actions"
+      "name": "Licens",
+      "client": "Kund",
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "actions": "Åtgärder"
     },
     "expiry": {
-      "expired": "Expired",
-      "expiringSoon": "Expiring soon"
+      "expired": "Utgången",
+      "expiringSoon": "Löper snart ut"
     },
     "actions": {
-      "create": "Create License",
-      "edit": "Edit",
-      "delete": "Delete",
-      "cancel": "Cancel",
-      "checkOutSeat": "Check out seat",
-      "checkInSeat": "Check in"
+      "create": "Skapa licens",
+      "edit": "Redigera",
+      "delete": "Ta bort",
+      "cancel": "Avbryt",
+      "checkOutSeat": "Lämna ut plats",
+      "checkInSeat": "Lämna tillbaka"
     },
     "errors": {
-      "deleteFailed": "Failed to delete license.",
-      "loadFailed": "Unable to load licenses.",
-      "seatsLoadFailed": "Unable to load seat holders."
+      "deleteFailed": "Det gick inte att ta bort licensen.",
+      "loadFailed": "Det gick inte att läsa in licenser.",
+      "seatsLoadFailed": "Det gick inte att läsa in platsinnehavare."
     },
     "delete": {
-      "title": "Delete license",
-      "message": "Delete \"{{name}}\"? This cannot be undone. Licenses with seats checked out cannot be deleted."
+      "title": "Ta bort licens",
+      "message": "Ta bort ”{{name}}”? Det går inte att ångra. Licenser med utlämnade platser kan inte tas bort."
     },
     "toast": {
-      "created": "License created",
-      "updated": "License updated",
-      "deleted": "License deleted",
-      "seatCheckedOut": "Seat checked out",
-      "seatCheckedIn": "Seat checked in"
+      "created": "Licens skapad",
+      "updated": "Licens uppdaterad",
+      "deleted": "Licens borttagen",
+      "seatCheckedOut": "Plats utlämnad",
+      "seatCheckedIn": "Plats återlämnad"
     },
     "form": {
-      "createTitle": "Create license",
-      "editTitle": "Edit license",
-      "create": "Create license",
-      "save": "Save changes",
-      "saving": "Saving...",
-      "name": "License name",
-      "client": "Client",
-      "clientPlaceholder": "MSP-internal (no client)",
-      "seats": "Seats",
-      "manufacturer": "Manufacturer",
-      "vendor": "Vendor",
-      "noVendor": "No vendor",
-      "licensedToName": "Licensed to (name)",
-      "licensedToEmail": "Licensed to (email)",
-      "purchaseDate": "Purchase date",
-      "orderNumber": "Order number",
-      "purchaseCost": "Purchase cost",
-      "currency": "Currency",
-      "expirationDate": "Expiration date",
-      "reassignable": "Seats can be reassigned (checked in)",
-      "notes": "Notes",
-      "productKey": "Product key",
-      "newProductKey": "Replace product key (leave blank to keep)",
-      "currentKey": "Current product key:",
-      "removeKey": "Remove the stored product key",
+      "createTitle": "Skapa licens",
+      "editTitle": "Redigera licens",
+      "create": "Skapa licens",
+      "save": "Spara ändringar",
+      "saving": "Sparar...",
+      "name": "Licensnamn",
+      "client": "Kund",
+      "clientPlaceholder": "Intern för MSP (ingen kund)",
+      "seats": "Platser",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "noVendor": "Ingen leverantör",
+      "licensedToName": "Licensierad till (namn)",
+      "licensedToEmail": "Licensierad till (e-post)",
+      "purchaseDate": "Inköpsdatum",
+      "orderNumber": "Ordernummer",
+      "purchaseCost": "Inköpskostnad",
+      "currency": "Valuta",
+      "expirationDate": "Utgångsdatum",
+      "reassignable": "Platser kan tilldelas om (lämnas tillbaka)",
+      "notes": "Anteckningar",
+      "productKey": "Produktnyckel",
+      "newProductKey": "Ersätt produktnyckel (lämna tomt för att behålla)",
+      "currentKey": "Nuvarande produktnyckel:",
+      "removeKey": "Ta bort den sparade produktnyckeln",
       "errors": {
-        "nameRequired": "Enter a license name.",
-        "seatsInvalid": "Seats must be a whole number of at least 1.",
-        "saveFailed": "Failed to save license."
+        "nameRequired": "Ange ett licensnamn.",
+        "seatsInvalid": "Antalet platser måste vara ett heltal på minst 1.",
+        "saveFailed": "Det gick inte att spara licensen."
       }
     },
     "productKey": {
-      "reveal": "Reveal",
-      "hide": "Hide",
-      "none": "No product key stored",
-      "revealFailed": "Unable to reveal the product key."
+      "reveal": "Visa",
+      "hide": "Dölj",
+      "none": "Ingen produktnyckel sparad",
+      "revealFailed": "Det gick inte att visa produktnyckeln."
     },
     "fields": {
-      "seats": "Seats",
-      "expires": "Expires",
-      "reassignable": "Reassignable",
-      "purchaseCost": "Purchase cost",
-      "manufacturer": "Manufacturer",
-      "vendor": "Vendor",
-      "software": "Software",
-      "orderNumber": "Order number",
-      "purchaseDate": "Purchase date",
-      "licensedTo": "Licensed to",
-      "productKey": "Product key",
-      "notes": "Notes"
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "reassignable": "Kan tilldelas om",
+      "purchaseCost": "Inköpskostnad",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "software": "Programvara",
+      "orderNumber": "Ordernummer",
+      "purchaseDate": "Inköpsdatum",
+      "licensedTo": "Licensierad till",
+      "productKey": "Produktnyckel",
+      "notes": "Anteckningar"
     },
     "seatTable": {
-      "title": "Seat holders",
-      "holder": "Holder",
-      "checkedOut": "Checked out",
-      "expectedCheckin": "Expected check-in",
-      "note": "Note",
-      "actions": "Actions",
-      "empty": "No seats are checked out.",
-      "consumedNote": "This license is not reassignable: a seat is consumed when it is checked out and cannot be checked in."
+      "title": "Platsinnehavare",
+      "holder": "Innehavare",
+      "checkedOut": "Utlämnad",
+      "expectedCheckin": "Förväntad återlämning",
+      "note": "Anteckning",
+      "actions": "Åtgärder",
+      "empty": "Inga platser är utlämnade.",
+      "consumedNote": "Den här licensen kan inte tilldelas om: en plats förbrukas när den lämnas ut och kan inte lämnas tillbaka."
     },
     "checkOut": {
-      "title": "Check out seat",
-      "submit": "Check out seat",
-      "noSeatsTooltip": "All seats are checked out. Check a seat in first.",
+      "title": "Lämna ut plats",
+      "submit": "Lämna ut plats",
+      "noSeatsTooltip": "Alla platser är utlämnade. Lämna först tillbaka en plats.",
       "errors": {
-        "holderKind": "Seats can only be checked out to a contact, user or asset."
+        "holderKind": "Platser kan bara lämnas ut till en kontakt, en användare eller en tillgång."
       }
     },
     "checkIn": {
-      "title": "Check in seat",
-      "submit": "Check in seat",
-      "submitting": "Checking in...",
-      "summary": "Return a {{license}} seat.",
-      "summaryWithHolder": "Return the {{license}} seat held by {{holder}}.",
-      "noteLabel": "Note",
-      "notePlaceholder": "Optional return note",
+      "title": "Lämna tillbaka plats",
+      "submit": "Lämna tillbaka plats",
+      "submitting": "Lämnar tillbaka...",
+      "summary": "Lämna tillbaka en plats för {{license}}.",
+      "summaryWithHolder": "Lämna tillbaka platsen för {{license}} som innehas av {{holder}}.",
+      "noteLabel": "Anteckning",
+      "notePlaceholder": "Valfri återlämningsanteckning",
       "errors": {
-        "failed": "Failed to check in seat."
+        "failed": "Det gick inte att lämna tillbaka platsen."
       }
     },
     "assetCard": {
-      "title": "License seats",
-      "checkedOut": "Checked out {{date}}",
-      "expectedCheckin": "due {{date}}"
+      "title": "Licensplatser",
+      "checkedOut": "Utlämnad {{date}}",
+      "expectedCheckin": "ska återlämnas {{date}}"
     }
   }
 }
