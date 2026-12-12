@@ -23,6 +23,7 @@ const SUBJECTS = {
   it: 'Ricarica prepagata {{replenishment.statusLabel}}: {{client.name}}',
   pl: 'Doładowanie przedpłacone {{replenishment.statusLabel}}: {{client.name}}',
   pt: 'Reabastecimento pré-pago {{replenishment.statusLabel}}: {{client.name}}',
+  af: 'Aanvulling van voorafbetaalde saldo {{replenishment.statusLabel}}: {{client.name}}',
   sv: 'Påfyllning av förbetalt saldo {{replenishment.statusLabel}}: {{client.name}}',
 };
 
@@ -83,6 +84,13 @@ const COPY = {
     viewButton: 'Ver o faturamento do cliente',
     textView: 'Ver o faturamento do cliente em',
   },
+  af: {
+    headerLabel: 'Aanvulling van voorafbetaalde saldo',
+    intro: 'Faktuur {{replenishment.invoiceNumber}} vir <strong>{{client.name}}</strong> {{replenishment.actionPhrase}}.',
+    textIntro: 'Faktuur {{replenishment.invoiceNumber}} vir {{client.name}} {{replenishment.actionPhrase}}.',
+    viewButton: 'Bekyk die kliënt se rekeningadministrasie',
+    textView: 'Bekyk die kliënt se rekeningadministrasie by',
+  },
   sv: {
     headerLabel: 'Påfyllning av förbetalt saldo',
     intro: 'Faktura {{replenishment.invoiceNumber}} för <strong>{{client.name}}</strong> {{replenishment.actionPhrase}}.',
@@ -90,6 +98,11 @@ const COPY = {
     viewButton: 'Visa kundens fakturering',
     textView: 'Visa kundens fakturering på',
   },
+};
+
+const FOOTERS = {
+  af: 'Aangedryf deur AlgaPSA',
+  sv: 'Drivs av AlgaPSA',
 };
 
 function getTemplate() {
@@ -104,7 +117,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{client.name}}',
         bodyHtml: `<p>${copy.intro}</p><p><a href="{{replenishment.link}}">${copy.viewButton}</a></p>`,
-        footerText: language === 'sv' ? 'Drivs av AlgaPSA' : 'Powered by AlgaPSA',
+        footerText: FOOTERS[language] ?? 'Powered by AlgaPSA',
       }),
       textContent: `${copy.textIntro}\n\n${copy.textView} {{replenishment.link}}`,
     })),

@@ -165,6 +165,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Créditos expiram em breve: {{client.name}}';
+SUBJECTS.af = 'Krediete verval binnekort: {{client.name}}';
 SUBJECTS.sv = 'Tillgodohavanden löper snart ut: {{client.name}}';
 COPY.pt = {
   headerLabel: 'Créditos expiram em breve',
@@ -185,6 +186,26 @@ COPY.pt = {
   textCreditDetails: 'Detalhes dos créditos',
   textClosingNote: 'Use estes créditos antes que expirem para evitar perdê-los.',
   textView: 'Ver créditos em',
+};
+COPY.af = {
+  headerLabel: 'Krediete verval binnekort',
+  intro: 'Die volgende krediete vir <strong>{{client.name}}</strong> verval binnekort.',
+  company: 'Maatskappy',
+  totalAmount: 'Totale bedrag wat verval',
+  expirationDate: 'Vervaldatum',
+  daysRemaining: 'Dae tot die vervaldatum',
+  tableHeaderCreditId: 'Krediet-ID',
+  tableHeaderAmount: 'Bedrag',
+  tableHeaderExpiration: 'Vervaldatum',
+  tableHeaderTransaction: 'Oorspronklike transaksie',
+  closingNote: 'Gebruik hierdie krediete voor die vervaldatum sodat u dit nie verloor nie.',
+  viewButton: 'Bekyk krediete',
+  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne in pas',
+  textHeader: 'Krediete verval binnekort',
+  textIntro: 'Die volgende krediete vir {{client.name}} verval binnekort:',
+  textCreditDetails: 'Kredietbesonderhede',
+  textClosingNote: 'Gebruik hierdie krediete voor die vervaldatum sodat u dit nie verloor nie.',
+  textView: 'Bekyk krediete by',
 };
 COPY.sv = {
   headerLabel: 'Tillgodohavanden löper snart ut',
