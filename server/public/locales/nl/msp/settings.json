@@ -2695,6 +2695,16 @@
         "invalidConflictResolution": "Ongeldige conflictoplossing.",
         "conflictResolutionState": "Conflictoplossingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
         "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "pullSourceUnsupported": "Met deze bron kan nog geen verbinding worden gemaakt. Exporteer de gegevens en upload de bestanden.",
+        "pullConnectionInvalid": "Controleer de verbindingsgegevens: er ontbreekt iets of de vorm is niet wat deze bron verwacht.",
+        "pullConnectionWithFiles": "Een import begint met geüploade bestanden of met een verbinding, niet met beide.",
+        "pullConnectionUnknown": "Die opgeslagen verbinding bestaat niet meer. Sla de verbinding opnieuw op.",
+        "pullConnectionInUse": "Deze verbinding wordt gebruikt door een import die nog bezig is. Wacht tot die klaar is of annuleer deze, en verwijder daarna de verbinding.",
+        "pullConnectionLimit": "Dit account bewaart al het maximale aantal opgeslagen verbindingen. Verwijder er een die niet meer nodig is.",
+        "pullOptionUnsupported": "Deze bron kan de gegevens niet op die manier beperken. Kies andere opties.",
+        "pullStateInvalid": "Deze import is verder gegaan, dus die actie geldt niet meer. Vernieuw de pagina.",
+        "pullOverLimit": "De selectie is groter dan één import kan converteren. Beperk deze met een latere datum of door borden weg te laten.",
+        "pullAlreadyRunning": "Een andere import van dit account haalt al gegevens op. Deze start zodra die klaar is.",
         "snipeItFilesInvalid": "Selecteer niet-lege Snipe-IT JSON-exportbestanden (inclusief hardware.json).",
         "snipeItFeedMissing": "Ontbrekende vereiste Snipe-IT-feeds: {{files}}.",
         "snipeItFeedDuplicate": "Dubbele Snipe-IT-feeds: {{files}}. Selecteer slechts één bestand per feed.",
@@ -3045,6 +3055,7 @@
         "sourceNotDeclared": "Bronsysteem niet opgegeven",
         "producer": "Producent: {{producer}}",
         "uploaded": "Geüpload op {{timestamp}}",
+        "started": "Gestart op {{timestamp}}",
         "lifecycleAria": "Migratielevenscyclus",
         "inspecting": "Het pakket wordt geïnspecteerd en de records worden klaargezet",
         "packageSuffix": "(pakket {{packageId}})",
@@ -3052,6 +3063,7 @@
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
         "rejectionDetails": "Details van de afwijzing",
         "converting": "De geüploade bestanden worden op de achtergrond geconverteerd en gevalideerd",
+        "convertingPulled": "De gekopieerde records worden op de achtergrond geconverteerd en gevalideerd",
         "findings": "Wat de validatie heeft gevonden",
         "failureDetails": "Details van de fout",
         "conversionNotes": "Wat de conversie heeft overgeslagen of gewijzigd",
@@ -3256,7 +3268,10 @@
         "completed_with_errors": "Voltooid met fouten",
         "failed": "Mislukt",
         "cancelled": "Geannuleerd",
-        "pending": "In afwachting"
+        "pending": "In afwachting",
+        "connecting": "Verbinding maken",
+        "pull_review": "Klaar om op te halen",
+        "pulling": "Ophalen bezig"
       },
       "steps": {
         "inspect": "Inspecteren",
@@ -3311,7 +3326,152 @@
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
         "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
         "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
-        "unknown": "Deze import kon niet worden voorbereid."
+        "unknown": "Deze import kon niet worden voorbereid.",
+        "sourceAuthFailed": "Het bronsysteem heeft deze inloggegevens geweigerd. Controleer ze in de bron en sla de verbinding opnieuw op.",
+        "sourcePermissionMissing": "De bron heeft de inloggegevens aanvaard maar geeft geen gegevens terug. Geef dat account het recht om de gegevens via de API te lezen en probeer het opnieuw.",
+        "sourceUnreachable": "Het bronsysteem heeft niet geantwoord. Controleer het adres en of verbindingen vanaf deze installatie worden aanvaard, en probeer het opnieuw.",
+        "sourceAddressRefused": "Een migratie mag geen verbinding maken met dat adres. Een ophaalactie bereikt alleen openbare adressen; voor een bron op een privénetwerk moet uw beheer dit toestaan.",
+        "sourceTlsFailed": "De versleutelde verbinding met de bron kon niet tot stand komen. Controleer het certificaat of sta een niet-gecontroleerd certificaat toe op de verbinding.",
+        "sourceFeedMissing": "Een deel van de gegevens die deze import nodig heeft, is niet beschikbaar in de bron. Het ophaaloverzicht laat zien wat niet gelezen kon worden.",
+        "sourceConnectionRemoved": "De opgeslagen verbinding van deze import is verwijderd. Sla deze opnieuw op om door te gaan.",
+        "sourcePullStalled": "De bron stuurde geen gegevens meer, dus is het ophalen gestopt. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "sourcePullFailed": "Het ophalen kon niet worden afgerond. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "sourcePullIncomplete": "Een deel van de gekopieerde gegevens was niet meer te vinden en is daarom niet geïmporteerd. Probeer het opnieuw om alles vanaf het begin te kopiëren.",
+        "pullProxyUnavailable": "Deze installatie stuurt migratieverkeer via een proxy die niet bereikbaar was. Vraag uw beheer om deze te controleren; het bronsysteem is niet de oorzaak.",
+        "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
+      },
+      "pull": {
+        "dialogTitle": "Een migratie starten",
+        "tabs": {
+          "connect": "Verbinden",
+          "upload": "Bestanden uploaden"
+        },
+        "connect": {
+          "description": "Alga maakt zelf verbinding met het bronsysteem en haalt de gegevens op. Voordat er iets wordt gekopieerd, ziet u wat de bron bevat en wat uw keuzes daarvan selecteren.",
+          "savedLabel": "Een opgeslagen verbinding gebruiken",
+          "savedNew": "Een nieuwe verbinding",
+          "nameLabel": "Naam voor deze verbinding",
+          "nameHelp": "Zichtbaar in uw lijst met opgeslagen verbindingen.",
+          "whatYouNeed": "Wat u nodig hebt",
+          "permission": {
+            "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
+            "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft.",
+            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat."
+          },
+          "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
+          "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
+          "addressesUnknown": "Deze installatie heeft geen adres gemeld waarvan haar imports vertrekken. Vraag het bij uw beheer op voordat u verbindingen op de bron toestaat.",
+          "privateAllowed": "Deze installatie is zo ingesteld dat ze bronsystemen op privénetwerken net zo goed bereikt als openbare.",
+          "credentialNotice": "De ingevoerde inloggegevens worden versleuteld opgeslagen in de geheimenkluis van dit account en alleen gelezen door de import die ze gebruikt. Ze blijven bewaard tot u de verbinding verwijdert, wat hieronder bij „Opgeslagen verbindingen” kan.",
+          "readOnlyAdvice": "Gebruik op de bron een account dat alleen mag lezen, en trek het daar in wanneer u wilt.",
+          "optional": "(optioneel)",
+          "submit": "Verbinden en doorgaan",
+          "connecting": "Verbinding maken…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adres",
+            "baseUrlHelp": "Laat dit staan, tenzij N-able u een ander OData-adres heeft gegeven.",
+            "apiKey": "API-sleutel",
+            "apiKeyHelp": "Van een MSP Manager-gebruiker met een rol die via de openbare API gegevens mag lezen. Vul deze sleutel in, of een gebruikersnaam en wachtwoord.",
+            "username": "Gebruikersnaam",
+            "password": "Wachtwoord"
+          },
+          "connectwise": {
+            "host": "Serveradres",
+            "hostHelp": "De hostnaam van de SQL Server-instantie waarop de ConnectWise-database staat.",
+            "port": "Poort",
+            "database": "Databasenaam",
+            "databaseHelp": "De ConnectWise Manage-database, meestal cwwebapp_<bedrijf>.",
+            "username": "Aanmeldnaam",
+            "password": "Wachtwoord",
+            "encryption": "Versleuteling",
+            "encryptionHelp": "Instanties in de cloud vereisen „Strikt”; kies „Onderhandeld” alleen als strikt wordt geweigerd.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Onderhandeld",
+            "trustServerCertificate": "Een certificaat aanvaarden dat deze server niet kan aantonen",
+            "trustServerCertificateHelp": "Laat dit uit, tenzij de database een certificaat gebruikt dat geen autoriteit heeft ondertekend. De verbinding blijft in beide gevallen versleuteld, maar een niet-gecontroleerd certificaat toont niet aan welke server antwoordde."
+          }
+        },
+        "section": {
+          "title": "Kopiëren vanaf {{source}}",
+          "connecting": "Verbinding maken met de bron en tellen wat erin zit. Dit overzicht ververst zichzelf.",
+          "pulling": "Records kopiëren vanaf de bron. Dit overzicht ververst zichzelf en het kopiëren gaat door als u deze pagina sluit.",
+          "reviewBody": "Kies wat moet worden overgehaald en start daarna het kopiëren. Tot dat moment wordt er niets van de bron gekopieerd.",
+          "recordBody": "Wat deze import van de bron heeft gekopieerd.",
+          "finishedAt": "Klaar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Gegevens",
+          "atSource": "Bij de bron",
+          "selected": "Geselecteerd",
+          "received": "Ontvangen",
+          "state": "Status",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wacht",
+          "pulling": "Kopiëren",
+          "stored": "Gekopieerd",
+          "failed": "Mislukt"
+        },
+        "options": {
+          "sinceLabel": "Alleen records die zijn gewijzigd op of na",
+          "sinceHelp": "Laat dit leeg om alles over te halen. Klanten, locaties, contacten en assets komen altijd volledig mee, zodat geen ticket zonder hen aankomt.",
+          "boardsLabel": "Borden die wegblijven",
+          "boardOption": "{{board}}: {{count}} tickets",
+          "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
+          "since": "Records gewijzigd op of na {{date}}",
+          "sinceNone": "Alles wat de bron bevat",
+          "excluded": "Weggelaten borden: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} records geselecteerd, en één import kan er {{limit}} converteren.",
+          "package": "{{selected}} records in totaal geselecteerd, en één import kan er {{limit}} converteren.",
+          "advice": "Kies een latere datum of laat meer borden weg, zodat de keuze onder de grens blijft.",
+          "adviceSince": "Kies een latere datum, zodat de keuze onder de grens blijft.",
+          "adviceBoards": "Laat meer borden weg, zodat de keuze onder de grens blijft.",
+          "adviceFixed": "Deze records komen altijd volledig over, dus geen enkele optie hier kan ze kleiner maken. Deze bron kan nog niet in één keer worden geïmporteerd: annuleer deze import en vraag de Alga-support hoe u die in etappes overbrengt.",
+          "unknown": "{{feed}}: de bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownPackage": "De bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownAdvice": "U kunt de kopie starten. Komen er meer records dan de grens aan, dan weigert de conversie ze en wordt er niets geïmporteerd; een krappere keuze is daarom veiliger."
+        },
+        "unreadable": "Dit kon met deze verbinding niet worden gelezen: {{feeds}}",
+        "failedFrom": "De poging vertrok vanaf {{address}}. Sta dat adres toe op de bron en probeer het opnieuw.",
+        "actions": {
+          "start": "Kopiëren starten",
+          "starting": "Starten…",
+          "recount": "Aantallen bijwerken",
+          "recounting": "Tellen…",
+          "cancel": "Deze import annuleren",
+          "retry": "Opnieuw proberen",
+          "retrying": "Starten…",
+          "pullAgain": "Opnieuw ophalen",
+          "remove": "Verwijderen"
+        },
+        "files": {
+          "title": "Bestanden die deze import leest",
+          "download": "Downloaden",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Opgeslagen verbindingen",
+          "description": "Verbindingen met bronsystemen waaruit u opnieuw kunt importeren. De inloggegevens blijven versleuteld in de geheimenkluis van dit account tot u de verbinding hier verwijdert.",
+          "columns": {
+            "name": "Naam",
+            "source": "Bron",
+            "details": "Verbinding",
+            "createdBy": "Toegevoegd door",
+            "lastUsed": "Laatst gebruikt",
+            "actions": "Acties"
+          },
+          "never": "Nooit",
+          "creatorUnknown": "Niet langer een gebruiker",
+          "on": "Aan",
+          "off": "Uit",
+          "inUse": "Een import gebruikt deze verbinding."
+        },
+        "trustedCertificate": "Deze verbinding aanvaardt een certificaat waarvan de bron niet kan aantonen dat het haar eigen is. De gegevens blijven versleuteld onderweg, maar niets bevestigt welke server antwoordde."
       },
       "snipeIt": {
         "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes en activiteitengeschiedenis op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",

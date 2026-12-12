@@ -1,0 +1,149 @@
+/**
+ * The pause between `check` and `pull`: what the source holds, what the
+ * options select, and whether the pipeline can convert it (FR26).
+ *
+ * The comparison exists because a pull has no size limit of its own but
+ * conversion does. Copying for half a day and then refusing to convert the
+ * result is the failure this prevents: the counts are known before a record is
+ * fetched, so a selection that cannot be converted is stopped at the review
+ * step with the limit, the count and the way under it.
+ */
+import { AMP_LIMITS } from '@alga-psa/migration-spec';
+import type { PullCheckResult, PullFeedDescriptor } from '@alga-psa/migration-sources';
+import type {
+  MigrationPullFeedStatus,
+  MigrationPullLimitBreach,
+  MigrationPullNarrowing,
+  MigrationPullProgress,
+} from './types';
+
+/** The limits a pull is compared with; the package's, not the pull's own. */
+export interface PullRowLimits {
+  rowsPerEntity: number;
+  rowsPerPackage: number;
+}
+
+export function pullRowLimits(): PullRowLimits {
+  return { rowsPerEntity: AMP_LIMITS.rowsPerEntity, rowsPerPackage: AMP_LIMITS.rowsPerPackage };
+}
+
+/** The options a feed's descriptor says can make its selection smaller. */
+function narrowingFor(descriptor: PullFeedDescriptor | undefined): MigrationPullNarrowing[] {
+  if (!descriptor) return [];
+  return [
+    ...(descriptor.filteredBySince ? ['since' as const] : []),
+    ...(descriptor.filteredByBoards ? ['excludeBoards' as const] : []),
+  ];
+}
+
+/**
+ * Which feeds are over the per-entity limit, and whether the selection as a
+ * whole is over the per-package one.
+ *
+ * A feed whose selection is not knowable before the pull (a comment feed under
+ * a `since` date follows the tickets) counts at what the source holds, and the
+ * breach says so: that number is an upper bound, and no date and no board
+ * choice can move it. Refusing to start on it was a dead end — an account with
+ * more comments than the limit could never be imported at all, however narrow
+ * the selection actually was — so an upper-bound breach is reported for the
+ * operator to read and the conversion limit is enforced where the real number
+ * finally exists. Every breach on a number the source itself counted still
+ * stops the pull.
+ *
+ * Each breach also carries the options that *can* reduce it, so the review step
+ * can name the control that will work instead of naming one that will not.
+ */
+export function pullLimitBreaches(
+  feeds: readonly MigrationPullFeedStatus[],
+  limits: PullRowLimits = pullRowLimits(),
+  descriptors: readonly PullFeedDescriptor[] = [],
+): MigrationPullLimitBreach[] {
+  const described = new Map(descriptors.map((descriptor) => [descriptor.feed, descriptor]));
+  const breaches: MigrationPullLimitBreach[] = [];
+  const narrowing = new Set<MigrationPullNarrowing>();
+  let total = 0;
+  let bounded = false;
+  for (const feed of feeds) {
+    const selected = feed.selected ?? feed.atSource;
+    if (selected === null || selected === undefined) continue;
+    const basis = feed.selected === null || feed.selected === undefined ? 'atSource' : 'selected';
+    const narrowedBy = narrowingFor(described.get(feed.feed));
+    total += selected;
+    if (basis === 'atSource') bounded = true;
+    for (const option of narrowedBy) narrowing.add(option);
+    if (selected > limits.rowsPerEntity) {
+      breaches.push({ scope: 'entity', feed: feed.feed, selected, limit: limits.rowsPerEntity, basis, narrowedBy });
+    }
+  }
+  if (total > limits.rowsPerPackage) {
+    breaches.push({
+      scope: 'package',
+      selected: total,
+      limit: limits.rowsPerPackage,
+      // A total with an upper bound in it is an upper bound.
+      basis: bounded ? 'atSource' : 'selected',
+      narrowedBy: [...narrowing],
+    });
+  }
+  return breaches;
+}
+
+/** The feed rows of a check, in the puller's own feed order. */
+export function pullFeedStatuses(
+  feeds: readonly PullFeedDescriptor[],
+  check: PullCheckResult,
+  previous: readonly MigrationPullFeedStatus[] = [],
+): MigrationPullFeedStatus[] {
+  const checked = new Map(check.feeds.map((feed) => [feed.feed, feed]));
+  const before = new Map(previous.map((feed) => [feed.feed, feed]));
+  return feeds.map((feed) => {
+    const found = checked.get(feed.feed);
+    const earlier = before.get(feed.feed);
+    return {
+      feed: feed.feed,
+      fileName: feed.fileName,
+      atSource: found?.atSource ?? null,
+      selected: found?.selected ?? null,
+      // A recount never forgets what a pull already received.
+      received: earlier?.received ?? 0,
+      parts: earlier?.parts ?? 0,
+      state: earlier?.state === 'stored' ? 'stored' : (found && !found.reachable ? 'failed' : 'pending'),
+      ...(found?.message ? { message: found.message } : {}),
+    };
+  });
+}
+
+/** The `pull_review` progress a finished check writes to the job row. */
+export function pullReviewProgress(
+  feeds: readonly PullFeedDescriptor[],
+  check: PullCheckResult,
+  previous: MigrationPullProgress | null,
+  limits: PullRowLimits = pullRowLimits(),
+): MigrationPullProgress {
+  const statuses = pullFeedStatuses(feeds, check, previous?.feeds ?? []);
+  return {
+    ...(previous ?? {}),
+    phase: 'review',
+    feeds: statuses,
+    ...(check.boards ? { boards: check.boards } : {}),
+    ...(check.unreadable && check.unreadable.length > 0 ? { unreadable: check.unreadable } : {}),
+    ...(check.address ? { addresses: [check.address] } : {}),
+    limits: { ...limits, breaches: pullLimitBreaches(statuses, limits, feeds) },
+  };
+}
+
+/**
+ * The breaches that refuse a start: the ones on a number the source counted.
+ * An upper-bound breach is a warning, because nothing the operator can choose
+ * here would ever clear it (see `pullLimitBreaches`).
+ */
+export function pullBlockingBreaches(
+  progress: MigrationPullProgress | null,
+): MigrationPullLimitBreach[] {
+  return (progress?.limits?.breaches ?? []).filter((breach) => (breach.basis ?? 'selected') === 'selected');
+}
+
+/** True when the selection cannot be converted and the pull must not start. */
+export function isPullOverLimit(progress: MigrationPullProgress | null): boolean {
+  return pullBlockingBreaches(progress).length > 0;
+}

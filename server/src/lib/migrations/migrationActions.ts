@@ -18,6 +18,10 @@ import type { AssetTypeField } from '@alga-psa/types';
 import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
+import { listSourceConnections } from './sourceConnections';
+import { listPullers } from '@alga-psa/migration-sources';
+import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
@@ -29,16 +33,23 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  isMigrationSourceOrigin,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
+  type MigrationJobSourceFile,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
+  type MigrationPullCapabilities,
+  type MigrationPullOptionsRecord,
+  type MigrationPullProgress,
   type MigrationSkipProvenance,
+  type MigrationSourceConnectionSummary,
+  type MigrationSourceType,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
@@ -120,6 +131,62 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
 }
 
 /**
+ * The operator's saved connections to source systems (FR13), for the list and
+ * for **Pull again**. Never a secret: the summary is the non-secret half of a
+ * connection and there is no read path to the credential at all.
+ *
+ * A read action, like `listMigrationJobs`; the four things that *change* a pull
+ * go through `/api/migrations/<jobId>/pull` instead, because those have to
+ * return a failure code the browser can translate and a production build
+ * replaces thrown server error text.
+ */
+export async function listMigrationSourceConnections(): Promise<MigrationSourceConnectionSummary[]> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return listSourceConnections(knex, tenant);
+}
+
+/**
+ * What the Connect tab renders itself from: which sources have a puller, the
+ * fields each one asks for, the options it supports, and the addresses this
+ * installation's pulls leave from right now (FR34a).
+ *
+ * The descriptors travel as data rather than being imported, so adding a source
+ * changes no browser code (FR1/FR2) and the puller package — which carries an
+ * HTTP client — stays out of the bundle.
+ */
+export async function getMigrationPullCapabilities(): Promise<MigrationPullCapabilities> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  const policy = await loadPullOutboundPolicy();
+  return {
+    sources: listPullers().map((puller) => ({
+      sourceType: puller.sourceType as MigrationSourceType,
+      fields: puller.fields.map((field) => ({
+        name: field.name,
+        kind: field.kind,
+        labelKey: field.labelKey,
+        ...(field.helpKey ? { helpKey: field.helpKey } : {}),
+        required: field.required,
+        ...(field.choices ? { choices: field.choices.map((choice) => ({ ...choice })) } : {}),
+        ...(field.defaultValue === undefined ? {} : { defaultValue: field.defaultValue }),
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
+      })),
+      options: { ...puller.options },
+      needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
+      feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
+    })),
+    // An administrator's own list replaces the lookup (FR34d); otherwise the
+    // runners alive right now are what the tab shows.
+    outboundAddresses: manualOutboundAddresses().length > 0
+      ? manualOutboundAddresses()
+      : await livePullRunnerAddresses(knex).catch(() => []),
+    allowPrivateAddresses: policy.allowPrivateAddresses ?? false,
+  };
+}
+
+/**
  * The one upload limit, read from the storage policy rather than restated in
  * the browser: the dialog shows it in its hint and refuses a larger selection
  * before it sends a byte (FR4, FR7).
@@ -161,7 +228,63 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     error: job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
+    sourceConnectionId: (job.source_connection_id as string | null) ?? null,
+    pullOptions: parsePullOptionsRecord(job.pull_options),
+    pullProgress: parsePullProgress(job.pull_progress),
+    sourceFiles: await migrationJobSourceFiles(db, job),
   };
+}
+
+/** The job's own pull options, however the driver hands jsonb back. */
+function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const options = value as { since?: unknown; excludeBoards?: unknown };
+  return {
+    since: typeof options.since === 'string' ? options.since : null,
+    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
+  };
+}
+
+function parsePullProgress(raw: unknown): MigrationPullProgress | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as MigrationPullProgress;
+}
+
+/**
+ * The files a pulled job's conversion reads, so the job page can list and offer
+ * them (F051). Named from the file store rather than the job row: the row keeps
+ * ids, and the store is what survives.
+ *
+ * One query for the whole list, and only for a job that pulled. This detail is
+ * what the job page polls every three seconds while a job runs; a round trip
+ * per file — up to sixty-four of them for a pull's parts — would make the poll
+ * of an ordinary uploaded job cost sixty-four more queries than it did before
+ * pulls existed, for a list that job never shows.
+ */
+async function migrationJobSourceFiles(
+  db: TenantDb,
+  job: Record<string, unknown>,
+): Promise<MigrationJobSourceFile[]> {
+  if (job.source_origin !== 'pull') return [];
+  const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+  const ids = (Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [])
+    .slice(0, 64);
+  if (ids.length === 0) return [];
+  const rows = await db.table('external_files')
+    .whereIn('file_id', ids)
+    .where({ is_deleted: false })
+    .select('file_id', 'original_name', 'file_size');
+  const stored = new Map(rows.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+    [row.file_id, row]
+  )));
+  // In the job row's order — which is feed and part order — and silent about an
+  // id the retention sweep has already reclaimed.
+  return ids.flatMap((fileId) => {
+    const row = stored.get(fileId);
+    return row ? [{ fileId, name: String(row.original_name), size: Number(row.file_size) }] : [];
+  });
 }
 
 export interface MigrationConfigurationOptions {
@@ -908,6 +1031,7 @@ function toSummary(
     completedAt: job.completed_at ? new Date(job.completed_at as string).toISOString() : null,
     ownerUserId: String(job.owner_user_id),
     entityCounts,
+    sourceOrigin: isMigrationSourceOrigin(job.source_origin) ? job.source_origin : 'upload',
   };
 }
 

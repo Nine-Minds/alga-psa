@@ -21,7 +21,10 @@ import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
 import { validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
-import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
+import { PullOptionUnsupported, getPuller, normalizePullOptions } from '@alga-psa/migration-sources';
+import { prepareSourceConnection, saveSourceConnection } from './sourceConnections';
 import {
   MspManagerUploadError,
   mspManagerImportNamespace,
@@ -42,11 +45,19 @@ export interface CreateMigrationJobInput {
   sourceAccountKey: unknown;
   /** Required for `generic`: what the spreadsheet's rows are. */
   entityType: unknown;
+  /** A new connection to save and pull from (FR20). Never with `fileIds`. */
+  connection?: unknown;
+  /** A connection already saved for this tenant. Never with `fileIds`. */
+  connectionId?: unknown;
+  /** Name for a new connection, shown in the saved-connections list. */
+  connectionName?: unknown;
+  /** The pull options the operator chose up front; the review step can change them. */
+  pullOptions?: unknown;
 }
 
 export interface CreatedMigrationJob {
   migrationJobId: string;
-  state: 'uploaded';
+  state: 'uploaded' | 'connecting';
 }
 
 /** One uploaded source file, as the database knows it. */
@@ -137,6 +148,15 @@ export async function createMigrationJob(
 ): Promise<CreatedMigrationJob> {
   if (!isMigrationSourceType(input.sourceType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const sourceType = input.sourceType;
+  // A job starts from files or from a connection, never both (FR20): the two
+  // answer the same question — where the records come from — and a request
+  // carrying both has no defensible interpretation.
+  if (input.connection !== undefined || input.connectionId !== undefined) {
+    if (input.fileIds !== undefined && input.fileIds !== null) {
+      throw new MspManagerUploadError('AMP_PULL_CONNECTION_WITH_FILES');
+    }
+    return createPullJob(knex, tenant, userId, sourceType, input);
+  }
   const fileIds = requireFileIds(input.fileIds);
   const files = await resolveMigrationSourceFiles(knex, tenant, fileIds);
   validateFileSet(sourceType, files, input.entityType);
@@ -195,4 +215,111 @@ export async function createMigrationJob(
   }
 
   return { migrationJobId, state: 'uploaded' };
+}
+
+/**
+ * A job that will fetch its own source files.
+ *
+ * The web server's whole part in a pull is here: validate the connection
+ * against the puller's descriptors, save it if it is new, write a row in
+ * `connecting`, and schedule `migration_pull`. It opens no connection to the
+ * source — that happens in the pull runner, which in Enterprise is the Temporal
+ * worker (NFR2) — and it writes no credential anywhere but the secret provider.
+ */
+async function createPullJob(
+  knex: Knex,
+  tenant: string,
+  userId: string,
+  sourceType: MigrationSourceType,
+  input: CreateMigrationJobInput,
+): Promise<CreatedMigrationJob> {
+  const puller = getPuller(sourceType);
+  if (!puller) throw new MspManagerUploadError('AMP_PULL_SOURCE_UNSUPPORTED');
+
+  // Checked before the row exists, so an option this source cannot apply is
+  // refused while the operator is still looking at the dialog.
+  let pullOptions;
+  try {
+    pullOptions = normalizePullOptions(puller.options, parsePullOptions(input.pullOptions));
+  } catch (error) {
+    if (error instanceof PullOptionUnsupported) throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+    throw error;
+  }
+
+  let connectionId: string;
+  if (typeof input.connectionId === 'string' && input.connectionId.length > 0) {
+    if (!UUID_RE.test(input.connectionId)) throw new MspManagerUploadError('AMP_PULL_CONNECTION_UNKNOWN');
+    const row = await loadPullConnectionRow(knex, tenant, input.connectionId);
+    // A connection from another source would authenticate against the wrong
+    // API with the wrong fields, so the mismatch is refused rather than coerced.
+    if (!row || row.source_type !== sourceType) throw new MspManagerUploadError('AMP_PULL_CONNECTION_UNKNOWN');
+    connectionId = input.connectionId;
+  } else {
+    const prepared = prepareSourceConnection({
+      sourceType,
+      name: input.connectionName,
+      connection: input.connection,
+    });
+    ({ connectionId } = await saveSourceConnection(knex, tenant, userId, prepared));
+  }
+
+  const accountKey = typeof input.sourceAccountKey === 'string' && input.sourceAccountKey.trim().length > 0
+    ? input.sourceAccountKey.trim()
+    : 'default';
+  // Throws AMP_MSP_ACCOUNT_INVALID; **Pull again** reuses the previous key so
+  // the import ledger recognises what it already brought across (FR30).
+  mspManagerImportNamespace(tenant, accountKey);
+
+  await initializeJobRunner();
+  const runner = await getJobRunner();
+
+  const [inserted] = await tenantDb(knex, tenant).table('migration_jobs').insert({
+    tenant,
+    owner_user_id: userId,
+    source_file_ids: JSON.stringify([]),
+    source_file_id: null,
+    source_file_name: SOURCE_DISPLAY_NAMES[sourceType] ?? sourceType,
+    source_type: sourceType,
+    source_account_key: accountKey,
+    entity_type: null,
+    source_origin: 'pull',
+    source_connection_id: connectionId,
+    pull_options: JSON.stringify(pullOptions),
+    state: 'connecting',
+  }).returning('migration_job_id');
+  const migrationJobId = inserted.migration_job_id ?? inserted;
+
+  try {
+    // Ids only: the payload is Temporal workflow input, which is retained in
+    // history and readable by whoever operates the cluster (FR15/FR18).
+    await runner.scheduleJob(MIGRATION_PULL_JOB, {
+      tenantId: tenant,
+      userId,
+      migrationJobId,
+      metadata: { user_id: userId, migrationJobId },
+    });
+  } catch (error) {
+    logger.error('[migrations] could not schedule a pull', { tenant, migrationJobId, error });
+    await tenantDb(knex, tenant).table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'connecting' })
+      .update({ state: 'failed', failure_code: 'scheduling_failed', error: 'The pull could not be scheduled', updated_at: knex.fn.now() });
+    throw error;
+  }
+
+  return { migrationJobId, state: 'connecting' };
+}
+
+/** The options as the request may carry them; anything else is refused. */
+function parsePullOptions(raw: unknown): { since?: string | null; excludeBoards?: string[] } {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+  const value = raw as { since?: unknown; excludeBoards?: unknown };
+  const since = value.since === undefined || value.since === null || value.since === ''
+    ? null
+    : typeof value.since === 'string' ? value.since : (() => { throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED'); })();
+  const excludeBoards = value.excludeBoards === undefined ? [] : value.excludeBoards;
+  if (!Array.isArray(excludeBoards) || excludeBoards.some((board) => typeof board !== 'string')) {
+    throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+  }
+  return { since, excludeBoards: excludeBoards as string[] };
 }

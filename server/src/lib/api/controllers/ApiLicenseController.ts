@@ -75,7 +75,12 @@ const LICENSE_ERROR_MAP: Record<LicenseServiceErrorCode, { status: number; code:
   secret_storage_error: { status: 500, code: 'INTERNAL_ERROR' },
 };
 
-const CHECKOUT_ERROR_MAP: Record<AssetCheckoutErrorCode, { status: number; code: string }> = {
+// Partial: only the AssetCheckoutErrorCode values the license checkout/check-in
+// paths can actually throw are listed here. Product/inventory-only codes (e.g.
+// `product_not_found`, `insufficient_stock`) never reach this controller; the
+// `?? { status: 400, code: 'VALIDATION_ERROR' }` fallback in mapError() covers
+// any AssetCheckoutErrorCode not enumerated below.
+const CHECKOUT_ERROR_MAP: Partial<Record<AssetCheckoutErrorCode, { status: number; code: string }>> = {
   license_not_found: { status: 404, code: 'NOT_FOUND' },
   asset_not_found: { status: 404, code: 'NOT_FOUND' },
   checkout_not_found: { status: 404, code: 'NOT_FOUND' },

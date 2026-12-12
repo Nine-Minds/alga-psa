@@ -426,6 +426,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   migration_identity_mappings: { scope: 'tenant' },
   migration_mapping_profiles: { scope: 'tenant' },
   migration_reports: { scope: 'tenant' },
+  migration_source_connections: { scope: 'tenant' },
   mobile_auth_otts: { scope: 'tenant' },
   mobile_push_tokens: { scope: 'tenant' },
   mobile_refresh_tokens: { scope: 'tenant' },

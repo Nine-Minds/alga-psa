@@ -2703,6 +2703,16 @@
         "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
         "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
         "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}.",
+        "pullSourceUnsupported": "Z tym źródłem nie można się jeszcze połączyć. Wyeksportuj jego dane i przesłij pliki.",
+        "pullConnectionInvalid": "Sprawdź dane połączenia: czegoś brakuje lub postać nie jest tą, której oczekuje to źródło.",
+        "pullConnectionWithFiles": "Import rozpoczyna się od przesłanych plików albo od połączenia, nie od obu naraz.",
+        "pullConnectionUnknown": "To zapisane połączenie już nie istnieje. Zapisz połączenie ponownie.",
+        "pullConnectionInUse": "Tego połączenia używa import, który nadal trwa. Poczekaj na jego koniec albo go anuluj, a potem usuń połączenie.",
+        "pullConnectionLimit": "To konto przechowuje już tyle zapisanych połączeń, ile wolno. Usuń jedno, które nie jest już potrzebne.",
+        "pullOptionUnsupported": "To źródło nie potrafi ograniczyć danych w taki sposób. Wybierz inne opcje.",
+        "pullStateInvalid": "Ten import jest już dalej, więc ta czynność nie ma zastosowania. Odśwież stronę.",
+        "pullOverLimit": "Wybór jest większy, niż jeden import potrafi przekształcić. Zawęź go późniejszą datą albo pomiń część tablic.",
+        "pullAlreadyRunning": "Inny import tego konta już pobiera dane. Ten rozpocznie się po jego zakończeniu.",
         "snipeItFilesInvalid": "Wybierz niepuste pliki eksportu JSON z Snipe-IT (w tym hardware.json).",
         "snipeItFeedMissing": "Brak wymaganych plików Snipe-IT: {{files}}.",
         "snipeItFeedDuplicate": "Zduplikowane pliki Snipe-IT: {{files}}. Wybierz tylko jeden plik na źródło.",
@@ -3061,6 +3071,7 @@
         "sourceNotDeclared": "Nie określono systemu źródłowego",
         "producer": "Twórca: {{producer}}",
         "uploaded": "Przesłano {{timestamp}}",
+        "started": "Rozpoczęto {{timestamp}}",
         "lifecycleAria": "Cykl życia migracji",
         "inspecting": "Trwa sprawdzanie pakietu i przygotowywanie danych",
         "packageSuffix": "(pakiet {{packageId}})",
@@ -3068,6 +3079,7 @@
         "rejectedBody": "Ten pakiet został odrzucony podczas sprawdzania; nie przygotowano żadnych danych i nic nie zostanie z niego zaimportowane. Popraw pakiet w systemie źródłowym i prześlij nowy.",
         "rejectionDetails": "Szczegóły odrzucenia",
         "converting": "Przesłane pliki są konwertowane i sprawdzane w tle",
+        "convertingPulled": "Skopiowane rekordy są konwertowane i sprawdzane w tle",
         "findings": "Co wykryła walidacja",
         "failureDetails": "Szczegóły błędu",
         "conversionNotes": "Co konwersja pominęła lub zmieniła",
@@ -3272,7 +3284,10 @@
         "completed_with_errors": "Ukończono z błędami",
         "failed": "Niepowodzenie",
         "cancelled": "Anulowano",
-        "pending": "Oczekujące"
+        "pending": "Oczekujące",
+        "connecting": "Łączenie",
+        "pull_review": "Gotowe do pobrania",
+        "pulling": "Pobieranie"
       },
       "steps": {
         "inspect": "Sprawdź",
@@ -3327,7 +3342,152 @@
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
-        "unknown": "Nie udało się przygotować tego importu."
+        "unknown": "Nie udało się przygotować tego importu.",
+        "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
+        "sourcePermissionMissing": "Źródło przyjęło dane uwierzytelniające, ale nie zwraca danych. Nadaj temu kontu prawo odczytu danych przez API i spróbuj ponownie.",
+        "sourceUnreachable": "System źródłowy nie odpowiedział. Sprawdź adres oraz to, czy przyjmuje połączenia z tej instalacji, i spróbuj ponownie.",
+        "sourceAddressRefused": "Migracja nie może łączyć się z tym adresem. Pobieranie sięga wyłącznie adresów publicznych; dla źródła w sieci prywatnej potrzebna jest zgoda administracji.",
+        "sourceTlsFailed": "Nie udało się ustanowić szyfrowanego połączenia ze źródłem. Sprawdź certyfikat albo zezwól w połączeniu na certyfikat niezweryfikowany.",
+        "sourceFeedMissing": "Część danych potrzebnych do tego importu jest niedostępna w źródle. Sekcja pobierania pokazuje, czego nie udało się odczytać.",
+        "sourceConnectionRemoved": "Zapisane połączenie tego importu zostało usunięte. Zapisz je ponownie, aby kontynuować.",
+        "sourcePullStalled": "Źródło przestało przesyłać dane, więc pobieranie zostało zatrzymane. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullFailed": "Nie udało się ukończyć pobierania. Spróbuj ponownie: zostanie podjęte od miejsca przerwania.",
+        "sourcePullIncomplete": "Części skopiowanych danych nie udało się już znaleźć, więc nie zostały zaimportowane. Spróbuj ponownie, aby skopiować je od początku.",
+        "pullProxyUnavailable": "Ta instalacja kieruje ruch migracji przez serwer proxy, który był nieosiągalny. Poproś administrację o jego sprawdzenie; system źródłowy nie jest przyczyną.",
+        "pullProxyRefused": "Wychodzący serwer proxy tej instalacji odrzucił połączenie. Poproś administrację o sprawdzenie jego danych uwierzytelniających i dozwolonych miejsc docelowych; dane źródła nie zostały odrzucone."
+      },
+      "pull": {
+        "dialogTitle": "Rozpocznij migrację",
+        "tabs": {
+          "connect": "Połącz",
+          "upload": "Przesłij pliki"
+        },
+        "connect": {
+          "description": "Alga sama łączy się z systemem źródłowym i pobiera dane. Przed skopiowaniem czegokolwiek zobaczysz, co zawiera źródło i co wybierają ustawione opcje.",
+          "savedLabel": "Użyj zapisanego połączenia",
+          "savedNew": "Nowe połączenie",
+          "nameLabel": "Nazwa tego połączenia",
+          "nameHelp": "Widoczna na liście zapisanych połączeń.",
+          "whatYouNeed": "Co jest potrzebne",
+          "permission": {
+            "generic": "Konto w systemie źródłowym z prawem odczytu danych przez jego API.",
+            "mspmanager-odata": "Konto MSP Manager, którego rola ma uprawnienie „Read data via Public API”.",
+            "connectwise-psa-csv": "Logowanie SQL Server z prawem odczytu bazy ConnectWise oraz reguła zapory, która przepuszcza do niej tę instalację."
+          },
+          "addresses": "Źródło musi przyjmować połączenia z tych adresów:",
+          "addressesNote": "To adresy, z których obecnie wychodzą importy. Mogą się zmienić po aktualizacji tej instalacji; jeśli kopiowanie zostanie odrzucone, zezwól na adres podany w komunikacie i spróbuj ponownie.",
+          "addressesUnknown": "Ta instalacja nie zgłosiła adresu, z którego wychodzą jej importy. Zapytaj administrację, zanim zezwolisz na połączenia w systemie źródłowym.",
+          "privateAllowed": "Ta instalacja jest skonfigurowana tak, aby sięgać do systemów źródłowych w sieciach prywatnych oraz publicznych.",
+          "credentialNotice": "Wpisane dane uwierzytelniające zapisujemy w magazynie sekretów tego konta, zaszyfrowane, i czyta je tylko import, który ich używa. Pozostają tam do usunięcia połączenia, co można zrobić poniżej, w „Zapisane połączenia”.",
+          "readOnlyAdvice": "Użyj w systemie źródłowym konta tylko do odczytu; możesz odebrać mu prawa tam w dowolnym momencie.",
+          "optional": "(opcjonalnie)",
+          "submit": "Połącz i kontynuuj",
+          "connecting": "Łączenie…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Adres API",
+            "baseUrlHelp": "Zostaw bez zmian, chyba że N-able podał inny adres OData.",
+            "apiKey": "Klucz API",
+            "apiKeyHelp": "Od użytkownika MSP Manager, którego rola może czytać dane przez publiczne API. Podaj ten klucz albo nazwę użytkownika i hasło.",
+            "username": "Nazwa użytkownika",
+            "password": "Hasło"
+          },
+          "connectwise": {
+            "host": "Adres serwera",
+            "hostHelp": "Nazwa hosta instancji SQL Server, na której znajduje się baza ConnectWise.",
+            "port": "Port",
+            "database": "Nazwa bazy danych",
+            "databaseHelp": "Baza ConnectWise Manage, zwykle cwwebapp_<firma>.",
+            "username": "Nazwa logowania",
+            "password": "Hasło",
+            "encryption": "Szyfrowanie",
+            "encryptionHelp": "Instancje w chmurze wymagają „Ścisłego”; wybierz „Negocjowane” tylko wtedy, gdy ścisłe zostanie odrzucone.",
+            "encryptionStrict": "Ścisłe (TDS 8.0)",
+            "encryptionMandatory": "Negocjowane",
+            "trustServerCertificate": "Przyjmij certyfikat, którego ten serwer nie potrafi potwierdzić",
+            "trustServerCertificateHelp": "Pozostaw wyłączone, chyba że baza używa certyfikatu niepodpisanego przez żaden urząd. Połączenie pozostaje zaszyfrowane w obu przypadkach, ale niezweryfikowany certyfikat nie potwierdza, który serwer odpowiedział."
+          }
+        },
+        "section": {
+          "title": "Kopiowanie z {{source}}",
+          "connecting": "Łączenie ze źródłem i liczenie jego zawartości. Ten widok odświeża się sam.",
+          "pulling": "Kopiowanie rekordów ze źródła. Ten widok odświeża się sam, a kopiowanie trwa dalej po zamknięciu strony.",
+          "reviewBody": "Wybierz, co przenieść, a potem rozpocznij kopiowanie. Do tego czasu nic nie jest kopiowane ze źródła.",
+          "recordBody": "Co ten import skopiował ze źródła.",
+          "finishedAt": "Zakończono {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dane",
+          "atSource": "W źródle",
+          "selected": "Wybrane",
+          "received": "Odebrane",
+          "state": "Stan",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Oczekuje",
+          "pulling": "Kopiowanie",
+          "stored": "Skopiowano",
+          "failed": "Niepowodzenie"
+        },
+        "options": {
+          "sinceLabel": "Tylko rekordy zmienione od dnia",
+          "sinceHelp": "Pozostaw puste, aby przenieść wszystko. Klienci, lokalizacje, kontakty i zasoby zawsze przenoszone są w całości, aby żadne zgłoszenie nie dotarło bez nich.",
+          "boardsLabel": "Tablice do pominięcia",
+          "boardOption": "{{board}} ({{count}} zgłoszeń)",
+          "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
+          "since": "Rekordy zmienione od {{date}}",
+          "sinceNone": "Wszystko, co zawiera źródło",
+          "excluded": "Pominięte tablice: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: wybrano {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "package": "Wybrano łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}.",
+          "advice": "Wybierz późniejszą datę albo pomiń więcej tablic, aby wybór zmieścił się w limicie.",
+          "adviceSince": "Wybierz późniejszą datę, aby wybór zmieścił się w limicie.",
+          "adviceBoards": "Pomiń więcej tablic, aby wybór zmieścił się w limicie.",
+          "adviceFixed": "Te rekordy są zawsze kopiowane w całości, więc żadna opcja tutaj ich nie zmniejszy. Tego źródła nie da się jeszcze zaimportować w jednym przebiegu: anuluj ten import i zapytaj wsparcie Alga o przeniesienie go etapami.",
+          "unknown": "{{feed}}: źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownPackage": "Źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownAdvice": "Kopiowanie można rozpocząć. Jeśli przyjdzie więcej rekordów niż limit, przekształcenie je odrzuci i nic nie zostanie zaimportowane, więc węższy wybór jest bezpieczniejszy."
+        },
+        "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",
+        "failedFrom": "Próba wyszła z adresu {{address}}. Zezwól na ten adres w systemie źródłowym i spróbuj ponownie.",
+        "actions": {
+          "start": "Rozpocznij kopiowanie",
+          "starting": "Uruchamianie…",
+          "recount": "Zaktualizuj liczby",
+          "recounting": "Liczenie…",
+          "cancel": "Anuluj ten import",
+          "retry": "Spróbuj ponownie",
+          "retrying": "Uruchamianie…",
+          "pullAgain": "Pobierz ponownie",
+          "remove": "Usuń"
+        },
+        "files": {
+          "title": "Pliki, które czyta ten import",
+          "download": "Pobierz",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Zapisane połączenia",
+          "description": "Połączenia z systemami źródłowymi, z których można importować ponownie. Dane uwierzytelniające pozostają zaszyfrowane w magazynie sekretów tego konta do usunięcia połączenia w tym miejscu.",
+          "columns": {
+            "name": "Nazwa",
+            "source": "Źródło",
+            "details": "Połączenie",
+            "createdBy": "Dodane przez",
+            "lastUsed": "Ostatnie użycie",
+            "actions": "Działania"
+          },
+          "never": "Nigdy",
+          "creatorUnknown": "Już nie jest użytkownikiem",
+          "on": "Włączone",
+          "off": "Wyłączone",
+          "inUse": "Z tego połączenia korzysta import."
+        },
+        "trustedCertificate": "To połączenie przyjmuje certyfikat, którego źródło nie potrafi potwierdzić jako własnego. Dane nadal są szyfrowane w przesyle, ale nic nie potwierdza, który serwer odpowiedział."
       },
       "snipeIt": {
         "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania oraz historię aktywności — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",

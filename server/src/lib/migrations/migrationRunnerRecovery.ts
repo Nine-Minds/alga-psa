@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { withMigrationApplyLock } from './migrationApplyLock';
 import type { MigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { PREPARE_ABANDONED_MS } from '@alga-psa/jobs/lib/migrations/preparationClaim';
+import { PULL_ABANDONED_MS } from '@alga-psa/jobs/lib/migrations/pullClaim';
 
 /** Best-effort recovery on read screens; an unavailable apply endpoint must not block reads. */
 export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string, migrationJobId: string): Promise<void> {
@@ -37,6 +38,14 @@ export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string
  * alive, so an unstamped row older than {@link PREPARE_ABANDONED_MS} belongs to
  * nobody and becomes a failed job with a reason.
  *
+ * A pull needs it for the same reason and gets the same treatment, with its own
+ * window: `connecting` and `pulling` are owned by `migration_pull`, which
+ * stamps the row every thirty seconds and — unlike preparation — has no stale
+ * takeover at all, so a killed runner would otherwise leave the job page
+ * spinning on "Copying records…" with no way out but cancelling. A pull that is
+ * given up on here keeps its checkpoint and its stored parts, so **Try again**
+ * resumes it rather than starting the copy over (FR24).
+ *
  * Nothing else is touched: the sources stay (`cleanupMigrationSources` keeps
  * them for a failed job), so a later delivery or a re-upload can still convert
  * them, and a slow attempt that wakes up and finishes still writes its own
@@ -46,20 +55,45 @@ export async function reclaimAbandonedPreparations(knex: Knex, tenant: string): 
   if (!await knex.schema.hasColumn('migration_jobs', 'failure_code')) return 0;
   // One code for both, because it is one step to the operator ("upload the
   // files again"); the stored detail says which half stopped reporting.
-  const converting = await failAbandoned(knex, tenant, 'converting', 'Preparation stopped reporting before it finished');
-  const inspecting = await failAbandoned(knex, tenant, 'inspecting', 'Staging stopped reporting before it finished');
-  return converting + inspecting;
+  const converting = await failAbandoned(knex, tenant, {
+    state: 'converting', detail: 'Preparation stopped reporting before it finished',
+  });
+  const inspecting = await failAbandoned(knex, tenant, {
+    state: 'inspecting', detail: 'Staging stopped reporting before it finished',
+  });
+  // `source_pull_failed` says what the operator needs: try again, and it
+  // continues from where it left off.
+  const connecting = await failAbandoned(knex, tenant, {
+    state: 'connecting',
+    detail: 'Connecting to the source stopped reporting before it finished',
+    failureCode: 'source_pull_failed',
+    abandonedMs: PULL_ABANDONED_MS,
+  });
+  const pulling = await failAbandoned(knex, tenant, {
+    state: 'pulling',
+    detail: 'The pull stopped reporting before it finished',
+    failureCode: 'source_pull_failed',
+    abandonedMs: PULL_ABANDONED_MS,
+  });
+  return converting + inspecting + connecting + pulling;
 }
 
-async function failAbandoned(knex: Knex, tenant: string, state: string, detail: string): Promise<number> {
+interface AbandonedState {
+  state: string;
+  detail: string;
+  failureCode?: MigrationFailureCode;
+  abandonedMs?: number;
+}
+
+async function failAbandoned(knex: Knex, tenant: string, abandoned: AbandonedState): Promise<number> {
   return tenantDb(knex, tenant)
     .table('migration_jobs')
-    .where({ state })
-    .where('updated_at', '<=', new Date(Date.now() - PREPARE_ABANDONED_MS))
+    .where({ state: abandoned.state })
+    .where('updated_at', '<=', new Date(Date.now() - (abandoned.abandonedMs ?? PREPARE_ABANDONED_MS)))
     .update({
       state: 'failed',
-      failure_code: 'preparation_abandoned' satisfies MigrationFailureCode,
-      error: detail,
+      failure_code: (abandoned.failureCode ?? 'preparation_abandoned') satisfies MigrationFailureCode,
+      error: abandoned.detail,
       completed_at: knex.fn.now(),
       updated_at: knex.fn.now(),
     });

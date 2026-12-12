@@ -17,7 +17,10 @@ import type {
   MigrationMatchKey,
   MigrationOutcomeClaim,
   MigrationPlannedOutcome,
+  MigrationPullSourceDescriptor,
   MigrationSkipProvenance,
+  MigrationSourceOrigin,
+  MigrationSourceType,
 } from '@/lib/migrations/types';
 
 /** Visual tone + label for every migration job state. */
@@ -27,6 +30,9 @@ export interface MigrationStateBadge {
 }
 
 export const MIGRATION_STATE_BADGES: Record<MigrationJobState, MigrationStateBadge> = {
+  connecting: { label: 'Connecting', variant: 'info' },
+  pull_review: { label: 'Ready to pull', variant: 'warning' },
+  pulling: { label: 'Pulling', variant: 'info' },
   uploaded: { label: 'Uploaded', variant: 'default-muted' },
   converting: { label: 'Converting', variant: 'info' },
   inspecting: { label: 'Inspecting', variant: 'info' },
@@ -309,6 +315,12 @@ export const MIGRATION_STEP_LABELS: Record<MigrationStep, string> = {
  */
 export function migrationStepForState(state: MigrationJobState): MigrationStep | null {
   switch (state) {
+    // A pull precedes the package the stepper describes: the job page shows the
+    // pull section instead, as it does for a rejection.
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return null;
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -335,6 +347,10 @@ export function migrationStepForState(state: MigrationJobState): MigrationStep |
 /** Steps the operator may open for a job in the given state. */
 export function migrationStepsAvailable(state: MigrationJobState): MigrationStep[] {
   switch (state) {
+    case 'connecting':
+    case 'pull_review':
+    case 'pulling':
+      return [];
     case 'uploaded':
     case 'converting':
     case 'inspecting':
@@ -358,9 +374,32 @@ export function migrationStepsAvailable(state: MigrationJobState): MigrationStep
   }
 }
 
+/**
+ * Does the job page belong to the pull rather than to the package?
+ *
+ * The three states before `uploaded` are the pull's, and so is a pull that
+ * failed or was cancelled *before it finished* — the cause and **Try again**
+ * are what the operator came for. What decides the last case is the pull's own
+ * phase and not the job's state: the pull leaves its record behind for good, so
+ * a conversion that failed afterwards is `failed` with a pull record too, and
+ * belongs to the panels that can explain it.
+ */
+export function isMigrationPullStage(details: {
+  sourceOrigin?: MigrationSourceOrigin | null;
+  state: MigrationJobState;
+  pullProgress?: { phase?: string } | null;
+}): boolean {
+  if (details.sourceOrigin !== 'pull') return false;
+  if (['connecting', 'pull_review', 'pulling'].includes(details.state)) return true;
+  if (details.state !== 'failed' && details.state !== 'cancelled') return false;
+  return Boolean(details.pullProgress) && details.pullProgress?.phase !== 'stored';
+}
+
 /** States that change on their own and therefore warrant polling. */
 export function isMigrationStateTransient(state: MigrationJobState): boolean {
-  return ['uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
+  // `pull_review` is not here: it waits for the operator, like
+  // `needs_configuration`, and polling it would refresh a form being filled in.
+  return ['connecting', 'pulling', 'uploaded', 'converting', 'inspecting', 'preflighting', 'queued', 'applying'].includes(state);
 }
 
 /** Trigger a browser download of in-memory text (CSV/JSON report exports). */
@@ -376,13 +415,38 @@ export function downloadTextFile(fileName: string, contents: string, mimeType: s
   URL.revokeObjectURL(url);
 }
 
+function migrationIntlLocale(locale: string): string {
+  return ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
+}
+
 export function formatMigrationTimestamp(value: string | null | undefined, locale: string): string {
   if (!value) {
     return '—';
   }
   const parsed = new Date(value);
-  const intlLocale = ({ es: 'es-419', pt: 'pt-BR', xx: 'en', yy: 'en' } as Record<string, string>)[locale] ?? locale;
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(intlLocale);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString(migrationIntlLocale(locale));
+}
+
+const DATE_ONLY_SINCE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A `since` option is either the calendar date the operator picked in the date
+ * input or a timestamp (the CLI accepts one). A calendar date is shown as that
+ * date and nothing else: `new Date('2025-01-01')` is UTC midnight, so handing
+ * it to `formatMigrationTimestamp` in a browser behind UTC names the day
+ * before — the review step's input said January 1 and the summary of the very
+ * same pull said December 31, 7:00 PM. The date is read back in UTC, which is
+ * the zone it was written in, so the summary repeats the operator's choice.
+ */
+export function formatMigrationSince(value: string | null | undefined, locale: string): string {
+  if (!value) {
+    return '—';
+  }
+  if (!DATE_ONLY_SINCE.test(value)) {
+    return formatMigrationTimestamp(value, locale);
+  }
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
@@ -660,6 +724,46 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.uploadInterrupted',
     defaultValue: 'The upload was interrupted before it finished. Select the files again and retry.',
   },
+  AMP_PULL_SOURCE_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullSourceUnsupported',
+    defaultValue: 'This source cannot be connected to yet. Export its data and upload the files instead.',
+  },
+  AMP_PULL_CONNECTION_INVALID: {
+    key: 'importExport.migration.errors.pullConnectionInvalid',
+    defaultValue: 'Check the connection details: something is missing or not in the form this source expects.',
+  },
+  AMP_PULL_CONNECTION_WITH_FILES: {
+    key: 'importExport.migration.errors.pullConnectionWithFiles',
+    defaultValue: 'An import starts either from uploaded files or from a connection, not both.',
+  },
+  AMP_PULL_CONNECTION_UNKNOWN: {
+    key: 'importExport.migration.errors.pullConnectionUnknown',
+    defaultValue: 'That saved connection no longer exists. Save the connection again.',
+  },
+  AMP_PULL_CONNECTION_IN_USE: {
+    key: 'importExport.migration.errors.pullConnectionInUse',
+    defaultValue: 'This connection is being used by an import that is still running. Wait for it to finish or cancel it, then remove the connection.',
+  },
+  AMP_PULL_CONNECTION_LIMIT: {
+    key: 'importExport.migration.errors.pullConnectionLimit',
+    defaultValue: 'This account already keeps as many saved connections as it may. Remove one you no longer need.',
+  },
+  AMP_PULL_OPTION_UNSUPPORTED: {
+    key: 'importExport.migration.errors.pullOptionUnsupported',
+    defaultValue: 'This source cannot narrow the data that way. Choose different options.',
+  },
+  AMP_PULL_STATE_INVALID: {
+    key: 'importExport.migration.errors.pullStateInvalid',
+    defaultValue: 'This import has moved on, so that action no longer applies. Refresh the page.',
+  },
+  AMP_PULL_OVER_LIMIT: {
+    key: 'importExport.migration.errors.pullOverLimit',
+    defaultValue: 'The selection is larger than one import can convert. Narrow it with a later date or by leaving boards out.',
+  },
+  AMP_PULL_ALREADY_RUNNING: {
+    key: 'importExport.migration.errors.pullAlreadyRunning',
+    defaultValue: 'Another import for this account is already pulling. It will start when that one finishes.',
+  },
 };
 
 const MIGRATION_UPLOAD_ERROR_FALLBACK: MigrationUploadErrorCopy = {
@@ -744,6 +848,56 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.stagingFailed',
     defaultValue: 'The validated package could not be staged. Please try again.',
   },
+  // Pulling from the source system. Each one names the thing to change: the
+  // credential, the source account's permission, the firewall, the connection.
+  source_auth_failed: {
+    key: 'importExport.migration.failures.sourceAuthFailed',
+    defaultValue: 'The source system refused these credentials. Check them in the source, then save the connection again.',
+  },
+  source_permission_missing: {
+    key: 'importExport.migration.failures.sourcePermissionMissing',
+    defaultValue: 'The source accepted the credentials but will not return data. Give that account permission to read the data through the API, then try again.',
+  },
+  source_unreachable: {
+    key: 'importExport.migration.failures.sourceUnreachable',
+    defaultValue: 'The source system did not answer. Check the address and that it accepts connections from this installation, then try again.',
+  },
+  source_address_refused: {
+    key: 'importExport.migration.failures.sourceAddressRefused',
+    defaultValue: 'That address is not one a migration may connect to. A pull reaches public addresses only; a source on a private network needs your administrator to allow it.',
+  },
+  source_tls_failed: {
+    key: 'importExport.migration.failures.sourceTlsFailed',
+    defaultValue: 'The encrypted connection to the source could not be established. Check the certificate, or allow an untrusted certificate on the connection.',
+  },
+  source_feed_missing: {
+    key: 'importExport.migration.failures.sourceFeedMissing',
+    defaultValue: 'Part of the data this import needs is not available in the source. The pull section lists what could not be read.',
+  },
+  source_connection_removed: {
+    key: 'importExport.migration.failures.sourceConnectionRemoved',
+    defaultValue: 'The saved connection this import pulls from was removed. Save it again to continue.',
+  },
+  source_pull_stalled: {
+    key: 'importExport.migration.failures.sourcePullStalled',
+    defaultValue: 'The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.',
+  },
+  source_pull_failed: {
+    key: 'importExport.migration.failures.sourcePullFailed',
+    defaultValue: 'The pull could not be completed. Try again: it continues from where it left off.',
+  },
+  source_pull_incomplete: {
+    key: 'importExport.migration.failures.sourcePullIncomplete',
+    defaultValue: 'Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.',
+  },
+  pull_proxy_unavailable: {
+    key: 'importExport.migration.failures.pullProxyUnavailable',
+    defaultValue: 'This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.',
+  },
+  pull_proxy_refused: {
+    key: 'importExport.migration.failures.pullProxyRefused',
+    defaultValue: 'This installation\'s outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected.',
+  },
 };
 
 /** The translated reason a job failed, or null when it carries no code. */
@@ -758,6 +912,69 @@ export function migrationFailureMessage(
 
 /** Every failure code, exposed so a test can assert copy coverage. */
 export const MIGRATION_FAILURE_CODE_LIST: readonly MigrationFailureCode[] = MIGRATION_FAILURE_CODES;
+
+/**
+ * The sources the migration dialog offers, in the order it offers them, with
+ * the name each goes by.
+ *
+ * These are product names and not copy, so they are not translated — and they
+ * live here rather than inside the dialog because the saved-connections list
+ * has to call the same source by the same name. A new source is one entry.
+ */
+export const MIGRATION_SOURCE_PICKER: ReadonlyArray<{
+  sourceType: MigrationSourceType;
+  /** null means "there is no brand name"; the copy below supplies one. */
+  brand: string | null;
+}> = [
+  { sourceType: 'generic', brand: null },
+  { sourceType: 'snipeit', brand: 'Snipe-IT' },
+  { sourceType: 'mspmanager-odata', brand: 'N-able MSP Manager' },
+  { sourceType: 'connectwise-psa-csv', brand: 'ConnectWise PSA (Manage)' },
+];
+
+/** What to call a source on screen; its own name, or the generic label. */
+export function migrationSourceTypeLabel(sourceType: string, translate: MigrationTranslate): string {
+  const entry = MIGRATION_SOURCE_PICKER.find((candidate) => candidate.sourceType === sourceType);
+  if (entry?.brand) return entry.brand;
+  if (entry?.sourceType === 'generic') {
+    return translate('importExport.migration.mspManager.generic', { defaultValue: 'AMP package or generic CSV/XLSX' });
+  }
+  // A source whose entry is gone is still named, by the only name there is.
+  return sourceType;
+}
+
+/**
+ * A saved connection's non-secret summary, in the operator's own language.
+ *
+ * The stored summary is keyed by the puller's field names — `baseUrl`,
+ * `trustServerCertificate` — which are code, not copy. The descriptors that
+ * built the form carry the label for each one, and a select's choices carry
+ * theirs, so the same words appear in the list as in the form that made it.
+ * A field no descriptor knows (a source whose puller is gone) falls back to its
+ * own name rather than disappearing.
+ */
+export function migrationConnectionSummary(
+  connection: { sourceType: string; summary: Record<string, string | number | boolean> },
+  sources: readonly MigrationPullSourceDescriptor[],
+  translate: MigrationTranslate,
+): string {
+  const fields = sources.find((source) => source.sourceType === connection.sourceType)?.fields ?? [];
+  const described = new Map(fields.map((field) => [field.name, field] as const));
+  return Object.entries(connection.summary ?? {})
+    .map(([name, value]) => {
+      const field = described.get(name);
+      const label = field ? translate(field.labelKey, { defaultValue: name }) : name;
+      if (typeof value === 'boolean') {
+        return `${label}: ${translate(
+          `importExport.migration.pull.connections.${value ? 'on' : 'off'}`,
+          { defaultValue: value ? 'On' : 'Off' },
+        )}`;
+      }
+      const choice = field?.choices?.find((candidate) => candidate.value === String(value));
+      return `${label}: ${choice ? translate(choice.labelKey, { defaultValue: choice.value }) : String(value)}`;
+    })
+    .join(' · ');
+}
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {

@@ -2695,6 +2695,16 @@
         "invalidConflictResolution": "Invalid conflict resolution.",
         "conflictResolutionState": "Conflict resolutions cannot change while the job is {{state}}.",
         "fieldOverrideState": "Field overrides cannot change while the job is {{state}}.",
+        "pullSourceUnsupported": "This source cannot be connected to yet. Export its data and upload the files instead.",
+        "pullConnectionInvalid": "Check the connection details: something is missing or not in the form this source expects.",
+        "pullConnectionWithFiles": "An import starts either from uploaded files or from a connection, not both.",
+        "pullConnectionUnknown": "That saved connection no longer exists. Save the connection again.",
+        "pullConnectionInUse": "This connection is being used by an import that is still running. Wait for it to finish or cancel it, then remove the connection.",
+        "pullConnectionLimit": "This account already keeps as many saved connections as it may. Remove one you no longer need.",
+        "pullOptionUnsupported": "This source cannot narrow the data that way. Choose different options.",
+        "pullStateInvalid": "This import has moved on, so that action no longer applies. Refresh the page.",
+        "pullOverLimit": "The selection is larger than one import can convert. Narrow it with a later date or by leaving boards out.",
+        "pullAlreadyRunning": "Another import for this account is already pulling. It will start when that one finishes.",
         "snipeItFilesInvalid": "Select non-empty Snipe-IT JSON export files (including hardware.json).",
         "snipeItFeedMissing": "Missing required Snipe-IT feed(s): {{files}}.",
         "snipeItFeedDuplicate": "Duplicate Snipe-IT feeds: {{files}}. Select only one file per feed.",
@@ -3045,6 +3055,7 @@
         "sourceNotDeclared": "Source system not declared",
         "producer": "Producer: {{producer}}",
         "uploaded": "Uploaded {{timestamp}}",
+        "started": "Started {{timestamp}}",
         "lifecycleAria": "Migration lifecycle",
         "inspecting": "The package is being inspected and staged",
         "packageSuffix": "(package {{packageId}})",
@@ -3052,6 +3063,7 @@
         "rejectedBody": "This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.",
         "rejectionDetails": "Rejection details",
         "converting": "The uploaded files are being converted and validated in the background",
+        "convertingPulled": "The copied records are being converted and validated in the background",
         "findings": "What the validator found",
         "failureDetails": "Failure details",
         "conversionNotes": "What the conversion skipped or changed",
@@ -3256,7 +3268,10 @@
         "completed_with_errors": "Completed with errors",
         "failed": "Failed",
         "cancelled": "Cancelled",
-        "pending": "Pending"
+        "pending": "Pending",
+        "connecting": "Connecting",
+        "pull_review": "Ready to pull",
+        "pulling": "Pulling"
       },
       "steps": {
         "inspect": "Inspect",
@@ -3311,7 +3326,152 @@
         "noImportableRecords": "This import contained no records that could be staged.",
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
-        "unknown": "This import could not be prepared."
+        "unknown": "This import could not be prepared.",
+        "sourceAuthFailed": "The source system refused these credentials. Check them in the source, then save the connection again.",
+        "sourcePermissionMissing": "The source accepted the credentials but will not return data. Give that account permission to read the data through the API, then try again.",
+        "sourceUnreachable": "The source system did not answer. Check the address and that it accepts connections from this installation, then try again.",
+        "sourceAddressRefused": "That address is not one a migration may connect to. A pull reaches public addresses only; a source on a private network needs your administrator to allow it.",
+        "sourceTlsFailed": "The encrypted connection to the source could not be established. Check the certificate, or allow an untrusted certificate on the connection.",
+        "sourceFeedMissing": "Part of the data this import needs is not available in the source. The pull section lists what could not be read.",
+        "sourceConnectionRemoved": "The saved connection this import pulls from was removed. Save it again to continue.",
+        "sourcePullStalled": "The source stopped sending data, so the pull was stopped. Try again: it continues from where it left off.",
+        "sourcePullFailed": "The pull could not be completed. Try again: it continues from where it left off.",
+        "sourcePullIncomplete": "Part of the copied data could no longer be found, so it was not imported. Try again to copy it from the start.",
+        "pullProxyUnavailable": "This installation sends migration traffic through a proxy that could not be reached. Ask your administrator to check it; the source system is not at fault.",
+        "pullProxyRefused": "This installation's outbound proxy refused the connection. Ask your administrator to check its credentials and the destinations it allows; the source credentials were not rejected."
+      },
+      "pull": {
+        "dialogTitle": "Start a migration",
+        "tabs": {
+          "connect": "Connect",
+          "upload": "Upload files"
+        },
+        "connect": {
+          "description": "Alga connects to the source system and downloads the data itself. You will see what it holds, and what your options select, before anything is copied.",
+          "savedLabel": "Use a saved connection",
+          "savedNew": "A new connection",
+          "nameLabel": "Name for this connection",
+          "nameHelp": "Shown in your list of saved connections.",
+          "whatYouNeed": "What you need",
+          "permission": {
+            "generic": "An account at the source that is allowed to read its data through its API.",
+            "mspmanager-odata": "An MSP Manager account whose role has the “Read data via Public API” permission.",
+            "connectwise-psa-csv": "A SQL Server login that may read the ConnectWise database, and a firewall rule that lets this installation reach it."
+          },
+          "addresses": "The source must accept connections from these addresses:",
+          "addressesNote": "These are the addresses imports leave from at the moment. They can change after this installation is updated, so if a copy is refused, allow the address the failure names and try again.",
+          "addressesUnknown": "This installation has not reported the address its imports leave from. Ask your administrator for it before allowing connections at the source.",
+          "privateAllowed": "This installation is configured to reach source systems on private networks as well as public ones.",
+          "credentialNotice": "The credentials you enter are saved to this account's secret store, encrypted at rest, and are read only by the import that uses them. They are kept until you remove the connection, which you can do from Saved connections below.",
+          "readOnlyAdvice": "Use an account at the source that can only read, and revoke it there whenever you like.",
+          "optional": "(optional)",
+          "submit": "Connect and continue",
+          "connecting": "Connecting…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API address",
+            "baseUrlHelp": "Leave this as it is unless N-able has given you a different OData address.",
+            "apiKey": "API key",
+            "apiKeyHelp": "From an MSP Manager user whose role may read data through the public API. Enter this, or a user name and password.",
+            "username": "User name",
+            "password": "Password"
+          },
+          "connectwise": {
+            "host": "Server address",
+            "hostHelp": "The host name of the SQL Server instance that holds the ConnectWise database.",
+            "port": "Port",
+            "database": "Database name",
+            "databaseHelp": "The ConnectWise Manage database, usually cwwebapp_<company>.",
+            "username": "Login name",
+            "password": "Password",
+            "encryption": "Encryption",
+            "encryptionHelp": "Cloud-hosted instances need strict; choose negotiated only if strict is refused.",
+            "encryptionStrict": "Strict (TDS 8.0)",
+            "encryptionMandatory": "Negotiated",
+            "trustServerCertificate": "Accept a certificate this server cannot prove",
+            "trustServerCertificateHelp": "Leave this off unless the database uses a certificate no authority signed. The connection stays encrypted either way, but an unverified certificate cannot prove which server answered."
+          }
+        },
+        "section": {
+          "title": "Copying from {{source}}",
+          "connecting": "Connecting to the source and counting what it holds. This view refreshes automatically.",
+          "pulling": "Copying records from the source. This view refreshes automatically, and the copy continues if you close this page.",
+          "reviewBody": "Choose what to bring across, then start the copy. Nothing is copied from the source until you do.",
+          "recordBody": "What this import copied from the source.",
+          "finishedAt": "Finished {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Data",
+          "atSource": "At source",
+          "selected": "Selected",
+          "received": "Received",
+          "state": "State",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Waiting",
+          "pulling": "Copying",
+          "stored": "Copied",
+          "failed": "Failed"
+        },
+        "options": {
+          "sinceLabel": "Only records changed on or after",
+          "sinceHelp": "Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.",
+          "boardsLabel": "Boards to leave out",
+          "boardOption": "{{board}} ({{count}} tickets)",
+          "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
+          "since": "Records changed on or after {{date}}",
+          "sinceNone": "Everything the source holds",
+          "excluded": "Boards left out: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} records selected, and one import can convert {{limit}}.",
+          "package": "{{selected}} records selected in total, and one import can convert {{limit}}.",
+          "advice": "Choose a later date, or leave more boards out, to bring the selection under the limit.",
+          "adviceSince": "Choose a later date to bring the selection under the limit.",
+          "adviceBoards": "Leave more boards out to bring the selection under the limit.",
+          "adviceFixed": "These records always come across in full, so no option here can reduce them. This source cannot be imported in one go yet: cancel this import, and ask Alga support about bringing it across in stages.",
+          "unknown": "{{feed}}: the source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownPackage": "The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownAdvice": "You can start the copy. If more than the limit arrives, the conversion refuses it and nothing is imported, so a narrower selection is the safer choice."
+        },
+        "unreadable": "These could not be read with this connection: {{feeds}}",
+        "failedFrom": "The attempt connected from {{address}}. Allow that address at the source, then try again.",
+        "actions": {
+          "start": "Start copying",
+          "starting": "Starting…",
+          "recount": "Update counts",
+          "recounting": "Counting…",
+          "cancel": "Cancel this import",
+          "retry": "Try again",
+          "retrying": "Starting…",
+          "pullAgain": "Pull again",
+          "remove": "Remove"
+        },
+        "files": {
+          "title": "Files this import reads",
+          "download": "Download",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Saved connections",
+          "description": "Connections to source systems you can import from again. Their credentials are kept in this account's secret store, encrypted, until you remove the connection here.",
+          "columns": {
+            "name": "Name",
+            "source": "Source",
+            "details": "Connection",
+            "createdBy": "Added by",
+            "lastUsed": "Last used",
+            "actions": "Actions"
+          },
+          "never": "Never",
+          "creatorUnknown": "No longer a user",
+          "on": "On",
+          "off": "Off",
+          "inUse": "An import is using this connection."
+        },
+        "trustedCertificate": "This connection accepts a certificate the source cannot prove is its own. The data is still encrypted in transit, but nothing confirms which server answered."
       },
       "snipeIt": {
         "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.",

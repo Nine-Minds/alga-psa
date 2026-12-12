@@ -2695,6 +2695,16 @@
         "invalidConflictResolution": "Résolution de conflit non valide.",
         "conflictResolutionState": "Les résolutions de conflits ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
         "fieldOverrideState": "Les priorités de champ ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
+        "pullSourceUnsupported": "Il n’est pas encore possible de se connecter à cette source. Exportez ses données et envoyez les fichiers.",
+        "pullConnectionInvalid": "Vérifiez les informations de connexion : il manque quelque chose ou la forme attendue par cette source n’est pas respectée.",
+        "pullConnectionWithFiles": "Un import démarre soit à partir de fichiers envoyés, soit à partir d’une connexion, mais pas des deux.",
+        "pullConnectionUnknown": "Cette connexion enregistrée n’existe plus. Enregistrez à nouveau la connexion.",
+        "pullConnectionInUse": "Un import encore en cours utilise cette connexion. Attendez sa fin ou annulez-le, puis supprimez la connexion.",
+        "pullConnectionLimit": "Ce compte conserve déjà le nombre maximal de connexions enregistrées. Supprimez-en une dont vous n’avez plus besoin.",
+        "pullOptionUnsupported": "Cette source ne peut pas restreindre les données de cette manière. Choisissez d’autres options.",
+        "pullStateInvalid": "Cet import a avancé, cette action ne s’applique donc plus. Actualisez la page.",
+        "pullOverLimit": "La sélection dépasse ce qu’un import peut convertir. Réduisez-la avec une date plus récente ou en excluant des tableaux.",
+        "pullAlreadyRunning": "Un autre import de ce compte récupère déjà des données. Celui-ci démarrera à la fin du précédent.",
         "snipeItFilesInvalid": "Sélectionnez des fichiers d'export JSON Snipe-IT non vides (y compris hardware.json).",
         "snipeItFeedMissing": "Flux Snipe-IT requis manquants : {{files}}.",
         "snipeItFeedDuplicate": "Flux Snipe-IT en double : {{files}}. Sélectionnez un seul fichier par flux.",
@@ -3045,6 +3055,7 @@
         "sourceNotDeclared": "Système source non déclaré",
         "producer": "Producteur : {{producer}}",
         "uploaded": "Téléversé le {{timestamp}}",
+        "started": "Démarré le {{timestamp}}",
         "lifecycleAria": "Cycle de vie de la migration",
         "inspecting": "Le paquet est en cours d’inspection et de préparation",
         "packageSuffix": "(paquet {{packageId}})",
@@ -3052,6 +3063,7 @@
         "rejectedBody": "Ce paquet a été rejeté lors de l’inspection ; aucun enregistrement n’a été préparé et aucune donnée n’en sera importée. Corrigez le paquet dans le système source et téléversez-en un nouveau.",
         "rejectionDetails": "Détails du rejet",
         "converting": "Les fichiers envoyés sont convertis et validés en arrière-plan",
+        "convertingPulled": "Les enregistrements copiés sont convertis et validés en arrière-plan",
         "findings": "Ce que la validation a trouvé",
         "failureDetails": "Détails de l’échec",
         "conversionNotes": "Ce que la conversion a ignoré ou modifié",
@@ -3256,7 +3268,10 @@
         "completed_with_errors": "Terminée avec des erreurs",
         "failed": "Échec",
         "cancelled": "Annulée",
-        "pending": "En attente"
+        "pending": "En attente",
+        "connecting": "Connexion en cours",
+        "pull_review": "Prêt à récupérer",
+        "pulling": "Récupération en cours"
       },
       "steps": {
         "inspect": "Inspecter",
@@ -3311,7 +3326,152 @@
         "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
         "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
         "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
-        "unknown": "Cet import n’a pas pu être préparé."
+        "unknown": "Cet import n’a pas pu être préparé.",
+        "sourceAuthFailed": "Le système source a refusé ces identifiants. Vérifiez-les dans la source, puis enregistrez à nouveau la connexion.",
+        "sourcePermissionMissing": "La source a accepté les identifiants mais ne renvoie aucune donnée. Accordez à ce compte le droit de lire les données via l’API, puis réessayez.",
+        "sourceUnreachable": "Le système source n’a pas répondu. Vérifiez l’adresse et qu’il accepte les connexions depuis cette installation, puis réessayez.",
+        "sourceAddressRefused": "Une migration ne peut pas se connecter à cette adresse. Une récupération n’atteint que des adresses publiques ; pour une source sur un réseau privé, votre administration doit l’autoriser.",
+        "sourceTlsFailed": "La connexion chiffrée à la source n’a pas pu être établie. Vérifiez le certificat ou autorisez un certificat non vérifié sur la connexion.",
+        "sourceFeedMissing": "Une partie des données nécessaires à cet import n’est pas disponible dans la source. La section de récupération indique ce qui n’a pas pu être lu.",
+        "sourceConnectionRemoved": "La connexion enregistrée utilisée par cet import a été supprimée. Enregistrez-la à nouveau pour continuer.",
+        "sourcePullStalled": "La source a cessé d’envoyer des données, la récupération a donc été arrêtée. Réessayez : elle reprend là où elle s’est arrêtée.",
+        "sourcePullFailed": "La récupération n’a pas pu être terminée. Réessayez : elle reprend là où elle s’est arrêtée.",
+        "sourcePullIncomplete": "Une partie des données copiées était introuvable et n’a donc pas été importée. Réessayez pour tout copier depuis le début.",
+        "pullProxyUnavailable": "Cette installation fait passer le trafic de migration par un mandataire qui était inaccessible. Demandez à votre administration de le vérifier ; le système source n’est pas en cause.",
+        "pullProxyRefused": "Le mandataire sortant de cette installation a refusé la connexion. Demandez à votre administration de vérifier ses identifiants et les destinations autorisées ; les identifiants de la source n’ont pas été refusés."
+      },
+      "pull": {
+        "dialogTitle": "Démarrer une migration",
+        "tabs": {
+          "connect": "Se connecter",
+          "upload": "Envoyer des fichiers"
+        },
+        "connect": {
+          "description": "Alga se connecte au système source et télécharge les données lui-même. Avant toute copie, vous voyez ce que la source contient et ce que vos options sélectionnent.",
+          "savedLabel": "Utiliser une connexion enregistrée",
+          "savedNew": "Une nouvelle connexion",
+          "nameLabel": "Nom de cette connexion",
+          "nameHelp": "Affiché dans votre liste de connexions enregistrées.",
+          "whatYouNeed": "Ce qu’il vous faut",
+          "permission": {
+            "generic": "Un compte sur la source autorisé à lire ses données via son API.",
+            "mspmanager-odata": "Un compte MSP Manager dont le rôle possède l’autorisation « Read data via Public API ».",
+            "connectwise-psa-csv": "Un compte SQL Server autorisé à lire la base ConnectWise, et une règle de pare-feu qui laisse cette installation l’atteindre."
+          },
+          "addresses": "La source doit accepter les connexions depuis ces adresses :",
+          "addressesNote": "Ce sont les adresses d’où partent les imports en ce moment. Elles peuvent changer après une mise à jour de cette installation ; si une copie est refusée, autorisez l’adresse indiquée par l’échec et réessayez.",
+          "addressesUnknown": "Cette installation n’a pas signalé l’adresse d’où partent ses imports. Demandez-la à votre administration avant d’autoriser des connexions sur la source.",
+          "privateAllowed": "Cette installation est configurée pour atteindre les systèmes sources sur des réseaux privés aussi bien que publics.",
+          "credentialNotice": "Les identifiants saisis sont enregistrés chiffrés dans le coffre de secrets de ce compte et ne sont lus que par l’import qui les utilise. Ils y restent jusqu’à ce que vous supprimiez la connexion, ce que vous pouvez faire dans « Connexions enregistrées », ci-dessous.",
+          "readOnlyAdvice": "Utilisez sur la source un compte en lecture seule, que vous pouvez révoquer là-bas à tout moment.",
+          "optional": "(facultatif)",
+          "submit": "Se connecter et continuer",
+          "connecting": "Connexion en cours…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Adresse de l’API",
+            "baseUrlHelp": "Laissez cette valeur telle quelle, sauf si N-able vous a communiqué une autre adresse OData.",
+            "apiKey": "Clé d’API",
+            "apiKeyHelp": "Celle d’un utilisateur MSP Manager dont le rôle peut lire les données via l’API publique. Indiquez cette clé, ou un nom d’utilisateur et un mot de passe.",
+            "username": "Nom d’utilisateur",
+            "password": "Mot de passe"
+          },
+          "connectwise": {
+            "host": "Adresse du serveur",
+            "hostHelp": "Le nom d’hôte de l’instance SQL Server qui héberge la base ConnectWise.",
+            "port": "Port",
+            "database": "Nom de la base",
+            "databaseHelp": "La base ConnectWise Manage, en général cwwebapp_<société>.",
+            "username": "Nom de connexion",
+            "password": "Mot de passe",
+            "encryption": "Chiffrement",
+            "encryptionHelp": "Les instances hébergées dans le nuage exigent « Strict » ; ne choisissez « Négocié » que si le strict est refusé.",
+            "encryptionStrict": "Chiffrement strict (TDS 8.0)",
+            "encryptionMandatory": "Chiffrement négocié",
+            "trustServerCertificate": "Accepter un certificat que ce serveur ne peut pas prouver",
+            "trustServerCertificateHelp": "Laissez cette option désactivée, sauf si la base utilise un certificat qu’aucune autorité n’a signé. La connexion reste chiffrée dans les deux cas, mais un certificat non vérifié ne prouve pas quel serveur a répondu."
+          }
+        },
+        "section": {
+          "title": "Copie depuis {{source}}",
+          "connecting": "Connexion à la source et comptage de son contenu. Cette vue s’actualise automatiquement.",
+          "pulling": "Copie des enregistrements depuis la source. Cette vue s’actualise automatiquement et la copie continue si vous fermez cette page.",
+          "reviewBody": "Choisissez ce qu’il faut récupérer, puis lancez la copie. Rien n’est copié depuis la source avant cela.",
+          "recordBody": "Ce que cet import a copié depuis la source.",
+          "finishedAt": "Terminé {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Données",
+          "atSource": "Sur la source",
+          "selected": "Sélectionnés",
+          "received": "Reçus",
+          "state": "État",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "En attente",
+          "pulling": "Copie en cours",
+          "stored": "Copié",
+          "failed": "Échec"
+        },
+        "options": {
+          "sinceLabel": "Uniquement les enregistrements modifiés à partir du",
+          "sinceHelp": "Laissez vide pour tout récupérer. Les clients, emplacements, contacts et équipements sont toujours récupérés en entier, afin qu’aucun ticket n’arrive sans eux.",
+          "boardsLabel": "Tableaux à exclure",
+          "boardOption": "{{board}} : {{count}} tickets",
+          "changed": "Les comptages ci-dessus correspondent à la sélection précédente. Mettez-les à jour pour voir ce que celle-ci récupérerait.",
+          "since": "Enregistrements modifiés à partir du {{date}}",
+          "sinceNone": "Tout ce que contient la source",
+          "excluded": "Tableaux exclus : {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}} : {{selected}} enregistrements sélectionnés, et un import peut en convertir {{limit}}.",
+          "package": "{{selected}} enregistrements sélectionnés au total, et un import peut en convertir {{limit}}.",
+          "advice": "Choisissez une date plus récente, ou excluez d’autres tableaux, pour ramener la sélection sous la limite.",
+          "adviceSince": "Choisissez une date plus récente pour ramener la sélection sous la limite.",
+          "adviceBoards": "Excluez d’autres tableaux pour ramener la sélection sous la limite.",
+          "adviceFixed": "Ces enregistrements sont toujours repris en totalité : aucune option ici ne peut les réduire. Cette source ne peut pas encore être importée en une seule fois : annulez cet import et demandez au support Alga comment la reprendre par étapes.",
+          "unknown": "{{feed}} : la source contient {{selected}} enregistrements au total, et un import peut en convertir {{limit}}. Combien de ces enregistrements ces options sélectionnent n’est connu qu’une fois la copie lancée.",
+          "unknownPackage": "La source contient {{selected}} enregistrements au total, et un import peut en convertir {{limit}}. Combien de ces enregistrements ces options sélectionnent n’est connu qu’une fois la copie lancée.",
+          "unknownAdvice": "Vous pouvez lancer la copie. Si plus d’enregistrements que la limite arrivent, la conversion les refuse et rien n’est importé : une sélection plus étroite est donc plus sûre."
+        },
+        "unreadable": "Ceci n’a pas pu être lu avec cette connexion : {{feeds}}",
+        "failedFrom": "La tentative est partie de l’adresse {{address}}. Autorisez-la sur la source, puis réessayez.",
+        "actions": {
+          "start": "Lancer la copie",
+          "starting": "Démarrage…",
+          "recount": "Mettre à jour les comptages",
+          "recounting": "Comptage…",
+          "cancel": "Annuler cet import",
+          "retry": "Réessayer",
+          "retrying": "Démarrage…",
+          "pullAgain": "Récupérer à nouveau",
+          "remove": "Supprimer"
+        },
+        "files": {
+          "title": "Fichiers que lit cet import",
+          "download": "Télécharger",
+          "size": "{{kilobytes}} Ko"
+        },
+        "connections": {
+          "title": "Connexions enregistrées",
+          "description": "Connexions aux systèmes sources depuis lesquels vous pouvez importer à nouveau. Leurs identifiants restent chiffrés dans le coffre de secrets de ce compte jusqu’à ce que vous supprimiez la connexion ici.",
+          "columns": {
+            "name": "Nom",
+            "source": "Source",
+            "details": "Connexion",
+            "createdBy": "Ajoutée par",
+            "lastUsed": "Dernière utilisation",
+            "actions": "Actions"
+          },
+          "never": "Jamais",
+          "creatorUnknown": "N’est plus un utilisateur",
+          "on": "Activé",
+          "off": "Désactivé",
+          "inUse": "Un import utilise cette connexion."
+        },
+        "trustedCertificate": "Cette connexion accepte un certificat dont la source ne peut pas prouver qu’il est le sien. Les données restent chiffrées pendant le transfert, mais rien ne confirme quel serveur a répondu."
       },
       "snipeIt": {
         "instructions": "Connectez-vous à Snipe-IT via l'API en lecture seule pour récupérer les sociétés, sites, utilisateurs, catégories, fabricants, modèles, statuts, fournisseurs, matériels avec champs personnalisés, attributions ouvertes et historique d'activité — ou importez les fichiers JSON enregistrés avec alga-migrate snipeit pull.",

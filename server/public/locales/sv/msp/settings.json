@@ -2695,6 +2695,16 @@
         "invalidConflictResolution": "Ogiltig konfliktlösning.",
         "conflictResolutionState": "Konfliktlösningar kan inte ändras medan jobbet är i läget {{state}}.",
         "fieldOverrideState": "Fältåsidosättningar kan inte ändras medan jobbet är i läget {{state}}.",
+        "pullSourceUnsupported": "Den här källan går inte att ansluta till än. Exportera dess data och ladda upp filerna.",
+        "pullConnectionInvalid": "Kontrollera anslutningsuppgifterna: något saknas eller har inte den form som källan väntar sig.",
+        "pullConnectionWithFiles": "En import börjar antingen med uppladdade filer eller med en anslutning, inte med båda.",
+        "pullConnectionUnknown": "Den sparade anslutningen finns inte längre. Spara anslutningen igen.",
+        "pullConnectionInUse": "Anslutningen används av en import som fortfarande pågår. Vänta till den är klar eller avbryt den, och ta sedan bort anslutningen.",
+        "pullConnectionLimit": "Det här kontot har redan så många sparade anslutningar som tillåts. Ta bort en som inte behövs längre.",
+        "pullOptionUnsupported": "Den här källan kan inte begränsa data på det sättet. Välj andra alternativ.",
+        "pullStateInvalid": "Importen har gått vidare, så åtgärden gäller inte längre. Uppdatera sidan.",
+        "pullOverLimit": "Urvalet är större än vad en import kan konvertera. Begränsa det med ett senare datum eller genom att utesluta tavlor.",
+        "pullAlreadyRunning": "En annan import för det här kontot hämtar redan data. Den här startar när den föregående är klar.",
         "snipeItFilesInvalid": "Välj icke-tomma JSON-exportfiler från Snipe-IT (inklusive hardware.json).",
         "snipeItFeedMissing": "Saknade obligatoriska Snipe-IT-flöden: {{files}}.",
         "snipeItFeedDuplicate": "Duplicerade Snipe-IT-flöden: {{files}}. Välj endast en fil per flöde.",
@@ -3045,6 +3055,7 @@
         "sourceNotDeclared": "Källsystem har inte angetts",
         "producer": "Producent: {{producer}}",
         "uploaded": "Uppladdat {{timestamp}}",
+        "started": "Startad {{timestamp}}",
         "lifecycleAria": "Migreringens livscykel",
         "inspecting": "Paketet granskas och mellanlagras",
         "packageSuffix": "(paket {{packageId}})",
@@ -3052,6 +3063,7 @@
         "rejectedBody": "Paketet avvisades under granskningen. Inget mellanlagrades och inget kommer att importeras från det. Åtgärda paketet i källsystemet och ladda upp ett nytt.",
         "rejectionDetails": "Information om avvisningen",
         "converting": "De uppladdade filerna konverteras och valideras i bakgrunden",
+        "convertingPulled": "De kopierade posterna konverteras och valideras i bakgrunden",
         "findings": "Vad valideringen hittade",
         "failureDetails": "Information om felet",
         "conversionNotes": "Vad konverteringen hoppade över eller ändrade",
@@ -3256,7 +3268,10 @@
         "completed_with_errors": "Slutförd med fel",
         "failed": "Misslyckad",
         "cancelled": "Avbruten",
-        "pending": "Väntande"
+        "pending": "Väntande",
+        "connecting": "Ansluter",
+        "pull_review": "Klar att hämta",
+        "pulling": "Hämtar"
       },
       "steps": {
         "inspect": "Granska",
@@ -3311,7 +3326,152 @@
         "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
         "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
         "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
-        "unknown": "Den här importen kunde inte förberedas."
+        "unknown": "Den här importen kunde inte förberedas.",
+        "sourceAuthFailed": "Källsystemet avvisade dessa inloggningsuppgifter. Kontrollera dem i källan och spara anslutningen igen.",
+        "sourcePermissionMissing": "Källan godtog inloggningsuppgifterna men lämnar inte ut data. Ge kontot rätt att läsa data via API:et och försök igen.",
+        "sourceUnreachable": "Källsystemet svarade inte. Kontrollera adressen och att systemet tar emot anslutningar från den här installationen, och försök igen.",
+        "sourceAddressRefused": "En migrering får inte ansluta till den adressen. En hämtning når bara publika adresser; för en källa i ett privat nät måste administrationen tillåta det.",
+        "sourceTlsFailed": "Den krypterade anslutningen till källan kunde inte upprättas. Kontrollera certifikatet eller tillåt ett overifierat certifikat på anslutningen.",
+        "sourceFeedMissing": "En del av de data som importen behöver finns inte i källan. Hämtningsavsnittet visar vad som inte kunde läsas.",
+        "sourceConnectionRemoved": "Den sparade anslutning som importen hämtar från har tagits bort. Spara den igen för att fortsätta.",
+        "sourcePullStalled": "Källan slutade skicka data, så hämtningen stoppades. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullFailed": "Hämtningen kunde inte slutföras. Försök igen: den fortsätter där den avbröts.",
+        "sourcePullIncomplete": "En del av de kopierade uppgifterna gick inte längre att hitta och importerades därför inte. Försök igen för att kopiera allt från början.",
+        "pullProxyUnavailable": "Den här installationen skickar migreringstrafik genom en proxy som inte gick att nå. Be administrationen kontrollera den; källsystemet är inte orsaken.",
+        "pullProxyRefused": "Installationens utgående proxy avvisade anslutningen. Be administrationen kontrollera dess inloggningsuppgifter och tillåtna destinationer; källans inloggningsuppgifter avvisades inte."
+      },
+      "pull": {
+        "dialogTitle": "Starta en migrering",
+        "tabs": {
+          "connect": "Anslut",
+          "upload": "Ladda upp filer"
+        },
+        "connect": {
+          "description": "Alga ansluter själv till källsystemet och hämtar data därifrån. Innan något kopieras ser du vad källan innehåller och vad dina val omfattar.",
+          "savedLabel": "Använd en sparad anslutning",
+          "savedNew": "En ny anslutning",
+          "nameLabel": "Namn på anslutningen",
+          "nameHelp": "Visas i listan över sparade anslutningar.",
+          "whatYouNeed": "Det här behövs",
+          "permission": {
+            "generic": "Ett konto i källan som får läsa dess data via dess API.",
+            "mspmanager-odata": "Ett MSP Manager-konto vars roll har behörigheten ”Read data via Public API”.",
+            "connectwise-psa-csv": "En SQL Server-inloggning som får läsa ConnectWise-databasen, och en brandväggsregel som släpper fram den här installationen."
+          },
+          "addresses": "Källan måste ta emot anslutningar från de här adresserna:",
+          "addressesNote": "Det är adresserna som importer utgår från just nu. De kan ändras när installationen uppdateras; om en kopiering nekas, tillåt adressen som felet anger och försök igen.",
+          "addressesUnknown": "Den här installationen har inte rapporterat vilken adress dess importer utgår från. Fråga administrationen innan du tillåter anslutningar i källan.",
+          "privateAllowed": "Installationen är inställd på att nå källsystem i privata nät såväl som publika.",
+          "credentialNotice": "Inloggningsuppgifterna du anger sparas krypterade i det här kontots hemlighetsförvar och läses bara av importen som använder dem. De sparas till du tar bort anslutningen, vilket görs under ”Sparade anslutningar” nedan.",
+          "readOnlyAdvice": "Använd ett konto i källan som bara får läsa, och återkalla det där när du vill.",
+          "optional": "(valfritt)",
+          "submit": "Anslut och fortsätt",
+          "connecting": "Ansluter…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adress",
+            "baseUrlHelp": "Låt värdet stå, om inte N-able har gett dig en annan OData-adress.",
+            "apiKey": "API-nyckel",
+            "apiKeyHelp": "Från en MSP Manager-användare vars roll får läsa data via det publika API:et. Ange nyckeln, eller ett användarnamn och ett lösenord.",
+            "username": "Användarnamn",
+            "password": "Lösenord"
+          },
+          "connectwise": {
+            "host": "Serveradress",
+            "hostHelp": "Värdnamnet för den SQL Server-instans som innehåller ConnectWise-databasen.",
+            "port": "Port",
+            "database": "Databasnamn",
+            "databaseHelp": "ConnectWise Manage-databasen, vanligen cwwebapp_<företag>.",
+            "username": "Inloggningsnamn",
+            "password": "Lösenord",
+            "encryption": "Kryptering",
+            "encryptionHelp": "Molndrivna instanser kräver ”Strikt”; välj ”Förhandlad” bara om strikt nekas.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Förhandlad",
+            "trustServerCertificate": "Godta ett certifikat som servern inte kan styrka",
+            "trustServerCertificateHelp": "Låt detta vara av, om inte databasen använder ett certifikat som ingen utfärdare har signerat. Anslutningen är krypterad i båda fallen, men ett overifierat certifikat visar inte vilken server som svarade."
+          }
+        },
+        "section": {
+          "title": "Kopierar från {{source}}",
+          "connecting": "Ansluter till källan och räknar vad den innehåller. Vyn uppdateras av sig själv.",
+          "pulling": "Kopierar poster från källan. Vyn uppdateras av sig själv, och kopieringen fortsätter om du stänger sidan.",
+          "reviewBody": "Välj vad som ska hämtas och starta sedan kopieringen. Innan dess kopieras ingenting från källan.",
+          "recordBody": "Det här kopierade importen från källan.",
+          "finishedAt": "Klar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Datamängd",
+          "atSource": "I källan",
+          "selected": "Valda",
+          "received": "Mottagna",
+          "state": "Tillstånd",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Väntar",
+          "pulling": "Kopierar",
+          "stored": "Kopierad",
+          "failed": "Misslyckad"
+        },
+        "options": {
+          "sinceLabel": "Endast poster ändrade från och med",
+          "sinceHelp": "Lämna tomt för att hämta allt. Kunder, platser, kontakter och tillgångar hämtas alltid i sin helhet, så att inget ärende kommer utan dem.",
+          "boardsLabel": "Tavlor som utesluts",
+          "boardOption": "{{board}} ({{count}} ärenden)",
+          "changed": "Antalen ovan hör till det tidigare valet. Uppdatera dem för att se vad det här valet skulle hämta.",
+          "since": "Poster ändrade från och med {{date}}",
+          "sinceNone": "Allt som källan innehåller",
+          "excluded": "Uteslutna tavlor: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} poster valda, och en import klarar att konvertera {{limit}}.",
+          "package": "{{selected}} poster valda totalt, och en import klarar att konvertera {{limit}}.",
+          "advice": "Välj ett senare datum, eller uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceSince": "Välj ett senare datum, så att valet hamnar under gränsen.",
+          "adviceBoards": "Uteslut fler tavlor, så att valet hamnar under gränsen.",
+          "adviceFixed": "Dessa poster kopieras alltid i sin helhet, så inget val här kan minska dem. Den här källan kan ännu inte importeras i ett svep: avbryt importen och fråga Algas support hur den kan hämtas i etapper.",
+          "unknown": "{{feed}}: källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownPackage": "Källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownAdvice": "Du kan starta kopieringen. Kommer fler poster än gränsen in avvisar konverteringen dem och inget importeras, så ett snävare val är säkrare."
+        },
+        "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",
+        "failedFrom": "Försöket utgick från adressen {{address}}. Tillåt den i källan och försök igen.",
+        "actions": {
+          "start": "Starta kopieringen",
+          "starting": "Startar…",
+          "recount": "Uppdatera antalen",
+          "recounting": "Räknar…",
+          "cancel": "Avbryt importen",
+          "retry": "Försök igen",
+          "retrying": "Startar…",
+          "pullAgain": "Hämta igen",
+          "remove": "Ta bort"
+        },
+        "files": {
+          "title": "Filer som importen läser",
+          "download": "Ladda ner",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Sparade anslutningar",
+          "description": "Anslutningar till källsystem du kan importera från igen. Inloggningsuppgifterna ligger krypterade i kontots hemlighetsförvar till du tar bort anslutningen här.",
+          "columns": {
+            "name": "Namn",
+            "source": "Källa",
+            "details": "Anslutning",
+            "createdBy": "Tillagd av",
+            "lastUsed": "Senast använd",
+            "actions": "Åtgärder"
+          },
+          "never": "Aldrig",
+          "creatorUnknown": "Inte längre en användare",
+          "on": "På",
+          "off": "Av",
+          "inUse": "En import använder den här anslutningen."
+        },
+        "trustedCertificate": "Den här anslutningen godtar ett certifikat som källan inte kan styrka är dess eget. Data är fortfarande krypterad under överföringen, men inget bekräftar vilken server som svarade."
       },
       "snipeIt": {
         "instructions": "Anslut till Snipe-IT via skrivskyddat API för att hämta företag, platser, användare, kategorier, tillverkare, modeller, statusetiketter, leverantörer, hårdvara med anpassade fält, öppna utlämningar och aktivitetshistorik — eller ladda upp JSON-filer sparade med alga-migrate snipeit pull.",

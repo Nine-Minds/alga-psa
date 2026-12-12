@@ -168,12 +168,12 @@ file names and spreadsheet headers are matched case-insensitively. The feeds
 may also arrive as one Excel workbook with a worksheet per feed, matched by
 worksheet name or, for generically named worksheets, by their columns; the
 upload dialog accepts such a workbook as a single file under any name. Downloading
-is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
+is a separate step — `alga-migrate pull mspmanager-odata` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
 The public OpenAPI confirms API-key authentication through `X-API-Key` or
 HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
-[pull command documentation](cli.md#mspmanager-pull) for
+[pull command documentation](cli.md#pull) for
 authentication and paging details. No real-account run has been performed.
 
 Notable mapping decisions:
@@ -230,6 +230,11 @@ tenant credentials); the connector package only defines the producer identity
 and writes the file, keeping the tenant boundary out of open-source code.
 
 ## Writing a new connector
+
+A connector is one half of a source; the other is a *puller*, which talks to
+the source system and produces the files a connector reads. The whole
+checklist, including the puller and what a new source does **not** have to
+touch, is in [adding-a-source.md](adding-a-source.md).
 
 1. Parse the source export and normalize each file into the engine's input
    shape (headers + rows), reusing `runConversion` for mapping, diagnostics,
