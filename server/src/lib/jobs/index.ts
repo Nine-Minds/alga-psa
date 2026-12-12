@@ -55,6 +55,11 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
 import {
+  recheckDeferredAutoTickets,
+  TelephonyDeferredAutoTicketJobData,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from '@alga-psa/jobs/handlers/telephonyDeferredAutoTicketHandler';
+import {
   teamsMeetingCleanupHandler,
   TeamsMeetingCleanupJobData,
   TEAMS_MEETING_CLEANUP_JOB,
@@ -236,6 +241,13 @@ export const initializeScheduler = async (storageService?: StorageService) => {
         TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
         async (job: Job<TelephonyCallArtifactSweepJobData>) => {
           await telephonyCallArtifactSweepHandler(job.data);
+        }
+      );
+
+      jobScheduler.registerJobHandler<TelephonyDeferredAutoTicketJobData>(
+        TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+        async (job: Job<TelephonyDeferredAutoTicketJobData>) => {
+          await recheckDeferredAutoTickets(job.data);
         }
       );
 

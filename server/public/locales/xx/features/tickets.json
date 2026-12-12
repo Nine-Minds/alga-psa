@@ -2433,7 +2433,9 @@
       "projectTasks": "⟦Ƥřȯĵḗƈŧ ŧȧşķş⟧",
       "timeAndBilling": "⟦Ŧīḿḗ & ƀīŀŀīƞɠ⟧",
       "useContactLocation": "⟦Ŭşḗ ƈȯƞŧȧƈŧ'ş ŀȯƈȧŧīȯƞ⟧",
-      "remote": "⟦Řḗḿȯŧḗ⟧"
+      "remote": "⟦Řḗḿȯŧḗ⟧",
+      "contactPhone": "⟦Ƈȯƞŧȧƈŧ ƥħȯƞḗ⟧",
+      "clientPhone": "⟦Ƈŀīḗƞŧ ƥħȯƞḗ⟧"
     },
     "timeline": {
       "subtitle": "⟦Řḗƥŀīḗş, ŧīḿḗ, ȧƞḓ şẏşŧḗḿ ƈħȧƞɠḗş īƞ ȯƞḗ ƥŀȧƈḗ⟧",

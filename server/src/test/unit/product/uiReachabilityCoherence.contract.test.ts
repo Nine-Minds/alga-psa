@@ -39,6 +39,7 @@ const INTENTIONALLY_UNLINKED: Record<string, string> = {
   '/msp/co-management/upgrade': 'customer-admin upgrade entry on CoManagedCustomerHome; former customers retain the completed page after conversion',
   '/msp/co-management/export': 'capability-gated customer-admin workspace export, reached from the customer side of the /msp/co-managed home via CoManagedAmpExportEntry',
   '/msp/co-management/providers': 'capability-gated provider setup reached through the product-neutral /msp/go/providers entry (Open Providers in email setup, profile SSO)',
+  '/msp/call': 'the softphone link target (#alga-2026-0003510): a phone system opens it with a number on pickup, and the incoming-call card links to it — never the sidebar',
   '/msp/create-opportunity': 'reached via the Quick Create button in the header, not the sidebar',
   '/msp/create-ticket': 'reached via the Quick Create button in the header, not the sidebar',
   '/msp/integrations': 'legacy path kept routable; the user-facing entry is /msp/settings/integrations',

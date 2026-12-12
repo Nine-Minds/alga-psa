@@ -8,6 +8,7 @@ import { Phone } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getTelephonyOverview,
+  setTelephonyAutoTicketDirections,
   setTelephonyAutoTicketPolicy,
   setTelephonyProviderEnabled,
 } from '../../../../actions/integrations/telephonyActions';
@@ -18,6 +19,7 @@ import { TelephonyUnavailableCard } from './TelephonyUnavailableCard';
 import { TeamsPhoneIntegrationSettings } from './TeamsPhoneIntegrationSettings';
 import { ThreecxIntegrationSettings } from './ThreecxIntegrationSettings';
 import { YeastarIntegrationSettings } from './YeastarIntegrationSettings';
+import { SoftphoneLinkCard } from './SoftphoneLinkCard';
 
 const PROVIDER_LABEL_DEFAULTS: Record<string, string> = {
   'teams-phone': 'Teams Phone',
@@ -136,6 +138,16 @@ export function TelephonyIntegrationSettings() {
     setBusy(true);
     try {
       await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setAutoTicketKinds = async (provider: string, directions: string[]) => {
+    setBusy(true);
+    try {
+      await setTelephonyAutoTicketDirections({ provider, directions });
       await load();
     } finally {
       setBusy(false);
@@ -271,11 +283,17 @@ export function TelephonyIntegrationSettings() {
                 onToggleAutoTicket={(autoCreateTickets) =>
                   void toggleAutoTicket(selectedProvider.provider, autoCreateTickets)
                 }
+                onSetAutoTicketKinds={(directions) =>
+                  void setAutoTicketKinds(selectedProvider.provider, directions)
+                }
               />
             ) : null}
           </div>
         </>
       )}
+
+      {/* Needs no provider: any softphone that can open a URL can use it. */}
+      <SoftphoneLinkCard />
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">

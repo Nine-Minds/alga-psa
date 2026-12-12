@@ -229,6 +229,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'telephony_call_artifacts',
   'telephony_call_intents',
   'telephony_call_records',
+  'telephony_call_ticket_claims',
   'telephony_chat_records',
   'telephony_providers',
   'authorization_bundle_assignments',

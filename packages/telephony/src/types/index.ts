@@ -100,6 +100,12 @@ export interface TelephonyCallRecordRow {
   match_candidates: CallMatchCandidate[];
   interaction_id: string | null;
   ticket_id: string | null;
+  /**
+   * Where this call stands with the automatic ticket: null (nothing owed or
+   * nothing to say), 'deferred' (a technician is writing one by hand),
+   * 'done', or 'skipped'.
+   */
+  auto_ticket_state: 'deferred' | 'done' | 'skipped' | null;
   raw: Record<string, unknown>;
   artifact_status: CallArtifactStatus;
   artifact_fetch_attempts: number;
@@ -178,6 +184,12 @@ export interface TelephonyProviderRow {
   status: TelephonyProviderStatus;
   config: Record<string, unknown>;
   auto_create_tickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for (`answered_incoming`,
+   * `missed`, `outgoing`). Null — every row before an admin ticked a box — means
+   * every matched call, which is what the toggle alone always meant.
+   */
+  auto_ticket_directions: string[] | null;
   subscription_id: string | null;
   subscription_expires_at: string | Date | null;
   webhook_secret: string | null;

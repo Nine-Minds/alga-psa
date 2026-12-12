@@ -1955,7 +1955,8 @@
     "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
     "yeastarCall": "Über Yeastar anrufen",
     "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
-    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "callMenu": "Diese Nummer anrufen"
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",

@@ -1022,6 +1022,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'telephony_call_artifacts', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_artifacts_tenant_foreign' },
   { child: 'telephony_call_intents', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_intents_tenant_foreign' },
   { child: 'telephony_call_records', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_records_tenant_foreign' },
+  { child: 'telephony_call_ticket_claims', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_call_ticket_claims_tenant_foreign' },
   { child: 'telephony_chat_records', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_chat_records_tenant_foreign' },
   { child: 'telephony_providers', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'telephony_providers_tenant_foreign' },
   { child: 'template_sections', parent: 'invoice_templates', column: 'template_id', deleteRule: 'NO ACTION', name: 'template_sections_tenant_template_id_foreign' },

@@ -2287,7 +2287,9 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactPhone": "Kontaktens telefon",
+      "clientPhone": "Kundens telefon"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",

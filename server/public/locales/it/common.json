@@ -1957,7 +1957,8 @@
     "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
     "yeastarCall": "Chiama tramite Yeastar",
     "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
-    "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata"
+    "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata",
+    "callMenu": "Chiama questo numero"
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",

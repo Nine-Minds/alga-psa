@@ -1957,7 +1957,8 @@
     "threecxFailed": "La centralita no pudo realizar la llamada",
     "yeastarCall": "Llamar mediante Yeastar",
     "yeastarDialing": "Marcando desde su extensión de Yeastar",
-    "yeastarFailed": "La centralita no pudo realizar la llamada"
+    "yeastarFailed": "La centralita no pudo realizar la llamada",
+    "callMenu": "Llamar a este número"
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",

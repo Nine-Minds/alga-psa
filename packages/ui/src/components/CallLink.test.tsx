@@ -3,8 +3,9 @@
  */
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
+  CALL_BUTTON_COOLDOWN_MS,
   CallLink,
   CallLinkProvider,
   TeamsCallLink,
@@ -129,20 +130,100 @@ describe('T045/T046 click-to-call', () => {
     cleanup();
   });
 
-  it('F019: the 3CX and Yeastar actions can both be offered on one number', () => {
+  it('F019: two providers collapse into one call button with a menu naming each', async () => {
+    const placeThreecxCall = vi.fn();
     render(
       <CallLinkProvider
         teamsCallEnabled={false}
         threecx={{ connected: true, extension: '101' }}
-        placeThreecxCall={vi.fn()}
+        placeThreecxCall={placeThreecxCall}
         yeastar={{ connected: true, extension: '1000' }}
         placeYeastarCall={vi.fn()}
       >
         <CallLink id="contact-phone-both" phoneNumber="+15551234567" />
       </CallLinkProvider>,
     );
-    expect(document.getElementById('contact-phone-both-threecx')).not.toBeNull();
-    expect(document.getElementById('contact-phone-both-yeastar')).not.toBeNull();
+    // Three near-identical phone icons in a row is the defect; one button is the fix.
+    const trigger = document.getElementById('contact-phone-both-call-menu')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Call this number');
+
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const threecxItem = await screen.findByText('Call via 3CX');
+    expect(await screen.findByText('Call via Yeastar')).toBeTruthy();
+
+    fireEvent.click(threecxItem);
+    expect(placeThreecxCall).toHaveBeenCalledWith({ phoneNumber: '+15551234567', ticketId: null });
     cleanup();
+  });
+
+  it('the provider menu is guarded against repeated dialling too, not just the single button', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let release: (() => void) | undefined;
+      const placeThreecxCall = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+      const placeYeastarCall = vi.fn();
+      render(
+        <CallLinkProvider
+          teamsCallEnabled={false}
+          threecx={{ connected: true, extension: '101' }}
+          placeThreecxCall={placeThreecxCall}
+          yeastar={{ connected: true, extension: '1000' }}
+          placeYeastarCall={placeYeastarCall}
+        >
+          <CallLink id="contact-phone-menu-rapid" phoneNumber="+15551234567" />
+        </CallLinkProvider>,
+      );
+      const trigger = document.getElementById('contact-phone-menu-rapid-call-menu') as HTMLButtonElement;
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(await screen.findByText('Call via 3CX'));
+      expect(placeThreecxCall).toHaveBeenCalledTimes(1);
+
+      // The guard belongs to the number: while that call is in flight the menu
+      // cannot be opened to place another, by either provider.
+      expect(trigger.disabled).toBe(true);
+      await act(async () => { release?.(); });
+      expect(trigger.disabled).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(CALL_BUTTON_COOLDOWN_MS + 1); });
+      expect(trigger.disabled).toBe(false);
+      cleanup();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a call button is disabled while the call is in flight and briefly after it succeeds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let release: (() => void) | undefined;
+      const placeYeastarCall = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+      render(
+        <CallLinkProvider
+          teamsCallEnabled={false}
+          yeastar={{ connected: true, extension: '1000' }}
+          placeYeastarCall={placeYeastarCall}
+        >
+          <CallLink id="contact-phone-rapid" phoneNumber="+15551234567" />
+        </CallLinkProvider>,
+      );
+      const button = document.getElementById('contact-phone-rapid-yeastar') as HTMLButtonElement;
+
+      // Three clicks in a few seconds placed three calls; now they place one.
+      fireEvent.click(button);
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(placeYeastarCall).toHaveBeenCalledTimes(1);
+      expect(button.disabled).toBe(true);
+
+      await act(async () => { release?.(); });
+      expect(button.disabled).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(CALL_BUTTON_COOLDOWN_MS + 1); });
+      expect(button.disabled).toBe(false);
+
+      fireEvent.click(button);
+      expect(placeYeastarCall).toHaveBeenCalledTimes(2);
+      cleanup();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

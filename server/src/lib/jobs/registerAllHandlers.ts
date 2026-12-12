@@ -112,6 +112,11 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
 import {
+  recheckDeferredAutoTickets,
+  TelephonyDeferredAutoTicketJobData,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from '@alga-psa/jobs/handlers/telephonyDeferredAutoTicketHandler';
+import {
   processThreecxCallEvent,
   ThreecxCallEventJobData,
   THREECX_CALL_EVENT_JOB,
@@ -838,6 +843,19 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // The automatic ticket a technician's claim deferred: created here if they
+    // never finished the quick call form, so no call ends without a ticket.
+    JobHandlerRegistry.register<TelephonyDeferredAutoTicketJobData & BaseJobData>(
+      {
+        name: TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+        handler: async (_jobId, data) => {
+          await recheckDeferredAutoTickets(data);
+        },
+        retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
     // 3CX Call Control events (ring/connect/end) forwarded by the Temporal
     // worker's socket consumer; the incoming-call card is the only consumer.
     JobHandlerRegistry.register<ThreecxCallEventJobData & BaseJobData>(
@@ -1166,7 +1184,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, TELEPHONY_DEFERRED_AUTO_TICKET_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

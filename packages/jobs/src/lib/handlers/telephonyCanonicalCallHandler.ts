@@ -2,24 +2,12 @@ import logger from '@alga-psa/core/logger';
 import { runWithTenant } from '@alga-psa/db';
 import type { CanonicalCallRecord } from '@alga-psa/telephony/types';
 import { runTelephonyAutoTicketTail } from './telephonyPostIngest';
+import { telephonyAutoTicketDeps } from './telephonyAutoTicketPolicy';
 
 export interface TelephonyCanonicalCallJobData extends Record<string, unknown> {
   tenantId: string;
   record: CanonicalCallRecord;
 }
-
-type EeThreecxModule = {
-  getThreecxProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
-};
-
-type EeYeastarModule = {
-  getYeastarProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
-};
-
-type EeTeamsPsaModule = {
-  getTeamsTicketCreationDefaults: (params: { tenantId: string }) => Promise<{ boardId: string | null; statusId: string | null }>;
-  resolveDefaultPriorityIdForBoard: (tenantId: string, boardId: string) => Promise<string | null>;
-};
 
 const isEnterpriseEdition =
   (process.env.EDITION ?? '').toLowerCase() === 'ee' ||
@@ -87,23 +75,13 @@ export async function processTelephonyCanonicalCall(
       }
     }
 
-    const teamsPsa = (await import('@alga-psa/ee-microsoft-teams/lib')) as EeTeamsPsaModule;
-
     // The auto-ticket policy lives on the provider's own row, so each adapter
     // that ingests through this handler reads its own toggle.
-    const getAutoCreateTickets = async (): Promise<boolean> => {
-      if (data.record.provider === 'yeastar') {
-        const yeastar = (await import('@alga-psa/ee-yeastar/lib')) as EeYeastarModule;
-        return (await yeastar.getYeastarProviderState(data.tenantId)).autoCreateTickets;
-      }
-      const threecx = (await import('@alga-psa/ee-threecx/lib')) as EeThreecxModule;
-      return (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets;
-    };
-
-    await runTelephonyAutoTicketTail(data.tenantId, outcome, {
-      getAutoCreateTickets,
-      getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
-      getPriorityForBoard: (boardId) => teamsPsa.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
-    });
+    await runTelephonyAutoTicketTail(
+      data.tenantId,
+      outcome,
+      telephonyAutoTicketDeps(data.tenantId, data.record.provider),
+      data.record.direction,
+    );
   });
 }

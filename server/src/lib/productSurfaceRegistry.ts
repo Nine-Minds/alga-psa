@@ -56,6 +56,14 @@ export const MSP_ROUTE_RULES: readonly RouteRule[] = [
     behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'not_found' },
   },
   {
+    // The softphone link's quick call screen (#alga-2026-0003510). It belongs to telephony, whose
+    // settings are PSA-only above, so it follows them rather than the helpdesk: a product without
+    // the phone integration has no call to log.
+    group: 'msp_telephony_quick_call',
+    staticPrefixes: ['/msp/call'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'not_found' },
+  },
+  {
     // Sponsor-only Customer Tickets queue. Rules resolve first-match, and '/msp/tickets' (core helpdesk, allowed
     // for every product) would otherwise capture this path, so this rule must stay ABOVE msp_core_helpdesk.
     // Exact-segment matching keeps /msp/tickets and /msp/tickets/<id> on the helpdesk rule.

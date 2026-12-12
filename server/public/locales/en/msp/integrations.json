@@ -5040,6 +5040,20 @@
           "queue": "A queue for unmatched and ambiguous numbers so no call is attributed by guesswork.",
           "providers": "Teams Phone today; the same call core is what future providers plug into."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone link",
+        "description": "Paste this into your phone system's \"open URL on answer\" setting. It opens a ready-made ticket screen with the caller already looked up. Works with any phone system, connected here or not.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "hint": "Replace {number} with whatever your phone system calls the caller ID. You can also add &callId= and &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Which calls",
+        "answered_incoming": "Answered incoming calls",
+        "missed": "Missed calls",
+        "outgoing": "Outgoing calls",
+        "none": "No call creates a ticket automatically while every box is clear."
       }
     },
     "qbd": {

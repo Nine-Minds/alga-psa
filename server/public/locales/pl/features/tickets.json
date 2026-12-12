@@ -2443,7 +2443,9 @@
       "projectTasks": "Zadania projektu",
       "timeAndBilling": "Czas i rozliczenia",
       "useContactLocation": "Użyj lokalizacji kontaktu",
-      "remote": "Zdalny"
+      "remote": "Zdalny",
+      "contactPhone": "Telefon kontaktu",
+      "clientPhone": "Telefon klienta"
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",

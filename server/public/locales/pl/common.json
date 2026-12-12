@@ -1975,7 +1975,8 @@
     "threecxFailed": "Centrala nie mogła nawiązać połączenia",
     "yeastarCall": "Zadzwoń przez Yeastar",
     "yeastarDialing": "Wybieranie numeru z Twojego numeru wewnętrznego Yeastar",
-    "yeastarFailed": "Centrala nie mogła nawiązać połączenia"
+    "yeastarFailed": "Centrala nie mogła nawiązać połączenia",
+    "callMenu": "Zadzwoń na ten numer"
   },
   "unsavedChangesGuard": {
     "title": "Odrzucić niezapisane zmiany?",

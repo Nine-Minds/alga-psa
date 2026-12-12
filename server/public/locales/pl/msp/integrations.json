@@ -5062,6 +5062,20 @@
           "queue": "Kolejka numerów niedopasowanych i niejednoznacznych, aby żadna rozmowa nie została przypisana na wyczucie.",
           "providers": "Dziś Teams Phone; ten sam rdzeń połączeń przyjmie kolejnych dostawców."
         }
+      },
+      "softphoneLink": {
+        "title": "Link dla softphone'u",
+        "description": "Wklej to w ustawieniu centrali „otwórz adres URL przy odebraniu”. Otworzy gotowy ekran zgłoszenia z już rozpoznanym dzwoniącym. Działa z każdą centralą, podłączoną tutaj czy nie.",
+        "copy": "Kopiuj",
+        "copied": "Skopiowano",
+        "hint": "Zamień {number} na oznaczenie, którego Twoja centrala używa dla numeru dzwoniącego. Możesz dodać także &callId= i &direction=inbound."
+      },
+      "autoTicketKinds": {
+        "legend": "Które rozmowy",
+        "answered_incoming": "Odebrane połączenia przychodzące",
+        "missed": "Połączenia nieodebrane",
+        "outgoing": "Połączenia wychodzące",
+        "none": "Dopóki żadne pole nie jest zaznaczone, żadna rozmowa nie tworzy zgłoszenia automatycznie."
       }
     },
     "qbd": {

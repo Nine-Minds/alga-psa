@@ -43,11 +43,46 @@ export type {
   CaptureCallArtifactsOutcome,
 } from './services/captureCallArtifacts';
 export {
+  callDurationMinutes,
   createCallInteraction,
   ingestCanonicalCall,
   resolveTenantPhoneCountryCode,
 } from './services/ingestCanonicalCall';
 export type { IngestCanonicalCallInput, IngestCanonicalCallOutcome } from './services/ingestCanonicalCall';
+export {
+  attachClaimTicketToCall,
+  cancelCallTicketClaim,
+  claimAlreadyFiled,
+  claimMatchesCall,
+  expireCallTicketClaims,
+  findCallRecordForClaim,
+  findCallTicketForClaim,
+  getCallTicketClaim,
+  listCallsOwedAnAutoTicket,
+  matchCallTicketClaim,
+  openCallTicketClaim,
+  setCallTicketClaimParty,
+  settleCallTicketClaim,
+  CLAIM_CALL_WINDOW_MS,
+  CLAIM_RETENTION_DAYS,
+  CLAIM_TTL_MS,
+  MANUAL_CALL_PROVIDER,
+} from './services/callTicketClaims';
+export type {
+  CallTicketClaimRow,
+  CallTicketClaimStatus,
+  ClaimCallFacts,
+  ClaimCallMatch,
+  OpenCallTicketClaimInput,
+} from './services/callTicketClaims';
+export {
+  incomingCallElapsedMs,
+  incomingCallKey,
+  incomingCallTimedOut,
+  incomingCallTimePrefillMinutes,
+  reduceIncomingCalls,
+} from './lib/incomingCallCard';
+export type { IncomingCallCardEntry, IncomingCallCardState } from './lib/incomingCallCard';
 export { autoCreateTicketForCall } from './services/autoTicketFromCall';
 export type { AutoTicketFromCallInput, AutoTicketFromCallOutcome, TicketCreationDefaults } from './services/autoTicketFromCall';
 export { resolveCallMatch } from './services/resolveCallMatch';

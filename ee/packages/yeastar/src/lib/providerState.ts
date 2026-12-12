@@ -40,6 +40,12 @@ export interface YeastarProviderState {
   provider: string;
   status: 'not_configured' | 'active' | 'disabled' | 'error';
   autoCreateTickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for
+   * ('answered_incoming' | 'missed' | 'outgoing'). null means every matched
+   * call, which is what the toggle alone has always meant.
+   */
+  autoTicketDirections: string[] | null;
   pbx: YeastarPbxState;
   hasWebhookSecret: boolean;
   webhookVerifiedAt: string | null;
@@ -142,6 +148,7 @@ function toState(row: any): YeastarProviderState {
     provider: YEASTAR_PROVIDER,
     status: row ? ((row.status as YeastarProviderState['status']) ?? 'not_configured') : 'not_configured',
     autoCreateTickets: Boolean(row?.auto_create_tickets),
+    autoTicketDirections: parseAutoTicketDirections(row?.auto_ticket_directions),
     pbx: toYeastarPbxState(config.pbx),
     hasWebhookSecret: Boolean(config.webhookSecretRef),
     webhookVerifiedAt: config.webhookVerifiedAt,
@@ -225,6 +232,42 @@ export async function deactivateYeastarProvider(tenantId: string): Promise<Yeast
     .table('telephony_providers')
     .where({ provider: YEASTAR_PROVIDER })
     .update({ status: 'disabled', updated_at: knex.fn.now() });
+
+  return getYeastarProviderState(tenantId);
+}
+
+/**
+ * Tolerant read of the per-kind policy: anything that is not an array of the
+ * kinds we know reads as null, which is "every matched call" — the behaviour
+ * every tenant had before the checkboxes existed.
+ */
+export function parseAutoTicketDirections(raw: unknown): string[] | null {
+  const value = typeof raw === 'string' ? safeParseJson(raw) : raw;
+  if (!Array.isArray(value)) return null;
+  const known = ['answered_incoming', 'missed', 'outgoing'];
+  return value.filter((entry): entry is string => typeof entry === 'string' && known.includes(entry));
+}
+
+function safeParseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export async function setYeastarAutoTicketDirections(
+  tenantId: string,
+  directions: string[] | null,
+): Promise<YeastarProviderState> {
+  const { knex } = await createTenantKnex(tenantId);
+  await tenantDb(knex, tenantId)
+    .table('telephony_providers')
+    .where({ provider: YEASTAR_PROVIDER })
+    .update({
+      auto_ticket_directions: directions === null ? null : JSON.stringify(parseAutoTicketDirections(directions) ?? []),
+      updated_at: knex.fn.now(),
+    });
 
   return getYeastarProviderState(tenantId);
 }

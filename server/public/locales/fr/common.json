@@ -1957,7 +1957,8 @@
     "threecxFailed": "Le PBX n'a pas pu passer l'appel",
     "yeastarCall": "Appeler via Yeastar",
     "yeastarDialing": "Numérotation depuis votre extension Yeastar",
-    "yeastarFailed": "Le PBX n'a pas pu passer l'appel"
+    "yeastarFailed": "Le PBX n'a pas pu passer l'appel",
+    "callMenu": "Appeler ce numéro"
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",

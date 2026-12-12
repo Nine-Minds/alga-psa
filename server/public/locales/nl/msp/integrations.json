@@ -5040,6 +5040,20 @@
           "queue": "Een wachtrij voor niet-herkende en meerduidige nummers, zodat geen gesprek op gevoel wordt toegewezen.",
           "providers": "Vandaag Teams Phone; dezelfde gesprekskern draagt toekomstige aanbieders."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-link",
+        "description": "Plak dit in de instelling „URL openen bij opnemen” van uw telefooncentrale. De link opent een kant-en-klaar ticketscherm waarin de beller al is opgezocht. Werkt met elke telefooncentrale, of die hier nu verbonden is of niet.",
+        "copy": "Kopiëren",
+        "copied": "Gekopieerd",
+        "hint": "Vervang {number} door de aanduiding die uw telefooncentrale voor het nummer van de beller gebruikt. U kunt ook &callId= en &direction=inbound toevoegen."
+      },
+      "autoTicketKinds": {
+        "legend": "Welke gesprekken",
+        "answered_incoming": "Aangenomen inkomende gesprekken",
+        "missed": "Gemiste gesprekken",
+        "outgoing": "Uitgaande gesprekken",
+        "none": "Zolang geen van de vakjes is aangevinkt, wordt er voor geen enkel gesprek automatisch een ticket aangemaakt."
       }
     },
     "qbd": {

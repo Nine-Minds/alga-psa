@@ -93,6 +93,12 @@ const hoisted = vi.hoisted(() => {
         ));
         return query;
       },
+      whereNull(name: string) {
+        predicates.push((row: any) => row[column(name)] == null);
+        return query;
+      },
+      // The claim lookup and the auto-ticket tail lock the call row.
+      forUpdate() { return query; },
       whereNotNull(name: string) {
         predicates.push((row) => row[column(name)] != null);
         return query;
