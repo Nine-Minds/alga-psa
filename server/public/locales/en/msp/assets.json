@@ -1926,7 +1926,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} people",
     "billingProfile": "Billing profile",
     "lastAudited": "Last audited",
-    "importedFrom": "Imported from"
+    "importedFrom": "Imported from",
+    "owner": "Owner",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Physical location",
+    "inCustody": "In custody"
   },
   "assetTimeline": {
     "title": "Timeline",
