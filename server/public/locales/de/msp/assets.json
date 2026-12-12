@@ -2050,7 +2050,10 @@
       "removeDocuments": "Berechtigung verweigert: Dokumente können nicht von Assets entfernt werden",
       "readAssetStatuses": "Zugriff verweigert: Asset-Status können nicht gelesen werden",
       "manageAssetStatuses": "Zugriff verweigert: Asset-Status können nicht verwaltet werden",
-      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden"
+      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
+      "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
+      "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -2190,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Ausstattung",
     "empty": "Diesem Kontakt sind keine Assets zugewiesen.",
     "sharedWorkspaces": "Gemeinsame Arbeitsplätze",
     "memberCount_one": "{{count}} Asset",
@@ -2666,6 +2669,82 @@
         "due": "Erwartete Rückgabe",
         "checkedIn": "Zurückgenommen",
         "details": "Details"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Ausstattung",
+    "loading": "Ausstattung wird geladen...",
+    "viaAsset": "Über {{asset}}",
+    "dueDate": "Fällig {{date}}",
+    "expiresOn": "Läuft ab am {{date}}",
+    "quantityBadge": "Menge {{quantity}}",
+    "installedIn": "Verbaut in {{asset}}",
+    "actions": {
+      "printSheet": "Ausstattungsblatt drucken"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "sections": {
+      "assets": "Anlagen",
+      "licenseSeats": "Lizenzplätze",
+      "accessories": "Zubehör",
+      "components": "Komponenten"
+    },
+    "empty": {
+      "contact": "Dieser Kontakt hält derzeit keine Ausstattung.",
+      "user": "Dieser Benutzer hält derzeit keine Ausstattung.",
+      "location": "An diesem Standort befindet sich derzeit keine Ausstattung."
+    },
+    "errors": {
+      "permissionDenied": "Sie haben keine Berechtigung, die gehaltene Ausstattung anzuzeigen."
+    },
+    "sheet": {
+      "title": "Gehaltene Ausstattung — {{name}}",
+      "fallbackTitle": "Gehaltene Ausstattung",
+      "back": "Zurück",
+      "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
+      "direct": "Direkt",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "MSP-Benutzer",
+        "location": "Kundenstandort"
+      },
+      "fields": {
+        "holderType": "Inhabertyp",
+        "client": "Kunde",
+        "email": "E-Mail",
+        "address": "Adresse",
+        "generatedAt": "Erstellt"
+      },
+      "sections": {
+        "components": "Komponenten (in gehaltenen Anlagen verbaut)"
+      },
+      "columns": {
+        "assetName": "Bezeichnung",
+        "assetTag": "Inventarnummer",
+        "type": "Typ",
+        "serialNumber": "Seriennummer",
+        "status": "Zustand",
+        "checkedOut": "Ausgegeben",
+        "dueDate": "Fälligkeitsdatum",
+        "notes": "Notizen",
+        "licenseName": "Lizenz",
+        "manufacturer": "Hersteller",
+        "expiration": "Ablaufdatum",
+        "heldVia": "Gehalten über",
+        "accessoryName": "Zubehör",
+        "quantity": "Menge",
+        "originLocation": "Herkunftslager",
+        "componentName": "Komponente",
+        "installedInAsset": "Verbaut in Anlage"
+      },
+      "empty": {
+        "assets": "Derzeit keine Anlagen gehalten.",
+        "licenseSeats": "Derzeit keine Lizenzplätze gehalten.",
+        "accessories": "Derzeit kein Zubehör gehalten.",
+        "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
       }
     }
   }

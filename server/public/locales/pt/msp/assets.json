@@ -2050,7 +2050,10 @@
       "removeDocuments": "Permissão negada: não é possível remover documentos dos ativos",
       "readAssetStatuses": "Permissão negada: não é possível ler os status de ativos",
       "manageAssetStatuses": "Permissão negada: não é possível gerenciar os status de ativos",
-      "updateAssets": "Permissão negada: não é possível atualizar os ativos"
+      "updateAssets": "Permissão negada: não é possível atualizar os ativos",
+      "readUsers": "Permissão negada: não é possível ler usuários",
+      "readContacts": "Permissão negada: não é possível ler contatos",
+      "readClients": "Permissão negada: não é possível ler clientes"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de ativo já está em uso ou reservada. Digitalize-a para encontrar o ativo existente ou introduza outra etiqueta.",
@@ -2190,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Ativos",
+    "title": "Equipamento",
     "empty": "Nenhum ativo atribuído a este contato.",
     "sharedWorkspaces": "Espaços compartilhados",
     "memberCount_one": "{{count}} ativo",
@@ -2666,6 +2669,82 @@
         "due": "Devolução prevista",
         "checkedIn": "Devolvido",
         "details": "Detalhes"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Equipamento",
+    "loading": "Carregando equipamento...",
+    "viaAsset": "Através de {{asset}}",
+    "dueDate": "Vence em {{date}}",
+    "expiresOn": "Expira em {{date}}",
+    "quantityBadge": "Qtd. {{quantity}}",
+    "installedIn": "Em {{asset}}",
+    "actions": {
+      "printSheet": "Imprimir folha de equipamento"
+    },
+    "badges": {
+      "overdue": "Em atraso"
+    },
+    "sections": {
+      "assets": "Ativos",
+      "licenseSeats": "Lugares de licença",
+      "accessories": "Acessórios",
+      "components": "Componentes"
+    },
+    "empty": {
+      "contact": "Este contato não possui equipamento atribuído no momento.",
+      "user": "Este usuário não possui equipamento atribuído no momento.",
+      "location": "Esta localização não possui equipamento atribuído no momento."
+    },
+    "errors": {
+      "permissionDenied": "Você não tem permissão para visualizar o equipamento atribuído."
+    },
+    "sheet": {
+      "title": "Equipamento em posse — {{name}}",
+      "fallbackTitle": "Equipamento em posse",
+      "back": "Voltar",
+      "previewCaption": "Resumo imprimível de equipamento em posse",
+      "direct": "Direto",
+      "holderKinds": {
+        "contact": "Contato",
+        "user": "Usuário MSP",
+        "location": "Localização do cliente"
+      },
+      "fields": {
+        "holderType": "Tipo de detentor",
+        "client": "Cliente",
+        "email": "Correio eletrónico",
+        "address": "Morada",
+        "generatedAt": "Gerado em"
+      },
+      "sections": {
+        "components": "Componentes (instalados em ativos em posse)"
+      },
+      "columns": {
+        "assetName": "Nome",
+        "assetTag": "Etiqueta do ativo",
+        "type": "Tipo",
+        "serialNumber": "Número de série",
+        "status": "Estado",
+        "checkedOut": "Entregue em",
+        "dueDate": "Data de devolução",
+        "notes": "Notas",
+        "licenseName": "Licença",
+        "manufacturer": "Fabricante",
+        "expiration": "Expiração",
+        "heldVia": "Através de",
+        "accessoryName": "Acessório",
+        "quantity": "Quantidade",
+        "originLocation": "Armazém de origem",
+        "componentName": "Componente",
+        "installedInAsset": "Instalado no ativo"
+      },
+      "empty": {
+        "assets": "Sem ativos em posse de momento.",
+        "licenseSeats": "Sem lugares de licença em posse de momento.",
+        "accessories": "Sem acessórios em posse de momento.",
+        "components": "Sem componentes instalados em ativos em posse."
       }
     }
   }
