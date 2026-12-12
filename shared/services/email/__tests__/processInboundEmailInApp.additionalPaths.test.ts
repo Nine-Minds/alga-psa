@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { stampSenderAuth } from '../../../lib/email/__tests__/senderAuthFixtures';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 
 const withAdminTransactionMock = vi.fn();
@@ -63,7 +64,7 @@ function makeRowListQueryBuilder(rows: unknown[]) {
 function buildEmailData(
   overrides: Partial<EmailMessageDetails> = {}
 ): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -78,7 +79,7 @@ function buildEmailData(
       'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 vi.mock('@alga-psa/db', () => ({

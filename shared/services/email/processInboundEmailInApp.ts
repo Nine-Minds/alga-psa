@@ -60,7 +60,7 @@ import {
   allowsContactSenderAttribution,
   isMicrosoftIntraOrgSender,
   allowsInternalSenderAttribution,
-  verifySenderAuthentication,
+  senderAuthResultsFromEvidence,
 } from '../../lib/email/senderAuthVerification';
 
 export interface ProcessInboundEmailInAppInput {
@@ -1010,10 +1010,10 @@ export async function processInboundEmailInApp(
   const emailData = input.emailData;
   const dedupeKey = buildDedupeKey(input);
   const senderEmail = normalizeEmailAddress(emailData.from?.email);
-  const authenticationResultsHeader = Object.entries(emailData.headers ?? {}).find(
-    ([name]) => name.toLowerCase() === 'authentication-results'
-  )?.[1];
-  const senderAuthResults = verifySenderAuthentication(authenticationResultsHeader, senderEmail);
+  // The only sender-auth input is the evidence the ingestion path stamped. Raw
+  // Authentication-Results text in emailData.headers is diagnostics and is never parsed
+  // here; missing or untrusted evidence is null results (fail closed).
+  const senderAuthResults = senderAuthResultsFromEvidence(emailData.senderAuth, senderEmail);
   const isVerifiedListRewrite = Boolean(emailData.headers?.['x-resolved-original-sender']);
   // Same-M365-tenant mail has no Authentication-Results; Exchange's internal-auth stamp
   // stands in for aligned SPF/DKIM for both contact and internal-user attribution.
