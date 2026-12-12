@@ -2978,6 +2978,8 @@
   "identicalAllowlist": {
     "exact": [
       "{{count}}",
+      "{{count}} {{licenseLabel}}",
+      "{{amount}}/{{interval}}",
       "+{{count}}",
       "via {{method}}",
       "{{field}}: {{from}} → {{to}}",
@@ -3247,6 +3249,7 @@
       "Filters",
       "Agent",
       "Solo",
+      "Essentials",
       "Model",
       "Status: {{status}}",
       "~{{percent}}%",
@@ -3353,7 +3356,24 @@
       "in {{phase}}",
       "{{actual}} / {{estimated}}",
       "{{pct}}%",
-      "{{task}}, {{range}}"
+      "{{task}}, {{range}}",
+      "Status: {{value}}",
+      "Agent: {{value}}",
+      "{{name}} • {{tab}}",
+      "HDD",
+      "VNC",
+      "RDP",
+      "{{status}}{{suffix}}",
+      "Antivirus",
+      "1",
+      "week",
+      "· {{count}} item",
+      "· {{count}} items",
+      "RMM",
+      "{{type}} {{qty}} × {{name}}",
+      "T-{{days}}",
+      "T+{{days}}",
+      "{{name}} · {{count}}{{amount}}"
     ],
     "caseInsensitive": [
       "agent",
