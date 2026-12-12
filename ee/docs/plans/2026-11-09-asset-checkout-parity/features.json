@@ -767,7 +767,7 @@
   {
     "id": "F094",
     "description": "Asset Identity tile and API show owner, accountable holder and derived physical location (open custody bin/stock location, else asset location) separately",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M3"
     ]
