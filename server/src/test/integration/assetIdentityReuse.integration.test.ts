@@ -440,21 +440,85 @@ describe('T045 — receiving, delivery and staging reuse the asset that already 
     expect((await table(fx.tenantId, 'assets').where({ asset_id: id }).first() as any).status).toBe('retired');
   }, HOOK_TIMEOUT);
 
-  it('addMaterial returns the DeliveredAssetWarning text through the assetWarnings sink', async () => {
+  it('undoing a staging install that reused an asset checks in its staging checkout', async () => {
     const fx = await seedTenant();
-    // Serial belongs to another client's asset: the link is refused after the delivery committed.
-    await makeAsset(fx, { serial_number: 'SN-ADDWARN', client_id: fx.clientB });
-    const unit = await makeUnit(fx, 'SN-ADDWARN');
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-UNDO-STAGE' });
+    const unit = await makeUnit(fx, 'SN-UNDO-STAGE');
+    const materialId = randomUUID();
+    await table(fx.tenantId, 'stock_movements').insert({
+      tenant: fx.tenantId, movement_type: 'consume', service_id: fx.serviceId, quantity: 1, unit_id: unit.unit_id,
+      source_doc_type: 'project_material', source_doc_id: materialId, created_at: new Date().toISOString(),
+    } as any);
+    await createAndLinkDeliveredAsset(db, fx.tenantId, pending(fx, unit, {
+      parentType: 'project', parentId: fx.projectA, checkoutSource: 'staging', materialId,
+    }));
+    const [stagingCheckout] = await openCheckouts(fx, existing.asset_id);
+    expect(stagingCheckout).toMatchObject({ holder_id: fx.contactA1, source: 'staging' });
+
+    await db.transaction((trx) => unwindDeliveredAsset(trx, fx.tenantId, {
+      unitId: unit.unit_id, parentType: 'project', parentId: fx.projectA, materialId,
+    }));
+
+    expect(await openCheckouts(fx, existing.asset_id)).toHaveLength(0);
+    expect((await table(fx.tenantId, 'checkouts').where({ checkout_id: stagingCheckout.checkout_id }).first() as any).checked_in_at).toBeTruthy();
+    expect((await table(fx.tenantId, 'assets').where({ asset_id: existing.asset_id }).first() as any).status).toBe('active');
+  }, HOOK_TIMEOUT);
+
+  // Ticket/project materials: a refused asset link happens after the delivery committed, so addMaterial cannot
+  // throw it. The warning text must come back to the caller (the server action returns it as `warnings`).
+  const addTicketMaterialCollectingWarnings = async (fx: Fixture, unit: any) => {
     await table(fx.tenantId, 'stock_units').where({ unit_id: unit.unit_id }).update({ status: 'in_stock', location_id: fx.stockLocationId });
     const { addMaterial } = await import('@alga-psa/inventory/lib/materials');
     const assetWarnings: string[] = [];
-    await addMaterial(
+    const material: any = await addMaterial(
       db, fx.tenantId,
       { parent_type: 'ticket', parent_id: fx.ticketA, service_id: fx.serviceId, quantity: 1, rate: 1000, currency_code: 'USD', unit_id: unit.unit_id } as any,
       fx.userId,
       { assetWarnings },
     );
-    expect(assetWarnings).toHaveLength(1);
-    expect(assetWarnings[0]).toContain('belongs to a different client');
+    expect(material.ticket_material_id).toBeTruthy();
+    return assetWarnings;
+  };
+
+  it.each([
+    {
+      name: 'serial belongs to another client asset',
+      setup: async (fx: Fixture, serial: string) => { await makeAsset(fx, { serial_number: serial, client_id: fx.clientB }); },
+      expected: 'belongs to a different client',
+    },
+    {
+      name: 'ambiguous serial',
+      setup: async (fx: Fixture, serial: string) => {
+        await makeAsset(fx, { serial_number: serial, name: 'Twin A' });
+        await makeAsset(fx, { serial_number: serial.toLowerCase(), name: 'Twin B' });
+      },
+      expected: 'Several existing assets match serial',
+    },
+    {
+      name: 'matched asset already linked to another unit',
+      setup: async (fx: Fixture, serial: string) => {
+        const other = await makeUnit(fx, `${serial}-OLD`);
+        const linked: any = await makeAsset(fx, { serial_number: serial });
+        await table(fx.tenantId, 'assets').where({ asset_id: linked.asset_id }).update({ stock_unit_id: other.unit_id });
+      },
+      expected: 'already linked to another',
+    },
+    {
+      name: 'deployment checkout refused by the engine',
+      setup: async (fx: Fixture, serial: string) => {
+        await makeAsset(fx, { serial_number: serial });
+        // The ticket contact is a shared mailbox: the checkout engine refuses it as a holder.
+        await table(fx.tenantId, 'contacts').where({ contact_name_id: fx.contactA1 }).update({ contact_kind: 'shared_mailbox' });
+      },
+      expected: 'checking it out to the end user failed',
+    },
+  ])('addMaterial returns the warning to the caller when $name', async ({ setup, expected }) => {
+    const fx = await seedTenant();
+    const serial = `SN-WARN-${randomUUID().slice(0, 6).toUpperCase()}`;
+    await setup(fx, serial);
+    const unit = await makeUnit(fx, serial);
+    const warnings = await addTicketMaterialCollectingWarnings(fx, unit);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(expected);
   }, HOOK_TIMEOUT);
 });
