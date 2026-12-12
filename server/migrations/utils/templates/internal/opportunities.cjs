@@ -37,6 +37,10 @@ const TEMPLATES = [
         title: 'Oportunidade esfriando: {{opportunityTitle}}',
         message: '{{why}} Próxima ação: {{nextAction}}',
       },
+      af: {
+        title: 'Minder aktiwiteit by verkoopsgeleentheid: {{opportunityTitle}}',
+        message: '{{why}} Volgende aksie: {{nextAction}}',
+      },
       sv: {
         title: 'Affärsmöjlighet stagnerar: {{opportunityTitle}}',
         message: '{{why}} Nästa åtgärd: {{nextAction}}',
@@ -79,6 +83,10 @@ const TEMPLATES = [
         title: 'A oportunidade precisa de intervenção: {{opportunityTitle}}',
         message: 'A oportunidade de {{ownerName}} com {{clientName}} está parada há {{daysSinceActivity}} dias.',
       },
+      af: {
+        title: 'Verkoopsgeleentheid vereis ingryping: {{opportunityTitle}}',
+        message: 'Aantal dae sedert die laaste aktiwiteit by {{ownerName}} se verkoopsgeleentheid met {{clientName}}: {{daysSinceActivity}}.',
+      },
       sv: {
         title: 'Affärsmöjlighet kräver åtgärd: {{opportunityTitle}}',
         message: 'Affärsmöjligheten med {{clientName}} som {{ownerName}} ansvarar för har varit inaktiv i {{daysSinceActivity}} dagar.',
@@ -120,6 +128,10 @@ const TEMPLATES = [
       pt: {
         title: 'Seu resumo semanal de oportunidades',
         message: '{{actionsDue}} ações vencendo esta semana, {{stalledDeals}} negócios parados, {{newSuggestions}} novas sugestões e {{winsLastWeek}} vitórias na semana passada.',
+      },
+      af: {
+        title: 'U weeklikse oorsig van verkoopsgeleenthede',
+        message: 'Aksies wat dié week afgehandel moet word: {{actionsDue}}. Transaksies wat vashaak: {{stalledDeals}}. Nuwe voorstelle: {{newSuggestions}}. Verkoopsgeleenthede wat verlede week gewen is: {{winsLastWeek}}.',
       },
       sv: {
         title: 'Din veckosammanfattning av affärsmöjligheter',
