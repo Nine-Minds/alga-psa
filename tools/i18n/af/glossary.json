@@ -3345,7 +3345,15 @@
       "{{amount}} NRR",
       "1 item",
       "{{count}} items",
-      "({{title}})"
+      "({{title}})",
+      "Kanban",
+      "Status *",
+      "Status: {{label}}",
+      "({{hours}}h)",
+      "in {{phase}}",
+      "{{actual}} / {{estimated}}",
+      "{{pct}}%",
+      "{{task}}, {{range}}"
     ],
     "caseInsensitive": [
       "agent",

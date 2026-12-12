@@ -25,6 +25,7 @@ const SUBJECTS = {
   it: 'Nuovo commento sulla task: {{task.name}}',
   pl: 'Nowy komentarz do zadania: {{task.name}}',
   pt: 'Novo comentário na tarefa: {{task.name}}',
+  af: 'Nuwe opmerking oor taak: {{task.name}}',
   sv: 'Ny kommentar på uppgiften: {{task.name}}',
 };
 
@@ -149,6 +150,21 @@ const COPY = {
     textIntro: '{{comment.author}} adicionou um comentário à tarefa "{{task.name}}" no projeto "{{project.name}}".',
     textComment: 'Comentário',
     textView: 'Ver tarefa em',
+  },
+  af: {
+    headerLabel: 'Nuwe opmerking oor ’n taak',
+    intro: '<strong>{{comment.author}}</strong> het ’n opmerking by die taak <strong>{{task.name}}</strong> in die projek <strong>{{project.name}}</strong> gevoeg.',
+    taskName: 'Taak',
+    project: 'Projek',
+    commentBy: 'Opmerking deur',
+    commentLabel: '&#x1F4AC; Opmerking',
+    commentVar: '{{{comment.contentHtml}}}',
+    viewButton: 'Bekyk taak',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+    textHeader: 'Nuwe opmerking oor ’n taak',
+    textIntro: '{{comment.author}} het ’n opmerking by die taak “{{task.name}}” in die projek “{{project.name}}” gevoeg.',
+    textComment: 'Opmerking',
+    textView: 'Bekyk die taak hier',
   },
   sv: {
     headerLabel: 'Ny kommentar på uppgiften',

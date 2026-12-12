@@ -122,6 +122,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Projeto encerrado: {{project.name}}';
+SUBJECTS.af = 'Projek gesluit: {{project.name}}';
 SUBJECTS.sv = 'Projekt avslutat: {{project.name}}';
 COPY.pt = {
   headerLabel: 'Projeto encerrado',
@@ -135,6 +136,19 @@ COPY.pt = {
   textHeader: 'Projeto encerrado',
   textIntro: 'Um projeto foi encerrado:',
   textView: 'Ver projeto em',
+};
+COPY.af = {
+  headerLabel: 'Projek gesluit',
+  intro: 'Die volgende projek is gesluit:',
+  projectName: 'Projeknaam',
+  status: 'Status',
+  changes: 'Wysigings',
+  closedBy: 'Gesluit deur',
+  viewButton: 'Bekyk projek',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  textHeader: 'Projek gesluit',
+  textIntro: 'Die volgende projek is gesluit:',
+  textView: 'Bekyk die projek hier',
 };
 COPY.sv = {
   headerLabel: 'Projekt avslutat',
