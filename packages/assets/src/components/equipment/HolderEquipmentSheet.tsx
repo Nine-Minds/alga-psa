@@ -249,7 +249,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
   ], [t]);
 
   return (
-    <div className="mx-auto max-w-5xl p-6 space-y-6">
+    <div className="mx-auto w-full max-w-5xl min-w-0 p-6 space-y-6">
       <div
         data-print-hide
         className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] pb-4"
@@ -281,7 +281,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
       <div
         id="holder-equipment-sheet-region"
         data-print-region
-        className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-6 space-y-6 text-[rgb(var(--color-text-800))] [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-[rgb(var(--color-text-900))] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[rgb(var(--color-text-900))] [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-[rgb(var(--color-border-200))] [&_th]:py-2 [&_th]:px-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-[rgb(var(--color-text-500))] [&_td]:border-b [&_td]:border-[rgb(var(--color-border-100))] [&_td]:py-2 [&_td]:px-2 [&_td]:text-sm [&_td]:align-top [&_.app-print-detail-header]:border-b [&_.app-print-detail-header]:border-[rgb(var(--color-border-200))] [&_.app-print-detail-header]:pb-4 [&_.app-print-detail-fields]:mt-3 [&_.app-print-detail-fields]:grid [&_.app-print-detail-fields]:grid-cols-1 [&_.app-print-detail-fields]:sm:grid-cols-2 [&_.app-print-detail-fields]:gap-x-6 [&_.app-print-detail-fields]:gap-y-2 [&_.app-print-detail-field_dt]:text-xs [&_.app-print-detail-field_dt]:font-semibold [&_.app-print-detail-field_dt]:uppercase [&_.app-print-detail-field_dt]:text-[rgb(var(--color-text-500))] [&_.app-print-detail-field_dd]:text-sm [&_.app-print-detail-field_dd]:text-[rgb(var(--color-text-800))] [&_.app-print-table-header]:mb-2 [&_.app-print-table-empty]:py-3 [&_.app-print-table-empty]:italic [&_.app-print-table-empty]:text-[rgb(var(--color-text-400))]"
+        className="min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-6 space-y-6 text-[rgb(var(--color-text-800))] [&_header]:!bg-transparent dark:[&_header]:!bg-transparent [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-[rgb(var(--color-text-900))] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[rgb(var(--color-text-900))] [&_.app-print-table-section]:overflow-x-auto print:[&_.app-print-table-section]:overflow-visible [&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-500))] dark:[&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-400))] [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-[rgb(var(--color-border-200))] [&_th]:py-2 [&_th]:px-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-[rgb(var(--color-text-500))] [&_td]:border-b [&_td]:border-[rgb(var(--color-border-100))] [&_td]:py-2 [&_td]:px-2 [&_td]:text-sm [&_td]:align-top [&_.app-print-detail-header]:border-b [&_.app-print-detail-header]:border-[rgb(var(--color-border-200))] [&_.app-print-detail-header]:pb-4 [&_.app-print-detail-fields]:mt-3 [&_.app-print-detail-fields]:grid [&_.app-print-detail-fields]:grid-cols-1 [&_.app-print-detail-fields]:sm:grid-cols-2 [&_.app-print-detail-fields]:gap-x-6 [&_.app-print-detail-fields]:gap-y-2 [&_.app-print-detail-field_dt]:text-xs [&_.app-print-detail-field_dt]:font-semibold [&_.app-print-detail-field_dt]:uppercase [&_.app-print-detail-field_dt]:text-[rgb(var(--color-text-500))] [&_.app-print-detail-field_dd]:text-sm [&_.app-print-detail-field_dd]:text-[rgb(var(--color-text-800))] [&_.app-print-table-header]:mb-2 [&_.app-print-table-empty]:py-3 [&_.app-print-table-empty]:italic [&_.app-print-table-empty]:text-[rgb(var(--color-text-400))]"
       >
         <PrintableDetailHeader
           title={t('holderEquipment.sheet.title', {
@@ -292,7 +292,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
           fields={headerFields}
         />
 
-        <PrintableSummary metrics={summaryMetrics} />
+        <PrintableSummary metrics={summaryMetrics} className="app-print-summary" />
 
         <PrintableTable
           title={t('holderEquipment.sections.assets', { defaultValue: 'Assets' })}

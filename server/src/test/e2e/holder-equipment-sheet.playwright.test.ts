@@ -553,6 +553,7 @@ test.describe('Contact Equipment section & printable equipment-held sheet (T028)
       const sheetText = await sheetRegion.innerText();
       expect(sheetText).not.toMatch(UUID_IN_TEXT_REGEX);
     } finally {
+      await page.close().catch(() => undefined);
       if (ctx) {
         await cleanupEphemeralFixtures(db, ctx).catch((error) => {
           console.error('[holder-equipment-sheet] Ephemeral fixture cleanup failed:', error);
