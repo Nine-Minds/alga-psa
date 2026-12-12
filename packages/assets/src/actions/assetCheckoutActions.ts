@@ -393,6 +393,10 @@ export const checkOutAsset = withAuth(async (
     return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
   }
 
+  const actorCanApprove = options?.transfer
+    ? await hasPermission(user, 'asset_checkout', 'approve')
+    : false;
+
   const { knex } = await createTenantKnex();
 
   try {
@@ -411,10 +415,6 @@ export const checkOutAsset = withAuth(async (
           throw new AssetCheckoutError('holder_not_found', `Asset holder "${holderAssetId}" not found`);
         }
       }
-
-      const actorCanApprove = options?.transfer
-        ? await hasPermission(user, 'asset_checkout', 'approve')
-        : false;
 
       return checkOut(
         trx,
@@ -453,6 +453,8 @@ export const checkInAsset = withAuth(async (
     return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
   }
 
+  const actorCanApprove = await hasPermission(user, 'asset_checkout', 'approve');
+
   const { knex } = await createTenantKnex();
 
   try {
@@ -488,8 +490,6 @@ export const checkInAsset = withAuth(async (
       if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
         throw new Error('Permission denied: Cannot update assets');
       }
-
-      const actorCanApprove = await hasPermission(user, 'asset_checkout', 'approve');
 
       return checkIn(trx, tenant, row.checkout_id, {
         ...options,
