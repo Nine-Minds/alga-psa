@@ -130,9 +130,51 @@ describe('renderHtmlToPng network policy', () => {
     expect(out).not.toContain('cdn.example.com');
     expect(out).toContain('Blocked one'); // alt text preserved in placeholder
     expect(out).toContain('src="data:image/png;base64,AAAA"'); // untouched
-    expect(out).toContain('background: url(');
-    expect(out).not.toContain('cdn.example.com');
+    // Inlined and refused style-attribute URLs both quote with &quot; so the attribute stays intact.
+    expect(out.match(/url\(&quot;data:image\/png;base64,/g)).toHaveLength(2);
+    expect(out).not.toContain('url("');
   });
+
+  it('quotes url() for its HTML context, keeping style attributes intact', async () => {
+    const fetchAsset = async (url: string) => {
+      if (url.includes('refused')) throw new Error('refused');
+      return { bytes: TINY_PNG, contentType: 'image/png' };
+    };
+    const out = await resolveRemoteAssets(
+      '<div style="background:url(https://cdn.example.com/ok.png); color: red">a</div>' +
+        '<div style="background:url(https://cdn.example.com/refused.png); color: blue">b</div>' +
+        '<style>.x { background: url(https://cdn.example.com/ok.png) }</style>' +
+        '<p>note:url(literal) stays as written</p>',
+      { fetchAsset }
+    );
+    const { JSDOM } = await import('jsdom');
+    const document = new JSDOM(`<body>${out}</body>`).window.document;
+    const [inlined, refused] = Array.from(document.querySelectorAll('div'));
+    expect(inlined.getAttribute('style')).toBe(
+      `background:url("data:image/png;base64,${TINY_PNG.toString('base64')}"); color: red`
+    );
+    expect(refused.getAttribute('style')).toMatch(/^background:url\("data:image\/png;base64,[^"]+"\); color: blue$/);
+    expect(document.querySelector('style')!.textContent).toBe(
+      `.x { background: url("data:image/png;base64,${TINY_PNG.toString('base64')}") }`
+    );
+    expect(out).toContain('<p>note:url(literal) stays as written</p>');
+  });
+
+  it('inlines a large letter-only data URI in linear time without rewriting the output', async () => {
+    // base64 of repeated 'i' bytes is one unbroken run of letters ("aWlp..."), the input shape
+    // that makes a whole-output /[a-z-]+:url\(/ pass backtrack quadratically.
+    const bytes = Buffer.alloc(3 * 1024 * 1024, 'i');
+    const html = Array.from({ length: 4 }, (_, i) =>
+      `<div style="background:url(https://cdn.example.com/big-${i}.png)">x</div>`
+    ).join('');
+    const started = Date.now();
+    const out = await resolveRemoteAssets(html, {
+      limits: { maxTotalBytes: 64 * 1024 * 1024, maxExpandedOutputBytes: 64 * 1024 * 1024 },
+      fetchAsset: async () => ({ bytes, contentType: 'image/png' }),
+    });
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(out.match(/<div style="background:url\(&quot;data:image\/png;base64,aWlp/g)).toHaveLength(4);
+  }, 10000);
 
   it('3b. default inline path goes through safeFetch and refuses loopback', async () => {
     connections = 0;
@@ -228,7 +270,7 @@ describe('renderHtmlToPng network policy', () => {
     const cssCompletesLast = await render(15, 0);
     const imgCompletesLast = await render(0, 15);
     expect(cssCompletesLast).toBe(imgCompletesLast);
-    expect(cssCompletesLast).toContain(`url("data:image/png;base64,${Buffer.alloc(4, 1).toString('base64')}")`);
+    expect(cssCompletesLast).toContain(`url(&quot;data:image/png;base64,${Buffer.alloc(4, 1).toString('base64')}&quot;)`);
     expect(cssCompletesLast).not.toContain(`data:image/png;base64,${Buffer.alloc(4, 2).toString('base64')}`);
     expect(cssCompletesLast).toContain('later');
   });
@@ -303,9 +345,9 @@ describe('renderHtmlToPng network policy', () => {
     expect(Buffer.byteLength(dataUri)).toBe(perReferenceOutput);
     expect(perReferenceOutput * 11).toBeLessThanOrEqual(outputCap);
     expect(perReferenceOutput * 12).toBeGreaterThan(outputCap);
-    expect(first.output.split(`url("${dataUri}")`).length - 1).toBe(5);
+    expect(first.output.split(`url(&quot;${dataUri}&quot;)`).length - 1).toBe(5);
     expect(first.output.match(/role="img"/g)).toHaveLength(9);
-    expect(first.output.match(/url\("data:image\/png;base64,/g)).toHaveLength(15); // all CSS references retain their positions
+    expect(first.output.match(/url\(&quot;data:image\/png;base64,/g)).toHaveLength(15); // all CSS references retain their positions
     expect(first.output).toContain('css-1');
     expect(first.output).toContain('css-29');
     expect(first.output).toContain('img-2');
@@ -320,10 +362,10 @@ describe('renderHtmlToPng network policy', () => {
 
     const override = await render(0, 0, perReferenceOutput * 13);
     expect(override.output.split(dataUri).length - 1).toBe(13);
-    expect(override.output).toContain(`url("${dataUri}")`);
+    expect(override.output).toContain(`url(&quot;${dataUri}&quot;)`);
     expect(override.output).toContain('small');
     expect(override.output.match(/role="img"/g)).toHaveLength(9);
-    expect(override.output.match(/url\("data:image\/png;base64,/g)).toHaveLength(15);
+    expect(override.output.match(/url\(&quot;data:image\/png;base64,/g)).toHaveLength(15);
     responseBytes = null;
     responseDelayMs = 0;
     smallResponseDelayMs = 0;
@@ -439,10 +481,10 @@ describe('renderHtmlToPng network policy', () => {
     expect(inputBytes).toBeGreaterThan(7 * 1024 * 1024);
     expect(fetchCalls).toBe(0);
     expect(output.match(/role="img"/g)).toHaveLength(count);
-    expect(output.match(/url\("data:image\/png;base64,/g)).toHaveLength(count);
+    expect(output.match(/url\(&quot;data:image\/png;base64,/g)).toHaveLength(count);
     expect(output).not.toContain('https://a/');
     expect(output).not.toContain('https://b/');
-    expect(output.indexOf('</span>')).toBeLessThan(output.indexOf('url("data:image/png;base64,'));
+    expect(output.indexOf('</span>')).toBeLessThan(output.indexOf('url(&quot;data:image/png;base64,'));
     console.info('[renderHtmlToPng] large block-mode association probe', {
       inputBytes,
       imageReferences: count,
@@ -477,7 +519,7 @@ describe('renderHtmlToPng network policy', () => {
     expect(out.indexOf('before')).toBeLessThan(out.indexOf('data:image/png'));
     expect(out.indexOf('data:image/png')).toBeLessThan(out.indexOf('after'));
     expect(out.indexOf('after')).toBeLessThan(out.indexOf('last'));
-    expect(out).toContain(`url("data:image/png;base64,${'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='}`);
+    expect(out).toContain(`url(&quot;data:image/png;base64,${'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='}`);
   });
 
   it('admits mixed CSS and img references by their original HTML positions', async () => {
@@ -494,7 +536,7 @@ describe('renderHtmlToPng network policy', () => {
     );
     expect(fetched).toEqual(['https://assets.example/first']);
     expect(out.indexOf('data:image/png')).toBeLessThan(out.indexOf('second'));
-    expect(out).toContain('url("data:image/png;base64,');
+    expect(out).toContain('url(&quot;data:image/png;base64,');
   });
 
   it('4. plain text/markdown-style HTML still renders to a PNG', async () => {

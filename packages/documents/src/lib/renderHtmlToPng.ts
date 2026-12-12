@@ -117,6 +117,30 @@ interface RemoteAssetReference {
   srcAttributeStart?: number;
   srcAttributeEnd?: number;
   nestedCss?: RemoteAssetReference[];
+  /** CSS only: the quote to emit around a rewritten url(), per the container's HTML context. */
+  cssQuote?: CssUrlQuote;
+}
+
+/**
+ * A url() inside a double-quoted style attribute must quote with `&quot;` (a raw `"` would end
+ * the attribute); inside a <style> element the text is raw, so it must use a literal `"`.
+ */
+type CssUrlQuote = '"' | '&quot;';
+
+interface CssContainer {
+  start: number;
+  end: number;
+}
+
+/**
+ * Finds the container holding [start, end) in a sorted, non-overlapping container list.
+ * Queries must arrive in ascending `start` order; `cursor` carries the sweep position so a whole
+ * document is classified in linear time.
+ */
+function containsRange(containers: CssContainer[], cursor: { at: number }, start: number, end: number): boolean {
+  while (cursor.at < containers.length && containers[cursor.at].end < end) cursor.at += 1;
+  const container = containers[cursor.at];
+  return container !== undefined && start >= container.start && end <= container.end;
 }
 
 interface TextReplacement {
@@ -207,14 +231,27 @@ function collectRemoteAssetReferences(html: string): RemoteAssetReference[] {
       });
     }
   }
-  const cssContainers = [
-    ...[...html.matchAll(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)].map((match) => ({ start: match.index!, end: match.index! + match[0].length })),
-    ...[...html.matchAll(/<[^>]+\bstyle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>/gi)].map((match) => ({ start: match.index!, end: match.index! + match[0].length })),
-  ];
+  // Each list comes from one global regex scan, so it is sorted and non-overlapping; url() matches
+  // are also ascending, so one cursor per list classifies every reference in a single sweep.
+  const toContainer = (match: RegExpMatchArray): CssContainer => ({ start: match.index!, end: match.index! + match[0].length });
+  const styleElements = [...html.matchAll(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)].map(toContainer);
+  const styleAttributeTags = [...html.matchAll(/<[^>]+\bstyle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>/gi)].map(toContainer);
+  const styleElementCursor = { at: 0 };
+  const styleAttributeCursor = { at: 0 };
   for (const match of html.matchAll(/url\(\s*(["']?)\s*(https?:\/\/[^)"']*)\1\s*\)/gi)) {
     const start = match.index!;
-    if (!cssContainers.some((container) => start >= container.start && start + match[0].length <= container.end)) continue;
-    cssReferences.push({ index: match.index!, end: match.index! + match[0].length, kind: 'css', url: decodeAttr(match[2]).trim() });
+    const end = start + match[0].length;
+    // A <style> element's body is raw text even if it looks like a tag, so it wins over an attribute match.
+    const inStyleElement = containsRange(styleElements, styleElementCursor, start, end);
+    const inStyleAttribute = containsRange(styleAttributeTags, styleAttributeCursor, start, end);
+    if (!inStyleElement && !inStyleAttribute) continue;
+    cssReferences.push({
+      index: start,
+      end,
+      kind: 'css',
+      url: decodeAttr(match[2]).trim(),
+      cssQuote: inStyleElement ? '"' : '&quot;',
+    });
   }
 
   const references = [...imageReferences];
@@ -385,13 +422,12 @@ export async function resolveRemoteAssets(
       }
     } else {
       const image = resolvedAssets.get(reference.url);
+      const quote = reference.cssQuote ?? '"';
       if (image && outputBudget.reserve(dataUriByteLength(image))) {
-      const inlineStyle = isInlineStylePosition(html, reference.index);
-      const quote = inlineStyle ? '&quot;' : '"';
-      out += `url(${quote}${getDataUri(image)}${quote})`;
+        out += `url(${quote}${getDataUri(image)}${quote})`;
       } else {
         if (image) skippedByOutput += 1;
-        out += `url("${TRANSPARENT_PIXEL}")`;
+        out += `url(${quote}${TRANSPARENT_PIXEL}${quote})`;
       }
     }
     last = reference.end;
@@ -410,13 +446,7 @@ export async function resolveRemoteAssets(
     });
   }
 
-  return out.replace(/([a-z-]+):url\(/gi, '$1: url(');
-}
-
-function isInlineStylePosition(html: string, index: number): boolean {
-  const openTagStart = html.lastIndexOf('<', index);
-  const previousTagEnd = html.lastIndexOf('>', index);
-  return openTagStart > previousTagEnd && /\sstyle\s*=/i.test(html.slice(openTagStart, index));
+  return out;
 }
 
 
