@@ -346,4 +346,41 @@ describe('migration job creation endpoint', () => {
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
   });
+
+  it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'hardware.json', declared_size: 2048 });
+    hoisted.sessions.set(FILE_IDS[1], { file_id: FILE_IDS[1], file_name: 'companies.json', declared_size: 512 });
+    hoisted.sessions.set(FILE_IDS[2], { file_id: FILE_IDS[2], file_name: 'activity.json', declared_size: 1024 });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+
+    const ok = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[1], FILE_IDS[2]],
+      sourceType: 'snipeit',
+      sourceAccountKey: 'snipe-main',
+    }));
+    expect(ok.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'snipeit',
+      source_file_name: 'Snipe-IT',
+      source_account_key: 'snipe-main',
+      entity_type: null,
+      state: 'uploaded',
+    });
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+
+    const missingHardware = await POST(post({
+      fileIds: [FILE_IDS[1]],
+      sourceType: 'snipeit',
+    }));
+    expect(missingHardware.status).toBe(400);
+    expect(await missingHardware.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_MISSING', files: ['hardware.json'] });
+
+    hoisted.sessions.set(FILE_IDS[3], { file_id: FILE_IDS[3], file_name: 'secrets.json', declared_size: 128 });
+    const unknownFile = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[3]],
+      sourceType: 'snipeit',
+    }));
+    expect(unknownFile.status).toBe(400);
+    expect(await unknownFile.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_UNKNOWN', files: ['secrets.json'] });
+  });
 });

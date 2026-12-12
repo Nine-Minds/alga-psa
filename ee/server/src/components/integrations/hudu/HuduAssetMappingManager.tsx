@@ -478,8 +478,11 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
   const suggestedCount = rows.filter((row) => rowStatus(row) === 'suggested').length;
   const unmappedCount = rows.length - mappedCount - suggestedCount;
   const dirtyCount = rows.filter(isDirty).length;
-  // Excluded-layout rows never import (F259) — they don't count toward Import all.
-  const unmatchedCount = rows.filter((row) => !row.mapping && !row.suggestion && !row.layout_excluded).length;
+  // Excluded-layout rows never import (F259), and a contacts-designated layout
+  // holds people the contact sync owns — neither counts toward Import all.
+  const unmatchedCount = rows.filter(
+    (row) => !row.mapping && !row.suggestion && !row.layout_excluded && !row.layout_contacts
+  ).length;
   const selectOptions = assetOptions.map((asset) => ({ value: asset.asset_id, label: asset.name }));
 
   if (isUnmapped) {
@@ -679,7 +682,8 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                       ? 'pending'
                       : 'unmapped'
                     : rowStatus(row);
-                  const importable = !row.mapping && selectedAssetId === null && !row.layout_excluded;
+                  const importable =
+                    !row.mapping && selectedAssetId === null && !row.layout_excluded && !row.layout_contacts;
                   const meta = [
                     row.asset_layout_name,
                     row.primary_serial
@@ -718,6 +722,16 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                           >
                             {t('integrations.hudu.assets.excludedHint', {
                               defaultValue: 'Not imported (layout excluded)',
+                            })}
+                          </div>
+                        )}
+                        {row.layout_contacts && (
+                          <div
+                            id={`hudu-asset-contacts-${row.hudu_asset_id}`}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t('integrations.hudu.assets.contactsHint', {
+                              defaultValue: 'Synced as a contact, not an asset',
                             })}
                           </div>
                         )}

@@ -157,6 +157,12 @@
       "@alga-psa/onboarding": ["packages/onboarding/src"],
       "@alga-psa/onboarding/*": ["packages/onboarding/src/*"],
       "@alga-psa/jobs": ["packages/jobs/src"],
+      // The jobs package's export names do not mirror its source tree
+      // (./handler-utils/* -> src/lib/handler-utils/*), so the specific
+      // patterns must exist alongside the generic one — same list the Next
+      // config and server/tsconfig.json carry.
+      "@alga-psa/jobs/handler-utils/*": ["packages/jobs/src/lib/handler-utils/*"],
+      "@alga-psa/jobs/handlers/*": ["packages/jobs/src/lib/handlers/*"],
       "@alga-psa/jobs/*": ["packages/jobs/src/*"],
       "@alga-psa/reference-data": ["packages/reference-data/src"],
       "@alga-psa/reference-data/*": ["packages/reference-data/src/*"],

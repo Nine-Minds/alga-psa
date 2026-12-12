@@ -241,7 +241,7 @@
   {
     "id": "F030",
     "description": "Loaner loanOut, loanReturn and updateLoanDueDate go through the checkout engine (client required, contact optional), keep stock_units status and loan_due_at mirrored, and the Loaners screen, loaners-out report and overdue view read the ledger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C5"
     ]
@@ -249,7 +249,7 @@
   {
     "id": "F031",
     "description": "Migration creates acceptance_requests, acceptance_links (hashed tokens, expiry, revocation, use count) and append-only acceptance_decisions (decision, method, signer, comment, agreement hash and version, ip, user agent)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D1"
     ]
@@ -257,7 +257,7 @@
   {
     "id": "F032",
     "description": "Acceptance engine service creates a request for a subject and recipient, issues and revokes links, and records decisions idempotently",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D1"
     ]
@@ -363,7 +363,7 @@
   {
     "id": "F045",
     "description": "License product keys are stored through the tenant secret provider, masked in UI and API, and revealed only with license:update",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F1",
       "Security / Permissions"
@@ -372,7 +372,7 @@
   {
     "id": "F046",
     "description": "license RBAC resource with create/read/update/delete is added to default roles",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]
@@ -413,7 +413,7 @@
   {
     "id": "F051",
     "description": "REST CRUD for licenses plus seat checkout and check-in, with OpenAPI docs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F6"
     ]
@@ -421,7 +421,7 @@
   {
     "id": "F052",
     "description": "Migration adds stock_locations.client_id and location type client_site so a client's spare pool is inventory stock",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G1"
     ]
@@ -429,7 +429,7 @@
   {
     "id": "F053",
     "description": "Migration adds product_inventory_settings.asset_role (none, accessory, consumable, component) and requestable, plus issue_out/issue_in stock movement types",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G2",
       "FR-H H3"
@@ -438,7 +438,7 @@
   {
     "id": "F054",
     "description": "Inventory UI lets an admin create client-owned stock locations and set a product's asset role",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G1",
       "FR-G G2"
@@ -447,7 +447,7 @@
   {
     "id": "F055",
     "description": "Engine supports accessory checkout of quantity N to contact, user, location or client holders, writing issue_out and returning stock with issue_in on check-in, with partial check-in by split",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G3"
     ]
@@ -455,7 +455,7 @@
   {
     "id": "F056",
     "description": "Engine supports consumable issue of quantity N, decrementing stock and recording a closed checkout",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G4"
     ]
@@ -463,7 +463,7 @@
   {
     "id": "F057",
     "description": "Engine supports component install of quantity N into an asset holder and removal back to a chosen stock location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G5"
     ]
@@ -471,7 +471,7 @@
   {
     "id": "F058",
     "description": "Product checkouts use stock-movement locking and never drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G7"
     ]
@@ -479,7 +479,7 @@
   {
     "id": "F059",
     "description": "Client Assets tab shows stock pools by role with on-hand and checked-out counts and Check out / Issue / Install actions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G6"
     ]
@@ -487,7 +487,7 @@
   {
     "id": "F060",
     "description": "Contact, MSP user and client location pages show an Equipment section listing held assets, license seats, accessories and components",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G6",
       "UX / UI Notes"
@@ -496,7 +496,7 @@
   {
     "id": "F061",
     "description": "Printable equipment-held sheet per contact, user and location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I2"
     ]
@@ -625,7 +625,7 @@
   {
     "id": "F077",
     "description": "Migration spec and appliers support checkouts, licenses, client stock locations and product stock as importable entities with external identifiers",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4",
       "FR-J J6"
@@ -634,7 +634,7 @@
   {
     "id": "F078",
     "description": "Snipe-IT connector authenticates with base URL and API token and pulls companies, locations, users, categories, manufacturers, models, status labels, suppliers and hardware with custom fields",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -650,7 +650,7 @@
   {
     "id": "F080",
     "description": "Snipe-IT mapping: companies to clients, users to contacts or MSP users, locations to client locations, models/categories to asset types and manufacturer/model, status labels to statuses, suppliers to vendors, with operator confirmation in preview (through FR-K reconciliation)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J2"
     ]
@@ -658,7 +658,7 @@
   {
     "id": "F081",
     "description": "Snipe-IT hardware imports as assets with serial, tag, purchase, warranty, notes and custom fields, and open checkouts import as engine checkouts preserving dates",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J3"
     ]
@@ -698,7 +698,7 @@
   {
     "id": "F086",
     "description": "Checkout to a client holder is supported and shown with a client chip on asset, list, ledger and client pages",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A1",
       "Decisions"
@@ -707,7 +707,7 @@
   {
     "id": "F087",
     "description": "MSP-owned assets use the tenant's own client record as client_id and can be created and checked out to MSP users or lent to any client's contact, location or client",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A4",
       "Decisions"
@@ -808,7 +808,7 @@
   {
     "id": "F099",
     "description": "Snipe-IT connector pulls open checkouts and checkout activity history in part 1",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1",
       "FR-J J7"
@@ -876,7 +876,7 @@
   {
     "id": "F107",
     "description": "Snipe-IT hardware reconciles against existing assets through FR-K so RMM-synced devices are enriched, not duplicated",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J9"
     ]

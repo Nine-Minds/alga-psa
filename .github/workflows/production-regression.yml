@@ -83,7 +83,7 @@ jobs:
 
   inventory:
     name: Repository test inventory
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [selection, unit, node, workspace, integration, browser, temporal, citus, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -131,6 +131,8 @@ jobs:
 
   readiness:
     name: Production regression readiness
+    # Stays always(): a skipped required check counts as passing. Every other
+    # job uses !cancelled() so a superseded run stops instead of finishing.
     if: always()
     needs: [selection, unit, node, workspace, integration, browser, temporal, citus, mobile, inventory]
     runs-on: ubuntu-latest

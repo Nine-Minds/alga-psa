@@ -148,10 +148,11 @@ export type ConversionTask =
   | { kind: 'probe' }
   | {
       kind: 'connector';
-      connector: 'connectwise-psa-csv' | 'mspmanager-odata';
+      connector: 'connectwise-psa-csv' | 'mspmanager-odata' | 'snipeit';
       inputDir: string;
       outputPath: string;
       namespace: string;
+      defaultCurrency?: string;
     }
   | {
       kind: 'spreadsheet';

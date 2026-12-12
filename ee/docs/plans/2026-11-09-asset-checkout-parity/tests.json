@@ -12,7 +12,7 @@
   {
     "id": "T002",
     "description": "DB integration: on-loan stock units backfill to client-holder checkouts with due dates; loanOut with a contact and loanReturn go through the engine and keep stock_units mirrored; loaners-out report reads the ledger",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F004",
       "F030",
@@ -145,7 +145,7 @@
   {
     "id": "T016",
     "description": "DB integration: acceptance engine creates request and hashed link, rejects expired/revoked/reused tokens, records one decision with ip/user agent/agreement hash, and acceptance_decisions refuses update on plain Postgres",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F031",
       "F032"
@@ -204,7 +204,7 @@
   {
     "id": "T022",
     "description": "Integration: product key is stored via secret provider, masked in list/detail API, and revealed only with license:update; license RBAC enforced on CRUD",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F045",
       "F046",
@@ -232,7 +232,7 @@
   {
     "id": "T025",
     "description": "DB integration: accessory checkout from a client stock location decrements on-hand with issue_out, partial check-in splits and returns stock with issue_in; consumable issue decrements and records a closed row; component install and removal move stock to and from an asset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052",
       "F053",
@@ -244,7 +244,7 @@
   {
     "id": "T026",
     "description": "DB integration guard: concurrent product checkouts cannot drive on-hand negative",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F058"
     ]
@@ -252,7 +252,7 @@
   {
     "id": "T027",
     "description": "Playwright: admin creates a client stock location and accessory product, then checks 2 out to a contact from the client Assets tab and sees counts update",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F054",
       "F059"
@@ -261,7 +261,7 @@
   {
     "id": "T028",
     "description": "Playwright: printable equipment-held sheet for a contact lists assets, seats and accessories",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F061"
     ]
@@ -371,7 +371,7 @@
   {
     "id": "T040",
     "description": "Playwright: create an MSP-owned asset under the tenant's own client, check it out to an MSP user, then transfer it as a loaner to another client's contact; the holder chip and ledger show both stays",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F086",
       "F087"
@@ -461,7 +461,7 @@
   {
     "id": "T050",
     "description": "Integration: Snipe-IT fixture applied to a tenant with RMM-synced devices enriches matched assets without duplicates and imports open checkouts and history in part 1",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F099",
       "F107"

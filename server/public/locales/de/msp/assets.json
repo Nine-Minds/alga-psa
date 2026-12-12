@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Standorte für diesen Client können nicht geladen werden",
       "updateFailed": "Das Asset konnte nicht aktualisiert werden",
       "validation": "Bitte korrigieren Sie die markierten Felder vor dem Speichern.",
-      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden"
+      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden",
+      "mspDefaultCompanyMissing": "Für Ihre Organisation ist kein Standardunternehmen konfiguriert. Legen Sie in den Einstellungen ein Standardunternehmen fest, bevor Sie ein MSP-eigenes Asset speichern.",
+      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden."
     },
     "actions": {
       "viewClient": "Kunden ansehen",
@@ -729,7 +731,8 @@
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Kundenstandard"
+      "clientDefaultProfile": "Kundenstandard",
+      "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
     "statusOptions": {
       "active": "Aktiv",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Zusätzliche Felder",
     "help": {
-      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist."
+      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist.",
+      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}})."
     },
     "ownership": {
       "client": "Im Kundeneigentum",
@@ -2050,7 +2054,10 @@
       "removeDocuments": "Berechtigung verweigert: Dokumente können nicht von Assets entfernt werden",
       "readAssetStatuses": "Zugriff verweigert: Asset-Status können nicht gelesen werden",
       "manageAssetStatuses": "Zugriff verweigert: Asset-Status können nicht verwaltet werden",
-      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden"
+      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
+      "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
+      "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -2080,7 +2087,9 @@
       "contactUnavailable": "Der ausgewählte Kontakt ist für diesen Kunden nicht verfügbar.",
       "vendorUnavailable": "Der ausgewählte Lieferant ist nicht verfügbar.",
       "workspaceMember": "Dieses Asset gehört zu einem gemeinsamen Arbeitsplatz und kann nicht einer einzelnen Person zugewiesen werden.",
-      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar."
+      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
+      "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
+      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein."
     },
     "assetGroup": {
       "not_found": "Asset-Gruppe nicht gefunden.",
@@ -2188,7 +2197,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Ausstattung",
     "empty": "Diesem Kontakt sind keine Assets zugewiesen.",
     "sharedWorkspaces": "Gemeinsame Arbeitsplätze",
     "memberCount_one": "{{count}} Asset",
@@ -2589,7 +2598,8 @@
     },
     "actions": {
       "checkOut": "Ausgeben",
-      "checkIn": "Zurücknehmen"
+      "checkIn": "Zurücknehmen",
+      "transfer": "Übertragen"
     },
     "badges": {
       "overdue": "Überfällig"
@@ -2617,12 +2627,20 @@
         "selectAsset": "Asset auswählen",
         "searchAssets": "Kunden-Assets suchen...",
         "expectedCheckin": "Optionales Rückgabedatum",
-        "note": "Optionale Ausgabenotiz"
+        "note": "Optionale Ausgabenotiz",
+        "selectClient": "Kunden auswählen"
       },
       "errors": {
         "holderRequired": "Bitte wählen Sie vor der Ausgabe einen Empfänger aus.",
         "failed": "Asset konnte nicht ausgegeben werden."
-      }
+      },
+      "thisClient": "Dieser Kunde",
+      "transferTitle": "Asset übertragen",
+      "transferToLabel": "Übertragen an",
+      "transferSubmit": "Übertragen",
+      "transferring": "Wird übertragen...",
+      "transferSuccess": "Asset übertragen",
+      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden."
     },
     "checkIn": {
       "title": "Asset zurücknehmen",
@@ -2656,6 +2674,82 @@
         "due": "Erwartete Rückgabe",
         "checkedIn": "Zurückgenommen",
         "details": "Details"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Ausstattung",
+    "loading": "Ausstattung wird geladen...",
+    "viaAsset": "Über {{asset}}",
+    "dueDate": "Fällig {{date}}",
+    "expiresOn": "Läuft ab am {{date}}",
+    "quantityBadge": "Menge {{quantity}}",
+    "installedIn": "Verbaut in {{asset}}",
+    "actions": {
+      "printSheet": "Ausstattungsblatt drucken"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "sections": {
+      "assets": "Anlagen",
+      "licenseSeats": "Lizenzplätze",
+      "accessories": "Zubehör",
+      "components": "Komponenten"
+    },
+    "empty": {
+      "contact": "Dieser Kontakt hält derzeit keine Ausstattung.",
+      "user": "Dieser Benutzer hält derzeit keine Ausstattung.",
+      "location": "An diesem Standort befindet sich derzeit keine Ausstattung."
+    },
+    "errors": {
+      "permissionDenied": "Sie haben keine Berechtigung, die gehaltene Ausstattung anzuzeigen."
+    },
+    "sheet": {
+      "title": "Gehaltene Ausstattung — {{name}}",
+      "fallbackTitle": "Gehaltene Ausstattung",
+      "back": "Zurück",
+      "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
+      "direct": "Direkt",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "MSP-Benutzer",
+        "location": "Kundenstandort"
+      },
+      "fields": {
+        "holderType": "Inhabertyp",
+        "client": "Kunde",
+        "email": "E-Mail",
+        "address": "Adresse",
+        "generatedAt": "Erstellt"
+      },
+      "sections": {
+        "components": "Komponenten (in gehaltenen Anlagen verbaut)"
+      },
+      "columns": {
+        "assetName": "Bezeichnung",
+        "assetTag": "Inventarnummer",
+        "type": "Typ",
+        "serialNumber": "Seriennummer",
+        "status": "Zustand",
+        "checkedOut": "Ausgegeben",
+        "dueDate": "Fälligkeitsdatum",
+        "notes": "Notizen",
+        "licenseName": "Lizenz",
+        "manufacturer": "Hersteller",
+        "expiration": "Ablaufdatum",
+        "heldVia": "Gehalten über",
+        "accessoryName": "Zubehör",
+        "quantity": "Menge",
+        "originLocation": "Herkunftslager",
+        "componentName": "Komponente",
+        "installedInAsset": "Verbaut in Anlage"
+      },
+      "empty": {
+        "assets": "Derzeit keine Anlagen gehalten.",
+        "licenseSeats": "Derzeit keine Lizenzplätze gehalten.",
+        "accessories": "Derzeit kein Zubehör gehalten.",
+        "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
       }
     }
   }

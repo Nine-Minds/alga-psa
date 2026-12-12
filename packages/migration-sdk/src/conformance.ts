@@ -171,6 +171,24 @@ export function sampleEntityRows(): AmpPackageRows {
         is_preferred: 1,
       },
     ],
+    checkouts: [
+      {
+        package_record_id: 'checkout-1',
+        source_record_id: 'src-checkout-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        item_kind: 'asset',
+        item_package_record_id: 'asset-fw-1',
+        holder_kind: 'contact',
+        holder_contact_package_record_id: 'contact-jane',
+        holder_name: 'Jane Doe',
+        quantity: 1,
+        checked_out_at: '2026-02-01T10:00:00Z',
+        expected_checkin_at: '2026-06-01T00:00:00Z',
+        checked_in_at: null,
+        checkout_note: 'Assigned to IT Manager',
+        is_open: 1,
+      },
+    ],
     external_identifiers: [
       {
         package_record_id: 'ext-1',

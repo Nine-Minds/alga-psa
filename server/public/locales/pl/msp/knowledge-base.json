@@ -120,6 +120,17 @@
         "delete": "Usuń",
         "clear": "Wyczyść zaznaczenie"
       }
+    },
+    "clientScope": {
+      "none": "Brak klienta",
+      "oneClient": "1 wybrany klient",
+      "clientCount": "{{count}} klientów",
+      "tooltip": "Tylko ci klienci mogą zobaczyć ten artykuł: {{clients}}",
+      "noneTooltip": "Ograniczony do wybranych klientów, ale żaden nie jest wybrany, więc żaden klient go nie zobaczy."
+    },
+    "externalSource": {
+      "stale": "Brak źródła",
+      "staleTooltip": "Artykuł {{integration}}, z którego to zaimportowano, jest zarchiwizowany lub już nie istnieje. Tutaj nic nie usunięto; treść nie jest już aktualizowana."
     }
   },
   "editor": {
@@ -171,7 +182,13 @@
         "category": "Kategoria",
         "reviewCycle": "Cykl przeglądu",
         "nextReview": "Następna recenzja",
-        "noCategory": "Brak kategorii"
+        "noCategory": "Brak kategorii",
+        "clientScope": "Widoczne dla",
+        "clientScopeAll": "Wszyscy klienci",
+        "clientScopeRestricted": "Wybrani klienci",
+        "clientScopePlaceholder": "Wybierz klientów…",
+        "clientScopeEmpty": "Bez wybranego klienta żaden klient nie zobaczy tego artykułu.",
+        "clientScopePublicConflict": "Artykuł publiczny nie może być ograniczony do wybranych klientów. Zapisanie usunie ograniczenie."
       }
     },
     "tags": {
@@ -199,7 +216,8 @@
       "audience": "Publiczność",
       "articleType": "Typ artykułu",
       "category": "Kategoria",
-      "tags": "Tagi"
+      "tags": "Tagi",
+      "client": "Ograniczone do klienta"
     },
     "placeholders": {
       "search": "Wyszukaj artykuły...",
@@ -207,7 +225,8 @@
       "audience": "Wybierz odbiorców...",
       "articleType": "Wybierz typ...",
       "category": "Wybierz kategorię...",
-      "tags": "Filtruj według tagów..."
+      "tags": "Filtruj według tagów...",
+      "client": "Dowolny klient"
     },
     "options": {
       "status": {

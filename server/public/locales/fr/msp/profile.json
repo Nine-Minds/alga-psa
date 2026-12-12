@@ -7,7 +7,8 @@
       "apiKeys": "Clés API",
       "notifications": "Notifications",
       "calendar": "Calendrier",
-      "keyboardShortcuts": "Raccourcis clavier"
+      "keyboardShortcuts": "Raccourcis clavier",
+      "equipment": "Équipement"
     },
     "basicInfo": {
       "title": "Informations de base"

@@ -416,7 +416,7 @@ jobs:
   production-browser:
     name: Production ${{ matrix.lane }} (${{ matrix.edition }})
     needs: [changes, browser-collection, build-images]
-    if: always()
+    if: ${{ !cancelled() }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21, whose
     # Docker reports a different image Id for a loaded archive, so candidate
@@ -1962,7 +1962,7 @@ jobs:
   browser-evidence:
     name: Production browser (${{ matrix.edition }})
     needs: [changes, production-browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -2042,7 +2042,7 @@ jobs:
   # artifacts, so the evidence below still arrives once per edition.
   fresh-install-e2e:
     needs: [changes, browser-collection, build-images, production-browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
