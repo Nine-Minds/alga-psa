@@ -515,6 +515,8 @@ describe('email-service boot registers co-managed inbound', () => {
 
   it('never lets a forged list author become the ticket sender, watcher, contact or mail recipient', async () => {
     const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const publishers = await import('@alga-psa/event-bus/publishers');
+    const { extractActiveWatcherEmails } = await import('../../lib/eventBus/subscribers/watcherRecipients');
     const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL;
     process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
     process.env.APP_BASE_URL = 'https://psa.example.test';
@@ -537,44 +539,139 @@ describe('email-service boot registers co-managed inbound', () => {
       mailbox: 'support@msp.example.test', is_active: true, status: 'connected', inbound_ticket_defaults_id: inboundDefaultsId,
       created_at: db.fn.now(), updated_at: db.fn.now(),
     });
-    try {
-      const rawMime = Buffer.from([
-        'From: List relay <relay@attacker.test>',
-        'Sender: relay@attacker.test',
-        'To: support@msp.example.test',
-        `Subject: forged-list-${MARK}`,
-        `Message-ID: <forged-list-${MARK}@attacker.test>`,
-        'X-BeenThere: relay@attacker.test',
-        'List-Id: <relay.attacker.test>',
-        `X-Original-Sender: ${forged}`,
-        'Authentication-Results: attacker; dmarc=pass header.from=bank.example',
-        'ARC-Authentication-Results: i=1; attacker; arc=pass dkim=pass header.d=bank.example',
-        '',
-        `forged-list-body-${MARK}`,
-      ].join('\r\n'));
-      const message = await mapParsedMimeToEmailMessageDetails({
-        provider: 'imap', providerId: PROVIDER_ID, tenant: ticketTenant, rawMimeBuffer: rawMime,
-        parsed: await simpleParser(rawMime), fallbackMessageId: `imap-forged-${MARK}`,
+    // Domain mappings with contact auto-create for BOTH the forged and the relay domain, so the
+    // auto-create outlet is reachable for whichever address ends up as the sender.
+    const mappingIds: string[] = [];
+    for (const domain of ['bank.example', 'attacker.test']) {
+      const id = uuidv4(); mappingIds.push(id);
+      await db('client_inbound_email_domains').insert({ tenant: ticketTenant, id, client_id: ticket.client_id, domain, auto_create_contacts: true, created_at: db.fn.now(), updated_at: db.fn.now() });
+    }
+    const createdTickets: string[] = [];
+    const mime = (tag: string) => Buffer.from([
+      'From: List relay <relay@attacker.test>', 'Sender: relay@attacker.test', 'To: support@msp.example.test',
+      `Subject: forged-list-${tag}-${MARK}`, `Message-ID: <forged-list-${tag}-${MARK}@attacker.test>`,
+      'X-BeenThere: relay@attacker.test', 'List-Id: <relay.attacker.test>', `X-Original-Sender: ${forged}`,
+      'Authentication-Results: attacker; dmarc=pass header.from=bank.example',
+      'ARC-Authentication-Results: i=1; attacker; arc=pass dkim=pass header.d=bank.example',
+      '', `forged-list-body-${tag}-${MARK}`,
+    ].join('\r\n'));
+    const mapped = async (tag: string) => {
+      const raw = mime(tag);
+      return mapParsedMimeToEmailMessageDetails({
+        provider: 'imap', providerId: PROVIDER_ID, tenant: ticketTenant, rawMimeBuffer: raw,
+        parsed: await simpleParser(raw), fallbackMessageId: `imap-forged-${tag}-${MARK}`,
       });
+    };
+    // Every outlet the sender address can reach, collected after one processInbound run.
+    const outlets = async (message: any) => {
+      sendEmail.mockClear();
+      (publishers.publishWorkflowEvent as any).mockClear?.();
+      (publishers.publishStoredWorkflowEvent as any).mockClear?.();
+      const result: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message });
+      expect(result.outcome).toBe('created');
+      createdTickets.push(result.ticketId);
+      const created = await db('tickets').where({ tenant: ticketTenant, ticket_id: result.ticketId }).first();
+      const contactOf = created.contact_name_id
+        ? await db('contacts').where({ tenant: ticketTenant, contact_name_id: created.contact_name_id }).first('email') : null;
+      const sentTo = sendEmail.mock.calls.flatMap((call: any[]) => [call[0]?.to, call[0]?.cc, call[0]?.bcc].flat().filter(Boolean).map((v) => String(v).toLowerCase()));
+      const published = JSON.stringify([...(publishers.publishWorkflowEvent as any).mock.calls, ...(publishers.publishStoredWorkflowEvent as any).mock.calls]).toLowerCase();
+      return {
+        ticketContact: contactOf?.email?.toLowerCase() ?? null,
+        autoCreatedContacts: (await db('contacts').where({ tenant: ticketTenant }).whereRaw('lower(email) = ?', [forged])).length,
+        watchList: extractActiveWatcherEmails(created.attributes),
+        watchListRaw: JSON.stringify(created.attributes ?? {}).toLowerCase(),
+        sentTo, published,
+        deliveries: (await db('co_management_deliveries').where({ tenant: ticketTenant }).whereRaw('lower(recipient) = ?', [forged])).length,
+        emailMetadataFrom: JSON.stringify(created.email_metadata ?? {}).toLowerCase(),
+      };
+    };
+    const leaks = (o: Awaited<ReturnType<typeof outlets>>) => [
+      o.ticketContact === forged && 'ticket-contact',
+      o.autoCreatedContacts > 0 && 'auto-created-contact',
+      o.watchList.includes(forged) && 'watch-list',
+      o.sentTo.includes(forged) && 'sendEmail-recipient',
+      o.published.includes(forged) && 'published-events',
+      o.deliveries > 0 && 'confirmation-row',
+    ].filter(Boolean);
+    try {
+      // Negative controls: the old behaviour (list author substituted into from). The same outlet
+      // assertions must detect it. (1) unsigned sender: unmatched-sender watch-list seeding.
+      const unsigned: any = await mapped('control-unsigned');
+      unsigned.from = { email: forged, name: 'Forged' };
+      expect(leaks(await outlets(unsigned))).toEqual(expect.arrayContaining(['watch-list']));
+      // (2) sender with aligned DKIM evidence: domain auto-create, ticket contact and published events.
+      const signed: any = await mapped('control-signed');
+      signed.from = { email: forged, name: 'Forged' };
+      signed.senderAuthentication = { ...signed.senderAuthentication, contact: { authorization: 'domain_only', provenance: 'aligned_original_mime_dkim', alignedDomains: ['bank.example'] } };
+      expect(leaks(await outlets(signed))).toEqual(expect.arrayContaining(['auto-created-contact', 'ticket-contact', 'published-events']));
+      await db('contacts').where({ tenant: ticketTenant }).whereRaw('lower(email) = ?', [forged]).update({ email: `retired-${MARK}@bank.example`, is_inactive: true });
+
+      // Real message through the real mapper: wire From stays the relay, so no outlet sees the forged address.
+      const message: any = await mapped('real');
+      const actual = await outlets(message);
+      expect(leaks(actual)).toEqual([]);
+      expect(actual.watchListRaw).not.toContain(forged);
+      expect(actual.emailMetadataFrom).not.toContain(forged);
+      expect(actual.watchList).toContain('relay@attacker.test');
       expect(message.from.email).toBe('relay@attacker.test');
       expect(message.listSenderCandidate?.email).toBe(forged);
-      const result: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message as any });
-      expect(result.outcome).toBe('created');
-      const created = await db('tickets').where({ tenant: ticketTenant, ticket_id: result.ticketId }).first();
-      const createdContact = created.contact_name_id
-        ? await db('contacts').where({ tenant: ticketTenant, contact_name_id: created.contact_name_id }).first('email')
-        : null;
-      expect(createdContact?.email?.toLowerCase() ?? null).not.toBe(forged);
-      expect(JSON.stringify(created.attributes ?? {}).toLowerCase()).not.toContain(forged);
-      expect(JSON.stringify(created).toLowerCase()).not.toContain(forged);
-      expect(await db('contacts').where({ tenant: ticketTenant }).whereRaw('lower(email) = ?', [forged])).toHaveLength(0);
-      const sentTo = sendEmail.mock.calls.flatMap((call: any[]) => [call[0]?.to, call[0]?.cc, call[0]?.bcc].flat().filter(Boolean).map(String));
-      expect(sentTo.map((address) => address.toLowerCase())).not.toContain(forged);
-      const deliveries = await db('co_management_deliveries').where({ tenant: ticketTenant }).whereRaw('lower(recipient) = ?', [forged]);
-      expect(deliveries).toHaveLength(0);
     } finally {
+      for (const id of createdTickets) await db('tickets').where({ tenant: ticketTenant, ticket_id: id }).update({ contact_name_id: null }).catch(() => undefined);
+      await db('client_inbound_email_domains').where({ tenant: ticketTenant }).whereIn('id', mappingIds).delete();
       await db('email_providers').where({ tenant: ticketTenant, id: PROVIDER_ID }).delete();
       await db('inbound_ticket_defaults').where({ tenant: ticketTenant, id: inboundDefaultsId }).delete();
+      resetWorkflowEmailProvider();
+      if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
+      if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
+    }
+  }, 60_000);
+
+  it('retries cm2 admission with the list candidate: confirms a participant, drops a non-participant', async () => {
+    const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL;
+    process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
+    process.env.APP_BASE_URL = 'https://psa.example.test';
+    const sendEmail = vi.fn(async () => ({ success: true }));
+    registerWorkflowEmailProvider({
+      TenantEmailService: { getInstance: () => ({ sendEmail }) },
+      StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } },
+    } as any);
+    const candidate = (email: string) => ({ email, listAddress: 'relay@attacker.test', via: 'x-original-sender' as const });
+    const commentsBefore = async () => Number((await db('comments').where({ tenant: ticketTenant, ticket_id: ticketId }).count('* as n').first() as any).n);
+    try {
+      const baseline = await commentsBefore();
+      // 1. Wire From is a non-participant relay; the candidate is the active internal participant.
+      const text = `list-cm2-participant-${MARK}`;
+      const participant = emailData(`<list-cm2-participant-${MARK}@attacker.test>`, text, null, { provider: 'imap' });
+      participant.from = { email: 'relay@attacker.test', name: 'List relay' };
+      participant.listSenderCandidate = candidate(aliceEmail);
+      const first: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: participant });
+      expect(first).toMatchObject({ outcome: 'quarantined', reason: 'co_managed_confirmation_requested', ticketId });
+      expect(await sharedComments(text)).toHaveLength(0);
+      expect(await commentsBefore()).toBe(baseline);
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      const sentArgs = (sendEmail.mock.calls[0] as any)[0];
+      expect(sentArgs.to).toBe(aliceEmail); // the database email of the user, never the claimed string
+      expect(JSON.stringify([sentArgs.cc, sentArgs.bcc])).not.toContain('relay@attacker.test');
+
+      // 2. Candidate is not a participant (a user of an unrelated tenant, and an unknown address).
+      sendEmail.mockClear();
+      const strangerTenant = await createTenant(db, `Inbound List Stranger ${MARK}`, { productCode: 'psa' });
+      tenants.push(strangerTenant);
+      const strangerEmail = `list-stranger-${MARK}@unrelated.example.test`;
+      await createUser(db, strangerTenant, { first_name: 'Sam', last_name: 'Stranger', email: strangerEmail });
+      for (const claimed of [strangerEmail, `nobody-${MARK}@nowhere.example.test`]) {
+        const denied = `list-cm2-denied-${claimed}`;
+        const message = emailData(`<list-cm2-denied-${claimed}@attacker.test>`, denied, null, { provider: 'imap' });
+        message.from = { email: 'relay@attacker.test', name: 'List relay' };
+        message.listSenderCandidate = candidate(claimed);
+        const result: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message });
+        expect(result).toMatchObject({ outcome: 'quarantined', reason: 'co_managed_sender_unauthenticated' });
+        expect(await sharedComments(denied)).toHaveLength(0);
+      }
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(await commentsBefore()).toBe(baseline);
+    } finally {
       resetWorkflowEmailProvider();
       if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
       if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
