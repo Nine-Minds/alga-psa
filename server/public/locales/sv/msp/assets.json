@@ -2643,7 +2643,8 @@
       "transferSubmit": "Överför",
       "transferring": "Överför...",
       "transferSuccess": "Tillgång överförd",
-      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund."
+      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund.",
+      "checkOutToOwnClient": "Lämna ut till {{client}}"
     },
     "checkIn": {
       "title": "Lämna tillbaka tillgång",

@@ -2651,7 +2651,8 @@
       "transferSubmit": "Przekaż",
       "transferring": "Przekazywanie...",
       "transferSuccess": "Zasób przekazany",
-      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi."
+      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi.",
+      "checkOutToOwnClient": "Wydaj dla {{client}}"
     },
     "checkIn": {
       "title": "Przyjmij zwrot zasobu",

@@ -2643,7 +2643,8 @@
       "transferSubmit": "Overdragen",
       "transferring": "Overdragen...",
       "transferSuccess": "Asset overgedragen",
-      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven."
+      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven.",
+      "checkOutToOwnClient": "Uitgeven aan {{client}}"
     },
     "checkIn": {
       "title": "Asset innemen",

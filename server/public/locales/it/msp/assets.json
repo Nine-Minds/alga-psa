@@ -2643,7 +2643,8 @@
       "transferSubmit": "Trasferisci",
       "transferring": "Trasferimento in corso...",
       "transferSuccess": "Asset trasferito",
-      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente."
+      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente.",
+      "checkOutToOwnClient": "Assegna a {{client}}"
     },
     "checkIn": {
       "title": "Riconsegna asset",

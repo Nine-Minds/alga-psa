@@ -2643,7 +2643,8 @@
       "transferSubmit": "Transfer",
       "transferring": "Transferring...",
       "transferSuccess": "Asset transferred",
-      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client."
+      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client.",
+      "checkOutToOwnClient": "Check out to {{client}}"
     },
     "checkIn": {
       "title": "Check in asset",

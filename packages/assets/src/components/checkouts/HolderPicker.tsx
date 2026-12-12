@@ -12,6 +12,7 @@ import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSe
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -407,15 +408,37 @@ export function HolderPicker({
               ) : (
                 <div className="space-y-1.5">
                   <Label>{t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}</Label>
-                  <div
-                    id={`${id}-locked-client`}
-                    className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
-                  >
-                    <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-                    <span className="truncate">
-                      {resolvedOwnClientName || t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' })}
-                    </span>
-                  </div>
+                  {holderId ? (
+                    <div
+                      id={`${id}-locked-client`}
+                      className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
+                    >
+                      <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+                      <span className="truncate">
+                        {resolvedOwnClientName || t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' })}
+                      </span>
+                    </div>
+                  ) : (
+                    // The asset form can clear the holder; don't show the own client as if it still held the asset.
+                    <Button
+                      id={`${id}-locked-client-select`}
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-start gap-2"
+                      disabled={saving || !clientId}
+                      onClick={() => setHolderId(clientId)}
+                    >
+                      <Building2 className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {t('assetCheckouts.checkOut.checkOutToOwnClient', {
+                          defaultValue: 'Check out to {{client}}',
+                          client:
+                            resolvedOwnClientName ||
+                            t('assetCheckouts.checkOut.thisClient', { defaultValue: 'This client' }),
+                        })}
+                      </span>
+                    </Button>
+                  )}
                   <p id={`${id}-locked-client-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('assetCheckouts.checkOut.clientOwnedClientHint', {
                       defaultValue: 'Client-owned assets can only be checked out to their own client.',

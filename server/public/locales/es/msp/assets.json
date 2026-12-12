@@ -2643,7 +2643,8 @@
       "transferSubmit": "Transferir",
       "transferring": "Transfiriendo...",
       "transferSuccess": "Activo transferido",
-      "clientOwnedClientHint": "Los activos propiedad del cliente solo se pueden asignar a su propio cliente."
+      "clientOwnedClientHint": "Los activos propiedad del cliente solo se pueden asignar a su propio cliente.",
+      "checkOutToOwnClient": "Asignar a {{client}}"
     },
     "checkIn": {
       "title": "Devolver activo",
