@@ -2470,6 +2470,133 @@ components:
         - success
         - data
         - meta
+    AssetOwnerSummary:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - client
+            - msp
+          description: Whether the asset is owned by a client or by the MSP.
+        client_id:
+          type: string
+          format: uuid
+          description: Owning client UUID (the tenant default client when kind is msp).
+        name:
+          type:
+            - string
+            - "null"
+          description: Owning client or MSP company display name.
+      required:
+        - kind
+        - client_id
+        - name
+      description: Derived owner summary for the asset (FR-M M3).
+    AssetHolderSummary:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - contact
+            - user
+            - location
+            - asset
+            - client
+          description: Kind of accountable holder currently holding the asset.
+        id:
+          type: string
+          format: uuid
+          description: Holder UUID in the corresponding entity table.
+        name:
+          type:
+            - string
+            - "null"
+          description: Display name of the holder, or null when unavailable or unreadable.
+        client_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Client UUID associated with the holder when applicable.
+      required:
+        - kind
+        - id
+        - name
+        - client_id
+      description: Derived accountable holder summary for the asset (FR-M M3).
+    AssetPhysicalLocation:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - custody
+            - asset
+          description: Whether the physical location comes from an open MSP custody
+            episode or the asset record.
+        custody_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Open asset_custody.custody_id when source is custody; otherwise null.
+        custody_state:
+          type:
+            - string
+            - "null"
+          enum:
+            - in_office
+            - with_vendor
+            - null
+          description: Current custody state when source is custody; otherwise null.
+        stock_location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Custody stock_locations.location_id when in_office; otherwise null.
+        stock_location_name:
+          type:
+            - string
+            - "null"
+          description: Custody stock location name when in_office; otherwise null.
+        bin:
+          type:
+            - string
+            - "null"
+          description: Custody shelf/bin label when in_office; otherwise null.
+        location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Asset client_locations.location_id when source is asset; otherwise
+            null.
+        location_name:
+          type:
+            - string
+            - "null"
+          description: Resolved client location name or free-text location when source is
+            asset; otherwise null.
+        label:
+          type:
+            - string
+            - "null"
+          description: Human-readable physical location label.
+      required:
+        - source
+        - custody_id
+        - custody_state
+        - stock_location_id
+        - stock_location_name
+        - bin
+        - location_id
+        - location_name
+        - label
+      description: "Derived physical location for the asset: open custody stock
+        location/bin (or with_vendor), else asset location (FR-M M3)."
     AssetResource:
       type: object
       properties:
@@ -2493,6 +2620,38 @@ components:
         status:
           type: string
           description: Asset status.
+        ownership:
+          type: string
+          enum:
+            - client
+            - msp
+          description: Asset ownership from assets.ownership (client or msp).
+        owner:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - client
+                - msp
+              description: Whether the asset is owned by a client or by the MSP.
+            client_id:
+              type: string
+              format: uuid
+              description: Owning client UUID (the tenant default client when kind is msp).
+            name:
+              type:
+                - string
+                - "null"
+              description: Owning client or MSP company display name.
+          required:
+            - kind
+            - client_id
+            - name
+          description: Derived asset owner (client or MSP), separate from holder and
+            physical_location.
         location_id:
           type:
             - string
@@ -2504,6 +2663,80 @@ components:
             - string
             - "null"
           description: Asset location, when recorded.
+        physical_location:
+          type:
+            - object
+            - "null"
+          properties:
+            source:
+              type: string
+              enum:
+                - custody
+                - asset
+              description: Whether the physical location comes from an open MSP custody
+                episode or the asset record.
+            custody_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Open asset_custody.custody_id when source is custody; otherwise
+                null.
+            custody_state:
+              type:
+                - string
+                - "null"
+              enum:
+                - in_office
+                - with_vendor
+                - null
+              description: Current custody state when source is custody; otherwise null.
+            stock_location_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Custody stock_locations.location_id when in_office; otherwise null.
+            stock_location_name:
+              type:
+                - string
+                - "null"
+              description: Custody stock location name when in_office; otherwise null.
+            bin:
+              type:
+                - string
+                - "null"
+              description: Custody shelf/bin label when in_office; otherwise null.
+            location_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Asset client_locations.location_id when source is asset; otherwise
+                null.
+            location_name:
+              type:
+                - string
+                - "null"
+              description: Resolved client location name or free-text location when source is
+                asset; otherwise null.
+            label:
+              type:
+                - string
+                - "null"
+              description: Human-readable physical location label.
+          required:
+            - source
+            - custody_id
+            - custody_state
+            - stock_location_id
+            - stock_location_name
+            - bin
+            - location_id
+            - location_name
+            - label
+          description: Derived physical location (open custody episode stock location/bin
+            or with_vendor, otherwise asset location).
         serial_number:
           type:
             - string
@@ -2526,6 +2759,59 @@ components:
           format: uuid
           description: The contact this asset is assigned to; drives portal contact-scoped
             visibility.
+        holder_kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - contact
+            - user
+            - location
+            - asset
+            - client
+            - null
+          description: Direct holder kind from assets.holder_kind.
+        holder_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Direct holder UUID from assets.holder_id.
+        holder:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - contact
+                - user
+                - location
+                - asset
+                - client
+              description: Kind of accountable holder currently holding the asset.
+            id:
+              type: string
+              format: uuid
+              description: Holder UUID in the corresponding entity table.
+            name:
+              type:
+                - string
+                - "null"
+              description: Display name of the holder, or null when unavailable or unreadable.
+            client_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Client UUID associated with the holder when applicable.
+          required:
+            - kind
+            - id
+            - name
+            - client_id
+          description: Derived accountable holder summary across all five holder kinds.
         manufacturer:
           type:
             - string
