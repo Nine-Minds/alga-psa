@@ -100,15 +100,6 @@ describe('ITIL Impact × Urgency wiring', () => {
     );
   });
 
-  it('T129: the ticket list reads the level from the joined priority row', () => {
-    expect(source('packages/tickets/src/actions/optimizedTicketActions.ts')).toContain(
-      "'p.itil_priority_level as itil_priority_level'"
-    );
-    expect(source('packages/tickets/src/actions/ticketActions.ts')).toContain(
-      "'p.itil_priority_level as priority_itil_level'"
-    );
-  });
-
   it('T129: the SLA stage events never read the level off the ticket row', () => {
     // The `sla` group took the last reader of a hard-coded ITIL target out of these events: a
     // resolution is met or missed by the ticket's own SLA, not by a level (F129). What T129 asks

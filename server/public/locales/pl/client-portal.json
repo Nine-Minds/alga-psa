@@ -718,7 +718,9 @@
       "cropFromWide": "Wycinij z szerokiego logo",
       "recropSuccess": "Znak zaktualizowany.",
       "recropError": "Nie udało się zaktualizować znaku.",
-      "fileNameLabel": "Zapisany plik"
+      "fileNameLabel": "Zapisany plik",
+      "changeLogo": "Zmień logo",
+      "changeAvatar": "Zmień awatar"
     },
     "validation": {
       "clientNameRequired": "Nazwa klienta jest wymagana",

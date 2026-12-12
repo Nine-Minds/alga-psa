@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Quantité de réapprovisionnement",
         "kitPricingMode": "Mode de tarification du kit",
         "kitPricingSum": "Somme des composants",
-        "kitPricingFixed": "Prix fixe"
+        "kitPricingFixed": "Prix fixe",
+        "assetRole": "Rôle d’actif",
+        "assetRoleNone": "Aucun",
+        "assetRoleAccessory": "Accessoire",
+        "assetRoleConsumable": "Consommable",
+        "assetRoleComponent": "Composant",
+        "assetRoleSerializedHint": "Les sorties depuis les réserves de stock client ne sont prises en charge que pour les produits non sérialisés."
       },
       "barcode": {
         "label": "Code-barres (UPC/EAN)"

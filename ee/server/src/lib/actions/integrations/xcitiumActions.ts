@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
@@ -97,7 +97,7 @@ export const updateXcitiumMapping = action('update', async (user, tenant, input:
   if (!parsed.success) throw new XcitiumError('Invalid company mapping.');
   const { mappingId, clientId, assignByOwner } = parsed.data;
   const { knex } = await createTenantKnex();
-  await knex.transaction(async trx => {
+  await withTransaction(knex, async trx => {
     const db = tenantDb(trx, tenant);
     const integration = await db.table('rmm_integrations').where({ provider: 'xcitium' }).first('integration_id');
     if (!integration) throw new XcitiumError('Xcitium is not configured.');

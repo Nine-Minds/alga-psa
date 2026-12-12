@@ -12,6 +12,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { resolveTenantCurrency } from '../lib';
+import { queueVendorBillAutoExport } from '../lib/vendorBillAutoExport';
 
 // NOTE: 'use server' file — export ONLY async functions (+ erased types).
 
@@ -347,11 +348,7 @@ export const setVendorBillStatus = withAuth(
       });
 
       if (status === 'open') {
-        // Resolve this optional runtime hook dynamically so inventory retains no static
-        // package edge to billing (the server assembly provides both packages).
-        const billingRuntimeModule = '@alga-psa/billing/runtime';
-        const { enqueueVendorBillAutoExport } = await import(billingRuntimeModule);
-        void enqueueVendorBillAutoExport(db, tenant, billId);
+        void queueVendorBillAutoExport(db, tenant, billId);
       }
 
       return updated;

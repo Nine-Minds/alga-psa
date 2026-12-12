@@ -11,6 +11,17 @@ export function repositoryTestFiles(root) {
   return [...new Set(files.split('\0').filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)))].sort();
 }
 
+// Citus-specific integration suites are owned and collected by the Citus lane.
+// They remain mandatory repository candidates, but must not be attributed to
+// PostgreSQL integration shards that exclude them in Vitest configuration.
+export function isCitusOwnedIntegrationTest(file) {
+  return /^server\/src\/test\/integration\/.*\.citus\.integration\.test\.[cm]?[jt]sx?$/.test(file);
+}
+
+export function isPostgresIntegrationTest(file) {
+  return !isCitusOwnedIntegrationTest(file);
+}
+
 // These tests are excluded from the DB-less unit job. Server unit-directory
 // DB tests need the same positive assignment as colocated package DB tests.
 // Explicit .db suites use this lane even under the integration directory.
@@ -77,6 +88,7 @@ export function isAdditionalWorkspaceTest(file, lane) {
     ].includes(file)) return true;
     if (file === 'ee/temporal-workflows/src/db/__tests__/product-upgrade-role-grants.contract.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-shared-tenant-secrets.helm.test.ts') return true;
+    if (file === 'ee/temporal-workflows/src/__tests__/temporal-worker-direct-database.helm.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-queue-ownership.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker-health.test.ts') return true;
     if (file === 'ee/temporal-workflows/src/__tests__/worker.capabilityBoot.test.ts') return true;

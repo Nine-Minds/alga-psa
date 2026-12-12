@@ -318,31 +318,25 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a convertible selection larger than one conversion can hold', async () => {
+  it('accepts a streamed selection beyond the old conversion ceiling', async () => {
     const fileIds = await connectWiseSet();
-    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
-    // Each file is inside the storage upload limit, but together they are more
-    // than the conversion thread's measured ceiling can hold — which the
-    // operator has to be told before the bytes move, not a quarter of an hour
-    // later through `memory_limit`.
+    // Each file is within storage policy; their total exceeds the old 64 MiB cap.
     for (const id of fileIds) {
-      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: Math.ceil(MAX_CONVERTIBLE_SOURCE_BYTES / 4) });
+      hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: Math.ceil((64 * 1024 * 1024) / 4) });
     }
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: 'AMP_CONVERSION_SIZE_EXCEEDED' });
-    expect(hoisted.inserted).toHaveLength(0);
-    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts a convertible selection at the conversion ceiling', async () => {
+  it('accepts a convertible selection at the former conversion ceiling', async () => {
     const fileIds = await connectWiseSet();
-    const { MAX_CONVERTIBLE_SOURCE_BYTES } = await import('@alga-psa/jobs/lib/migrations/conversionThresholds');
     // The incident's own 57 MB export is inside this, which is the point of the
     // number: the shape this whole change exists to import still imports.
-    const each = Math.floor(MAX_CONVERTIBLE_SOURCE_BYTES / fileIds.length);
+    const each = Math.floor((64 * 1024 * 1024) / fileIds.length);
     for (const id of fileIds) {
       hoisted.sessions.set(id, { ...hoisted.sessions.get(id)!, declared_size: each });
     }
@@ -351,5 +345,42 @@ describe('migration job creation endpoint', () => {
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+  });
+
+  it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {
+    hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'hardware.json', declared_size: 2048 });
+    hoisted.sessions.set(FILE_IDS[1], { file_id: FILE_IDS[1], file_name: 'companies.json', declared_size: 512 });
+    hoisted.sessions.set(FILE_IDS[2], { file_id: FILE_IDS[2], file_name: 'activity.json', declared_size: 1024 });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+
+    const ok = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[1], FILE_IDS[2]],
+      sourceType: 'snipeit',
+      sourceAccountKey: 'snipe-main',
+    }));
+    expect(ok.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'snipeit',
+      source_file_name: 'Snipe-IT',
+      source_account_key: 'snipe-main',
+      entity_type: null,
+      state: 'uploaded',
+    });
+    expect(hoisted.scheduleJob).toHaveBeenCalledTimes(1);
+
+    const missingHardware = await POST(post({
+      fileIds: [FILE_IDS[1]],
+      sourceType: 'snipeit',
+    }));
+    expect(missingHardware.status).toBe(400);
+    expect(await missingHardware.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_MISSING', files: ['hardware.json'] });
+
+    hoisted.sessions.set(FILE_IDS[3], { file_id: FILE_IDS[3], file_name: 'secrets.json', declared_size: 128 });
+    const unknownFile = await POST(post({
+      fileIds: [FILE_IDS[0], FILE_IDS[3]],
+      sourceType: 'snipeit',
+    }));
+    expect(unknownFile.status).toBe(400);
+    expect(await unknownFile.json()).toEqual({ error: 'AMP_SNIPEIT_FEED_UNKNOWN', files: ['secrets.json'] });
   });
 });

@@ -151,6 +151,14 @@ spec:
               value: "{{ .Values.db.host }}"
             - name: DB_PORT
               value: "{{ .Values.db.port }}"
+            {{- with .Values.db.adminHost }}
+            - name: DB_HOST_ADMIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.db.adminPort }}
+            - name: DB_PORT_ADMIN
+              value: {{ . | quote }}
+            {{- end }}
             - name: DB_NAME_SERVER
               value: "{{ .Values.db.serverDatabase }}"
             - name: DB_USER_SERVER

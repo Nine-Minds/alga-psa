@@ -2667,7 +2667,6 @@
         "notAmpPackage": "Ten plik nie jest pakietem AMP. Prześlij plik .amp.",
         "unsupportedAmpFormat": "Ten pakiet używa starszego formatu AMP (samodzielny plik SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "tooLarge": "Rozmiar pakietu migracyjnego nie może przekraczać {{megabytes}} MB.",
-        "conversionTooLarge": "Pliki wymagające konwersji nie mogą mieć łącznie więcej niż {{megabytes}} MB. Podziel ten eksport na mniejsze importy i prześlij je jeden po drugim.",
         "packageRejected": "Pakiet został odrzucony i nie przygotowano żadnych danych. Rozwiąż poniższe problemy w pakiecie źródłowym i prześlij go ponownie:",
         "sizeMismatch": "Przesyłanie nie zostało ukończone. Spróbuj ponownie.",
         "noRecognizedHeaders": "Nie rozpoznano żadnej z kolumn tego arkusza. Sprawdź wiersz nagłówka i spróbuj ponownie.",
@@ -2703,7 +2702,17 @@
         "stagedRecordNotFound": "Nie znaleziono przygotowanego rekordu migracji.",
         "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
         "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
-        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}."
+        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}.",
+        "snipeItFilesInvalid": "Wybierz niepuste pliki eksportu JSON z Snipe-IT (w tym hardware.json).",
+        "snipeItFeedMissing": "Brak wymaganych plików Snipe-IT: {{files}}.",
+        "snipeItFeedDuplicate": "Zduplikowane pliki Snipe-IT: {{files}}. Wybierz tylko jeden plik na źródło.",
+        "snipeItFeedUnknown": "Nierozpoznane pliki Snipe-IT: {{files}}. Używaj tylko udokumentowanych nazw plików JSON Snipe-IT.",
+        "snipeItUrlInvalid": "Wprowadź prawidłowy bazowy adres URL Snipe-IT http:// lub https:// bez wbudowanych danych uwierzytelniających.",
+        "snipeItUrlUnsafe": "Ten adres URL Snipe-IT nie jest publicznie dostępny lub próbował przekierować żądanie. Użyj kanonicznego publicznego adresu URL Snipe-IT.",
+        "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
+        "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
+        "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2995,7 +3004,24 @@
         },
         "saved": "Zapisano konfigurację. Uruchom kontrolę wstępną, aby sprawdzić ją względem przygotowanych rekordów.",
         "saving": "Zapisywanie…",
-        "save": "Zapisz konfigurację"
+        "save": "Zapisz konfigurację",
+        "assetStatusMapping": {
+          "title": "Mapowanie statusów zasobów",
+          "description": "Potwierdź, jak źródłowe etykiety statusów mapują się na statusy zasobów w tej organizacji (wstępnie dopasowane po nazwie i rodzaju).",
+          "empty": "Nie znaleziono źródłowych etykiet statusów.",
+          "kind": "Rodzaj: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Mapowanie dostawców",
+          "description": "Opcjonalnie zmapuj dostawców źródłowych na istniejących dostawców. Pozostaw puste, aby automatycznie dopasować lub utworzyć według nazwy.",
+          "empty": "Nie znaleziono dostawców źródłowych."
+        },
+        "checkouts": {
+          "title": "Wydania (personel MSP)",
+          "userMappingTitle": "Mapowanie użytkowników MSP",
+          "userMappingDescription": "Potwierdź, który aktywny użytkownik MSP posiada dane wydanie personelu (dopasowane automatycznie po adresie e-mail, gdy to możliwe).",
+          "userMappingEmpty": "Brak pracowników MSP w przygotowanych wydaniach."
+        }
       },
       "home": {
         "title": "Migracje",
@@ -3022,7 +3048,6 @@
         "title": "Prześlij pakiet migracyjny",
         "fileLabel": "Pakiet lub arkusz",
         "fileHint": "AMP (.amp) lub CSV/XLSX, do {{megabytes}} MB na plik. Arkusze i eksporty źródłowe są konwertowane w tle; nic nie zostanie zaimportowane, dopóki nie uruchomisz migracji.",
-        "convertHint": "Pliki wymagające konwersji — arkusze oraz eksporty z ConnectWise lub MSP Manager — nie mogą mieć łącznie więcej niż {{megabytes}} MB. Gotowy pakiet .amp nie ma tego ograniczenia.",
         "entityLabel": "Rekordy w arkuszu reprezentują",
         "uploading": "Przesyłanie…",
         "submit": "Prześlij",
@@ -3228,7 +3253,9 @@
         "service_policy_settings": "Ustawienia zasad usług",
         "service_policy_alerts": "Alerty zasad usług",
         "service_categories": "Kategorie usług",
-        "document_folder_rules": "Reguły folderów dokumentów"
+        "document_folder_rules": "Reguły folderów dokumentów",
+        "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy",
+        "checkouts": "Wydania"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3278,7 +3305,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkty pasujące do istniejącego SKU: {{count}}. Zostaną powiązane i pozostawione bez zmian, bez ponownego tworzenia.",
         "VENDOR_PRODUCT_UNRESOLVED": "Wiersze cennika dostawcy bez istniejącego lub przygotowanego produktu o pasującym SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
@@ -3301,6 +3328,19 @@
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
         "unknown": "Nie udało się przygotować tego importu."
+      },
+      "snipeIt": {
+        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania oraz historię aktywności — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
+        "modeLabel": "Metoda importu",
+        "modeApi": "Połącz z API Snipe-IT (tylko do odczytu)",
+        "modeFiles": "Prześlij pobrane pliki JSON Snipe-IT",
+        "baseUrlLabel": "Bazowy adres URL Snipe-IT",
+        "apiTokenLabel": "Token API",
+        "tokenSecurityHint": "Używany jednorazowo do żądań GET tylko do odczytu podczas tego pobierania. Nigdy nie jest zapisywany, logowany ani dołączany do pakietu migracji.",
+        "accountHelp": "Zachowaj ten sam klucz przy ponownych importach z tej instancji Snipe-IT, aby dopasowane zasoby zachowały tożsamość źródłową.",
+        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje, akcesoria, materiały eksploatacyjne i komponenty są importowane osobno.",
+        "pulling": "Pobieranie ze Snipe-IT…",
+        "connectSubmit": "Pobierz i rozpocznij import"
       }
     },
     "jobDetails": {

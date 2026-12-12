@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Impossible de charger les emplacements pour ce client",
       "updateFailed": "Échec de la mise à jour de l'élément",
       "validation": "Veuillez corriger les champs mis en évidence avant d'enregistrer.",
-      "contactsLoadFailed": "Impossible de charger les contacts de ce client"
+      "contactsLoadFailed": "Impossible de charger les contacts de ce client",
+      "mspDefaultCompanyMissing": "Aucune entreprise par défaut n’est configurée pour votre organisation. Définissez une entreprise par défaut dans les paramètres avant d’enregistrer un actif appartenant au MSP.",
+      "mspDefaultCompanyLoadFailed": "Impossible de charger votre entreprise par défaut."
     },
     "actions": {
       "viewClient": "Afficher le client",
@@ -729,7 +731,8 @@
       "noVendor": "Aucun fournisseur",
       "selectVendor": "Sélectionner un fournisseur",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Valeur par défaut du client"
+      "clientDefaultProfile": "Valeur par défaut du client",
+      "loadingOwnCompany": "Chargement de votre entreprise…"
     },
     "statusOptions": {
       "active": "Actif",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Champs supplémentaires",
     "help": {
-      "assignedTo": "Dans le portail client, les personnes à visibilité limitée ne voient cet appareil que s’il leur est attribué ou attribué à une personne qui leur est rattachée."
+      "assignedTo": "Dans le portail client, les personnes à visibilité limitée ne voient cet appareil que s’il leur est attribué ou attribué à une personne qui leur est rattachée.",
+      "mspOwnedClient": "Les actifs appartenant au MSP sont rattachés à votre propre entreprise ({{companyName}})."
     },
     "ownership": {
       "client": "Propriété du client",
@@ -1762,7 +1766,8 @@
       "name": "Nom",
       "version": "Version",
       "publisher": "Éditeur",
-      "installDate": "Date d'installation"
+      "installDate": "Date d'installation",
+      "actions": "Actions"
     },
     "empty": "Aucun logiciel trouvé correspondant à votre recherche.",
     "noInventory": "Aucun inventaire logiciel n'a encore été collecté pour cet appareil.",
@@ -1770,6 +1775,50 @@
     "totalItems": "Total des articles : {{count}}",
     "values": {
       "unknown": "Inconnu"
+    },
+    "actions": {
+      "add": "Ajouter un logiciel",
+      "edit": "Modifier",
+      "remove": "Retirer"
+    },
+    "rmmNotice": "La liste des logiciels de cet appareil est synchronisée depuis son RMM. Les modifications manuelles peuvent être remplacées lors de la prochaine synchronisation.",
+    "dialog": {
+      "addTitle": "Ajouter un logiciel",
+      "editTitle": "Modifier le logiciel",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "clear": "Effacer",
+      "clearHint": "Un champ vide efface la valeur enregistrée pour cet appareil.",
+      "installDatePlaceholder": "Sélectionnez une date",
+      "identityLocked": "Le nom et l'éditeur identifient le logiciel lui-même. Pour les modifier, retirez cette entrée et ajoutez le titre correct.",
+      "categoryLabel": "Catégorie",
+      "categoryTenantWide": "La catégorie appartient au logiciel lui-même : la modifier vaut pour tous les appareils dotés de ce logiciel.",
+      "categories": {
+        "none": "Sans catégorie",
+        "communication": "Communication",
+        "creative": "Création",
+        "runtime": "Environnement d'exécution",
+        "driver": "Pilote"
+      },
+      "errors": {
+        "nameRequired": "Un nom de logiciel est requis.",
+        "nameUnsupported": "Un nom de logiciel doit contenir des lettres A-Z, des chiffres, '.', '+' ou '-'.",
+        "saveFailed": "Impossible d'enregistrer cette entrée de logiciel."
+      }
+    },
+    "remove": {
+      "title": "Retirer le logiciel",
+      "message": "{{name}} sera marqué comme désinstallé sur cet appareil. Son historique d'installation est conservé."
+    },
+    "success": {
+      "added": "Logiciel ajouté",
+      "updated": "Logiciel mis à jour",
+      "removed": "Logiciel marqué comme désinstallé"
+    },
+    "errors": {
+      "removeFailed": "Impossible de marquer ce logiciel comme désinstallé.",
+      "softwareNotFound": "Cette entrée de logiciel n'existe plus. Veuillez actualiser la page et réessayer.",
+      "updateDenied": "Vous n'avez pas l'autorisation de modifier les logiciels de cet appareil."
     }
   },
   "alerts": {
@@ -2001,7 +2050,10 @@
       "removeDocuments": "Autorisation refusée : impossible de retirer des documents des actifs",
       "readAssetStatuses": "Autorisation refusée : impossible de lire les statuts des actifs",
       "manageAssetStatuses": "Autorisation refusée : impossible de gérer les statuts des actifs",
-      "updateAssets": "Autorisation refusée : impossible de mettre à jour les actifs"
+      "updateAssets": "Autorisation refusée : impossible de mettre à jour les actifs",
+      "readUsers": "Autorisation refusée : impossible de lire les utilisateurs",
+      "readContacts": "Autorisation refusée : impossible de lire les contacts",
+      "readClients": "Autorisation refusée : impossible de lire les clients"
     },
     "asset": {
       "tagAlreadyExists": "Cette étiquette d’actif est déjà utilisée ou réservée. Scannez-la pour retrouver l’actif existant ou saisissez une autre étiquette.",
@@ -2031,7 +2083,9 @@
       "contactUnavailable": "Le contact sélectionné n’est pas disponible pour ce client.",
       "vendorUnavailable": "Le fournisseur sélectionné n'est pas disponible.",
       "workspaceMember": "Cet actif appartient à un espace de travail partagé ; il ne peut pas être attribué à une seule personne.",
-      "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client."
+      "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
+      "mspDefaultCompanyMissing": "Impossible d’enregistrer un actif appartenant au MSP car aucune entreprise par défaut n’est configurée pour ce locataire.",
+      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise."
     },
     "assetGroup": {
       "not_found": "Groupe d'actifs introuvable.",
@@ -2139,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Actifs",
+    "title": "Équipement",
     "empty": "Aucun actif attribué à ce contact.",
     "sharedWorkspaces": "Espaces partagés",
     "memberCount_one": "{{count}} actif",
@@ -2510,5 +2564,189 @@
     "createPrint": "Créer et imprimer la paire",
     "modePrint": "Imprimer de nouvelles étiquettes",
     "modeResume": "Reprendre depuis une étiquette"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Contact",
+      "user": "Utilisateur",
+      "location": "Emplacement",
+      "asset": "Actif",
+      "client": "Client"
+    },
+    "acceptance": {
+      "pending": "Acceptation en attente",
+      "accepted": "Accepté",
+      "declined": "Refusé",
+      "notRequired": "Non requise"
+    },
+    "sources": {
+      "manual": "Manuel",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Lot",
+      "import": "Importation",
+      "merge": "Fusion",
+      "system": "Système",
+      "request": "Demande",
+      "receiving": "Réception",
+      "delivery": "Livraison",
+      "staging": "Préparation"
+    },
+    "actions": {
+      "checkOut": "Attribuer",
+      "checkIn": "Restituer",
+      "transfer": "Transférer"
+    },
+    "badges": {
+      "overdue": "En retard"
+    },
+    "states": {
+      "open": "Ouvert"
+    },
+    "holderRow": {
+      "heldBy": "Détenu par",
+      "available": "Disponible",
+      "dueDate": "Échéance {{date}}"
+    },
+    "checkOut": {
+      "title": "Attribuer un actif",
+      "holderKindLabel": "Attribuer à",
+      "expectedCheckinLabel": "Date de restitution prévue",
+      "noteLabel": "Note",
+      "submit": "Attribuer",
+      "submitting": "Attribution...",
+      "success": "Actif attribué",
+      "emptyAssets": "Aucun autre actif disponible pour ce client",
+      "placeholders": {
+        "selectUser": "Sélectionner un utilisateur",
+        "selectLocation": "Sélectionner un emplacement",
+        "selectAsset": "Sélectionner un actif",
+        "searchAssets": "Rechercher des actifs du client...",
+        "expectedCheckin": "Date de retour facultative",
+        "note": "Note d’attribution facultative",
+        "selectClient": "Sélectionner un client"
+      },
+      "errors": {
+        "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
+        "failed": "Impossible d’attribuer l’actif."
+      },
+      "thisClient": "Ce client",
+      "transferTitle": "Transférer l’actif",
+      "transferToLabel": "Transférer à",
+      "transferSubmit": "Transférer",
+      "transferring": "Transfert en cours...",
+      "transferSuccess": "Actif transféré",
+      "clientOwnedClientHint": "Les actifs appartenant à un client ne peuvent être attribués qu’à leur propre client."
+    },
+    "checkIn": {
+      "title": "Restituer l’actif",
+      "checkingInFrom": "Restitution depuis :",
+      "statusLabel": "Statut après restitution",
+      "locationLabel": "Emplacement de retour (facultatif)",
+      "keepCurrentLocation": "Conserver l’emplacement actuel",
+      "noteLabel": "Note d’état",
+      "submit": "Restituer",
+      "submitting": "Restitution...",
+      "success": "Actif restitué",
+      "placeholders": {
+        "note": "Note d’état ou de retour facultative"
+      },
+      "errors": {
+        "failed": "Impossible de restituer l’actif."
+      }
+    },
+    "panel": {
+      "title": "Attributions",
+      "empty": "Aucune attribution enregistrée pour cet actif pour le moment.",
+      "loadError": "Impossible de charger l’historique des attributions.",
+      "showAll": "Tout afficher ({{count}})",
+      "showLess": "Afficher moins",
+      "byActor": "par {{name}}",
+      "outNotePrefix": "Sortie :",
+      "inNotePrefix": "Retour :",
+      "columns": {
+        "holder": "Détenteur",
+        "checkedOut": "Attribué le",
+        "due": "Restitution prévue",
+        "checkedIn": "Restitué le",
+        "details": "Détails"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Équipement",
+    "loading": "Chargement de l'équipement...",
+    "viaAsset": "Par {{asset}}",
+    "dueDate": "Échéance {{date}}",
+    "expiresOn": "Expire le {{date}}",
+    "quantityBadge": "Qté {{quantity}}",
+    "installedIn": "Dans {{asset}}",
+    "actions": {
+      "printSheet": "Imprimer la fiche d'équipement"
+    },
+    "badges": {
+      "overdue": "En retard"
+    },
+    "sections": {
+      "assets": "Actifs",
+      "licenseSeats": "Postes de licence",
+      "accessories": "Accessoires",
+      "components": "Composants"
+    },
+    "empty": {
+      "contact": "Aucun équipement actuellement détenu par ce contact.",
+      "user": "Aucun équipement actuellement détenu par cet utilisateur.",
+      "location": "Aucun équipement actuellement détenu à cet emplacement."
+    },
+    "errors": {
+      "permissionDenied": "Vous n'avez pas l'autorisation de consulter l'équipement détenu."
+    },
+    "sheet": {
+      "title": "Équipement détenu — {{name}}",
+      "fallbackTitle": "Équipement détenu",
+      "back": "Retour",
+      "previewCaption": "Récapitulatif imprimable de l'équipement détenu",
+      "direct": "Directe",
+      "holderKinds": {
+        "contact": "Contact",
+        "user": "Utilisateur MSP",
+        "location": "Site client"
+      },
+      "fields": {
+        "holderType": "Type de détenteur",
+        "client": "Client",
+        "email": "Adresse e-mail",
+        "address": "Adresse",
+        "generatedAt": "Généré le"
+      },
+      "sections": {
+        "components": "Composants (installés dans les actifs détenus)"
+      },
+      "columns": {
+        "assetName": "Nom",
+        "assetTag": "Étiquette d'actif",
+        "type": "Catégorie",
+        "serialNumber": "Numéro de série",
+        "status": "Statut",
+        "checkedOut": "Sorti le",
+        "dueDate": "Date de retour",
+        "notes": "Remarques",
+        "licenseName": "Licence",
+        "manufacturer": "Fabricant",
+        "expiration": "Expiration",
+        "heldVia": "Détenu via",
+        "accessoryName": "Accessoire",
+        "quantity": "Quantité",
+        "originLocation": "Stock d'origine",
+        "componentName": "Composant",
+        "installedInAsset": "Installé dans l'actif"
+      },
+      "empty": {
+        "assets": "Aucun actif actuellement détenu.",
+        "licenseSeats": "Aucun poste de licence actuellement détenu.",
+        "accessories": "Aucun accessoire actuellement détenu.",
+        "components": "Aucun composant installé dans les actifs détenus."
+      }
+    }
   }
 }

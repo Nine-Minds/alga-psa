@@ -2659,7 +2659,6 @@
         "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
         "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
-        "conversionTooLarge": "Bestanden die geconverteerd moeten worden mogen samen niet groter zijn dan {{megabytes}} MB. Splits deze export in kleinere imports en upload ze een voor een.",
         "packageRejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
@@ -2695,7 +2694,17 @@
         "stagedRecordNotFound": "Klaargezet migratierecord niet gevonden.",
         "invalidConflictResolution": "Ongeldige conflictoplossing.",
         "conflictResolutionState": "Conflictoplossingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
-        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft."
+        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "snipeItFilesInvalid": "Selecteer niet-lege Snipe-IT JSON-exportbestanden (inclusief hardware.json).",
+        "snipeItFeedMissing": "Ontbrekende vereiste Snipe-IT-feeds: {{files}}.",
+        "snipeItFeedDuplicate": "Dubbele Snipe-IT-feeds: {{files}}. Selecteer slechts één bestand per feed.",
+        "snipeItFeedUnknown": "Niet-herkende Snipe-IT-bestanden: {{files}}. Gebruik alleen de gedocumenteerde Snipe-IT JSON-bestandsnamen.",
+        "snipeItUrlInvalid": "Voer een geldige Snipe-IT http:// of https:// basis-URL in zonder ingesloten inloggegevens.",
+        "snipeItUrlUnsafe": "Deze Snipe-IT-URL is niet publiek bereikbaar of probeerde door te verwijzen. Gebruik de canonieke publieke Snipe-IT-URL.",
+        "snipeItTokenMissing": "Voer een Snipe-IT API-token in om gegevens op te halen.",
+        "snipeItAuthFailed": "Snipe-IT heeft het API-token geweigerd. Controleer het token en de leesrechten.",
+        "snipeItRateLimited": "Snipe-IT heeft het verzoek beperkt vanwege de snelheidslimiet. Wacht even en probeer het opnieuw.",
+        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -2979,7 +2988,24 @@
         },
         "saved": "Configuratie opgeslagen. Voer de voorcontrole uit om deze te controleren aan de hand van de klaargezette records.",
         "saving": "Opslaan…",
-        "save": "Configuratie opslaan"
+        "save": "Configuratie opslaan",
+        "assetStatusMapping": {
+          "title": "Asset-statuskoppeling",
+          "description": "Bevestig hoe bronstatuslabels worden gekoppeld aan assetstatussen in deze tenant (vooraf gekoppeld op label en type).",
+          "empty": "Geen bronstatuslabels gevonden.",
+          "kind": "Type: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Leverancierskoppeling",
+          "description": "Koppel bronleveranciers optioneel aan bestaande leveranciers. Laat leeg om automatisch te koppelen of aan te maken op naam.",
+          "empty": "Geen bronleveranciers gevonden."
+        },
+        "checkouts": {
+          "title": "Uitgiftes (MSP-medewerkers)",
+          "userMappingTitle": "MSP-gebruikerskoppeling",
+          "userMappingDescription": "Bevestig welke actieve MSP-gebruiker elke medewerkersuitgifte heeft (indien mogelijk automatisch gekoppeld op e-mail).",
+          "userMappingEmpty": "Geen MSP-medewerkers in de klaargezette uitgiftes."
+        }
       },
       "home": {
         "title": "Migraties",
@@ -3006,7 +3032,6 @@
         "title": "Migratiepakket uploaden",
         "fileLabel": "Pakket of spreadsheet",
         "fileHint": "AMP (.amp) of CSV/XLSX, tot {{megabytes}} MB per bestand. Spreadsheets en bronexports worden op de achtergrond geconverteerd; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
-        "convertHint": "Bestanden die geconverteerd moeten worden — spreadsheets en ConnectWise- of MSP Manager-exports — mogen samen niet groter zijn dan {{megabytes}} MB. Voor een kant-en-klaar .amp-pakket geldt die grens niet.",
         "entityLabel": "Type records in het spreadsheet",
         "uploading": "Uploaden…",
         "submit": "Uploaden",
@@ -3212,7 +3237,9 @@
         "service_policy_settings": "Instellingen voor servicebeleid",
         "service_policy_alerts": "Waarschuwingen voor servicebeleid",
         "service_categories": "Servicecategorieën",
-        "document_folder_rules": "Documentmapregels"
+        "document_folder_rules": "Documentmapregels",
+        "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen",
+        "checkouts": "Uitgiftes"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3262,7 +3289,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
@@ -3285,6 +3312,19 @@
         "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
         "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
         "unknown": "Deze import kon niet worden voorbereid."
+      },
+      "snipeIt": {
+        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes en activiteitengeschiedenis op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
+        "modeLabel": "Importmethode",
+        "modeApi": "Verbinden met Snipe-IT API (alleen-lezen)",
+        "modeFiles": "Opgehaalde Snipe-IT JSON-bestanden uploaden",
+        "baseUrlLabel": "Snipe-IT basis-URL",
+        "apiTokenLabel": "API-token",
+        "tokenSecurityHint": "Wordt eenmalig gebruikt voor alleen-lezen GET-verzoeken tijdens dit ophalen. Wordt nooit opgeslagen, gelogd of opgenomen in het migratiepakket.",
+        "accountHelp": "Gebruik dezelfde sleutel bij herimports van deze Snipe-IT-instantie zodat gekoppelde assets hun bronidentiteit behouden.",
+        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties, accessoires, verbruiksartikelen en componenten worden afzonderlijk geïmporteerd.",
+        "pulling": "Ophalen uit Snipe-IT…",
+        "connectSubmit": "Ophalen en import starten"
       }
     },
     "jobDetails": {

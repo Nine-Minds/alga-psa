@@ -331,7 +331,8 @@
       "retry": "Riprova"
     },
     "audits": "Audit",
-    "submitServiceRequest": "Invia richiesta di servizio"
+    "submitServiceRequest": "Invia richiesta di servizio",
+    "editDetails": "Modifica dettagli"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Responsabile account",
       "additionalInfo": "Informazioni aggiuntive",
+      "clientName": "Nome del cliente",
       "clientSince": "Cliente dal",
       "defaultContact": "Contatto predefinito",
       "edit": "Modifica",
@@ -1371,7 +1373,8 @@
         "unnamed": "Posizione senza nome",
         "contactCount_one": "1 contatto",
         "contactCount_other": "{{count}} contatti",
-        "contactPrimary": "Principale"
+        "contactPrimary": "Principale",
+        "equipment": "Dotazione"
       },
       "dialog": {
         "addTitle": "Aggiungi nuova posizione",

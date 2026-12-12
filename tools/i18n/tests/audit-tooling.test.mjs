@@ -452,3 +452,22 @@ test('inventory pack passes the audit in every locale, with the RMA {{id}} title
     assert.deepEqual(inventory.forbiddenViolations, [], `${locale}: glossary violations in inventory`);
   }
 });
+
+test('migration settings copy passes glossary and untranslated audit in every locale', () => {
+  const registry = JSON.parse(readFileSync(new URL('../locales.registry.json', import.meta.url), 'utf8'));
+  for (const locale of Object.keys(registry)) {
+    const { report } = runAudit({ locale, namespaceFilter: new Set(['msp/settings']), writeReport: false });
+    assert.equal(report.namespaces.length, 1, `${locale}: expected the msp/settings namespace`);
+    const [settings] = report.namespaces;
+    assert.deepEqual(
+      settings.untranslated.filter(({ key }) => key.startsWith('importExport.migration.')),
+      [],
+      `${locale}: English left in importExport.migration`,
+    );
+    assert.deepEqual(
+      settings.forbiddenViolations.filter(({ key }) => key.startsWith('importExport.migration.')),
+      [],
+      `${locale}: glossary violations in importExport.migration`,
+    );
+  }
+});

@@ -2659,7 +2659,6 @@
         "notAmpPackage": "Ese archivo no es un paquete AMP. Suba un archivo .amp.",
         "unsupportedAmpFormat": "Este paquete usa un formato AMP anterior (un archivo SQLite simple, AMP 1.x) que ya no es compatible. Expórtelo de nuevo como paquete AMP 2.",
         "tooLarge": "Los paquetes de migración deben tener un tamaño máximo de {{megabytes}} MB.",
-        "conversionTooLarge": "Los archivos que deben convertirse no pueden superar {{megabytes}} MB en total. Divida esta exportación en importaciones más pequeñas y súbalas una tras otra.",
         "packageRejected": "El paquete se rechazó y no se preparó ningún registro. Corrija estos problemas en el paquete de origen y vuelva a subirlo:",
         "sizeMismatch": "La carga no se completó. Inténtelo de nuevo.",
         "noRecognizedHeaders": "No se reconoció ninguna de las columnas de esa hoja de cálculo. Compruebe la fila de encabezados e inténtelo de nuevo.",
@@ -2695,7 +2694,17 @@
         "stagedRecordNotFound": "No se encontró el registro preparado para migración.",
         "invalidConflictResolution": "Resolución de conflicto no válida.",
         "conflictResolutionState": "Las resoluciones de conflictos no pueden cambiar mientras la tarea está en estado {{state}}.",
-        "fieldOverrideState": "Las anulaciones de campo no pueden cambiar mientras la tarea está en estado {{state}}."
+        "fieldOverrideState": "Las anulaciones de campo no pueden cambiar mientras la tarea está en estado {{state}}.",
+        "snipeItFilesInvalid": "Seleccione archivos de exportación JSON de Snipe-IT no vacíos (incluido hardware.json).",
+        "snipeItFeedMissing": "Faltan fuentes obligatorias de Snipe-IT: {{files}}.",
+        "snipeItFeedDuplicate": "Fuentes de Snipe-IT duplicadas: {{files}}. Seleccione solo un archivo por fuente.",
+        "snipeItFeedUnknown": "Archivos de Snipe-IT no reconocidos: {{files}}. Use solo los nombres JSON documentados de Snipe-IT.",
+        "snipeItUrlInvalid": "Introduzca una URL base de Snipe-IT http:// o https:// válida sin credenciales incrustadas.",
+        "snipeItUrlUnsafe": "Esa URL de Snipe-IT no es públicamente accesible o intentó una redirección. Use la URL pública canónica de Snipe-IT.",
+        "snipeItTokenMissing": "Introduzca un token de API de Snipe-IT para extraer los datos.",
+        "snipeItAuthFailed": "Snipe-IT rechazó el token de API. Verifique el token y sus permisos de lectura.",
+        "snipeItRateLimited": "Snipe-IT limitó la velocidad de la solicitud. Espere un momento e inténtelo de nuevo.",
+        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API."
       },
       "carried": {
         "title": "Historial conservado",
@@ -2979,7 +2988,24 @@
         },
         "saved": "Configuración guardada. Ejecute la verificación previa para validarla con los registros preparados.",
         "saving": "Guardando…",
-        "save": "Guardar configuración"
+        "save": "Guardar configuración",
+        "assetStatusMapping": {
+          "title": "Asignación de estados de activos",
+          "description": "Confirme cómo se asignan las etiquetas de estado de origen a los estados de activos del inquilino (preasignadas por etiqueta y tipo).",
+          "empty": "No se encontraron etiquetas de estado de origen.",
+          "kind": "Tipo: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Asignación de proveedores",
+          "description": "Opcionalmente asigne proveedores de origen a proveedores existentes. Déjelo en blanco para coincidir o crear automáticamente por nombre.",
+          "empty": "No se encontraron proveedores de origen."
+        },
+        "checkouts": {
+          "title": "Asignaciones (personal MSP)",
+          "userMappingTitle": "Asignación de usuarios MSP",
+          "userMappingDescription": "Confirme qué usuario MSP activo posee cada asignación del personal (emparejado automáticamente por correo electrónico cuando es posible).",
+          "userMappingEmpty": "No hay personal MSP en las asignaciones preparadas."
+        }
       },
       "home": {
         "title": "Migraciones",
@@ -3006,7 +3032,6 @@
         "title": "Subir paquete de migración",
         "fileLabel": "Paquete u hoja de cálculo",
         "fileHint": "AMP (.amp) o CSV/XLSX, hasta {{megabytes}} MB por archivo. Las hojas de cálculo y las exportaciones de origen se convierten en segundo plano; no se importa nada hasta que ejecute la migración.",
-        "convertHint": "Los archivos que deben convertirse —hojas de cálculo y exportaciones de ConnectWise o MSP Manager— no pueden superar {{megabytes}} MB en total. Un paquete .amp ya creado no tiene ese límite.",
         "entityLabel": "Los registros de la hoja de cálculo representan",
         "uploading": "Subiendo…",
         "submit": "Subir",
@@ -3212,7 +3237,9 @@
         "service_policy_settings": "Configuración de políticas de servicio",
         "service_policy_alerts": "Alertas de políticas de servicio",
         "service_categories": "Categorías de servicio",
-        "document_folder_rules": "Reglas de carpetas de documentos"
+        "document_folder_rules": "Reglas de carpetas de documentos",
+        "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos",
+        "checkouts": "Asignaciones"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3262,7 +3289,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Productos que coinciden con un SKU existente: {{count}}. Se vincularán y se dejarán sin cambios, sin crearlos de nuevo.",
         "VENDOR_PRODUCT_UNRESOLVED": "Filas de la lista de precios del proveedor sin un producto existente o preparado que coincida con su SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sin organización ({{entity}}): {{count}}. Configure un cliente predeterminado para ellos.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de ubicaciones sin los campos de dirección obligatorios: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Ubicaciones omitidas por no tener línea de dirección, ciudad o código de país de dos letras: {{count}}. Sus clientes, contactos, tickets y activos se importan de todos modos.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
@@ -3285,6 +3312,19 @@
         "checksumMismatch": "El paquete almacenado cambió después de validarse, por lo que no se preparó nada. Vuelva a subirlo.",
         "stagingFailed": "No se pudo preparar el paquete validado. Inténtelo de nuevo.",
         "unknown": "No se pudo preparar esta importación."
+      },
+      "snipeIt": {
+        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas e historial de actividad — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
+        "modeLabel": "Método de importación",
+        "modeApi": "Conectar a la API de Snipe-IT (solo lectura)",
+        "modeFiles": "Cargar archivos JSON de Snipe-IT descargados",
+        "baseUrlLabel": "URL base de Snipe-IT",
+        "apiTokenLabel": "Token de API",
+        "tokenSecurityHint": "Se usa una sola vez para solicitudes GET de solo lectura durante esta extracción. Nunca se guarda, registra ni incluye en el paquete de migración.",
+        "accountHelp": "Mantenga la misma clave al reimportar desde esta instancia de Snipe-IT para que los activos coincidentes conserven su identidad de origen.",
+        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias, accesorios, consumibles y componentes se importan por separado.",
+        "pulling": "Extrayendo desde Snipe-IT…",
+        "connectSubmit": "Extraer e iniciar importación"
       }
     },
     "jobDetails": {

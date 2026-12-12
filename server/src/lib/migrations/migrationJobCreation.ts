@@ -20,7 +20,7 @@ import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSess
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
+import { validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
 import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   MspManagerUploadError,
@@ -62,6 +62,7 @@ const SOURCE_DISPLAY_NAMES: Record<MigrationSourceType, string | null> = {
   generic: null,
   'mspmanager-odata': 'MSP-Manager',
   'connectwise-psa-csv': 'ConnectWise-PSA',
+  snipeit: 'Snipe-IT',
 };
 
 /**
@@ -101,23 +102,8 @@ function requireFileIds(input: unknown): string[] {
   return ids as string[];
 }
 
-/**
- * The file-set rules for this source.
- *
- * Each file was already bounded by the storage upload limit when its session
- * was created. What that limit does not bound is conversion, which holds its
- * rows in memory: a selection the converter could not finish is refused here
- * with its own code, so the operator reads a size reason rather than watching
- * the job fail with `memory_limit` a quarter of an hour later. An `.amp`
- * package is not converted and keeps the storage limit alone.
- */
+/** File-set rules; storage policy already bounded each uploaded source. */
 function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], entityType: unknown): void {
-  if (sourceType !== 'amp') {
-    const total = files.reduce((sum, file) => sum + file.size, 0);
-    if (total > MAX_CONVERTIBLE_SOURCE_BYTES) throw new MspManagerUploadError('AMP_CONVERSION_SIZE_EXCEEDED');
-  }
-  // The connectors' own file-set rules carry no combined cap: each file was
-  // bounded on upload, and the conversion bound above is the one that matters.
   const bounds = { maxTotalBytes: null } as const;
   if (sourceType === 'connectwise-psa-csv') {
     validateConnectWiseFiles(files.map(({ name, size }) => ({ name, size })), bounds);
@@ -125,6 +111,10 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
   }
   if (sourceType === 'mspmanager-odata') {
     validateMspManagerFiles(files.map(({ name, size }) => ({ name, size })), bounds);
+    return;
+  }
+  if (sourceType === 'snipeit') {
+    validateSnipeItFiles(files.map(({ name, size }) => ({ name, size })), bounds);
     return;
   }
   if (files.length !== 1) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
@@ -151,7 +141,10 @@ export async function createMigrationJob(
   const files = await resolveMigrationSourceFiles(knex, tenant, fileIds);
   validateFileSet(sourceType, files, input.entityType);
 
-  const sourceExport = sourceType === 'mspmanager-odata' || sourceType === 'connectwise-psa-csv';
+  const sourceExport =
+    sourceType === 'mspmanager-odata' ||
+    sourceType === 'connectwise-psa-csv' ||
+    sourceType === 'snipeit';
   // Validated here rather than at conversion time, so an unusable account key is
   // refused while the operator is still looking at the dialog. Throws
   // AMP_MSP_ACCOUNT_INVALID.

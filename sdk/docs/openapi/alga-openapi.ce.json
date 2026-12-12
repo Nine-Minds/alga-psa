@@ -116,6 +116,9 @@
       "name": "Knowledge Base"
     },
     {
+      "name": "Licenses"
+    },
+    {
       "name": "Marketing v1"
     },
     {
@@ -430,9 +433,14 @@
           "quote.converted",
           "quote.conversion_reverted",
           "quote.superseded",
-          "quote.cancelled"
+          "quote.cancelled",
+          "asset.created",
+          "asset.updated",
+          "asset.deleted",
+          "asset.checked_out",
+          "asset.checked_in"
         ],
-        "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added."
+        "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added."
       },
       "TicketCreatedDeliveryV1": {
         "type": "object",
@@ -6342,6 +6350,105 @@
           "data"
         ]
       },
+      "AssetSoftwareReplaceBody": {
+        "type": "object",
+        "properties": {
+          "software": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, \".\", \"+\" or \"-\") is rejected."
+                },
+                "publisher": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 255,
+                  "description": "Publisher; part of the catalog identity. Omitted or null means no publisher."
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 100,
+                  "description": "Installed version. Omitted keeps the stored value, null clears it."
+                },
+                "install_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it."
+                },
+                "size_bytes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "description": "Size on disk. Omitted keeps the stored value, null clears it."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "maxItems": 5000,
+            "description": "The complete list of software currently installed. An empty array is valid and marks everything uninstalled."
+          }
+        },
+        "required": [
+          "software"
+        ]
+      },
+      "AssetSoftwareReplaceResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "installed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Titles newly installed or reinstalled by this request (null when the reader may not see install state)."
+              },
+              "uninstalled": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Titles marked uninstalled by this request."
+              },
+              "total_current": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Titles currently installed on the asset after the request."
+              }
+            },
+            "required": [
+              "installed",
+              "uninstalled",
+              "total_current"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "AssetSummaryResponse": {
         "type": "object",
         "properties": {
@@ -6997,6 +7104,921 @@
       "AssetAuditErrorResponse": {
         "type": "object",
         "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "LicenseIdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Software license UUID from software_licenses.license_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "LicenseSeatCheckInParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Software license UUID from software_licenses.license_id."
+          },
+          "checkoutId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seat checkout UUID from checkouts.checkout_id."
+          }
+        },
+        "required": [
+          "id",
+          "checkoutId"
+        ]
+      },
+      "LicenseListQuery": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Page number. Defaults to 1."
+          },
+          "limit": {
+            "type": "string",
+            "description": "Page size, 1 through 100. Defaults to 25."
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses owned by this client."
+          },
+          "software_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses linked to this software catalog entry."
+          },
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses purchased from this vendor."
+          },
+          "search": {
+            "type": "string",
+            "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor."
+          },
+          "reassignable": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "Filter by whether seats can be reassigned after check-in."
+          }
+        }
+      },
+      "LicenseSeatsQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "description": "Seat checkout status filter. Defaults to open."
+          }
+        }
+      },
+      "CreateLicenseRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Display name of the software license."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Owning client UUID, or null for an MSP-internal license."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional software_catalog.software_id link."
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional vendors.vendor_id link."
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total seat count (>= 1). Defaults to 1."
+          },
+          "product_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "description": "Optional software product key. Stored exclusively in the tenant secret provider and never returned in plaintext on create, update, list, or detail responses."
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Purchase cost in minor units (e.g. cents)."
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3,
+            "description": "3-letter ISO 4217 currency code."
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "reassignable": {
+            "type": "boolean",
+            "description": "Whether checked-out seats may be checked back in and reassigned. Defaults to true."
+          },
+          "requires_acceptance": {
+            "type": "boolean",
+            "description": "Default acceptance requirement for seat checkouts. Defaults to false."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateLicenseRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Owning client UUID (cannot be changed while seats are checked out)."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total seat count (cannot be reduced below seats_used)."
+          },
+          "product_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "description": "Omit to keep existing product key unchanged; pass null or empty string to delete it; pass a non-empty string to set or rotate it."
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "reassignable": {
+            "type": "boolean"
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CheckOutLicenseSeatRequest": {
+        "type": "object",
+        "properties": {
+          "holder": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "user",
+                  "asset"
+                ],
+                "description": "Holder kind allowed for license seats."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "UUID of the contact, MSP user, or asset receiving the seat."
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ]
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional ISO 8601 expected check-in timestamp."
+          },
+          "checkout_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "api",
+              "rmm",
+              "bundle",
+              "import",
+              "merge",
+              "system",
+              "request",
+              "receiving",
+              "delivery",
+              "staging"
+            ],
+            "description": "Checkout source. Defaults to api for REST requests."
+          }
+        },
+        "required": [
+          "holder"
+        ]
+      },
+      "CheckInLicenseSeatRequest": {
+        "type": "object",
+        "properties": {
+          "checkin_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        }
+      },
+      "SoftwareLicense": {
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "license_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seats": {
+            "type": "integer"
+          },
+          "seats_used": {
+            "type": "integer"
+          },
+          "seats_available": {
+            "type": "integer"
+          },
+          "has_product_key": {
+            "type": "boolean",
+            "description": "True when a product key is stored in the tenant secret provider."
+          },
+          "product_key_masked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Masked preview of the stored product key (plaintext is never returned here)."
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "software_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reassignable": {
+            "type": "boolean"
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant",
+          "license_id",
+          "name",
+          "client_id",
+          "software_id",
+          "manufacturer",
+          "vendor_id",
+          "seats",
+          "seats_used",
+          "seats_available",
+          "has_product_key",
+          "product_key_masked",
+          "client_name",
+          "software_name",
+          "vendor_name",
+          "licensed_to_name",
+          "licensed_to_email",
+          "purchase_date",
+          "purchase_cost",
+          "purchase_cost_currency",
+          "order_number",
+          "expiration_date",
+          "termination_date",
+          "notes",
+          "reassignable",
+          "requires_acceptance",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SoftwareLicenseSeat": {
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkout_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "license"
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "holder_kind": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "asset"
+            ]
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holder_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checked_out_at": {
+            "type": "string"
+          },
+          "checked_out_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checked_out_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checked_in_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkout_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "open",
+              "closed",
+              "rejected"
+            ]
+          },
+          "acceptance_state": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "accepted",
+              "declined"
+            ]
+          }
+        },
+        "required": [
+          "tenant",
+          "checkout_id",
+          "item_kind",
+          "item_id",
+          "quantity",
+          "holder_kind",
+          "holder_id",
+          "holder_name",
+          "client_id",
+          "checked_out_at",
+          "checked_out_by",
+          "expected_checkin_at",
+          "checked_in_at",
+          "checked_in_by",
+          "checkout_note",
+          "checkin_note",
+          "source",
+          "state",
+          "acceptance_state"
+        ]
+      },
+      "LicenseResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SoftwareLicense"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseListResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareLicense"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "limit",
+              "total",
+              "totalPages"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data",
+          "pagination"
+        ]
+      },
+      "LicenseDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              },
+              "license_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "deleted",
+              "license_id"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseProductKeyRevealResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "license_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "product_key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Plaintext product key from the tenant secret provider, or null if none is stored."
+              }
+            },
+            "required": [
+              "license_id",
+              "product_key"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseSeatResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SoftwareLicenseSeat"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseSeatListResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareLicenseSeat"
+            }
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
           "error": {
             "type": "object",
             "properties": {
@@ -15242,6 +16264,22 @@
             ],
             "format": "uuid"
           },
+          "client_scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "restricted"
+            ],
+            "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+          },
+          "client_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Clients a restricted article is visible to. Present on a single-article read."
+          },
           "review_cycle_days": {
             "type": [
               "integer",
@@ -15368,6 +16406,22 @@
               "blocknote"
             ],
             "description": "Defaults to markdown."
+          },
+          "client_scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "restricted"
+            ],
+            "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+          },
+          "client_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Clients a restricted article is visible to; must belong to the tenant."
           }
         },
         "required": [
@@ -15417,6 +16471,22 @@
               "published",
               "archived"
             ]
+          },
+          "client_scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "restricted"
+            ],
+            "description": "all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public."
+          },
+          "client_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Replaces the restricted article's clients. Omitted leaves them as they are."
           }
         }
       },
@@ -15484,6 +16554,11 @@
           },
           "search": {
             "type": "string"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only articles restricted to this client."
           }
         }
       },
@@ -20817,10 +21892,12 @@
                 "client",
                 "contact",
                 "client_location",
-                "quote"
+                "quote",
+                "asset",
+                "checkout"
               ]
             },
-            "description": "Deliver only for these payload entities (ticket, project, client, contact, client_location, quote). An entity that none of the subscribed event_types produces is rejected with 400, since such a filter could never match."
+            "description": "Deliver only for these payload entities (ticket, project, client, contact, client_location, quote, asset, checkout). An entity that none of the subscribed event_types produces is rejected with 400, since such a filter could never match."
           },
           "entity_ids": {
             "type": "array",
@@ -20828,14 +21905,14 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Deliver only when the event names one of these ids: the record itself or, where the event declares one, its parent (a contact or client location event also matches its client_id, a quote event its client_id)."
+            "description": "Deliver only when the event names one of these ids: the record itself or, where the event declares one, its parent (a contact, client location, quote, asset or checkout event also matches its client_id)."
           },
           "conditions": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WebhookEventFilterConditionV1"
             },
-            "description": "Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later segments reach nested groups such as `comment.is_internal` or `changes.status_id.new`. A field the event did not carry fails the condition, including for not_equals / not_contains / not_in, so nothing is delivered on data that is absent. Comparisons never coerce types: equals/not_equals are strict scalar comparisons, contains/not_contains are case-insensitive substring matches on strings and element matches on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, in/not_in test membership of the supplied array by strict equality. A value whose type the operator cannot use is rejected with 400. The opt-in payload sections `comments`, `phases` and `task_counts` are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several entities a condition therefore also blocks the entities whose payload has no such field."
+            "description": "Conditions on the delivered payload; every entry must hold (AND). `field` is a dot-path into `data`: the first segment is a payload field of a subscribed entity (unknown fields are rejected with 400) and later segments reach nested groups such as `comment.is_internal` or `changes.status_id.new`. A field the event did not carry fails the condition, including for not_equals / not_contains / not_in, so nothing is delivered on data that is absent. Comparisons never coerce types: equals/not_equals are strict scalar comparisons, contains/not_contains are case-insensitive substring matches on strings and element matches on arrays (any other field type fails both forms), greater_than/less_than compare number-with-number or string-with-string (lexicographic, so ISO-8601 timestamps order correctly) and fail on mixed types, in/not_in test membership of the supplied array by strict equality. A value whose type the operator cannot use is rejected with 400. The opt-in payload sections `comments`, `phases`, `task_counts`, and opt-in commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, `vendor_id`) are hydrated after filtering and cannot be used as condition fields. On a webhook subscribed to several entities a condition therefore also blocks the entities whose payload has no such field."
           },
           "tags": {
             "type": "array",
@@ -21079,9 +22156,95 @@
                     "next_version"
                   ]
                 }
+              },
+              "asset": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "checkout_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
+              },
+              "checkout": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "asset_id",
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": "object",
@@ -21544,9 +22707,95 @@
                     "next_version"
                   ]
                 }
+              },
+              "asset": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "checkout_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
+              },
+              "checkout": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "asset_id",
+                    "name",
+                    "asset_tag",
+                    "serial_number",
+                    "asset_type",
+                    "status",
+                    "previous_status",
+                    "location_id",
+                    "changed_fields",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at",
+                    "client_id",
+                    "item_kind",
+                    "item_id",
+                    "quantity",
+                    "holder_kind",
+                    "holder_id",
+                    "holder_name",
+                    "expected_checkin_at",
+                    "checked_out_at",
+                    "checked_in_at",
+                    "source",
+                    "acceptance_state",
+                    "note",
+                    "transfer",
+                    "previous_checkout_id",
+                    "purchase_cost",
+                    "purchase_cost_currency",
+                    "purchase_date",
+                    "order_number",
+                    "vendor_id"
+                  ]
+                }
               }
             },
-            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+            "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
           },
           "payload_transformation": {
             "type": [
@@ -49173,6 +50422,111 @@
             }
           }
         }
+      },
+      "put": {
+        "summary": "Replace asset software inventory",
+        "description": "Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled — never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything. Within one title, an OMITTED field keeps the stored value while an explicit null clears it. Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row, and the LAST such item in the list wins. At most 5000 items per request. On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device, so software added, edited, or removed through this endpoint may be overwritten at the next sync.",
+        "tags": [
+          "Assets"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "update"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Asset UUID from assets.asset_id."
+            },
+            "required": true,
+            "description": "Asset UUID from assets.asset_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetSoftwareReplaceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Software inventory replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetSoftwareReplaceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body: software is not an array, an item is malformed, or a field exceeds its limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key missing/invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMiddlewareUnauthorizedResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required asset permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/assets/{id}/summary": {
@@ -50079,6 +51433,1166 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssetAuditErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses": {
+      "get": {
+        "summary": "List software licenses",
+        "description": "Returns paginated software licenses with seat usage counts and masked product key metadata. Plaintext product keys are never returned by this endpoint.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page number. Defaults to 1."
+            },
+            "required": false,
+            "description": "Page number. Defaults to 1.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page size, 1 through 100. Defaults to 25."
+            },
+            "required": false,
+            "description": "Page size, 1 through 100. Defaults to 25.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses owned by this client."
+            },
+            "required": false,
+            "description": "Filter to licenses owned by this client.",
+            "name": "client_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses linked to this software catalog entry."
+            },
+            "required": false,
+            "description": "Filter to licenses linked to this software catalog entry.",
+            "name": "software_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses purchased from this vendor."
+            },
+            "required": false,
+            "description": "Filter to licenses purchased from this vendor.",
+            "name": "vendor_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor."
+            },
+            "required": false,
+            "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Filter by whether seats can be reassigned after check-in."
+            },
+            "required": false,
+            "description": "Filter by whether seats can be reassigned after check-in.",
+            "name": "reassignable",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of software licenses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a software license",
+        "description": "Creates a software license record. If product_key is supplied, it is written exclusively to the tenant secret provider and returned only in masked form.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "create",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Software license created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}": {
+      "get": {
+        "summary": "Get a software license",
+        "description": "Returns software license details, seat usage counts, and masked product key metadata. Plaintext product keys are never returned here; use GET /api/v1/licenses/{id}/product-key with license:update.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Software license returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a software license",
+        "description": "Partially updates a software license. Omitting product_key preserves the stored secret; passing null or an empty string deletes it; passing a non-empty string sets or rotates it. Returns masked key metadata only.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Software license updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace or update a software license",
+        "description": "Updates a software license using the same partial-update and product key semantics as PATCH /api/v1/licenses/{id}. Returns masked key metadata only.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Software license updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a software license",
+        "description": "Deletes a software license and removes any stored product key from the tenant secret provider. Refuses deletion with 409 CONFLICT while any seats remain checked out.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "delete",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Software license deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseDeleteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/product-key": {
+      "get": {
+        "summary": "Reveal a software license product key",
+        "description": "Reveals the plaintext product key stored in the tenant secret provider. Requires license:update (license:read alone is refused with 403) and responds with Cache-Control: no-store.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plaintext product key returned with Cache-Control: no-store.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseProductKeyRevealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats": {
+      "get": {
+        "summary": "List software license seat checkouts",
+        "description": "Lists seat checkouts for a software license, filtered by status (open by default, closed, or all).",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ],
+              "description": "Seat checkout status filter. Defaults to open."
+            },
+            "required": false,
+            "description": "Seat checkout status filter. Defaults to open.",
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seat checkouts returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats/checkout": {
+      "post": {
+        "summary": "Check out a software license seat",
+        "description": "Checks out one seat of the license to a contact, MSP user, or asset holder through the transactional checkout engine. Requires license:update. Returns 409 CONFLICT when no seats are available.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckOutLicenseSeatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "License seat checked out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats/{checkoutId}/checkin": {
+      "post": {
+        "summary": "Check in a software license seat",
+        "description": "Checks in an open seat checkout belonging to this license through the transactional checkout engine. Requires license:update. Refuses with 409 CONFLICT if the license is not reassignable or the seat is already closed, and 404 NOT_FOUND if checkoutId does not belong to this license.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Seat checkout UUID from checkouts.checkout_id."
+            },
+            "required": true,
+            "description": "Seat checkout UUID from checkouts.checkout_id.",
+            "name": "checkoutId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInLicenseSeatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "License seat checked in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
                 }
               }
             }
@@ -67461,7 +69975,7 @@
     "/api/v1/kb-articles": {
       "get": {
         "summary": "List knowledge base articles",
-        "description": "Returns a paginated list of KB articles for the tenant, with optional status, audience, article_type, category_id, and free-text search filters. Each row includes the joined document name.",
+        "description": "Returns a paginated list of KB articles for the tenant, with optional status, audience, article_type, category_id, client_id (articles restricted to that client) and free-text search filters. Each row includes the joined document name and its client_scope.",
         "tags": [
           "Knowledge Base"
         ],
@@ -67555,6 +70069,17 @@
             },
             "required": false,
             "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Only articles restricted to this client."
+            },
+            "required": false,
+            "description": "Only articles restricted to this client.",
+            "name": "client_id",
             "in": "query"
           }
         ],
@@ -90843,7 +93368,7 @@
     "/api/v1/webhooks/events": {
       "get": {
         "summary": "List available webhook events",
-        "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).",
+        "description": "Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).",
         "tags": [
           "Webhooks"
         ],
@@ -92091,9 +94616,95 @@
                             "next_version"
                           ]
                         }
+                      },
+                      "asset": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "asset_tag",
+                            "serial_number",
+                            "asset_type",
+                            "status",
+                            "previous_status",
+                            "location_id",
+                            "changed_fields",
+                            "created_at",
+                            "updated_at",
+                            "deleted_at",
+                            "client_id",
+                            "checkout_id",
+                            "item_kind",
+                            "item_id",
+                            "quantity",
+                            "holder_kind",
+                            "holder_id",
+                            "holder_name",
+                            "expected_checkin_at",
+                            "checked_out_at",
+                            "checked_in_at",
+                            "source",
+                            "acceptance_state",
+                            "note",
+                            "transfer",
+                            "previous_checkout_id",
+                            "purchase_cost",
+                            "purchase_cost_currency",
+                            "purchase_date",
+                            "order_number",
+                            "vendor_id"
+                          ]
+                        }
+                      },
+                      "checkout": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "asset_id",
+                            "name",
+                            "asset_tag",
+                            "serial_number",
+                            "asset_type",
+                            "status",
+                            "previous_status",
+                            "location_id",
+                            "changed_fields",
+                            "created_at",
+                            "updated_at",
+                            "deleted_at",
+                            "client_id",
+                            "item_kind",
+                            "item_id",
+                            "quantity",
+                            "holder_kind",
+                            "holder_id",
+                            "holder_name",
+                            "expected_checkin_at",
+                            "checked_out_at",
+                            "checked_in_at",
+                            "source",
+                            "acceptance_state",
+                            "note",
+                            "transfer",
+                            "previous_checkout_id",
+                            "purchase_cost",
+                            "purchase_cost_currency",
+                            "purchase_date",
+                            "order_number",
+                            "vendor_id"
+                          ]
+                        }
                       }
                     },
-                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version."
+                    "description": "Per-entity payload allowlist. null/{} = full payload everywhere. { ticket: null } = full ticket payload. { ticket: [] } = required-only. { ticket: [a,b] } = explicit allowlist plus required keys. Unknown entities and fields are rejected by WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY in lib/webhooks/payloadFields. Supported fields: ticket: ticket_number, title, url, status_id, status_name, is_closed, response_state, previous_status_id, previous_status_name, previous_response_state, new_response_state, priority_id, priority_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, assigned_team_id, board_id, board_name, category_id, subcategory_id, entered_at, updated_at, closed_at, due_date, ticket_origin, source, tags, comment, changes, comments; project: project_name, wbs_code, description, status_id, status_name, is_closed, previous_status_id, previous_status_name, client_id, client_name, contact_name_id, contact_name, contact_email, assigned_to, assigned_to_name, start_date, end_date, budgeted_hours, url, changes, phases, task_counts, task_id, phase_id, phase_name, task_name, estimated_hours, actual_hours, due_date, priority_id, priority_name, tags; client: changed_fields; contact: client_id, changed_fields; client_location: client_id, changed_fields; quote: client_id, quote_number, version, contact_id, opportunity_id, previous_status, new_status, currency_code, total_amount, performed_by_type, performed_by_id, sent_at, viewed_at, approved_at, accepted_at, rejected_at, expired_at, converted_at, conversion_reverted_at, superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf, selected_optional_item_ids, rejection_reason, conversion_targets, contract_id, invoice_id, sales_order_id, released_invoice_id, superseded_by_quote_id, next_version; asset: name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, checkout_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id; checkout: asset_id, name, asset_tag, serial_number, asset_type, status, previous_status, location_id, changed_fields, created_at, updated_at, deleted_at, client_id, item_kind, item_id, quantity, holder_kind, holder_id, holder_name, expected_checkin_at, checked_out_at, checked_in_at, source, acceptance_state, note, transfer, previous_checkout_id, purchase_cost, purchase_cost_currency, purchase_date, order_number, vendor_id."
                   },
                   "payload_transformation": {
                     "type": "object",
@@ -152656,7 +155267,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152750,7 +155361,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152844,7 +155455,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -152938,7 +155549,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153032,7 +155643,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153126,7 +155737,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },
@@ -153220,7 +155831,7 @@
               "$ref": "#/components/schemas/WebhookEventTypeV1"
             },
             "required": true,
-            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
+            "description": "Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); those are returned as stored, never deliver, and are rejected when newly added.",
             "name": "x-alga-event-type",
             "in": "header"
           },

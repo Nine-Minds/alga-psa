@@ -10,6 +10,11 @@ import {
   promptMspManagerAuth,
   pullMspManagerFeeds,
 } from './mspmanagerPull';
+import {
+  promptSnipeItToken,
+  pullSnipeItFeedsCli,
+  snipeItTokenFromEnv,
+} from './snipeitPull';
 
 const USAGE = `alga-migrate — Alga Migration Package (AMP) tooling
 
@@ -20,10 +25,19 @@ Usage:
   alga-migrate package check <package.amp>   Validate and summarize a package.
   alga-migrate package sample <out.amp>      Write the canonical AMP sample package.
   alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds into a directory.
+  alga-migrate snipeit pull <out-dir>        Download Snipe-IT API feeds into a directory.
 
 mspmanager pull options:
   --base-url <url>   OData service root (default ${MSPMANAGER_DEFAULT_BASE_URL}).
   --page-size <n>    Records per request: 10, 20 or 30 (default 30).
+
+snipeit pull options:
+  --base-url <url>   Snipe-IT instance URL (required, e.g. https://snipeit.example.com).
+  --page-size <n>    Records per request: 1..500 (default 500).
+
+  Snipe-IT credentials come from SNIPEIT_API_TOKEN or a masked prompt. They are
+  never written to disk, to the dump directory, or to this output. Every request
+  is a read-only GET.
 
   Credentials come from MSPMANAGER_API_KEY, or MSPMANAGER_USERNAME with
   MSPMANAGER_PASSWORD, and are prompted for when neither is set. They are never
@@ -115,7 +129,7 @@ function runPackageCheck(file: string): never {
       : null,
     sourceSystem: result.manifest?.source_system ?? null,
     rowCounts: result.rowCounts,
-    diagnosticCount: result.diagnostics.length,
+    diagnosticCount: result.diagnosticCount,
     diagnostics: result.diagnostics,
   });
   process.exit(result.valid ? AMP_CLI_EXIT_CODES.ok : AMP_CLI_EXIT_CODES.invalidPackage);
@@ -180,6 +194,52 @@ async function runMspManagerPull(outDir: string, flags: string[]): Promise<never
   }
 }
 
+async function runSnipeItPull(outDir: string, flags: string[]): Promise<never> {
+  let baseUrl: string | undefined;
+  let pageSize: number | undefined;
+  for (let index = 0; index < flags.length; index += 1) {
+    const flag = flags[index];
+    const value = flags[index + 1];
+    if (flag === '--base-url') {
+      if (!value) usageError('--base-url requires a URL.');
+      baseUrl = value;
+      index += 1;
+    } else if (flag === '--page-size') {
+      if (!value || !/^\d+$/.test(value)) usageError('--page-size requires a whole number.');
+      pageSize = Number(value);
+      index += 1;
+    } else {
+      usageError(`Unknown snipeit pull option "${flag}".`);
+    }
+  }
+  if (!baseUrl) {
+    usageError('snipeit pull requires --base-url <url>.');
+  }
+
+  let apiToken: string;
+  try {
+    apiToken = snipeItTokenFromEnv() ?? (await promptSnipeItToken());
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    process.exit(AMP_CLI_EXIT_CODES.usage);
+  }
+
+  try {
+    const result = await pullSnipeItFeedsCli({
+      outDir,
+      baseUrl,
+      apiToken,
+      pageSize,
+      log: (message) => process.stderr.write(`${message}\n`),
+    });
+    printJson(result);
+    process.exit(AMP_CLI_EXIT_CODES.ok);
+  } catch (error) {
+    process.stderr.write(`Snipe-IT pull failed: ${(error as Error).message}\n`);
+    process.exit(AMP_CLI_EXIT_CODES.ioError);
+  }
+}
+
 export async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
   switch (command) {
@@ -221,6 +281,15 @@ export async function main(argv: string[]): Promise<void> {
       }
       if (!outDir) usageError('mspmanager pull requires an output directory.');
       await runMspManagerPull(outDir, flags);
+      break;
+    }
+    case 'snipeit': {
+      const [subcommand, outDir, ...flags] = rest;
+      if (subcommand !== 'pull') {
+        usageError(`Unknown snipeit subcommand "${subcommand ?? ''}".`);
+      }
+      if (!outDir) usageError('snipeit pull requires an output directory.');
+      await runSnipeItPull(outDir, flags);
       break;
     }
     case '--help':

@@ -14,7 +14,7 @@
  *   - a thread that finds no ceiling in effect refuses the work,
  *   - the entry is findable from the working directory a host actually has.
  */
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
@@ -187,5 +187,40 @@ describe('migration conversion in a worker thread', () => {
     expect(failure).toBeInstanceOf(ConversionWorkerError);
     expect((failure as ConversionWorkerError).code).toBe('memory_limit');
     expect((failure as ConversionWorkerError).message).toMatch(/--max-old-space-size/);
+  }, 60_000);
+
+  it('converts a Snipe-IT feed directory in the worker thread with defaultCurrency', async () => {
+    const snipeDir = await mkdtemp(join(tmpdir(), 'amp-thread-snipeit-'));
+    try {
+      await writeFile(join(snipeDir, 'companies.json'), JSON.stringify({ rows: [{ id: 1, name: 'Acme Co' }] }));
+      await writeFile(join(snipeDir, 'hardware.json'), JSON.stringify({
+        rows: [
+          {
+            id: 10,
+            name: 'Worker Laptop',
+            asset_tag: 'TAG-W10',
+            serial: 'SN-W10',
+            company: { id: 1, name: 'Acme Co' },
+            category: { id: 2, name: 'Laptop' },
+            purchase_cost: '750.00',
+          },
+        ],
+      }));
+      const outputPath = join(snipeDir, 'snipeit.amp');
+      const result = await runConversionTask({
+        kind: 'connector',
+        connector: 'snipeit',
+        inputDir: snipeDir,
+        outputPath,
+        namespace: 'test:snipeit-worker',
+        defaultCurrency: 'EUR',
+      });
+      expect(result.validation?.valid).toBe(true);
+      expect(result.validation?.manifest?.source_system).toBe('snipe-it');
+      expect(result.validation?.rowCounts?.assets).toBe(1);
+      expect((await stat(outputPath)).size).toBeGreaterThan(0);
+    } finally {
+      await rm(snipeDir, { recursive: true, force: true });
+    }
   }, 60_000);
 });

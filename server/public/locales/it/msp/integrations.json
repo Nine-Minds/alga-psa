@@ -1491,6 +1491,7 @@
         "serial": "Seriale",
         "archivedLabel": "Archiviato",
         "excludedHint": "Non importato (layout escluso)",
+        "contactsHint": "Sincronizzato come contatto, non come asset",
         "buttons": {
           "importAll": "Importa tutti quelli senza corrispondenza",
           "importingAll": "Importazione in corso...",
@@ -1586,7 +1587,8 @@
         "unmapped": "Non mappato",
         "previous": "Precedente",
         "next": "Successivo",
-        "pageLabel": "Pagina"
+        "pageLabel": "Pagina",
+        "imported": "Importato"
       },
       "mapping": {
         "title": "Mappature delle aziende",
@@ -1693,7 +1695,8 @@
             "create": "Impossibile creare un tipo di asset da questo layout.",
             "slugConflict": "Esiste già un tipo di asset con questo nome. Selezionalo invece dall'elenco."
           }
-        }
+        },
+        "contactsOption": "Importa come contatti"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1736,8 @@
           "connected": "Connesso a Hudu.",
           "testPassedWithPasswords": "Verifica della connessione Hudu riuscita. L'accesso alle password è abilitato per questa chiave.",
           "testPassedNoPasswords": "Verifica della connessione Hudu riuscita. L'accesso alle password non è abilitato per questa chiave.",
-          "disconnected": "Connessione Hudu disconnessa."
+          "disconnected": "Connessione Hudu disconnessa.",
+          "connectedNewInstance": "Connesso a Hudu. Questa è un'istanza Hudu diversa, quindi la mappa dei layout degli asset, l'elenco clienti nella cache, i layout dei contatti selezionati e il report dell'ultima esecuzione sono stati cancellati: facevano riferimento a record dell'istanza precedente. Direzioni di sincronizzazione, criteri e mappa dei campi di contatto sono stati mantenuti."
         },
         "errors": {
           "loadStatus": "Impossibile caricare lo stato della connessione Hudu.",
@@ -1751,8 +1755,8 @@
         },
         "sync": {
           "title": "Sincronizzazione e automazione",
-          "description": "Importa contemporaneamente gli asset di tutti i clienti associati e mantienili aggiornati automaticamente. Associare un’azienda o un layout configura solo l’integrazione: gli asset compaiono solo dopo un’importazione.",
-          "summary": "{{created}} create · {{updated}} aggiornate · {{skipped}} ignorate · {{failed}} non riuscite",
+          "description": "Esegui in una sola volta tutte le sincronizzazioni che hai attivato — gli asset, più le sincronizzazioni di contatti e base di conoscenza configurate qui sotto — per tutti i clienti associati e mantienili aggiornati automaticamente. Associare un’azienda o un layout configura solo l’integrazione: gli asset compaiono solo dopo un’importazione. Una sincronizzazione la cui direzione invia a Hudu scrive record in Hudu.",
+          "summaryAssets": "Asset: {{created}} creati · {{updated}} aggiornati · {{skipped}} ignorati · {{failed}} non riusciti",
           "toastErrorTitle": "Errore di sincronizzazione Hudu",
           "importDoneTitle": "Importazione Hudu completata",
           "syncDoneTitle": "Sincronizzazione Hudu completata",
@@ -1762,15 +1766,150 @@
           "syncing2": "Sincronizzazione…",
           "syncAll": "Sincronizza tutto",
           "autoSyncLabel": "Sincronizzazione automatica giornaliera",
-          "autoSyncHint": "Importa automaticamente i nuovi asset e aggiorna quelli esistenti una volta al giorno per ogni cliente associato.",
+          "autoSyncHint": "Una volta al giorno, per ogni cliente associato: importa i nuovi asset, aggiorna quelli esistenti ed esegue ogni sincronizzazione attivata qui sotto, comprese quelle che scrivono su Hudu.",
           "neverRun": "Nessuna esecuzione a livello di tenant per ora.",
-          "lastRun": "Ultima esecuzione {{at}}: {{created}} create · {{updated}} aggiornate · {{skipped}} ignorate · {{failed}} non riuscite",
+          "lastRunAssets": "Ultima esecuzione {{at}} — asset: {{created}} creati · {{updated}} aggiornati · {{skipped}} ignorati · {{failed}} non riusciti",
+          "lastRunContacts": "Contatti: {{created}} creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{review}} da verificare · {{failed}} non riusciti",
+          "lastRunKb": "Base di conoscenza: {{created}} importati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{failed}} non riusciti",
           "status": {
             "syncing": "In corso…",
             "completed": "Completata",
             "error": "Errore"
           }
         }
+      },
+      "contactSync": {
+        "title": "Sincronizzazione dei contatti",
+        "description": "Sincronizza gli asset People di Hudu con i contatti di AlgaPSA. I contatti gestiti dalla sincronizzazione Entra non ricevono mai modifiche ai campi da Hudu.",
+        "loading": "Caricamento delle impostazioni di sincronizzazione dei contatti...",
+        "directionLabel": "Direzione",
+        "layoutLabel": "Layout People",
+        "layoutDefault": "Usa i layout contrassegnati come «Importa come contatti»",
+        "deactivationLabel": "Disattivazioni",
+        "fieldMapLabel": "Mappatura dei campi",
+        "fieldMapHint": "Inserisci l’etichetta del campo Hudu esattamente come appare nel layout.",
+        "fieldPlaceholder": "Etichetta del campo Hudu",
+        "issuesTitle": "Non è stato possibile sincronizzare alcuni record:",
+        "conflictBadge": "Conflitto",
+        "staleBadge": "Obsoleto",
+        "reviewBadge": "Da verificare",
+        "syncedBadge": "Sincronizzato",
+        "direction": {
+          "pull": "Da Hudu ad AlgaPSA",
+          "push": "Da AlgaPSA a Hudu",
+          "twoWay": "Bidirezionale"
+        },
+        "deactivation": {
+          "mirror": "Rispecchia le disattivazioni",
+          "ignore": "Mantieni i record attivi"
+        },
+        "fields": {
+          "email": "Email",
+          "phone": "Telefono",
+          "role": "Ruolo",
+          "notes": "Note"
+        },
+        "buttons": {
+          "suggest": "Suggerisci dal layout",
+          "suggesting": "Suggerimento in corso...",
+          "save": "Salva la sincronizzazione dei contatti",
+          "saving": "Salvataggio...",
+          "run": "Sincronizza i contatti ora",
+          "running": "Sincronizzazione...",
+          "clear": "Scollega",
+          "confirm": "Conferma collegamento",
+          "keepAlga": "Mantieni AlgaPSA",
+          "keepHudu": "Mantieni Hudu",
+          "showMore": "Mostra altri"
+        },
+        "table": {
+          "contact": "Contatto",
+          "huduPerson": "Persona Hudu",
+          "status": "Stato"
+        },
+        "success": {
+          "saved": "Impostazioni di sincronizzazione dei contatti salvate.",
+          "suggested": "Mappatura dei campi suggerita dal layout Hudu.",
+          "ran": "{{created}} contatti creati · {{updated}} aggiornati · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{review}} da verificare · {{failed}} non riusciti",
+          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione dei contatti e indica un layout People.",
+          "resolvedAlga": "Vengono mantenuti i valori di AlgaPSA. Saranno scritti su Hudu alla prossima sincronizzazione: usi «Sincronizza i contatti ora» per applicarli subito.",
+          "resolvedHudu": "Vengono mantenuti i valori di Hudu. Saranno applicati al contatto alla prossima sincronizzazione: usi «Sincronizza i contatti ora» per applicarli subito."
+        },
+        "errors": {
+          "load": "Impossibile caricare le impostazioni di sincronizzazione dei contatti Hudu.",
+          "save": "Impossibile salvare le impostazioni di sincronizzazione dei contatti Hudu.",
+          "suggest": "Impossibile leggere i campi del layout Hudu.",
+          "run": "Impossibile eseguire la sincronizzazione dei contatti Hudu.",
+          "clear": "Impossibile scollegare il contatto Hudu.",
+          "confirm": "Non è stato possibile confermare il collegamento del contatto Hudu.",
+          "noLayout": "Scegli prima un layout People di Hudu.",
+          "resolve": "Non è stato possibile risolvere il conflitto del contatto Hudu."
+        },
+        "conflictHint": "Quando entrambe le parti modificano lo stesso contatto, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
+        "layoutWarning": "Questo layout non è contrassegnato come «Importa come contatti». Finché la sincronizzazione dei contatti è attiva, i suoi asset vengono letti qui come persone ed esclusi dall’importazione degli asset.",
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti",
+        "mappingCapNote": "Altri {{hidden}} collegamenti non sono visualizzati qui."
+      },
+      "kbSync": {
+        "title": "Sincronizzazione della base di conoscenza",
+        "description": "Sincronizza gli articoli di Hudu con gli articoli della knowledge base di AlgaPSA. Le immagini ospitate su Hudu restano collegamenti e i blocchi che Hudu non può rappresentare vengono ridotti a testo durante l'invio.",
+        "loading": "Caricamento delle impostazioni della base di conoscenza...",
+        "directionLabel": "Direzione",
+        "includeCentralLabel": "Includi la base di conoscenza centrale",
+        "includeCentralHint": "Sincronizza anche gli articoli di Hudu che non appartengono a nessuna azienda. Arrivano senza restrizione per cliente.",
+        "includeDraftsLabel": "Includi le bozze",
+        "includeDraftsHint": "Scarica anche le bozze degli articoli di Hudu (arrivano sempre come bozza) e consenti l'invio delle bozze di AlgaPSA.",
+        "pushUnmappedLabel": "Invia i nuovi articoli",
+        "pushUnmappedHint": "Crea articoli di Hudu per gli articoli della knowledge base limitati esattamente a questo cliente — oppure, per la knowledge base centrale, per gli articoli senza restrizioni che non appartengono a nessun cliente. Un articolo condiviso da più clienti non viene mai inviato nella knowledge base di una singola azienda.",
+        "conflictBadge": "Conflitto",
+        "staleBadge": "Obsoleto",
+        "syncedBadge": "Sincronizzato",
+        "direction": {
+          "pull": "Da Hudu ad AlgaPSA",
+          "push": "Da AlgaPSA a Hudu",
+          "twoWay": "Bidirezionale"
+        },
+        "buttons": {
+          "save": "Salva la sincronizzazione della base di conoscenza",
+          "saving": "Salvataggio...",
+          "run": "Sincronizza la base di conoscenza ora",
+          "running": "Sincronizzazione...",
+          "clear": "Scollega",
+          "keepAlga": "Mantieni AlgaPSA",
+          "keepHudu": "Mantieni Hudu",
+          "showMore": "Mostra altri"
+        },
+        "table": {
+          "document": "Articolo",
+          "article": "Articolo Hudu",
+          "status": "Stato"
+        },
+        "success": {
+          "saved": "Impostazioni della base di conoscenza salvate.",
+          "ran": "{{created}} articoli creati · {{updated}} aggiornati · {{converted}} importazioni precedenti trasformate in articoli · {{pushed}} inviati a Hudu · {{conflicts}} conflitti · {{failed}} non riusciti",
+          "ranDisabled": "Nulla da sincronizzare: attiva prima la sincronizzazione della base di conoscenza.",
+          "resolvedAlga": "Viene mantenuto l'articolo di AlgaPSA. Verrà scritto in Hudu alla prossima sincronizzazione: usa «Sincronizza la knowledge base ora» per applicarlo subito.",
+          "resolvedHudu": "Viene mantenuto l'articolo di Hudu. Verrà applicato all'articolo di AlgaPSA alla prossima sincronizzazione: usa «Sincronizza la knowledge base ora» per applicarlo subito."
+        },
+        "errors": {
+          "load": "Impossibile caricare le impostazioni della base di conoscenza Hudu.",
+          "save": "Impossibile salvare le impostazioni della base di conoscenza Hudu.",
+          "run": "Impossibile eseguire la sincronizzazione della base di conoscenza Hudu.",
+          "clear": "Impossibile scollegare l’articolo Hudu.",
+          "resolve": "Non è stato possibile risolvere il conflitto dell’articolo Hudu."
+        },
+        "conflictHint": "Quando entrambe le parti modificano lo stesso articolo, non viene scritto nulla. Il collegamento viene segnalato sotto e attende che scelga quale parte conservare.",
+        "issuesTitle": "Non è stato possibile sincronizzare alcuni articoli:",
+        "mappingCount": "Visualizzati {{shown}} di {{total}} collegamenti",
+        "mappingCapNote": "Altri {{hidden}} collegamenti non sono visualizzati qui.",
+        "newStatusLabel": "I nuovi articoli arrivano come",
+        "newStatusDraft": "Bozza",
+        "newStatusPublished": "Pubblicato",
+        "newAudienceLabel": "Pubblico dei nuovi articoli",
+        "newAudienceInternal": "Interno",
+        "newAudienceClient": "Cliente",
+        "newArticleHint": "Un articolo importato è limitato al cliente AlgaPSA a cui è associata la sua azienda di Hudu, quindi se in seguito passa al pubblico cliente lo vedrà solo quel cliente. Queste impostazioni valgono per i NUOVI import; una sincronizzazione successiva aggiorna titolo e contenuto e non cambia mai stato, pubblico, restrizione, categoria o slug di un articolo.",
+        "newArticlePublishedClientHint": "Gli articoli importati vanno subito online nel portale clienti, per l'unico cliente dalla cui azienda di Hudu provengono: nessuno li rivede prima. Gli articoli della knowledge base centrale non hanno restrizioni per cliente, quindi li vedrebbero tutti gli utenti del portale."
       }
     },
     "microsoft": {
@@ -4799,6 +4938,53 @@
             "number": "Numero di telefono",
             "cancel": "Annulla",
             "save": "Crea contatto"
+          }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Registra le chiamate Yeastar P-Series come interazioni, mostra il chiamante al tecnico il cui interno sta squillando e consente di chiamare da AlgaPSA.",
+          "permission": "È necessaria l’autorizzazione alle impostazioni di sistema per gestire l’integrazione Yeastar.",
+          "copy": "Copia",
+          "tierRequired": "La telefonia Yeastar richiede il piano Pro.",
+          "pbx": {
+            "title": "API del centralino",
+            "help": "Crea un’applicazione API nel centralino in «Integrations → API», poi incolla qui il suo Client ID e il Client Secret. Registrazioni, associazione degli interni e click-to-call richiedono che AlgaPSA raggiunga l’indirizzo del centralino.",
+            "baseUrl": "Indirizzo del centralino",
+            "clientId": "ID client",
+            "clientSecret": "Segreto client",
+            "replaceSecret": "Sostituisci",
+            "save": "Salva credenziali",
+            "test": "Prova connessione",
+            "clear": "Rimuovi",
+            "connected": "Connesso",
+            "lastChecked": "Ultimo controllo",
+            "notConnectedHint": "Collega l'API del centralino qui sopra per usare questa funzione.",
+            "unreachable": "AlgaPSA non ha raggiunto l’indirizzo del centralino. Le chiamate continuano a essere registrate dal webhook, ma registrazioni, associazione degli interni e click-to-call richiedono che i nostri server raggiungano il centralino.",
+            "refused": "Il centralino ha rifiutato queste credenziali. Controlla il Client ID e il Client Secret dell’applicazione API."
+          },
+          "webhook": {
+            "title": "Invio eventi via webhook",
+            "help": "Nel centralino aggiungi un «Webhook Event Push» in «Integrations → API» con questo URL e il metodo POST, seleziona gli eventi «Call Status Changed» e «Call End Details», incolla qui sotto il segreto di firma generato dal centralino e premi «Test» nel centralino.",
+            "url": "URL del webhook",
+            "secret": "Segreto di firma del centralino",
+            "save": "Salva segreto di firma",
+            "verified": "Verificato",
+            "notVerified": "Non ancora verificato",
+            "verifiedAt": "Verificato",
+            "awaiting": "In attesa del primo evento firmato dal centralino.",
+            "callStatusMonitor": "Le schede in tempo reale richiedono «Call Status Monitor» attivo sui trunk del centralino. Senza quello le chiamate vengono registrate alla fine, ma nessuno vede la scheda della chiamata in arrivo."
+          },
+          "extensions": {
+            "title": "Interni",
+            "sync": "Sincronizza dal centralino",
+            "lastSync": "Ultima sincronizzazione",
+            "empty": "Nessun interno sincronizzato finora.",
+            "emptyAfterSync": "Il centralino non ha restituito interni; controlla i permessi dell’applicazione API.",
+            "extension": "Interno",
+            "pbxUser": "Utente del centralino",
+            "algaUser": "Utente AlgaPSA",
+            "unmapped": "Non associato",
+            "auto": "associato tramite e-mail"
           }
         }
       },

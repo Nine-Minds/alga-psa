@@ -14,7 +14,7 @@
  * for later rather than queueing inside its activity slot.
  *
  * The job owns one transition at a time: `uploaded` → `converting` →
- * `inspecting` (then `migration_stage` finishes into `needs_configuration`), or
+ * `inspecting` → `needs_configuration`, or
  * `rejected` with the validator's findings, or `failed` with a reason code.
  * Every step is safe to repeat: an already-staged job is a no-op, and a job that
  * died mid-conversion starts again from the source files in storage.
@@ -36,6 +36,7 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import { AMP_ENTITY_TABLES } from '@alga-psa/migration-spec';
+import { MigrationStager } from '../migrations/MigrationStager';
 import { getJobRunner } from '../jobRunnerAccessor';
 import {
   ConversionWorkerError,
@@ -50,13 +51,14 @@ import {
   maxConcurrentConversions,
   tryAcquireConversionSlot,
 } from '../migrations/conversionSlots';
-import { MIGRATION_PREPARE_JOB, MIGRATION_STAGE_JOB } from '../migrations/migrationJobNames';
+import { MIGRATION_PREPARE_JOB } from '../migrations/migrationJobNames';
 import {
   MAX_PERSISTED_FAILURE_DIAGNOSTICS,
   type MigrationFailureCode,
 } from '../migrations/migrationFailure';
 import { downloadMigrationSources } from '../migrations/migrationSourceFiles';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
+import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
 import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
@@ -70,17 +72,17 @@ export interface MigrationPrepareJobData extends Record<string, unknown> {
 
 /**
  * States a prepare attempt may claim. `failed` is in the set on purpose: a job
- * whose host died mid-conversion is restartable from its stored sources, which
- * is what makes a retry safe. `inspecting`, `rejected` and everything after
- * staging are not — the work is already done.
+ * whose host died during conversion or staging restarts from stored sources.
+ * Staging is idempotent under its advisory lock; completed states are untouched.
  */
-const CLAIMABLE_STATES = ['uploaded', 'converting', 'failed'] as const;
+const CLAIMABLE_STATES = ['uploaded', 'converting', 'inspecting', 'failed'] as const;
 
 /** Failures a second attempt could plausibly survive; the rest are terminal. */
 const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
   'source_missing',
   'conversion_timeout',
   'conversion_worker_unavailable',
+  'staging_failed',
 ]);
 
 const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
@@ -153,7 +155,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       .table('migration_jobs')
       .where({ migration_job_id: migrationJobId })
       .whereIn('state', CLAIMABLE_STATES as unknown as string[])
-      .whereRaw("(state <> 'converting' OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)])
+      .whereRaw("(state NOT IN ('converting', 'inspecting') OR updated_at <= ?)", [new Date(Date.now() - PREPARE_CLAIM_STALE_MS)])
       .update({
         state: 'converting',
         failure_code: null,
@@ -171,7 +173,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     const heartbeat = setInterval(() => {
       void db()
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId, state: 'converting' })
+        .where({ migration_job_id: migrationJobId }).whereIn('state', ['converting', 'inspecting'])
         .update({ updated_at: knex.fn.now() })
         .catch((error: unknown) => {
           logger.warn('[migration_prepare] could not stamp the claim', { tenant: tenantId, migrationJobId, error });
@@ -180,6 +182,7 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
     heartbeat.unref?.();
 
     const directory = await mkdtemp(join(tmpdir(), 'amp-prepare-'));
+    let staging = false;
     try {
       const prepared = await prepare(knex, tenantId, userId, job, directory);
       // The converter's own notes (a skipped row, an unresolved reference, a
@@ -199,23 +202,22 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         package_sha256: prepared.packageSha256,
         updated_at: knex.fn.now(),
       });
-      // Phase 1 (FR9a): staging runs on the server and trusts this validation
-      // result, bound to the digest above, instead of scanning the package
-      // again on a request-serving thread.
-      const runner = await getJobRunner();
-      await runner.scheduleJob(MIGRATION_STAGE_JOB, {
-        tenantId,
-        userId,
-        migrationJobId,
-        metadata: { user_id: userId, migrationJobId },
-        packageSha256: prepared.packageSha256,
-        validation: prepared.validation,
+      staging = true;
+      logger.info('[migration_prepare] staging natively', {
+        tenant: tenantId, migrationJobId, handler: 'handleMigrationPrepareJob',
       });
-      logger.info('[migration_prepare] package ready to stage', {
-        tenant: tenantId, migrationJobId, rowCounts: prepared.validation.rowCounts,
+      const staged = await new MigrationStager(knex, tenantId).stage(migrationJobId, prepared.packagePath, {
+        valid: prepared.validation.valid,
+        diagnostics: prepared.validation.diagnostics,
+        diagnosticCount: prepared.validation.diagnosticCount,
+        rowCounts: prepared.validation.rowCounts,
+        ...(prepared.validation.manifest ? { manifest: prepared.validation.manifest } : {}),
+      });
+      logger.info('[migration_prepare] staged', {
+        tenant: tenantId, migrationJobId, rejected: staged.rejected, counts: staged.stagedCounts,
       });
     } catch (error) {
-      const code = failureCodeOf(error);
+      const code = staging ? 'staging_failed' : failureCodeOf(error);
       if (code === 'package_rejected') {
         // A connector validates its own output and raises the refusal instead
         // of returning it, but it is the same refusal the .amp and spreadsheet
@@ -255,6 +257,7 @@ interface ConvertedSource {
 }
 
 interface PreparedPackage extends ConvertedSource {
+  packagePath: string;
   packageFileId: string;
   packageFileName: string;
   packageSha256: string;
@@ -287,6 +290,7 @@ async function prepare(
       validation,
       conversionNotes: [],
       conversionNoteCount: 0,
+      packagePath: downloaded.path,
       packageFileId: downloaded.fileId,
       packageFileName: job.source_file_name,
       packageSha256: downloaded.sha256,
@@ -298,7 +302,7 @@ async function prepare(
   const converted = await convert(task);
   const { validation } = converted;
   if (!validation.valid) {
-    return { ...converted, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
+    return { ...converted, packagePath: outputPath, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
   requireImportableRecords(validation, 'The converted package');
 
@@ -320,7 +324,7 @@ async function prepare(
     size,
     origin: 'system-artifact',
   });
-  return { ...converted, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
+  return { ...converted, packagePath: outputPath, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
 }
 
 /**
@@ -369,17 +373,26 @@ async function conversionFor(
   // the uploaded file names, and the set is re-checked here: the files were
   // validated at job creation, but the job row is what this attempt reads.
   const rows = await uploadedNames(fileIds);
-  const validated = (sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles)(
+  const validator = sourceType === 'connectwise-psa-csv'
+    ? validateConnectWiseFiles
+    : sourceType === 'snipeit'
+      ? validateSnipeItFiles
+      : validateMspManagerFiles;
+  const validated = validator(
     rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null },
   );
   const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
   await downloadMigrationSources(requests, directory);
+  const defaultCurrency = sourceType === 'snipeit'
+    ? (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined
+    : undefined;
   return {
     kind: 'connector',
     connector: sourceType,
     inputDir: directory,
     outputPath,
     namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
+    ...(defaultCurrency ? { defaultCurrency } : {}),
   };
 }
 

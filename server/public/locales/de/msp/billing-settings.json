@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Nachbestellmenge",
         "kitPricingMode": "Set-Preismodus",
         "kitPricingSum": "Summe der Komponenten",
-        "kitPricingFixed": "Festpreis"
+        "kitPricingFixed": "Festpreis",
+        "assetRole": "Asset-Rolle",
+        "assetRoleNone": "Keine",
+        "assetRoleAccessory": "Zubehör",
+        "assetRoleConsumable": "Verbrauchsmaterial",
+        "assetRoleComponent": "Komponente",
+        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt."
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
