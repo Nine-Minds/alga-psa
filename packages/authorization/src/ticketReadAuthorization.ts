@@ -15,6 +15,7 @@ import {
 } from './kernel';
 import { resolveBundleNarrowingRulesForEvaluation } from './bundles/service';
 import { resolveAuthorizationSubject } from './subject/resolver';
+import { probeTenantAuthorizationScope } from './subject/tenantScope';
 import type { ContactVisibilityContext } from './portal/visibility';
 import { projectReadableRecord } from './recordProjection';
 import { resolveClientVisibility, toTicketAuthorizationRecord } from './ticketRecordAuthorization';
@@ -37,7 +38,11 @@ import { resolveClientVisibility, toTicketAuthorizationRecord } from './ticketRe
 // (optimizedTicketActions.ts, ticketRecordAuthorization.ts); one shared builder would absorb all three.
 export interface TicketReadScope {
   tenant: string;
-  subject: AuthorizationSubject;
+  /**
+   * Null when nothing can narrow this reader (the readScope.ts fast path): an MSP reader in a tenant with no
+   * published bundle assignment and no built-in resolver subject. The subject is then never loaded.
+   */
+  subject: AuthorizationSubject | null;
   rules: BundleNarrowingRule[];
   contactVisibility: ContactVisibilityContext | null | undefined;
   selectedBoardIds: string[] | undefined;
@@ -51,9 +56,15 @@ export async function createTicketReadScope(
   /** Share one cache across the request so the tenant fast-path probe runs once. */
   requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache()
 ): Promise<TicketReadScope> {
-  const subject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
   const contactVisibility = await resolveClientVisibility(trx, tenant, user);
   const selectedBoardIds = contactVisibility === null ? [] : contactVisibility?.visibleBoardIds ?? undefined;
+  // Same fast path as resolveNarrowedReadScope: the one cached probe proves no bundle rule and no built-in
+  // resolver can apply, and an MSP reader has no contact visibility, so no predicate exists to compile.
+  const tenantScope = await probeTenantAuthorizationScope(trx, tenant, requestCache);
+  if (contactVisibility === undefined && !tenantScope.publishedAssignments && tenantScope.resolverSubjects === false) {
+    return { tenant, subject: null, rules: [], contactVisibility, selectedBoardIds, requestCache };
+  }
+  const subject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
   const rules = await resolveBundleNarrowingRulesForEvaluation(trx, {
     subject,
     resource: { type: 'ticket', action: 'read' },
@@ -86,7 +97,7 @@ function ticketSqlAdapter(alias: string): RelationshipSqlAdapter {
 
 function compileTicketReadSql(
   builder: Knex.QueryBuilder,
-  scope: TicketReadScope,
+  scope: TicketReadScope & { subject: AuthorizationSubject },
   alias: string
 ): RelationshipSqlCompileResult {
   // SQL narrowing has no per-row redaction metadata; a redacting policy takes the kernel path.
@@ -112,7 +123,7 @@ function compileTicketReadSql(
 /** Per-row kernel decisions for ticket rows (must carry the authorization columns); the readable ones, projected. */
 async function readableTicketRows<T extends Record<string, any>>(
   trx: Knex | Knex.Transaction,
-  scope: TicketReadScope,
+  scope: TicketReadScope & { subject: AuthorizationSubject },
   rows: T[]
 ): Promise<T[]> {
   const kernel = createAuthorizationKernel({
@@ -157,9 +168,11 @@ export async function narrowTicketQueryToReadable(
   builder: Knex.QueryBuilder,
   alias = 't'
 ): Promise<void> {
+  if (scope.subject === null) return;
+  const narrowed = { ...scope, subject: scope.subject };
   const probe = tenantDb(trx, scope.tenant).scoped(`tickets as ${alias}`);
-  if (compileTicketReadSql(probe.builder, scope, alias).supported) {
-    compileTicketReadSql(builder, scope, alias);
+  if (compileTicketReadSql(probe.builder, narrowed, alias).supported) {
+    compileTicketReadSql(builder, narrowed, alias);
     return;
   }
 
@@ -181,7 +194,7 @@ export async function narrowTicketQueryToReadable(
       `${alias}.billing_profile_id`,
       `${alias}.attributes`
     )) as Array<Record<string, any>>;
-  const readable = await readableTicketRows(trx, scope, candidates);
+  const readable = await readableTicketRows(trx, narrowed, candidates);
   if (readable.length === 0) builder.whereRaw('1 = 0');
   else builder.whereIn(`${alias}.ticket_id`, readable.map((row) => row.ticket_id));
 }

@@ -79,6 +79,8 @@ export interface DiscriminatorClientResolver {
   resolveParent(db: Knex | Knex.Transaction, tenant: string, id: string): Promise<ResourceParentRef | null>;
   /** The kernel resource type `resolveParent` answers with, known without reading anything. */
   readonly parentResource: string | null;
+  /** Scalar SQL facet of the same path; absent for custom resolvers without SQL projection. */
+  clientSql?(db: Knex, refs: PolymorphicRowRefs): Knex.QueryBuilder;
   /**
    * SQL facet: fill `subquery` (the body of an `EXISTS`) so that it matches only
    * when the record the outer row points at belongs to one of `clientIds`.
@@ -118,6 +120,11 @@ function pointedAt(subquery: Knex.QueryBuilder, path: ClientPath, refs: Polymorp
 export function clientPath(path: ClientPath): DiscriminatorClientResolver {
   return {
     parentResource: path.parent?.resource ?? null,
+    clientSql(db, refs) {
+      const query = db.queryBuilder();
+      const last = pointedAt(query, path, refs);
+      return query.clearSelect().select(`${last}.${path.clientColumn}`).limit(1);
+    },
     async resolveParent(db, tenant, id) {
       if (!id || !path.parent) return null;
       const query = db.queryBuilder().from(`${path.table} as p0`);

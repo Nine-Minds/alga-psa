@@ -7,13 +7,14 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { workedMinutes } from '@alga-psa/core';
 import { isCommercialTimeEntry } from '@alga-psa/types';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   buildSlaDeadlineExplanation,
   type SlaDeadlineExplanation,
   type SlaExplanationAuditRow,
   type SlaExplanationTicketState,
 } from '@alga-psa/shared/lib/sla/slaDeadlineExplanation';
-import { authorizeTicketRecordAccess } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 function tenantScopedTable(
@@ -53,11 +54,6 @@ export interface TicketBillingRollup {
 
 type TicketBillingRollupTotals = Omit<TicketBillingRollup, 'contractName'>;
 
-interface TicketLookupRow {
-  ticket_id: string;
-  client_id: string | null;
-}
-
 interface TicketTimeEntryDurationRow {
   entry_id: string;
   start_time: string | Date | null;
@@ -78,22 +74,25 @@ async function assertCanReadTicket(
   trx: Knex.Transaction,
   tenant: string,
   ticketId: string,
-): Promise<TicketLookupRow> {
+): Promise<TicketRecordRow> {
   if (!(await hasPermission(user, 'ticket', 'read', trx))) {
     throw new Error('Permission denied: cannot read ticket');
   }
 
-  const ticket = await tenantScopedTable(trx, 'tickets', tenant)
-    .where({ ticket_id: ticketId })
-    .first(['ticket_id', 'client_id']) as TicketLookupRow | undefined;
-  if (!ticket) {
-    throw new Error('Ticket not found');
+  try {
+    return await authorizeTicketRecordAccess({
+      trx,
+      tenant,
+      user: user as IUserWithRoles,
+      ticketId,
+      action: 'read',
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Ticket not found') {
+      throw new Error('Permission denied: Cannot access ticket');
+    }
+    throw error;
   }
-
-  return {
-    ticket_id: ticket.ticket_id,
-    client_id: ticket.client_id ?? null,
-  };
 }
 
 function normalizeRequiredIso(value: unknown, fieldName: string): string {
@@ -180,7 +179,7 @@ export const getTicketScheduleEntries = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const now = new Date();
@@ -253,7 +252,7 @@ export const getTicketInteractions = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const query = tenantScopedTable(trx, 'interactions as i', tenant)
@@ -313,7 +312,7 @@ export const getTicketBillingRollup = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const ticket = await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const timeEntryRows = (await tenantScopedTable(trx, 'time_entries', tenant)
@@ -435,7 +434,7 @@ export const getTicketAppointmentRequests = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const query = tenantScopedTable(trx, 'appointment_requests as ar', tenant)
@@ -494,7 +493,7 @@ export const getTicketSlaPolicyName = withAuth(
 
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
 
       const row = await tenantScopedTable(trx, 'tickets as t', tenant)
@@ -547,10 +546,6 @@ export const getTicketSlaDeadlineExplanation = withAuth(
     // Awaited so a denial inside the transaction is returned as an action error.
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await assertCanReadTicket(user, trx, tenant, ticketId);
-      // Coarse RBAC is not enough for evidence this specific: apply the same
-      // per-record policy the ticket itself is read under.
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
-
       const ticket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: ticketId })
         .first([
