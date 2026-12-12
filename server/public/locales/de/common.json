@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
+    "toastOpen": "Öffnen",
     "unreadDot": "Ungelesene Benachrichtigungen",
     "reconnecting": "Verbindung wird wiederhergestellt...",
     "unreadCount_one": "{{count}} ungelesene Benachrichtigung",

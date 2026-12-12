@@ -18,6 +18,7 @@ import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/componen
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
+import { formatLicenseDate } from '../licenses/licenseUiUtils';
 import {
   formatCheckoutInstant,
   formatExpectedCheckinDate,
@@ -171,7 +172,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
     {
       key: 'expiration_date',
       header: t('holderEquipment.sheet.columns.expiration', { defaultValue: 'Expiration' }),
-      render: (row) => formatCheckoutInstant(row.expiration_date) ?? dash,
+      render: (row) => formatLicenseDate(row.expiration_date) ?? dash,
     },
     {
       key: 'checked_out_at',

@@ -24,10 +24,10 @@ import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
+import { formatLicenseDate, licenseDetailHref } from '../licenses/licenseUiUtils';
 import {
   acceptanceBadgeVariant,
   acceptanceStateLabel,
-  formatCheckoutInstant,
   formatExpectedCheckinDate,
 } from '../checkouts/checkoutUiUtils';
 
@@ -227,7 +227,7 @@ export function HolderEquipmentSection({
               </div>
               <div className="divide-y divide-[rgb(var(--color-border-100))]">
                 {licenseSeats.map((seat) => {
-                  const expirationDate = formatCheckoutInstant(seat.expiration_date);
+                  const expirationDate = formatLicenseDate(seat.expiration_date);
                   return (
                     <div
                       key={seat.checkout_id}
@@ -236,9 +236,13 @@ export function HolderEquipmentSection({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
+                          <Link
+                            id={`${id}-license-link-${seat.checkout_id}`}
+                            href={licenseDetailHref(seat.license_id)}
+                            className="truncate font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                          >
                             {seat.license_name}
-                          </span>
+                          </Link>
                           {seat.held_via_asset_name && (
                             <Badge variant="default" size="sm">
                               {t('holderEquipment.viaAsset', {

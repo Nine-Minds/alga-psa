@@ -860,6 +860,7 @@
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
+    "toastOpen": "Openen",
     "markAsRead": "Markeren als gelezen",
     "markAllAsRead": "Alles als gelezen markeren",
     "noNotifications": "Geen nieuwe notificaties",

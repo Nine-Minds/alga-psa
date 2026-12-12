@@ -97,6 +97,62 @@ describe('source-aware record projection policy', () => {
       .toEqual({ ticket_id: 't', watchers: [{ entity_id: 'c' }] });
   });
 
+  it('nulls derived asset owner, holder, and physical_location when their source fields are redacted', () => {
+    const asset = {
+      asset_id: 'asset-1',
+      name: 'Laptop',
+      ownership: 'client',
+      client_id: 'client-1',
+      client_name: 'Acme',
+      owner: { kind: 'client', client_id: 'client-1', name: 'Acme' },
+      holder_kind: 'contact',
+      holder_id: 'contact-1',
+      contact_name_id: 'contact-1',
+      contact_name: 'Jane Doe',
+      holder: { kind: 'contact', id: 'contact-1', name: 'Jane Doe', client_id: 'client-1' },
+      location_id: 'loc-1',
+      location: 'HQ',
+      physical_location: {
+        source: 'custody',
+        custody_id: 'cust-1',
+        custody_state: 'in_office',
+        stock_location_id: 'sl-1',
+        stock_location_name: 'Main Office',
+        bin: 'Shelf B3',
+        location_id: null,
+        location_name: null,
+        label: 'Main Office / Shelf B3',
+      },
+    };
+
+    for (const redaction of ['ownership', 'client_id', 'clients.client_name', 'client_name', 'owner']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.owner, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('owner', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.holder, `redaction=${redaction}`).toEqual(asset.holder);
+      expect(projected?.physical_location, `redaction=${redaction}`).toEqual(asset.physical_location);
+    }
+
+    for (const redaction of ['holder_kind', 'holder_id', 'contact_name_id', 'contacts.full_name', 'holder']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.holder, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('holder', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.owner, `redaction=${redaction}`).toEqual(asset.owner);
+      expect(projected?.physical_location, `redaction=${redaction}`).toEqual(asset.physical_location);
+    }
+
+    for (const redaction of ['location_id', 'location', 'asset_custody.bin', 'stock_locations.name', 'physical_location']) {
+      const policy = createRecordProjectionPolicy([redaction], ASSET_RECORD_SOURCE);
+      const projected = policy.project(asset, ASSET_RECORD_SOURCE);
+      expect(projected?.physical_location, `redaction=${redaction}`).toBeNull();
+      expect(policy.readable('physical_location', ASSET_RECORD_SOURCE), `redaction=${redaction}`).toBe(false);
+      expect(projected?.owner, `redaction=${redaction}`).toEqual(asset.owner);
+      expect(projected?.holder, `redaction=${redaction}`).toEqual(asset.holder);
+    }
+  });
+
 });
 
 describe('dependencies retain the policy of their source across response shapes', () => {

@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "⟦Ƞȯŧīƒīƈȧŧīȯƞş ({{unread}} ŭƞřḗȧḓ)⟧",
+    "toastOpen": "⟦Ȯƥḗƞ⟧",
     "unreadDot": "⟦Ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞş⟧",
     "reconnecting": "⟦Řḗƈȯƞƞḗƈŧīƞɠ...⟧",
     "unreadCount_one": "⟦{{count}} ŭƞřḗȧḓ ƞȯŧīƒīƈȧŧīȯƞ⟧",

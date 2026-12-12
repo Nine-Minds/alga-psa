@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
+    "toastOpen": "Öppna",
     "unreadDot": "Olästa aviseringar",
     "reconnecting": "Återansluter…",
     "unreadCount_one": "{{count}} oläst avisering",
