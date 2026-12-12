@@ -450,6 +450,57 @@ telephony job into the CE scheduler is a bigger decision than this ticket).
 
 ---
 
+## 0g. Sixth code-review round (AM–AQ)
+
+Found by the review of the AJ–AL implementation; these win over anything above.
+
+**AM. The quick call screen could not be saved by a technician without `time_entry:create`.** Their
+time section is not rendered, but the minutes prefilled from the card's talk time were submitted
+anyway: `addTicket` succeeded, step 3 refused the time, and "Save and close" never reached the
+close — with no visible input to zero. How many minutes a save sends is now one named rule,
+`quickCallMinutesToLog` (0 for a technician who may log none, 0 for minutes an earlier attempt
+filed, non-negative and rounded as the action rounds), and the prefill plus the initial state are
+gated on the same permission, so no state exists that the form cannot show. The save action stays
+strict about minutes it is handed — the other half of the contract, and pinned by its own tests.
+
+**AN. A caller with no client of their own was reported as a caller out of reach.**
+`resolveQuickCallParty` collapsed "no client resolved" into "nobody", so /msp/call told a technician
+they had no access to a contact sitting named on their card (`contacts.client_id` has been nullable
+since the initial schema). It now reports its outcome — `resolved | restricted | clientless |
+unidentified` — and the route passes that through instead of reading "a party was named" as "a party
+was refused". The picker keeps the clientless caller's name, asks only for the client, and carries
+the contact through the pick so nobody is asked for twice.
+
+**AO. The loser of a claim race was left holding no claim at all.** `openCallTicketClaim` read
+before it inserted, so two tabs (or two agents of one ring group) pressing "New ticket" in the same
+instant both read nothing and both inserted; the loser hit the pending-call unique index and its
+caller turned the failure into success with no claim — then minted a second, unlinked ticket, the
+one thing claims exist to prevent. The loser now re-reads and joins the winner's claim, keeping the
+party that claim already carries; anything that is not that one conflict still fails.
+
+**AP. The card's "log this call on that ticket" wrote with a reader's rights.** The card's search
+offers any ticket the agent may *read*, which is more than the tickets of the client the call is
+attributed to, and linking authorized only `read`. Two consequences, fixed in turn: a journaled call
+attributed to client A could be re-pointed onto client B's ticket (the interaction then hangs on a
+ticket its own client cannot reach, and is hidden from everyone who can open the ticket) — so the
+card now refuses that with the same sentence the call list's own link path uses, decided on the very
+row it would later stamp, one lookup answering both; and the two writes a link makes (the call's
+`ticket_id`, its interaction's) are exactly what `linkTelephonyCallToTicket` has always demanded
+`ticket:update` for, so the card demands it too, with its own keyed refusal in every locale.
+
+**AQ. Three smaller agreements.** `TelephonyProviderRow` had not been given
+`auto_ticket_directions`, so the column existed in the database, the migration, the readers and the
+writers but not in the shape they are typed by. `setAutoTicketDirections` is now required on the
+provider adapter rather than optional, which deletes the unreachable (and unkeyed, untranslated)
+"this provider does not offer per-call-type automatic tickets" refusal: a future provider without a
+per-kind policy is a compiler question, not an English sentence on a translated settings page. And
+the three-card cap dropped the *oldest* card when every card carried notes, which discarded what the
+agent had typed with no warning and nothing to copy it from — item E's promise. It now retires the
+oldest untouched card (a wrap-up first), never the one that just arrived, and keeps a fourth card
+rather than throwing away notes; the list shrinks again as the agent closes them.
+
+---
+
 ## Out of scope
 
 New phone providers; answering calls from AlgaPSA where the PBX has no API for it (Yeastar); call
