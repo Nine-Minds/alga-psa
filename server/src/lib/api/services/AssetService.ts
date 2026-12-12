@@ -358,14 +358,13 @@ export class AssetService extends BaseService<any> {
       if (!asset) return null;
 
       const groupUser = this.toAssetAuthUser(context);
-      const [group, identityByAsset] = await Promise.all([
-        groupUser ? getAuthorizedAssetGroupSummary(trx, context.tenant, groupUser, id) : Promise.resolve(null),
-        hydrateAssetIdentityDetails(trx, context.tenant, [asset], {
-          authUser: groupUser,
-          closedFields,
-        }),
-      ]);
-      asset.group = group;
+      asset.group = groupUser
+        ? await getAuthorizedAssetGroupSummary(trx, context.tenant, groupUser, id)
+        : null;
+      const identityByAsset = await hydrateAssetIdentityDetails(trx, context.tenant, [asset], {
+        authUser: groupUser,
+        closedFields,
+      });
       Object.assign(asset, identityByAsset.get(asset.asset_id) ?? {});
       return asset;
     });
