@@ -325,7 +325,7 @@ jobs:
   server-unit-complete:
     name: Server unit execution complete
     needs: [server-unit]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
