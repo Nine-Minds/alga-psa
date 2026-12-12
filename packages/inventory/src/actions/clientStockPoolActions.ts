@@ -7,6 +7,7 @@ import {
   loadReadableAssetById,
   type AssetAuthUser,
 } from '@alga-psa/authorization/assetReadAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import {
   AssetCheckoutError,
@@ -210,6 +211,11 @@ export const getClientStockPools = withAuth(
 
       return withTransaction(knex, async (trx: Knex.Transaction) => {
         const db = tenantDb(trx, tenant);
+
+        const clientScope = await createClientScopeContext(trx, tenant, user as never);
+        if (!(await clientScope.permits('client', normalizedClientId))) {
+          throw new Error('Client not found');
+        }
 
         const client = await db
           .table('clients')
@@ -451,6 +457,11 @@ export const checkOutClientStockProduct = withAuth(
 
       return withTransaction(knex, async (trx: Knex.Transaction) => {
         const db = tenantDb(trx, tenant);
+
+        const clientScope = await createClientScopeContext(trx, tenant, user as never);
+        if (!(await clientScope.permits('client', clientId))) {
+          throw new Error('Client not found');
+        }
 
         // Fail closed against cross-client tampering: location must belong to clientId and be active.
         const location = await db

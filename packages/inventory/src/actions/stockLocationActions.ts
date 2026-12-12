@@ -4,6 +4,7 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { IStockLocation, StockLocationType } from '@alga-psa/types';
 import {
   actionError,
@@ -19,13 +20,67 @@ function normalizeOptionalId(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-async function assertTenantClientExists(trx: Knex.Transaction, tenant: string, clientId: string): Promise<void> {
+async function assertTenantClientExists(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: any,
+  clientId: string,
+): Promise<void> {
+  const clientScope = await createClientScopeContext(trx, tenant, user as never);
+  if (!(await clientScope.permits('client', clientId))) {
+    throw new Error('Client not found');
+  }
   const client = await trx('clients')
     .where({ tenant, client_id: clientId })
     .first<{ client_id: string }>('client_id');
   if (!client) {
     throw new Error('Client not found');
   }
+}
+
+async function hydrateAndFilterStockLocations(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: any,
+  locations: IStockLocation[],
+): Promise<IStockLocation[]> {
+  const clientScope = await createClientScopeContext(trx, tenant, user as never);
+  const clientIds = Array.from(
+    new Set(
+      locations
+        .map((loc) => normalizeOptionalId(loc.client_id))
+        .filter((id): id is string => id !== null),
+    ),
+  );
+  if (clientIds.length === 0) {
+    return locations.map((loc) => ({ ...loc, client_name: null }));
+  }
+
+  const narrowing = await clientScope.narrowing('client', 'c');
+  const permittedRows = (await narrowing.apply(
+    trx('clients as c')
+      .where('c.tenant', tenant)
+      .whereIn('c.client_id', clientIds)
+      .select('c.client_id', 'c.client_name'),
+  )) as Array<{ client_id: string; client_name: string | null }>;
+
+  const clientNameById = new Map<string, string | null>(
+    permittedRows.map((row) => [row.client_id, row.client_name ?? null]),
+  );
+
+  const visible: IStockLocation[] = [];
+  for (const loc of locations) {
+    const clientId = normalizeOptionalId(loc.client_id);
+    if (!clientId) {
+      visible.push({ ...loc, client_name: null });
+      continue;
+    }
+    if (!clientNameById.has(clientId)) {
+      continue;
+    }
+    visible.push({ ...loc, client_name: clientNameById.get(clientId) ?? null });
+  }
+  return visible;
 }
 
 async function assertLocationCanChangeClientOwnership(
@@ -168,7 +223,10 @@ export const listStockLocations = withAuth(
     return withStockLocationActionErrors(async () => {
       await requireLocationPerm(user, 'read');
       const { knex: db } = await createTenantKnex();
-      return withTransaction(db, (trx: Knex.Transaction) => queryStockLocations(trx, tenant, opts));
+      return withTransaction(db, async (trx: Knex.Transaction) => {
+        const rows = await queryStockLocations(trx, tenant, opts);
+        return hydrateAndFilterStockLocations(trx, tenant, user, rows);
+      });
     });
   },
 );
@@ -178,7 +236,12 @@ export const getStockLocation = withAuth(
     return withStockLocationActionErrors(async () => {
       await requireLocationPerm(user, 'read');
       const { knex: db } = await createTenantKnex();
-      return withTransaction(db, (trx: Knex.Transaction) => queryStockLocation(trx, tenant, locationId));
+      return withTransaction(db, async (trx: Knex.Transaction) => {
+        const row = await queryStockLocation(trx, tenant, locationId);
+        if (!row) return null;
+        const [hydrated] = await hydrateAndFilterStockLocations(trx, tenant, user, [row]);
+        return hydrated ?? null;
+      });
     });
   },
 );
@@ -214,7 +277,7 @@ export const createStockLocation = withAuth(
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
         if (locationType === 'client_site' && rawClientId) {
-          await assertTenantClientExists(trx, tenant, rawClientId);
+          await assertTenantClientExists(trx, tenant, user, rawClientId);
         }
         // Enforce a single default per tenant: clear the existing default first.
         if (input.is_default) {
@@ -233,7 +296,7 @@ export const createStockLocation = withAuth(
             ...((await addressColumnsAvailable(trx)) ? pickAddress(input) : {}),
           })
           .returning('*');
-        const hydrated = await queryStockLocation(trx, tenant, (row as IStockLocation).location_id);
+        const [hydrated] = await hydrateAndFilterStockLocations(trx, tenant, user, [row as IStockLocation]);
         return (hydrated ?? row) as IStockLocation;
       });
     });
@@ -263,11 +326,19 @@ export const updateStockLocation = withAuth(
           .first<IStockLocation>();
         if (!existing) throw new Error('Location not found');
 
+        const existingClientId = normalizeOptionalId(existing.client_id);
+        if (existingClientId) {
+          const clientScope = await createClientScopeContext(trx, tenant, user as never);
+          if (!(await clientScope.permits('client', existingClientId))) {
+            throw new Error('Location not found');
+          }
+        }
+
         const nextLocationType: StockLocationType = patch.location_type ?? existing.location_type;
         const hasClientPatch = 'client_id' in patch;
         const requestedClientId = hasClientPatch
           ? normalizeOptionalId(patch.client_id)
-          : normalizeOptionalId(existing.client_id);
+          : existingClientId;
 
         if (nextLocationType === 'client_site') {
           if (!requestedClientId) {
@@ -276,13 +347,12 @@ export const updateStockLocation = withAuth(
           if (patch.is_default === true || (existing.is_default && patch.is_default !== false)) {
             throw new Error('Client-site locations cannot be the default location');
           }
-          await assertTenantClientExists(trx, tenant, requestedClientId);
+          await assertTenantClientExists(trx, tenant, user, requestedClientId);
         } else if (hasClientPatch && requestedClientId !== null) {
           throw new Error('Only client-site locations can belong to a client');
         }
 
         const nextClientId = nextLocationType === 'client_site' ? requestedClientId : null;
-        const existingClientId = normalizeOptionalId(existing.client_id);
         const ownershipChanged =
           existingClientId !== nextClientId ||
           (existing.location_type === 'client_site') !== (nextLocationType === 'client_site');
@@ -313,7 +383,7 @@ export const updateStockLocation = withAuth(
         if (typeof update.name === 'string') update.name = (update.name as string).trim();
         const [row] = await trx('stock_locations').where({ tenant, location_id: locationId }).update(update).returning('*');
         if (!row) throw new Error('Location not found');
-        const hydrated = await queryStockLocation(trx, tenant, (row as IStockLocation).location_id);
+        const [hydrated] = await hydrateAndFilterStockLocations(trx, tenant, user, [row as IStockLocation]);
         return (hydrated ?? row) as IStockLocation;
       });
     });
@@ -330,6 +400,18 @@ export const deactivateStockLocation = withAuth(
       await requireLocationPerm(user, 'update');
       const { knex: db } = await createTenantKnex();
       return withTransaction(db, async (trx: Knex.Transaction) => {
+        const existing = await trx('stock_locations')
+          .where({ tenant, location_id: locationId })
+          .first<Pick<IStockLocation, 'location_id' | 'client_id'>>('location_id', 'client_id');
+        if (!existing) throw new Error('Location not found');
+        const existingClientId = normalizeOptionalId(existing.client_id);
+        if (existingClientId) {
+          const clientScope = await createClientScopeContext(trx, tenant, user as never);
+          if (!(await clientScope.permits('client', existingClientId))) {
+            throw new Error('Location not found');
+          }
+        }
+
         const onHand = await trx('stock_levels')
           .where({ tenant, location_id: locationId })
           .andWhere('quantity_on_hand', '>', 0)

@@ -158,8 +158,8 @@ test.describe('Client spare-stock pools end-to-end flow (T027)', () => {
       await page.locator('#stock-location-save').click();
 
       // Verify the new client stock location displays its owning client name (not UUID)
-      await expect(page.locator('#stock-locations-table')).toContainText(locationName, { timeout: 20_000 });
-      await expect(page.locator('#stock-locations-table')).toContainText(clientName);
+      await expect(page.locator('#stock-locations-page')).toContainText(locationName, { timeout: 20_000 });
+      await expect(page.locator('#stock-locations-page')).toContainText(clientName);
 
       // 2. Create a tracked accessory product with asset_role = 'accessory'
       await page.goto(`${getBaseUrl()}/msp/create-product`, {
@@ -233,11 +233,11 @@ test.describe('Client spare-stock pools end-to-end flow (T027)', () => {
 
       const poolSection = page.locator('#client-stock-pools-section');
       await expect(poolSection).toBeVisible({ timeout: 20_000 });
-      const accessoriesTable = page.locator('#client-stock-pool-table-accessory');
-      await expect(accessoriesTable).toContainText(productName);
-      await expect(accessoriesTable).toContainText(locationName);
+      const accessoriesGroup = page.locator('#client-stock-pool-group-accessory');
+      await expect(accessoriesGroup).toContainText(productName);
+      await expect(accessoriesGroup).toContainText(locationName);
 
-      const poolRow = accessoriesTable.locator('tbody tr', { hasText: productName });
+      const poolRow = accessoriesGroup.locator('tbody tr', { hasText: productName });
       await expect(poolRow.locator('td').nth(2)).toHaveText('5');
       await expect(poolRow.locator('td').nth(3)).toHaveText('0');
 
@@ -266,7 +266,7 @@ test.describe('Client spare-stock pools end-to-end flow (T027)', () => {
       // 7. Reload and confirm counts persist
       await page.reload({ waitUntil: 'domcontentloaded' });
       const reloadedRow = page
-        .locator('#client-stock-pool-table-accessory tbody tr', { hasText: productName });
+        .locator('#client-stock-pool-group-accessory tbody tr', { hasText: productName });
       await expect(reloadedRow.locator('td').nth(2)).toHaveText('3', { timeout: 20_000 });
       await expect(reloadedRow.locator('td').nth(3)).toHaveText('2');
 
