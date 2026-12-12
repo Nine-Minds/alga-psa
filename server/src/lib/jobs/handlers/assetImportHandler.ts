@@ -260,8 +260,11 @@ async function runAssetImportJob(job: Job<AssetImportJobData>): Promise<void> {
 
         try {
           const asset = await createAsset(assetData);
-          if (importHolder && !('asset_id' in asset && asset.asset_id)) {
-            throw new Error('Asset was not created');
+          if (!('asset_id' in asset && asset.asset_id)) {
+            // createAsset returns (rather than throws) expected failures such as validation
+            // or permission errors: surface their message on the row instead of a generic one.
+            const returned = asset as { actionError?: string; permissionError?: string };
+            throw new Error(returned.actionError ?? returned.permissionError ?? 'Asset was not created');
           }
           createdRows += 1;
 
