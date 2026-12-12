@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import { tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
-import { IStockUnit, CreateAssetRequest, AssetOwnership } from '@alga-psa/types';
+import { IStockUnit, CreateAssetInput, AssetOwnership } from '@alga-psa/types';
 import { createAsset } from '@alga-psa/assets/actions';
 import { buildDefaultAssetSeeds } from './assetDefaultMetadata';
 
@@ -124,9 +124,9 @@ export async function createAndLinkDeliveredAsset(
   const ownership: AssetOwnership =
     p.assetOwnership ?? (settings?.default_asset_ownership as AssetOwnership | null | undefined) ?? 'client';
   const manufacturer = p.manufacturer?.trim();
-  const req: CreateAssetRequest & Record<string, unknown> = {
+  const req: CreateAssetInput & Record<string, unknown> = {
     asset_type: assetType,
-    client_id: p.clientId,
+    ...(ownership === 'msp' ? {} : { client_id: p.clientId }),
     // Delivery supplies inventory identity, not a scanned physical asset tag.
     // Omit asset_tag so the shared tenant sequence assigns the physical label.
     name: p.serviceName ? `${p.serviceName} ${serial}`.trim() : serial,
@@ -140,7 +140,7 @@ export async function createAndLinkDeliveredAsset(
     ...(p.unit.warranty_expires_at
       ? { warranty_end_date: new Date(p.unit.warranty_expires_at as any).toISOString() }
       : {}),
-  };
+  } as CreateAssetInput & Record<string, unknown>;
   // Seed the built-in type's extension row (workstation/server/...) from the product defaults.
   if (extension) {
     req[assetType] = extension;

@@ -652,7 +652,9 @@
       "locationsLoadFailed": "Det gick inte att läsa in platser för den här kunden",
       "updateFailed": "Det gick inte att uppdatera tillgången",
       "validation": "Korrigera de markerade fälten innan du sparar.",
-      "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden"
+      "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden",
+      "mspDefaultCompanyMissing": "Inget standardföretag är konfigurerat för din organisation. Ange ett standardföretag i inställningarna innan du sparar en MSP-ägd tillgång.",
+      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag."
     },
     "actions": {
       "viewClient": "Visa kund",
@@ -730,7 +732,8 @@
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj en leverantör",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Kundens standard"
+      "clientDefaultProfile": "Kundens standard",
+      "loadingOwnCompany": "Läser in ditt företag…"
     },
     "statusOptions": {
       "active": "Aktiv",
@@ -767,7 +770,8 @@
       "custom": "Detaljer för {{typeName}}"
     },
     "help": {
-      "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem."
+      "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem.",
+      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}})."
     },
     "ownership": {
       "client": "Kundägd",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Den valda kontakten är inte tillgänglig för den här kunden.",
       "vendorUnavailable": "Den valda leverantören är inte tillgänglig.",
       "workspaceMember": "Den här tillgången hör till en delad arbetsplats och kan därför inte tilldelas en enskild person.",
-      "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden."
+      "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden.",
+      "mspDefaultCompanyMissing": "Det går inte att spara en MSP-ägd tillgång eftersom denna klientorganisation inte har något standardföretag konfigurerat.",
+      "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost."
     },
     "assetGroup": {
       "not_found": "Tillgångsgruppen hittades inte.",
@@ -2585,7 +2591,8 @@
     },
     "actions": {
       "checkOut": "Lämna ut",
-      "checkIn": "Lämna tillbaka"
+      "checkIn": "Lämna tillbaka",
+      "transfer": "Överför"
     },
     "badges": {
       "overdue": "Förfallen"
@@ -2613,12 +2620,19 @@
         "selectAsset": "Välj en tillgång",
         "searchAssets": "Sök kundtillgångar...",
         "expectedCheckin": "Valfritt återlämningsdatum",
-        "note": "Valfri utlämningsanteckning"
+        "note": "Valfri utlämningsanteckning",
+        "selectClient": "Välj en kund"
       },
       "errors": {
         "holderRequired": "Välj en mottagare innan utlämning.",
         "failed": "Det gick inte att lämna ut tillgången."
-      }
+      },
+      "transferTitle": "Överför tillgång",
+      "transferToLabel": "Överför till",
+      "transferSubmit": "Överför",
+      "transferring": "Överför...",
+      "transferSuccess": "Tillgång överförd",
+      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund."
     },
     "checkIn": {
       "title": "Lämna tillbaka tillgång",

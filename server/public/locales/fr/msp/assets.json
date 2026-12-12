@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Impossible de charger les emplacements pour ce client",
       "updateFailed": "Échec de la mise à jour de l'élément",
       "validation": "Veuillez corriger les champs mis en évidence avant d'enregistrer.",
-      "contactsLoadFailed": "Impossible de charger les contacts de ce client"
+      "contactsLoadFailed": "Impossible de charger les contacts de ce client",
+      "mspDefaultCompanyMissing": "Aucune entreprise par défaut n’est configurée pour votre organisation. Définissez une entreprise par défaut dans les paramètres avant d’enregistrer un actif appartenant au MSP.",
+      "mspDefaultCompanyLoadFailed": "Impossible de charger votre entreprise par défaut."
     },
     "actions": {
       "viewClient": "Afficher le client",
@@ -729,7 +731,8 @@
       "noVendor": "Aucun fournisseur",
       "selectVendor": "Sélectionner un fournisseur",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Valeur par défaut du client"
+      "clientDefaultProfile": "Valeur par défaut du client",
+      "loadingOwnCompany": "Chargement de votre entreprise…"
     },
     "statusOptions": {
       "active": "Actif",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Champs supplémentaires",
     "help": {
-      "assignedTo": "Dans le portail client, les personnes à visibilité limitée ne voient cet appareil que s’il leur est attribué ou attribué à une personne qui leur est rattachée."
+      "assignedTo": "Dans le portail client, les personnes à visibilité limitée ne voient cet appareil que s’il leur est attribué ou attribué à une personne qui leur est rattachée.",
+      "mspOwnedClient": "Les actifs appartenant au MSP sont rattachés à votre propre entreprise ({{companyName}})."
     },
     "ownership": {
       "client": "Propriété du client",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Le contact sélectionné n’est pas disponible pour ce client.",
       "vendorUnavailable": "Le fournisseur sélectionné n'est pas disponible.",
       "workspaceMember": "Cet actif appartient à un espace de travail partagé ; il ne peut pas être attribué à une seule personne.",
-      "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client."
+      "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
+      "mspDefaultCompanyMissing": "Impossible d’enregistrer un actif appartenant au MSP car aucune entreprise par défaut n’est configurée pour ce locataire.",
+      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise."
     },
     "assetGroup": {
       "not_found": "Groupe d'actifs introuvable.",
@@ -2585,7 +2591,8 @@
     },
     "actions": {
       "checkOut": "Attribuer",
-      "checkIn": "Restituer"
+      "checkIn": "Restituer",
+      "transfer": "Transférer"
     },
     "badges": {
       "overdue": "En retard"
@@ -2613,12 +2620,19 @@
         "selectAsset": "Sélectionner un actif",
         "searchAssets": "Rechercher des actifs du client...",
         "expectedCheckin": "Date de retour facultative",
-        "note": "Note d’attribution facultative"
+        "note": "Note d’attribution facultative",
+        "selectClient": "Sélectionner un client"
       },
       "errors": {
         "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
         "failed": "Impossible d’attribuer l’actif."
-      }
+      },
+      "transferTitle": "Transférer l’actif",
+      "transferToLabel": "Transférer à",
+      "transferSubmit": "Transférer",
+      "transferring": "Transfert en cours...",
+      "transferSuccess": "Actif transféré",
+      "clientOwnedClientHint": "Les actifs appartenant à un client ne peuvent être attribués qu’à leur propre client."
     },
     "checkIn": {
       "title": "Restituer l’actif",

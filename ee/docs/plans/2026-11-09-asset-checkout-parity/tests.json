@@ -371,7 +371,7 @@
   {
     "id": "T040",
     "description": "Playwright: create an MSP-owned asset under the tenant's own client, check it out to an MSP user, then transfer it as a loaner to another client's contact; the holder chip and ledger show both stays",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F086",
       "F087"

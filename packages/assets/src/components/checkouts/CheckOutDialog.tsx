@@ -14,6 +14,7 @@ import type { CheckOutResult, CheckoutHolderRef } from '@alga-psa/shared/models/
 import { toCalendarDateString } from '@alga-psa/core';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -25,7 +26,11 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listAssets } from '../../actions/assetActions';
 import { checkOutAsset } from '../../actions/assetCheckoutActions';
 import { assetActionErrorMessage, isAssetActionError, unwrapAssetActionResult } from '../../actions/assetActionErrors';
-import { getClientContactsForAssets, getClientLocationsForAssets } from '../../actions/clientLookupActions';
+import {
+  getClientByIdForAssets,
+  getClientContactsForAssets,
+  getClientLocationsForAssets,
+} from '../../actions/clientLookupActions';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
 import { useCustodyUsers } from '../custody/custodyClient';
 import { DEFAULT_CHECKOUT_HOLDER_KINDS, holderKindLabel } from './checkoutUiUtils';
@@ -53,9 +58,13 @@ export interface CheckOutDialogProps {
   /** Asset ID to check out when using the default `checkOutAsset` action. */
   assetId?: string;
   clientId: string;
+  /** Optional display name for `clientId` (avoids an extra lookup for client-owned `client` holder lock). */
+  clientName?: string | null;
+  /** Item ownership: MSP-owned items unlock cross-client pickers for contact, location, and client holders (F087). */
+  ownership?: 'client' | 'msp';
   /** Asset ID excluded from the asset-holder picker (defaults to `assetId`). */
   excludeAssetId?: string;
-  /** Allowed holder kinds in the segmented control. Defaults to S13 kinds: contact, user, location, asset. */
+  /** Allowed holder kinds in the segmented control. Defaults to contact, user, location, asset, client. */
   allowedHolderKinds?: readonly CheckoutHolderKind[];
   /** Initial holder kind when opening the dialog. */
   defaultHolderKind?: CheckoutHolderKind;
@@ -90,6 +99,8 @@ export function CheckOutDialog({
   onClose,
   assetId,
   clientId,
+  clientName,
+  ownership = 'client',
   excludeAssetId,
   allowedHolderKinds = DEFAULT_CHECKOUT_HOLDER_KINDS,
   defaultHolderKind,
@@ -103,6 +114,7 @@ export function CheckOutDialog({
   const { t } = useTranslation('msp/assets');
   const { mutate } = useSWRConfig();
 
+  const isMspOwned = ownership === 'msp';
   const effectiveExcludedAssetId = excludeAssetId ?? assetId ?? null;
   const initialKind = useMemo<CheckoutHolderKind>(() => {
     if (defaultHolderKind && allowedHolderKinds.includes(defaultHolderKind)) {
@@ -113,6 +125,10 @@ export function CheckOutDialog({
 
   const [holderKind, setHolderKind] = useState<CheckoutHolderKind>(initialKind);
   const [holderId, setHolderId] = useState('');
+  const [targetClientId, setTargetClientId] = useState('');
+  const [resolvedOwnClientName, setResolvedOwnClientName] = useState<string | null>(
+    clientName?.trim() || null
+  );
   const [selectedAssetLabel, setSelectedAssetLabel] = useState('');
   const [expectedCheckinDate, setExpectedCheckinDate] = useState<Date | undefined>(undefined);
   const [note, setNote] = useState('');
@@ -132,19 +148,53 @@ export function CheckOutDialog({
   useEffect(() => {
     if (!isOpen) return;
     setHolderKind(initialKind);
-    setHolderId('');
+    setHolderId(!isMspOwned && initialKind === 'client' ? clientId : '');
+    setTargetClientId('');
     setSelectedAssetLabel('');
     setExpectedCheckinDate(undefined);
     setNote('');
     setErrorMessage(null);
-  }, [isOpen, initialKind]);
+  }, [isOpen, initialKind, clientId, isMspOwned]);
+
+  // Resolve client display name for locked client-owned `client` holder display (never render raw UUID).
+  useEffect(() => {
+    const trimmed = clientName?.trim() || null;
+    if (trimmed) {
+      setResolvedOwnClientName(trimmed);
+      return;
+    }
+    if (!isOpen || isMspOwned || !clientId || !allowedHolderKinds.includes('client')) {
+      setResolvedOwnClientName(null);
+      return;
+    }
+    let mounted = true;
+    void getClientByIdForAssets(clientId)
+      .then((client) => {
+        if (mounted) setResolvedOwnClientName(client?.client_name?.trim() || null);
+      })
+      .catch((err) => {
+        console.error('Error loading client name for checkout:', err);
+        if (mounted) setResolvedOwnClientName(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, isMspOwned, clientId, clientName, allowedHolderKinds]);
+
+  // For MSP-owned items, contacts/locations are scoped to the user-selected target client.
+  // For client-owned items, contacts/locations are always scoped to the asset's owning client.
+  const lookupClientId = isMspOwned ? targetClientId : clientId;
 
   useEffect(() => {
-    if (!isOpen || !clientId) return;
+    if (!isOpen || !lookupClientId) {
+      setContacts([]);
+      setLocations([]);
+      return;
+    }
     let mounted = true;
 
     if (allowedHolderKinds.includes('contact')) {
-      void getClientContactsForAssets(clientId)
+      void getClientContactsForAssets(lookupClientId)
         .then((rows) => {
           if (mounted) setContacts(Array.isArray(rows) ? rows : []);
         })
@@ -155,7 +205,7 @@ export function CheckOutDialog({
     }
 
     if (allowedHolderKinds.includes('location')) {
-      void getClientLocationsForAssets(clientId)
+      void getClientLocationsForAssets(lookupClientId)
         .then((rows) => {
           if (mounted) setLocations(Array.isArray(rows) ? rows : []);
         })
@@ -168,7 +218,7 @@ export function CheckOutDialog({
     return () => {
       mounted = false;
     };
-  }, [isOpen, clientId, allowedHolderKinds]);
+  }, [isOpen, lookupClientId, allowedHolderKinds]);
 
   const locationOptions = useMemo<SelectOption[]>(
     () =>
@@ -208,8 +258,19 @@ export function CheckOutDialog({
   const handleKindChange = (nextKind: CheckoutHolderKind) => {
     if (nextKind === holderKind) return;
     setHolderKind(nextKind);
-    setHolderId('');
+    setHolderId(!isMspOwned && nextKind === 'client' ? clientId : '');
+    setTargetClientId('');
     setSelectedAssetLabel('');
+    setErrorMessage(null);
+  };
+
+  const handleTargetClientChange = (nextClientId: string | null) => {
+    const normalized = nextClientId ?? '';
+    if (normalized === targetClientId) return;
+    setTargetClientId(normalized);
+    setHolderId('');
+    setContacts([]);
+    setLocations([]);
     setErrorMessage(null);
   };
 
@@ -268,9 +329,13 @@ export function CheckOutDialog({
       }
 
       toast.success(
-        t('assetCheckouts.checkOut.success', {
-          defaultValue: 'Asset checked out',
-        })
+        transfer
+          ? t('assetCheckouts.checkOut.transferSuccess', {
+              defaultValue: 'Asset transferred',
+            })
+          : t('assetCheckouts.checkOut.success', {
+              defaultValue: 'Asset checked out',
+            })
       );
       void mutate(matchAssetCacheKeys([assetId]));
       onCheckedOut?.(result);
@@ -291,9 +356,17 @@ export function CheckOutDialog({
 
   const dialogTitle =
     title ??
-    t('assetCheckouts.checkOut.title', {
-      defaultValue: 'Check out asset',
-    });
+    (transfer
+      ? t('assetCheckouts.checkOut.transferTitle', {
+          defaultValue: 'Transfer asset',
+        })
+      : t('assetCheckouts.checkOut.title', {
+          defaultValue: 'Check out asset',
+        }));
+
+  const holderKindHeading = transfer
+    ? t('assetCheckouts.checkOut.transferToLabel', { defaultValue: 'Transfer to' })
+    : t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' });
 
   const footer = (
     <div className="flex justify-end gap-2">
@@ -313,8 +386,12 @@ export function CheckOutDialog({
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {saving
-          ? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' })
-          : t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' })}
+          ? transfer
+            ? t('assetCheckouts.checkOut.transferring', { defaultValue: 'Transferring...' })
+            : t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' })
+          : transfer
+            ? t('assetCheckouts.checkOut.transferSubmit', { defaultValue: 'Transfer' })
+            : t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' })}
       </Button>
     </div>
   );
@@ -351,11 +428,11 @@ export function CheckOutDialog({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label>{t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' })}</Label>
+            <Label>{holderKindHeading}</Label>
             <div
               id={`${id}-kind-group`}
               role="tablist"
-              aria-label={t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' })}
+              aria-label={holderKindHeading}
               className="grid gap-1.5"
               style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length}, minmax(0, 1fr))` }}
             >
@@ -385,7 +462,25 @@ export function CheckOutDialog({
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-3">
+            {isMspOwned && (holderKind === 'contact' || holderKind === 'location') ? (
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-target-client-picker`}>
+                  {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                </Label>
+                <ClientPicker
+                  id={`${id}-target-client-picker`}
+                  selectedClientId={targetClientId || null}
+                  onSelect={handleTargetClientChange}
+                  placeholder={t('assetCheckouts.checkOut.placeholders.selectClient', {
+                    defaultValue: 'Select a client',
+                  })}
+                  disabled={saving}
+                  modal
+                />
+              </div>
+            ) : null}
+
             {holderKind === 'contact' ? (
               <ContactPicker
                 id={`${id}-contact-picker`}
@@ -396,9 +491,13 @@ export function CheckOutDialog({
                   setHolderId(value);
                   setErrorMessage(null);
                 }}
-                clientId={clientId || undefined}
-                placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
-                disabled={saving}
+                clientId={lookupClientId || undefined}
+                placeholder={
+                  isMspOwned && !targetClientId
+                    ? t('assetForm.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })
+                    : t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })
+                }
+                disabled={saving || (isMspOwned && !targetClientId)}
                 buttonWidth="full"
               />
             ) : null}
@@ -432,10 +531,14 @@ export function CheckOutDialog({
                   setHolderId(value);
                   setErrorMessage(null);
                 }}
-                placeholder={t('assetCheckouts.checkOut.placeholders.selectLocation', {
-                  defaultValue: 'Select a location',
-                })}
-                disabled={saving}
+                placeholder={
+                  isMspOwned && !targetClientId
+                    ? t('assetForm.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })
+                    : t('assetCheckouts.checkOut.placeholders.selectLocation', {
+                        defaultValue: 'Select a location',
+                      })
+                }
+                disabled={saving || (isMspOwned && !targetClientId)}
               />
             ) : null}
 
@@ -465,6 +568,47 @@ export function CheckOutDialog({
                   defaultValue: 'No other assets available for this client',
                 })}
               />
+            ) : null}
+
+            {holderKind === 'client' ? (
+              isMspOwned ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${id}-client-picker`}>
+                    {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                  </Label>
+                  <ClientPicker
+                    id={`${id}-client-picker`}
+                    selectedClientId={holderId || null}
+                    onSelect={(selectedId) => {
+                      setHolderId(selectedId ?? '');
+                      setErrorMessage(null);
+                    }}
+                    placeholder={t('assetCheckouts.checkOut.placeholders.selectClient', {
+                      defaultValue: 'Select a client',
+                    })}
+                    disabled={saving}
+                    modal
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label>{t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}</Label>
+                  <div
+                    id={`${id}-locked-client`}
+                    className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
+                  >
+                    <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
+                    <span className="truncate">
+                      {resolvedOwnClientName || t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
+                    </span>
+                  </div>
+                  <p id={`${id}-locked-client-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('assetCheckouts.checkOut.clientOwnedClientHint', {
+                      defaultValue: 'Client-owned assets can only be checked out to their own client.',
+                    })}
+                  </p>
+                </div>
+              )
             ) : null}
           </div>
 

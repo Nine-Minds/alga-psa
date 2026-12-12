@@ -1,5 +1,15 @@
-import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
-export { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
+import {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
+export {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -216,6 +226,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     }
     if (message === ASSET_VENDOR_UNAVAILABLE_MESSAGE) {
       return actionError('Selected vendor is not available.', 'msp/assets:errors.asset.vendorUnavailable');
+    }
+    if (message === ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE) {
+      return actionError(
+        ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+        'msp/assets:errors.asset.mspDefaultCompanyMissing',
+      );
+    }
+    if (message === ASSET_MSP_CLIENT_MISMATCH_MESSAGE) {
+      return actionError(
+        ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+        'msp/assets:errors.asset.mspClientMismatch',
+      );
     }
     if (message === 'Selected billing profile is not available for this client') {
       return actionError(

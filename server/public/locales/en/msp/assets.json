@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Unable to load locations for this client",
       "updateFailed": "Failed to update asset",
       "validation": "Please fix the highlighted fields before saving.",
-      "contactsLoadFailed": "Unable to load contacts for this client"
+      "contactsLoadFailed": "Unable to load contacts for this client",
+      "mspDefaultCompanyMissing": "No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.",
+      "mspDefaultCompanyLoadFailed": "Unable to load your default company record."
     },
     "actions": {
       "viewClient": "View client",
@@ -729,7 +731,8 @@
       "noVendor": "No vendor",
       "selectVendor": "Select a vendor",
       "purchaseCost": "0.00",
-      "clientDefaultProfile": "Client default"
+      "clientDefaultProfile": "Client default",
+      "loadingOwnCompany": "Loading your company…"
     },
     "statusOptions": {
       "active": "Active",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Additional fields",
     "help": {
-      "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them."
+      "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.",
+      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}})."
     },
     "ownership": {
       "client": "Client-owned",
@@ -2076,7 +2080,9 @@
       "contactUnavailable": "Selected contact is not available for this client.",
       "vendorUnavailable": "Selected vendor is not available.",
       "workspaceMember": "This asset belongs to a shared workspace, so it cannot be assigned to one person.",
-      "billingProfileUnavailable": "Selected billing profile is not available for this client."
+      "billingProfileUnavailable": "Selected billing profile is not available for this client.",
+      "mspDefaultCompanyMissing": "Cannot save an MSP-owned asset because this tenant has no default company configured",
+      "mspClientMismatch": "MSP-owned assets must belong to your own company client record"
     },
     "assetGroup": {
       "not_found": "Asset group not found.",
@@ -2585,7 +2591,8 @@
     },
     "actions": {
       "checkOut": "Check out",
-      "checkIn": "Check in"
+      "checkIn": "Check in",
+      "transfer": "Transfer"
     },
     "badges": {
       "overdue": "Overdue"
@@ -2613,12 +2620,19 @@
         "selectAsset": "Select an asset",
         "searchAssets": "Search client assets...",
         "expectedCheckin": "Optional return date",
-        "note": "Optional checkout note"
+        "note": "Optional checkout note",
+        "selectClient": "Select a client"
       },
       "errors": {
         "holderRequired": "Select a holder before checking out.",
         "failed": "Failed to check out asset."
-      }
+      },
+      "transferTitle": "Transfer asset",
+      "transferToLabel": "Transfer to",
+      "transferSubmit": "Transfer",
+      "transferring": "Transferring...",
+      "transferSuccess": "Asset transferred",
+      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client."
     },
     "checkIn": {
       "title": "Check in asset",
