@@ -12,7 +12,7 @@ const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 const mockGetHolderEquipment = vi.fn();
 const mockLoadDrawerData = vi.fn();
-const mockUseFeatureFlag = vi.fn();
+const mockUseFeatureFlag = vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true }));
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
@@ -220,7 +220,7 @@ function renderFresh(ui: React.ReactElement) {
 describe('HolderEquipmentSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseFeatureFlag.mockReturnValue(false);
+    mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
     mockLoadDrawerData.mockResolvedValue({ data: { asset: { asset_id: LAPTOP_UUID } }, error: null });
   });
 
@@ -301,7 +301,7 @@ describe('HolderEquipmentSection', () => {
   });
 
   it('flag on: held-asset rows render the shared holder chip for direct and via-asset holders', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     const equipment = sampleEquipment();
     equipment.assets[0] = {
       ...equipment.assets[0],

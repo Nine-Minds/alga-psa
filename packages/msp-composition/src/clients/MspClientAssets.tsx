@@ -46,7 +46,9 @@ interface ClientAssetsProps {
 
 const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
-  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const searchParams = useSearchParams();
   const router = useRouter();
   // A tech already looking at the client's devices can open a walk from here;

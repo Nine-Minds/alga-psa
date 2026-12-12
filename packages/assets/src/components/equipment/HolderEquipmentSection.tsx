@@ -69,7 +69,9 @@ export function HolderEquipmentSection({
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const { openAsset, drawerProps } = useAssetDetailDrawer();
   // S37 / F025: with `asset-checkout` on, held-asset rows show the shared holder chip.
-  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
 
   const { data: result, isLoading } = useSWR(
     holderId ? ['holder-equipment', holderKind, holderId] : null,

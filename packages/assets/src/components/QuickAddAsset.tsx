@@ -170,7 +170,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     : (clientId || selectedClientId);
 
   // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
-  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
   const holderClientRef = React.useRef<string | null>(null);
   useEffect(() => {

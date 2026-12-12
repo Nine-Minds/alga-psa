@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * `contact_name` text are unchanged.
  */
 
-const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => false));
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
 const mockGetAssetCheckouts = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -101,7 +101,7 @@ function renderDrawer() {
 describe('AssetDetailDrawerClient holder row (asset-checkout flag)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseFeatureFlag.mockReturnValue(false);
+    mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
   });
   afterEach(cleanup);
 
@@ -123,7 +123,7 @@ describe('AssetDetailDrawerClient holder row (asset-checkout flag)', () => {
   ];
 
   it.each(cases)('flag on: renders the %s holder as a chip with its resolved name', async (kind, name, hrefPrefix) => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     const holderId = '33333333-3333-4333-8333-333333333333';
     mockGetAssetCheckouts.mockResolvedValue(open(kind, holderId, name, kind === 'user' ? null : CLIENT_ID));
     const { container } = renderDrawer();
@@ -142,7 +142,7 @@ describe('AssetDetailDrawerClient holder row (asset-checkout flag)', () => {
   });
 
   it('flag on, no open checkout: falls back to the contact name or Unassigned', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockGetAssetCheckouts.mockResolvedValue({ open_checkout: null, checkouts: [] });
     renderDrawer();
     await waitFor(() => expect(mockGetAssetCheckouts).toHaveBeenCalledWith(ASSET_ID));

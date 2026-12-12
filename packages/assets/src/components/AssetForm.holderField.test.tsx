@@ -25,7 +25,7 @@ const mockGetAssetTypes = vi.fn();
 const mockGetVendors = vi.fn();
 const mockRouterBack = vi.fn();
 
-const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => false));
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
 }));
@@ -227,7 +227,7 @@ function submit() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockUseFeatureFlag.mockReturnValue(false);
+  mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
   mockGetAssetTypes.mockResolvedValue(REGISTRY);
   mockGetAsset.mockResolvedValue({ ...asset, contact_name_id: 'contact-1' });
   mockGetVendors.mockResolvedValue([]);
@@ -255,7 +255,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on: shows the holder field instead of the contact picker, excluding the asset itself', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockGetAssetCheckouts.mockResolvedValue({ open_checkout: OPEN, checkouts: [OPEN] });
     render(<AssetForm assetId={ASSET_ID} />);
     await screen.findByLabelText('name');
@@ -265,7 +265,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on, unchanged holder: saves the asset without any checkout call or contact_name_id write', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockGetAssetCheckouts.mockResolvedValue({ open_checkout: OPEN, checkouts: [OPEN] });
     render(<AssetForm assetId={ASSET_ID} />);
     await screen.findByLabelText('name');
@@ -278,7 +278,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on, holder changed: checks out with transfer (source manual) to the new holder', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockGetAssetCheckouts.mockResolvedValue({ open_checkout: OPEN, checkouts: [OPEN] });
     render(<AssetForm assetId={ASSET_ID} />);
     await screen.findByLabelText('name');
@@ -296,7 +296,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on, no holder yet: a chosen holder is a plain checkout (no transfer)', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     render(<AssetForm assetId={ASSET_ID} />);
     await screen.findByLabelText('name');
     await waitFor(() => expect(mockGetAssetCheckouts).toHaveBeenCalled());
@@ -307,7 +307,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on, holder cleared: checks the open checkout in, keeping the saved status', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockGetAssetCheckouts.mockResolvedValue({ open_checkout: OPEN, checkouts: [OPEN] });
     render(<AssetForm assetId={ASSET_ID} />);
     await screen.findByLabelText('name');
@@ -320,7 +320,7 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
   });
 
   it('flag on: an engine refusal is shown and the form stays open', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockCheckOutAsset.mockResolvedValue({ actionError: 'Asset holder must belong to the same client' });
     const onSaved = vi.fn();
     render(<AssetForm assetId={ASSET_ID} onSaved={onSaved} />);

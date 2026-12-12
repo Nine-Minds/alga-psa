@@ -13,7 +13,7 @@ const mockGetLocations = vi.fn();
 const mockGetContacts = vi.fn();
 const mockPreviewAssetNumber = vi.fn();
 
-const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => false));
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
 }));
@@ -182,7 +182,7 @@ async function fillAndSubmit() {
 describe('QuickAddAsset holder field (asset-checkout flag, S37 F024)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseFeatureFlag.mockReturnValue(false);
+    mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
     mockGetTenantOwnClient.mockResolvedValue({ client_id: 'own', client_name: 'MSP' });
     mockGetLocations.mockResolvedValue([]);
     mockGetContacts.mockResolvedValue([{ contact_name_id: 'contact-1', full_name: 'Hannah Holder' }]);
@@ -205,14 +205,14 @@ describe('QuickAddAsset holder field (asset-checkout flag, S37 F024)', () => {
   });
 
   it('flag on: shows the holder field instead of the contact picker', () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     render(<QuickAddAsset clientId={CLIENT_ID} defaultOpen onAssetAdded={vi.fn()} />);
     expect(document.getElementById('quick-add-asset-holder')).not.toBeNull();
     expect(document.getElementById('asset-contact-picker')).toBeNull();
   });
 
   it('flag on: creates the asset first, then checks it out to the chosen holder (source manual)', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     const onAssetAdded = vi.fn();
     render(<QuickAddAsset clientId={CLIENT_ID} defaultOpen onAssetAdded={onAssetAdded} />);
     fireEvent.click(document.getElementById('pick-asset-holder')!);
@@ -229,7 +229,7 @@ describe('QuickAddAsset holder field (asset-checkout flag, S37 F024)', () => {
   });
 
   it('flag on, no holder chosen: creates the asset with no checkout call', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     render(<QuickAddAsset clientId={CLIENT_ID} defaultOpen onAssetAdded={vi.fn()} />);
     await fillAndSubmit();
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalled());
@@ -237,7 +237,7 @@ describe('QuickAddAsset holder field (asset-checkout flag, S37 F024)', () => {
   });
 
   it('flag on: a refused checkout is reported but the created asset is kept', async () => {
-    mockUseFeatureFlag.mockReturnValue(true);
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
     mockCheckOutAsset.mockResolvedValue({ actionError: 'Asset holder must belong to the same client' });
     const onAssetAdded = vi.fn();
     render(<QuickAddAsset clientId={CLIENT_ID} defaultOpen onAssetAdded={onAssetAdded} />);

@@ -668,7 +668,9 @@ function InfoGrid({
   t: TranslationFn;
 }) {
   // S37 / F025: with `asset-checkout` on, "Assigned to" becomes the shared holder chip.
-  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
       {onClientClick ? (

@@ -127,7 +127,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   const [selectedLocationId, setSelectedLocationId] = useState<string>('');
   const [customLocation, setCustomLocation] = useState('');
   // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
-  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
   const [openHolder, setOpenHolder] = useState<AssetOpenHolder | null>(null);
   const [openHolderLoaded, setOpenHolderLoaded] = useState(false);

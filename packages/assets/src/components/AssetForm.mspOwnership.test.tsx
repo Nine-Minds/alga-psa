@@ -14,7 +14,7 @@ const mockPreviewAssetNumber = vi.fn();
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
 
-const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => false));
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
 }));
