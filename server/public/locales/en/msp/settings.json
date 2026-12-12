@@ -5179,6 +5179,42 @@
       "noPrefixes": "No client prefixes yet.",
       "openMenu": "Open menu",
       "inactive": "Inactive"
+    },
+    "checkout": {
+      "title": "Checkout settings",
+      "description": "Configure default return periods, holder notifications, and the versioned acceptance agreement for asset checkouts.",
+      "loadFailed": "Could not load asset checkout settings.",
+      "saveFailed": "Could not save asset checkout settings.",
+      "saved": "Checkout settings saved",
+      "readOnly": "You can view checkout settings. Changing them requires permission to update system settings.",
+      "defaultPeriodLabel": "Default checkout period (days)",
+      "defaultPeriodPlaceholder": "Open-ended",
+      "defaultPeriodHelp": "Leave blank for open-ended checkouts with no default return date.",
+      "reminderLeadLabel": "Reminder lead time (days before due)",
+      "reminderLeadPlaceholder": "Disabled",
+      "reminderLeadHelp": "Send check-in reminders this many days before the due date. Leave blank to disable reminders.",
+      "defaultRequiresAcceptanceLabel": "Default \"Requires acceptance\"",
+      "defaultRequiresAcceptanceHelp": "When enabled, new checkouts default to requiring the holder to accept the agreement.",
+      "emailOnCheckoutLabel": "Email holders on checkout",
+      "emailOnCheckoutHelp": "Send a receipt email to contact and staff holders when an item is checked out.",
+      "emailOnCheckinLabel": "Email holders on check-in",
+      "emailOnCheckinHelp": "Send a receipt email to contact and staff holders when an item is checked back in.",
+      "notifyEffectiveHolderLabel": "Notify effective holder",
+      "notifyEffectiveHolderHelp": "Applies to asset- and location-held items: also notify the resolved effective contact when one exists.",
+      "agreementTextLabel": "Acceptance agreement text",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Updated {{date}}",
+      "agreementTextPlaceholder": "Enter the agreement wording shown to holders when acceptance is required...",
+      "agreementTextHelp": "Editing the agreement text increments its version. Each acceptance request records the exact version and wording shown.",
+      "validation": {
+        "defaultPeriodRange": "Default checkout period must be a whole number between 1 and 3650 days, or left blank.",
+        "reminderLeadRange": "Reminder lead time must be a whole number between 1 and 365 days, or left blank.",
+        "agreementTooLong": "Acceptance agreement text cannot exceed 50,000 characters."
+      },
+      "errors": {
+        "readDenied": "Permission denied: Cannot view asset checkout settings",
+        "updateDenied": "Permission denied: Cannot update asset checkout settings"
+      }
     }
   },
   "managedRole": {

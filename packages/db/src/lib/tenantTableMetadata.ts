@@ -93,6 +93,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   asset_group_contacts: { scope: 'tenant' },
   asset_assignments: { scope: 'tenant' },
   checkouts: { scope: 'tenant' },
+  asset_checkout_settings: { scope: 'tenant' },
   asset_audits: { scope: 'tenant' },
   asset_audit_items: { scope: 'tenant' },
   asset_custody: { scope: 'tenant' },

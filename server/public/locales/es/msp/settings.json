@@ -5179,6 +5179,42 @@
       "noPrefixes": "Todavía no hay prefijos de cliente.",
       "openMenu": "Abrir menú",
       "inactive": "Inactivo"
+    },
+    "checkout": {
+      "title": "Configuración de préstamos",
+      "description": "Configure los plazos predeterminados de devolución, las notificaciones a los titulares y el acuerdo de aceptación con versiones para los préstamos de activos.",
+      "loadFailed": "No se pudo cargar la configuración de préstamos de activos.",
+      "saveFailed": "No se pudo guardar la configuración de préstamos de activos.",
+      "saved": "Configuración de préstamos guardada",
+      "readOnly": "Puede ver la configuración de préstamos. Cambiarla requiere permiso para actualizar la configuración del sistema.",
+      "defaultPeriodLabel": "Plazo predeterminado de préstamo (días)",
+      "defaultPeriodPlaceholder": "Indefinido",
+      "defaultPeriodHelp": "Déjelo en blanco para préstamos indefinidos sin fecha de devolución predeterminada.",
+      "reminderLeadLabel": "Antelación del recordatorio (días antes del vencimiento)",
+      "reminderLeadPlaceholder": "Desactivado",
+      "reminderLeadHelp": "Envía recordatorios de devolución esta cantidad de días antes de la fecha prevista. Déjelo en blanco para desactivar los recordatorios.",
+      "defaultRequiresAcceptanceLabel": "Predeterminar «Requiere aceptación»",
+      "defaultRequiresAcceptanceHelp": "Cuando está activado, los nuevos préstamos requieren por defecto que el titular acepte el acuerdo.",
+      "emailOnCheckoutLabel": "Enviar correo a los titulares al prestar",
+      "emailOnCheckoutHelp": "Envía un correo de confirmación a los contactos y usuarios del personal cuando se presta un artículo.",
+      "emailOnCheckinLabel": "Enviar correo a los titulares al devolver",
+      "emailOnCheckinHelp": "Envía un correo de confirmación a los contactos y usuarios del personal cuando se devuelve un artículo.",
+      "notifyEffectiveHolderLabel": "Notificar al titular efectivo",
+      "notifyEffectiveHolderHelp": "Se aplica a artículos asignados a activos o ubicaciones: notifica también al contacto efectivo resuelto cuando exista.",
+      "agreementTextLabel": "Texto del acuerdo de aceptación",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Actualizado el {{date}}",
+      "agreementTextPlaceholder": "Ingrese el texto del acuerdo que se mostrará a los titulares cuando se requiera aceptación...",
+      "agreementTextHelp": "Editar el texto del acuerdo incrementa su versión. Cada solicitud de aceptación registra la versión y redacción exactas mostradas.",
+      "validation": {
+        "defaultPeriodRange": "El plazo predeterminado de préstamo debe ser un número entero entre 1 y 3650 días, o dejarse en blanco.",
+        "reminderLeadRange": "La antelación del recordatorio debe ser un número entero entre 1 y 365 días, o dejarse en blanco.",
+        "agreementTooLong": "El texto del acuerdo de aceptación no puede superar los 50.000 caracteres."
+      },
+      "errors": {
+        "readDenied": "Permiso denegado: no se puede ver la configuración de préstamos de activos",
+        "updateDenied": "Permiso denegado: no se puede actualizar la configuración de préstamos de activos"
+      }
     }
   },
   "managedRole": {

@@ -5179,6 +5179,42 @@
       "noPrefixes": "Nog geen klantprefixen.",
       "openMenu": "Menu openen",
       "inactive": "Inactief"
+    },
+    "checkout": {
+      "title": "Uitleeninstellingen",
+      "description": "Configureer standaard uitleenperiodes, meldingen voor houders en de geversioneerde acceptatieovereenkomst voor asset-uitleningen.",
+      "loadFailed": "Kan de uitleeninstellingen voor assets niet laden.",
+      "saveFailed": "Kan de uitleeninstellingen voor assets niet opslaan.",
+      "saved": "Uitleeninstellingen opgeslagen",
+      "readOnly": "U kunt uitleeninstellingen bekijken. Voor wijzigingen is machtiging vereist om systeeminstellingen bij te werken.",
+      "defaultPeriodLabel": "Standaard uitleenperiode (dagen)",
+      "defaultPeriodPlaceholder": "Onbepaalde tijd",
+      "defaultPeriodHelp": "Laat leeg voor uitleningen zonder standaard retourdatum.",
+      "reminderLeadLabel": "Herinneringstermijn (dagen vóór vervaldatum)",
+      "reminderLeadPlaceholder": "Uitgeschakeld",
+      "reminderLeadHelp": "Stuur inleverherinneringen dit aantal dagen vóór de verwachte retourdatum. Laat leeg om herinneringen uit te schakelen.",
+      "defaultRequiresAcceptanceLabel": "Standaard \"Acceptatie vereist\"",
+      "defaultRequiresAcceptanceHelp": "Indien ingeschakeld vereisen nieuwe uitleningen standaard dat de houder de overeenkomst accepteert.",
+      "emailOnCheckoutLabel": "Houders e-mailen bij uitlenen",
+      "emailOnCheckoutHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt uitgeleend.",
+      "emailOnCheckinLabel": "Houders e-mailen bij inleveren",
+      "emailOnCheckinHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt ingeleverd.",
+      "notifyEffectiveHolderLabel": "Effectieve houder waarschuwen",
+      "notifyEffectiveHolderHelp": "Geldt voor items die aan een asset of locatie zijn toegewezen: waarschuw ook de uiteindelijke contactpersoon indien aanwezig.",
+      "agreementTextLabel": "Tekst van acceptatieovereenkomst",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Bijgewerkt op {{date}}",
+      "agreementTextPlaceholder": "Voer de tekst van de overeenkomst in die aan houders wordt getoond wanneer acceptatie vereist is...",
+      "agreementTextHelp": "Het wijzigen van de overeenkomsttekst verhoogt de versie. Elk acceptatieverzoek legt de exacte getoonde versie en tekst vast.",
+      "validation": {
+        "defaultPeriodRange": "De standaard uitleenperiode moet een geheel getal tussen 1 en 3650 dagen zijn, of leeg worden gelaten.",
+        "reminderLeadRange": "De herinneringstermijn moet een geheel getal tussen 1 en 365 dagen zijn, of leeg worden gelaten.",
+        "agreementTooLong": "De tekst van de acceptatieovereenkomst mag niet langer zijn dan 50.000 tekens."
+      },
+      "errors": {
+        "readDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bekijken",
+        "updateDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bijwerken"
+      }
     }
   },
   "managedRole": {

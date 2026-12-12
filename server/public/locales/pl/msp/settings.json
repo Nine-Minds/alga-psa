@@ -5199,6 +5199,42 @@
       "noPrefixes": "Brak prefiksów klientów.",
       "openMenu": "Otwórz menu",
       "inactive": "Nieaktywny"
+    },
+    "checkout": {
+      "title": "Ustawienia wydawania",
+      "description": "Skonfiguruj domyślne okresy wypożyczenia, powiadomienia dla posiadaczy oraz wersjonowaną umowę akceptacji dla wydań zasobów.",
+      "loadFailed": "Nie udało się wczytać ustawień wydawania zasobów.",
+      "saveFailed": "Nie udało się zapisać ustawień wydawania zasobów.",
+      "saved": "Zapisano ustawienia wydawania",
+      "readOnly": "Możesz przeglądać ustawienia wydawania. Ich zmiana wymaga uprawnienia do aktualizowania ustawień systemu.",
+      "defaultPeriodLabel": "Domyślny okres wydania (dni)",
+      "defaultPeriodPlaceholder": "Bezterminowo",
+      "defaultPeriodHelp": "Pozostaw puste dla wydań bezterminowych bez domyślnej daty zwrotu.",
+      "reminderLeadLabel": "Wyprzedzenie przypomnienia (dni przed terminem)",
+      "reminderLeadPlaceholder": "Wyłączone",
+      "reminderLeadHelp": "Wysyłaj przypomnienia o zwrocie na tyle dni przed terminem. Pozostaw puste, aby wyłączyć przypomnienia.",
+      "defaultRequiresAcceptanceLabel": "Domyślnie „Wymaga akceptacji”",
+      "defaultRequiresAcceptanceHelp": "Po włączeniu nowe wydania domyślnie wymagają zaakceptowania umowy przez posiadacza.",
+      "emailOnCheckoutLabel": "Wysyłaj e-mail do posiadaczy przy wydaniu",
+      "emailOnCheckoutHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie wydana.",
+      "emailOnCheckinLabel": "Wysyłaj e-mail do posiadaczy przy zwrocie",
+      "emailOnCheckinHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie zwrócona.",
+      "notifyEffectiveHolderLabel": "Powiadamiaj faktycznego posiadacza",
+      "notifyEffectiveHolderHelp": "Dotyczy pozycji przypisanych do zasobów i lokalizacji: powiadamiaj również wyznaczony kontakt faktyczny, jeśli istnieje.",
+      "agreementTextLabel": "Treść umowy akceptacji",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Zaktualizowano {{date}}",
+      "agreementTextPlaceholder": "Wpisz treść umowy wyświetlaną posiadaczom, gdy wymagana jest akceptacja...",
+      "agreementTextHelp": "Edycja treści umowy zwiększa jej wersję. Każda prośba o akceptację zapisuje dokładną wyświetloną wersję i treść.",
+      "validation": {
+        "defaultPeriodRange": "Domyślny okres wydania musi być liczbą całkowitą od 1 do 3650 dni lub pozostać pusty.",
+        "reminderLeadRange": "Wyprzedzenie przypomnienia musi być liczbą całkowitą od 1 do 365 dni lub pozostać puste.",
+        "agreementTooLong": "Treść umowy akceptacji nie może przekraczać 50 000 znaków."
+      },
+      "errors": {
+        "readDenied": "Odmowa uprawnień: nie można wyświetlić ustawień wydawania zasobów",
+        "updateDenied": "Odmowa uprawnień: nie można zaktualizować ustawień wydawania zasobów"
+      }
     }
   },
   "managedRole": {

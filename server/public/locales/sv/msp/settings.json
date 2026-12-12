@@ -5179,6 +5179,42 @@
       "noPrefixes": "Inga kundprefix ännu.",
       "openMenu": "Öppna meny",
       "inactive": "Inaktiv"
+    },
+    "checkout": {
+      "title": "Utlåningsinställningar",
+      "description": "Konfigurera standardperioder för återlämning, aviseringar till innehavare och det versionshanterade godkännandeavtalet för utlåning av tillgångar.",
+      "loadFailed": "Kunde inte läsa in utlåningsinställningar för tillgångar.",
+      "saveFailed": "Kunde inte spara utlåningsinställningar för tillgångar.",
+      "saved": "Utlåningsinställningar sparade",
+      "readOnly": "Du kan visa utlåningsinställningar. För att ändra dem krävs behörighet att uppdatera systeminställningar.",
+      "defaultPeriodLabel": "Standardperiod för utlåning (dagar)",
+      "defaultPeriodPlaceholder": "Tills vidare",
+      "defaultPeriodHelp": "Lämna tomt för utlåningar tills vidare utan standarddatum för återlämning.",
+      "reminderLeadLabel": "Framförhållning för påminnelse (dagar före förfallodag)",
+      "reminderLeadPlaceholder": "Inaktiverad",
+      "reminderLeadHelp": "Skicka påminnelser om återlämning så här många dagar före förfallodagen. Lämna tomt för att inaktivera påminnelser.",
+      "defaultRequiresAcceptanceLabel": "Standard \"Kräver godkännande\"",
+      "defaultRequiresAcceptanceHelp": "När detta är aktiverat kräver nya utlåningar som standard att innehavaren godkänner avtalet.",
+      "emailOnCheckoutLabel": "Skicka e-post till innehavare vid utlåning",
+      "emailOnCheckoutHelp": "Skicka ett kvitto via e-post till kontakter och personal när en artikel lånas ut.",
+      "emailOnCheckinLabel": "Skicka e-post till innehavare vid återlämning",
+      "emailOnCheckinHelp": "Skicka ett kvitto via e-post till kontakter och personal när en artikel lämnas tillbaka.",
+      "notifyEffectiveHolderLabel": "Avisera faktisk innehavare",
+      "notifyEffectiveHolderHelp": "Gäller artiklar som innehas av en tillgång eller plats: avisera även den faktiska kontaktpersonen om en sådan finns.",
+      "agreementTextLabel": "Text för godkännandeavtal",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Uppdaterad {{date}}",
+      "agreementTextPlaceholder": "Ange den avtalstext som visas för innehavare när godkännande krävs...",
+      "agreementTextHelp": "Att redigera avtalstexten ökar dess version. Varje begäran om godkännande sparar exakt den version och lydelse som visades.",
+      "validation": {
+        "defaultPeriodRange": "Standardperioden för utlåning måste vara ett heltal mellan 1 och 3650 dagar, eller lämnas tom.",
+        "reminderLeadRange": "Framförhållningen för påminnelse måste vara ett heltal mellan 1 och 365 dagar, eller lämnas tom.",
+        "agreementTooLong": "Texten för godkännandeavtalet får inte överstiga 50 000 tecken."
+      },
+      "errors": {
+        "readDenied": "Åtkomst nekad: kan inte visa utlåningsinställningar för tillgångar",
+        "updateDenied": "Åtkomst nekad: kan inte uppdatera utlåningsinställningar för tillgångar"
+      }
     }
   },
   "managedRole": {

@@ -255,12 +255,14 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
 - **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
   - Identity tile holder row (`AssetHolderRow` replacing `AssetAssigneeRow`) with holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
   - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
+- **MSP Portal (Settings → Assets `/msp/settings/assets`):**
+  - Checkout settings section (`AssetCheckoutSettings`) for configuring default checkout period, reminder lead time, acceptance default, holder email switches, effective-holder notification, and the versioned acceptance agreement
 
 **Behavior:**
-- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) unchanged and omits the Checkouts panel.
-- When enabled: The asset detail page renders `AssetHolderRow` (supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs) and the `AssetCheckoutsPanel` ledger view.
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) unchanged and omits the Checkouts panel; `/msp/settings/assets` omits the Checkout settings section.
+- When enabled: The asset detail page renders `AssetHolderRow` (supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs) and the `AssetCheckoutsPanel` ledger view; `/msp/settings/assets` renders the Checkout settings section.
 - Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
-- Backend checkout tables, engine, and server actions remain active regardless of flag state.
+- Backend checkout tables (`checkouts`, `asset_checkout_settings`), engine, and server actions remain active regardless of flag state.
 
 ## Capabilities
 

@@ -719,6 +719,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'asset_statuses', deletion: 'ordered' },
   { table: 'asset_assignments', deletion: 'ordered' },
   { table: 'checkouts', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
+  { table: 'asset_checkout_settings', deletion: 'ordered' },
   { table: 'software_licenses', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'asset_group_members', deletion: 'ordered' },
   { table: 'asset_group_contacts', deletion: 'ordered' },

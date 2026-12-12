@@ -40,6 +40,7 @@ const h = vi.hoisted(() => {
     dbState.clients = [];
     dbState.tenant_companies = [];
     dbState.software_licenses = [];
+    dbState.asset_checkout_settings = [];
     dbState.checkouts = [];
     dbState.asset_statuses = [];
     dbState.asset_history = [];
@@ -2841,5 +2842,148 @@ describe('accessory product checkout & check-in (F055, F058)', () => {
       checkIn(h.knexMock, TENANT, out.checkout.checkout_id),
       'checkout_not_open',
     );
+  });
+});
+
+describe('assetCheckoutModel default checkout period (S27 / F016)', () => {
+  it('applies tenant default_checkout_period_days across asset, license, and product when expectedCheckinAt is omitted', async () => {
+    h.dbState.asset_checkout_settings.push({
+      tenant: TENANT,
+      default_checkout_period_days: 14,
+      reminder_lead_days: 3,
+      default_requires_acceptance: false,
+      email_holders_on_checkout: false,
+      email_holders_on_checkin: false,
+      notify_effective_holder: false,
+      agreement_text: '',
+      agreement_version: 1,
+      agreement_updated_at: null,
+      updated_by: null,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    });
+
+    const checkedOutAt = '2026-12-01T10:00:00.000Z';
+    const expectedDue = '2026-12-15T10:00:00.000Z';
+
+    const assetOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { checkedOutAt, actorUserId: ACTOR },
+    );
+    expect(assetOut.checkout.expected_checkin_at).toBe(expectedDue);
+
+    const LIC_1 = '11111111-1111-4111-8111-111111111199';
+    h.dbState.software_licenses.push({
+      tenant: TENANT,
+      license_id: LIC_1,
+      client_id: CLIENT_A,
+      seats: 5,
+      reassignable: true,
+    });
+    const licenseOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'license', id: LIC_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { checkedOutAt, actorUserId: ACTOR },
+    );
+    expect(licenseOut.checkout.expected_checkin_at).toBe(expectedDue);
+
+    const PROD_1 = '22222222-2222-4222-8222-222222222299';
+    const LOC_1 = '33333333-3333-4333-8333-333333333399';
+    h.dbState.service_catalog.push({ tenant: TENANT, service_id: PROD_1, service_name: 'USB-C Cable' });
+    h.dbState.product_inventory_settings.push({
+      tenant: TENANT,
+      service_id: PROD_1,
+      track_stock: true,
+      is_serialized: false,
+      asset_role: 'accessory',
+    });
+    h.dbState.stock_locations.push({
+      tenant: TENANT,
+      location_id: LOC_1,
+      name: 'Client Closet',
+      location_type: 'client_site',
+      client_id: CLIENT_A,
+      is_active: true,
+    });
+    h.dbState.stock_levels.push({
+      tenant: TENANT,
+      service_id: PROD_1,
+      location_id: LOC_1,
+      quantity_on_hand: 5,
+      reserved_quantity: 0,
+      held_quantity: 0,
+    });
+
+    const productOut = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'product', id: PROD_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { checkedOutAt, actorUserId: ACTOR, quantity: 1, stockLocationId: LOC_1 },
+    );
+    expect(productOut.checkout.expected_checkin_at).toBe(expectedDue);
+  });
+
+  it('preserves null when expectedCheckinAt is explicitly null even if a tenant default period is configured', async () => {
+    h.dbState.asset_checkout_settings.push({
+      tenant: TENANT,
+      default_checkout_period_days: 30,
+      reminder_lead_days: 3,
+      default_requires_acceptance: false,
+      email_holders_on_checkout: false,
+      email_holders_on_checkin: false,
+      notify_effective_holder: false,
+      agreement_text: '',
+      agreement_version: 1,
+      agreement_updated_at: null,
+      updated_by: null,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    });
+
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      { checkedOutAt: '2026-12-01T10:00:00.000Z', expectedCheckinAt: null, actorUserId: ACTOR },
+    );
+    expect(out.checkout.expected_checkin_at).toBeNull();
+  });
+
+  it('uses an explicit expectedCheckinAt date instead of the tenant default period', async () => {
+    h.dbState.asset_checkout_settings.push({
+      tenant: TENANT,
+      default_checkout_period_days: 30,
+      reminder_lead_days: 3,
+      default_requires_acceptance: false,
+      email_holders_on_checkout: false,
+      email_holders_on_checkin: false,
+      notify_effective_holder: false,
+      agreement_text: '',
+      agreement_version: 1,
+      agreement_updated_at: null,
+      updated_by: null,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    });
+
+    const out = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'contact', id: CONTACT_1 },
+      {
+        checkedOutAt: '2026-12-01T10:00:00.000Z',
+        expectedCheckinAt: '2026-12-05T15:30:00.000Z',
+        actorUserId: ACTOR,
+      },
+    );
+    expect(out.checkout.expected_checkin_at).toBe('2026-12-05T15:30:00.000Z');
   });
 });

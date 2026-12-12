@@ -5179,6 +5179,42 @@
       "noPrefixes": "Noch keine Kundenpräfixe.",
       "openMenu": "Menü öffnen",
       "inactive": "Inaktiv"
+    },
+    "checkout": {
+      "title": "Ausleih-Einstellungen",
+      "description": "Standard-Rückgabefristen, Inhaber-Benachrichtigungen und die versionierte Übernahmevereinbarung für Asset-Ausleihen konfigurieren.",
+      "loadFailed": "Ausleih-Einstellungen für Assets konnten nicht geladen werden.",
+      "saveFailed": "Ausleih-Einstellungen für Assets konnten nicht gespeichert werden.",
+      "saved": "Ausleih-Einstellungen gespeichert",
+      "readOnly": "Sie können Ausleih-Einstellungen anzeigen. Für Änderungen ist die Berechtigung zum Aktualisieren der Systemeinstellungen erforderlich.",
+      "defaultPeriodLabel": "Standard-Ausleihdauer (Tage)",
+      "defaultPeriodPlaceholder": "Unbefristet",
+      "defaultPeriodHelp": "Leer lassen für unbefristete Ausleihen ohne Standard-Rückgabedatum.",
+      "reminderLeadLabel": "Vorlaufzeit für Erinnerungen (Tage vor Fälligkeit)",
+      "reminderLeadPlaceholder": "Deaktiviert",
+      "reminderLeadHelp": "Rückgabe-Erinnerungen so viele Tage vor dem Fälligkeitsdatum senden. Leer lassen, um Erinnerungen zu deaktivieren.",
+      "defaultRequiresAcceptanceLabel": "Standardmäßig „Bestätigung erforderlich“",
+      "defaultRequiresAcceptanceHelp": "Wenn aktiviert, erfordern neue Ausleihen standardmäßig eine Zustimmung des Inhabers zur Vereinbarung.",
+      "emailOnCheckoutLabel": "Inhaber bei Ausleihe per E-Mail benachrichtigen",
+      "emailOnCheckoutHelp": "Eine Bestätigungs-E-Mail an Kontakte und Mitarbeiter senden, wenn ein Artikel ausgeliehen wird.",
+      "emailOnCheckinLabel": "Inhaber bei Rückgabe per E-Mail benachrichtigen",
+      "emailOnCheckinHelp": "Eine Bestätigungs-E-Mail an Kontakte und Mitarbeiter senden, wenn ein Artikel zurückgegeben wird.",
+      "notifyEffectiveHolderLabel": "Effektiven Inhaber benachrichtigen",
+      "notifyEffectiveHolderHelp": "Gilt für Artikel, die einem Asset oder Standort zugeordnet sind: auch den ermittelten effektiven Kontakt benachrichtigen, falls vorhanden.",
+      "agreementTextLabel": "Text der Übernahmevereinbarung",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Aktualisiert am {{date}}",
+      "agreementTextPlaceholder": "Geben Sie den Vereinbarungstext ein, der Inhabern bei erforderlicher Bestätigung angezeigt wird...",
+      "agreementTextHelp": "Durch Bearbeiten des Textes wird die Version erhöht. Jede Bestätigungsanfrage speichert die genaue angezeigte Version und Formulierung.",
+      "validation": {
+        "defaultPeriodRange": "Die Standard-Ausleihdauer muss eine ganze Zahl zwischen 1 und 3650 Tagen sein oder leer bleiben.",
+        "reminderLeadRange": "Die Vorlaufzeit für Erinnerungen muss eine ganze Zahl zwischen 1 und 365 Tagen sein oder leer bleiben.",
+        "agreementTooLong": "Der Text der Übernahmevereinbarung darf 50.000 Zeichen nicht überschreiten."
+      },
+      "errors": {
+        "readDenied": "Zugriff verweigert: Ausleih-Einstellungen für Assets können nicht angezeigt werden",
+        "updateDenied": "Zugriff verweigert: Ausleih-Einstellungen für Assets können nicht aktualisiert werden"
+      }
     }
   },
   "managedRole": {

@@ -5179,6 +5179,42 @@
       "noPrefixes": "Nessun prefisso cliente.",
       "openMenu": "Apri menu",
       "inactive": "Inattivo"
+    },
+    "checkout": {
+      "title": "Impostazioni di assegnazione",
+      "description": "Configura i periodi predefiniti di restituzione, le notifiche ai detentori e l’accordo di accettazione con versioni per le assegnazioni degli asset.",
+      "loadFailed": "Impossibile caricare le impostazioni di assegnazione degli asset.",
+      "saveFailed": "Impossibile salvare le impostazioni di assegnazione degli asset.",
+      "saved": "Impostazioni di assegnazione salvate",
+      "readOnly": "Puoi visualizzare le impostazioni di assegnazione. Per modificarle è necessaria l’autorizzazione di aggiornamento delle impostazioni di sistema.",
+      "defaultPeriodLabel": "Periodo predefinito di assegnazione (giorni)",
+      "defaultPeriodPlaceholder": "A tempo indeterminato",
+      "defaultPeriodHelp": "Lascia vuoto per assegnazioni a tempo indeterminato senza data di restituzione predefinita.",
+      "reminderLeadLabel": "Anticipo promemoria (giorni prima della scadenza)",
+      "reminderLeadPlaceholder": "Disattivato",
+      "reminderLeadHelp": "Invia promemoria di restituzione con questo anticipo rispetto alla data prevista. Lascia vuoto per disattivare i promemoria.",
+      "defaultRequiresAcceptanceLabel": "Imposta «Richiede accettazione» come predefinito",
+      "defaultRequiresAcceptanceHelp": "Se abilitato, le nuove assegnazioni richiedono per impostazione predefinita che il detentore accetti l’accordo.",
+      "emailOnCheckoutLabel": "Invia e-mail ai detentori all’assegnazione",
+      "emailOnCheckoutHelp": "Invia una ricevuta via e-mail ai contatti e al personale quando un articolo viene assegnato.",
+      "emailOnCheckinLabel": "Invia e-mail ai detentori alla restituzione",
+      "emailOnCheckinHelp": "Invia una ricevuta via e-mail ai contatti e al personale quando un articolo viene restituito.",
+      "notifyEffectiveHolderLabel": "Notifica il detentore effettivo",
+      "notifyEffectiveHolderHelp": "Si applica agli articoli detenuti da un asset o da una sede: notifica anche il contatto effettivo risolto quando presente.",
+      "agreementTextLabel": "Testo dell’accordo di accettazione",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Aggiornato il {{date}}",
+      "agreementTextPlaceholder": "Inserisci il testo dell’accordo mostrato ai detentori quando è richiesta l’accettazione...",
+      "agreementTextHelp": "La modifica del testo dell’accordo ne incrementa la versione. Ogni richiesta di accettazione registra la versione e il testo esatti mostrati.",
+      "validation": {
+        "defaultPeriodRange": "Il periodo predefinito di assegnazione deve essere un numero intero tra 1 e 3650 giorni oppure lasciato vuoto.",
+        "reminderLeadRange": "L’anticipo del promemoria deve essere un numero intero tra 1 e 365 giorni oppure lasciato vuoto.",
+        "agreementTooLong": "Il testo dell’accordo di accettazione non può superare i 50.000 caratteri."
+      },
+      "errors": {
+        "readDenied": "Autorizzazione negata: impossibile visualizzare le impostazioni di assegnazione degli asset",
+        "updateDenied": "Autorizzazione negata: impossibile aggiornare le impostazioni di assegnazione degli asset"
+      }
     }
   },
   "managedRole": {

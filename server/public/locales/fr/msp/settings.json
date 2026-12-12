@@ -5179,6 +5179,42 @@
       "noPrefixes": "Aucun préfixe client pour l’instant.",
       "openMenu": "Ouvrir le menu",
       "inactive": "Inactif"
+    },
+    "checkout": {
+      "title": "Paramètres d’attribution",
+      "description": "Configurez les durées d’emprunt par défaut, les notifications aux détenteurs et l’accord d’acceptation versionné pour les attributions d’actifs.",
+      "loadFailed": "Impossible de charger les paramètres d’attribution des actifs.",
+      "saveFailed": "Impossible d’enregistrer les paramètres d’attribution des actifs.",
+      "saved": "Paramètres d’attribution enregistrés",
+      "readOnly": "Vous pouvez consulter les paramètres d’attribution. Les modifier nécessite l’autorisation de mettre à jour les paramètres système.",
+      "defaultPeriodLabel": "Durée d’attribution par défaut (jours)",
+      "defaultPeriodPlaceholder": "Durée illimitée",
+      "defaultPeriodHelp": "Laissez vide pour des attributions sans date de retour par défaut.",
+      "reminderLeadLabel": "Délai de rappel (jours avant l’échéance)",
+      "reminderLeadPlaceholder": "Désactivé",
+      "reminderLeadHelp": "Envoie des rappels de retour ce nombre de jours avant la date d’échéance. Laissez vide pour désactiver les rappels.",
+      "defaultRequiresAcceptanceLabel": "Activer « Acceptation requise » par défaut",
+      "defaultRequiresAcceptanceHelp": "Lorsqu’activé, les nouvelles attributions exigent par défaut que le détenteur accepte l’accord.",
+      "emailOnCheckoutLabel": "Envoyer un e-mail aux détenteurs à l’attribution",
+      "emailOnCheckoutHelp": "Envoie un accusé par e-mail aux contacts et membres du personnel lorsqu’un équipement est attribué.",
+      "emailOnCheckinLabel": "Envoyer un e-mail aux détenteurs au retour",
+      "emailOnCheckinHelp": "Envoie un accusé par e-mail aux contacts et membres du personnel lorsqu’un équipement est restitué.",
+      "notifyEffectiveHolderLabel": "Notifier le détenteur effectif",
+      "notifyEffectiveHolderHelp": "S’applique aux équipements détenus par un actif ou un site : notifie également le contact effectif résolu lorsqu’il existe.",
+      "agreementTextLabel": "Texte de l’accord d’acceptation",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Mis à jour le {{date}}",
+      "agreementTextPlaceholder": "Saisissez le texte de l’accord affiché aux détenteurs lorsqu’une acceptation est requise...",
+      "agreementTextHelp": "Modifier le texte de l’accord incrémente sa version. Chaque demande d’acceptation enregistre la version et le texte exacts affichés.",
+      "validation": {
+        "defaultPeriodRange": "La durée d’attribution par défaut doit être un entier compris entre 1 et 3650 jours, ou rester vide.",
+        "reminderLeadRange": "Le délai de rappel doit être un entier compris entre 1 et 365 jours, ou rester vide.",
+        "agreementTooLong": "Le texte de l’accord d’acceptation ne peut pas dépasser 50 000 caractères."
+      },
+      "errors": {
+        "readDenied": "Autorisation refusée : impossible d’afficher les paramètres d’attribution des actifs",
+        "updateDenied": "Autorisation refusée : impossible de mettre à jour les paramètres d’attribution des actifs"
+      }
     }
   },
   "managedRole": {
