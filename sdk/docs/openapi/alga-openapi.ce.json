@@ -116,6 +116,9 @@
       "name": "Knowledge Base"
     },
     {
+      "name": "Licenses"
+    },
+    {
       "name": "Marketing v1"
     },
     {
@@ -7101,6 +7104,921 @@
       "AssetAuditErrorResponse": {
         "type": "object",
         "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "LicenseIdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Software license UUID from software_licenses.license_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "LicenseSeatCheckInParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Software license UUID from software_licenses.license_id."
+          },
+          "checkoutId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seat checkout UUID from checkouts.checkout_id."
+          }
+        },
+        "required": [
+          "id",
+          "checkoutId"
+        ]
+      },
+      "LicenseListQuery": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Page number. Defaults to 1."
+          },
+          "limit": {
+            "type": "string",
+            "description": "Page size, 1 through 100. Defaults to 25."
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses owned by this client."
+          },
+          "software_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses linked to this software catalog entry."
+          },
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Filter to licenses purchased from this vendor."
+          },
+          "search": {
+            "type": "string",
+            "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor."
+          },
+          "reassignable": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ],
+            "description": "Filter by whether seats can be reassigned after check-in."
+          }
+        }
+      },
+      "LicenseSeatsQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "description": "Seat checkout status filter. Defaults to open."
+          }
+        }
+      },
+      "CreateLicenseRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Display name of the software license."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Owning client UUID, or null for an MSP-internal license."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional software_catalog.software_id link."
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Optional vendors.vendor_id link."
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total seat count (>= 1). Defaults to 1."
+          },
+          "product_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "description": "Optional software product key. Stored exclusively in the tenant secret provider and never returned in plaintext on create, update, list, or detail responses."
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Purchase cost in minor units (e.g. cents)."
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3,
+            "description": "3-letter ISO 4217 currency code."
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date or timestamp."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "reassignable": {
+            "type": "boolean",
+            "description": "Whether checked-out seats may be checked back in and reassigned. Defaults to true."
+          },
+          "requires_acceptance": {
+            "type": "boolean",
+            "description": "Default acceptance requirement for seat checkouts. Defaults to false."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateLicenseRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Owning client UUID (cannot be changed while seats are checked out)."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total seat count (cannot be reduced below seats_used)."
+          },
+          "product_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096,
+            "description": "Omit to keep existing product key unchanged; pass null or empty string to delete it; pass a non-empty string to set or rotate it."
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 320
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 3
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "reassignable": {
+            "type": "boolean"
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CheckOutLicenseSeatRequest": {
+        "type": "object",
+        "properties": {
+          "holder": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "contact",
+                  "user",
+                  "asset"
+                ],
+                "description": "Holder kind allowed for license seats."
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "UUID of the contact, MSP user, or asset receiving the seat."
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ]
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional ISO 8601 expected check-in timestamp."
+          },
+          "checkout_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "api",
+              "rmm",
+              "bundle",
+              "import",
+              "merge",
+              "system",
+              "request",
+              "receiving",
+              "delivery",
+              "staging"
+            ],
+            "description": "Checkout source. Defaults to api for REST requests."
+          }
+        },
+        "required": [
+          "holder"
+        ]
+      },
+      "CheckInLicenseSeatRequest": {
+        "type": "object",
+        "properties": {
+          "checkin_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        }
+      },
+      "SoftwareLicense": {
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "license_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seats": {
+            "type": "integer"
+          },
+          "seats_used": {
+            "type": "integer"
+          },
+          "seats_available": {
+            "type": "integer"
+          },
+          "has_product_key": {
+            "type": "boolean",
+            "description": "True when a product key is stored in the tenant secret provider."
+          },
+          "product_key_masked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Masked preview of the stored product key (plaintext is never returned here)."
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "software_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licensed_to_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "licensed_to_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchase_cost": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "purchase_cost_currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termination_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reassignable": {
+            "type": "boolean"
+          },
+          "requires_acceptance": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant",
+          "license_id",
+          "name",
+          "client_id",
+          "software_id",
+          "manufacturer",
+          "vendor_id",
+          "seats",
+          "seats_used",
+          "seats_available",
+          "has_product_key",
+          "product_key_masked",
+          "client_name",
+          "software_name",
+          "vendor_name",
+          "licensed_to_name",
+          "licensed_to_email",
+          "purchase_date",
+          "purchase_cost",
+          "purchase_cost_currency",
+          "order_number",
+          "expiration_date",
+          "termination_date",
+          "notes",
+          "reassignable",
+          "requires_acceptance",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SoftwareLicenseSeat": {
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkout_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "license"
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "holder_kind": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "asset"
+            ]
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holder_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holder_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checked_out_at": {
+            "type": "string"
+          },
+          "checked_out_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checked_out_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checked_in_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkout_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "open",
+              "closed",
+              "rejected"
+            ]
+          },
+          "acceptance_state": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "accepted",
+              "declined"
+            ]
+          }
+        },
+        "required": [
+          "tenant",
+          "checkout_id",
+          "item_kind",
+          "item_id",
+          "quantity",
+          "holder_kind",
+          "holder_id",
+          "holder_name",
+          "client_id",
+          "checked_out_at",
+          "checked_out_by",
+          "expected_checkin_at",
+          "checked_in_at",
+          "checked_in_by",
+          "checkout_note",
+          "checkin_note",
+          "source",
+          "state",
+          "acceptance_state"
+        ]
+      },
+      "LicenseResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SoftwareLicense"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseListResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareLicense"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "limit",
+              "total",
+              "totalPages"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data",
+          "pagination"
+        ]
+      },
+      "LicenseDeleteResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              },
+              "license_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "deleted",
+              "license_id"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseProductKeyRevealResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "license_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "product_key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Plaintext product key from the tenant secret provider, or null if none is stored."
+              }
+            },
+            "required": [
+              "license_id",
+              "product_key"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseSeatResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SoftwareLicenseSeat"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseSeatListResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoftwareLicenseSeat"
+            }
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "LicenseErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
           "error": {
             "type": "object",
             "properties": {
@@ -50515,6 +51433,1166 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssetAuditErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses": {
+      "get": {
+        "summary": "List software licenses",
+        "description": "Returns paginated software licenses with seat usage counts and masked product key metadata. Plaintext product keys are never returned by this endpoint.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read"
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page number. Defaults to 1."
+            },
+            "required": false,
+            "description": "Page number. Defaults to 1.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page size, 1 through 100. Defaults to 25."
+            },
+            "required": false,
+            "description": "Page size, 1 through 100. Defaults to 25.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses owned by this client."
+            },
+            "required": false,
+            "description": "Filter to licenses owned by this client.",
+            "name": "client_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses linked to this software catalog entry."
+            },
+            "required": false,
+            "description": "Filter to licenses linked to this software catalog entry.",
+            "name": "software_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to licenses purchased from this vendor."
+            },
+            "required": false,
+            "description": "Filter to licenses purchased from this vendor.",
+            "name": "vendor_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor."
+            },
+            "required": false,
+            "description": "Case-insensitive substring match against license name, manufacturer, order number, licensee, client, software, or vendor.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Filter by whether seats can be reassigned after check-in."
+            },
+            "required": false,
+            "description": "Filter by whether seats can be reassigned after check-in.",
+            "name": "reassignable",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of software licenses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a software license",
+        "description": "Creates a software license record. If product_key is supplied, it is written exclusively to the tenant secret provider and returned only in masked form.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "create",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Software license created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}": {
+      "get": {
+        "summary": "Get a software license",
+        "description": "Returns software license details, seat usage counts, and masked product key metadata. Plaintext product keys are never returned here; use GET /api/v1/licenses/{id}/product-key with license:update.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Software license returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a software license",
+        "description": "Partially updates a software license. Omitting product_key preserves the stored secret; passing null or an empty string deletes it; passing a non-empty string sets or rotates it. Returns masked key metadata only.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Software license updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replace or update a software license",
+        "description": "Updates a software license using the same partial-update and product key semantics as PATCH /api/v1/licenses/{id}. Returns masked key metadata only.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLicenseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Software license updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a software license",
+        "description": "Deletes a software license and removes any stored product key from the tenant secret provider. Refuses deletion with 409 CONFLICT while any seats remain checked out.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "delete",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Software license deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseDeleteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/product-key": {
+      "get": {
+        "summary": "Reveal a software license product key",
+        "description": "Reveals the plaintext product key stored in the tenant secret provider. Requires license:update (license:read alone is refused with 403) and responds with Cache-Control: no-store.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plaintext product key returned with Cache-Control: no-store.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseProductKeyRevealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats": {
+      "get": {
+        "summary": "List software license seat checkouts",
+        "description": "Lists seat checkouts for a software license, filtered by status (open by default, closed, or all).",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "read",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ],
+              "description": "Seat checkout status filter. Defaults to open."
+            },
+            "required": false,
+            "description": "Seat checkout status filter. Defaults to open.",
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seat checkouts returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats/checkout": {
+      "post": {
+        "summary": "Check out a software license seat",
+        "description": "Checks out one seat of the license to a contact, MSP user, or asset holder through the transactional checkout engine. Requires license:update. Returns 409 CONFLICT when no seats are available.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckOutLicenseSeatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "License seat checked out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licenses/{id}/seats/{checkoutId}/checkin": {
+      "post": {
+        "summary": "Check in a software license seat",
+        "description": "Checks in an open seat checkout belonging to this license through the transactional checkout engine. Requires license:update. Refuses with 409 CONFLICT if the license is not reassignable or the seat is already closed, and 404 NOT_FOUND if checkoutId does not belong to this license.",
+        "tags": [
+          "Licenses"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "license",
+          "x-rbac-action": "update",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Software license UUID from software_licenses.license_id."
+            },
+            "required": true,
+            "description": "Software license UUID from software_licenses.license_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Seat checkout UUID from checkouts.checkout_id."
+            },
+            "required": true,
+            "description": "Seat checkout UUID from checkouts.checkout_id.",
+            "name": "checkoutId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInLicenseSeatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "License seat checked in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request body, query, or reference failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required license permission or product access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "License, seat checkout, or holder not found in this tenant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Operation conflicts with current seat allocations or license reassignability rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseErrorResponse"
                 }
               }
             }

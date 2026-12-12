@@ -204,7 +204,7 @@
   {
     "id": "T022",
     "description": "Integration: product key is stored via secret provider, masked in list/detail API, and revealed only with license:update; license RBAC enforced on CRUD",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F045",
       "F046",
