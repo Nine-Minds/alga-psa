@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Record di migrazione preparato non trovato.",
         "invalidConflictResolution": "Risoluzione del conflitto non valida.",
         "conflictResolutionState": "Le risoluzioni dei conflitti non possono cambiare mentre il processo è nello stato {{state}}.",
-        "fieldOverrideState": "Le sostituzioni di campo non possono cambiare mentre il processo è nello stato {{state}}."
+        "fieldOverrideState": "Le sostituzioni di campo non possono cambiare mentre il processo è nello stato {{state}}.",
+        "snipeItFilesInvalid": "Seleziona file di esportazione JSON Snipe-IT non vuoti (incluso hardware.json).",
+        "snipeItFeedMissing": "Feed Snipe-IT obbligatori mancanti: {{files}}.",
+        "snipeItFeedDuplicate": "Feed Snipe-IT duplicati: {{files}}. Seleziona un solo file per feed.",
+        "snipeItFeedUnknown": "File Snipe-IT non riconosciuti: {{files}}. Usa solo i nomi JSON Snipe-IT documentati.",
+        "snipeItUrlInvalid": "Inserisci un URL di base Snipe-IT http:// o https:// valido senza credenziali incorporate.",
+        "snipeItUrlUnsafe": "Questo URL Snipe-IT non è raggiungibile pubblicamente o ha tentato un reindirizzamento. Usa l'URL pubblico canonico di Snipe-IT.",
+        "snipeItTokenMissing": "Inserisci un token API Snipe-IT per estrarre i dati.",
+        "snipeItAuthFailed": "Snipe-IT ha rifiutato il token API. Verifica il token e i relativi permessi di lettura.",
+        "snipeItRateLimited": "Snipe-IT ha limitato la frequenza delle richieste. Attendi un momento e riprova.",
+        "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -2978,7 +2988,24 @@
         },
         "saved": "Configurazione salvata. Esegui la verifica preliminare per convalidarla rispetto ai record preparati.",
         "saving": "Salvataggio…",
-        "save": "Salva configurazione"
+        "save": "Salva configurazione",
+        "assetStatusMapping": {
+          "title": "Mappatura stati asset",
+          "description": "Conferma come le etichette di stato sorgente vengono mappate agli stati asset del tenant (pre-abbinate per etichetta e tipo).",
+          "empty": "Nessuna etichetta di stato sorgente trovata.",
+          "kind": "Tipo: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Mappatura fornitori",
+          "description": "Mappa facoltativamente i fornitori sorgente a fornitori esistenti. Lascia vuoto per abbinare o creare automaticamente per nome.",
+          "empty": "Nessun fornitore sorgente trovato."
+        },
+        "checkouts": {
+          "title": "Assegnazioni (staff MSP)",
+          "userMappingTitle": "Mappatura utenti MSP",
+          "userMappingDescription": "Conferma quale utente MSP attivo detiene ciascuna assegnazione dello staff (abbinato automaticamente via email quando possibile).",
+          "userMappingEmpty": "Nessun membro dello staff MSP nelle assegnazioni preparate."
+        }
       },
       "home": {
         "title": "Migrazioni",
@@ -3210,7 +3237,9 @@
         "service_policy_settings": "Impostazioni dei criteri di servizio",
         "service_policy_alerts": "Avvisi dei criteri di servizio",
         "service_categories": "Categorie di servizio",
-        "document_folder_rules": "Regole delle cartelle dei documenti"
+        "document_folder_rules": "Regole delle cartelle dei documenti",
+        "knowledge_article_clients": "Restrizioni per cliente degli articoli della knowledge base",
+        "checkouts": "Assegnazioni"
       },
       "states": {
         "uploaded": "Caricato",
@@ -3283,6 +3312,19 @@
         "checksumMismatch": "Il pacchetto archiviato è cambiato dopo la validazione, quindi non è stato preparato nulla. Caricarlo di nuovo.",
         "stagingFailed": "Non è stato possibile preparare il pacchetto validato. Riprovare.",
         "unknown": "Non è stato possibile preparare questa importazione."
+      },
+      "snipeIt": {
+        "instructions": "Connettiti a Snipe-IT tramite API di sola lettura per estrarre aziende, sedi, utenti, categorie, produttori, modelli, etichette di stato, fornitori, hardware con campi personalizzati, assegnazioni aperte e cronologia attività — oppure carica i file JSON salvati con alga-migrate snipeit pull.",
+        "modeLabel": "Metodo di importazione",
+        "modeApi": "Connetti all'API Snipe-IT (sola lettura)",
+        "modeFiles": "Carica file JSON Snipe-IT scaricati",
+        "baseUrlLabel": "URL di base Snipe-IT",
+        "apiTokenLabel": "Token API",
+        "tokenSecurityHint": "Usato una sola volta per richieste GET di sola lettura durante questa estrazione. Mai salvato, registrato o incluso nel pacchetto di migrazione.",
+        "accountHelp": "Mantieni la stessa chiave nelle reimportazioni da questa istanza Snipe-IT affinché gli asset associati conservino la loro identità di origine.",
+        "omissions": "L'hardware viene riconciliato con i dispositivi sincronizzati da RMM esistenti prima di scrivere dati. Licenze, accessori, consumabili e componenti vengono importati separatamente.",
+        "pulling": "Estrazione da Snipe-IT…",
+        "connectSubmit": "Estrai e avvia importazione"
       }
     },
     "jobDetails": {

@@ -490,6 +490,7 @@
       "recordInvalid": "Jeden z wybranych rekordów kosztu nabycia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie."
     },
     "loaners": {
+      "alreadyCheckedOut": "Powiązany zasób tej jednostki jest już wydany. Zwróć go przed ponownym wypożyczeniem.",
       "cannotLoanOut": "Tej jednostki nie można wypożyczyć.",
       "cannotLoanOutStatus": {
         "allocated": "Tej jednostki nie można wypożyczyć — jest obecnie zarezerwowana.",
@@ -504,7 +505,12 @@
       "clientRequired": "Wybierz klienta przed wypożyczeniem jednostki.",
       "conflict": "Ta aktualizacja wypożyczenia koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "dueDateInvalid": "Wybierz prawidłowy termin.",
+      "holderClientMismatch": "Wybrany kontakt nie należy do wybranego klienta ani właściciela tej jednostki.",
+      "holderNotFound": "Nie znaleziono wybranego klienta lub kontaktu. Odśwież i spróbuj ponownie.",
       "invalidReferenceUnitClient": "To nie wygląda na prawidłowe odwołanie do rekordu. Wybierz jednostkę i klienta z list.",
+      "invalidStockLocation": "Wybrana lokalizacja zwrotu jest nieprawidłowa lub nieaktywna. Wybierz inną lokalizację.",
+      "missingDefaultCompany": "Skonfiguruj domyślną firmę w Ustawieniach przed wypożyczeniem zapasów MSP.",
+      "noOpenCheckout": "Dla tej jednostki nie ma otwartego wypożyczenia. Odśwież i spróbuj ponownie.",
       "notOnLoan": "Ta jednostka nie jest wypożyczona.",
       "notOnLoanStatus": {
         "allocated": "Ta jednostka nie jest wypożyczona — jest obecnie zarezerwowana.",
@@ -517,7 +523,8 @@
         "returned": "Ta jednostka nie jest wypożyczona — jest obecnie zwrócona."
       },
       "recordInvalid": "Jeden z wybranych rekordów wypożyczenia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
-      "returnLocationRequired": "Wybierz lokalizację zwrotu."
+      "returnLocationRequired": "Wybierz lokalizację zwrotu.",
+      "sharedMailboxContact": "Wspólne skrzynki pocztowe nie mogą być posiadaczem wypożyczenia. Wybierz osobę lub zostaw Kontakt pusty."
     },
     "openingBalance": {
       "conflict": "Import koliduje z istniejącymi rekordami magazynowymi. Zweryfikuj plik ponownie i spróbuj jeszcze raz.",
@@ -1042,13 +1049,14 @@
     "daysOverdue": "{{n}} dni po terminie",
     "dueToday": "Termin dzisiaj",
     "dueInDays": "Termin za {{n}} dni",
-    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta lub produktu",
+    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta, kontaktu lub produktu",
     "columns": {
       "serial": "Nr seryjny",
       "product": "Produkt",
       "client": "Klient",
       "loaned": "Wypożyczono",
-      "due": "Termin"
+      "due": "Termin",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "{{n}} wypożyczonych",
@@ -1074,8 +1082,14 @@
       "client": "Klient",
       "dueDate": "Termin zwrotu",
       "returnLocation": "Zwróć do lokalizacji",
-      "locationPlaceholder": "Wybierz lokalizację…"
-    }
+      "locationPlaceholder": "Wybierz lokalizację…",
+      "contact": "Kontakt (opcjonalnie)",
+      "contactPlaceholder": "Opcjonalnie — zostaw puste, aby wypożyczyć klientowi",
+      "contactSelectClientFirst": "Najpierw wybierz klienta",
+      "contactLoading": "Wczytywanie kontaktów…",
+      "clearContact": "Wyczyść kontakt"
+    },
+    "loadContactsFailed": "Nie udało się wczytać kontaktów dla tego klienta."
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",

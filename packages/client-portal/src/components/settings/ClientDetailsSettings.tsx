@@ -308,6 +308,7 @@ export function ClientDetailsSettings() {
               clientId={clientDetails.client_id}
               isEditing={false}
               showContacts={false}
+              showEquipment={false}
             />
           </div>
         </div>
@@ -337,6 +338,7 @@ export function ClientDetailsSettings() {
             clientId={clientDetails.client_id}
             isEditing={true}
             showContacts={false}
+            showEquipment={false}
           />
         </DialogContent>
       </Dialog>

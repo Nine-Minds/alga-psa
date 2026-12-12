@@ -4,8 +4,12 @@
  * Documents page "Hudu" tab (F233, FR15): cross-company article list mirroring
  * Hudu's fixed 25-item pages — server-side search passthrough (debounced, the
  * documents-filters idiom), prev/next paging, resolved Alga client names with
- * an "Unmapped" badge fallback, and per-article deep-links. Pull-only: nothing
- * here writes to Hudu or persists article content in Alga.
+ * an "Unmapped" badge fallback, and per-article deep-links. Read-only: nothing
+ * here writes to Hudu.
+ *
+ * Phase 3 adds an "Imported" badge for articles the KB sync has already pulled
+ * into an in-app document, so a technician can tell at a glance which rows
+ * already exist on the Documents page.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -18,6 +22,7 @@ import { BookOpen, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listHuduArticlesAcrossCompanies } from '../../../lib/actions/integrations/huduGlobalDocsActions';
 import type { HuduGlobalArticlesResult } from '../../../lib/actions/integrations/huduGlobalDocsActions';
+import { listImportedHuduArticleIds } from '../../../lib/actions/integrations/huduKbSyncActions';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -28,6 +33,7 @@ export function HuduDocumentsTab() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<HuduGlobalArticlesResult | null>(null);
+  const [importedIds, setImportedIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -63,6 +69,25 @@ export function HuduDocumentsTab() {
       cancelled = true;
     };
   }, [page, search]);
+
+  // Imported ids are fetched once (not per page): the set is small and a stale
+  // badge after a background sync is cheaper than a request per paging click.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const imported = await listImportedHuduArticleIds();
+        if (!cancelled && imported.success) {
+          setImportedIds(new Set(imported.data.articleIds));
+        }
+      } catch {
+        // A missing badge is not worth surfacing an error for.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const hasMore = result?.state === 'ok' && result.hasMore;
 
@@ -171,6 +196,17 @@ export function HuduDocumentsTab() {
                           >
                             {article.name}
                           </span>
+                        )}
+                        {importedIds.has(String(article.id)) && (
+                          <Badge
+                            id={`hudu-docs-imported-${article.id}`}
+                            variant="success"
+                            className="ml-2"
+                          >
+                            {t('integrations.hudu.documentsTab.imported', {
+                              defaultValue: 'Imported',
+                            })}
+                          </Badge>
                         )}
                       </td>
                       <td className="py-2 pr-4">

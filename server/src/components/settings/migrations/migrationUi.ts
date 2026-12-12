@@ -177,6 +177,7 @@ export const MIGRATION_ENTITY_LABELS = {
   products: 'Products',
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
+  checkouts: 'Checkouts',
   people: 'People',
   work_boards: 'Boards',
   work_statuses: 'Statuses',
@@ -203,6 +204,7 @@ export const MIGRATION_ENTITY_LABELS = {
   document_text: 'Document text',
   document_blocks: 'Document blocks',
   knowledge_articles: 'Knowledge base articles',
+  knowledge_article_clients: 'Knowledge base article client restrictions',
   knowledge_relations: 'Knowledge article relations',
   workflow_definitions: 'Workflow definitions',
   workflow_versions: 'Workflow versions',
@@ -546,6 +548,46 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
     key: 'importExport.migration.errors.mspFeedUnknown',
     defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
   },
+  AMP_SNIPEIT_FILES_INVALID: {
+    key: 'importExport.migration.errors.snipeItFilesInvalid',
+    defaultValue: 'Select non-empty Snipe-IT JSON export files (including hardware.json).',
+  },
+  AMP_SNIPEIT_FEED_MISSING: {
+    key: 'importExport.migration.errors.snipeItFeedMissing',
+    defaultValue: 'Missing required Snipe-IT feed(s): {{files}}.',
+  },
+  AMP_SNIPEIT_FEED_DUPLICATE: {
+    key: 'importExport.migration.errors.snipeItFeedDuplicate',
+    defaultValue: 'Duplicate Snipe-IT feeds: {{files}}. Select only one file per feed.',
+  },
+  AMP_SNIPEIT_FEED_UNKNOWN: {
+    key: 'importExport.migration.errors.snipeItFeedUnknown',
+    defaultValue: 'Unrecognized Snipe-IT files: {{files}}. Use only the documented Snipe-IT JSON filenames.',
+  },
+  AMP_SNIPEIT_URL_INVALID: {
+    key: 'importExport.migration.errors.snipeItUrlInvalid',
+    defaultValue: 'Enter a valid Snipe-IT http:// or https:// base URL without embedded credentials.',
+  },
+  AMP_SNIPEIT_URL_UNSAFE: {
+    key: 'importExport.migration.errors.snipeItUrlUnsafe',
+    defaultValue: 'That Snipe-IT URL is not publicly reachable or attempted a redirect. Use the canonical public Snipe-IT URL.',
+  },
+  AMP_SNIPEIT_TOKEN_MISSING: {
+    key: 'importExport.migration.errors.snipeItTokenMissing',
+    defaultValue: 'Enter a Snipe-IT API token to pull data.',
+  },
+  AMP_SNIPEIT_AUTH_FAILED: {
+    key: 'importExport.migration.errors.snipeItAuthFailed',
+    defaultValue: 'Snipe-IT rejected the API token. Verify the token and its read permissions.',
+  },
+  AMP_SNIPEIT_RATE_LIMITED: {
+    key: 'importExport.migration.errors.snipeItRateLimited',
+    defaultValue: 'Snipe-IT rate-limited the pull request. Wait a moment and try again.',
+  },
+  AMP_SNIPEIT_PULL_FAILED: {
+    key: 'importExport.migration.errors.snipeItPullFailed',
+    defaultValue: 'Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.',
+  },
 
   IMPORT_EXPORT_PERMISSION_DENIED: {
     key: 'importExport.migration.errors.permissionDenied',
@@ -745,6 +787,7 @@ export const MIGRATION_TARGET_ENTITIES = {
   document_content: 'document_text',
   document_block_content: 'document_blocks',
   kb_articles: 'knowledge_articles',
+  kb_article_clients: 'knowledge_article_clients',
   kb_article_relations: 'knowledge_relations',
   workflow_definitions: 'workflow_definitions',
   workflow_definition_versions: 'workflow_versions',

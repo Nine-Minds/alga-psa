@@ -18,7 +18,12 @@ import {
  * tagged_entity resolver). A tag definition is read when SOME mapping of it is: the same
  * parent-visible-via-polymorphic-child rule documents use (`parentVisibleViaChildClients`).
  * Kinds with no client (workflow_form, knowledge_base_article, document) and definitions
- * nothing is mapped to resolve to no client, so they are not read: fail closed.
+ * nothing is mapped to resolve to no client, so they are not read: fail closed. A knowledge
+ * base article may be limited to particular clients (`kb_articles.client_scope`), but its
+ * clients are a join table rather than a column, so it stays unlisted here: a narrowed subject
+ * reads no article tag through these lists, which is stricter than the restriction asks. The KB
+ * surfaces' own tag lists narrow through the article read scope (`resolveKnowledgeBaseReadScope`),
+ * which carries the restriction.
  *
  * Tags follow the `tag` resource type. A subject with no bundle rule naming it is not narrowed.
  */

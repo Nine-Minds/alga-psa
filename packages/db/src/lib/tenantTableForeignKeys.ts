@@ -515,6 +515,8 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'invoices', parent: 'tickets', column: 'ticket_id', deleteRule: 'SET NULL', name: 'invoices_ticket_fk' },
   { child: 'job_details', parent: 'jobs', column: 'job_id', deleteRule: 'NO ACTION', name: 'job_details_tenant_job_id_foreign' },
   { child: 'jobs', parent: 'users', column: 'user_id', deleteRule: 'NO ACTION', name: 'jobs_tenant_user_id_foreign' },
+  { child: 'kb_article_clients', parent: 'kb_articles', column: 'article_id', deleteRule: 'CASCADE', name: 'kb_article_clients_article_foreign' },
+  { child: 'kb_article_clients', parent: 'clients', column: 'client_id', deleteRule: 'CASCADE', name: 'kb_article_clients_client_foreign' },
   { child: 'kb_article_relations', parent: 'kb_articles', column: 'source_article_id', deleteRule: 'CASCADE', name: 'kb_article_relations_tenant_source_article_id_foreign' },
   { child: 'kb_article_relations', parent: 'kb_articles', column: 'target_article_id', deleteRule: 'CASCADE', name: 'kb_article_relations_tenant_target_article_id_foreign' },
   { child: 'kb_article_relations', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'kb_article_relations_tenant_foreign' },

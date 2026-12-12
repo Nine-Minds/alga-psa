@@ -68,6 +68,24 @@ describe('importAllHuduClients', () => {
     await expect(importAllHuduClients()).rejects.toThrow(/insufficient permissions/);
     expect(runHuduTenantSyncMock).not.toHaveBeenCalled();
   });
+
+  it('scopes the run to assets for a caller without system_settings:update', async () => {
+    // The contact/KB phases write contacts, documents and Hudu records; every
+    // action that configures or triggers them demands system_settings update,
+    // so an asset-only technician must not reach them through this button.
+    hasPermissionMock.mockImplementation(
+      async (_user: unknown, resource: string) => resource === 'asset'
+    );
+    const { importAllHuduClients } = await loadActions();
+
+    await importAllHuduClients();
+
+    expect(runHuduTenantSyncMock).toHaveBeenCalledWith(TENANT, {
+      importNew: true,
+      actorUserId: 'clicker',
+      phases: { assets: true, contacts: false, kb: false },
+    });
+  });
 });
 
 describe('syncAllHuduClients', () => {
@@ -75,6 +93,21 @@ describe('syncAllHuduClients', () => {
     const { syncAllHuduClients } = await loadActions();
     await syncAllHuduClients();
     expect(runHuduTenantSyncMock).toHaveBeenCalledWith(TENANT, { importNew: false, actorUserId: 'clicker' });
+  });
+
+  it('scopes the run to assets for a caller without system_settings:update', async () => {
+    hasPermissionMock.mockImplementation(
+      async (_user: unknown, resource: string) => resource === 'asset'
+    );
+    const { syncAllHuduClients } = await loadActions();
+
+    await syncAllHuduClients();
+
+    expect(runHuduTenantSyncMock).toHaveBeenCalledWith(TENANT, {
+      importNew: false,
+      actorUserId: 'clicker',
+      phases: { assets: true, contacts: false, kb: false },
+    });
   });
 });
 

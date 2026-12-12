@@ -241,7 +241,7 @@
   {
     "id": "F030",
     "description": "Loaner loanOut, loanReturn and updateLoanDueDate go through the checkout engine (client required, contact optional), keep stock_units status and loan_due_at mirrored, and the Loaners screen, loaners-out report and overdue view read the ledger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C5"
     ]
@@ -487,7 +487,7 @@
   {
     "id": "F060",
     "description": "Contact, MSP user and client location pages show an Equipment section listing held assets, license seats, accessories and components",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G6",
       "UX / UI Notes"
@@ -496,7 +496,7 @@
   {
     "id": "F061",
     "description": "Printable equipment-held sheet per contact, user and location",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I2"
     ]
@@ -625,7 +625,7 @@
   {
     "id": "F077",
     "description": "Migration spec and appliers support checkouts, licenses, client stock locations and product stock as importable entities with external identifiers",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4",
       "FR-J J6"
@@ -634,7 +634,7 @@
   {
     "id": "F078",
     "description": "Snipe-IT connector authenticates with base URL and API token and pulls companies, locations, users, categories, manufacturers, models, status labels, suppliers and hardware with custom fields",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -650,7 +650,7 @@
   {
     "id": "F080",
     "description": "Snipe-IT mapping: companies to clients, users to contacts or MSP users, locations to client locations, models/categories to asset types and manufacturer/model, status labels to statuses, suppliers to vendors, with operator confirmation in preview (through FR-K reconciliation)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J2"
     ]
@@ -658,7 +658,7 @@
   {
     "id": "F081",
     "description": "Snipe-IT hardware imports as assets with serial, tag, purchase, warranty, notes and custom fields, and open checkouts import as engine checkouts preserving dates",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J3"
     ]
@@ -698,7 +698,7 @@
   {
     "id": "F086",
     "description": "Checkout to a client holder is supported and shown with a client chip on asset, list, ledger and client pages",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A1",
       "Decisions"
@@ -707,7 +707,7 @@
   {
     "id": "F087",
     "description": "MSP-owned assets use the tenant's own client record as client_id and can be created and checked out to MSP users or lent to any client's contact, location or client",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A4",
       "Decisions"
@@ -808,7 +808,7 @@
   {
     "id": "F099",
     "description": "Snipe-IT connector pulls open checkouts and checkout activity history in part 1",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1",
       "FR-J J7"
@@ -876,7 +876,7 @@
   {
     "id": "F107",
     "description": "Snipe-IT hardware reconciles against existing assets through FR-K so RMM-synced devices are enriched, not duplicated",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J9"
     ]

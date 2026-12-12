@@ -652,7 +652,9 @@
       "locationsLoadFailed": "Det gick inte att läsa in platser för den här kunden",
       "updateFailed": "Det gick inte att uppdatera tillgången",
       "validation": "Korrigera de markerade fälten innan du sparar.",
-      "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden"
+      "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden",
+      "mspDefaultCompanyMissing": "Inget standardföretag är konfigurerat för din organisation. Ange ett standardföretag i inställningarna innan du sparar en MSP-ägd tillgång.",
+      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag."
     },
     "actions": {
       "viewClient": "Visa kund",
@@ -730,7 +732,8 @@
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj en leverantör",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Kundens standard"
+      "clientDefaultProfile": "Kundens standard",
+      "loadingOwnCompany": "Läser in ditt företag…"
     },
     "statusOptions": {
       "active": "Aktiv",
@@ -767,7 +770,8 @@
       "custom": "Detaljer för {{typeName}}"
     },
     "help": {
-      "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem."
+      "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem.",
+      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}})."
     },
     "ownership": {
       "client": "Kundägd",
@@ -2046,7 +2050,10 @@
       "removeDocuments": "Behörighet saknas: Du kan inte ta bort dokument från tillgångar",
       "readAssetStatuses": "Åtkomst nekad: kan inte läsa tillgångsstatusar",
       "manageAssetStatuses": "Åtkomst nekad: kan inte hantera tillgångsstatusar",
-      "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar"
+      "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar",
+      "readUsers": "Åtkomst nekad: Kan inte läsa användare",
+      "readContacts": "Åtkomst nekad: Kan inte läsa kontakter",
+      "readClients": "Åtkomst nekad: Kan inte läsa kunder"
     },
     "asset": {
       "tagAlreadyExists": "Den här tillgångsetiketten används redan eller är reserverad. Skanna den för att hitta den befintliga tillgången eller ange en annan etikett.",
@@ -2076,7 +2083,9 @@
       "contactUnavailable": "Den valda kontakten är inte tillgänglig för den här kunden.",
       "vendorUnavailable": "Den valda leverantören är inte tillgänglig.",
       "workspaceMember": "Den här tillgången hör till en delad arbetsplats och kan därför inte tilldelas en enskild person.",
-      "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden."
+      "billingProfileUnavailable": "Den valda faktureringsprofilen är inte tillgänglig för den här kunden.",
+      "mspDefaultCompanyMissing": "Det går inte att spara en MSP-ägd tillgång eftersom denna klientorganisation inte har något standardföretag konfigurerat.",
+      "mspClientMismatch": "MSP-ägda tillgångar måste tillhöra ditt eget företags kundpost."
     },
     "assetGroup": {
       "not_found": "Tillgångsgruppen hittades inte.",
@@ -2184,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Tillgångar",
+    "title": "Utrustning",
     "empty": "Inga tillgångar är tilldelade den här kontakten.",
     "sharedWorkspaces": "Delade arbetsplatser",
     "memberCount_one": "{{count}} tillgång",
@@ -2585,7 +2594,8 @@
     },
     "actions": {
       "checkOut": "Lämna ut",
-      "checkIn": "Lämna tillbaka"
+      "checkIn": "Lämna tillbaka",
+      "transfer": "Överför"
     },
     "badges": {
       "overdue": "Förfallen"
@@ -2613,13 +2623,20 @@
         "selectAsset": "Välj en tillgång",
         "searchAssets": "Sök kundtillgångar...",
         "expectedCheckin": "Valfritt återlämningsdatum",
-        "note": "Valfri utlämningsanteckning"
+        "note": "Valfri utlämningsanteckning",
+        "selectClient": "Välj en kund"
       },
       "errors": {
         "holderRequired": "Välj en mottagare innan utlämning.",
         "failed": "Det gick inte att lämna ut tillgången."
       },
-      "thisClient": "Denna kund"
+      "thisClient": "Denna kund",
+      "transferTitle": "Överför tillgång",
+      "transferToLabel": "Överför till",
+      "transferSubmit": "Överför",
+      "transferring": "Överför...",
+      "transferSuccess": "Tillgång överförd",
+      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund."
     },
     "checkIn": {
       "title": "Lämna tillbaka tillgång",
@@ -2653,6 +2670,82 @@
         "due": "Förväntad retur",
         "checkedIn": "Återlämnad",
         "details": "Detaljer"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Utrustning",
+    "loading": "Laddar utrustning...",
+    "viaAsset": "Genom {{asset}}",
+    "dueDate": "Förfaller {{date}}",
+    "expiresOn": "Löper ut {{date}}",
+    "quantityBadge": "Antal {{quantity}}",
+    "installedIn": "I {{asset}}",
+    "actions": {
+      "printSheet": "Skriv ut utrustningsblad"
+    },
+    "badges": {
+      "overdue": "Förfallen"
+    },
+    "sections": {
+      "assets": "Tillgångar",
+      "licenseSeats": "Licensplatser",
+      "accessories": "Tillbehör",
+      "components": "Komponenter"
+    },
+    "empty": {
+      "contact": "Denna kontakt innehar för närvarande ingen utrustning.",
+      "user": "Denna användare innehar för närvarande ingen utrustning.",
+      "location": "Denna plats innehar för närvarande ingen utrustning."
+    },
+    "errors": {
+      "permissionDenied": "Du saknar behörighet att visa innehavd utrustning."
+    },
+    "sheet": {
+      "title": "Innehavd utrustning — {{name}}",
+      "fallbackTitle": "Innehavd utrustning",
+      "back": "Tillbaka",
+      "previewCaption": "Utskriftsvänlig sammanställning av innehavd utrustning",
+      "direct": "Direkt",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "MSP-användare",
+        "location": "Kundplats"
+      },
+      "fields": {
+        "holderType": "Innehavartyp",
+        "client": "Kund",
+        "email": "E-post",
+        "address": "Adress",
+        "generatedAt": "Skapad"
+      },
+      "sections": {
+        "components": "Komponenter (installerade i innehavda tillgångar)"
+      },
+      "columns": {
+        "assetName": "Namn",
+        "assetTag": "Tillgångsetikett",
+        "type": "Typ",
+        "serialNumber": "Serienummer",
+        "status": "Tillstånd",
+        "checkedOut": "Utcheckad",
+        "dueDate": "Returdatum",
+        "notes": "Anteckningar",
+        "licenseName": "Licens",
+        "manufacturer": "Tillverkare",
+        "expiration": "Utgångsdatum",
+        "heldVia": "Innehas via",
+        "accessoryName": "Tillbehör",
+        "quantity": "Antal",
+        "originLocation": "Ursprungslager",
+        "componentName": "Komponent",
+        "installedInAsset": "Installerad i tillgång"
+      },
+      "empty": {
+        "assets": "Inga tillgångar innehavda för närvarande.",
+        "licenseSeats": "Inga licensplatser innehavda för närvarande.",
+        "accessories": "Inga tillbehör innehavda för närvarande.",
+        "components": "Inga komponenter installerade i innehavda tillgångar."
       }
     }
   }

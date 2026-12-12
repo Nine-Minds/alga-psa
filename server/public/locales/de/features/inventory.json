@@ -490,6 +490,7 @@
       "recordInvalid": "Einer der ausgewählten Einstandskostendatensätze ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut."
     },
     "loaners": {
+      "alreadyCheckedOut": "Das verknüpfte Asset dieser Einheit ist bereits ausgecheckt. Checken Sie es vor dem Verleihen wieder ein.",
       "cannotLoanOut": "Diese Einheit kann nicht verliehen werden.",
       "cannotLoanOutStatus": {
         "allocated": "Diese Einheit kann nicht verliehen werden – sie ist derzeit zugewiesen.",
@@ -504,7 +505,12 @@
       "clientRequired": "Wählen Sie einen Kunden aus, bevor Sie die Einheit verleihen.",
       "conflict": "Diese Leihgeräteaktualisierung steht im Konflikt mit einem vorhandenen Datensatz. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "dueDateInvalid": "Wählen Sie ein gültiges Fälligkeitsdatum.",
+      "holderClientMismatch": "Der ausgewählte Kontakt gehört nicht zum gewählten Kunden oder Eigentümer dieser Einheit.",
+      "holderNotFound": "Der ausgewählte Kunde oder Kontakt wurde nicht gefunden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "invalidReferenceUnitClient": "Das sieht nicht nach einem gültigen Datensatzverweis aus. Wählen Sie die Einheit und den Kunden aus den Listen aus.",
+      "invalidStockLocation": "Der ausgewählte Rückgabeort ist ungültig oder inaktiv. Wählen Sie einen anderen Ort.",
+      "missingDefaultCompany": "Konfigurieren Sie in den Einstellungen ein Standardunternehmen, bevor Sie MSP-Bestand verleihen.",
+      "noOpenCheckout": "Für diese Einheit existiert kein offener Leih-Checkout. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "notOnLoan": "Diese Einheit ist nicht verliehen.",
       "notOnLoanStatus": {
         "allocated": "Diese Einheit ist nicht verliehen – sie ist derzeit zugewiesen.",
@@ -517,7 +523,8 @@
         "returned": "Diese Einheit ist nicht verliehen – sie ist derzeit zurückgegeben."
       },
       "recordInvalid": "Einer der ausgewählten Leihgerätedatensätze ist nicht mehr gültig. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "returnLocationRequired": "Wählen Sie einen Rückgabestandort aus."
+      "returnLocationRequired": "Wählen Sie einen Rückgabestandort aus.",
+      "sharedMailboxContact": "Freigegebene Postfächer können kein Leihgerät halten. Wählen Sie eine Person oder lassen Sie Kontakt leer."
     },
     "openingBalance": {
       "conflict": "Der Import steht im Konflikt mit vorhandenen Bestandsdatensätzen. Prüfen Sie die Datei erneut und versuchen Sie es noch einmal.",
@@ -1042,13 +1049,14 @@
     "daysOverdue": "{{n}} T überfällig",
     "dueToday": "Heute fällig",
     "dueInDays": "Fällig in {{n}} T",
-    "searchPlaceholder": "Nach Seriennummer, MAC, Kunde oder Produkt suchen",
+    "searchPlaceholder": "Nach Seriennummer, MAC, Kunde, Kontakt oder Produkt suchen",
     "columns": {
       "serial": "Seriennummer",
       "product": "Produkt",
       "client": "Kunde",
       "loaned": "Verliehen",
-      "due": "Fällig"
+      "due": "Fällig",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "{{n}} verliehen",
@@ -1074,8 +1082,14 @@
       "client": "Kunde",
       "dueDate": "Fälligkeitsdatum",
       "returnLocation": "Rückgabe an Standort",
-      "locationPlaceholder": "Standort auswählen…"
-    }
+      "locationPlaceholder": "Standort auswählen…",
+      "contact": "Kontakt (optional)",
+      "contactPlaceholder": "Optional — für Kundenausleihe leer lassen",
+      "contactSelectClientFirst": "Zuerst einen Kunden auswählen",
+      "contactLoading": "Kontakte werden geladen…",
+      "clearContact": "Kontakt entfernen"
+    },
+    "loadContactsFailed": "Kontakte für diesen Kunden konnten nicht geladen werden."
   },
   "locations": {
     "addLocation": "Standort hinzufügen",

@@ -1,0 +1,428 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import useSWR from 'swr';
+import { Cpu, HardDrive, KeyRound, Package, Printer } from 'lucide-react';
+import type {
+  EquipmentHolderKind,
+  HolderEquipmentResult,
+  HolderHeldAsset,
+} from '@alga-psa/types';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getHolderEquipment } from '../../actions/holderEquipmentActions';
+import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
+import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
+import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
+import { assetStatusLabel } from '../../lib/assetStatus';
+import {
+  acceptanceBadgeVariant,
+  acceptanceStateLabel,
+  formatCheckoutInstant,
+  formatExpectedCheckinDate,
+} from '../checkouts/checkoutUiUtils';
+
+export interface HolderEquipmentSectionProps {
+  holderKind: EquipmentHolderKind;
+  holderId: string;
+  id?: string;
+  title?: string;
+  /** Visual container variant matching the host surface. */
+  variant?: 'tile' | 'card' | 'embedded';
+  /** Show the link to the printable equipment-held sheet (default true). */
+  showPrintAction?: boolean;
+  /** Optional custom status label formatter (defaults to tenant asset status registry). */
+  formatAssetStatus?: (row: HolderHeldAsset) => string;
+  /** Optional extra footer rendered inside the container (e.g. Contact shared workspaces). */
+  extraFooter?: React.ReactNode;
+  /** When true, prevents BentoTileEmpty from collapsing the tile (e.g. when extraFooter has content). */
+  suppressEmptyCollapse?: boolean;
+}
+
+export function buildEquipmentSheetHref(holderKind: EquipmentHolderKind, holderId: string): string {
+  return `/msp/assets/equipment-sheet/${encodeURIComponent(holderKind)}/${encodeURIComponent(holderId)}`;
+}
+
+export function HolderEquipmentSection({
+  holderKind,
+  holderId,
+  id = `holder-equipment-${holderKind}`,
+  title,
+  variant = 'tile',
+  showPrintAction = true,
+  formatAssetStatus,
+  extraFooter,
+  suppressEmptyCollapse = false,
+}: HolderEquipmentSectionProps) {
+  const { t } = useTranslation('msp/assets');
+  const { statuses: assetStatuses } = useAssetStatusRegistry();
+  const { openAsset, drawerProps } = useAssetDetailDrawer();
+
+  const { data: result, isLoading } = useSWR(
+    holderId ? ['holder-equipment', holderKind, holderId] : null,
+    async ([, kind, hid]) => getHolderEquipment(kind as EquipmentHolderKind, hid as string),
+  );
+
+  const permissionDenied = result ? isActionPermissionError(result) : false;
+  const actionError = result && !permissionDenied && isActionMessageError(result)
+    ? getErrorMessage(result)
+    : null;
+  const equipment: HolderEquipmentResult | null =
+    result && !permissionDenied && !actionError ? (result as HolderEquipmentResult) : null;
+
+  const assets = equipment?.assets ?? [];
+  const licenseSeats = equipment?.license_seats ?? [];
+  const accessories = equipment?.accessories ?? [];
+  const components = equipment?.components ?? [];
+
+  const hasAssets = assets.length > 0;
+  const hasLicenseSeats = licenseSeats.length > 0;
+  const hasAccessories = accessories.length > 0;
+  const hasComponents = components.length > 0;
+  const hasAnyEquipment = hasAssets || hasLicenseSeats || hasAccessories || hasComponents;
+
+  const resolvedTitle = title ?? t('holderEquipment.title', { defaultValue: 'Equipment' });
+  const sheetHref = buildEquipmentSheetHref(holderKind, holderId);
+
+  const emptyMessage = holderKind === 'contact'
+    ? t('holderEquipment.empty.contact', { defaultValue: 'No equipment currently held by this contact.' })
+    : holderKind === 'user'
+      ? t('holderEquipment.empty.user', { defaultValue: 'No equipment currently held by this user.' })
+      : t('holderEquipment.empty.location', { defaultValue: 'No equipment currently held at this location.' });
+
+  const renderAssetStatus = (row: HolderHeldAsset): string =>
+    formatAssetStatus ? formatAssetStatus(row) : assetStatusLabel(t, row.asset_status, assetStatuses);
+
+  const printAction = showPrintAction && !permissionDenied && !actionError && holderId ? (
+    <Button
+      id={`${id}-print-sheet`}
+      variant="ghost"
+      size="sm"
+      asChild
+      className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
+    >
+      <Link href={sheetHref} id={`${id}-print-sheet-link`}>
+        <Printer className="h-3.5 w-3.5 mr-1.5" />
+        {t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
+      </Link>
+    </Button>
+  ) : null;
+
+  const content = (
+    <>
+      {isLoading ? (
+        <p id={`${id}-loading`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+          {t('holderEquipment.loading', { defaultValue: 'Loading equipment...' })}
+        </p>
+      ) : permissionDenied ? (
+        <p id={`${id}-permission-denied`} className="text-xs text-[rgb(var(--color-text-400))] py-1">
+          {t('holderEquipment.errors.permissionDenied', {
+            defaultValue: 'You do not have permission to view held equipment.',
+          })}
+        </p>
+      ) : actionError ? (
+        <p id={`${id}-error`} className="text-xs text-[rgb(var(--badge-error-text))] py-1">
+          {actionError}
+        </p>
+      ) : !hasAnyEquipment ? (
+        variant === 'tile' ? (
+          suppressEmptyCollapse ? (
+            <BentoTileEmptyScope>
+              <BentoTileEmpty id={`${id}-empty`}>{emptyMessage}</BentoTileEmpty>
+            </BentoTileEmptyScope>
+          ) : (
+            <BentoTileEmpty id={`${id}-empty`}>{emptyMessage}</BentoTileEmpty>
+          )
+        ) : (
+          <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))] py-1">
+            {emptyMessage}
+          </p>
+        )
+      ) : (
+        <div className="space-y-3">
+          {hasAssets && (
+            <div id={`${id}-assets-group`}>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+                <HardDrive className="h-3 w-3" />
+                <span>
+                  {t('holderEquipment.sections.assets', { defaultValue: 'Assets' })} ({assets.length})
+                </span>
+              </div>
+              <div className="divide-y divide-[rgb(var(--color-border-100))]">
+                {assets.map((row) => {
+                  const dueDate = formatExpectedCheckinDate(row.expected_checkin_at);
+                  const acceptanceVariant = acceptanceBadgeVariant(row.acceptance_state);
+                  const statusLabel = renderAssetStatus(row);
+
+                  return (
+                    <button
+                      key={row.checkout_id}
+                      id={`${id}-asset-${row.asset_id}`}
+                      type="button"
+                      onClick={() => openAsset(row.asset_id)}
+                      className="flex w-full items-start justify-between gap-3 py-2 text-left text-sm hover:underline"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
+                            {row.asset_name}
+                          </span>
+                          {row.held_via_asset_name && (
+                            <Badge variant="default" size="sm">
+                              {t('holderEquipment.viaAsset', {
+                                defaultValue: 'Via {{asset}}',
+                                asset: row.held_via_asset_name,
+                              })}
+                            </Badge>
+                          )}
+                          {row.is_overdue && (
+                            <Badge variant="error" size="sm">
+                              {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
+                            </Badge>
+                          )}
+                          {acceptanceVariant && (
+                            <Badge variant={acceptanceVariant} size="sm">
+                              {acceptanceStateLabel(t, row.acceptance_state)}
+                            </Badge>
+                          )}
+                        </div>
+                        {dueDate && (
+                          <div className="text-xs text-[rgb(var(--color-text-500))] mt-0.5">
+                            {t('holderEquipment.dueDate', {
+                              defaultValue: 'Due {{date}}',
+                              date: dueDate,
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                        {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {hasLicenseSeats && (
+            <div
+              id={`${id}-licenses-group`}
+              className={hasAssets ? 'border-t border-[rgb(var(--color-border-100))] pt-3' : undefined}
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+                <KeyRound className="h-3 w-3" />
+                <span>
+                  {t('holderEquipment.sections.licenseSeats', { defaultValue: 'License seats' })} ({licenseSeats.length})
+                </span>
+              </div>
+              <div className="divide-y divide-[rgb(var(--color-border-100))]">
+                {licenseSeats.map((seat) => {
+                  const expirationDate = formatCheckoutInstant(seat.expiration_date);
+                  return (
+                    <div
+                      key={seat.checkout_id}
+                      id={`${id}-license-${seat.checkout_id}`}
+                      className="flex items-start justify-between gap-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
+                            {seat.license_name}
+                          </span>
+                          {seat.held_via_asset_name && (
+                            <Badge variant="default" size="sm">
+                              {t('holderEquipment.viaAsset', {
+                                defaultValue: 'Via {{asset}}',
+                                asset: seat.held_via_asset_name,
+                              })}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                        {[
+                          seat.manufacturer,
+                          expirationDate
+                            ? t('holderEquipment.expiresOn', {
+                                defaultValue: 'Expires {{date}}',
+                                date: expirationDate,
+                              })
+                            : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {hasAccessories && (
+            <div
+              id={`${id}-accessories-group`}
+              className={hasAssets || hasLicenseSeats ? 'border-t border-[rgb(var(--color-border-100))] pt-3' : undefined}
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+                <Package className="h-3 w-3" />
+                <span>
+                  {t('holderEquipment.sections.accessories', { defaultValue: 'Accessories' })} ({accessories.length})
+                </span>
+              </div>
+              <div className="divide-y divide-[rgb(var(--color-border-100))]">
+                {accessories.map((item) => {
+                  const dueDate = formatExpectedCheckinDate(item.expected_checkin_at);
+                  return (
+                    <div
+                      key={item.checkout_id}
+                      id={`${id}-accessory-${item.checkout_id}`}
+                      className="flex items-start justify-between gap-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
+                            {item.product_name}
+                          </span>
+                          <Badge variant="info" size="sm">
+                            {t('holderEquipment.quantityBadge', {
+                              defaultValue: 'Qty {{quantity}}',
+                              quantity: item.quantity,
+                            })}
+                          </Badge>
+                          {item.is_overdue && (
+                            <Badge variant="error" size="sm">
+                              {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                        {[
+                          item.origin_stock_location_name,
+                          dueDate
+                            ? t('holderEquipment.dueDate', {
+                                defaultValue: 'Due {{date}}',
+                                date: dueDate,
+                              })
+                            : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {hasComponents && (
+            <div
+              id={`${id}-components-group`}
+              className={
+                hasAssets || hasLicenseSeats || hasAccessories
+                  ? 'border-t border-[rgb(var(--color-border-100))] pt-3'
+                  : undefined
+              }
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] mb-1">
+                <Cpu className="h-3 w-3" />
+                <span>
+                  {t('holderEquipment.sections.components', { defaultValue: 'Components' })} ({components.length})
+                </span>
+              </div>
+              <div className="divide-y divide-[rgb(var(--color-border-100))]">
+                {components.map((component) => (
+                  <div
+                    key={component.checkout_id}
+                    id={`${id}-component-${component.checkout_id}`}
+                    className="flex items-start justify-between gap-3 py-2 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-medium text-[rgb(var(--color-text-800))]">
+                          {component.product_name}
+                        </span>
+                        <Badge variant="info" size="sm">
+                          {t('holderEquipment.quantityBadge', {
+                            defaultValue: 'Qty {{quantity}}',
+                            quantity: component.quantity,
+                          })}
+                        </Badge>
+                      </div>
+                    </div>
+                    <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                      {t('holderEquipment.installedIn', {
+                        defaultValue: 'In {{asset}}',
+                        asset: component.parent_asset_name,
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {extraFooter}
+
+      <AssetDetailDrawerClient {...drawerProps} />
+    </>
+  );
+
+  if (variant === 'card') {
+    return (
+      <Card id={`${id}-card`}>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <HardDrive className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
+              <span>{resolvedTitle}</span>
+            </CardTitle>
+            {printAction}
+          </div>
+        </CardHeader>
+        <CardContent>{content}</CardContent>
+      </Card>
+    );
+  }
+
+  if (variant === 'embedded') {
+    return (
+      <div
+        id={`${id}-embedded`}
+        className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3"
+      >
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[rgb(var(--color-text-700))]">
+            <HardDrive className="h-3.5 w-3.5 text-[rgb(var(--color-primary-500))]" />
+            <span>{resolvedTitle}</span>
+          </div>
+          {printAction}
+        </div>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <BentoTile
+      id={`${id}-tile`}
+      title={resolvedTitle}
+      icon={<HardDrive className="h-4 w-4" />}
+      action={printAction}
+    >
+      {content}
+    </BentoTile>
+  );
+}
+
+export default HolderEquipmentSection;

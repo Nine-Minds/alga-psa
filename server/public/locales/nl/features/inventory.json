@@ -490,6 +490,7 @@
       "recordInvalid": "Een van de geselecteerde aankomstkostenrecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw."
     },
     "loaners": {
+      "alreadyCheckedOut": "Het gekoppelde asset van deze eenheid is al uitgecheckt. Check het eerst in voordat u het uitleent.",
       "cannotLoanOut": "Deze eenheid kan niet worden uitgeleend.",
       "cannotLoanOutStatus": {
         "allocated": "Deze eenheid kan niet worden uitgeleend — deze is momenteel gereserveerd.",
@@ -504,7 +505,12 @@
       "clientRequired": "Kies een klant voordat u de eenheid uitleent.",
       "conflict": "Deze leenupdate is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
       "dueDateInvalid": "Kies een geldige vervaldatum.",
+      "holderClientMismatch": "De geselecteerde contactpersoon hoort niet bij de gekozen klant of eigenaar van deze eenheid.",
+      "holderNotFound": "De geselecteerde klant of contactpersoon kon niet worden gevonden. Vernieuw en probeer opnieuw.",
       "invalidReferenceUnitClient": "Dit lijkt geen geldige recordverwijzing. Kies de eenheid en de klant uit de lijsten.",
+      "invalidStockLocation": "De geselecteerde retourlocatie is ongeldig of inactief. Kies een andere locatie.",
+      "missingDefaultCompany": "Configureer een standaardbedrijf in Instellingen voordat u MSP-voorraad uitleent.",
+      "noOpenCheckout": "Er bestaat geen openstaande uitleen voor deze eenheid. Vernieuw en probeer opnieuw.",
       "notOnLoan": "Deze eenheid is niet uitgeleend.",
       "notOnLoanStatus": {
         "allocated": "Deze eenheid is niet uitgeleend — deze is momenteel gereserveerd.",
@@ -517,7 +523,8 @@
         "returned": "Deze eenheid is niet uitgeleend — deze is momenteel geretourneerd."
       },
       "recordInvalid": "Een van de geselecteerde leenrecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
-      "returnLocationRequired": "Kies een retourlocatie."
+      "returnLocationRequired": "Kies een retourlocatie.",
+      "sharedMailboxContact": "Gedeelde postvakken kunnen geen leenapparaat beheren. Kies een persoon of laat Contactpersoon leeg."
     },
     "openingBalance": {
       "conflict": "De import is in conflict met bestaande voorraadrecords. Valideer het bestand opnieuw en probeer het nogmaals.",
@@ -1042,13 +1049,14 @@
     "daysOverdue": "{{n}} d achterstallig",
     "dueToday": "Vandaag verschuldigd",
     "dueInDays": "Verschuldigd over {{n}} d",
-    "searchPlaceholder": "Serienummer, MAC, klant of product zoeken",
+    "searchPlaceholder": "Serienummer, MAC, klant, contactpersoon of product zoeken",
     "columns": {
       "serial": "Serienummer",
       "product": "Product",
       "client": "Klant",
       "loaned": "Uitgeleend",
-      "due": "Vervaldatum"
+      "due": "Vervaldatum",
+      "contact": "Contactpersoon"
     },
     "summary": {
       "out": "{{n}} uitgeleend",
@@ -1074,8 +1082,14 @@
       "client": "Klant",
       "dueDate": "Vervaldatum",
       "returnLocation": "Retourneren naar locatie",
-      "locationPlaceholder": "Selecteer een locatie…"
-    }
+      "locationPlaceholder": "Selecteer een locatie…",
+      "contact": "Contactpersoon (optioneel)",
+      "contactPlaceholder": "Optioneel — laat leeg voor uitleen op klantniveau",
+      "contactSelectClientFirst": "Selecteer eerst een klant",
+      "contactLoading": "Contactpersonen laden…",
+      "clearContact": "Contactpersoon wissen"
+    },
+    "loadContactsFailed": "Kan contactpersonen voor deze klant niet laden."
   },
   "locations": {
     "addLocation": "Locatie toevoegen",
