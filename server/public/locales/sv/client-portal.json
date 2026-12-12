@@ -913,6 +913,7 @@
     "bellUnreadAria": "Aviseringar ({{unread}} olästa)",
     "unreadDot": "Olästa aviseringar",
     "reconnecting": "Återansluter…",
+    "toastOpen": "Öppna",
     "markAsRead": "Markera som läst",
     "markAllAsRead": "Markera alla som lästa",
     "noNotifications": "Inga nya aviseringar",

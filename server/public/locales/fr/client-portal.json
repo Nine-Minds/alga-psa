@@ -913,6 +913,7 @@
     "bellUnreadAria": "Notifications ({{unread}} non lues)",
     "unreadDot": "Notifications non lues",
     "reconnecting": "Reconnexion...",
+    "toastOpen": "Ouvrir",
     "markAsRead": "Marquer comme lu",
     "markAllAsRead": "Tout marquer comme lu",
     "noNotifications": "Aucune nouvelle notification",

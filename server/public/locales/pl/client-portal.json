@@ -917,6 +917,7 @@
     "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
     "unreadDot": "Nieprzeczytane powiadomienia",
     "reconnecting": "Ponowne łączenie...",
+    "toastOpen": "Otwórz",
     "markAsRead": "Oznacz jako przeczytane",
     "markAllAsRead": "Oznacz wszystkie jako przeczytane",
     "noNotifications": "Brak nowych powiadomień",

@@ -59,6 +59,7 @@ type MockTransaction = {
   fn: {
     now: () => string;
   };
+  raw: (sql: string) => { sql: string };
 };
 
 function inferPrimaryKey(table: string): string | null {
@@ -360,10 +361,16 @@ function createMockDb(initialData: Row[] | Record<string, Row[]> = []): MockDb {
   return { tables, sequences };
 }
 
+const rawSqlCalls: string[] = [];
+
 function createMockTransaction(db: MockDb): MockTransaction {
   const trx = ((table: string) => new QueryBuilder(db, table)) as unknown as MockTransaction;
   trx.fn = {
     now: () => new Date().toISOString()
+  };
+  trx.raw = (sql: string) => {
+    rawSqlCalls.push(sql);
+    return { sql };
   };
   return trx;
 }
@@ -885,6 +892,20 @@ describe('internalNotificationActions data access', () => {
   });
 
   describe('getNotificationsAction', () => {
+    it('resolves toast_on_arrival from the subtype in the same query via the global template/subtype catalog', async () => {
+      rawSqlCalls.length = 0;
+      currentDb = createMockDb([buildNotification({ internal_notification_id: NOTIFICATION_UUID_1 })]);
+
+      await getNotificationsAction({ tenant: 'tenant-1', user_id: 'user-1' });
+
+      const sql = rawSqlCalls.find((s) => s.includes('toast_on_arrival'));
+      expect(sql).toBeDefined();
+      expect(sql).toContain('internal_notification_templates');
+      expect(sql).toContain('internal_notification_subtypes');
+      expect(sql).toContain('int_tpl.name = internal_notifications.template_name');
+      expect(sql).toContain('AS toast_on_arrival');
+    });
+
     it('returns notifications sorted by created_at descending and excludes soft-deleted entries', async () => {
       currentDb = createMockDb([
         buildNotification({

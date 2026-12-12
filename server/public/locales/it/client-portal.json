@@ -913,6 +913,7 @@
     "bellUnreadAria": "Notifiche ({{unread}} non lette)",
     "unreadDot": "Notifiche non lette",
     "reconnecting": "Riconnessione...",
+    "toastOpen": "Apri",
     "markAsRead": "Segna come letta",
     "markAllAsRead": "Segna tutto come letto",
     "noNotifications": "Nessuna nuova notifica",

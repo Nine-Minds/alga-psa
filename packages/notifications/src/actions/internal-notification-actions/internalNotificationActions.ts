@@ -320,7 +320,25 @@ export const getNotificationsAction = withAuth(async (
     const [{ count: totalCount }] = await query.clone().count('* as count');
 
     // Get notifications
+    // `toast_on_arrival` comes from the notification's subtype (template name ->
+    // template -> subtype). Templates and subtypes are global catalogs, so the
+    // scalar subselect needs no tenant predicate; it runs inside this one query
+    // (page-sized) rather than as a lookup per row. Templates for one name share
+    // a subtype across languages, so LIMIT 1 is safe.
     const notifications = await query
+      .select(
+        'internal_notifications.*',
+        trx.raw(
+          `COALESCE((
+            SELECT ins.toast_on_arrival
+            FROM internal_notification_templates int_tpl
+            JOIN internal_notification_subtypes ins
+              ON ins.internal_notification_subtype_id = int_tpl.subtype_id
+            WHERE int_tpl.name = internal_notifications.template_name
+            LIMIT 1
+          ), false) AS toast_on_arrival`
+        )
+      )
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset);

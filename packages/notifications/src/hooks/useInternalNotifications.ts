@@ -18,6 +18,7 @@ import {
   markAsReadAction,
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+import { collectArrivalToasts } from './notificationArrival';
 import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	
 	// Choose the Hocuspocus URL from the build environment, never the hostname,
@@ -61,6 +62,13 @@ interface UseInternalNotificationsOptions {
    * IncomingCallProvider so its second socket does not double the inbox reads.
    */
   enableInbox?: boolean;
+  /**
+   * Opt-in. Called with notifications that arrived live (a `notifications.changed`
+   * signal refresh) and whose subtype is flagged `toast_on_arrival`. Never called
+   * for the initial load, reconnect, polling, or manual refresh. Only one mounted
+   * instance should pass this, otherwise each socket would report the same arrival.
+   */
+  onArrival?: (notifications: InternalNotification[]) => void;
 }
 
 interface UseInternalNotificationsReturn {
@@ -84,7 +92,7 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true } = options;
+  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, onArrival } = options;
   const auth = useContext(SessionContext);
   const session = auth?.data;
   const sessionId =
@@ -105,6 +113,16 @@ export function useInternalNotifications(
   const requestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
 
+  // Ids already seen in this scope, and whether a live signal is awaiting the
+  // next read. A signal that lands while a read is in flight is coalesced into
+  // that read by useActionPolling; the flag then rides on the next read, which
+  // still only toasts unseen, fresh, unread flagged items.
+  const seenIds = useRef(new Set<string>());
+  const seenScope = useRef<string | null>(null);
+  const liveSignalPending = useRef(false);
+  const onArrivalRef = useRef(onArrival);
+  onArrivalRef.current = onArrival;
+
   const [inbox, setInbox] = useState({ scope, ...EMPTY });
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(enableInbox);
@@ -117,6 +135,8 @@ export function useInternalNotifications(
       return;
     }
     const id = ++requestId.current;
+    const fromSignal = liveSignalPending.current;
+    liveSignalPending.current = false;
     const current = () => currentScope.current === scope && requestId.current === id && inboxAllowed.current;
     try {
       const response: InternalNotificationListResponse = await getNotificationsAction({
@@ -125,6 +145,17 @@ export function useInternalNotifications(
         limit,
       });
       if (!current()) return;
+      const firstForScope = seenScope.current !== scope;
+      if (firstForScope) {
+        seenScope.current = scope;
+        seenIds.current = new Set();
+      }
+      const arrivals = collectArrivalToasts(
+        seenIds.current,
+        response.notifications,
+        firstForScope ? 'initial' : fromSignal ? 'signal' : 'other'
+      );
+      if (arrivals.length > 0) onArrivalRef.current?.(arrivals);
       loadedScope.current = scope;
       setInbox({
         scope,
@@ -275,6 +306,7 @@ export function useInternalNotifications(
               return; // Ignore malformed hints.
             }
             if (signal?.type === 'notifications.changed') {
+              liveSignalPending.current = true;
               void refreshNow();
               return;
             }
