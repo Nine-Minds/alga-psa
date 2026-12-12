@@ -6,6 +6,7 @@ import { getAllContactGroups } from '@alga-psa/clients/actions';
 import { ContactsTabsShell } from '@alga-psa/clients';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import DirectoryListProviders from '../../_components/DirectoryListProviders';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -20,7 +21,13 @@ export default async function ContactGroupsPage() {
   const initialGroups: IContactGroup[] =
     isActionMessageError(groups) || isActionPermissionError(groups) ? [] : (groups as IContactGroup[]);
 
-  return <ContactsTabsShell initialTab="groups" initialGroups={initialGroups} />;
+  // Same providers as the Individuals tab: without a mounted DrawerOutlet, member/group quick
+  // views and the client drawer update drawer state but render nothing until another route.
+  return (
+    <DirectoryListProviders>
+      <ContactsTabsShell initialTab="groups" initialGroups={initialGroups} />
+    </DirectoryListProviders>
+  );
 }
 
 export const dynamic = 'force-dynamic';
