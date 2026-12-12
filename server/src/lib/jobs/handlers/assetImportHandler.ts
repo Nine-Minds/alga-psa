@@ -16,6 +16,7 @@ import { JobStatus } from 'server/src/types/job';
 import { runWithTenant } from '@/lib/db';
 import { getConnection } from '@/lib/db/db';
 import { withTransaction } from '@alga-psa/db';
+import { runAsJobActingUser } from './jobActingUser';
 import { checkOut, isAssetCheckoutError } from '@alga-psa/shared/models/assetCheckoutModel';
 import { AssetHolderResolver, type ResolvedImportHolder } from '@/lib/imports/assetHolderResolver';
 import { ImportJobItemStatus } from '../../../types/imports.types';
@@ -46,6 +47,16 @@ const registry = ImportRegistry.getInstance();
 registerDefaultImporters(registry);
 
 export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promise<void> {
+  // Background execution has no session, but rows are created through the withAuth
+  // `createAsset` action: run the whole job as the user who approved the import. Doing it
+  // here covers every runner (pg-boss scheduler and the job handler registry).
+  await runAsJobActingUser(
+    { jobName: 'asset_import', tenantId: job.data.tenantId, userId: job.data.userId },
+    () => runAssetImportJob(job),
+  );
+}
+
+async function runAssetImportJob(job: Job<AssetImportJobData>): Promise<void> {
   const { tenantId, userId, importJobId, jobServiceId } = job.data;
   if (!tenantId) {
     throw new Error('tenantId is required in job payload');
