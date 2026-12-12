@@ -2050,7 +2050,10 @@
       "removeDocuments": "Toestemming geweigerd: documenten kunnen niet van assets worden verwijderd",
       "readAssetStatuses": "Toegang geweigerd: assetstatussen kunnen niet worden gelezen",
       "manageAssetStatuses": "Toegang geweigerd: assetstatussen kunnen niet worden beheerd",
-      "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt"
+      "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt",
+      "readUsers": "Toegang geweigerd: kan gebruikers niet lezen",
+      "readContacts": "Toegang geweigerd: kan contactpersonen niet lezen",
+      "readClients": "Toegang geweigerd: kan klanten niet lezen"
     },
     "asset": {
       "tagAlreadyExists": "Deze assettag is al in gebruik of gereserveerd. Scan de tag om de bestaande asset te vinden of voer een andere tag in.",
@@ -2190,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Uitrusting",
     "empty": "Er zijn geen assets aan dit contact toegewezen.",
     "sharedWorkspaces": "Gedeelde werkplekken",
     "memberCount_one": "{{count}} asset",
@@ -2627,6 +2630,7 @@
         "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
         "failed": "Kan asset niet uitgeven."
       },
+      "thisClient": "Deze klant",
       "transferTitle": "Asset overdragen",
       "transferToLabel": "Overdragen aan",
       "transferSubmit": "Overdragen",
@@ -2666,6 +2670,82 @@
         "due": "Verwachte retour",
         "checkedIn": "Ingenomen",
         "details": "Details"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Uitrusting",
+    "loading": "Uitrusting laden...",
+    "viaAsset": "Gehouden via {{asset}}",
+    "dueDate": "Vervaldatum {{date}}",
+    "expiresOn": "Verloopt op {{date}}",
+    "quantityBadge": "Aantal {{quantity}}",
+    "installedIn": "Geïnstalleerd in {{asset}}",
+    "actions": {
+      "printSheet": "Uitrustingsoverzicht afdrukken"
+    },
+    "badges": {
+      "overdue": "Te laat"
+    },
+    "sections": {
+      "assets": "Apparaten",
+      "licenseSeats": "Licentieplaatsen",
+      "accessories": "Accessoires",
+      "components": "Componenten"
+    },
+    "empty": {
+      "contact": "Deze contactpersoon heeft momenteel geen uitrusting in gebruik.",
+      "user": "Deze gebruiker heeft momenteel geen uitrusting in gebruik.",
+      "location": "Op deze locatie is momenteel geen uitrusting in gebruik."
+    },
+    "errors": {
+      "permissionDenied": "U hebt geen machtiging om uitrusting in gebruik te bekijken."
+    },
+    "sheet": {
+      "title": "Uitrusting in gebruik — {{name}}",
+      "fallbackTitle": "Uitrusting in gebruik",
+      "back": "Terug",
+      "previewCaption": "Afdrukbaar overzicht van uitrusting in gebruik",
+      "direct": "Rechtstreeks",
+      "holderKinds": {
+        "contact": "Contactpersoon",
+        "user": "MSP-gebruiker",
+        "location": "Klantlocatie"
+      },
+      "fields": {
+        "holderType": "Type houder",
+        "client": "Klant",
+        "email": "E-mailadres",
+        "address": "Adres",
+        "generatedAt": "Gegenereerd"
+      },
+      "sections": {
+        "components": "Componenten (geïnstalleerd in toegewezen apparaten)"
+      },
+      "columns": {
+        "assetName": "Naam",
+        "assetTag": "Apparaattag",
+        "type": "Soort",
+        "serialNumber": "Serienummer",
+        "status": "Toestand",
+        "checkedOut": "Uitgegeven",
+        "dueDate": "Retourdatum",
+        "notes": "Opmerkingen",
+        "licenseName": "Licentie",
+        "manufacturer": "Fabrikant",
+        "expiration": "Vervaldatum",
+        "heldVia": "Gehouden via",
+        "accessoryName": "Accessoire",
+        "quantity": "Aantal",
+        "originLocation": "Oorspronkelijke locatie",
+        "componentName": "Component",
+        "installedInAsset": "Geïnstalleerd in apparaat"
+      },
+      "empty": {
+        "assets": "Momenteel geen apparaten in gebruik.",
+        "licenseSeats": "Momenteel geen licentieplaatsen in gebruik.",
+        "accessories": "Momenteel geen accessoires in gebruik.",
+        "components": "Geen componenten geïnstalleerd in toegewezen apparaten."
       }
     }
   }

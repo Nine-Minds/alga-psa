@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Quantidade de reposição",
         "kitPricingMode": "Modo de preço do kit",
         "kitPricingSum": "Soma dos componentes",
-        "kitPricingFixed": "Preço fixo"
+        "kitPricingFixed": "Preço fixo",
+        "assetRole": "Função de ativo",
+        "assetRoleNone": "Nenhuma",
+        "assetRoleAccessory": "Acessório",
+        "assetRoleConsumable": "Consumível",
+        "assetRoleComponent": "Componente",
+        "assetRoleSerializedHint": "As retiradas de produtos das reservas de estoque do cliente só são suportadas para produtos não serializados."
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"

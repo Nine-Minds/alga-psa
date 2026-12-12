@@ -1400,7 +1400,8 @@
         "unnamed": "Unnamed Location",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Primary"
+        "contactPrimary": "Primary",
+        "equipment": "Equipment"
       },
       "dialog": {
         "addTitle": "Add New Location",

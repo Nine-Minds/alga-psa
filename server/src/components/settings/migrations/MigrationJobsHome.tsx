@@ -7,7 +7,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -249,6 +249,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const { t } = useTranslation('msp/settings');
   const [source, setSource] = useState<MigrationSourceType>('generic');
   const [sourceAccount, setSourceAccount] = useState('default');
+  const [snipeItMode, setSnipeItMode] = useState<'api' | 'files'>('api');
+  const [snipeItBaseUrl, setSnipeItBaseUrl] = useState('');
+  const [snipeItApiToken, setSnipeItApiToken] = useState('');
   const [selected, setSelected] = useState<File[]>([]);
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
@@ -278,6 +281,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     setSelected([]);
     setProgress([]);
     setUploadError(null);
+    setSnipeItApiToken('');
   }, []);
 
   const resetAndClose = useCallback(() => {
@@ -287,9 +291,65 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       return;
     }
     resetUploadState();
+    setSnipeItBaseUrl('');
+    setSnipeItMode('api');
     setSource('generic');
     onClose();
   }, [isUploading, onClose, resetUploadState]);
+
+  const handleSnipeItApiConnect = useCallback(async () => {
+    const trimmedUrl = snipeItBaseUrl.trim();
+    const trimmedToken = snipeItApiToken.trim();
+    if (!trimmedUrl) {
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_URL_INVALID'));
+      return;
+    }
+    if (!trimmedToken) {
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_TOKEN_MISSING'));
+      return;
+    }
+
+    const controller = new AbortController();
+    abort.current = controller;
+    setIsUploading(true);
+    setUploadError(null);
+    try {
+      const response = await fetch('/api/migrations/jobs/snipeit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          baseUrl: trimmedUrl,
+          apiToken: trimmedToken,
+          sourceAccountKey: sourceAccount,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const code = typeof result.error === 'string' ? result.error : 'AMP_SNIPEIT_PULL_FAILED';
+        setUploadError({
+          ...migrationUploadErrorCopy(code),
+          values: {
+            files: Array.isArray(result.files) ? result.files.join(', ') : '',
+            megabytes: limitMegabytes ?? 0,
+          },
+        });
+        return;
+      }
+      resetUploadState();
+      setSnipeItBaseUrl('');
+      onCreated(result.migrationJobId);
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'AbortError') {
+        setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_INTERRUPTED'));
+        return;
+      }
+      setUploadError(migrationUploadErrorCopy('AMP_SNIPEIT_PULL_FAILED'));
+    } finally {
+      abort.current = null;
+      setIsUploading(false);
+    }
+  }, [onCreated, resetUploadState, snipeItApiToken, snipeItBaseUrl, sourceAccount]);
 
   const handleUpload = useCallback(async () => {
     if (selected.length === 0) return;
@@ -367,17 +427,140 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
+  const dialogFooter = (
+    <div className="flex justify-end gap-2">
+      <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
+        {isUploading
+          ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
+          : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
+      </Button>
+      <Button
+        id="amp-upload-submit-button"
+        onClick={() => void (source === 'snipeit' && snipeItMode === 'api' ? handleSnipeItApiConnect() : handleUpload())}
+        disabled={
+          isUploading ||
+          (source === 'snipeit' && snipeItMode === 'api'
+            ? !snipeItBaseUrl.trim() || !snipeItApiToken.trim()
+            : selected.length === 0)
+        }
+      >
+        {isUploading ? (
+          <span className="flex items-center gap-2">
+            <Spinner size="sm" />
+            {source === 'snipeit' && snipeItMode === 'api'
+              ? t('importExport.migration.snipeIt.pulling', { defaultValue: 'Pulling from Snipe-IT…' })
+              : t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
+          </span>
+        ) : source === 'snipeit' && snipeItMode === 'api' ? (
+          t('importExport.migration.snipeIt.connectSubmit', { defaultValue: 'Pull & start import' })
+        ) : (
+          t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
+        )}
+      </Button>
+    </div>
+  );
+
   return (
-    <Dialog id="amp-upload-package-dialog" isOpen={isOpen} onClose={resetAndClose} title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}>
+    <Dialog
+      id="amp-upload-package-dialog"
+      isOpen={isOpen}
+      onClose={resetAndClose}
+      title={t('importExport.migration.upload.title', { defaultValue: 'Upload migration package' })}
+      footer={dialogFooter}
+    >
       <DialogContent>
         <div className="space-y-4">
           <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
           <CustomSelect id="amp-import-source" value={source} disabled={isUploading} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={[
             { value: 'generic', label: t('importExport.migration.mspManager.generic') },
+            { value: 'snipeit', label: 'Snipe-IT' },
             { value: 'mspmanager-odata', label: 'N-able MSP Manager' },
             { value: 'connectwise-psa-csv', label: 'ConnectWise PSA (Manage)' },
           ]} />
-          {source !== 'generic' && <>
+          {source === 'snipeit' && (
+            <div className="space-y-3">
+              <p className="text-sm">
+                {t('importExport.migration.snipeIt.instructions', {
+                  defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.',
+                })}
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="amp-snipeit-mode">
+                  {t('importExport.migration.snipeIt.modeLabel', { defaultValue: 'Import method' })}
+                </Label>
+                <CustomSelect
+                  id="amp-snipeit-mode"
+                  value={snipeItMode}
+                  disabled={isUploading}
+                  onValueChange={(value) => {
+                    resetUploadState();
+                    setSnipeItMode(value as 'api' | 'files');
+                  }}
+                  options={[
+                    { value: 'api', label: t('importExport.migration.snipeIt.modeApi', { defaultValue: 'Connect to Snipe-IT API (read-only)' }) },
+                    { value: 'files', label: t('importExport.migration.snipeIt.modeFiles', { defaultValue: 'Upload pulled Snipe-IT JSON files' }) },
+                  ]}
+                />
+              </div>
+              {snipeItMode === 'api' && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="amp-snipeit-base-url">
+                      {t('importExport.migration.snipeIt.baseUrlLabel', { defaultValue: 'Snipe-IT base URL' })}
+                    </Label>
+                    <Input
+                      id="amp-snipeit-base-url"
+                      type="url"
+                      placeholder="https://assets.example.com"
+                      value={snipeItBaseUrl}
+                      disabled={isUploading}
+                      onChange={(event) => {
+                        setSnipeItBaseUrl(event.target.value);
+                        setUploadError(null);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="amp-snipeit-api-token">
+                      {t('importExport.migration.snipeIt.apiTokenLabel', { defaultValue: 'API token' })}
+                    </Label>
+                    <Input
+                      id="amp-snipeit-api-token"
+                      type="password"
+                      autoComplete="off"
+                      value={snipeItApiToken}
+                      disabled={isUploading}
+                      onChange={(event) => {
+                        setSnipeItApiToken(event.target.value);
+                        setUploadError(null);
+                      }}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('importExport.migration.snipeIt.tokenSecurityHint', {
+                        defaultValue: 'Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.',
+                      })}
+                    </p>
+                  </div>
+                </>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
+                <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
+                  onChange={(event) => setSourceAccount(event.target.value)} />
+                <p className="text-xs text-muted-foreground">
+                  {t('importExport.migration.snipeIt.accountHelp', {
+                    defaultValue: 'Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.',
+                  })}
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t('importExport.migration.snipeIt.omissions', {
+                  defaultValue: 'Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.',
+                })}
+              </p>
+            </div>
+          )}
+          {source !== 'generic' && source !== 'snipeit' && <>
             <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
             {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
             <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
@@ -386,27 +569,29 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.accountHelp' : 'importExport.migration.mspManager.accountHelp')}</p>
             <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
           </>}
-          <div className="space-y-2">
-            <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
-            <Input
-              id="amp-package-file-input"
-              type="file"
-              key={source}
-              multiple={source !== 'generic'}
-              accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
-              disabled={isUploading}
-              onChange={(event) => {
-                setSelected(Array.from(event.target.files ?? []));
-                setProgress([]);
-                setUploadError(null);
-              }}
-            />
-            <p className="text-xs text-muted-foreground">
-              {limitMegabytes === null
-                ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
-                : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
-            </p>
-          </div>
+          {!(source === 'snipeit' && snipeItMode === 'api') && (
+            <div className="space-y-2">
+              <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
+              <Input
+                id="amp-package-file-input"
+                type="file"
+                key={`${source}-${snipeItMode}`}
+                multiple={source !== 'generic'}
+                accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'snipeit' ? '.json' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
+                disabled={isUploading}
+                onChange={(event) => {
+                  setSelected(Array.from(event.target.files ?? []));
+                  setProgress([]);
+                  setUploadError(null);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                {limitMegabytes === null
+                  ? t('importExport.migration.upload.fileHintNoLimit', { defaultValue: 'AMP (.amp) or CSV/XLSX. Spreadsheets and source exports are converted in the background; nothing is imported until you run the migration.' })
+                  : t('importExport.migration.upload.fileHint', { defaultValue: 'AMP (.amp) or CSV/XLSX, up to {{megabytes}} MB per file. Spreadsheets become an AMP package before staging; nothing is imported until you run the migration.', megabytes: limitMegabytes })}
+              </p>
+            </div>
+          )}
           {spreadsheetSelected && (
             <div className="space-y-2">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
@@ -451,23 +636,6 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           )}
         </div>
       </DialogContent>
-      <DialogFooter>
-        <Button id="amp-upload-cancel-button" variant="outline" onClick={resetAndClose}>
-          {isUploading
-            ? t('importExport.migration.actions.cancel', { defaultValue: 'Cancel' })
-            : t('importExport.migration.actions.close', { defaultValue: 'Close' })}
-        </Button>
-        <Button id="amp-upload-submit-button" onClick={() => void handleUpload()} disabled={selected.length === 0 || isUploading}>
-          {isUploading ? (
-            <span className="flex items-center gap-2">
-              <Spinner size="sm" />
-              {t('importExport.migration.upload.uploading', { defaultValue: 'Uploading…' })}
-            </span>
-          ) : (
-            t('importExport.migration.upload.submit', { defaultValue: 'Upload' })
-          )}
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 };

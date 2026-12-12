@@ -2052,7 +2052,10 @@
       "removeDocuments": "Odmowa uprawnień: nie można usuwać dokumentów z zasobów",
       "readAssetStatuses": "Brak uprawnień: nie można odczytać statusów zasobów",
       "manageAssetStatuses": "Brak uprawnień: nie można zarządzać statusami zasobów",
-      "updateAssets": "Brak uprawnień: nie można aktualizować zasobów"
+      "updateAssets": "Brak uprawnień: nie można aktualizować zasobów",
+      "readUsers": "Odmowa dostępu: brak uprawnień do odczytu użytkowników",
+      "readContacts": "Odmowa dostępu: brak uprawnień do odczytu kontaktów",
+      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów"
     },
     "asset": {
       "tagAlreadyExists": "Ten identyfikator zasobu jest już używany lub zarezerwowany. Zeskanuj go, aby znaleźć istniejący zasób, albo wprowadź inny identyfikator.",
@@ -2192,7 +2195,7 @@
     }
   },
   "contactAssets": {
-    "title": "Zasoby",
+    "title": "Sprzęt",
     "empty": "Do tego kontaktu nie przypisano żadnych zasobów.",
     "sharedWorkspaces": "Współdzielone stanowiska",
     "memberCount_one": "{{count}} zasób",
@@ -2635,6 +2638,7 @@
         "holderRequired": "Wybierz odbiorcę przed wydaniem zasobu.",
         "failed": "Nie udało się wydać zasobu."
       },
+      "thisClient": "Ten klient",
       "transferTitle": "Przekaż zasób",
       "transferToLabel": "Przekaż do",
       "transferSubmit": "Przekaż",
@@ -2674,6 +2678,82 @@
         "due": "Planowany zwrot",
         "checkedIn": "Zwrócono",
         "details": "Szczegóły"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Sprzęt",
+    "loading": "Ładowanie sprzętu...",
+    "viaAsset": "Przez {{asset}}",
+    "dueDate": "Termin {{date}}",
+    "expiresOn": "Wygasa {{date}}",
+    "quantityBadge": "Ilość {{quantity}}",
+    "installedIn": "W {{asset}}",
+    "actions": {
+      "printSheet": "Drukuj kartę sprzętu"
+    },
+    "badges": {
+      "overdue": "Po terminie"
+    },
+    "sections": {
+      "assets": "Zasoby",
+      "licenseSeats": "Stanowiska licencji",
+      "accessories": "Akcesoria",
+      "components": "Komponenty"
+    },
+    "empty": {
+      "contact": "Ten kontakt nie posiada obecnie żadnego sprzętu.",
+      "user": "Ten użytkownik nie posiada obecnie żadnego sprzętu.",
+      "location": "W tej lokalizacji nie znajduje się obecnie żaden sprzęt."
+    },
+    "errors": {
+      "permissionDenied": "Nie masz uprawnień do przeglądania posiadanego sprzętu."
+    },
+    "sheet": {
+      "title": "Posiadany sprzęt — {{name}}",
+      "fallbackTitle": "Posiadany sprzęt",
+      "back": "Wstecz",
+      "previewCaption": "Podsumowanie posiadanego sprzętu do druku",
+      "direct": "Bezpośrednio",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "Użytkownik MSP",
+        "location": "Lokalizacja klienta"
+      },
+      "fields": {
+        "holderType": "Typ posiadacza",
+        "client": "Klient",
+        "email": "Adres e-mail",
+        "address": "Adres",
+        "generatedAt": "Wygenerowano"
+      },
+      "sections": {
+        "components": "Komponenty (zainstalowane w posiadanych zasobach)"
+      },
+      "columns": {
+        "assetName": "Nazwa",
+        "assetTag": "Etykieta zasobu",
+        "type": "Typ",
+        "serialNumber": "Numer seryjny",
+        "status": "Stan",
+        "checkedOut": "Wydano",
+        "dueDate": "Termin zwrotu",
+        "notes": "Notatki",
+        "licenseName": "Licencja",
+        "manufacturer": "Producent",
+        "expiration": "Wygaśnięcie",
+        "heldVia": "Posiadane przez",
+        "accessoryName": "Akcesorium",
+        "quantity": "Ilość",
+        "originLocation": "Magazyn źródłowy",
+        "componentName": "Komponent",
+        "installedInAsset": "Zainstalowano w zasobie"
+      },
+      "empty": {
+        "assets": "Brak obecnie posiadanych zasobów.",
+        "licenseSeats": "Brak obecnie posiadanych stanowisk licencji.",
+        "accessories": "Brak obecnie posiadanych akcesoriów.",
+        "components": "Brak komponentów zainstalowanych w posiadanych zasobach."
       }
     }
   }

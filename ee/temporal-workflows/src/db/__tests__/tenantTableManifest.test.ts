@@ -38,15 +38,23 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 652 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, and KB article client restrictions', () => {
+  it('has 655 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions and the acceptance engine tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(652);
-    expect(new Set(order).size).toBe(652);
+    expect(order).toHaveLength(655);
+    expect(new Set(order).size).toBe(655);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes acceptance requests before their append-only decisions, so decisions leave only through the request cascade', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    for (const table of ['acceptance_requests', 'acceptance_links', 'acceptance_decisions']) expect(order).toContain(table);
+    // The acceptance_decisions trigger refuses a direct DELETE while the parent request exists.
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_decisions'));
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_links'));
   });
 
   it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {

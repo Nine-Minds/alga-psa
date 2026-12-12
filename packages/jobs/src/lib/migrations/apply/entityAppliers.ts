@@ -9,6 +9,7 @@ import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
+  type AmpCheckoutRecord,
   type AmpContactRecord,
   type AmpEntityType,
   type AmpLocationRecord,
@@ -23,6 +24,8 @@ import {
   type AmpTicketCommentRecord,
   type AmpTicketRecord,
 } from '@alga-psa/migration-spec';
+import { isLicensedUserType } from '@alga-psa/types';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
@@ -71,6 +74,10 @@ import {
   todayCalendarDate,
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
+import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from '../checkoutUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -111,28 +118,167 @@ export interface AppliedTarget {
 }
 
 /**
- * FR-B2: an imported asset keeps its source lifecycle state when the tenant
- * already has a status with that slug or label (case-insensitive, so "Retired"
- * lands on `retired`); anything else falls back to `active` rather than
- * creating statuses behind the operator's back.
+ * FR-B2 / FR-J J2: an imported asset resolves its lifecycle state in order:
+ * 1. Explicit operator-confirmed `statusMapping[sourceStatus]`
+ * 2. Case-insensitive slug or label match in active `asset_statuses`
+ * 3. Carried source `status_kind` (`deployable` | `pending` | `undeployable` | `archived`)
+ *    matched to the tenant's first active status of that kind
+ * 4. Fallback to `'active'` rather than creating statuses behind the operator's back.
  */
 async function resolveImportedAssetStatus(
   trx: Knex.Transaction,
   tenant: string,
-  sourceStatus?: string | null
+  sourceStatus?: string | null,
+  statusKind?: string | null,
+  statusMapping?: Record<string, string>
 ): Promise<string> {
   const raw = String(sourceStatus ?? '').trim();
-  if (!raw) return 'active';
+  if (raw && statusMapping && Object.prototype.hasOwnProperty.call(statusMapping, raw) && statusMapping[raw]) {
+    return statusMapping[raw];
+  }
 
-  const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  const match = await tenantDb(trx, tenant).table('asset_statuses')
-    .where({ is_active: true })
-    .where((builder: Knex.QueryBuilder) => {
-      builder.whereRaw('lower(slug) = ?', [slugCandidate]).orWhereRaw('lower(label) = ?', [raw.toLowerCase()]);
-    })
-    .first<{ slug: string }>('slug');
+  const db = tenantDb(trx, tenant);
+  if (raw) {
+    const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    const match = await db.table('asset_statuses')
+      .where({ is_active: true })
+      .where((builder: Knex.QueryBuilder) => {
+        builder.whereRaw('lower(slug) = ?', [slugCandidate]).orWhereRaw('lower(label) = ?', [raw.toLowerCase()]);
+      })
+      .first<{ slug: string }>('slug');
+    if (match?.slug) return match.slug;
+  }
 
-  return match?.slug ?? 'active';
+  const normalizedKind = String(statusKind ?? '').trim().toLowerCase();
+  if (normalizedKind && ['deployable', 'pending', 'undeployable', 'archived'].includes(normalizedKind)) {
+    const kindMatch = await db.table('asset_statuses')
+      .where({ is_active: true })
+      .whereRaw('lower(kind) = ?', [normalizedKind])
+      .orderBy('display_order', 'asc')
+      .first<{ slug: string }>('slug');
+    if (kindMatch?.slug) return kindMatch.slug;
+  }
+
+  return 'active';
+}
+
+/** Build BlockNote paragraph blocks from plain-text notes (e.g., Snipe-IT hardware notes). */
+function plainTextToBlockNoteJson(plainText: string): string {
+  const lines = plainText.replace(/\r\n?/g, '\n').split('\n');
+  const blocks = lines.map((line) => ({
+    type: 'paragraph',
+    props: { textAlignment: 'left', backgroundColor: 'default', textColor: 'default' },
+    content: line.length > 0 ? [{ type: 'text', text: line, styles: {} }] : [],
+  }));
+  return JSON.stringify(blocks);
+}
+
+/**
+ * Create (or update when an existing asset notes document is already linked) a
+ * BlockNote notes document for an asset inside the current savepoint transaction,
+ * mirroring `packages/assets/src/actions/assetNoteActions.ts`.
+ */
+async function upsertPlainTextAssetNotesDocument(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string,
+  assetId: string,
+  assetName: string,
+  plainText: string,
+  existingNotesDocumentId: string | null = null,
+): Promise<string> {
+  const db = tenantDb(trx, tenant);
+  const blockData = plainTextToBlockNoteJson(plainText);
+
+  if (existingNotesDocumentId) {
+    const existingDoc = await db
+      .table('documents')
+      .where({ document_id: existingNotesDocumentId })
+      .first<{ document_id: string }>('document_id');
+    if (existingDoc) {
+      const existingContent = await db
+        .table('document_block_content')
+        .where({ document_id: existingDoc.document_id })
+        .first('content_id');
+      if (existingContent) {
+        await db
+          .table('document_block_content')
+          .where({ document_id: existingDoc.document_id })
+          .update({ block_data: blockData, updated_at: trx.fn.now() });
+      } else {
+        await db.table('document_block_content').insert({
+          content_id: randomUUID(),
+          document_id: existingDoc.document_id,
+          block_data: blockData,
+          tenant,
+          created_at: trx.fn.now(),
+          updated_at: trx.fn.now(),
+        });
+      }
+      await db
+        .table('documents')
+        .where({ document_id: existingDoc.document_id })
+        .update({ updated_at: trx.fn.now(), edited_by: actorUserId });
+      return existingDoc.document_id;
+    }
+  }
+
+  const documentId = randomUUID();
+  await db.table('documents').insert({
+    document_id: documentId,
+    document_name: `${assetName} Notes`,
+    user_id: actorUserId,
+    created_by: actorUserId,
+    tenant,
+    type_id: null,
+    order_number: 0,
+  });
+  await db.table('document_block_content').insert({
+    content_id: randomUUID(),
+    document_id: documentId,
+    block_data: blockData,
+    tenant,
+    created_at: trx.fn.now(),
+    updated_at: trx.fn.now(),
+  });
+  await db.table('document_associations').insert({
+    association_id: randomUUID(),
+    document_id: documentId,
+    entity_id: assetId,
+    entity_type: 'asset',
+    tenant,
+    created_at: trx.fn.now(),
+  });
+  await db
+    .table('assets')
+    .where({ asset_id: assetId })
+    .update({ notes_document_id: documentId, updated_at: trx.fn.now() });
+  return documentId;
+}
+
+async function resolveAssetVendorId(
+  trx: Knex.Transaction,
+  tenant: string,
+  purchaseExt: ReturnType<typeof extractPurchaseExtensionFields>,
+  vendorMapping?: Record<string, string>,
+): Promise<string | undefined> {
+  const db = tenantDb(trx, tenant);
+  if (purchaseExt.vendor_name && vendorMapping && Object.prototype.hasOwnProperty.call(vendorMapping, purchaseExt.vendor_name)) {
+    const mappedId = vendorMapping[purchaseExt.vendor_name];
+    if (mappedId) {
+      const existing = await db.table('vendors').where({ vendor_id: mappedId }).first<{ vendor_id: string }>('vendor_id');
+      if (existing) return existing.vendor_id;
+    }
+  }
+  if (purchaseExt.vendor_id) {
+    const existing = await db.table('vendors').where({ vendor_id: purchaseExt.vendor_id }).first<{ vendor_id: string }>('vendor_id');
+    if (existing) return existing.vendor_id;
+  }
+  if (purchaseExt.vendor_name) {
+    const { vendor } = await createOrMatchVendorCore(trx, tenant, purchaseExt.vendor_name);
+    return vendor.vendor_id;
+  }
+  return undefined;
 }
 
 export interface StagedApplierMetadata {
@@ -1047,14 +1193,22 @@ export class AssetMigrationApplier implements EntityApplier {
     }
 
     const purchaseExt = extractPurchaseExtensionFields(payload);
-    let validatedVendorId: string | undefined;
-    if (purchaseExt.vendor_id) {
-      const vendor = await tenantDb(trx, context.tenant)
-        .table('vendors')
-        .where({ vendor_id: purchaseExt.vendor_id })
-        .first('vendor_id');
-      if (vendor) validatedVendorId = purchaseExt.vendor_id;
-    }
+    const validatedVendorId = await resolveAssetVendorId(
+      trx,
+      context.tenant,
+      purchaseExt,
+      assetConfig.vendorMapping,
+    );
+    const resolvedPurchaseCurrency =
+      purchaseExt.purchase_cost !== undefined
+        ? await resolveMoneyCurrency(
+            trx,
+            context.tenant,
+            purchaseExt.purchase_cost_currency,
+            readAssumedCurrency(record.extension_json),
+            'Purchase cost',
+          )
+        : purchaseExt.purchase_cost_currency;
 
     const assetInput = {
       asset_type: assetTypeSlug,
@@ -1064,16 +1218,22 @@ export class AssetMigrationApplier implements EntityApplier {
       // allocates from the tenant sequence.
       ...(effectiveSuppliedTag ? { asset_tag: effectiveSuppliedTag } : {}),
       name: record.name,
-      // FR-B2: keep the source lifecycle state when the tenant has a status
-      // with that slug or label; otherwise fall back to `active`.
-      status: await resolveImportedAssetStatus(trx, context.tenant, record.status),
+      // FR-B2 / FR-J J2: keep operator-mapped status, else slug/label match,
+      // else status_kind match, else `active`.
+      status: await resolveImportedAssetStatus(
+        trx,
+        context.tenant,
+        record.status,
+        purchaseExt.status_kind,
+        assetConfig.statusMapping,
+      ),
       location_id: locationId,
       contact_name_id: assigneeContactId,
       serial_number: record.serial_number ?? undefined,
       purchase_date: record.purchase_date ?? undefined,
       warranty_end_date: record.warranty_ends_on ?? undefined,
       ...(purchaseExt.purchase_cost !== undefined ? { purchase_cost: purchaseExt.purchase_cost } : {}),
-      ...(purchaseExt.purchase_cost_currency ? { purchase_cost_currency: purchaseExt.purchase_cost_currency } : {}),
+      ...(resolvedPurchaseCurrency ? { purchase_cost_currency: resolvedPurchaseCurrency } : {}),
       ...(purchaseExt.order_number ? { order_number: purchaseExt.order_number } : {}),
       ...(validatedVendorId ? { vendor_id: validatedVendorId } : {}),
       // Manufacturer and model are first-class columns (FR-A4), not attributes.
@@ -1102,6 +1262,15 @@ export class AssetMigrationApplier implements EntityApplier {
           .where({ asset_id: asset.asset_id })
           .update({ notes_document_id: notesDocumentId, updated_at: trx.fn.now() });
       }
+    } else if (purchaseExt.notes) {
+      await upsertPlainTextAssetNotesDocument(
+        trx,
+        context.tenant,
+        context.actorUserId,
+        asset.asset_id,
+        record.name,
+        purchaseExt.notes,
+      );
     }
 
     return {
@@ -1204,12 +1373,32 @@ export class AssetMigrationApplier implements EntityApplier {
       );
     }
 
+    const purchaseExt = extractPurchaseExtensionFields(payload);
+    const assetConfig = context.configuration.assets;
     const resolvedStatusSlug = asNonEmptyString(record.status)
-      ? await resolveImportedAssetStatus(trx, context.tenant, record.status)
+      ? await resolveImportedAssetStatus(
+          trx,
+          context.tenant,
+          record.status,
+          purchaseExt.status_kind,
+          assetConfig?.statusMapping,
+        )
       : null;
 
+    const resolvedVendorId =
+      (await resolveAssetVendorId(trx, context.tenant, purchaseExt, assetConfig?.vendorMapping)) ?? null;
+    const resolvedPurchaseCostCurrency =
+      purchaseExt.purchase_cost !== undefined
+        ? await resolveMoneyCurrency(
+            trx,
+            context.tenant,
+            purchaseExt.purchase_cost_currency,
+            readAssumedCurrency(record.extension_json),
+            'Purchase cost',
+          )
+        : purchaseExt.purchase_cost_currency ?? null;
+
     const targetTypeFields = await context.assetTypeFields(trx, existing.asset_type);
-    const assetConfig = context.configuration.assets;
     const mappedSlug =
       record.asset_type_name &&
       assetConfig?.assetTypeMapping &&
@@ -1261,6 +1450,8 @@ export class AssetMigrationApplier implements EntityApplier {
       resolvedAssigneeContactId,
       resolvedStatusSlug,
       resolvedNotesDocumentId,
+      resolvedVendorId,
+      resolvedPurchaseCostCurrency,
     });
 
     const assetUpdates: Record<string, unknown> = { ...plan.applyBaseFields };
@@ -1295,8 +1486,20 @@ export class AssetMigrationApplier implements EntityApplier {
       assetUpdates.attributes = JSON.stringify(mergedAttributes);
     }
 
+    let createdOrUpdatedNotesDocId: string | null = null;
     if (plan.applyNotesDocumentId) {
       assetUpdates.notes_document_id = plan.applyNotesDocumentId;
+    } else if (plan.applyPlainTextNotes) {
+      createdOrUpdatedNotesDocId = await upsertPlainTextAssetNotesDocument(
+        trx,
+        context.tenant,
+        context.actorUserId,
+        existing.asset_id,
+        asNonEmptyString(assetUpdates.name) ?? asNonEmptyString(existing.name) ?? record.name,
+        plan.applyPlainTextNotes,
+        asNonEmptyString(existing.notes_document_id),
+      );
+      assetUpdates.notes_document_id = createdOrUpdatedNotesDocId;
     }
 
     if (plan.applyLocationId) {
@@ -1326,7 +1529,9 @@ export class AssetMigrationApplier implements EntityApplier {
         ...(Object.keys(plan.applyCustomAttributes).length > 0
           ? { attributes: plan.applyCustomAttributes }
           : {}),
-        ...(plan.applyNotesDocumentId ? { notes_document_id: plan.applyNotesDocumentId } : {}),
+        ...(plan.applyNotesDocumentId || createdOrUpdatedNotesDocId
+          ? { notes_document_id: plan.applyNotesDocumentId ?? createdOrUpdatedNotesDocId }
+          : {}),
         ...(plan.applyLocationId ? { location_id: plan.applyLocationId } : {}),
         ...(plan.applyStatus ? { status: plan.applyStatus } : {}),
       };
@@ -1899,6 +2104,236 @@ export class VendorProductMigrationApplier implements EntityApplier {
   }
 }
 
+/**
+ * Applies open AMP checkouts through the transactional checkout engine (`checkOut`
+ * in `shared/models/assetCheckoutModel.ts`) with `source: 'import'`, preserving
+ * `checked_out_at`, `expected_checkin_at`, and `checkout_note`.
+ *
+ * Closed checkout history rows (`is_open === 0` or `checked_in_at != null`) are
+ * planned as `skipped` by preflight in S11 (and deferred to S12).
+ */
+export class CheckoutMigrationApplier implements EntityApplier {
+  readonly entityType = 'checkouts' as const;
+  readonly targetEntityType = 'checkout';
+
+  async apply(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    payload: Record<string, unknown>,
+  ): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpCheckoutRecord;
+
+    if (record.is_open === 0 || asNonEmptyString(record.checked_in_at) !== null) {
+      throw new Error(
+        'Closed checkout history rows are skipped in this release; run preflight before applying.',
+      );
+    }
+
+    if (record.item_kind !== 'asset') {
+      throw new Error(
+        `Checkout item_kind "${String(record.item_kind)}" is not supported in this release.`,
+      );
+    }
+
+    const assetId = await context.resolveReference(trx, 'assets', record.item_package_record_id);
+    if (!assetId) {
+      throw new Error(
+        `Checkout item asset "${record.item_package_record_id}" has not been applied.`,
+      );
+    }
+
+    const holderId = await this.resolveHolderId(trx, context, record);
+    if (!holderId) {
+      throw new Error(
+        `Checkout holder (${record.holder_kind}: ${record.holder_name ?? record.holder_user_email ?? record.holder_external_identifier ?? 'unknown'}) could not be resolved in this tenant.`,
+      );
+    }
+
+    // If the matched asset already has an open checkout to the exact same holder
+    // (for example, an RMM auto-assign created before migration), enrich any
+    // missing Snipe-IT metadata (expected_checkin_at, checkout_note) and preserve
+    // Snipe-IT's earlier/authoritative checkout date without creating duplicate
+    // open rows or churning the ledger.
+    const existingOpen = await tenantDb(trx, context.tenant)
+      .table('checkouts')
+      .where({ item_kind: 'asset', item_id: assetId, state: 'open' })
+      .whereNull('checked_in_at')
+      .first<{
+        checkout_id: string;
+        holder_kind: string;
+        holder_id: string;
+        checked_out_at: Date | string | null;
+        expected_checkin_at: Date | string | null;
+        checkout_note: string | null;
+        source: string | null;
+      }>(
+        'checkout_id',
+        'holder_kind',
+        'holder_id',
+        'checked_out_at',
+        'expected_checkin_at',
+        'checkout_note',
+        'source',
+      );
+
+    if (
+      existingOpen &&
+      existingOpen.holder_kind === record.holder_kind &&
+      existingOpen.holder_id === holderId
+    ) {
+      const enrichmentPatch: Record<string, unknown> = {};
+
+      const incomingExpected = asNonEmptyString(record.expected_checkin_at);
+      if (existingOpen.expected_checkin_at == null && incomingExpected) {
+        enrichmentPatch.expected_checkin_at = incomingExpected;
+      }
+
+      const incomingNote = asNonEmptyString(record.checkout_note);
+      if (!asNonEmptyString(existingOpen.checkout_note) && incomingNote) {
+        enrichmentPatch.checkout_note = incomingNote;
+      }
+
+      const incomingCheckedOut = asNonEmptyString(record.checked_out_at);
+      if (incomingCheckedOut) {
+        const incomingMs = Date.parse(incomingCheckedOut);
+        const existingMs = existingOpen.checked_out_at
+          ? Date.parse(
+              existingOpen.checked_out_at instanceof Date
+                ? existingOpen.checked_out_at.toISOString()
+                : String(existingOpen.checked_out_at),
+            )
+          : Number.NaN;
+        const shouldAdoptDate =
+          Number.isFinite(incomingMs) &&
+          (existingOpen.source === 'rmm' || !Number.isFinite(existingMs) || incomingMs < existingMs);
+        if (shouldAdoptDate && (!Number.isFinite(existingMs) || incomingMs !== existingMs)) {
+          enrichmentPatch.checked_out_at = incomingCheckedOut;
+        }
+      }
+
+      if (Object.keys(enrichmentPatch).length > 0) {
+        const db = tenantDb(trx, context.tenant);
+        await db
+          .table('checkouts')
+          .where({ checkout_id: existingOpen.checkout_id })
+          .update(enrichmentPatch);
+
+        await db.table('asset_history').insert({
+          tenant: context.tenant,
+          asset_id: assetId,
+          changed_by: context.actorUserId,
+          change_type: 'updated',
+          changes: {
+            source: 'import',
+            enrichment: true,
+            checkout_id: existingOpen.checkout_id,
+            ...enrichmentPatch,
+          },
+          changed_at: trx.fn.now(),
+        });
+
+        return {
+          targetEntityType: this.targetEntityType,
+          targetEntityId: existingOpen.checkout_id,
+        };
+      }
+
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: existingOpen.checkout_id,
+        matchedExisting: true,
+      };
+    }
+
+    const result = await checkOut(
+      trx,
+      context.tenant,
+      { kind: 'asset', id: assetId },
+      { kind: record.holder_kind, id: holderId },
+      {
+        actorUserId: context.actorUserId,
+        source: 'import',
+        checkedOutAt: record.checked_out_at,
+        expectedCheckinAt: record.expected_checkin_at ?? null,
+        note: record.checkout_note ?? null,
+        transfer: true,
+      },
+    );
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: result.checkout.checkout_id,
+    };
+  }
+
+  private async resolveHolderId(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    record: AmpCheckoutRecord,
+  ): Promise<string | null> {
+    switch (record.holder_kind) {
+      case 'contact': {
+        if (!record.holder_contact_package_record_id) return null;
+        return context.resolveReference(trx, 'contacts', record.holder_contact_package_record_id);
+      }
+      case 'location': {
+        if (!record.holder_location_package_record_id) return null;
+        return context.resolveReference(trx, 'locations', record.holder_location_package_record_id);
+      }
+      case 'asset': {
+        if (!record.holder_asset_package_record_id) return null;
+        return context.resolveReference(trx, 'assets', record.holder_asset_package_record_id);
+      }
+      case 'client': {
+        if (!record.holder_organization_package_record_id) return null;
+        return context.resolveReference(trx, 'organizations', record.holder_organization_package_record_id);
+      }
+      case 'user': {
+        const userMapping = context.configuration.checkouts?.userMapping ?? {};
+        const payloadRecord = record as unknown as Record<string, unknown>;
+        const identity = extractCheckoutUserHolderIdentity(payloadRecord);
+        const mappedUserId = lookupMappedCheckoutUserId(userMapping, payloadRecord);
+
+        const db = tenantDb(trx, context.tenant);
+        if (mappedUserId) {
+          const mapped = await db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .where({ user_id: mappedUserId })
+            .first('user_id', 'user_type', 'is_inactive');
+          if (mapped && mapped.is_inactive === false && isLicensedUserType(mapped.user_type)) {
+            return mapped.user_id;
+          }
+          return null;
+        }
+
+        if (identity.emailLower) {
+          const byEmail = await db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .where({ is_inactive: false })
+            .whereRaw('lower(email) = ?', [identity.emailLower])
+            .select('user_id', 'user_type', 'is_inactive');
+          const match = byEmail.find((u) => isLicensedUserType(u.user_type));
+          if (match) return match.user_id;
+        }
+
+        if (identity.extLower) {
+          const byUsername = await db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .where({ is_inactive: false })
+            .whereRaw('lower(username) = ?', [identity.extLower])
+            .select('user_id', 'user_type', 'is_inactive');
+          const match = byUsername.find((u) => isLicensedUserType(u.user_type));
+          if (match) return match.user_id;
+        }
+
+        return null;
+      }
+      default:
+        return null;
+    }
+  }
+}
+
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
@@ -1911,4 +2346,5 @@ export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   services: new ServiceMigrationApplier(),
   catalog_prices: new CatalogPriceMigrationApplier(),
   vendor_products: new VendorProductMigrationApplier(),
+  checkouts: new CheckoutMigrationApplier(),
 };

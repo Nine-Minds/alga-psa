@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Beställningsantal",
         "kitPricingMode": "Prissättningsmetod för paket",
         "kitPricingSum": "Summan av komponenterna",
-        "kitPricingFixed": "Fast pris"
+        "kitPricingFixed": "Fast pris",
+        "assetRole": "Tillgångsroll",
+        "assetRoleNone": "Ingen",
+        "assetRoleAccessory": "Tillbehör",
+        "assetRoleConsumable": "Förbrukningsvara",
+        "assetRoleComponent": "Komponent",
+        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer."
       },
       "barcode": {
         "label": "Streckkod (UPC/EAN)"

@@ -139,6 +139,8 @@ export interface IStockLocation extends TenantEntity {
   location_type: StockLocationType;
   /** Owning client for client-site spare pools (`null` = MSP stock location). */
   client_id?: string | null;
+  /** Denormalized owning client display name (populated by location queries; never display client_id). */
+  client_name?: string | null;
   assigned_user_id?: string | null;
   manager_user_id?: string | null;
   // Optional physical address (warehouse/office have one; a Vehicle location does not).
