@@ -16,6 +16,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useOptionalI18n, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -291,14 +292,19 @@ export function LicenseFormDialog({
             onChange={(e) => setLicensedToEmail(e.target.value)}
             disabled={saving}
           />
-          <DatePicker
-            id={`${id}-purchase-date`}
-            label={t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
-            value={purchaseDate}
-            onChange={setPurchaseDate}
-            clearable
-            disabled={saving}
-          />
+          <div>
+            <Label htmlFor={`${id}-purchase-date`} className="mb-1 block">
+              {t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
+            </Label>
+            <DatePicker
+              id={`${id}-purchase-date`}
+              label={t('licenses.form.purchaseDate', { defaultValue: 'Purchase date' })}
+              value={purchaseDate}
+              onChange={setPurchaseDate}
+              clearable
+              disabled={saving}
+            />
+          </div>
           <Input
             id={`${id}-order-number`}
             label={t('licenses.form.orderNumber', { defaultValue: 'Order number' })}
@@ -322,14 +328,19 @@ export function LicenseFormDialog({
             onValueChange={(v) => setCurrency(v || defaultCurrency)}
             disabled={saving}
           />
-          <DatePicker
-            id={`${id}-expiration-date`}
-            label={t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
-            value={expirationDate}
-            onChange={setExpirationDate}
-            clearable
-            disabled={saving}
-          />
+          <div>
+            <Label htmlFor={`${id}-expiration-date`} className="mb-1 block">
+              {t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
+            </Label>
+            <DatePicker
+              id={`${id}-expiration-date`}
+              label={t('licenses.form.expirationDate', { defaultValue: 'Expiration date' })}
+              value={expirationDate}
+              onChange={setExpirationDate}
+              clearable
+              disabled={saving}
+            />
+          </div>
           <div className="flex items-end pb-2">
             <Checkbox
               id={`${id}-reassignable`}
