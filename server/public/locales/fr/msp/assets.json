@@ -425,7 +425,8 @@
       "group": "Groupe",
       "groupSharedWorkspace": "{{name}} · poste partagé",
       "groupBundle": "{{name}} · lot",
-      "importedFrom": "Importé depuis"
+      "importedFrom": "Importé depuis",
+      "heldBy": "Détenu par"
     },
     "typeDetails": {
       "workstation": "Détails du poste de travail",
@@ -653,13 +654,16 @@
       "validation": "Veuillez corriger les champs mis en évidence avant d'enregistrer.",
       "contactsLoadFailed": "Impossible de charger les contacts de ce client",
       "mspDefaultCompanyMissing": "Aucune entreprise par défaut n’est configurée pour votre organisation. Définissez une entreprise par défaut dans les paramètres avant d’enregistrer un actif appartenant au MSP.",
-      "mspDefaultCompanyLoadFailed": "Impossible de charger votre entreprise par défaut."
+      "mspDefaultCompanyLoadFailed": "Impossible de charger votre entreprise par défaut.",
+      "holderSaveFailed": "Actif enregistré, mais le détenteur n'a pas été modifié : {{message}}",
+      "holderSaveFailedCreate": "L'actif {{tag}} a été créé, mais n'a pas pu être attribué : {{message}}"
     },
     "actions": {
       "viewClient": "Afficher le client",
       "manageClientLocations": "Gérer les emplacements des clients",
       "saveChanges": "Enregistrer les modifications",
-      "createVendor": "Créer un fournisseur"
+      "createVendor": "Créer un fournisseur",
+      "clearHolder": "Retirer le détenteur"
     },
     "alerts": {
       "noLocationsSaved": "Ce client n'a pas encore d'emplacement enregistré. Utilisez une entrée personnalisée ou créez-en une à partir du dossier client."
@@ -715,7 +719,8 @@
       "purchaseCost": "Coût d'achat",
       "orderNumber": "N° de commande",
       "billingProfile": "Profil de facturation",
-      "ownership": "Propriété"
+      "ownership": "Propriété",
+      "heldBy": "Détenu par"
     },
     "placeholders": {
       "loadingClients": "Chargement des clients…",
@@ -771,7 +776,8 @@
     "additionalFields": "Champs supplémentaires",
     "help": {
       "assignedTo": "Dans le portail client, les personnes à visibilité limitée ne voient cet appareil que s’il leur est attribué ou attribué à une personne qui leur est rattachée.",
-      "mspOwnedClient": "Les actifs appartenant au MSP sont rattachés à votre propre entreprise ({{companyName}})."
+      "mspOwnedClient": "Les actifs appartenant au MSP sont rattachés à votre propre entreprise ({{companyName}}).",
+      "heldBy": "L'enregistrement attribue l'actif à ce détenteur. Videz le champ pour enregistrer le retour de l'actif."
     },
     "ownership": {
       "client": "Propriété du client",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Échec de la récupération des clients",
-      "createFailed": "Échec de la création de l'élément"
+      "createFailed": "Échec de la création de l'élément",
+      "holderCheckoutFailed": "L'actif a été créé, mais n'a pas pu être attribué : {{message}}"
     },
     "validation": {
       "client": "Client",
@@ -2747,6 +2754,7 @@
         "accessories": "Aucun accessoire actuellement détenu.",
         "components": "Aucun composant installé dans les actifs détenus."
       }
-    }
+    },
+    "heldBy": "Détenu par"
   }
 }

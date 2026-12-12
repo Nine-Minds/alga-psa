@@ -193,7 +193,7 @@
   {
     "id": "F024",
     "description": "Full asset form and quick-add offer a holder field for all kinds that checks out through the engine",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B7"
     ]
@@ -201,7 +201,7 @@
   {
     "id": "F025",
     "description": "Asset drawer, client Assets tab and contact page render the holder chip for all holder kinds",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B8"
     ]

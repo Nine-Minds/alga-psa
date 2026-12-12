@@ -117,7 +117,7 @@
   {
     "id": "T013",
     "description": "Playwright: asset form and quick-add holder field checks out to an asset holder; drawer, client tab and contact page show the chip",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F024",
       "F025"

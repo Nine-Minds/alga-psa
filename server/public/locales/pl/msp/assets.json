@@ -425,7 +425,8 @@
       "group": "Grupa",
       "groupSharedWorkspace": "{{name}} · wspólne stanowisko",
       "groupBundle": "{{name}} · zestaw",
-      "importedFrom": "Zaimportowano z"
+      "importedFrom": "Zaimportowano z",
+      "heldBy": "Posiadacz"
     },
     "typeDetails": {
       "workstation": "Szczegóły stacji roboczej",
@@ -653,13 +654,16 @@
       "validation": "Popraw wyróżnione pola przed zapisaniem.",
       "contactsLoadFailed": "Nie można załadować kontaktów tego klienta",
       "mspDefaultCompanyMissing": "Dla Twojej organizacji nie skonfigurowano domyślnej firmy. Ustaw domyślną firmę w ustawieniach przed zapisaniem zasobu należącego do MSP.",
-      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy."
+      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy.",
+      "holderSaveFailed": "Zasób zapisano, ale posiadacz nie został zmieniony: {{message}}",
+      "holderSaveFailedCreate": "Zasób {{tag}} został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
       "saveChanges": "Zapisz zmiany",
-      "createVendor": "Utwórz dostawcę"
+      "createVendor": "Utwórz dostawcę",
+      "clearHolder": "Wyczyść posiadacza"
     },
     "alerts": {
       "noLocationsSaved": "Ten klient nie ma jeszcze żadnych zapisanych lokalizacji. Użyj wpisu niestandardowego lub utwórz go na podstawie rekordu klienta."
@@ -715,7 +719,8 @@
       "purchaseCost": "Koszt zakupu",
       "orderNumber": "Nr zamówienia",
       "billingProfile": "Profil rozliczeniowy",
-      "ownership": "Własność"
+      "ownership": "Własność",
+      "heldBy": "Posiadacz"
     },
     "placeholders": {
       "loadingClients": "Ładowanie klientów…",
@@ -771,7 +776,8 @@
     "additionalFields": "Pola dodatkowe",
     "help": {
       "assignedTo": "W portalu klienta osoby z ograniczoną widocznością widzą to urządzenie tylko wtedy, gdy jest przypisane do nich lub do osoby im podlegającej.",
-      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}})."
+      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}}).",
+      "heldBy": "Zapisanie wydaje zasób temu posiadaczowi. Wyczyść pole, aby przyjąć zasób z powrotem."
     },
     "ownership": {
       "client": "Własność klienta",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Nie udało się pobrać klientów",
-      "createFailed": "Nie udało się utworzyć zasobu"
+      "createFailed": "Nie udało się utworzyć zasobu",
+      "holderCheckoutFailed": "Zasób został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "validation": {
       "client": "Klient",
@@ -2755,6 +2762,7 @@
         "accessories": "Brak obecnie posiadanych akcesoriów.",
         "components": "Brak komponentów zainstalowanych w posiadanych zasobach."
       }
-    }
+    },
+    "heldBy": "Posiadacz"
   }
 }

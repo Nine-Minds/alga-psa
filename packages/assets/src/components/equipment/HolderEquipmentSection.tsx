@@ -22,8 +22,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getHolderEquipment } from '../../actions/holderEquipmentActions';
 import { AssetDetailDrawerClient } from '../AssetDetailDrawerClient';
 import { useAssetDetailDrawer } from '../shared/useAssetDetailDrawer';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useAssetStatusRegistry } from '../shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../../lib/assetStatus';
+import { CheckoutHolderChip } from '../checkouts/CheckoutHolderChip';
 import {
   acceptanceBadgeVariant,
   acceptanceStateLabel,
@@ -66,6 +68,8 @@ export function HolderEquipmentSection({
   const { t } = useTranslation('msp/assets');
   const { statuses: assetStatuses } = useAssetStatusRegistry();
   const { openAsset, drawerProps } = useAssetDetailDrawer();
+  // S37 / F025: with `asset-checkout` on, held-asset rows show the shared holder chip.
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
 
   const { data: result, isLoading } = useSWR(
     holderId ? ['holder-equipment', holderKind, holderId] : null,
@@ -162,6 +166,58 @@ export function HolderEquipmentSection({
                   const dueDate = formatExpectedCheckinDate(row.expected_checkin_at);
                   const acceptanceVariant = acceptanceBadgeVariant(row.acceptance_state);
                   const statusLabel = renderAssetStatus(row);
+
+                  if (assetCheckoutFlag && row.holder_kind && row.holder_id) {
+                    // Flag on: the chip is a link/button itself, so the row cannot be one button.
+                    return (
+                      <div
+                        key={row.checkout_id}
+                        id={`${id}-asset-${row.asset_id}`}
+                        className="flex w-full items-start justify-between gap-3 py-2 text-sm"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              id={`${id}-asset-${row.asset_id}-open`}
+                              type="button"
+                              onClick={() => openAsset(row.asset_id)}
+                              className="truncate text-left font-medium text-[rgb(var(--color-text-800))] hover:underline"
+                            >
+                              {row.asset_name}
+                            </button>
+                            {row.is_overdue && (
+                              <Badge variant="error" size="sm">
+                                {t('holderEquipment.badges.overdue', { defaultValue: 'Overdue' })}
+                              </Badge>
+                            )}
+                            {acceptanceVariant && (
+                              <Badge variant={acceptanceVariant} size="sm">
+                                {acceptanceStateLabel(t, row.acceptance_state)}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                            <span>{t('holderEquipment.heldBy', { defaultValue: 'Held by' })}</span>
+                            <CheckoutHolderChip
+                              id={`${id}-asset-${row.asset_id}-holder`}
+                              holderKind={row.holder_kind}
+                              holderId={row.holder_id}
+                              holderName={row.holder_name}
+                              holderClientId={row.holder_client_id}
+                            />
+                            {dueDate && (
+                              <span>
+                                {t('holderEquipment.dueDate', { defaultValue: 'Due {{date}}', date: dueDate })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="flex-shrink-0 text-xs text-[rgb(var(--color-text-500))]">
+                          {[row.asset_type, row.asset_tag, statusLabel].filter(Boolean).join(' · ')}
+                        </span>
+                      </div>
+                    );
+                  }
 
                   return (
                     <button

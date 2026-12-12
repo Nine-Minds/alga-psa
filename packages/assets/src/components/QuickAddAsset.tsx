@@ -7,7 +7,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { toast } from 'react-hot-toast';
 import { createAsset } from '../actions/assetActions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { AssetHolderField } from './checkouts/AssetHolderField';
+import { applyAssetHolder, type AssetHolderSelection } from './checkouts/applyAssetHolder';
 import { previewAssetNumber } from '../actions/assetNumberingActions';
 import { unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
@@ -164,6 +168,17 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const effectiveClientId = isMspOwned
     ? (tenantOwnClient?.client_id ?? null)
     : (clientId || selectedClientId);
+
+  // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
+  const holderClientRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (holderClientRef.current === (effectiveClientId ?? null)) return;
+    holderClientRef.current = effectiveClientId ?? null;
+    // A holder belonging to the previous client is invalid for the new one (users are not client-bound).
+    setHolder((current) => (current.kind === 'user' ? current : { kind: current.kind, id: '' }));
+  }, [effectiveClientId]);
 
   useEffect(() => {
     if (!open || !isMspOwned) {
@@ -398,7 +413,8 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         status: formData.status,
         ownership: formData.ownership,
         location_id: formData.location_id,
-        contact_name_id: formData.contact_name_id,
+        // F024: with the flag on the holder is saved through the checkout engine, never as a direct assignee write.
+        contact_name_id: assetCheckoutFlag ? null : formData.contact_name_id,
         location: formData.location.trim() || undefined,
         serial_number: formData.serial_number || undefined,
         manufacturer: formData.manufacturer.trim() || null,
@@ -474,7 +490,18 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           break;
       }
 
-      unwrapAssetActionResult(await createAsset(assetData));
+      const created = unwrapAssetActionResult(await createAsset(assetData));
+      if (assetCheckoutFlag && holder.id) {
+        // The asset exists now, so a refused checkout is reported without blocking or re-creating it.
+        const holderResult = await applyAssetHolder(created.asset_id, null, holder);
+        if (!holderResult.ok) {
+          toast.error(t('quickAddAsset.errors.holderCheckoutFailed', {
+            defaultValue: 'Asset created, but it could not be checked out: {{message}}',
+            message: holderResult.message,
+          }));
+        }
+      }
+      setHolder({ kind: 'contact', id: '' });
       onAssetAdded();
       handleClose();
       // Reset form
@@ -880,26 +907,40 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               )}
             </div>
 
-            <div {...withDataAutomationId({ id: 'asset-contact-container' })}>
-              <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
-              </label>
-              <ContactPicker
-                id="asset-contact-picker"
-                label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                contacts={clientContacts}
-                value={formData.contact_name_id ?? ''}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
-                clientId={effectiveClientId || undefined}
-                placeholder={effectiveClientId
-                  ? (contactsLoading
-                    ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
-                    : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
-                  : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
-                disabled={!effectiveClientId || contactsLoading}
-                buttonWidth="full"
-              />
-            </div>
+            {assetCheckoutFlag ? (
+              <div {...withDataAutomationId({ id: 'asset-holder-container' })}>
+                <AssetHolderField
+                  id="quick-add-asset-holder"
+                  value={holder}
+                  onChange={setHolder}
+                  clientId={effectiveClientId ?? ''}
+                  ownership={formData.ownership ?? 'client'}
+                  excludeAssetId={null}
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : (
+              <div {...withDataAutomationId({ id: 'asset-contact-container' })}>
+                <label className="block text-sm font-medium text-gray-700">
+                  {t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                </label>
+                <ContactPicker
+                  id="asset-contact-picker"
+                  label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                  contacts={clientContacts}
+                  value={formData.contact_name_id ?? ''}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
+                  clientId={effectiveClientId || undefined}
+                  placeholder={effectiveClientId
+                    ? (contactsLoading
+                      ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
+                      : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
+                    : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
+                  disabled={!effectiveClientId || contactsLoading}
+                  buttonWidth="full"
+                />
+              </div>
+            )}
 
             <div {...withDataAutomationId({ id: 'asset-name-container' })}>
               <label className="block text-sm font-medium text-gray-700">

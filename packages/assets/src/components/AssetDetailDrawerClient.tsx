@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import useSWR from 'swr';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCpuSummary } from '../lib/extensionDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
@@ -46,6 +47,11 @@ import { AssetSoftwareInventory } from './AssetSoftwareInventory';
 import { ASSET_DRAWER_TABS, type AssetDrawerTab } from './AssetDetailDrawer.types';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { getAssetCheckouts } from '../actions/assetCheckoutActions';
+import { unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { CheckoutHolderChip } from './checkouts/CheckoutHolderChip';
+import { assetCheckoutsCacheKey } from './checkouts/checkoutUiUtils';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 
 interface AssetDetailDrawerClientProps {
@@ -661,6 +667,8 @@ function InfoGrid({
   statusLabel: string;
   t: TranslationFn;
 }) {
+  // S37 / F025: with `asset-checkout` on, "Assigned to" becomes the shared holder chip.
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
       {onClientClick ? (
@@ -677,10 +685,14 @@ function InfoGrid({
       )}
       <InfoRow label={t('assetDetailDrawer.info.assetTag', { defaultValue: 'Asset tag' })} value={asset.asset_tag} />
       <InfoRow label={t('assetDetailDrawer.info.status', { defaultValue: 'Status' })} value={statusLabel} />
-      <InfoRow
-        label={t('assetDetailDrawer.info.assignedTo', { defaultValue: 'Assigned to' })}
-        value={asset.contact_name || t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' })}
-      />
+      {assetCheckoutFlag ? (
+        <DrawerHolderRow asset={asset} t={t} />
+      ) : (
+        <InfoRow
+          label={t('assetDetailDrawer.info.assignedTo', { defaultValue: 'Assigned to' })}
+          value={asset.contact_name || t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' })}
+        />
+      )}
       {asset.manufacturer ? (
         <InfoRow label={t('assetDetailDrawer.info.manufacturer', { defaultValue: 'Manufacturer' })} value={asset.manufacturer} />
       ) : null}
@@ -731,6 +743,39 @@ type InfoRowProps = {
   label: string;
   value: ReactNode;
 };
+
+/**
+ * Flag-on "Held by" row: renders `CheckoutHolderChip` from the asset's open checkout
+ * (holder names are resolved server-side by `getAssetCheckouts`, never raw IDs).
+ * Falls back to the legacy contact name until the checkout loads or when none is open.
+ */
+function DrawerHolderRow({ asset, t }: { asset: Asset; t: TranslationFn }) {
+  const { data } = useSWR(
+    asset.asset_id ? assetCheckoutsCacheKey(asset.asset_id) : null,
+    async ([, aid]) => unwrapAssetActionResult(await getAssetCheckouts(aid as string))
+  );
+  const open = data?.open_checkout ?? null;
+  const unassigned = t('assetDetailDrawer.info.unassigned', { defaultValue: 'Unassigned' });
+  return (
+    <InfoRow
+      label={t('assetDetailDrawer.info.heldBy', { defaultValue: 'Held by' })}
+      value={
+        open ? (
+          <CheckoutHolderChip
+            id="asset-drawer-holder-chip"
+            holderKind={open.holder_kind}
+            holderId={open.holder_id}
+            holderName={open.holder_name}
+            holderClientId={open.holder_client_id}
+            revalidateAssetId={asset.asset_id}
+          />
+        ) : (
+          asset.contact_name || unassigned
+        )
+      }
+    />
+  );
+}
 
 function InfoRow({ label, value }: InfoRowProps) {
   return (

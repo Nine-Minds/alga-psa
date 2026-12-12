@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
 import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
@@ -2029,6 +2030,10 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
             ),
         ]);
 
+        // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
+        // names are resolved in one batch (names only for readable asset holders).
+        const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+
         // Logos only for the distinct clients on this page (one batched lookup).
         const pageClientIds = Array.from(new Set(
             pageAssets.map((asset) => asset.client_id).filter(Boolean)
@@ -2052,6 +2057,8 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                         client_logo_url: clientLogoUrls.get(asset.client_id) ?? null,
                     },
                     group: groupSummaries.get(asset.asset_id) ?? null,
+                    holder_name: holderDisplays.get(asset.asset_id)?.holder_name ?? null,
+                    holder_client_id: holderDisplays.get(asset.asset_id)?.holder_client_id ?? null,
                     import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {
