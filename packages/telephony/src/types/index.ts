@@ -184,6 +184,12 @@ export interface TelephonyProviderRow {
   status: TelephonyProviderStatus;
   config: Record<string, unknown>;
   auto_create_tickets: boolean;
+  /**
+   * Which kinds of call the automatic ticket is for (`answered_incoming`,
+   * `missed`, `outgoing`). Null — every row before an admin ticked a box — means
+   * every matched call, which is what the toggle alone always meant.
+   */
+  auto_ticket_directions: string[] | null;
   subscription_id: string | null;
   subscription_expires_at: string | Date | null;
   webhook_secret: string | null;

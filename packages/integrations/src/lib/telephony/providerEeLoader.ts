@@ -30,8 +30,12 @@ export interface TelephonyProviderEeAdapter {
   activateProvider(tenantId: string): Promise<unknown>;
   deactivateProvider(tenantId: string): Promise<unknown>;
   setAutoCreateTickets(tenantId: string, autoCreateTickets: boolean): Promise<unknown>;
-  /** Optional only for a provider that has no per-kind policy; all three have one. */
-  setAutoTicketDirections?(tenantId: string, directions: string[] | null): Promise<unknown>;
+  /**
+   * Required, not optional: every provider in the class has a per-kind policy,
+   * and a new one that did not would be a compiler question here rather than an
+   * untranslatable refusal sentence on the settings page.
+   */
+  setAutoTicketDirections(tenantId: string, directions: string[] | null): Promise<unknown>;
 }
 
 const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderEeAdapter>> = {

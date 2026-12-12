@@ -618,9 +618,6 @@ export const setTelephonyAutoTicketDirections = withAuth(async (
   }
 
   const adapter = await loadTelephonyProviderEe(gate.entry.id);
-  if (!adapter.setAutoTicketDirections) {
-    return { success: false, error: 'This provider does not offer per-call-type automatic tickets.' };
-  }
   await adapter.setAutoTicketDirections(tenant, input.directions);
   return { success: true };
 });
