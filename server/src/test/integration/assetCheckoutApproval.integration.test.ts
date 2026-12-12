@@ -162,6 +162,7 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
 import {
   approveAssetCheckout,
   checkInAsset,
+  checkOutAsset,
   getAssetCheckouts,
   rejectAssetCheckout,
 } from '@alga-psa/assets/actions/assetCheckoutActions';
@@ -1099,23 +1100,64 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
       approved_by_name: 'Alex Manager',
     });
 
-    // checkInAsset resolves actorCanApprove server-side (cannot be spoofed when permission is absent)
+    // Spoofing requestedByUserId in checkOutAsset cannot bypass self_approval_forbidden
+    authState.userId = f.managerUserId;
+    authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
+    const spoofedRequest = await checkOutAsset(
+      f.mspAssetId,
+      { kind: 'contact', id: f.contactAId },
+      { requested: true, requestedByUserId: f.peerUserId } as any,
+    ) as any;
+    expect(spoofedRequest.checkout).toMatchObject({
+      state: 'requested',
+      requested_by: f.managerUserId,
+    });
+    expect(await approveAssetCheckout(spoofedRequest.checkout.checkout_id)).toMatchObject({
+      actionError: expect.stringMatching(/cannot approve/i),
+    });
+
+    // checkInAsset / checkOutAsset(transfer) / approveAssetCheckout(transfer) cannot spoof checkinRequestedByUserId
+    // even when the acting holder has asset_checkout:approve
     authState.userId = f.techUserId;
     authState.permissions = new Set(['asset:read', 'asset:update']); // no asset_checkout:approve
-    const blockedSelfCheckIn = await checkInAsset(inScopeReq.checkout.checkout_id, {
-      checkinRequestedByUserId: f.peerUserId,
-    });
-    expect(blockedSelfCheckIn).toMatchObject({
+    const blockedSelfCheckInNoPerm = await checkInAsset(
+      inScopeReq.checkout.checkout_id,
+      { checkinRequestedByUserId: f.peerUserId } as any,
+    );
+    expect(blockedSelfCheckInNoPerm).toMatchObject({
       actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
     });
 
-    // Granting asset_checkout:approve allows waived check-in when peer requested it
     authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
-    const allowedSelfCheckIn = await checkInAsset(inScopeReq.checkout.checkout_id, {
-      checkinRequestedByUserId: f.peerUserId,
-      note: 'Returned at peer request',
-    }) as any;
-    expect(allowedSelfCheckIn.checkout.state).toBe('closed');
+    const blockedSelfCheckInWithPerm = await checkInAsset(
+      inScopeReq.checkout.checkout_id,
+      { checkinRequestedByUserId: f.peerUserId, note: 'Fabricated peer request' } as any,
+    );
+    expect(blockedSelfCheckInWithPerm).toMatchObject({
+      actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    const blockedSelfTransfer = await checkOutAsset(
+      f.mspAssetId,
+      { kind: 'contact', id: f.contactAId },
+      { transfer: true, checkinRequestedByUserId: f.peerUserId } as any,
+    );
+    expect(blockedSelfTransfer).toMatchObject({
+      actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    const blockedSelfApproveTransfer = await approveAssetCheckout(
+      spoofedRequest.checkout.checkout_id,
+      { transfer: true, checkinRequestedByUserId: f.peerUserId } as any,
+    );
+    expect(blockedSelfApproveTransfer).toMatchObject({
+      actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    // Cleanly reject the extra spoofed request and check in as manager (different user)
+    authState.userId = f.managerUserId;
+    expect((await rejectAssetCheckout(spoofedRequest.checkout.checkout_id, { note: 'Cleanup' }) as any).checkout.state).toBe('rejected');
+    expect((await checkInAsset(inScopeReq.checkout.checkout_id, { note: 'Checked in by manager' }) as any).checkout.state).toBe('closed');
 
     // 3. Permission migration provisions `asset_checkout:approve` to msp:Admin & msp:Manager only
     const { DEFAULT_ROLES } = require(path.resolve(__dirname, '../../../migrations/utils/permissions/roleGrants.cjs'));

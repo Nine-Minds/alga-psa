@@ -40,9 +40,18 @@ import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
 
-export type CheckOutAssetOptions = Omit<CheckOutOptions, 'actorUserId' | 'actorCanApprove'>;
-export type CheckInAssetOptions = Omit<CheckInOptions, 'actorUserId' | 'actorCanApprove'>;
-export type ApproveAssetCheckoutOptions = Omit<ApproveCheckoutOptions, 'actorUserId' | 'actorCanApprove'>;
+export type CheckOutAssetOptions = Omit<
+  CheckOutOptions,
+  'actorUserId' | 'actorCanApprove' | 'requestedByUserId' | 'checkinRequestedByUserId'
+>;
+export type CheckInAssetOptions = Omit<
+  CheckInOptions,
+  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+>;
+export type ApproveAssetCheckoutOptions = Omit<
+  ApproveCheckoutOptions,
+  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+>;
 export type RejectAssetCheckoutOptions = Omit<RejectCheckoutOptions, 'actorUserId'>;
 
 function toIsoRequired(value: unknown): string {
@@ -415,7 +424,9 @@ export const checkOutAsset = withAuth(async (
         {
           ...options,
           actorUserId: user.user_id,
+          requestedByUserId: user.user_id,
           actorCanApprove,
+          checkinRequestedByUserId: null,
         }
       );
     });
@@ -484,6 +495,7 @@ export const checkInAsset = withAuth(async (
         ...options,
         actorUserId: user.user_id,
         actorCanApprove,
+        checkinRequestedByUserId: null,
       });
     });
   } catch (error) {
@@ -548,6 +560,7 @@ export const approveAssetCheckout = withAuth(async (
         ...options,
         actorUserId: user.user_id,
         actorCanApprove: true,
+        checkinRequestedByUserId: null,
       });
     });
   } catch (error) {
