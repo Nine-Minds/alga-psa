@@ -883,6 +883,69 @@ describe('S26 (F094 / T043): Owner, accountable holder, and derived physical loc
       actorUserId: world.actorUserId,
     });
 
+    // Also verify in real Postgres that batched GET /api/v1/assets fails closed on
+    // `holder_kind === 'asset'` when a bundle-scoped caller can read the held asset
+    // (`world.dockAssetId`) but is denied read access to its holding asset
+    // (`world.holderLaptopAssetId`).
+    const assignedOnlyUserId = randomUUID();
+    await table(world.tenantId, 'users').insert({
+      tenant: world.tenantId,
+      user_id: assignedOnlyUserId,
+      username: `s26-assigned-${assignedOnlyUserId.slice(0, 8)}`,
+      email: `s26-assigned-${assignedOnlyUserId.slice(0, 8)}@example.test`,
+      first_name: 'Assigned',
+      last_name: 'Reader',
+      hashed_password: 'not-used',
+      user_type: 'internal',
+      is_inactive: false,
+    });
+    await table(world.tenantId, 'user_roles').insert({
+      tenant: world.tenantId,
+      user_id: assignedOnlyUserId,
+      role_id: world.actorRoleId,
+    });
+    const assignedOnlyKey = await createTestApiKey(
+      db,
+      assignedOnlyUserId,
+      world.tenantId,
+      `s26-assigned-key-${assignedOnlyUserId.slice(0, 8)}`
+    );
+    await table(world.tenantId, 'asset_associations').insert({
+      tenant: world.tenantId,
+      asset_id: world.dockAssetId,
+      entity_id: assignedOnlyUserId,
+      entity_type: 'user',
+      created_by: world.actorUserId,
+    });
+    const assignedOnlyBundle = await createAuthorizationBundle(db, {
+      tenant: world.tenantId,
+      name: `S26 Assigned Assets ${randomUUID().slice(0, 8)}`,
+      actorUserId: world.actorUserId,
+    });
+    await upsertBundleRule(db, {
+      tenant: world.tenantId,
+      bundleId: assignedOnlyBundle.bundleId,
+      revisionId: assignedOnlyBundle.revisionId,
+      actorUserId: world.actorUserId,
+      resourceType: 'asset',
+      action: 'read',
+      templateKey: 'assigned',
+      config: {},
+    });
+    await publishBundleRevision(db as any, {
+      tenant: world.tenantId,
+      bundleId: assignedOnlyBundle.bundleId,
+      revisionId: assignedOnlyBundle.revisionId,
+      actorUserId: world.actorUserId,
+    });
+    await createBundleAssignment(db, {
+      tenant: world.tenantId,
+      bundleId: assignedOnlyBundle.bundleId,
+      targetType: 'api_key',
+      targetId: assignedOnlyKey.api_key_id,
+      actorUserId: world.actorUserId,
+    });
+
     const previousKernel = globalThis.__algaAuthorizationKernelSingleton;
     const { createEnterpriseAuthorizationKernel } = await import(
       '../../../../ee/server/src/lib/authorization/kernel'
@@ -903,6 +966,25 @@ describe('S26 (F094 / T043): Owner, accountable holder, and derived physical loc
         kind: 'user',
         id: world.holderUserId,
         name: 'Morgan Bench',
+        client_id: null,
+      });
+
+      const scopedListRes = await assetListGet(
+        new NextRequest('http://localhost/api/v1/assets?limit=50', {
+          headers: { 'x-api-key': assignedOnlyKey.api_key },
+        })
+      );
+      expect(scopedListRes.status).toBe(200);
+      const scopedListBody = await scopedListRes.json();
+      const scopedById = new Map<string, any>(
+        (scopedListBody.data as any[]).map((row) => [row.asset_id, row])
+      );
+      expect(scopedById.has(world.dockAssetId)).toBe(true);
+      expect(scopedById.has(world.holderLaptopAssetId)).toBe(false);
+      expect(scopedById.get(world.dockAssetId)?.holder).toEqual({
+        kind: 'asset',
+        id: world.holderLaptopAssetId,
+        name: null,
         client_id: null,
       });
     } finally {
