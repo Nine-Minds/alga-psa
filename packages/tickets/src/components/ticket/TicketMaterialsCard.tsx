@@ -337,6 +337,8 @@ export default function TicketMaterialsCard({
       }
 
       toast.success(t('materials.addSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] }).warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       setShowAddForm(false);
       setSelectedProductId('');
       setSelectedCatalogCost(null);

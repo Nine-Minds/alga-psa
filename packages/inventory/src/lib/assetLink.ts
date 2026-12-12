@@ -3,7 +3,7 @@ import { tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
 import { IStockUnit, CreateAssetInput, AssetOwnership } from '@alga-psa/types';
 import { createAsset } from '@alga-psa/assets/actions';
 import { resolveAssetMatch } from '@alga-psa/assets/lib/assetMatchResolver';
-import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
+import { checkIn, checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import { buildDefaultAssetSeeds } from './assetDefaultMetadata';
 
 /**
@@ -48,6 +48,16 @@ export interface PendingAssetLink {
    * (`contact_name_id`); with no parent or no contact there is no checkout.
    */
   checkoutSource?: 'delivery' | 'staging';
+  /**
+   * The ticket/project material this delivery belongs to. Written into the deployment checkout's note so an
+   * undo of that material can find the checkout this delivery opened (see `unwindDeliveredAsset`).
+   */
+  materialId?: string;
+}
+
+/** Note stamped on the deployment checkout a delivery opens; `unwindDeliveredAsset` matches on it. */
+function deliveryCheckoutNote(parentType: 'ticket' | 'project', materialId: string): string {
+  return `Deployed by ${parentType} material ${materialId}`;
 }
 
 export interface UnwindDeliveredAssetInput {
@@ -64,6 +74,9 @@ export interface UnwindDeliveredAssetInput {
  * restored by the caller.
  *
  * - The asset's association with the ticket/project (asset section) is removed.
+ * - The deployment checkout THIS delivery opened (source 'delivery'/'staging', still open, noted with the
+ *   material, opened at or after the consume movement) is checked in through the checkout engine, whether or
+ *   not the asset is retired below. A checkout held by anyone else, or opened by something else, is untouched.
  * - When the unit's asset was created BY this delivery (still linked to the unit and created
  *   after the delivery's consume movement), it is retired and unlinked from the unit. A wrong
  *   serial can only be fixed by remove + re-add, and every delivery creates a new asset, so
@@ -101,7 +114,27 @@ export async function unwindDeliveredAsset(
   const asset = await db.table('assets')
     .where({ asset_id: assetId, stock_unit_id: input.unitId })
     .first('created_at');
-  if (!delivery?.created_at || !asset?.created_at) return;
+  if (!delivery?.created_at) return;
+
+  // Check in the deployment checkout this delivery opened, before any retire, so the ledger is closed by the
+  // engine (checkouts are append-only) and a retired asset never keeps an open holder.
+  const deliveryCheckout = await db.table('checkouts')
+    .where({
+      item_kind: 'asset',
+      item_id: assetId,
+      checkout_note: deliveryCheckoutNote(input.parentType, input.materialId),
+    })
+    .whereNull('checked_in_at')
+    .whereIn('source', ['delivery', 'staging'])
+    .where('checked_out_at', '>=', delivery.created_at)
+    .first('checkout_id');
+  if (deliveryCheckout) {
+    await checkIn(trx, tenant, deliveryCheckout.checkout_id as string, {
+      note: 'Delivery undone',
+    });
+  }
+
+  if (!asset?.created_at) return;
   if (new Date(asset.created_at).getTime() < new Date(delivery.created_at).getTime()) return;
 
   await admitOperationalWrite(trx, tenant, 'assets', 'asset-unwind-delivery');
@@ -307,7 +340,11 @@ async function checkOutDeployedAsset(
       tenant,
       { kind: 'asset', id: assetId },
       { kind: 'contact', id: contactId },
-      { source: p.checkoutSource ?? 'delivery', actorUserId: p.createdBy ?? null },
+      {
+        source: p.checkoutSource ?? 'delivery',
+        actorUserId: p.createdBy ?? null,
+        ...(p.materialId && p.parentType ? { note: deliveryCheckoutNote(p.parentType, p.materialId) } : {}),
+      },
     );
   } catch (e) {
     throw new DeliveredAssetWarning(

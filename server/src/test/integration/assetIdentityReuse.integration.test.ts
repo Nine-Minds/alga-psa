@@ -380,22 +380,81 @@ describe('T045 — receiving, delivery and staging reuse the asset that already 
     expect((await table(fx.tenantId, 'stock_units').where({ unit_id: unit.unit_id }).first() as any).asset_id).toBeNull();
   }, HOOK_TIMEOUT);
 
-  it('undoing a delivery that reused a pre-existing asset does not retire it', async () => {
-    const fx = await seedTenant();
-    const existing: any = await makeAsset(fx, { serial_number: 'SN-UNDO' });
-    const unit = await makeUnit(fx, 'SN-UNDO');
-    const materialId = randomUUID();
-    await createAndLinkDeliveredAsset(db, fx.tenantId, pending(fx, unit));
+  // The consume movement is written by the stock transaction BEFORE the post-commit asset link runs.
+  const consumeThenDeliver = async (fx: Fixture, unit: any, materialId: string) => {
     await table(fx.tenantId, 'stock_movements').insert({
       tenant: fx.tenantId, movement_type: 'consume', service_id: fx.serviceId, quantity: 1, unit_id: unit.unit_id,
       source_doc_type: 'ticket_material', source_doc_id: materialId, created_at: new Date().toISOString(),
     } as any);
-    await db.transaction((trx) => unwindDeliveredAsset(trx, fx.tenantId, {
+    return createAndLinkDeliveredAsset(db, fx.tenantId, pending(fx, unit, { materialId }));
+  };
+  const unwind = (fx: Fixture, unit: any, materialId: string) =>
+    db.transaction((trx) => unwindDeliveredAsset(trx, fx.tenantId, {
       unitId: unit.unit_id, parentType: 'ticket', parentId: fx.ticketA, materialId,
     }));
+
+  it('undoing a delivery that reused a pre-existing asset does not retire it and checks in the delivery checkout', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-UNDO' });
+    const unit = await makeUnit(fx, 'SN-UNDO');
+    const materialId = randomUUID();
+    await consumeThenDeliver(fx, unit, materialId);
+    const [deliveryCheckout] = await openCheckouts(fx, existing.asset_id);
+    expect(deliveryCheckout).toMatchObject({ holder_id: fx.contactA1, source: 'delivery' });
+
+    await unwind(fx, unit, materialId);
+
     const asset: any = await table(fx.tenantId, 'assets').where({ asset_id: existing.asset_id }).first();
     expect(asset.status).toBe('active');
     expect(asset.stock_unit_id).toBe(unit.unit_id);
     expect(await table(fx.tenantId, 'asset_associations').where({ asset_id: existing.asset_id, entity_id: fx.ticketA })).toHaveLength(0);
+    expect(await openCheckouts(fx, existing.asset_id)).toHaveLength(0);
+    const closed: any = await table(fx.tenantId, 'checkouts').where({ checkout_id: deliveryCheckout.checkout_id }).first();
+    expect(closed.checked_in_at).toBeTruthy();
+    expect(closed.state).toBe('closed');
+    expect(asset.holder_id ?? null).toBeNull();
+  }, HOOK_TIMEOUT);
+
+  it('undoing a delivery leaves a checkout held by someone else before the delivery untouched', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-UNDO-OTHER' });
+    await checkOut(db, fx.tenantId, { kind: 'asset', id: existing.asset_id }, { kind: 'contact', id: fx.contactA2 }, { source: 'manual', actorUserId: fx.userId });
+    const [before] = await openCheckouts(fx, existing.asset_id);
+    const unit = await makeUnit(fx, 'SN-UNDO-OTHER');
+    const materialId = randomUUID();
+    await consumeThenDeliver(fx, unit, materialId);
+    await unwind(fx, unit, materialId);
+    const open = await openCheckouts(fx, existing.asset_id);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ checkout_id: before.checkout_id, holder_id: fx.contactA2, source: 'manual', state: before.state });
+  }, HOOK_TIMEOUT);
+
+  it('undoing a delivery that created the asset checks the checkout in before retiring it', async () => {
+    const fx = await seedTenant();
+    const unit = await makeUnit(fx, 'SN-UNDO-NEW');
+    const materialId = randomUUID();
+    const id = await consumeThenDeliver(fx, unit, materialId);
+    expect(await openCheckouts(fx, id!)).toHaveLength(1);
+    await unwind(fx, unit, materialId);
+    expect(await openCheckouts(fx, id!)).toHaveLength(0);
+    expect((await table(fx.tenantId, 'assets').where({ asset_id: id }).first() as any).status).toBe('retired');
+  }, HOOK_TIMEOUT);
+
+  it('addMaterial returns the DeliveredAssetWarning text through the assetWarnings sink', async () => {
+    const fx = await seedTenant();
+    // Serial belongs to another client's asset: the link is refused after the delivery committed.
+    await makeAsset(fx, { serial_number: 'SN-ADDWARN', client_id: fx.clientB });
+    const unit = await makeUnit(fx, 'SN-ADDWARN');
+    await table(fx.tenantId, 'stock_units').where({ unit_id: unit.unit_id }).update({ status: 'in_stock', location_id: fx.stockLocationId });
+    const { addMaterial } = await import('@alga-psa/inventory/lib/materials');
+    const assetWarnings: string[] = [];
+    await addMaterial(
+      db, fx.tenantId,
+      { parent_type: 'ticket', parent_id: fx.ticketA, service_id: fx.serviceId, quantity: 1, rate: 1000, currency_code: 'USD', unit_id: unit.unit_id } as any,
+      fx.userId,
+      { assetWarnings },
+    );
+    expect(assetWarnings).toHaveLength(1);
+    expect(assetWarnings[0]).toContain('belongs to a different client');
   }, HOOK_TIMEOUT);
 });

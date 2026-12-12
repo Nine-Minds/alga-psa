@@ -366,6 +366,8 @@ export default function ProjectMaterialsDrawer({
       }
 
       toast.success(materialsT('addedSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] }).warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       resetAddForm();
       await loadMaterials();
       await refreshAssets();
