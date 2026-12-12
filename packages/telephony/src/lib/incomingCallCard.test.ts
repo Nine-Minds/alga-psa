@@ -355,6 +355,41 @@ describe('restore and several tabs', () => {
     expect(mergeIncomingCalls([], theirs)).toHaveLength(1);
   });
 
+  it('the tab that hears the hangup first cannot wipe notes typed in the other', () => {
+    // Two tabs, one identity, one call. The notes were typed in the first tab
+    // and had not reached the second when the hangup arrived there. `ended`
+    // must therefore not pass for "the agent worked this card here": an event
+    // every tab receives would make the quiet tab the newest writer, its empty
+    // notes would win the merge, and the card — now holding nothing — would be
+    // swept out of both tabs a wrap-up window later.
+    const hangupAt = now + 3_000;
+    const hangup = event('ended', {}, new Date(hangupAt).toISOString());
+    const noted = reduceIncomingCalls(
+      patchIncomingCall(connected, 'yeastar|call-1', { notes: 'vpn drops' }, now + 2_000),
+      hangup,
+      hangupAt,
+    );
+    // The quiet tab folds the same hangup in a moment later.
+    const quiet = reduceIncomingCalls(connected, hangup, hangupAt + 1_000);
+
+    for (const merged of [mergeIncomingCalls(noted, quiet), mergeIncomingCalls(quiet, noted)]) {
+      expect(merged[0]).toMatchObject({ state: 'wrapUp', notes: 'vpn drops' });
+      // And what the agent wrote still keeps the card up afterwards.
+      expect(pruneIncomingCalls(merged, hangupAt + WRAP_UP_IDLE_MS + 1)).toHaveLength(1);
+    }
+  });
+
+  it('an action in another tab keeps the notes that tab had not seen yet', () => {
+    // Collapsing the card there is a real, later agent action, so it decides
+    // how the card looks — but never that the notes typed here were nothing.
+    const notedHere = patchIncomingCall(connected, 'yeastar|call-1', { notes: 'vpn drops' }, now + 2_000);
+    const collapsedThere = patchIncomingCall(connected, 'yeastar|call-1', { collapsed: true }, now + 3_000);
+    expect(mergeIncomingCalls(notedHere, collapsedThere)[0]).toMatchObject({
+      collapsed: true,
+      notes: 'vpn drops',
+    });
+  });
+
   /**
    * A busy shift leaves more cards than the screen holds: three calls already
    * handled, each carrying notes (which nothing retires but the agent), and a

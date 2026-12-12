@@ -155,11 +155,15 @@ export function reduceIncomingCalls(
   if (!answeredHere && !hasNotes(existing)) {
     return current.filter((card) => card.key !== key);
   }
-  // The wrap-up window runs from the hangup, not from the connect: a call that
-  // lasted longer than WRAP_UP_IDLE_MS would otherwise be swept within seconds
-  // of hanging up — exactly when the technician reaches for "New ticket".
+  // `endedAt` is what the wrap-up window runs from, so a call that lasted
+  // longer than WRAP_UP_IDLE_MS is not swept within seconds of hanging up —
+  // exactly when the technician reaches for "New ticket". The hangup must not
+  // also stamp `touchedAt`: that stamp means "the agent worked this card", and
+  // every tab folds this one event in for itself, so a tab the typed notes had
+  // not reached yet would become the newest writer and win the merge with its
+  // empty ones.
   return current.map((card) =>
-    card.key === key ? { ...card, state: 'wrapUp', endedAt: entry.receivedAt, touchedAt: stamp } : card,
+    card.key === key ? { ...card, state: 'wrapUp', endedAt: entry.receivedAt } : card,
   );
 }
 
@@ -220,8 +224,14 @@ export function pruneIncomingCalls(
       return !Number.isFinite(receivedAt) || now - receivedAt <= INCOMING_CALL_MAX_AGE_MS;
     }
     if (card.state === 'wrapUp') {
-      const touchedAt = Date.parse(card.touchedAt);
-      return !Number.isFinite(touchedAt) || now - touchedAt <= WRAP_UP_IDLE_MS;
+      // Ten minutes from the hangup, or from the agent's last action on the
+      // card if that came later — "New ticket" restarts the window while the
+      // form is being filled. Whichever stamp is unreadable simply does not
+      // vote; a card with neither waits for an explicit close.
+      const stamps = [card.endedAt, card.touchedAt]
+        .map((value) => (value ? Date.parse(value) : Number.NaN))
+        .filter((value) => Number.isFinite(value));
+      return stamps.length === 0 || now - Math.max(...stamps) <= WRAP_UP_IDLE_MS;
     }
     return true;
   });
@@ -394,9 +404,30 @@ export function parseStoredIncomingCalls(
 }
 
 /**
- * Merges what another tab stored with what this tab holds. The newest
- * `touchedAt` wins per card, so closing a card, typing notes or picking a
- * person in one tab reaches the others without either side losing work.
+ * One card held by two tabs. The newest `touchedAt` decides how the card
+ * stands — its state, whether it is collapsed, which party the agent picked —
+ * so acting on it in one tab reaches the others.
+ *
+ * Typed notes are the exception: a copy that has none never erases the other's.
+ * Recency cannot be trusted with them, because the tab that wrote them is not
+ * always the tab that acted last, and the agent's own words are the one thing
+ * no tab may discard on another's behalf. Closing a card is still how notes go,
+ * and a close shows up as absence from the other list, not as emptied notes.
+ */
+function reconcileIncomingCall(
+  mine: IncomingCallCardEntry,
+  theirs: IncomingCallCardEntry,
+): IncomingCallCardEntry {
+  const newest = Date.parse(mine.touchedAt) >= Date.parse(theirs.touchedAt) ? mine : theirs;
+  const other = newest === mine ? theirs : mine;
+  if (hasNotes(newest) || !hasNotes(other)) return newest;
+  return { ...newest, notes: other.notes };
+}
+
+/**
+ * Merges what another tab stored with what this tab holds, card by card, so
+ * closing a card, typing notes or picking a person in one tab reaches the
+ * others without either side losing work.
  */
 export function mergeIncomingCalls(
   mine: readonly IncomingCallCardEntry[],
@@ -410,7 +441,7 @@ export function mergeIncomingCalls(
       // Absent from the other tab's list means it was closed there.
       continue;
     }
-    byKey.set(card.key, Date.parse(card.touchedAt) >= Date.parse(other.touchedAt) ? card : other);
+    byKey.set(card.key, reconcileIncomingCall(card, other));
   }
   const merged = [...byKey.values()].sort(
     (a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt),
