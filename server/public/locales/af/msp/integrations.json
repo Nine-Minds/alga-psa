@@ -1491,6 +1491,7 @@
         "serial": "Reeksnommer",
         "archivedLabel": "Geargiveer",
         "excludedHint": "Nie ingevoer nie (uitleg uitgesluit)",
+        "contactsHint": "As ’n kontakpersoon gesinchroniseer, nie as ’n bate nie",
         "buttons": {
           "importAll": "Voer alles sonder ’n passing in",
           "importingAll": "Voer tans in...",
@@ -1586,7 +1587,8 @@
         "unmapped": "Ongekarteer",
         "previous": "Vorige",
         "next": "Volgende",
-        "pageLabel": "Bladsy"
+        "pageLabel": "Bladsy",
+        "imported": "Ingevoer"
       },
       "mapping": {
         "title": "Maatskappykarterings",
@@ -1693,7 +1695,8 @@
             "create": "Kon nie ’n batetipe uit hierdie uitleg skep nie.",
             "slugConflict": "’n Batetipe met hierdie naam bestaan reeds. Kies dit eerder uit die lys."
           }
-        }
+        },
+        "contactsOption": "Voer as kontakpersone in"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1736,8 @@
           "connected": "Aan Hudu gekoppel.",
           "testPassedWithPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is vir hierdie sleutel geaktiveer.",
           "testPassedNoPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is nie vir hierdie sleutel geaktiveer nie.",
-          "disconnected": "Hudu is ontkoppel."
+          "disconnected": "Hudu is ontkoppel.",
+          "connectedNewInstance": "Aan Hudu gekoppel. Dit is ’n ander Hudu-instansie. Die kartering van bate-uitlegte, die kliëntelys in die kasgeheue, die gekose uitlegte vir kontakpersone en die verslag van die laaste uitvoering is uitgevee omdat dit na rekords in die vorige instansie verwys het. Die sinchronisasierigtings, beleide en veldkartering vir kontakpersone is behou."
         },
         "errors": {
           "loadStatus": "Kon nie die Hudu-verbindingstatus laai nie.",
@@ -1752,7 +1756,7 @@
         "sync": {
           "title": "Sinchronisasie en outomatisering",
           "description": "Voer alle gekarteerde kliënte se bates tegelyk in en hou dit outomaties op datum. Kartering van ’n maatskappy of uitleg stel slegs die integrasie op. Bates verskyn eers ná invoer.",
-          "summary": "{{created}} geskep · {{updated}} bygewerk · {{skipped}} oorgeslaan · {{failed}} misluk",
+          "summaryAssets": "Bates: {{created}} geskep · {{updated}} bygewerk · {{skipped}} oorgeslaan · {{failed}} misluk",
           "toastErrorTitle": "Hudu-sinchronisasiefout",
           "importDoneTitle": "Hudu-invoer voltooi",
           "syncDoneTitle": "Hudu-sinchronisasie voltooi",
@@ -1764,13 +1768,148 @@
           "autoSyncLabel": "Daaglikse outomatiese sinchronisasie",
           "autoSyncHint": "Voer een keer per dag outomaties nuwe bates vir elke gekarteerde kliënt in en verfris bestaande bates.",
           "neverRun": "Nog geen uitvoering vir die hele huurder nie.",
-          "lastRun": "Laaste uitvoering {{at}}: {{created}} geskep · {{updated}} bygewerk · {{skipped}} oorgeslaan · {{failed}} misluk",
+          "lastRunAssets": "Laaste uitvoering {{at}} — bates: {{created}} geskep · {{updated}} bygewerk · {{skipped}} oorgeslaan · {{failed}} misluk",
+          "lastRunContacts": "Kontakpersone: {{created}} geskep · {{updated}} bygewerk · {{pushed}} na Hudu gestuur · {{review}} om na te gaan · {{failed}} misluk",
+          "lastRunKb": "Kennisbasis: {{created}} ingevoer · {{updated}} bygewerk · {{pushed}} na Hudu gestuur · {{failed}} misluk",
           "status": {
             "syncing": "Word uitgevoer…",
             "completed": "Voltooi",
             "error": "Fout"
           }
         }
+      },
+      "contactSync": {
+        "title": "Sinchronisasie van kontakpersone",
+        "description": "Sinchroniseer bates uit Hudu se People-uitlegte met AlgaPSA-kontakpersone. Veldwysigings uit Hudu word nooit toegepas op kontakpersone wat deur Entra-sinchronisasie bestuur word nie.",
+        "loading": "Laai instellings vir die sinchronisasie van kontakpersone...",
+        "directionLabel": "Rigting",
+        "layoutLabel": "People-uitleg",
+        "layoutDefault": "Gebruik uitlegte wat as “Voer as kontakpersone in” gemerk is",
+        "deactivationLabel": "Deaktiverings",
+        "fieldMapLabel": "Veldkartering",
+        "fieldMapHint": "Voer die Hudu-veldetiket presies in soos dit op die uitleg verskyn.",
+        "fieldPlaceholder": "Hudu-veldetiket",
+        "issuesTitle": "Sommige rekords kon nie gesinchroniseer word nie:",
+        "conflictBadge": "Konflik",
+        "staleBadge": "Verouderd",
+        "reviewBadge": "Hersiening nodig",
+        "syncedBadge": "Gesinchroniseer",
+        "direction": {
+          "pull": "Van Hudu na AlgaPSA",
+          "push": "Van AlgaPSA na Hudu",
+          "twoWay": "Tweerigting"
+        },
+        "deactivation": {
+          "mirror": "Weerspieël deaktiverings",
+          "ignore": "Laat rekords aktief"
+        },
+        "fields": {
+          "email": "E-pos",
+          "phone": "Telefoon",
+          "role": "Rol",
+          "notes": "Notas"
+        },
+        "buttons": {
+          "suggest": "Stel kartering op grond van uitleg voor",
+          "suggesting": "Maak tans voorstelle...",
+          "save": "Stoor sinchronisasie-instellings vir kontakpersone",
+          "saving": "Stoor tans...",
+          "run": "Sinchroniseer kontakpersone nou",
+          "running": "Sinchroniseer tans...",
+          "clear": "Ontkoppel",
+          "confirm": "Bevestig koppeling",
+          "keepAlga": "Behou AlgaPSA",
+          "keepHudu": "Behou Hudu",
+          "showMore": "Wys meer"
+        },
+        "table": {
+          "contact": "Kontakpersoon",
+          "huduPerson": "Persoon in Hudu",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Sinchronisasie-instellings vir kontakpersone gestoor.",
+          "suggested": "Veldkartering op grond van die Hudu-uitleg voorgestel.",
+          "ran": "{{created}} kontakpersone geskep · {{updated}} bygewerk · {{pushed}} na Hudu gestuur · {{conflicts}} konflikte · {{review}} om na te gaan · {{failed}} misluk",
+          "ranDisabled": "Niks om te sinchroniseer nie. Aktiveer eers die sinchronisasie van kontakpersone en kies ’n People-uitleg.",
+          "resolvedAlga": "Die AlgaPSA-waardes word behou en met die volgende sinchronisasie na Hudu geskryf. Kies “Sinchroniseer kontakpersone nou” om dit dadelik toe te pas.",
+          "resolvedHudu": "Die Hudu-waardes word behou en met die volgende sinchronisasie op die kontakpersoon toegepas. Kies “Sinchroniseer kontakpersone nou” om dit dadelik toe te pas."
+        },
+        "errors": {
+          "load": "Kon nie die Hudu-sinchronisasie-instellings vir kontakpersone laai nie.",
+          "save": "Kon nie die Hudu-sinchronisasie-instellings vir kontakpersone stoor nie.",
+          "suggest": "Kon nie die velde van die Hudu-uitleg lees nie.",
+          "run": "Kon nie kontakpersone met Hudu sinchroniseer nie.",
+          "clear": "Kon nie die koppeling met die Hudu-kontakpersoon verwyder nie.",
+          "confirm": "Kon nie die koppeling met die Hudu-kontakpersoon bevestig nie.",
+          "noLayout": "Kies eers ’n People-uitleg in Hudu.",
+          "resolve": "Kon nie die konflik met die Hudu-kontakpersoon oplos nie."
+        },
+        "conflictHint": "As dieselfde kontakpersoon in albei stelsels gewysig word, word niks geskryf nie. Die koppeling bly hieronder gemerk totdat u kies watter stelsel se waardes om te behou.",
+        "layoutWarning": "Hierdie uitleg is nie as “Voer as kontakpersone in” gemerk nie. Solank die sinchronisasie van kontakpersone aan is, word die bates van hierdie uitleg hier as persone gelees en by die bate-invoer uitgelaat.",
+        "mappingCount": "{{shown}} van {{total}} koppelings word gewys",
+        "mappingCapNote": "Nog {{hidden}} koppelings word nie hier gewys nie."
+      },
+      "kbSync": {
+        "title": "Kennisbasissinchronisasie",
+        "description": "Sinchroniseer Hudu-artikels met artikels in die AlgaPSA-kennisbasis. Beelde wat deur Hudu gehuisves word, bly skakels. Blokke wat Hudu nie kan weergee nie, word na gewone teks omgeskakel wanneer u artikels na Hudu stuur.",
+        "loading": "Laai kennisbasisinstellings...",
+        "directionLabel": "Rigting",
+        "includeCentralLabel": "Sluit die sentrale kennisbasis in",
+        "includeCentralHint": "Sinchroniseer ook Hudu-artikels wat aan geen maatskappy behoort nie. Hulle word sonder kliëntbeperkings ingevoer.",
+        "includeDraftsLabel": "Sluit konsepte in",
+        "includeDraftsHint": "Haal ook konsepartikels uit Hudu (hulle word altyd as konsepte ingevoer) en laat toe dat AlgaPSA-konsepte na Hudu gestuur word.",
+        "pushUnmappedLabel": "Stuur nuwe artikels na Hudu",
+        "pushUnmappedHint": "Skep Hudu-artikels vir kennisbasisartikels wat tot hierdie kliënt alleen beperk is. Vir die sentrale kennisbasis geld dit vir onbeperkte artikels wat aan geen kliënt behoort nie. ’n Artikel wat verskeie kliënte deel, word nooit na ’n enkele maatskappy se kennisbasis gestuur nie.",
+        "conflictBadge": "Konflik",
+        "staleBadge": "Verouderd",
+        "syncedBadge": "Gesinchroniseer",
+        "direction": {
+          "pull": "Van Hudu na AlgaPSA",
+          "push": "Van AlgaPSA na Hudu",
+          "twoWay": "Tweerigting"
+        },
+        "buttons": {
+          "save": "Stoor kennisbasissinchronisasie",
+          "saving": "Stoor tans...",
+          "run": "Sinchroniseer kennisbasis nou",
+          "running": "Sinchroniseer tans...",
+          "clear": "Ontkoppel",
+          "keepAlga": "Behou AlgaPSA",
+          "keepHudu": "Behou Hudu",
+          "showMore": "Wys meer"
+        },
+        "table": {
+          "document": "Artikel",
+          "article": "Hudu-artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Kennisbasisinstellings gestoor.",
+          "ran": "{{created}} artikels geskep · {{updated}} bygewerk · {{converted}} vorige invoere in artikels omgeskakel · {{pushed}} na Hudu gestuur · {{conflicts}} konflikte · {{failed}} misluk",
+          "ranDisabled": "Niks om te sinchroniseer nie. Aktiveer eers kennisbasissinchronisasie.",
+          "resolvedAlga": "Die AlgaPSA-artikel word behou en met die volgende sinchronisasie na Hudu geskryf. Kies “Sinchroniseer kennisbasis nou” om dit dadelik toe te pas.",
+          "resolvedHudu": "Die Hudu-artikel word behou. Die AlgaPSA-artikel word met die volgende sinchronisasie daarvolgens bygewerk. Kies “Sinchroniseer kennisbasis nou” om dit dadelik toe te pas."
+        },
+        "errors": {
+          "load": "Kon nie die Hudu-kennisbasisinstellings laai nie.",
+          "save": "Kon nie die Hudu-kennisbasisinstellings stoor nie.",
+          "run": "Kon nie die kennisbasis met Hudu sinchroniseer nie.",
+          "clear": "Kon nie die koppeling met die Hudu-artikel verwyder nie.",
+          "resolve": "Kon nie die konflik met die Hudu-artikel oplos nie."
+        },
+        "conflictHint": "As dieselfde artikel in albei stelsels gewysig word, word niks geskryf nie. Die koppeling bly hieronder gemerk totdat u kies watter weergawe om te behou.",
+        "issuesTitle": "Sommige artikels kon nie gesinchroniseer word nie:",
+        "mappingCount": "{{shown}} van {{total}} koppelings word gewys",
+        "mappingCapNote": "Nog {{hidden}} koppelings word nie hier gewys nie.",
+        "newStatusLabel": "Voer nuwe artikels in as",
+        "newStatusDraft": "Konsep",
+        "newStatusPublished": "Gepubliseer",
+        "newAudienceLabel": "Teikengroep vir nuwe artikels",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Kliënt",
+        "newArticleHint": "’n Ingevoerde artikel word beperk tot die AlgaPSA-kliënt na wie die Hudu-maatskappy gekarteer is. As u die teikengroep later na “Kliënt” verander, kan slegs daardie kliënt die artikel sien. Hierdie instellings geld slegs vir NUWE invoere. Latere sinchronisasies werk die titel en inhoud by, maar verander nooit die artikel se status, teikengroep, kliëntbeperking, kategorie of URL-kortnaam nie.",
+        "newArticlePublishedClientHint": "Ingevoerde artikels verskyn dadelik op die kliënteportaal sonder dat iemand dit eers hersien. Slegs die kliënt wat aan die betrokke Hudu-maatskappy gekoppel is, kan dit sien. Artikels uit die sentrale kennisbasis het geen kliëntbeperking nie en is dus vir alle portaalgebruikers sigbaar."
       }
     },
     "microsoft": {

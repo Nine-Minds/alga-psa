@@ -8,7 +8,8 @@
       "apiKeys": "API-sleutels",
       "notifications": "Kennisgewings",
       "calendar": "Kalender",
-      "keyboardShortcuts": "Sleutelbordkortpaaie"
+      "keyboardShortcuts": "Sleutelbordkortpaaie",
+      "equipment": "Toerusting"
     },
     "basicInfo": {
       "title": "Basiese inligting"

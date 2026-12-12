@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Voorbereide migrasierekord nie gevind nie.",
         "invalidConflictResolution": "Ongeldige konflikoplossing.",
         "conflictResolutionState": "Konflikoplossings kan nie verander terwyl die agtergrondtaak in die toestand {{state}} is nie.",
-        "fieldOverrideState": "Veldvervangings kan nie verander terwyl die agtergrondtaak in die toestand {{state}} is nie."
+        "fieldOverrideState": "Veldvervangings kan nie verander terwyl die agtergrondtaak in die toestand {{state}} is nie.",
+        "snipeItFilesInvalid": "Kies JSON-uitvoerlêers van Snipe-IT wat nie leeg is nie. Sluit hardware.json in.",
+        "snipeItFeedMissing": "Die volgende vereiste Snipe-IT-datastrome ontbreek: {{files}}.",
+        "snipeItFeedDuplicate": "Dubbele Snipe-IT-datastrome: {{files}}. Kies net een lêer per datastroom.",
+        "snipeItFeedUnknown": "Onbekende Snipe-IT-lêers: {{files}}. Gebruik slegs die JSON-lêername wat vir Snipe-IT gedokumenteer is.",
+        "snipeItUrlInvalid": "Voer ’n geldige basis-URL vir Snipe-IT in wat met http:// of https:// begin en geen aanmeldbewyse bevat nie.",
+        "snipeItUrlUnsafe": "Die Snipe-IT-URL is nie in die openbaar bereikbaar nie of het ’n herleiding probeer uitvoer. Gebruik die kanonieke openbare URL van Snipe-IT.",
+        "snipeItTokenMissing": "Voer ’n Snipe-IT-API-token in om data te gaan haal.",
+        "snipeItAuthFailed": "Snipe-IT het die API-token verwerp. Gaan die token en sy leestoestemmings na.",
+        "snipeItRateLimited": "Snipe-IT se versoeklimiet is bereik. Wag ’n oomblik en probeer weer.",
+        "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -2970,6 +2980,23 @@
           "description": "Elke batetipenaam in die pakket moet na ’n batetipe by hierdie huurder gekarteer word.",
           "empty": "Die bates in die pakket het geen batetipename nie."
         },
+        "assetStatusMapping": {
+          "title": "Batestatuskartering",
+          "description": "Bevestig hoe die statusetikette uit die bron na die huurder se batestatusse gekarteer word. Voorlopige passings is op etiket en soort gebaseer.",
+          "empty": "Geen statusetikette in die bron gevind nie.",
+          "kind": "Soort: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Kartering van bronverskaffers na AlgaPSA-verskaffers",
+          "description": "U kan verskaffers uit die bron na bestaande verskaffers karteer. Laat die veld leeg om verskaffers outomaties volgens naam te pas of te skep.",
+          "empty": "Geen verskaffers in die bron gevind nie."
+        },
+        "checkouts": {
+          "title": "Uitreikings aan MSP-personeel",
+          "userMappingTitle": "Gebruikerskartering vir MSP-personeel",
+          "userMappingDescription": "Bevestig vir elke uitreiking aan personeel watter aktiewe MSP-gebruiker die bate het. Waar moontlik word gebruikers outomaties volgens e-posadres gepas.",
+          "userMappingEmpty": "Geen van die voorbereide uitreikings is aan MSP-personeel nie."
+        },
         "general": {
           "title": "Algemeen",
           "defaultClient": "Verstekkliënt vir rekords sonder ’n organisasie",
@@ -3210,7 +3237,9 @@
         "service_policy_settings": "Diensbeleidinstellings",
         "service_policy_alerts": "Diensbeleidwaarskuwings",
         "service_categories": "Dienskategorieë",
-        "document_folder_rules": "Reëls vir dokumentvouers"
+        "document_folder_rules": "Reëls vir dokumentvouers",
+        "knowledge_article_clients": "Kliëntbeperkings vir kennisbasisartikels",
+        "checkouts": "Uitreikings"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3283,6 +3312,19 @@
         "checksumMismatch": "Die gestoorde pakket het ná validering verander. Niks is dus vir invoer voorberei nie. Laai dit weer op.",
         "stagingFailed": "Die gevalideerde pakket kon nie vir invoer voorberei word nie. Probeer weer.",
         "unknown": "Hierdie invoer kon nie voorberei word nie."
+      },
+      "snipeIt": {
+        "instructions": "Koppel aan Snipe-IT via die leesalleen-API om maatskappye, liggings, gebruikers, kategorieë, vervaardigers, modelle, statusetikette, verskaffers, hardeware met pasgemaakte velde, oop uitreikings en die geskiedenis van uitreikingsaktiwiteite te gaan haal. U kan ook JSON-lêers oplaai wat met alga-migrate snipeit pull gestoor is.",
+        "modeLabel": "Invoermetode",
+        "modeApi": "Koppel aan die Snipe-IT-API (leesalleen)",
+        "modeFiles": "Laai JSON-lêers op wat uit Snipe-IT gehaal is",
+        "baseUrlLabel": "Basis-URL van Snipe-IT",
+        "apiTokenLabel": "API-token",
+        "tokenSecurityHint": "Die token word eenmalig gebruik vir GET-versoeke wat slegs data lees terwyl die data gehaal word. Dit word nooit gestoor, in ’n logboek aangeteken of by die migrasiepakket ingesluit nie.",
+        "accountHelp": "Gebruik dieselfde sleutel wanneer u weer uit hierdie Snipe-IT-instansie invoer sodat bates wat reeds gepas is, hul bronidentiteit behou.",
+        "omissions": "Voordat enige data geskryf word, word hardeware met bestaande toestelle wat via RMM gesinchroniseer is, gerekonsilieer. Lisensies, bykomstighede, verbruiksgoedere en komponente word afsonderlik ingevoer.",
+        "pulling": "Haal tans data uit Snipe-IT…",
+        "connectSubmit": "Haal data en begin invoer"
       }
     },
     "jobDetails": {

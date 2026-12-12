@@ -120,6 +120,17 @@
         "delete": "Skrap",
         "clear": "Maak seleksie skoon"
       }
+    },
+    "clientScope": {
+      "none": "Geen kliënt",
+      "oneClient": "1 gekose kliënt",
+      "clientCount": "{{count}} kliënte",
+      "tooltip": "Slegs die volgende kliënte kan hierdie artikel sien: {{clients}}",
+      "noneTooltip": "Die artikel is tot gekose kliënte beperk. Omdat geen kliënt gekies is nie, kan geen kliënt die artikel sien nie."
+    },
+    "externalSource": {
+      "stale": "Bron nie meer beskikbaar nie",
+      "staleTooltip": "Die oorspronklike artikel wat uit {{integration}} ingevoer is, is geargiveer of bestaan nie meer nie. Niks is hier geskrap nie. Die inhoud word nie meer bygewerk nie."
     }
   },
   "editor": {
@@ -181,7 +192,13 @@
         "category": "Kategorie",
         "reviewCycle": "Hersieningsiklus",
         "nextReview": "Volgende hersiening",
-        "noCategory": "Geen kategorie"
+        "noCategory": "Geen kategorie",
+        "clientScope": "Sigbaar vir",
+        "clientScopeAll": "Alle kliënte",
+        "clientScopeRestricted": "Gekose kliënte",
+        "clientScopePlaceholder": "Kies kliënte...",
+        "clientScopeEmpty": "As u geen kliënte kies nie, kan geen kliënt hierdie artikel sien nie.",
+        "clientScopePublicConflict": "U kan nie ’n openbare artikel tot sekere kliënte beperk nie. Die beperking word verwyder wanneer u die artikel stoor."
       }
     },
     "tags": {
@@ -199,7 +216,8 @@
       "audience": "Teikengroep",
       "articleType": "Artikeltipe",
       "category": "Kategorie",
-      "tags": "Etikette"
+      "tags": "Etikette",
+      "client": "Beperk tot kliënt"
     },
     "placeholders": {
       "search": "Soek artikels...",
@@ -207,7 +225,8 @@
       "audience": "Kies teikengroep...",
       "articleType": "Kies tipe...",
       "category": "Kies kategorie...",
-      "tags": "Filtreer volgens etikette..."
+      "tags": "Filtreer volgens etikette...",
+      "client": "Enige kliënt"
     },
     "options": {
       "status": {
