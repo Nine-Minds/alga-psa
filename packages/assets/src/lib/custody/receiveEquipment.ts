@@ -6,11 +6,17 @@ import { createAssetInTransaction } from '../../actions/assetActions';
 import { CustodyError } from './errors';
 import { getAssetTypeBySlug } from '../assetTypeRegistry';
 import { openCustody } from './openCustody';
+import { resolveAssetMatch } from '../assetMatchResolver';
 
 /**
  * Ticket intake core (design D4). Runs inside the caller's transaction. The wrapper (msp-composition
  * `receiveEquipment`) checks asset:create/update and ticket access; the required callback checks record-level
  * asset:update after resolving the existing or newly-created asset and before custody rows are written.
+ *
+ * Identity reuse (S44): `new_asset` first looks up an existing asset by serial then asset tag
+ * (`resolveAssetMatch`). A single match is reused (it must belong to the ticket's client); several matches
+ * raise a CustodyError naming the candidates. This path never calls checkOut/checkIn: receiving into MSP
+ * custody leaves any open checkout (the accountable holder) exactly as it is.
  *
  * NEVER writes stock, money or time. It writes assets (new item only), asset_associations,
  * asset_custody, asset_custody_events, asset_history and document associations. It deliberately does not
@@ -20,6 +26,8 @@ import { openCustody } from './openCustody';
 export interface ReceiveEquipmentResult {
   asset: Pick<Asset, 'asset_id' | 'asset_tag' | 'name' | 'client_id' | 'asset_type'>;
   createdAsset: boolean;
+  /** True when `new_asset` matched (serial, then asset tag) and the existing asset was used instead. */
+  reusedExistingAsset?: boolean;
   custody: IAssetCustody;
   event: IAssetCustodyEvent;
 }
@@ -75,9 +83,45 @@ export async function receiveEquipmentForTicket(
 
   let assetId = input.asset_id;
   let createdAsset = false;
+  let reusedExistingAsset = false;
   let assetSummary: ReceiveEquipmentResult['asset'] | null = null;
 
-  if (input.new_asset) {
+  const match = input.new_asset
+    ? await resolveAssetMatch(
+        trx,
+        tenant,
+        { serialNumber: input.new_asset.serial_number, assetTag: input.new_asset.asset_tag },
+        { keys: ['serial', 'asset_tag'] }
+      )
+    : null;
+
+  if (match?.outcome === 'conflict') {
+    const names = match.candidates.map((c) => `${c.displayName ?? 'Unnamed asset'} (${c.entityId})`).join(', ');
+    throw new CustodyError(
+      'asset_identity_conflict',
+      `More than one existing asset matches this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'}: ${names}. Select the correct asset instead of creating a new one.`,
+      { matchKey: match.matchKey, candidateAssetIds: match.candidates.map((c) => c.entityId) }
+    );
+  }
+
+  if (match?.outcome === 'matched') {
+    const existing = await db
+      .table('assets')
+      .where({ asset_id: match.assetId })
+      .select('asset_id', 'asset_tag', 'name', 'client_id', 'asset_type')
+      .first();
+    if (!existing) throw new CustodyError('asset_not_found', 'Asset not found.');
+    if (existing.client_id !== ticket.client_id) {
+      throw new CustodyError(
+        'client_mismatch',
+        `An existing asset (${existing.name ?? existing.asset_id}) already has this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'} but belongs to a different client than this ticket.`,
+        { assetId: existing.asset_id }
+      );
+    }
+    assetId = existing.asset_id;
+    reusedExistingAsset = true;
+    assetSummary = existing;
+  } else if (input.new_asset) {
     const n = input.new_asset;
     // New equipment participates in the tenant-wide sequence; a supplied
     // physical/scanned identifier is retained by createAssetInTransaction.
@@ -164,5 +208,5 @@ export async function receiveEquipmentForTicket(
     });
   }
 
-  return { asset: assetSummary!, createdAsset, custody: opened.custody, event: opened.event };
+  return { asset: assetSummary!, createdAsset, reusedExistingAsset, custody: opened.custody, event: opened.event };
 }

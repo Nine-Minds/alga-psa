@@ -8,7 +8,13 @@ const h = vi.hoisted(() => ({
   inserts: [] as Array<{ table: string; row: Record<string, unknown> }>,
   deletes: [] as Array<{ table: string; where: Record<string, unknown> }>,
   firsts: {} as Record<string, unknown>,
+  resolveAssetMatch: vi.fn(),
+  checkOut: vi.fn(),
 }));
+// S44: matching and checkout have their own suites (assetMatchResolver.test.ts, assetIdentityReuse integration);
+// here the matcher reports "no match" so the original create-and-link behaviour is what is asserted.
+vi.mock('@alga-psa/assets/lib/assetMatchResolver', () => ({ resolveAssetMatch: h.resolveAssetMatch }));
+vi.mock('@alga-psa/shared/models/assetCheckoutModel', () => ({ checkOut: h.checkOut }));
 vi.mock('@alga-psa/assets/actions', () => ({ createAsset: h.createAsset }));
 vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => h.revalidatePath(...args) }));
 vi.mock('@alga-psa/db', () => ({
@@ -22,6 +28,8 @@ function database() {
   const db: any = (table: string) => {
     const builder: any = {
       where(w: Record<string, unknown>) { builder._where = w; return builder; },
+      whereNull() { return builder; },
+      whereNot() { return builder; },
       select() { return builder; },
       orderBy() { return builder; },
       first: async () => (table in h.firsts ? h.firsts[table] : undefined),
@@ -38,6 +46,9 @@ function database() {
 
 describe('delivered inventory asset identity', () => {
   beforeEach(() => {
+    h.resolveAssetMatch.mockReset();
+    h.resolveAssetMatch.mockResolvedValue({ outcome: 'none' });
+    h.checkOut.mockReset();
     h.createAsset.mockReset();
     h.createAsset.mockResolvedValue({ asset_id: 'asset-1', asset_tag: 'FTS-00431' });
     h.revalidatePath.mockReset();

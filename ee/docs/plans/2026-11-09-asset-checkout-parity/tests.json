@@ -417,7 +417,7 @@
   {
     "id": "T045",
     "description": "DB integration: receiving, delivery and staging reuse an existing asset matched by serial then tag; deployment checks it out with source staging/delivery",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F097",
       "F098"

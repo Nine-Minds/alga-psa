@@ -488,6 +488,7 @@ export async function addMaterial(
         parentId: input.parent_id,
         createdBy: performedBy,
         assetOwnership: input.asset_ownership ?? null,
+        checkoutSource: (fromStagingLineId ? 'staging' : 'delivery') as 'staging' | 'delivery',
       };
       registerAfterCommitWithConnection(trx, async (rootConnection) => {
         try {

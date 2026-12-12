@@ -43,6 +43,7 @@ const STATUS_BY_CODE: Record<CustodyErrorCode, number> = {
   ticket_not_found: 404,
   ticket_has_no_client: 400,
   client_mismatch: 400,
+  asset_identity_conflict: 409,
   open_episode_exists: 409,
   episode_closed: 409,
   invalid_transition: 409,

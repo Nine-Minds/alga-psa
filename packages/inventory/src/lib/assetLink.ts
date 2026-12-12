@@ -2,7 +2,21 @@ import { Knex } from 'knex';
 import { tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
 import { IStockUnit, CreateAssetInput, AssetOwnership } from '@alga-psa/types';
 import { createAsset } from '@alga-psa/assets/actions';
+import { resolveAssetMatch } from '@alga-psa/assets/lib/assetMatchResolver';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import { buildDefaultAssetSeeds } from './assetDefaultMetadata';
+
+/**
+ * A condition on the asset side of a delivery that the user should hear about (identity conflict,
+ * deployment checkout refused). Callers already treat asset-link failures as warnings, never an unwind;
+ * they show this error's message verbatim instead of the generic "asset creation failed" text.
+ */
+export class DeliveredAssetWarning extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeliveredAssetWarning';
+  }
+}
 
 /** A delivered serialized unit awaiting post-commit asset creation (F029). */
 export interface PendingAssetLink {
@@ -28,6 +42,12 @@ export interface PendingAssetLink {
    * which in turn wins over 'client'. Null/undefined means "no override".
    */
   assetOwnership?: AssetOwnership | null;
+  /**
+   * Checkout source for the end-user deployment checkout: 'staging' when the install came from a project
+   * staging line, 'delivery' otherwise. The contact comes from the parent ticket/project
+   * (`contact_name_id`); with no parent or no contact there is no checkout.
+   */
+  checkoutSource?: 'delivery' | 'staging';
 }
 
 export interface UnwindDeliveredAssetInput {
@@ -48,7 +68,8 @@ export interface UnwindDeliveredAssetInput {
  *   after the delivery's consume movement), it is retired and unlinked from the unit. A wrong
  *   serial can only be fixed by remove + re-add, and every delivery creates a new asset, so
  *   leaving it active on the client would pile up duplicates. Assets that predate the delivery
- *   (e.g. an RMA asset carried over to the unit) are left as they are.
+ *   (e.g. an RMA asset carried over to the unit, or an existing asset the delivery matched by serial
+ *   and reused, S44) are left as they are: only the association is removed.
  *
  * No-op when the unit never produced an asset.
  */
@@ -92,21 +113,11 @@ export async function unwindDeliveredAsset(
     .update({ asset_id: null, updated_at: trx.fn.now() });
 }
 
-/**
- * Create a managed asset for a delivered serialized unit and wire the bidirectional
- * link (assets.service_id + assets.stock_unit_id, and the stock_units.asset_id
- * back-pointer). Carries serial + warranty. See design §6.B.5 (F085/F086).
- *
- * Runs AFTER the stock transaction has committed (F029): createAsset commits in its
- * own transaction, so creating it mid-flight orphaned assets when the stock work
- * rolled back. The link updates get their own short transaction; a failure here is
- * surfaced to the caller as a warning, never an unwind of the delivery.
- */
-export async function createAndLinkDeliveredAsset(
+async function createDeliveredAsset(
   db: Knex,
   tenant: string,
   p: PendingAssetLink,
-): Promise<string | null> {
+): Promise<{ asset_id: string }> {
   const serial = p.unit.serial_number || p.unit.unit_id;
   // F026: the product's configured default asset type, falling back to 'unknown'.
   // Alongside it, the product's default spec metadata seeds the extension row so
@@ -156,6 +167,59 @@ export async function createAndLinkDeliveredAsset(
     const error = asset as { actionError?: string; permissionError?: string; messageKey?: string } | null;
     throw Object.assign(new Error(error?.actionError ?? error?.permissionError ?? 'Asset creation did not return an asset'), { messageKey: error?.messageKey });
   }
+  return { asset_id: asset.asset_id };
+}
+
+/**
+ * Create a managed asset for a delivered serialized unit and wire the bidirectional
+ * link (assets.service_id + assets.stock_unit_id, and the stock_units.asset_id
+ * back-pointer). Carries serial + warranty. See design §6.B.5 (F085/F086).
+ *
+ * Runs AFTER the stock transaction has committed (F029): createAsset commits in its
+ * own transaction, so creating it mid-flight orphaned assets when the stock work
+ * rolled back. The link updates get their own short transaction; a failure here is
+ * surfaced to the caller as a warning, never an unwind of the delivery.
+ */
+export async function createAndLinkDeliveredAsset(
+  db: Knex,
+  tenant: string,
+  p: PendingAssetLink,
+): Promise<string | null> {
+  // S44: look for an existing asset first (serial, then tag; delivery has no scanned tag). A single match is
+  // reused instead of minting a duplicate; several matches create nothing and surface as a warning.
+  const match = await resolveAssetMatch(
+    db,
+    tenant,
+    { serialNumber: p.unit.serial_number },
+    { keys: ['serial', 'asset_tag'] },
+  );
+  if (match.outcome === 'conflict') {
+    const names = match.candidates.map((c) => `${c.displayName ?? 'Unnamed asset'} (${c.entityId})`).join(', ');
+    throw new DeliveredAssetWarning(
+      `Several existing assets match serial ${p.unit.serial_number}: ${names}. The delivery succeeded; link the correct asset manually.`,
+    );
+  }
+  let asset: { asset_id: string };
+  if (match.outcome === 'matched') {
+    const existing = await db('assets')
+      .where({ tenant, asset_id: match.assetId })
+      .select('asset_id', 'client_id', 'ownership', 'stock_unit_id')
+      .first();
+    if (!existing) throw new Error('Matched asset not found');
+    if (existing.ownership !== 'msp' && existing.client_id && existing.client_id !== p.clientId) {
+      throw new DeliveredAssetWarning(
+        `An existing asset with serial ${p.unit.serial_number} belongs to a different client. The delivery succeeded; link the correct asset manually.`,
+      );
+    }
+    if (existing.stock_unit_id && existing.stock_unit_id !== p.unit.unit_id) {
+      throw new DeliveredAssetWarning(
+        `The existing asset with serial ${p.unit.serial_number} is already linked to another stock unit. The delivery succeeded; link the correct asset manually.`,
+      );
+    }
+    asset = { asset_id: existing.asset_id };
+  } else {
+    asset = await createDeliveredAsset(db, tenant, p);
+  }
 
   await withTransaction(db, async (trx: Knex.Transaction) => {
     await admitOperationalWrite(trx, tenant, 'assets', 'asset-link-unit');
@@ -202,5 +266,52 @@ export async function createAndLinkDeliveredAsset(
     revalidatePath('/msp/assets');
   }
 
+  await checkOutDeployedAsset(db, tenant, asset.asset_id, p);
+
   return asset.asset_id;
+}
+
+/**
+ * F098: deploy the delivered asset to the parent's end-user contact through the checkout engine.
+ * - Contact = tickets.contact_name_id / projects.contact_name_id of the parent. No parent or no contact: no
+ *   checkout (nothing to attribute it to).
+ * - Already open to the same contact: no change. Open to anyone else: left alone (no transfer); the accountable
+ *   holder is never silently reassigned by a delivery. Both are silent no-ops.
+ * - An engine refusal (e.g. contact of another client) is surfaced as a warning; the delivery is not unwound.
+ */
+async function checkOutDeployedAsset(
+  db: Knex,
+  tenant: string,
+  assetId: string,
+  p: PendingAssetLink,
+): Promise<void> {
+  if (!p.parentType || !p.parentId) return;
+  const parent = await tenantDb(db, tenant)
+    .table(p.parentType === 'ticket' ? 'tickets' : 'projects')
+    .where(p.parentType === 'ticket' ? { ticket_id: p.parentId } : { project_id: p.parentId })
+    .first('contact_name_id');
+  const contactId = (parent as { contact_name_id?: string | null } | undefined)?.contact_name_id ?? null;
+  if (!contactId) return;
+
+  const open = await tenantDb(db, tenant)
+    .table('checkouts')
+    .where({ item_kind: 'asset', item_id: assetId })
+    .whereNull('checked_in_at')
+    .whereNot({ state: 'requested' })
+    .first('checkout_id');
+  if (open) return;
+
+  try {
+    await checkOut(
+      db,
+      tenant,
+      { kind: 'asset', id: assetId },
+      { kind: 'contact', id: contactId },
+      { source: p.checkoutSource ?? 'delivery', actorUserId: p.createdBy ?? null },
+    );
+  } catch (e) {
+    throw new DeliveredAssetWarning(
+      `The asset was linked, but checking it out to the end user failed: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 }
