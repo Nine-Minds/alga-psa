@@ -1,11 +1,12 @@
 import { extractEmailDomain } from './addressUtils';
 
-export interface SenderAuthResults {
-  spf: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
-  dkim: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
-  dmarc: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
-  aligned: { spf: boolean; dkim: boolean; dmarc: boolean };
-}
+import type {
+  SenderAuthEvidence,
+  SenderAuthResults,
+  UnifiedInboundEmailProvider,
+} from '../../interfaces/inbound-email.interfaces';
+
+export type { SenderAuthEvidence, SenderAuthResults };
 
 const RESULT = /\b(spf|dkim|dmarc)\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b([^;]*)/gi;
 
@@ -55,6 +56,9 @@ function domainAligned(candidate: string | undefined, fromDomain: string | null)
 }
 
 /**
+ * INGESTION-SIDE ONLY. Parses one Authentication-Results block. The authorization layer
+ * never calls this: it consumes the provider-stamped `SenderAuthEvidence` instead
+ * (see `buildSenderAuthEvidence` / `senderAuthResultsFromEvidence`).
  * Parses the Authentication-Results header added by the receiving MTA. Missing or
  * malformed headers deliberately return null: sender attribution must fail closed.
  * A single header is one authserv block; when callers supply multiple values, the
@@ -105,6 +109,67 @@ export function verifySenderAuthentication(
     results.aligned[mechanism] = verdict === 'pass' && domainAligned(domain, fromDomain);
   }
   return found ? results : null;
+}
+
+/**
+ * Returns the authserv-id of one Authentication-Results block (lower-cased), or null when
+ * the block carries none. RFC 8601 puts it first (`authserv-id [version] ;`), but Exchange
+ * Online omits it and starts straight at a result (`spf=pass (...) ...`).
+ */
+export function extractAuthservId(block: string): string | null {
+  const head = stripComments(unfoldHeader(block)).split(';')[0]?.trim() ?? '';
+  if (!head || head.includes('=')) return null;
+  return head.split(/\s+/)[0].toLowerCase();
+}
+
+export interface BuildSenderAuthEvidenceInput {
+  provider: UnifiedInboundEmailProvider;
+  /** Every Authentication-Results value in wire order: index 0 is the topmost block. */
+  authenticationResults: ReadonlyArray<string> | null | undefined;
+  fromEmail: string | null | undefined;
+  /** authserv-ids this ingestion path vouches for (compared exactly, case-insensitively). */
+  trustedAuthservIds: ReadonlyArray<string>;
+  /** Exchange Online stamps its header without an authserv-id; only Microsoft sets this. */
+  trustOmittedAuthservId?: boolean;
+}
+
+/**
+ * Builds the provider-stamped evidence from the TOPMOST block only. Lower blocks are
+ * whatever the sender (or earlier hops) wrote and are never consulted. An untrusted
+ * block yields `trusted: false` and no results.
+ */
+export function buildSenderAuthEvidence(input: BuildSenderAuthEvidenceInput): SenderAuthEvidence {
+  const fromDomain = extractEmailDomain(input.fromEmail ?? '')?.toLowerCase() ?? null;
+  const topmost = (input.authenticationResults ?? []).find(
+    (value): value is string => typeof value === 'string' && value.trim().length > 0
+  );
+  const authservId = topmost ? extractAuthservId(topmost) : null;
+  const trustedIds = input.trustedAuthservIds.map((id) => id.trim().toLowerCase()).filter(Boolean);
+  const idTrusted = authservId === null
+    ? Boolean(input.trustOmittedAuthservId)
+    : trustedIds.includes(authservId);
+  const results = topmost && idTrusted && fromDomain ? verifySenderAuthentication([topmost], input.fromEmail) : null;
+  return {
+    provider: input.provider,
+    authservId,
+    trusted: Boolean(topmost && idTrusted && results),
+    fromDomain,
+    results: topmost && idTrusted ? results : null,
+  };
+}
+
+/**
+ * The only door from ingestion evidence to the authorization layer. Missing, untrusted or
+ * stale evidence (evaluated against a different From domain) is "no results": fail closed.
+ */
+export function senderAuthResultsFromEvidence(
+  evidence: SenderAuthEvidence | null | undefined,
+  senderEmail: string | null | undefined
+): SenderAuthResults | null {
+  if (!evidence || evidence.trusted !== true || !evidence.results) return null;
+  const senderDomain = extractEmailDomain(senderEmail ?? '')?.toLowerCase() ?? null;
+  if (!senderDomain || evidence.fromDomain !== senderDomain) return null;
+  return evidence.results;
 }
 
 export function allowsInternalSenderAttribution(results: SenderAuthResults | null): boolean {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailMessageDetails } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 const withAdminTransactionMock = vi.fn();
 const parseEmailReplyBodyMock = vi.fn();
@@ -18,7 +19,7 @@ const createCommentFromEmailMock = vi.fn();
 const processInboundEmailArtifactsBestEffortMock = vi.fn();
 
 function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMessageDetails {
-  return {
+  return stampSenderAuth({
     id: 'email-1',
     provider: 'google',
     providerId: 'provider-1',
@@ -38,7 +39,7 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
         'mx.google.com; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=client@example.com',
     },
     ...overrides,
-  };
+  });
 }
 
 function makeQueryBuilder(firstResult: unknown) {
