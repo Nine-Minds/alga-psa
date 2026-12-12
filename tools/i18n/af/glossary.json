@@ -3452,7 +3452,12 @@
       "json",
       "{{duration}} ms",
       "https://example.com/hooks/alga",
-      "123456"
+      "123456",
+      "%",
+      "{{value}}%",
+      "#{{number}} {{title}}",
+      "EHR",
+      "QBO"
     ],
     "caseInsensitive": [
       "agent",
