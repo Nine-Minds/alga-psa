@@ -14,6 +14,7 @@ import {
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
+import { runAsJobActingUser } from './handlers/jobActingUser';
 import { generateDocumentPreviewsHandler } from './handlers/generateDocumentPreviewsHandler';
 import {
   GENERATE_DOCUMENT_PREVIEWS_JOB,
@@ -489,8 +490,13 @@ export async function registerAllJobHandlers(
     {
       name: 'asset_import',
       handler: async (jobId, data) => {
-        // The asset import handler expects a Job object, so we wrap it
-        await handleAssetImportJob({ id: jobId, data } as Job<AssetImportJobData>);
+        // Background execution has no session, but the handler creates assets through the
+        // withAuth `createAsset` action: run it as the user who approved the import.
+        await runAsJobActingUser(
+          { jobName: 'asset_import', tenantId: data.tenantId, userId: data.userId },
+          // The asset import handler expects a Job object, so we wrap it
+          () => handleAssetImportJob({ id: jobId, data } as Job<AssetImportJobData>),
+        );
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 600000, // 10 minutes for large imports

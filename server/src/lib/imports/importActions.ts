@@ -3,7 +3,7 @@
 'use server';
 
 import { Buffer } from 'node:buffer';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import { ImportManager } from '@/lib/imports/ImportManager';
 import { ImportRegistry } from '@/lib/imports/ImportRegistry';
 import { CsvImporter } from '@/lib/imports/CsvImporter';
@@ -115,11 +115,20 @@ export async function getImportJobDetails(importJobId: string) {
   return details;
 }
 
-export async function createImportPreview(formData: FormData): Promise<PreviewComputationResult & {
-  importJobId: string;
-}> {
-  const { tenant, userId } = await requirePermission('manage');
+type ImportPreviewResult = PreviewComputationResult & { importJobId: string };
 
+export async function createImportPreview(formData: FormData): Promise<ImportPreviewResult> {
+  const { tenant, userId } = await requirePermission('manage');
+  // The file upload (StorageService) and the tenant-scoped lookups below resolve the tenant
+  // from the request context; route handlers do not set it, so run the preview inside it.
+  return runWithTenant(tenant, () => buildImportPreview(formData, tenant, userId));
+}
+
+async function buildImportPreview(
+  formData: FormData,
+  tenant: string,
+  userId: string,
+): Promise<ImportPreviewResult> {
   const importSourceId = formData.get('importSourceId');
   const mappingRaw = formData.get('fieldMapping');
   const fileEntry = formData.get('file');
