@@ -929,6 +929,7 @@
         "clientUnavailable": "Den kunden är inte tillgänglig för dig.",
         "pickParty": "Välj en kontakt eller en kund för det här samtalet.",
         "badNumber": "Det är inte ett telefonnummer som vi kan lagra.",
+        "noTicketUpdatePermission": "Du har inte behörighet att uppdatera ärenden.",
         "ticketUnavailable": "Det ärendet är inte tillgängligt för dig.",
         "ticketOtherClient": "Det ärendet hör inte till kunden som samtalet är kopplat till.",
         "interactionUnavailable": "Den interaktionen kunde inte öppnas."

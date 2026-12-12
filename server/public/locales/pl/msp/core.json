@@ -929,6 +929,7 @@
         "clientUnavailable": "Ten klient nie jest dla Ciebie dostępny.",
         "pickParty": "Wybierz kontakt lub klienta dla tego połączenia.",
         "badNumber": "To nie jest numer telefonu, który możemy zapisać.",
+        "noTicketUpdatePermission": "Nie masz uprawnień do aktualizowania zgłoszeń.",
         "ticketUnavailable": "To zgłoszenie nie jest dla Ciebie dostępne.",
         "ticketOtherClient": "To zgłoszenie nie należy do klienta, do którego przypisana jest ta rozmowa.",
         "interactionUnavailable": "Nie udało się otworzyć tej interakcji."

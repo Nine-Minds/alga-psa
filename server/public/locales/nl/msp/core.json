@@ -929,6 +929,7 @@
         "clientUnavailable": "Die klant is niet voor u beschikbaar.",
         "pickParty": "Kies een contactpersoon of klant voor dit gesprek.",
         "badNumber": "Dat is geen telefoonnummer dat wij kunnen opslaan.",
+        "noTicketUpdatePermission": "U hebt geen rechten om tickets bij te werken.",
         "ticketUnavailable": "Dat ticket is niet voor u beschikbaar.",
         "ticketOtherClient": "Dat ticket hoort niet bij de klant waaraan dit gesprek is toegewezen.",
         "interactionUnavailable": "Die interactie kon niet worden geopend."

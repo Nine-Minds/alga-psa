@@ -276,6 +276,18 @@ export const linkCallToTicket = withAuth(async (
   }
   const { knex } = await createTenantKnex();
 
+  // Linking writes to the ticket: the call's ledger row is stamped with it and
+  // the call's interaction is re-pointed onto it. Those are the same two writes
+  // the call list's own link path demands `ticket:update` for, so reading the
+  // ticket the card offered is not enough to file a call on it.
+  if (!(await hasPermission(user as any, 'ticket', 'update', knex))) {
+    return {
+      success: false,
+      error: 'You do not have permission to update tickets.',
+      messageKey: 'msp/core:telephony.incomingCall.errors.noTicketUpdatePermission',
+    };
+  }
+
   let ticket;
   try {
     ticket = await authorizeTicketRecordAccess({
@@ -283,7 +295,7 @@ export const linkCallToTicket = withAuth(async (
       tenant,
       user: user as any,
       ticketId: input.ticketId,
-      action: 'read',
+      action: 'update',
     });
   } catch (error) {
     // Whatever the authorization path refused for, the agent's answer is the

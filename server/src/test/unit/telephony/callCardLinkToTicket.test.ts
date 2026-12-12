@@ -24,6 +24,10 @@ const state = vi.hoisted(() => ({
   attached: [] as any[],
   comments: [] as any[],
   recordQueries: [] as any[],
+  /** `resource:action` pairs this agent does not hold. */
+  denied: [] as string[],
+  /** Every record-level authorization the action asked for. */
+  authorized: [] as Array<{ ticketId: string; action: string }>,
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -38,7 +42,11 @@ vi.mock('@alga-psa/auth', () => ({
       fn({ user_id: USER_ID, user_type: 'internal' }, { tenant: TENANT }, ...args),
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(
+    async (_user: any, resource: string, action: string) => !state.denied.includes(`${resource}:${action}`),
+  ),
+}));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -47,7 +55,10 @@ vi.mock('@alga-psa/core/logger', () => ({
 vi.mock('@alga-psa/authorization/kernel', () => ({ RequestLocalAuthorizationCache: class {} }));
 
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
-  authorizeTicketRecordAccess: vi.fn(async () => state.ticket),
+  authorizeTicketRecordAccess: vi.fn(async (input: any) => {
+    state.authorized.push({ ticketId: input.ticketId, action: input.action });
+    return state.ticket;
+  }),
 }));
 
 vi.mock('@alga-psa/telephony/services/incomingCallPayload', () => ({
@@ -128,10 +139,41 @@ beforeEach(() => {
   state.attached = [];
   state.comments = [];
   state.recordQueries = [];
+  state.denied = [];
+  state.authorized = [];
   vi.clearAllMocks();
 });
 
 describe('linkCallToTicket', () => {
+  it('asks for the right to change the ticket, not just to read it', async () => {
+    state.record = { call_record_id: 'record-1', matched_client_id: 'client-1' };
+
+    await expect(linkCallToTicket(link())).resolves.toMatchObject({ success: true });
+
+    // The two writes a link makes — the call's ticket_id and its interaction's —
+    // are the ones the call list's own link path demands `ticket:update` for.
+    expect(state.authorized).toEqual([{ ticketId: 'ticket-1', action: 'update' }]);
+  });
+
+  it('refuses an agent who may read tickets but not change them, and writes nothing', async () => {
+    state.record = { call_record_id: 'record-1', matched_client_id: 'client-1' };
+    state.denied = ['ticket:update'];
+
+    const result = await linkCallToTicket(link());
+
+    expect(result).toMatchObject({
+      success: false,
+      messageKey: 'msp/core:telephony.incomingCall.errors.noTicketUpdatePermission',
+    });
+    // Refused before the record is even read: no claim, no re-pointed
+    // interaction, no comment on somebody else's ticket.
+    expect(state.authorized).toHaveLength(0);
+    expect(state.claimsOpened).toHaveLength(0);
+    expect(state.settled).toHaveLength(0);
+    expect(state.attached).toHaveLength(0);
+    expect(state.comments).toHaveLength(0);
+  });
+
   it('refuses a ticket of another client once the call is journaled, and writes nothing', async () => {
     state.record = { call_record_id: 'record-1', matched_client_id: 'client-A' };
     state.ticket = { ...state.ticket, client_id: 'client-B' };
