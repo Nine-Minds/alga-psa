@@ -1,0 +1,95 @@
+[
+  {
+    "id": "T001",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F003",
+      "F004"
+    ],
+    "description": "On migrated PostgreSQL connect two tenants to a simulated merchant. Resume pending verification, change a default, reject a cross-tenant write, rotate the installation and verify old writer and revoked connections cannot publish.",
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "featureIds": [
+      "F002",
+      "F005",
+      "F006",
+      "F012"
+    ],
+    "description": "Finalize on an Essentials appliance with no public origin. Roll back a failed transaction, retry after a lost response and verify a single published balance and usable guest URL. Exclude drafts, checks, transfers, zero balances and nonconsented fields.",
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "featureIds": [
+      "F006",
+      "F008"
+    ],
+    "description": "Exercise localized single and batch sends with a local sender, authorized remote delivery and disabled PDF sharing. Lose the remote acknowledgement and verify no duplicate, correct recipient and publication, explicit resend and bounce status.",
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "featureIds": [
+      "F004",
+      "F007",
+      "F010"
+    ],
+    "description": "Race a credit, checkout, payment by check and void with a scheduled debit. Verify stale confirmations never charge, reservations block conflicting changes, and unresolved outside payments enter review.",
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "featureIds": [
+      "F001",
+      "F005",
+      "F007",
+      "F010"
+    ],
+    "description": "Disconnect for one guest checkout within authority, then advance past expiry. Block new collections, defer automatic attempts even before expiry, reconcile an in-flight outcome and renew only after sync.",
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "featureIds": [
+      "F009",
+      "F010",
+      "F012"
+    ],
+    "description": "Enroll a permitted payer, deny another profile, exceed the approval cap, revoke consent and replay a confirmation. Verify no new debit and no direct Stripe scheduler overlap.",
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "featureIds": [
+      "F002",
+      "F005",
+      "F011",
+      "F012"
+    ],
+    "description": "On migrated Pro PostgreSQL replay duplicate payment events and an accounting echo, recover a missing range after restore, then post partial refund and late return. Verify gross balances, fees, single workflow effects and reconciliation history.",
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "featureIds": [
+      "F003",
+      "F011",
+      "F013"
+    ],
+    "description": "Show ACH pending without dunning, failed payment recovery, payout detail and dispute status. Deny unauthorized refunds and withdrawals, then audit an authorized action. Quarantine wrong currency.",
+    "implemented": false
+  },
+  {
+    "id": "T009",
+    "featureIds": [
+      "F005",
+      "F012",
+      "F014"
+    ],
+    "description": "Run the connected sandbox journey on Pro and Essentials. Stop new delegation, drain pending results, maintain previously direct Stripe and offline invoicing, and verify CE runs with no EE runtime dependency.",
+    "implemented": false
+  }
+]

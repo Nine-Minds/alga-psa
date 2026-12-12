@@ -1,0 +1,373 @@
+{
+  "createSandboxInvoiceRequest": {
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "amount": 345000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    }
+  },
+  "createSandboxInvoiceResponse": {
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "revision": 1,
+    "state": "open",
+    "amount": 345000,
+    "amount_paid": 0,
+    "amount_remaining": 345000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "not_sent",
+      "last_send_reference": null,
+      "last_sent_at": null
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_demo_001",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-01T12:00:00Z",
+    "withdrawn_at": null
+  },
+  "createConsentedRichRequest": {
+    "external_reference": "inv_opaque_2027_002",
+    "revision": 1,
+    "customer_reference": "prof_acme_002",
+    "display_reference": "INV-2027-002",
+    "amount": 189500,
+    "currency": "USD",
+    "due_date": "2027-01-31",
+    "time_zone": "America/Chicago",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "delivery": {
+      "original": "algapay",
+      "revision": "algapay",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "summary": {
+      "title": "January Managed Services",
+      "description": "Monthly recurring support agreement",
+      "memo": "Net 30 terms"
+    },
+    "contact": {
+      "name": "Accounts Payable",
+      "email": "ap@acme-clinic.example",
+      "locale": "en-US"
+    },
+    "pdf_transfer": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content_type": "application/pdf",
+      "byte_length": 48210,
+      "filename": "INV-2027-002.pdf",
+      "content_base64": "JVBERi0xLjQK"
+    }
+  },
+  "createConsentedRichResponse": {
+    "request_id": "pr_sandbox_rich_002",
+    "external_reference": "inv_opaque_2027_002",
+    "customer_reference": "prof_acme_002",
+    "display_reference": "INV-2027-002",
+    "revision": 1,
+    "state": "open",
+    "amount": 189500,
+    "amount_paid": 0,
+    "amount_remaining": 189500,
+    "currency": "USD",
+    "due_date": "2027-01-31",
+    "time_zone": "America/Chicago",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "algapay",
+      "revision": "algapay",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "not_sent",
+      "last_send_reference": null,
+      "last_sent_at": null
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_rich_002",
+    "active_attempt_id": null,
+    "summary": {
+      "title": "January Managed Services",
+      "description": "Monthly recurring support agreement",
+      "memo": "Net 30 terms"
+    },
+    "contact": {
+      "name": "Accounts Payable",
+      "email": "ap@acme-clinic.example",
+      "locale": "en-US"
+    },
+    "pdf_transfer": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content_type": "application/pdf",
+      "byte_length": 48210,
+      "filename": "INV-2027-002.pdf"
+    },
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-01T12:00:00Z",
+    "withdrawn_at": null
+  },
+  "createAutopayRequest": {
+    "external_reference": "inv_opaque_2027_003",
+    "revision": 1,
+    "customer_reference": "prof_acme_002",
+    "display_reference": "INV-2027-003",
+    "amount": 125000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit"],
+    "collection": {
+      "mode": "automatic",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": "authz_sandbox_ach_001",
+    "delivery": {
+      "original": "psa",
+      "reminders": "none",
+      "receipts": "algapay"
+    }
+  },
+  "createAutopayResponse": {
+    "request_id": "pr_sandbox_auto_003",
+    "external_reference": "inv_opaque_2027_003",
+    "customer_reference": "prof_acme_002",
+    "display_reference": "INV-2027-003",
+    "revision": 1,
+    "state": "open",
+    "amount": 125000,
+    "amount_paid": 0,
+    "amount_remaining": 125000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit"],
+    "collection": {
+      "mode": "automatic",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": "authz_sandbox_ach_001",
+    "delivery": {
+      "original": "psa",
+      "reminders": "none",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "not_sent",
+      "last_send_reference": null,
+      "last_sent_at": null
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_auto_003",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-01T12:00:00Z",
+    "withdrawn_at": null
+  },
+  "getResponse": {
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "revision": 1,
+    "state": "open",
+    "amount": 345000,
+    "amount_paid": 0,
+    "amount_remaining": 345000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "sent",
+      "last_send_reference": "send_demo_orig_001",
+      "last_sent_at": "2027-01-01T12:01:00Z"
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_demo_001",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-01T12:01:00Z",
+    "withdrawn_at": null
+  },
+  "patchRequest": {
+    "amount": 300000,
+    "reason": "Applied $450.00 service credit note"
+  },
+  "patchResponse": {
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "revision": 2,
+    "state": "open",
+    "amount": 300000,
+    "amount_paid": 0,
+    "amount_remaining": 300000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-02T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "sent",
+      "last_send_reference": "send_demo_orig_001",
+      "last_sent_at": "2027-01-01T12:01:00Z"
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_demo_001",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-01T14:00:00Z",
+    "withdrawn_at": null
+  },
+  "renewRequest": {
+    "authority_until": "2027-01-03T12:00:00Z",
+    "reason": "Reconciled local state and renewed 24-hour guest collection authority"
+  },
+  "renewResponse": {
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "revision": 3,
+    "state": "open",
+    "amount": 300000,
+    "amount_paid": 0,
+    "amount_remaining": 300000,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-03T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "sent",
+      "last_send_reference": "send_demo_orig_001",
+      "last_sent_at": "2027-01-01T12:01:00Z"
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_demo_001",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-02T12:05:00Z",
+    "withdrawn_at": null
+  },
+  "withdrawRequest": {
+    "reason": "Invoice voided in PSA",
+    "initiator_reference": "actor_opaque_billing_01"
+  },
+  "withdrawResponse": {
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "customer_reference": "demo-profile",
+    "display_reference": "Demo",
+    "revision": 4,
+    "state": "withdrawn",
+    "amount": 300000,
+    "amount_paid": 0,
+    "amount_remaining": 0,
+    "currency": "USD",
+    "due_date": "2027-01-15",
+    "time_zone": "America/New_York",
+    "allowed_methods": ["ach_debit", "card"],
+    "collection": {
+      "mode": "manual",
+      "authority_until": "2027-01-03T12:00:00Z"
+    },
+    "authorization_reference": null,
+    "delivery": {
+      "original": "psa",
+      "reminders": "algapay",
+      "receipts": "algapay"
+    },
+    "delivery_status": {
+      "original": "sent",
+      "last_send_reference": "send_demo_orig_001",
+      "last_sent_at": "2027-01-01T12:01:00Z"
+    },
+    "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_demo_001",
+    "active_attempt_id": null,
+    "summary": null,
+    "contact": null,
+    "pdf_transfer": null,
+    "created_at": "2027-01-01T12:00:00Z",
+    "updated_at": "2027-01-02T13:00:00Z",
+    "withdrawn_at": "2027-01-02T13:00:00Z"
+  }
+}

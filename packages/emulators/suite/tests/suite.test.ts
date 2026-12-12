@@ -28,6 +28,7 @@ describe('emulator suite', () => {
     const catalog = ((await (await fetch(`${control}/control/catalog`)).json()) as any).result;
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
       'action1',
+      'algapay',
       'google-calendar',
       'huntress',
       'levelio',
@@ -58,6 +59,13 @@ describe('emulator suite', () => {
     expect(typeof yeastar.wire).toBe('function');
     expect(yeastar.serve).toBeUndefined();
     expect(yeastar.defaultPort).toBe(4120);
+  });
+
+  it('algapay is a plain HTTP surface on port 4130, so it rides the shared transport faults', () => {
+    const algapay = SUITE_EMULATORS.find((emulator) => emulator.id === 'algapay')!;
+    expect(typeof algapay.wire).toBe('function');
+    expect(algapay.serve).toBeUndefined();
+    expect(algapay.defaultPort).toBe(4130);
   });
 
   it('runs the bundled scenarios end to end', async () => {
