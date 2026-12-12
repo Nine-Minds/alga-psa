@@ -1619,6 +1619,8 @@
     "searchProducts": "Search products...",
     "noProductsFound": "No products found",
     "loadingPrices": "Loading prices...",
+    "pricesLoadError": "Unable to load catalog prices.",
+    "clientCurrencyLoadError": "Unable to load the client currency.",
     "noPrices": "No prices configured for this product",
     "selectCurrency": "Select currency...",
     "descriptionOptional": "Description (optional)",
@@ -1663,7 +1665,23 @@
     "stockInsufficient": "Only {{onHand}} on hand, {{requested}} requested.",
     "reservedStockTitle": "Stock is reserved for a sales order or project",
     "reservedStockMessage": "Only {{free}} of this product is free. {{reserved}} on hand is reserved for sales orders or projects, and you asked for {{requested}}. Adding it anyway takes stock a sales order or project is counting on and may leave it short.",
-    "reservedStockConfirm": "Add anyway"
+    "reservedStockConfirm": "Add anyway",
+    "billingMode": "Billing mode",
+    "billingModeBillable": "Billable",
+    "billingModeNonBillable": "Non-billable",
+    "billingModeContractCovered": "Covered by contract",
+    "contract": "Contract",
+    "noSpecificContract": "No specific contract",
+    "noActiveContracts": "This client has no active contracts. The material is recorded without a contract.",
+    "contractsLoadError": "Unable to load contracts.",
+    "selectedContractUnavailable": "{{contract}} is no longer available. Choose an active contract or no specific contract.",
+    "listPrice": "List price: {{price}}",
+    "zeroRateNote": "This item is not invoiced, so the price is fixed at zero.",
+    "assetOwnership": "Asset ownership",
+    "assetOwnershipClient": "Client-owned",
+    "assetOwnershipMsp": "MSP-owned",
+    "nonBillable": "Non-billable",
+    "contractCovered": "Contract covered"
   },
   "watchList": {
     "title": "Watch List",
@@ -1790,7 +1808,8 @@
       "productRequired": "Please select a product",
       "currencyRequired": "Please select a currency",
       "quantityMin": "Quantity must be at least 1",
-      "unitRequired": "Please select a serial/unit to deliver"
+      "unitRequired": "Please select a serial/unit to deliver",
+      "priceInvalid": "Enter a price of zero or more"
     },
     "watchList": {
       "invalidEmail": "Enter a valid email address.",
@@ -1906,6 +1925,7 @@
       "itilPriorityNameCollision": "Cannot add ITIL priority “{{priority}}” because a priority already uses that name. Rename the existing priority and try again."
     },
     "material": {
+      "contractUnavailable": "Choose an active contract or continue without one.",
       "invalidValue": "One of the selected material values is invalid. Please refresh and try again.",
       "missingField": "Missing required material field.",
       "missingFieldNamed": "Missing required material field: {{field}}.",

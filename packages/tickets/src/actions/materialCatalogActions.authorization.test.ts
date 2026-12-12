@@ -158,7 +158,7 @@ describe('material catalog action authorization', () => {
     h.currentUser = user('client');
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     expect(h.queryCategories).not.toHaveBeenCalled();
@@ -182,14 +182,14 @@ describe('material catalog action authorization', () => {
     setPermission('inventory', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     setPermission('inventory', 'read', true);
     setPermission('service', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
     expect(await getTicketCatalogCategories()).toEqual([]);
-    expect(await getServicePrices('service-1')).toEqual([]);
+    expect(await getServicePrices('service-1')).toHaveProperty('permissionError');
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     expect(h.queryCategories).not.toHaveBeenCalled();
@@ -202,6 +202,12 @@ describe('material catalog action authorization', () => {
     expect(h.queryCatalog).toHaveBeenCalledTimes(1);
     expect(h.queryPrices).toHaveBeenCalledTimes(1);
     expect(h.queryCategories).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns an empty price list when the authorized query finds no prices', async () => {
+    h.queryPrices.mockResolvedValue([]);
+    await expect(getServicePrices('service-1')).resolves.toEqual([]);
+    expect(h.queryPrices).toHaveBeenCalledExactlyOnceWith(expect.anything(), h.tenant, 'service-1');
   });
 
   it('denies clients protected material operations without invoking inventory mutations or reads', async () => {
