@@ -1926,7 +1926,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} personen",
     "billingProfile": "Factureringsprofiel",
     "lastAudited": "Laatst gecontroleerd",
-    "importedFrom": "Geïmporteerd uit"
+    "importedFrom": "Geïmporteerd uit",
+    "owner": "Eigenaar",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fysieke locatie",
+    "inCustody": "In bewaring"
   },
   "assetTimeline": {
     "title": "Tijdlijn",

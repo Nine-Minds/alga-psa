@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Row = Record<string, any>;
 
 const h = vi.hoisted(() => {
-  const state: Record<string, Row[]> = { assets: [] };
+  const state: Record<string, Row[]> = { assets: [], asset_custody: [] };
 
   type Predicate = (row: Row) => boolean;
 
@@ -74,6 +74,14 @@ const h = vi.hoisted(() => {
     }
     clearOrder() {
       return this;
+    }
+    whereIn(col: string, values: unknown[]) {
+      const key = col.split('.').pop()!;
+      const allowed = new Set(values);
+      return this.add((row) => allowed.has(row[key]));
+    }
+    first() {
+      return Promise.resolve(this.rows()[0] ? { ...this.rows()[0] } : undefined);
     }
     whereNull(col: string) {
       const key = col.split('.').pop()!;
@@ -189,6 +197,7 @@ beforeEach(() => {
       manufacturer: 'Dell', model: 'OptiPlex', status: 'active', asset_type: 'workstation',
     },
   ];
+  h.state.asset_custody = [];
   service = new AssetService();
 });
 
@@ -237,6 +246,30 @@ describe('AssetService.list search (T137)', () => {
   it('leaves the list untouched when no search is given', async () => {
     const result = await service.list({ page: 1, limit: 25 }, context, {} as any);
     expect(result.data.map((row: Row) => row.asset_id)).toEqual(['a-1', 'a-2', 'a-3']);
+    expect(result.total).toBe(3);
+  });
+
+  it('returns the derived physical location on searched rows (F094)', async () => {
+    h.state.asset_custody = [
+      {
+        tenant: TENANT, custody_id: 'cu-1', asset_id: 'a-1', state: 'in_office',
+        location_id: 'stock-1', bin: 'B-07', closed_at: null,
+      },
+      {
+        tenant: TENANT, custody_id: 'cu-0', asset_id: 'a-2', state: 'in_office',
+        location_id: 'stock-1', bin: 'B-01', closed_at: '2026-10-01T00:00:00.000Z',
+      },
+    ];
+
+    const result = await service.list({ page: 1, limit: 25 }, context, { search: 'SN-' } as any);
+    const byId = new Map(result.data.map((row: Row) => [row.asset_id, row]));
+
+    // Open custody episode wins over the asset's own location.
+    expect(byId.get('a-1')?.physical_location).toMatchObject({
+      source: 'custody', custody_id: 'cu-1', custody_state: 'in_office', bin: 'B-07',
+    });
+    // A closed episode is ignored; the asset's own location text is used.
+    expect(byId.get('a-2')?.physical_location).toMatchObject({ source: 'asset', label: 'Hallway' });
     expect(result.total).toBe(3);
   });
 });

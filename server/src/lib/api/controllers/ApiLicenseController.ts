@@ -80,6 +80,8 @@ const CHECKOUT_ERROR_MAP: Record<AssetCheckoutErrorCode, { status: number; code:
   asset_not_found: { status: 404, code: 'NOT_FOUND' },
   checkout_not_found: { status: 404, code: 'NOT_FOUND' },
   holder_not_found: { status: 404, code: 'NOT_FOUND' },
+  product_not_found: { status: 404, code: 'NOT_FOUND' },
+  insufficient_stock: { status: 409, code: 'CONFLICT' },
   no_seats_available: { status: 409, code: 'CONFLICT' },
   license_not_reassignable: { status: 409, code: 'CONFLICT' },
   checkout_not_open: { status: 409, code: 'CONFLICT' },
@@ -97,6 +99,11 @@ const CHECKOUT_ERROR_MAP: Record<AssetCheckoutErrorCode, { status: number; code:
   invalid_status: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_location: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_source: { status: 400, code: 'VALIDATION_ERROR' },
+  product_not_tracked: { status: 400, code: 'VALIDATION_ERROR' },
+  unsupported_product_role: { status: 400, code: 'VALIDATION_ERROR' },
+  serialized_product_not_supported: { status: 400, code: 'VALIDATION_ERROR' },
+  invalid_quantity: { status: 400, code: 'VALIDATION_ERROR' },
+  invalid_stock_location: { status: 400, code: 'VALIDATION_ERROR' },
 };
 
 export interface ApiLicenseControllerOptions {
