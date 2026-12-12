@@ -2865,7 +2865,7 @@
       "submit": "Entregar lugar",
       "noSeatsTooltip": "Todos os lugares estão entregues. Devolva primeiro um lugar.",
       "errors": {
-        "holderKind": "Os lugares só podem ser entregues a um contacto, utilizador ou ativo."
+        "holderKind": "Os lugares só podem ser entregues a um contato, usuário ou ativo."
       }
     },
     "checkIn": {
