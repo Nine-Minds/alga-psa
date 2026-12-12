@@ -1433,7 +1433,8 @@
         "contactCount_few": "{{count}} kontakty",
         "contactCount_many": "{{count}} kontaktów",
         "contactCount_other": "{{count}} kontaktów",
-        "contactPrimary": "Główny"
+        "contactPrimary": "Główny",
+        "equipment": "Sprzęt"
       },
       "dialog": {
         "addTitle": "Dodaj nową lokalizację",

@@ -48,7 +48,7 @@ const decide = (subject: AuthorizationSubject, resource: string, action: string,
 /** A record that meets every condition the policy can ask for. */
 const goodRecord = {
   id: 'project-shared', clientId: OWN, boardId: 'board-create', is_client_visible: true, audience: 'client', attachedTickets: [],
-  ownerUserId: 'tech-1',
+  ownerUserId: 'tech-1', clientScope: 'all',
 };
 /** The resource types the seat policy classifies: the bundle catalog, and the kernel types a bundle cannot name. */
 const NON_CATALOG_RESOURCES = ['knowledge_base_article', 'credential'] as const;
@@ -61,6 +61,8 @@ const broken: Record<CoManagedSeatCondition, Record<string, unknown>> = {
   shared_project: { ...goodRecord, id: 'project-unshared' },
   client_visible: { ...goodRecord, is_client_visible: false },
   external_audience: { ...goodRecord, audience: 'internal' },
+  // A knowledge base article limited to another client: restricted, and this technician's client is not listed.
+  own_client_scope: { ...goodRecord, clientScope: 'restricted', restrictedClientIds: [OTHER] },
   attached_tickets_in_scope: { ...goodRecord, attachedTickets: [{ clientId: OWN, boardId: 'board-elsewhere' }] },
   client_visible_or_in_scope_ticket: { ...goodRecord, is_client_visible: false, attachedTickets: [] },
   own_record: { ...goodRecord, ownerUserId: 'msp-user' },
@@ -120,9 +122,10 @@ describe('T015: a seat subject against every resource type and action in the ker
   it('own client is a condition of every action the policy grants, except for a resource with no client', () => {
     for (const [resource, entry] of Object.entries(SEAT_AUTHORITY_POLICY)) {
       if (!('granted' in entry)) continue;
-      // An article has an audience and no client column: its rule is the audience alone.
+      // An article has no client COLUMN, so `own_client` cannot apply; its client restriction is a join
+      // table and rides on the `own_client_scope` guard instead. Audience plus that restriction is the rule.
       if (resource === 'knowledge_base_article') {
-        expect(entry.granted).toEqual({ read: ['external_audience'] });
+        expect(entry.granted).toEqual({ read: ['external_audience', 'own_client_scope'] });
         continue;
       }
       for (const [action, conditions] of Object.entries(entry.granted)) {
@@ -256,7 +259,12 @@ describe('T015: a seat subject against every resource type and action in the ker
         resourceType, action: 'read', builtinRules: [], bundleRules: [],
         ctx: { subject, adapter: { idColumn: 'r.id', clientColumn: 'r.client_id', boardColumn: 'r.board_id',
           clientVisibleColumn: 'r.is_client_visible', applyAssignedUsers: () => undefined,
-          ...(withHooks ? { audienceColumn: 'r.audience', applyAttachedTickets: ticketHook } : {}) } },
+          ...(withHooks ? {
+            audienceColumn: 'r.audience',
+            applyAttachedTickets: ticketHook,
+            applyClientScopeRestriction: (builder: Knex.QueryBuilder, clientIds: string[]) =>
+              builder.whereRaw(`client_scope_admits(?)`, [clientIds.join(',')]),
+          } : {}) } },
       });
       expect(result.supported).toBe(true);
       return builder.toQuery();
@@ -265,10 +273,11 @@ describe('T015: a seat subject against every resource type and action in the ker
     expect(sqlFor(seat, 'project')).toBe(`select * from "records" as "r" where ("r"."client_id" in ('${OWN}')) and ("r"."id" in ('project-shared'))`);
     // A document: its client, no ticket outside the scope, and client-visible or attached to a ticket inside it.
     expect(sqlFor(seat, 'document')).toBe(`select * from "records" as "r" where ("r"."client_id" in ('${OWN}')) and (every_tickets_in('${OWN}', 'board-create,board-work')) and (("r"."is_client_visible" = true or (some_tickets_in('${OWN}', 'board-create,board-work'))))`);
-    // An article: its audience, and nothing else (no client condition).
-    expect(sqlFor(seat, 'knowledge_base_article')).toBe(`select * from "records" as "r" where ("r"."audience" in ('client', 'public'))`);
-    // A resource that maps neither the audience nor the ticket attachments matches no row: fail closed, as the JS guards do.
-    expect(sqlFor(seat, 'knowledge_base_article', false)).toBe('select * from "records" as "r" where (1 = 0)');
+    // An article: its audience AND its own client restriction (unrestricted, or restricted to this client).
+    expect(sqlFor(seat, 'knowledge_base_article')).toBe(`select * from "records" as "r" where ("r"."audience" in ('client', 'public')) and (client_scope_admits('${OWN}'))`);
+    // A resource that maps neither the audience, the client restriction nor the ticket attachments matches no
+    // row: fail closed, as the JS guards do. Both article guards deny, hence both clauses.
+    expect(sqlFor(seat, 'knowledge_base_article', false)).toBe('select * from "records" as "r" where (1 = 0) and (1 = 0)');
     expect(sqlFor(seat, 'credential')).toBe('select * from "records" as "r" where 1 = 0');
     expect(sqlFor(seat, 'billing')).toBe('select * from "records" as "r" where 1 = 0');
     expect(sqlFor(subjectWith({ [CO_MANAGED_SEAT_RESOLVER_ID]: facts({ assignments: [{ arrangement_id: ARRANGEMENT, state: 'revoked' }] }) }), 'ticket'))

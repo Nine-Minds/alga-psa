@@ -57,4 +57,17 @@ describe('profile tab eligibility', () => {
     expect(resolveEligibleProfileTab('calendar', ordinary)).toBe('calendar');
     expect(resolveEligibleProfileTab('Single Sign-On', ce)).toBe('single-sign-on');
   });
+
+  it('shows Equipment for an ordinary MSP user, hides it in AlgaDesk, and omits it for a co-managed seat', () => {
+    expect(getEligibleProfileTabIds(ordinary)).toContain('equipment');
+    expect(resolveEligibleProfileTab('equipment', ordinary)).toBe('equipment');
+    expect(resolveEligibleProfileTab('Equipment', ordinary)).toBe('equipment');
+
+    const algadesk = { surfaceKind: null, isCalendarTabAvailable: false, isEquipmentTabAvailable: false };
+    expect(getEligibleProfileTabIds(algadesk)).not.toContain('equipment');
+    expect(resolveEligibleProfileTab('equipment', algadesk)).toBe('profile');
+
+    expect(getEligibleProfileTabIds(seat)).not.toContain('equipment');
+    expect(resolveEligibleProfileTab('equipment', seat)).toBe('profile');
+  });
 });

@@ -1373,7 +1373,8 @@
         "unnamed": "Posizione senza nome",
         "contactCount_one": "1 contatto",
         "contactCount_other": "{{count}} contatti",
-        "contactPrimary": "Principale"
+        "contactPrimary": "Principale",
+        "equipment": "Dotazione"
       },
       "dialog": {
         "addTitle": "Aggiungi nuova posizione",

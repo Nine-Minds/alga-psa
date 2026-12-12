@@ -1,3 +1,5 @@
+import type { AssetOwnership } from './assetCustody.interfaces';
+
 // Asset interfaces
 export interface AssetHistory {
   tenant: string;
@@ -67,6 +69,34 @@ export interface AssetImportSource {
   imported_at?: string;
 }
 
+/** Derived owner summary for an asset (FR-M M3). */
+export interface AssetOwnerSummary {
+  kind: AssetOwnership;
+  client_id: string;
+  name: string | null;
+}
+
+/** Derived accountable holder summary for an asset (FR-M M3). */
+export interface AssetHolderSummary {
+  kind: CheckoutHolderKind;
+  id: string;
+  name: string | null;
+  client_id: string | null;
+}
+
+/** Derived physical location for an asset (open custody episode, else asset location; FR-M M3). */
+export interface AssetPhysicalLocation {
+  source: 'custody' | 'asset';
+  custody_id: string | null;
+  custody_state: 'in_office' | 'with_vendor' | null;
+  stock_location_id: string | null;
+  stock_location_name: string | null;
+  bin: string | null;
+  location_id: string | null;
+  location_name: string | null;
+  label: string | null;
+}
+
 export interface Asset {
   asset_id: string;
   /** Registry slug: a built-in or a custom tenant asset_type_registry type. */
@@ -77,7 +107,9 @@ export interface Asset {
   name: string;
   status: string;
   /** Who owns the device: the client (default) or the MSP. Custody intake only ever handles client-owned devices. */
-  ownership?: 'client' | 'msp';
+  ownership?: AssetOwnership;
+  /** Derived owner summary (client or MSP); read-only. */
+  owner?: AssetOwnerSummary | null;
   location_id?: string | null;
   /** The one contact this asset is assigned to (portal asset scope). */
   contact_name_id?: string | null;
@@ -85,8 +117,12 @@ export interface Asset {
   holder_kind?: CheckoutHolderKind | null;
   /** Direct holder ID from the checkouts ledger. */
   holder_id?: string | null;
+  /** Derived accountable holder summary; read-only. */
+  holder?: AssetHolderSummary | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
+  /** Derived physical location (open custody stock location/bin or with_vendor, else asset location); read-only. */
+  physical_location?: AssetPhysicalLocation | null;
   /** The group this asset belongs to, when it has one; read-only. */
   group?: AssetGroupSummary | null;
   /** Import provenance from `migration_identity_mappings`; read-only. */
@@ -555,6 +591,13 @@ export interface CreateAssetRequest {
   attributes?: Record<string, unknown>;
 }
 
+export type CreateAssetInput =
+  | CreateAssetRequest
+  | (Omit<CreateAssetRequest, 'client_id' | 'ownership'> & {
+      ownership: 'msp';
+      client_id?: string;
+    });
+
 export type UpdateAssetRequest = Partial<CreateAssetRequest>;
 
 export interface CreateAssetAssociationRequest {
@@ -883,6 +926,108 @@ export interface AssetCheckoutsResult {
   checkouts: AssetCheckoutRecord[];
 }
 
+// Holder equipment read model & printable equipment-held sheet (F060, F061)
+export type EquipmentHolderKind = 'contact' | 'user' | 'location';
+
+export interface HolderEquipmentMetadata {
+  holder_kind: EquipmentHolderKind;
+  holder_id: string;
+  /** Resolved human display name; never a raw UUID. */
+  holder_name: string;
+  client_id: string | null;
+  client_name: string | null;
+  email: string | null;
+  location_address: string | null;
+  generated_at: string;
+}
+
+export interface HolderHeldAsset {
+  checkout_id: string;
+  asset_id: string;
+  /** Resolved asset display name (falling back to asset_tag); never a raw UUID. */
+  asset_name: string;
+  asset_tag: string | null;
+  asset_type: string | null;
+  serial_number: string | null;
+  asset_status: string | null;
+  client_id: string;
+  client_name: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+  /** Set when held transitively through another held asset (e.g. dock -> laptop -> contact). */
+  held_via_asset_id: string | null;
+  /** Display name of the parent asset when transitively held. */
+  held_via_asset_name: string | null;
+}
+
+export interface HolderHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  manufacturer: string | null;
+  expiration_date: string | null;
+  seats: number;
+  client_id: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+  /** Set when the seat is held by one of the holder's held assets. */
+  held_via_asset_id: string | null;
+  /** Display name of the holding asset when held via an asset. */
+  held_via_asset_name: string | null;
+}
+
+export interface HolderHeldAccessory {
+  checkout_id: string;
+  service_id: string;
+  product_name: string;
+  quantity: number;
+  origin_stock_location_id: string | null;
+  origin_stock_location_name: string | null;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+  acceptance_state: CheckoutAcceptanceState;
+  is_overdue: boolean;
+  checkout_note: string | null;
+}
+
+export interface HolderHeldComponent {
+  checkout_id: string;
+  service_id: string;
+  product_name: string;
+  quantity: number;
+  parent_asset_id: string;
+  parent_asset_name: string;
+  parent_asset_tag: string | null;
+  origin_stock_location_id: string | null;
+  origin_stock_location_name: string | null;
+  checked_out_at: string;
+  checkout_note: string | null;
+}
+
+export interface HolderEquipmentSummary {
+  asset_count: number;
+  license_seat_count: number;
+  accessory_line_count: number;
+  accessory_quantity_total: number;
+  component_line_count: number;
+  component_quantity_total: number;
+}
+
+export interface HolderEquipmentResult {
+  holder: HolderEquipmentMetadata;
+  summary: HolderEquipmentSummary;
+  assets: HolderHeldAsset[];
+  license_seats: HolderHeldLicenseSeat[];
+  accessories: HolderHeldAccessory[];
+  components: HolderHeldComponent[];
+}
+
 // Software licenses (FR-F F1)
 export interface SoftwareLicense {
   tenant: string;
@@ -911,6 +1056,127 @@ export interface SoftwareLicense {
   requires_acceptance: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export type LicenseSeatHolderKind = 'contact' | 'user' | 'asset';
+export type LicenseSeatStatusFilter = 'open' | 'closed' | 'all';
+
+/**
+ * Software license view returned by list, detail, create, and update operations.
+ * Product keys are never returned in plaintext here — only presence and a masked preview.
+ */
+export interface SoftwareLicenseView extends SoftwareLicense {
+  seats_used: number;
+  seats_available: number;
+  has_product_key: boolean;
+  product_key_masked: string | null;
+  client_name: string | null;
+  software_name: string | null;
+  vendor_name: string | null;
+}
+
+export interface SoftwareLicenseSeat extends Checkout {
+  holder_name: string | null;
+  holder_email?: string | null;
+  checked_out_by_name?: string | null;
+  checked_in_by_name?: string | null;
+}
+
+/** A license seat currently held by an asset (asset-detail "License seats" card). */
+export interface AssetHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  reassignable: boolean;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+}
+
+export interface AssetLicenseSeatsResult {
+  seats: AssetHeldLicenseSeat[];
+  /** True when the caller may check seats in (`license:update`). */
+  can_check_in: boolean;
+}
+
+export interface CreateSoftwareLicenseInput {
+  name: string;
+  client_id?: string | null;
+  software_id?: string | null;
+  manufacturer?: string | null;
+  vendor_id?: string | null;
+  seats?: number;
+  /** Stored exclusively via tenant secret provider; never persisted in PostgreSQL. */
+  product_key?: string | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: boolean;
+  requires_acceptance?: boolean;
+}
+
+export interface UpdateSoftwareLicenseInput {
+  name?: string;
+  client_id?: string | null;
+  software_id?: string | null;
+  manufacturer?: string | null;
+  vendor_id?: string | null;
+  seats?: number;
+  /** Omit to leave existing key untouched; pass null or empty string to delete; pass non-empty string to set/rotate. */
+  product_key?: string | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: boolean;
+  requires_acceptance?: boolean;
+}
+
+export interface ListSoftwareLicensesFilters {
+  client_id?: string;
+  software_id?: string;
+  vendor_id?: string;
+  search?: string;
+  reassignable?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface SoftwareLicenseListResult {
+  licenses: SoftwareLicenseView[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface LicenseProductKeyRevealResult {
+  license_id: string;
+  product_key: string | null;
+}
+
+export interface CheckOutLicenseSeatInput {
+  holder: {
+    kind: LicenseSeatHolderKind;
+    id: string;
+  };
+  expected_checkin_at?: string | null;
+  checkout_note?: string | null;
+  requires_acceptance?: boolean;
+  source?: CheckoutSource;
+}
+
+export interface CheckInLicenseSeatInput {
+  checkin_note?: string | null;
 }
 
 // Asset status registry (tenant-managed lifecycle list)

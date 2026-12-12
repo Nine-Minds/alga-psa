@@ -120,6 +120,17 @@
         "delete": "Verwijderen",
         "clear": "Selectie wissen"
       }
+    },
+    "clientScope": {
+      "none": "Geen klant",
+      "oneClient": "1 geselecteerde klant",
+      "clientCount": "{{count}} klanten",
+      "tooltip": "Alleen deze klanten kunnen dit artikel zien: {{clients}}",
+      "noneTooltip": "Beperkt tot geselecteerde klanten, maar er is geen geselecteerd, dus geen enkele klant kan het zien."
+    },
+    "externalSource": {
+      "stale": "Bron verdwenen",
+      "staleTooltip": "Het {{integration}}-artikel waaruit dit is geïmporteerd is gearchiveerd of verdwenen. Hier is niets verwijderd; de inhoud wordt niet meer bijgewerkt."
     }
   },
   "editor": {
@@ -171,7 +182,13 @@
         "category": "Categorie",
         "reviewCycle": "Beoordelingscyclus",
         "nextReview": "Volgende recensie",
-        "noCategory": "Geen categorie"
+        "noCategory": "Geen categorie",
+        "clientScope": "Zichtbaar voor",
+        "clientScopeAll": "Alle klanten",
+        "clientScopeRestricted": "Geselecteerde klanten",
+        "clientScopePlaceholder": "Klanten selecteren…",
+        "clientScopeEmpty": "Zonder geselecteerde klant kan geen enkele klant dit artikel zien.",
+        "clientScopePublicConflict": "Een openbaar artikel kan niet tot bepaalde klanten worden beperkt. Bij opslaan wordt de beperking verwijderd."
       }
     },
     "tags": {
@@ -199,7 +216,8 @@
       "audience": "Publiek",
       "articleType": "Artikeltype",
       "category": "Categorie",
-      "tags": "Labels"
+      "tags": "Labels",
+      "client": "Beperkt tot klant"
     },
     "placeholders": {
       "search": "Artikelen zoeken...",
@@ -207,7 +225,8 @@
       "audience": "Doelgroep selecteren...",
       "articleType": "Selecteer soort...",
       "category": "Categorie selecteren...",
-      "tags": "Filter op tags..."
+      "tags": "Filter op tags...",
+      "client": "Elke klant"
     },
     "options": {
       "status": {

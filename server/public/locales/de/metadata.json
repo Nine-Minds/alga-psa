@@ -387,6 +387,10 @@
       "audits": {
         "title": "Standort-Audits",
         "detailTitle": "Standort-Audit"
+      },
+      "licenses": {
+        "title": "Lizenzen",
+        "detailTitle": "Lizenz"
       }
     },
     "chat": {
