@@ -873,6 +873,12 @@ export interface AssetCheckoutRecord {
   checkin_note: string | null;
   source: CheckoutSource;
   state: CheckoutState;
+  requested_by?: string | null;
+  requested_by_name?: string | null;
+  approved_by?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  rejection_note?: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   is_overdue: boolean;

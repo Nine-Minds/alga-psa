@@ -725,7 +725,7 @@
   {
     "id": "F089",
     "description": "Checkouts can start as requested: nothing is held and no stock moves until approved; approve opens it, reject closes it with a note; approver must differ from requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A10"
     ]
@@ -733,7 +733,7 @@
   {
     "id": "F090",
     "description": "Separation of duties: a checkout of an MSP-owned item to the acting user is recorded as requested; nobody can approve, mark-accepted or check in on behalf of a checkout they hold",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A11"
     ]
@@ -741,7 +741,7 @@
   {
     "id": "F091",
     "description": "asset_checkout:approve permission (MSP only) is added to default roles and required to approve or reject requested checkouts",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]

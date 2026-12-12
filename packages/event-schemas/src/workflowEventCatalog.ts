@@ -29,6 +29,7 @@
  *   20261028020100_seed_quote_lifecycle_workflow_events
  *   20261207070035_seed_service_request_submitted_workflow_event
  *   20261210213931_upsert_asset_checkout_workflow_events
+ *   20261212090100_upsert_checkout_approval_workflow_events
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
@@ -61,7 +62,10 @@ export const WORKFLOW_EVENT_CATALOG = {
   ASSET_WARRANTY_EXPIRING: { schemaRef: 'payload.AssetWarrantyExpiring.v1' },
   CAPACITY_THRESHOLD_REACHED: { schemaRef: 'payload.CapacityThresholdReached.v1' },
   CHECKOUT_ACCEPTED: { schemaRef: 'payload.CheckoutAccepted.v1' },
+  CHECKOUT_APPROVED: { schemaRef: 'payload.CheckoutApproved.v1' },
   CHECKOUT_DECLINED: { schemaRef: 'payload.CheckoutDeclined.v1' },
+  CHECKOUT_REJECTED: { schemaRef: 'payload.CheckoutRejected.v1' },
+  CHECKOUT_REQUESTED: { schemaRef: 'payload.CheckoutRequested.v1' },
   CLIENT_ARCHIVED: { schemaRef: 'payload.ClientArchived.v1' },
   CLIENT_CREATED: { schemaRef: 'payload.ClientCreated.v1' },
   QUOTE_SENT: { schemaRef: 'payload.QuoteSent.v1' },

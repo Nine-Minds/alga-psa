@@ -1,0 +1,1291 @@
+/**
+ * Plan 2026-11-09-asset-checkout-parity — S24 (F089, F090, F091 / T041).
+ *
+ * Real-Postgres DB integration test suite for requested checkouts, approval/rejection,
+ * separation of duties, `asset_checkout:approve` permission & dark server actions,
+ * domain events, and `checkout.*` outbound webhook deliveries:
+ *
+ * - Requested asset checkout leaves `assets.{holder_kind,holder_id,contact_name_id,location_id}`
+ *   untouched and does not block/close an existing open checkout; requested product checkout
+ *   moves zero stock and leaves `stock_levels.quantity_on_hand` unchanged; requested license
+ *   checkout consumes zero seats (capacity enforced at approval time).
+ * - `approveCheckout` by a different user opens the checkout, sets `approved_by` / `approved_at`,
+ *   applies asset holder columns (and descendant effective contact) / stock `issue_out` / license
+ *   seat count, and publishes `CHECKOUT_APPROVED` + `ASSET_CHECKED_OUT` (+ `ASSET_ASSIGNED` for
+ *   assets) after commit (and nothing on rollback).
+ * - `rejectCheckout` closes the checkout (`state = 'rejected'`, `rejection_note` saved,
+ *   `checked_in_at` set), holds nothing, moves no stock, allows subsequent open checkouts on the
+ *   same asset without colliding with `idx_checkouts_one_open_asset`, and publishes `CHECKOUT_REJECTED`.
+ * - Requester cannot approve their own requested checkout (`self_approval_forbidden`), even with
+ *   `asset_checkout:approve`.
+ * - MSP-owned item (asset, license, MSP stock-location product) checked out to the acting user
+ *   (`holder.kind === 'user' && holder.id === actorUserId`) is automatically recorded as `requested`
+ *   and publishes `CHECKOUT_REQUESTED` only.
+ * - Holder cannot approve their own held checkout, cannot mark-accept their own held checkout
+ *   (`assertActorCanMarkCheckoutAccepted`), and cannot check in their own held checkout across
+ *   asset/license/product/transfer — EXCEPT when `actorCanApprove === true` AND another user
+ *   requested the check-in (`checkinRequestedByUserId !== actorUserId`).
+ * - Permission migration (`20261212090000_add_asset_checkout_approve_permission.cjs`) provisions
+ *   `asset_checkout:approve` to `msp:Admin` and `msp:Manager` (not `msp:Technician` or client roles).
+ * - Dark server actions (`approveAssetCheckout`, `rejectAssetCheckout`, `checkInAsset`, `getAssetCheckouts`)
+ *   enforce `asset_checkout:approve`, record-level read/update asset scope, and server-derived `actorCanApprove`.
+ * - Outbound webhook delivery for `checkout.requested`, `checkout.approved`, and `checkout.rejected`
+ *   via real `WebhookDeliveryQueue` + `processWebhookDeliveryJob` + `webhook-sink`, including
+ *   `checkout_id`/`asset_id`/`client_id` filtering and default allowlist excluding commercial fields/secrets.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import type { Knex } from 'knex';
+
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
+import {
+  approveCheckout,
+  assertActorCanMarkCheckoutAccepted,
+  checkIn,
+  checkOut,
+  getOpenAssetCheckout,
+  isAssetCheckoutError,
+  rejectCheckout,
+} from '@alga-psa/shared/models/assetCheckoutModel';
+import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
+
+import { EmulatorHost } from '../../../../packages/emulators/host/src';
+import webhookSink from '../../../../packages/emulators/webhook-sink/src/index';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+
+const HOOK_TIMEOUT = 180_000;
+const require = createRequire(import.meta.url);
+
+// ---- in-memory event bus + published event capture --------------------------
+const bus = vi.hoisted(() => {
+  const handlers = new Map<string, Set<(e: unknown) => Promise<void>>>();
+  const published: Array<{ eventType: string; payload: Record<string, unknown>; eventId?: string }> = [];
+  return {
+    handlers,
+    published,
+    instance: {
+      subscribe: async (type: string, handler: any) => {
+        if (!handlers.has(type)) handlers.set(type, new Set());
+        handlers.get(type)!.add(handler);
+      },
+      unsubscribe: async (type: string, handler: any) => {
+        handlers.get(type)?.delete(handler);
+      },
+      publish: async (
+        event: { eventType: string; payload: Record<string, unknown> },
+        opts?: { eventId?: string; channel?: string },
+      ) => {
+        if (opts?.channel) return;
+        published.push({
+          eventType: event.eventType,
+          payload: event.payload,
+          eventId: opts?.eventId,
+        });
+        const wrapped = {
+          id: opts?.eventId ?? globalThis.crypto.randomUUID(),
+          timestamp: new Date().toISOString(),
+          eventType: event.eventType,
+          payload: event.payload,
+        };
+        for (const h of handlers.get(event.eventType) ?? []) {
+          await h(wrapped);
+        }
+      },
+    },
+  };
+});
+
+vi.mock('@alga-psa/event-bus', async (orig) => ({ ...(await orig<any>()), getEventBus: () => bus.instance }));
+vi.mock('@/lib/eventBus', () => ({ getEventBus: () => bus.instance }));
+vi.mock('@/lib/webhooks/deliveryReceipt', () => ({
+  withWebhookDeliveryReceipt: async (_db: unknown, _job: unknown, deliver: () => Promise<unknown>) => deliver(),
+}));
+vi.mock('@/lib/webhooks/autoDisable', () => ({ maybeAutoDisable: vi.fn(async () => undefined) }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+// ---- in-memory tenant secrets for real webhookModel -------------------------
+const secretStore = vi.hoisted(() => new Map<string, string>());
+vi.mock('@alga-psa/core/secrets', async (orig) => ({
+  ...(await orig<any>()),
+  getSecretProviderInstance: async () => ({
+    getAppSecret: async () => undefined,
+    setTenantSecret: async (tenant: string, name: string, value: string) => {
+      secretStore.set(`${tenant}/${name}`, value);
+    },
+    getTenantSecret: async (tenant: string, name: string) => secretStore.get(`${tenant}/${name}`) ?? null,
+    deleteTenantSecret: async (tenant: string, name: string) => {
+      secretStore.delete(`${tenant}/${name}`);
+    },
+  }),
+}));
+
+// ---- shared DB & auth seams for dark server actions -------------------------
+const authState = vi.hoisted(() => ({
+  knex: null as unknown as Knex,
+  tenant: '',
+  userId: '',
+  permissions: new Set<string>(['asset:read', 'asset:update', 'asset_checkout:approve']),
+}));
+
+vi.mock('@/lib/db/db', () => ({
+  getConnection: async () => authState.knex,
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: async () => ({ knex: authState.knex, tenant: authState.tenant }),
+    withTransaction: async (knex: Knex | Knex.Transaction, callback: (trx: Knex.Transaction) => Promise<unknown>) =>
+      actual.withTransaction(knex as Knex, callback),
+  };
+});
+
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  return {
+    ...actual,
+    hasPermission: async (_user: unknown, resource: string, action: string) =>
+      authState.permissions.has(`${resource}:${action}`),
+    withAuth: (action: any) => async (...args: unknown[]) =>
+      action(
+        { user_id: authState.userId, tenant: authState.tenant, user_type: 'internal' },
+        { tenant: authState.tenant },
+        ...args,
+      ),
+  };
+});
+
+import {
+  approveAssetCheckout,
+  checkInAsset,
+  getAssetCheckouts,
+  rejectAssetCheckout,
+} from '@alga-psa/assets/actions/assetCheckoutActions';
+import { WebhookDeliveryQueue } from '@/lib/webhooks/WebhookDeliveryQueue';
+import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
+import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from '@/lib/webhooks/sign';
+import { webhookModel } from '@/lib/webhooks/webhookModel';
+import { checkoutWebhookSubscriber } from '@/lib/eventBus/subscribers/entityWebhookSubscribers';
+
+function createMockRedis() {
+  const kv = new Map<string, string>();
+  const zsets = new Map<string, Map<string, number>>();
+  const z = (k: string) => {
+    let m = zsets.get(k);
+    if (!m) zsets.set(k, (m = new Map()));
+    return m;
+  };
+  return {
+    async get(k: string) { return kv.get(k) ?? null; },
+    async set(k: string, v: string) { kv.set(k, v); return 'OK'; },
+    async del(k: string | string[]) {
+      let n = 0;
+      for (const x of Array.isArray(k) ? k : [k]) if (kv.delete(x)) n++;
+      return n;
+    },
+    async zAdd(k: string, i: { value: string; score: number }) {
+      const m = z(k);
+      const isNew = !m.has(i.value);
+      m.set(i.value, i.score);
+      return isNew ? 1 : 0;
+    },
+    async zRem(k: string, member: string) { return z(k).delete(member) ? 1 : 0; },
+    async zRangeByScore(k: string, min: number, max: number, o?: any) {
+      const all = [...z(k).entries()]
+        .filter(([, s]) => s >= min && s <= max)
+        .sort(([, a], [, b]) => a - b)
+        .map(([m]) => m);
+      const off = o?.LIMIT?.offset ?? 0;
+      return all.slice(off, off + (o?.LIMIT?.count ?? all.length));
+    },
+    async zCard(k: string) { return z(k).size; },
+  } as any;
+}
+
+const columns: Record<string, Record<string, unknown>> = {};
+function hasColumn(name: string, column: string): boolean {
+  return Object.prototype.hasOwnProperty.call(columns[name] ?? {}, column);
+}
+
+async function expectCheckoutError(promise: Promise<unknown>, expectedCode: string): Promise<void> {
+  const caught = await promise.catch((err: unknown) => err);
+  expect(isAssetCheckoutError(caught), `Expected AssetCheckoutError(${expectedCode}), got ${String(caught)}`).toBe(true);
+  expect((caught as { code: string }).code).toBe(expectedCode);
+}
+
+type Fixture = {
+  tenantId: string;
+  techUserId: string;
+  managerUserId: string;
+  peerUserId: string;
+  mspClientId: string;
+  clientAId: string;
+  clientBId: string;
+  contactAId: string;
+  locationAId: string;
+  vendorId: string;
+  mspAssetId: string;
+  clientAssetId: string;
+  otherClientAssetId: string;
+  mspLicenseId: string;
+  clientLicenseId: string;
+  accessoryServiceId: string;
+  mspStockLocationId: string;
+  clientStockLocationId: string;
+  teamId: string;
+};
+
+describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separation of duties & webhooks', () => {
+  let db: Knex;
+  let host: EmulatorHost;
+  let sinkBaseUrl: string;
+  let controlUrl: string;
+  let fx: Fixture;
+  const cleanupTenants = new Set<string>();
+  const originalAllowPrivate = process.env.WEBHOOK_SSRF_ALLOW_PRIVATE;
+
+  const table = (tenant: string, name: string) => tenantDb(db, tenant).table(name);
+  const unscoped = (name: string) =>
+    tenantDb(db, '__s24_checkout_approval_fixture__').unscoped(name, 'S24 checkout approval integration fixture');
+
+  const sinkRequests = async (): Promise<any[]> =>
+    ((await (await fetch(`${controlUrl}/control/webhook-sink/state/requests`)).json()) as any).result;
+
+  async function clearSink(): Promise<void> {
+    await fetch(`${controlUrl}/control/webhook-sink/actions/clear`, { method: 'POST' });
+  }
+
+  async function drainWebhooks(expectedMin = 1): Promise<any[]> {
+    const queue = WebhookDeliveryQueue.getInstance();
+    await queue.process();
+    for (let i = 0; i < 40; i += 1) {
+      const reqs = await sinkRequests();
+      if (reqs.length >= expectedMin) {
+        await new Promise((r) => setTimeout(r, 40));
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    const reqs = await sinkRequests();
+    await clearSink();
+    return reqs;
+  }
+
+  async function seedTenant(): Promise<Fixture> {
+    const tenantId = randomUUID();
+    cleanupTenants.add(tenantId);
+
+    await unscoped('tenants').insert({
+      tenant: tenantId,
+      ...(hasColumn('tenants', 'company_name') ? { company_name: 'S24 Approval PSA' } : { client_name: 'S24 Approval PSA' }),
+      email: `s24-${tenantId}@example.com`,
+      ...(hasColumn('tenants', 'product_code') ? { product_code: 'psa' } : {}),
+      ...(hasColumn('tenants', 'created_at') ? { created_at: db.fn.now() } : {}),
+      ...(hasColumn('tenants', 'updated_at') ? { updated_at: db.fn.now() } : {}),
+    });
+
+    const techUserId = randomUUID();
+    const managerUserId = randomUUID();
+    const peerUserId = randomUUID();
+    for (const [id, first, last, suffix] of [
+      [techUserId, 'Sam', 'Technician', 'tech'],
+      [managerUserId, 'Alex', 'Manager', 'mgr'],
+      [peerUserId, 'Jordan', 'Peer', 'peer'],
+    ] as const) {
+      await table(tenantId, 'users').insert({
+        tenant: tenantId,
+        user_id: id,
+        username: `s24-${suffix}-${tenantId.slice(0, 8)}`,
+        hashed_password: 'not-used',
+        first_name: first,
+        last_name: last,
+        ...(hasColumn('users', 'email') ? { email: `s24-${suffix}-${tenantId.slice(0, 8)}@example.com` } : {}),
+        ...(hasColumn('users', 'user_type') ? { user_type: 'internal' } : {}),
+        ...(hasColumn('users', 'is_inactive') ? { is_inactive: false } : {}),
+        ...(hasColumn('users', 'created_at') ? { created_at: db.fn.now() } : {}),
+        ...(hasColumn('users', 'updated_at') ? { updated_at: db.fn.now() } : {}),
+      });
+    }
+
+    const mspClientId = randomUUID();
+    const clientAId = randomUUID();
+    const clientBId = randomUUID();
+    for (const [id, name] of [
+      [mspClientId, 'Internal MSP Co'],
+      [clientAId, 'Acme Corp'],
+      [clientBId, 'Beta LLC'],
+    ] as const) {
+      await table(tenantId, 'clients').insert({
+        tenant: tenantId,
+        client_id: id,
+        client_name: name,
+        ...(hasColumn('clients', 'created_at') ? { created_at: db.fn.now() } : {}),
+        ...(hasColumn('clients', 'updated_at') ? { updated_at: db.fn.now() } : {}),
+      });
+    }
+
+    await table(tenantId, 'tenant_companies').insert({
+      tenant: tenantId,
+      client_id: mspClientId,
+      is_default: true,
+      deleted_at: null,
+    });
+
+    const vendorId = randomUUID();
+    await table(tenantId, 'vendors').insert({
+      tenant: tenantId,
+      vendor_id: vendorId,
+      vendor_name: `Vendor ${vendorId.slice(0, 6)}`,
+      is_active: true,
+    });
+
+    const contactAId = randomUUID();
+    await table(tenantId, 'contacts').insert({
+      tenant: tenantId,
+      contact_name_id: contactAId,
+      client_id: clientAId,
+      full_name: 'Jane Doe',
+      email: `jane-${tenantId.slice(0, 8)}@acme.example`,
+      contact_kind: 'person',
+      ...(hasColumn('contacts', 'created_at') ? { created_at: db.fn.now() } : {}),
+      ...(hasColumn('contacts', 'updated_at') ? { updated_at: db.fn.now() } : {}),
+    });
+
+    const locationAId = randomUUID();
+    await table(tenantId, 'client_locations').insert({
+      tenant: tenantId,
+      location_id: locationAId,
+      client_id: clientAId,
+      location_name: 'Acme HQ',
+      address_line1: '100 Main St',
+      city: 'Austin',
+      country_code: 'US',
+      country_name: 'United States',
+      is_active: true,
+    });
+
+    await table(tenantId, 'asset_statuses').insert([
+      { tenant: tenantId, slug: 'active', label: 'Active', kind: 'deployable', display_order: 0, is_builtin: true, is_active: true },
+      { tenant: tenantId, slug: 'in_stock', label: 'In stock', kind: 'deployable', display_order: 1, is_builtin: true, is_active: true },
+    ]);
+
+    const mspAssetId = randomUUID();
+    const clientAssetId = randomUUID();
+    const otherClientAssetId = randomUUID();
+    for (const [assetId, clientId, ownership, name, tag] of [
+      [mspAssetId, mspClientId, 'msp', 'MSP Loaner ThinkPad', `MSP-${tenantId.slice(0, 6)}`],
+      [clientAssetId, clientAId, 'client', 'Acme Workstation', `ACM-${tenantId.slice(0, 6)}`],
+      [otherClientAssetId, clientBId, 'client', 'Beta Server', `BET-${tenantId.slice(0, 6)}`],
+    ] as const) {
+      await table(tenantId, 'assets').insert({
+        tenant: tenantId,
+        asset_id: assetId,
+        client_id: clientId,
+        ownership,
+        name,
+        asset_tag: tag,
+        serial_number: `SN-${tag}`,
+        asset_type: 'workstation',
+        status: 'active',
+        location: '',
+        location_id: null,
+        contact_name_id: null,
+        holder_kind: null,
+        holder_id: null,
+        purchase_cost: 199900,
+        purchase_cost_currency: 'USD',
+        order_number: `PO-${tag}`,
+        vendor_id: vendorId,
+        created_at: db.fn.now(),
+        updated_at: db.fn.now(),
+      });
+    }
+
+    const mspLicenseId = randomUUID();
+    const clientLicenseId = randomUUID();
+    await table(tenantId, 'software_licenses').insert([
+      {
+        tenant: tenantId,
+        license_id: mspLicenseId,
+        name: 'MSP Internal JetBrains',
+        client_id: null,
+        seats: 1,
+        reassignable: true,
+        requires_acceptance: false,
+      },
+      {
+        tenant: tenantId,
+        license_id: clientLicenseId,
+        name: 'Acme Office 365',
+        client_id: clientAId,
+        seats: 1,
+        reassignable: true,
+        requires_acceptance: false,
+      },
+    ]);
+
+    const serviceTypeId = randomUUID();
+    const accessoryServiceId = randomUUID();
+    await table(tenantId, 'service_types').insert({
+      tenant: tenantId,
+      id: serviceTypeId,
+      name: `Accessories ${tenantId.slice(0, 6)}`,
+      is_active: true,
+      order_number: 1,
+    });
+    await table(tenantId, 'service_catalog').insert({
+      tenant: tenantId,
+      service_id: accessoryServiceId,
+      service_name: 'USB-C Dock',
+      custom_service_type_id: serviceTypeId,
+      billing_method: 'fixed',
+      item_kind: 'product',
+      default_rate: 15000,
+    });
+
+    await table(tenantId, 'product_inventory_settings').insert({
+      tenant: tenantId,
+      service_id: accessoryServiceId,
+      track_stock: true,
+      is_serialized: false,
+      asset_role: 'accessory',
+    });
+
+    const mspStockLocationId = randomUUID();
+    const clientStockLocationId = randomUUID();
+    await table(tenantId, 'stock_locations').insert([
+      {
+        tenant: tenantId,
+        location_id: mspStockLocationId,
+        name: 'MSP Main Warehouse',
+        location_type: 'warehouse',
+        client_id: null,
+        is_active: true,
+      },
+      {
+        tenant: tenantId,
+        location_id: clientStockLocationId,
+        name: 'Acme Spare Closet',
+        location_type: 'client_site',
+        client_id: clientAId,
+        is_active: true,
+      },
+    ]);
+
+    // Seed initial stock: 5 in MSP warehouse, 4 in Acme spare closet
+    await withTransaction(db, async (trx) => {
+      await recordStockMovement(trx, tenantId, {
+        movement_type: 'receipt',
+        service_id: accessoryServiceId,
+        quantity: 5,
+        to_location_id: mspStockLocationId,
+        source_doc_type: 'manual',
+        performed_by: managerUserId,
+        reason: 'Initial MSP stock',
+      });
+      await recordStockMovement(trx, tenantId, {
+        movement_type: 'receipt',
+        service_id: accessoryServiceId,
+        quantity: 4,
+        to_location_id: clientStockLocationId,
+        source_doc_type: 'manual',
+        performed_by: managerUserId,
+        reason: 'Initial client stock',
+      });
+    });
+
+    const teamId = randomUUID();
+    await table(tenantId, 'teams').insert({
+      tenant: tenantId,
+      team_id: teamId,
+      team_name: 'Approvers Team',
+      manager_id: managerUserId,
+    });
+    await table(tenantId, 'team_members').insert({
+      tenant: tenantId,
+      team_id: teamId,
+      user_id: managerUserId,
+    });
+    await table(tenantId, 'asset_associations').insert({
+      tenant: tenantId,
+      asset_id: mspAssetId,
+      entity_type: 'team',
+      entity_id: teamId,
+      created_by: managerUserId,
+    });
+
+    return {
+      tenantId,
+      techUserId,
+      managerUserId,
+      peerUserId,
+      mspClientId,
+      clientAId,
+      clientBId,
+      contactAId,
+      locationAId,
+      vendorId,
+      mspAssetId,
+      clientAssetId,
+      otherClientAssetId,
+      mspLicenseId,
+      clientLicenseId,
+      accessoryServiceId,
+      mspStockLocationId,
+      clientStockLocationId,
+      teamId,
+    };
+  }
+
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    process.env.WEBHOOK_SSRF_ALLOW_PRIVATE = 'true';
+    db = await createTestDbConnection();
+    authState.knex = db;
+
+    for (const tbl of ['tenants', 'users', 'clients', 'contacts']) {
+      columns[tbl] = await db(tbl).columnInfo();
+    }
+
+    host = new EmulatorHost({ emulators: [webhookSink], controlPort: 0, ports: { 'webhook-sink': 0 } });
+    const { controlPort, ports } = await host.start();
+    sinkBaseUrl = `http://127.0.0.1:${ports['webhook-sink']}`;
+    controlUrl = `http://127.0.0.1:${controlPort}`;
+
+    fx = await seedTenant();
+  }, HOOK_TIMEOUT);
+
+  beforeEach(async () => {
+    bus.published.length = 0;
+    bus.handlers.clear();
+    secretStore.clear();
+    TokenBucketRateLimiter.resetInstance();
+    WebhookDeliveryQueue.resetInstance();
+    const redis = createMockRedis();
+    await TokenBucketRateLimiter.getInstance().initialize(async () => redis, {
+      'webhook-out': async () => ({ maxTokens: 1000, refillRate: 1000 / 60 }),
+    });
+    await WebhookDeliveryQueue.getInstance({ checkIntervalMs: 999_999 }).initialize(
+      async () => redis,
+      processWebhookDeliveryJob,
+    );
+    await checkoutWebhookSubscriber.register();
+    await clearSink();
+    authState.tenant = fx.tenantId;
+    authState.userId = fx.managerUserId;
+    authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
+  });
+
+  afterEach(async () => {
+    await checkoutWebhookSubscriber.unregister();
+    await WebhookDeliveryQueue.getInstance().shutdown();
+    WebhookDeliveryQueue.resetInstance();
+    TokenBucketRateLimiter.resetInstance();
+    await clearSink();
+  });
+
+  afterAll(async () => {
+    if (originalAllowPrivate === undefined) delete process.env.WEBHOOK_SSRF_ALLOW_PRIVATE;
+    else process.env.WEBHOOK_SSRF_ALLOW_PRIVATE = originalAllowPrivate;
+    await host?.stop();
+    if (db) {
+      for (const tenantId of cleanupTenants) {
+        await unscoped('tenants').where({ tenant: tenantId }).del().catch(() => undefined);
+      }
+      await db.destroy();
+    }
+  }, HOOK_TIMEOUT);
+
+  it('F089: requested asset, license, and product checkouts hold nothing / move no stock until approved, and reject closes cleanly', async () => {
+    const f = await seedTenant();
+
+    // 1. Asset already checked out to contactA; submitting a requested checkout does NOT touch asset or close existing checkout
+    const openBefore = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.clientAssetId },
+      { kind: 'contact', id: f.contactAId },
+      { actorUserId: f.managerUserId, source: 'manual' },
+    );
+    bus.published.length = 0;
+
+    const assetReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.clientAssetId },
+      { kind: 'location', id: f.locationAId },
+      { actorUserId: f.techUserId, requested: true, source: 'request', note: 'Move to HQ' },
+    );
+    expect(assetReq.checkout).toMatchObject({
+      state: 'requested',
+      requested_by: f.techUserId,
+      approved_by: null,
+      approved_at: null,
+      rejection_note: null,
+      checked_in_at: null,
+    });
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_REQUESTED']);
+
+    // Asset columns remain untouched (still held by contactA, location_id still null)
+    const assetRowBefore = await table(f.tenantId, 'assets').where({ asset_id: f.clientAssetId }).first();
+    expect(assetRowBefore).toMatchObject({
+      holder_kind: 'contact',
+      holder_id: f.contactAId,
+      contact_name_id: f.contactAId,
+      location_id: null,
+    });
+    expect(await getOpenAssetCheckout(db, f.tenantId, f.clientAssetId)).toMatchObject({
+      checkout_id: openBefore.checkout.checkout_id,
+      state: 'open',
+    });
+
+    // Approving without transfer refuses already_checked_out
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, assetReq.checkout.checkout_id, { actorUserId: f.managerUserId }),
+      'already_checked_out',
+    );
+
+    // Approving WITH transfer closes prior checkout, opens requested checkout, updates location_id, and publishes events
+    bus.published.length = 0;
+    const approvedAsset = await approveCheckout(db, f.tenantId, assetReq.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+      transfer: true,
+      transferNote: 'Transferred to HQ',
+      note: 'Approved move',
+    });
+    expect(approvedAsset.previousCheckout).toMatchObject({
+      checkout_id: openBefore.checkout.checkout_id,
+      state: 'closed',
+    });
+    expect(approvedAsset.checkout).toMatchObject({
+      checkout_id: assetReq.checkout.checkout_id,
+      state: 'open',
+      requested_by: f.techUserId,
+      approved_by: f.managerUserId,
+      checked_out_by: f.managerUserId,
+    });
+    expect(approvedAsset.checkout.approved_at).toBeTruthy();
+
+    const assetRowAfter = await table(f.tenantId, 'assets').where({ asset_id: f.clientAssetId }).first();
+    expect(assetRowAfter).toMatchObject({
+      holder_kind: 'location',
+      holder_id: f.locationAId,
+      contact_name_id: null,
+      location_id: f.locationAId,
+    });
+    expect(bus.published.map((e) => e.eventType)).toEqual([
+      'ASSET_CHECKED_IN',
+      'ASSET_UNASSIGNED',
+      'CHECKOUT_APPROVED',
+      'ASSET_CHECKED_OUT',
+      'ASSET_ASSIGNED',
+    ]);
+
+    // Rollback publishes nothing
+    bus.published.length = 0;
+    const rollbackReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.otherClientAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, requested: true },
+    );
+    bus.published.length = 0;
+    await expect(
+      withTransaction(db, async (trx) => {
+        await approveCheckout(trx, f.tenantId, rollbackReq.checkout.checkout_id, {
+          actorUserId: f.managerUserId,
+        });
+        throw new Error('force rollback');
+      }),
+    ).rejects.toThrow('force rollback');
+    expect(bus.published).toEqual([]);
+    const stillRequested = await table(f.tenantId, 'checkouts')
+      .where({ checkout_id: rollbackReq.checkout.checkout_id })
+      .first();
+    expect(stillRequested.state).toBe('requested');
+
+    // Reject closes with note and sets checked_in_at so future open checkouts on the same asset succeed without index collision
+    const rejected = await rejectCheckout(db, f.tenantId, rollbackReq.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+      note: 'Not authorized for Beta server',
+    });
+    expect(rejected.checkout).toMatchObject({
+      state: 'rejected',
+      rejection_note: 'Not authorized for Beta server',
+      checked_in_by: f.managerUserId,
+    });
+    expect(rejected.checkout.checked_in_at).toBeTruthy();
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_REJECTED']);
+
+    // Subsequent open checkout on the same asset succeeds cleanly (no idx_checkouts_one_open_asset collision)
+    const afterRejectOpen = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.otherClientAssetId },
+      { kind: 'user', id: f.peerUserId },
+      { actorUserId: f.managerUserId },
+    );
+    expect(afterRejectOpen.checkout.state).toBe('open');
+
+    // 2. License: requested checkout consumes 0 seats (even when 1/1 seat is already occupied), capacity enforced at approval
+    const licSeat1 = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'license', id: f.clientLicenseId },
+      { kind: 'contact', id: f.contactAId },
+      { actorUserId: f.managerUserId },
+    );
+    expect(licSeat1.checkout.state).toBe('open');
+
+    const licReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'license', id: f.clientLicenseId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, requested: true },
+    );
+    expect(licReq.checkout.state).toBe('requested');
+
+    // Approval fails while 1/1 seat is occupied
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, licReq.checkout.checkout_id, { actorUserId: f.managerUserId }),
+      'no_seats_available',
+    );
+
+    // Check in seat 1 -> approval now succeeds
+    await checkIn(db, f.tenantId, licSeat1.checkout.checkout_id, { actorUserId: f.managerUserId });
+    bus.published.length = 0;
+    const licApproved = await approveCheckout(db, f.tenantId, licReq.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+    expect(licApproved.checkout).toMatchObject({
+      state: 'open',
+      approved_by: f.managerUserId,
+    });
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_APPROVED', 'ASSET_CHECKED_OUT']);
+
+    // 3. Product: requested checkout moves 0 stock; approval writes issue_out and decrements stock_levels
+    const levelBefore = await table(f.tenantId, 'stock_levels')
+      .where({ service_id: f.accessoryServiceId, location_id: f.clientStockLocationId })
+      .first();
+    expect(Number(levelBefore.quantity_on_hand)).toBe(4);
+
+    const prodReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'product', id: f.accessoryServiceId },
+      { kind: 'contact', id: f.contactAId },
+      {
+        actorUserId: f.techUserId,
+        stockLocationId: f.clientStockLocationId,
+        quantity: 2,
+        requested: true,
+        note: 'Need 2 docks',
+      },
+    );
+    expect(prodReq.checkout.state).toBe('requested');
+
+    const levelWhileRequested = await table(f.tenantId, 'stock_levels')
+      .where({ service_id: f.accessoryServiceId, location_id: f.clientStockLocationId })
+      .first();
+    expect(Number(levelWhileRequested.quantity_on_hand)).toBe(4);
+
+    const movementsBeforeApprove = await table(f.tenantId, 'stock_movements')
+      .where({ source_doc_type: 'checkout', source_doc_id: prodReq.checkout.checkout_id });
+    expect(movementsBeforeApprove).toHaveLength(0);
+
+    bus.published.length = 0;
+    const prodApproved = await approveCheckout(db, f.tenantId, prodReq.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+    expect(prodApproved.checkout).toMatchObject({
+      state: 'open',
+      approved_by: f.managerUserId,
+      quantity: 2,
+    });
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_APPROVED', 'ASSET_CHECKED_OUT']);
+
+    const levelAfterApprove = await table(f.tenantId, 'stock_levels')
+      .where({ service_id: f.accessoryServiceId, location_id: f.clientStockLocationId })
+      .first();
+    expect(Number(levelAfterApprove.quantity_on_hand)).toBe(2);
+
+    const movementsAfterApprove = await table(f.tenantId, 'stock_movements')
+      .where({ source_doc_type: 'checkout', source_doc_id: prodReq.checkout.checkout_id });
+    expect(movementsAfterApprove).toHaveLength(1);
+    expect(movementsAfterApprove[0].movement_type).toBe('issue_out');
+  });
+
+  it('F090: MSP-owned self-checkout auto-requests across asset/license/product, and enforces SoD on approve, mark-accepted, and check-in', async () => {
+    const f = await seedTenant();
+
+    // 1. MSP-owned asset self-checkout -> auto-recorded as requested (publishes CHECKOUT_REQUESTED only)
+    bus.published.length = 0;
+    const selfMspAsset = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, note: 'Self-requesting MSP laptop' },
+    );
+    expect(selfMspAsset.checkout).toMatchObject({
+      state: 'requested',
+      requested_by: f.techUserId,
+      holder_kind: 'user',
+      holder_id: f.techUserId,
+    });
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_REQUESTED']);
+    expect((await table(f.tenantId, 'assets').where({ asset_id: f.mspAssetId }).first()).holder_id).toBeNull();
+
+    // 2. MSP-internal license (client_id === null) self-checkout -> auto-recorded as requested
+    bus.published.length = 0;
+    const selfMspLic = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'license', id: f.mspLicenseId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId },
+    );
+    expect(selfMspLic.checkout.state).toBe('requested');
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_REQUESTED']);
+
+    // 3. MSP stock-location product (stock_locations.client_id === null) self-checkout -> auto-recorded as requested
+    bus.published.length = 0;
+    const selfMspProd = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'product', id: f.accessoryServiceId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, stockLocationId: f.mspStockLocationId, quantity: 1 },
+    );
+    expect(selfMspProd.checkout.state).toBe('requested');
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_REQUESTED']);
+    const mspLevel = await table(f.tenantId, 'stock_levels')
+      .where({ service_id: f.accessoryServiceId, location_id: f.mspStockLocationId })
+      .first();
+    expect(Number(mspLevel.quantity_on_hand)).toBe(5);
+
+    // 4. Requester cannot approve their own request (`self_approval_forbidden`), even if they have approve perms
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, selfMspAsset.checkout.checkout_id, {
+        actorUserId: f.techUserId,
+        actorCanApprove: true,
+      }),
+      'self_approval_forbidden',
+    );
+
+    // 5. Holder cannot approve a checkout requested by someone else on their behalf (`self_custody_forbidden`)
+    const requestedByPeerForTech = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.peerUserId, requested: true, requestedByUserId: f.peerUserId },
+    );
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, requestedByPeerForTech.checkout.checkout_id, {
+        actorUserId: f.techUserId,
+      }),
+      'self_custody_forbidden',
+    );
+
+    // Approve all three self-requests via manager
+    const openAsset = await approveCheckout(db, f.tenantId, selfMspAsset.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+    const openLic = await approveCheckout(db, f.tenantId, selfMspLic.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+    const openProd = await approveCheckout(db, f.tenantId, selfMspProd.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+
+    // 6. Holder cannot mark-accept their own held checkout (engine SoD guard for S31)
+    expect(() => assertActorCanMarkCheckoutAccepted(openAsset.checkout, f.techUserId)).toThrow();
+    try {
+      assertActorCanMarkCheckoutAccepted(openAsset.checkout, f.techUserId);
+    } catch (err) {
+      expect(isAssetCheckoutError(err) && err.code === 'self_custody_forbidden').toBe(true);
+    }
+    expect(() => assertActorCanMarkCheckoutAccepted(openAsset.checkout, f.managerUserId)).not.toThrow();
+
+    // 7. Holder cannot check in their own held checkout across asset, license, product, or transfer
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, { actorUserId: f.techUserId }),
+      'self_custody_forbidden',
+    );
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openLic.checkout.checkout_id, { actorUserId: f.techUserId }),
+      'self_custody_forbidden',
+    );
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openProd.checkout.checkout_id, { actorUserId: f.techUserId }),
+      'self_custody_forbidden',
+    );
+    await expectCheckoutError(
+      checkOut(
+        db,
+        f.tenantId,
+        { kind: 'asset', id: f.mspAssetId },
+        { kind: 'contact', id: f.contactAId },
+        { actorUserId: f.techUserId, transfer: true },
+      ),
+      'self_custody_forbidden',
+    );
+
+    // Waiver requires BOTH actorCanApprove === true AND checkinRequestedByUserId !== actorUserId
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
+        actorUserId: f.techUserId,
+        actorCanApprove: true,
+        checkinRequestedByUserId: f.techUserId, // same user -> still blocked
+      }),
+      'self_custody_forbidden',
+    );
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
+        actorUserId: f.techUserId,
+        actorCanApprove: false,
+        checkinRequestedByUserId: f.peerUserId, // lacks approve permission -> still blocked
+      }),
+      'self_custody_forbidden',
+    );
+
+    // Waiver succeeds when actor holds asset_checkout:approve AND another user requested check-in
+    const waivedCheckIn = await checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
+      actorUserId: f.techUserId,
+      actorCanApprove: true,
+      checkinRequestedByUserId: f.peerUserId,
+      note: 'Waived check-in requested by peer',
+    });
+    expect(waivedCheckIn.checkout.state).toBe('closed');
+  });
+
+  it('F091: dark server actions enforce asset_checkout:approve, record-level scope, and permission migration provisions Admin/Manager only', async () => {
+    const f = await seedTenant();
+    authState.tenant = f.tenantId;
+    authState.userId = f.managerUserId;
+
+    // Install narrowing authorization policy for manager:
+    // - asset:read = selected_clients ([mspClientId, clientAId]) -> otherClientAssetId is unreadable
+    // - asset:update = same_team (mspAssetId is on team, clientAssetId is readable-only)
+    const bundleId = randomUUID();
+    const revisionId = randomUUID();
+    await table(f.tenantId, 'authorization_bundles').insert({
+      tenant: f.tenantId,
+      bundle_id: bundleId,
+      bundle_key: `s24-scope-${bundleId.slice(0, 8)}`,
+      name: 'S24 Approver Scope',
+      is_system: false,
+      status: 'active',
+    });
+    await table(f.tenantId, 'authorization_bundle_revisions').insert({
+      tenant: f.tenantId,
+      revision_id: revisionId,
+      bundle_id: bundleId,
+      revision_number: 1,
+      lifecycle_state: 'published',
+    });
+    await table(f.tenantId, 'authorization_bundles')
+      .where({ bundle_id: bundleId })
+      .update({ published_revision_id: revisionId });
+    await table(f.tenantId, 'authorization_bundle_rules').insert([
+      {
+        tenant: f.tenantId,
+        bundle_id: bundleId,
+        revision_id: revisionId,
+        resource_type: 'asset',
+        action: 'read',
+        template_key: 'selected_clients',
+        effect: 'narrow',
+        config: JSON.stringify({ selectedClientIds: [f.mspClientId, f.clientAId] }),
+        position: 0,
+      },
+      {
+        tenant: f.tenantId,
+        bundle_id: bundleId,
+        revision_id: revisionId,
+        resource_type: 'asset',
+        action: 'update',
+        template_key: 'same_team',
+        effect: 'narrow',
+        config: '{}',
+        position: 1,
+      },
+    ]);
+    await table(f.tenantId, 'authorization_bundle_assignments').insert({
+      tenant: f.tenantId,
+      bundle_id: bundleId,
+      target_type: 'user',
+      target_id: f.managerUserId,
+      status: 'active',
+    });
+
+    const inScopeReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId },
+    );
+    const readOnlyReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.clientAssetId },
+      { kind: 'contact', id: f.contactAId },
+      { actorUserId: f.techUserId, requested: true },
+    );
+    const unreadableReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.otherClientAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, requested: true },
+    );
+
+    // 1. Missing coarse `asset_checkout:approve` -> permissionError
+    authState.permissions = new Set(['asset:read', 'asset:update']);
+    expect(await approveAssetCheckout(inScopeReq.checkout.checkout_id)).toHaveProperty('permissionError');
+    expect(await rejectAssetCheckout(inScopeReq.checkout.checkout_id, { note: 'nope' })).toHaveProperty('permissionError');
+
+    // 2. Grant coarse `asset_checkout:approve`
+    authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
+
+    // Unreadable asset fails closed with checkout_not_found actionError (does not leak existence)
+    expect(await approveAssetCheckout(unreadableReq.checkout.checkout_id)).toMatchObject({
+      actionError: expect.stringMatching(/not found/i),
+    });
+    expect(await rejectAssetCheckout(unreadableReq.checkout.checkout_id, { note: 'x' })).toMatchObject({
+      actionError: expect.stringMatching(/not found/i),
+    });
+
+    // Readable asset outside update scope returns permissionError
+    expect(await approveAssetCheckout(readOnlyReq.checkout.checkout_id)).toMatchObject({
+      permissionError: expect.stringContaining('Cannot update assets'),
+    });
+    expect(await rejectAssetCheckout(readOnlyReq.checkout.checkout_id, { note: 'x' })).toMatchObject({
+      permissionError: expect.stringContaining('Cannot update assets'),
+    });
+
+    // Requester with approve permission still gets self_approval_forbidden actionError
+    authState.userId = f.techUserId;
+    const selfApproveRes = await approveAssetCheckout(inScopeReq.checkout.checkout_id);
+    expect(selfApproveRes).toMatchObject({
+      actionError: expect.stringMatching(/cannot approve/i),
+    });
+
+    // In-scope manager approves cleanly
+    authState.userId = f.managerUserId;
+    const approved = await approveAssetCheckout(inScopeReq.checkout.checkout_id, { note: 'Looks good' }) as any;
+    expect(approved.checkout).toMatchObject({
+      checkout_id: inScopeReq.checkout.checkout_id,
+      state: 'open',
+      requested_by: f.techUserId,
+      approved_by: f.managerUserId,
+    });
+
+    // getAssetCheckouts exposes approval metadata with resolved display names
+    const ledger = await getAssetCheckouts(f.mspAssetId) as any;
+    expect(ledger.open_checkout).toMatchObject({
+      checkout_id: inScopeReq.checkout.checkout_id,
+      requested_by: f.techUserId,
+      requested_by_name: 'Sam Technician',
+      approved_by: f.managerUserId,
+      approved_by_name: 'Alex Manager',
+    });
+
+    // checkInAsset resolves actorCanApprove server-side (cannot be spoofed when permission is absent)
+    authState.userId = f.techUserId;
+    authState.permissions = new Set(['asset:read', 'asset:update']); // no asset_checkout:approve
+    const blockedSelfCheckIn = await checkInAsset(inScopeReq.checkout.checkout_id, {
+      checkinRequestedByUserId: f.peerUserId,
+    });
+    expect(blockedSelfCheckIn).toMatchObject({
+      actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    // Granting asset_checkout:approve allows waived check-in when peer requested it
+    authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
+    const allowedSelfCheckIn = await checkInAsset(inScopeReq.checkout.checkout_id, {
+      checkinRequestedByUserId: f.peerUserId,
+      note: 'Returned at peer request',
+    }) as any;
+    expect(allowedSelfCheckIn.checkout.state).toBe('closed');
+
+    // 3. Permission migration provisions `asset_checkout:approve` to msp:Admin & msp:Manager only
+    const { DEFAULT_ROLES } = require(path.resolve(__dirname, '../../../migrations/utils/permissions/roleGrants.cjs'));
+    const migration = require(path.resolve(__dirname, '../../../migrations/20261212090000_add_asset_checkout_approve_permission.cjs'));
+
+    const roleRows = DEFAULT_ROLES.psa.map((r: any) => ({
+      tenant: f.tenantId,
+      role_id: randomUUID(),
+      role_name: r.roleName,
+      msp: r.msp,
+      client: r.client,
+    }));
+    await table(f.tenantId, 'roles').insert(roleRows);
+
+    await migration.up(db);
+
+    const permRow = await table(f.tenantId, 'permissions')
+      .where({ resource: 'asset_checkout', action: 'approve' })
+      .first();
+    expect(permRow).toMatchObject({
+      resource: 'asset_checkout',
+      action: 'approve',
+      msp: true,
+      client: false,
+    });
+
+    const grantedRoleIds = new Set(
+      (await table(f.tenantId, 'role_permissions')
+        .where({ permission_id: permRow.permission_id })
+        .select('role_id')).map((r: any) => r.role_id),
+    );
+    const grantedRoleKeys = roleRows
+      .filter((r: any) => grantedRoleIds.has(r.role_id))
+      .map((r: any) => `${r.msp ? 'msp' : 'client'}:${r.role_name}`)
+      .sort();
+    expect(grantedRoleKeys).toEqual(['msp:Admin', 'msp:Manager']);
+  });
+
+  it('FR-L L1/L2: delivers signed checkout.requested, checkout.approved, and checkout.rejected webhooks with filtering and allowlist enforcement', async () => {
+    const f = await seedTenant();
+    authState.tenant = f.tenantId;
+    authState.userId = f.managerUserId;
+
+    const secretDefault = 's24-secret-default';
+    const secretCommercial = 's24-secret-commercial';
+    const secretWrongClient = 's24-secret-wrong-client';
+
+    await webhookModel.insert({
+      tenant: f.tenantId,
+      name: 'Default Checkout Lifecycle',
+      url: `${sinkBaseUrl}/default`,
+      eventTypes: ['checkout.requested', 'checkout.approved', 'checkout.rejected'],
+      signingSecret: secretDefault,
+      verifySsl: false,
+      createdByUserId: f.managerUserId,
+      eventFilter: { entity_ids: [f.mspAssetId] },
+      payloadFields: null,
+      isActive: true,
+    });
+
+    await webhookModel.insert({
+      tenant: f.tenantId,
+      name: 'Client Commercial Opt-in',
+      url: `${sinkBaseUrl}/commercial`,
+      eventTypes: ['checkout.requested', 'checkout.approved'],
+      signingSecret: secretCommercial,
+      verifySsl: false,
+      createdByUserId: f.managerUserId,
+      eventFilter: { entity_ids: [f.mspClientId] },
+      payloadFields: { checkout: ['asset_id', 'holder_name', 'purchase_cost', 'order_number'] },
+      isActive: true,
+    });
+
+    await webhookModel.insert({
+      tenant: f.tenantId,
+      name: 'Other Client Filter (Must Not Match)',
+      url: `${sinkBaseUrl}/wrong-client`,
+      eventTypes: ['checkout.requested', 'checkout.approved', 'checkout.rejected'],
+      signingSecret: secretWrongClient,
+      verifySsl: false,
+      createdByUserId: f.managerUserId,
+      eventFilter: { entity_ids: [f.clientBId] },
+      payloadFields: null,
+      isActive: true,
+    });
+
+    // 1. checkout.requested
+    const req1 = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, note: 'Request laptop for travel' },
+    );
+    const reqDeliveries = await drainWebhooks(2);
+    expect(reqDeliveries).toHaveLength(2);
+    expect(reqDeliveries.some((r) => r.path === '/wrong-client')).toBe(false);
+
+    const defReq = reqDeliveries.find((r) => r.path === '/default')!;
+    const commReq = reqDeliveries.find((r) => r.path === '/commercial')!;
+    expect(
+      verifyWebhookSignature(defReq.headers[WEBHOOK_SIGNATURE_HEADER.toLowerCase()], JSON.stringify(defReq.body), secretDefault),
+    ).toBe(true);
+    expect(defReq.body.event_type).toBe('checkout.requested');
+    expect(defReq.body.data).toMatchObject({
+      checkout_id: req1.checkout.checkout_id,
+      asset_id: f.mspAssetId,
+      client_id: f.mspClientId,
+      name: 'MSP Loaner ThinkPad',
+      holder_kind: 'user',
+      holder_id: f.techUserId,
+      holder_name: 'Sam Technician',
+      requested_by_user_id: f.techUserId,
+      note: 'Request laptop for travel',
+    });
+    // Default allowlist excludes commercial fields and secrets
+    expect(defReq.body.data).not.toHaveProperty('purchase_cost');
+    expect(defReq.body.data).not.toHaveProperty('vendor_id');
+    expect(defReq.body.data).not.toHaveProperty('order_number');
+    expect(defReq.body.data).not.toHaveProperty('product_key');
+
+    // Explicit opt-in subscription receives chosen commercial fields only (+ required checkout_id)
+    expect(commReq.body.data).toEqual({
+      checkout_id: req1.checkout.checkout_id,
+      asset_id: f.mspAssetId,
+      holder_name: 'Sam Technician',
+      purchase_cost: 199900,
+      order_number: expect.stringMatching(/^PO-MSP-/),
+    });
+
+    // 2. checkout.approved
+    await approveCheckout(db, f.tenantId, req1.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+      note: 'Approved for travel',
+    });
+    const appDeliveries = await drainWebhooks(2);
+    expect(appDeliveries).toHaveLength(2);
+    const defApp = appDeliveries.find((r) => r.path === '/default')!;
+    expect(defApp.body.event_type).toBe('checkout.approved');
+    expect(defApp.body.data).toMatchObject({
+      checkout_id: req1.checkout.checkout_id,
+      asset_id: f.mspAssetId,
+      approved_by_user_id: f.managerUserId,
+      note: 'Approved for travel',
+    });
+    expect(defApp.body.data).not.toHaveProperty('purchase_cost');
+
+    // 3. checkout.rejected
+    const req2 = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.peerUserId },
+      { actorUserId: f.peerUserId },
+    );
+    await drainWebhooks(2); // clear requested deliveries
+
+    await rejectCheckout(db, f.tenantId, req2.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+      note: 'Already lent out',
+    });
+    const rejDeliveries = await drainWebhooks(1);
+    expect(rejDeliveries).toHaveLength(1);
+    expect(rejDeliveries[0].path).toBe('/default');
+    expect(rejDeliveries[0].body.event_type).toBe('checkout.rejected');
+    expect(rejDeliveries[0].body.data).toMatchObject({
+      checkout_id: req2.checkout.checkout_id,
+      asset_id: f.mspAssetId,
+      rejected_by_user_id: f.managerUserId,
+      rejection_note: 'Already lent out',
+    });
+  });
+});

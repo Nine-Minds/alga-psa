@@ -93,6 +93,8 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'asset', action: 'read', msp: true, client: false, description: 'View assets, maintenance, custody and audits. Documents linked to an asset are hidden without it.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'asset', action: 'update', msp: true, client: false, description: 'Edit assets, run maintenance, custody and audits, link assets to tickets, upload asset documents, and refresh or run RMM actions', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
 
+  { resource: 'asset_checkout', action: 'approve', msp: true, client: false, description: 'Approve or reject requested asset, license, and accessory checkouts for other users', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
+
   { resource: 'billing', action: 'create', msp: true, client: false, description: 'Create contracts, quotes, manual invoices, service categories and tax rates, and email invoices to clients', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'billing', action: 'create', msp: false, client: true, description: 'Create billing entries in client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin'] } },
   { resource: 'billing', action: 'delete', msp: true, client: false, description: 'Delete contracts, quotes, layouts, service categories and tax rates, and reverse recurring invoices', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },

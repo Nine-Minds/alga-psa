@@ -167,6 +167,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'checkout_not_found') {
         return actionError('Checkout record not found. Please refresh and try again.');
       }
+      if (code === 'checkout_not_requested') {
+        return actionError('This checkout is no longer awaiting approval. Please refresh and try again.');
+      }
+      if (code === 'approver_required') {
+        return actionError('An approving user is required to approve this checkout.');
+      }
+      if (code === 'self_approval_forbidden') {
+        return actionError('You cannot approve a checkout that you requested.');
+      }
+      if (code === 'self_custody_forbidden') {
+        return actionError('You cannot perform this action on a checkout you hold.');
+      }
       if (code === 'holder_not_found') {
         return actionError('Selected holder was not found. Please choose another holder.');
       }
