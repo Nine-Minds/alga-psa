@@ -267,11 +267,19 @@ export function CheckOutDialog({
         return;
       }
 
-      toast.success(
-        t('assetCheckouts.checkOut.success', {
-          defaultValue: 'Asset checked out',
-        })
-      );
+      if (result.checkout.state === 'requested') {
+        toast.success(
+          t('assetCheckouts.checkOut.requested', {
+            defaultValue: 'Checkout requested — awaiting approval',
+          })
+        );
+      } else {
+        toast.success(
+          t('assetCheckouts.checkOut.success', {
+            defaultValue: 'Asset checked out',
+          })
+        );
+      }
       void mutate(matchAssetCacheKeys([assetId]));
       onCheckedOut?.(result);
       onClose();

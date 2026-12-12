@@ -2614,6 +2614,7 @@
       "submit": "Wydaj",
       "submitting": "Wydawanie...",
       "success": "Zasób został wydany",
+      "requested": "Wydanie zgłoszone – oczekuje na zatwierdzenie",
       "emptyAssets": "Brak innych zasobów dostępnych dla tego klienta",
       "placeholders": {
         "selectUser": "Wybierz użytkownika",

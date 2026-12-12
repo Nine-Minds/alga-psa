@@ -264,6 +264,28 @@ describe('CheckOutDialog (F019)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([
+    ['requested', 'Checkout requested — awaiting approval', 'Asset checked out'],
+    ['open', 'Asset checked out', 'Checkout requested — awaiting approval'],
+  ])('shows the right toast when checkout state is %s', async (state, expected, unexpected) => {
+    mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1', state }, previousCheckout: null });
+    const onClose = vi.fn();
+
+    render(
+      <CheckOutDialog isOpen={true} onClose={onClose} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+
+    fireEvent.click(document.getElementById('asset-checkout-dialog-kind-user')!);
+    fireEvent.change(document.getElementById('asset-checkout-dialog-user-picker')!, {
+      target: { value: 'user-active' },
+    });
+    fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith(expected));
+    expect(mockToastSuccess).not.toHaveBeenCalledWith(unexpected);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('switches across location and asset kinds and excludes self from asset-holder options', async () => {
     render(
       <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />

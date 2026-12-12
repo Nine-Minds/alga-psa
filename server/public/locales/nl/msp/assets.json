@@ -2606,6 +2606,7 @@
       "submit": "Uitgeven",
       "submitting": "Bezig met uitgeven...",
       "success": "Asset uitgegeven",
+      "requested": "Uitgifte aangevraagd – wacht op goedkeuring",
       "emptyAssets": "Geen andere assets beschikbaar voor deze klant",
       "placeholders": {
         "selectUser": "Selecteer een gebruiker",

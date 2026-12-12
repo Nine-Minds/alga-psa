@@ -2606,6 +2606,7 @@
       "submit": "Check out",
       "submitting": "Checking out...",
       "success": "Asset checked out",
+      "requested": "Checkout requested — awaiting approval",
       "emptyAssets": "No other assets available for this client",
       "placeholders": {
         "selectUser": "Select a user",

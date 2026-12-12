@@ -2606,6 +2606,7 @@
       "submit": "Entregar",
       "submitting": "Entregando...",
       "success": "Activo entregado",
+      "requested": "Entrega solicitada: pendiente de aprobación",
       "emptyAssets": "No hay otros activos disponibles para este cliente",
       "placeholders": {
         "selectUser": "Seleccionar un usuario",
