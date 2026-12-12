@@ -2630,6 +2630,7 @@
         "holderRequired": "Sélectionnez un détenteur avant d’attribuer l’actif.",
         "failed": "Impossible d’attribuer l’actif."
       },
+      "thisClient": "Ce client",
       "transferTitle": "Transférer l’actif",
       "transferToLabel": "Transférer à",
       "transferSubmit": "Transférer",

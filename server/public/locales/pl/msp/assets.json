@@ -2638,6 +2638,7 @@
         "holderRequired": "Wybierz odbiorcę przed wydaniem zasobu.",
         "failed": "Nie udało się wydać zasobu."
       },
+      "thisClient": "Ten klient",
       "transferTitle": "Przekaż zasób",
       "transferToLabel": "Przekaż do",
       "transferSubmit": "Przekaż",

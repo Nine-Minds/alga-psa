@@ -535,7 +535,8 @@
       "inventoryUpdate": "Autorizzazione negata: è richiesta l'autorizzazione di aggiornamento per la giacenza",
       "settingsUpdate": "Autorizzazione negata: è richiesta l'autorizzazione di aggiornamento per le impostazioni",
       "vendorCreate": "Autorizzazione negata: è richiesta l'autorizzazione di creazione per i fornitori",
-      "vendorUpdate": "Autorizzazione negata: è richiesta l'autorizzazione di aggiornamento per i fornitori"
+      "vendorUpdate": "Autorizzazione negata: è richiesta l'autorizzazione di aggiornamento per i fornitori",
+      "assetRead": "Permesso negato: lettura asset richiesta"
     },
     "productSettings": {
       "alreadyExists": "Esistono già impostazioni di giacenza per questo prodotto. Aggiorna la pagina e riprova.",
@@ -544,7 +545,8 @@
       "productNotFound": "Prodotto non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiorna la pagina e riprova.",
       "productsOnly": "La gestione della giacenza può essere abilitata solo sui prodotti.",
       "removeComponentsFirst": "Rimuovi tutti i componenti del kit prima di togliere il contrassegno di kit.",
-      "serializedUnitsExist": "Questo prodotto ha unità serializzate. Sposta, dismetti o rimuovi tali unità prima di disabilitare la serializzazione."
+      "serializedUnitsExist": "Questo prodotto ha unità serializzate. Sposta, dismetti o rimuovi tali unità prima di disabilitare la serializzazione.",
+      "invalidAssetRole": "Scegli un ruolo asset valido."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Questo ordine di acquisto è annullato e non può essere modificato.",
@@ -677,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Sposta o dismetti tutte le unità di questa ubicazione prima di disattivarla.",
       "nameRequired": "Il nome dell'ubicazione è obbligatorio.",
       "notFound": "Ubicazione non trovata. Potrebbe essere stata aggiornata o eliminata. Aggiorna la pagina e riprova.",
-      "recordInvalid": "Uno dei record di ubicazione selezionati non è più valido. Aggiorna la pagina e riprova."
+      "recordInvalid": "Uno dei record di ubicazione selezionati non è più valido. Aggiorna la pagina e riprova.",
+      "clientRequired": "Seleziona un cliente per una sede di magazzino cliente.",
+      "clientNotFound": "Il cliente selezionato non è stato trovato. Scegli un altro cliente.",
+      "clientOnlyForClientSite": "Solo le sedi cliente possono essere assegnate a un cliente.",
+      "clientSiteCannotBeDefault": "Una sede cliente non può essere impostata come sede predefinita.",
+      "cannotChangeOwnershipWithStock": "Sposta tutto lo stock da questa sede prima di cambiare il cliente proprietario.",
+      "cannotChangeOwnershipWithUnits": "Sposta o ritira tutte le unità da questa sede prima di cambiare il cliente proprietario.",
+      "cannotChangeOwnershipWithCheckouts": "Rientra tutte le assegnazioni aperte di prodotti da questa sede prima di cambiare il cliente proprietario."
     },
     "stockUnits": {
       "conflict": "Questa ricerca di unità di giacenza è in conflitto con un record esistente. Aggiorna la pagina e riprova.",
@@ -718,6 +727,22 @@
       "hasOpenPurchaseOrders": "Non è possibile disattivare un fornitore con ordini di acquisto aperti",
       "nameRequired": "Il nome del fornitore è obbligatorio",
       "notFound": "Fornitore non trovato"
+    },
+    "stockPools": {
+      "clientNotFound": "Cliente non trovato. Potrebbe essere stato eliminato. Aggiorna e riprova.",
+      "holderClientMismatch": "Il detentore selezionato non appartiene a questo cliente.",
+      "holderNotFound": "Il detentore selezionato non è stato trovato. Scegli un altro detentore.",
+      "inactiveLocation": "La sede selezionata non è attiva.",
+      "inactiveUser": "L’utente selezionato non è attivo e non può detenere dispositivi.",
+      "insufficientStock": "Stock disponibile insufficiente in questa sede.",
+      "invalidHolderKind": "Il tipo di detentore selezionato non è consentito per questo articolo.",
+      "invalidQuantity": "La quantità deve essere un numero intero positivo.",
+      "invalidStockLocation": "La sede di magazzino non è attiva per questo cliente.",
+      "nonMspUser": "L’utente selezionato non fa parte dello staff MSP.",
+      "productNotFound": "Prodotto non trovato. Aggiorna e riprova.",
+      "serializedProductNotSupported": "I prodotti serializzati non possono essere prelevati dalle scorte di riserva.",
+      "sharedMailboxContact": "I contatti di casella condivisa non possono detenere dispositivi.",
+      "unsupportedProductRole": "Questo prodotto non è configurato come accessorio, materiale di consumo o componente."
     }
   },
   "ghostUsage": {
@@ -1079,7 +1104,8 @@
       "product": "Prodotto",
       "sku": "SKU",
       "stock": "Giacenza",
-      "type": "Tipo"
+      "type": "Tipo",
+      "client": "Cliente"
     },
     "count": "{{n}} ubicazione",
     "countPlural": "{{n}} ubicazioni",
@@ -1136,7 +1162,8 @@
       "warehouse": "Magazzino"
     },
     "updated": "Ubicazione aggiornata.",
-    "zipPlaceholder": "CAP"
+    "zipPlaceholder": "CAP",
+    "clientRequired": "Seleziona un cliente per una sede cliente"
   },
   "margin": {
     "columns": {
@@ -1721,7 +1748,10 @@
       "receive": "Ricevi"
     },
     "badge": {
-      "serial": "Seriale"
+      "serial": "Seriale",
+      "accessory": "Accessorio",
+      "consumable": "Consumabile",
+      "component": "Componente"
     },
     "bulk": {
       "printLabels": "Stampa etichette",
@@ -2143,5 +2173,44 @@
       "writtenOff": "Svalutato: "
     },
     "truncatedNotice": "Vengono mostrati i {{count}} eventi più recenti — i totali sopra coprono comunque l'intero periodo. Restringi l'intervallo di date per vedere tutto in dettaglio."
+  },
+  "stockPools": {
+    "title": "Scorte di riserva",
+    "subtitle": "Accessori, materiali di consumo e componenti presenti nelle sedi di magazzino di questo cliente.",
+    "loadError": "Impossibile caricare le scorte di riserva al momento.",
+    "emptyTitle": "Nessuna scorta di riserva",
+    "emptyDescription": "Ricevi accessori, consumabili o componenti nelle sedi di magazzino di questo cliente per assegnarli, distribuirli o installarli qui.",
+    "availableCount": "{{count}} disponibili",
+    "roles": {
+      "accessories": "Accessori",
+      "consumables": "Consumabili",
+      "components": "Componenti"
+    },
+    "columns": {
+      "product": "Prodotto",
+      "location": "Sede",
+      "onHand": "Giacenza",
+      "checkedOut": "Assegnati"
+    },
+    "actions": {
+      "checkOut": "Assegna",
+      "checkingOut": "Assegnazione…",
+      "issue": "Distribuisci",
+      "issuing": "Distribuzione…",
+      "install": "Installa",
+      "installing": "Installazione…"
+    },
+    "dialog": {
+      "checkOutTitle": "Assegna accessorio",
+      "issueTitle": "Distribuisci consumabile",
+      "installTitle": "Installa componente",
+      "itemSummary": "{{product}} — {{location}} ({{available}} disponibili)",
+      "quantityInvalid": "Inserisci un numero intero tra 1 e {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Accessorio assegnato.",
+      "issued": "Consumabile distribuito.",
+      "installed": "Componente installato."
+    }
   }
 }

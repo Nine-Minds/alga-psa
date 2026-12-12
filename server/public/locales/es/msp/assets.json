@@ -2630,6 +2630,7 @@
         "holderRequired": "Seleccione un titular antes de realizar la entrega.",
         "failed": "No se pudo entregar el activo."
       },
+      "thisClient": "Este cliente",
       "transferTitle": "Transferir activo",
       "transferToLabel": "Transferir a",
       "transferSubmit": "Transferir",

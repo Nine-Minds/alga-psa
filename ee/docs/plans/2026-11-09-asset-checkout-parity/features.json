@@ -438,7 +438,7 @@
   {
     "id": "F054",
     "description": "Inventory UI lets an admin create client-owned stock locations and set a product's asset role",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G1",
       "FR-G G2"
@@ -479,7 +479,7 @@
   {
     "id": "F059",
     "description": "Client Assets tab shows stock pools by role with on-hand and checked-out counts and Check out / Issue / Install actions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-G G6"
     ]

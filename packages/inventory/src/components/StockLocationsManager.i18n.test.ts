@@ -25,7 +25,7 @@ function lookup(json: Record<string, unknown>, key: string): unknown {
     .reduce<unknown>((cur, seg) => (cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[seg] : undefined), json);
 }
 
-describe('StockLocationsManager i18n & client_site dark posture', () => {
+describe('StockLocationsManager i18n & client_site support', () => {
   const staticKeys = extractStaticKeys(source);
 
   it('includes locations.type.clientSite and discovers all shipped locales', () => {
@@ -45,9 +45,11 @@ describe('StockLocationsManager i18n & client_site dark posture', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps client_site out of the Add Location type selector while labeling it in LOCATION_TYPE_LABELS', () => {
+  it('includes client_site in LOCATION_TYPES and labels it in LOCATION_TYPE_LABELS', () => {
     const stripped = stripComments(source);
-    expect(stripped).toMatch(/LOCATION_TYPES:\s*StockLocationType\[\]\s*=\s*\['warehouse',\s*'van',\s*'office',\s*'other'\]/);
+    expect(stripped).toMatch(
+      /LOCATION_TYPES:\s*StockLocationType\[\]\s*=\s*\['warehouse',\s*'van',\s*'office',\s*'client_site',\s*'other'\]/,
+    );
     expect(stripped).toMatch(/client_site:\s*t\(\s*['"]locations\.type\.clientSite['"]/);
   });
 });

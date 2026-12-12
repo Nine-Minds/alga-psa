@@ -252,7 +252,7 @@
   {
     "id": "T027",
     "description": "Playwright: admin creates a client stock location and accessory product, then checks 2 out to a contact from the client Assets tab and sees counts update",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F054",
       "F059"

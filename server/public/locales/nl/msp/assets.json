@@ -2630,6 +2630,7 @@
         "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
         "failed": "Kan asset niet uitgeven."
       },
+      "thisClient": "Deze klant",
       "transferTitle": "Asset overdragen",
       "transferToLabel": "Overdragen aan",
       "transferSubmit": "Overdragen",

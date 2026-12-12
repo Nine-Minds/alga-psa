@@ -25,7 +25,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
-import type { ColumnDefinition, IProductInventorySettings, IStockLocation } from '@alga-psa/types';
+import type { ColumnDefinition, IProductInventorySettings, IStockLocation, ProductAssetRole } from '@alga-psa/types';
 import {
   listInventoryProducts,
   listStockLocations,
@@ -102,6 +102,19 @@ export function StockOverview({
 
   const productLabel = (p: { service_name: string | null; sku: string | null }): string =>
     `${p.service_name || t('stock.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`;
+
+  const assetRoleLabel = (role: ProductAssetRole | undefined): string | null => {
+    switch (role) {
+      case 'accessory':
+        return t('stock.badge.accessory', 'Accessory');
+      case 'consumable':
+        return t('stock.badge.consumable', 'Consumable');
+      case 'component':
+        return t('stock.badge.component', 'Component');
+      default:
+        return null;
+    }
+  };
 
   const [products, setProducts] = useState<InventoryProduct[]>(initialProducts || []);
   const [locations, setLocations] = useState<IStockLocation[]>([]);
@@ -418,16 +431,24 @@ export function StockOverview({
       // Product is the wide identifier column; pin it so the responsive table spends
       // slack here (name + Serial badge) rather than hiding a column.
       width: '240px',
-      render: (v: any, rec: InventoryProduct) => (
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
-          {rec.is_serialized && (
-            <Badge variant="secondary" size="sm" className="shrink-0">
-              {t('stock.badge.serial', 'Serial')}
-            </Badge>
-          )}
-        </div>
-      ),
+      render: (v: any, rec: InventoryProduct) => {
+        const roleLabel = assetRoleLabel(rec.asset_role);
+        return (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="truncate">{v || t('stock.unnamedProduct', 'Unnamed product')}</span>
+            {roleLabel && (
+              <Badge variant="outline" size="sm" className="shrink-0">
+                {roleLabel}
+              </Badge>
+            )}
+            {rec.is_serialized && (
+              <Badge variant="secondary" size="sm" className="shrink-0">
+                {t('stock.badge.serial', 'Serial')}
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
     { title: t('stock.columns.sku', 'SKU'), dataIndex: 'sku', render: (v: any) => v || t('common.emptyValue', '—') },
     {

@@ -2630,6 +2630,7 @@
         "holderRequired": "Välj en mottagare innan utlämning.",
         "failed": "Det gick inte att lämna ut tillgången."
       },
+      "thisClient": "Denna kund",
       "transferTitle": "Överför tillgång",
       "transferToLabel": "Överför till",
       "transferSubmit": "Överför",

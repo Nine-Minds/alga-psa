@@ -2630,6 +2630,7 @@
         "holderRequired": "Select a holder before checking out.",
         "failed": "Failed to check out asset."
       },
+      "thisClient": "This client",
       "transferTitle": "Transfer asset",
       "transferToLabel": "Transfer to",
       "transferSubmit": "Transfer",
