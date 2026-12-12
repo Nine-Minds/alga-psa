@@ -519,3 +519,34 @@ export function buildCheckoutRejectedPayload(params: {
     ...(params.rejectionNote != null && params.rejectionNote !== '' ? { rejectionNote: params.rejectionNote } : {}),
   });
 }
+
+export function buildCheckoutCheckinRequestedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  source: CheckoutEventSource;
+  checkinRequestedByUserId: string;
+  checkinRequestedAt: Date | string;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_CHECKIN_REQUESTED'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('CHECKOUT_CHECKIN_REQUESTED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    source: params.source,
+    checkinRequestedByUserId: params.checkinRequestedByUserId,
+    checkinRequestedAt: normalizeChangeValue(params.checkinRequestedAt),
+  });
+}

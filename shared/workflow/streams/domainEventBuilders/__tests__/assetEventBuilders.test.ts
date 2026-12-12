@@ -14,6 +14,7 @@ import {
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
   checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
   checkoutRejectedEventPayloadSchema,
   checkoutRequestedEventPayloadSchema,
@@ -28,6 +29,7 @@ import {
   buildAssetWarrantyExpiringPayload,
   buildCheckoutAcceptedPayload,
   buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
   buildCheckoutDeclinedPayload,
   buildCheckoutRejectedPayload,
   buildCheckoutRequestedPayload,
@@ -387,6 +389,32 @@ describe('assetEventBuilders', () => {
     expect(checkoutRejectedEventPayloadSchema.safeParse(rejected).success).toBe(true);
     expect(CorePayloadSchemas.CHECKOUT_REJECTED.safeParse(rejected).success).toBe(true);
     expect(workflowEventPayloadSchemas['payload.CheckoutRejected.v1'].safeParse(rejected).success).toBe(true);
+
+    const checkinRequested = buildWorkflowPayload(
+      buildCheckoutCheckinRequestedPayload({
+        checkoutId,
+        itemKind: 'asset',
+        itemId: assetId,
+        assetId,
+        clientId,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: holderUserId,
+        holderName: '',
+        source: 'manual',
+        checkinRequestedByUserId: holderUserId,
+        checkinRequestedAt: occurredAt,
+      }),
+      ctx,
+    );
+
+    expect(checkinRequested).toMatchObject({ checkinRequestedByUserId: holderUserId, assetId });
+    expect(checkinRequested).not.toHaveProperty('holderName');
+    expect(checkoutCheckinRequestedEventPayloadSchema.safeParse(checkinRequested).success).toBe(true);
+    expect(CorePayloadSchemas.CHECKOUT_CHECKIN_REQUESTED.safeParse(checkinRequested).success).toBe(true);
+    expect(
+      workflowEventPayloadSchemas['payload.CheckoutCheckinRequested.v1'].safeParse(checkinRequested).success,
+    ).toBe(true);
   });
 });
 

@@ -205,6 +205,7 @@ components:
         - checkout.requested
         - checkout.approved
         - checkout.rejected
+        - checkout.checkin_requested
       description: Public webhook event name from the single event registry (ticket.*,
         project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
         checkout.*). Webhooks created earlier may still store retired names
@@ -15543,6 +15544,8 @@ components:
                   - rejected_by_user_id
                   - rejected_at
                   - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
                   - transfer
                   - previous_checkout_id
                   - purchase_cost
@@ -15592,8 +15595,9 @@ components:
             checked_out_at, checked_in_at, source, acceptance_state, note,
             requested_by_user_id, requested_at, approved_by_user_id,
             approved_at, rejected_by_user_id, rejected_at, rejection_note,
-            transfer, previous_checkout_id, purchase_cost,
-            purchase_cost_currency, purchase_date, order_number, vendor_id."
+            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type: object
           additionalProperties: {}
@@ -16029,6 +16033,8 @@ components:
                   - rejected_by_user_id
                   - rejected_at
                   - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
                   - transfer
                   - previous_checkout_id
                   - purchase_cost
@@ -16078,8 +16084,9 @@ components:
             checked_out_at, checked_in_at, source, acceptance_state, note,
             requested_by_user_id, requested_at, approved_by_user_id,
             approved_at, rejected_by_user_id, rejected_at, rejection_note,
-            transfer, previous_checkout_id, purchase_cost,
-            purchase_cost_currency, purchase_date, order_number, vendor_id."
+            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type:
             - object
@@ -87493,6 +87500,8 @@ paths:
                           - rejected_by_user_id
                           - rejected_at
                           - rejection_note
+                          - checkin_requested_by_user_id
+                          - checkin_requested_at
                           - transfer
                           - previous_checkout_id
                           - purchase_cost
@@ -87549,7 +87558,8 @@ paths:
                     expected_checkin_at, checked_out_at, checked_in_at, source,
                     acceptance_state, note, requested_by_user_id, requested_at,
                     approved_by_user_id, approved_at, rejected_by_user_id,
-                    rejected_at, rejection_note, transfer, previous_checkout_id,
+                    rejected_at, rejection_note, checkin_requested_by_user_id,
+                    checkin_requested_at, transfer, previous_checkout_id,
                     purchase_cost, purchase_cost_currency, purchase_date,
                     order_number, vendor_id."
                 payload_transformation:

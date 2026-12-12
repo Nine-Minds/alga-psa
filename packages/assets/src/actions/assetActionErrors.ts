@@ -179,6 +179,12 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'self_custody_forbidden') {
         return actionError('You cannot perform this action on a checkout you hold.');
       }
+      if (code === 'checkout_not_open') {
+        return actionError('This checkout is no longer open. Please refresh and try again.');
+      }
+      if (code === 'checkin_request_forbidden') {
+        return actionError('Only the user holding this checkout can request its check-in.');
+      }
       if (code === 'holder_not_found') {
         return actionError('Selected holder was not found. Please choose another holder.');
       }

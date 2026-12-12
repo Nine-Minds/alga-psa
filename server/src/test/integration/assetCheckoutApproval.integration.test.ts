@@ -18,18 +18,22 @@
  *   same asset without colliding with `idx_checkouts_one_open_asset`, and publishes `CHECKOUT_REJECTED`.
  * - Requester cannot approve their own requested checkout (`self_approval_forbidden`), even with
  *   `asset_checkout:approve`.
- * - MSP-owned item (asset, license, MSP stock-location product) checked out to the acting user
- *   (`holder.kind === 'user' && holder.id === actorUserId`) is automatically recorded as `requested`
- *   and publishes `CHECKOUT_REQUESTED` only.
- * - Holder cannot approve their own held checkout, cannot mark-accept their own held checkout
- *   (`assertActorCanMarkCheckoutAccepted`), and cannot check in their own held checkout across
- *   asset/license/product/transfer — EXCEPT when `actorCanApprove === true` AND another user
- *   requested the check-in (`checkinRequestedByUserId !== actorUserId`).
+ * - Tenant setting strict custody (`tenant_settings.settings.assets.checkouts.strictCustody`,
+ *   default off). Off: an MSP-owned self-checkout opens directly and the holder may check in or
+ *   transfer it. On: an MSP-owned item (asset, license, MSP stock-location product) checked out to
+ *   the acting user is recorded as `requested` (publishing `CHECKOUT_REQUESTED` only), and the holder
+ *   cannot check in or transfer what they hold across asset/license/product/transfer. They record a
+ *   check-in request (`requestCheckin` / `requestAssetCheckin`, holder only, idempotent,
+ *   `CHECKOUT_CHECKIN_REQUESTED`) and another user closes it; the request columns are cleared on close.
+ *   The requester is read from the checkout row, so caller arguments cannot spoof it.
+ * - Whatever the setting: the requester cannot approve, and the holder cannot approve or mark-accept
+ *   (`assertActorCanMarkCheckoutAccepted`) their own held checkout.
  * - Permission migration (`20261211180000_add_asset_checkout_approve_permission.cjs`) provisions
  *   `asset_checkout:approve` to `msp:Admin` and `msp:Manager` (not `msp:Technician` or client roles).
  * - Dark server actions (`approveAssetCheckout`, `rejectAssetCheckout`, `checkInAsset`, `getAssetCheckouts`)
  *   enforce `asset_checkout:approve`, record-level read/update asset scope, and server-derived `actorCanApprove`.
- * - Outbound webhook delivery for `checkout.requested`, `checkout.approved`, and `checkout.rejected`
+ * - Outbound webhook delivery for `checkout.requested`, `checkout.approved`, `checkout.checkin_requested`,
+ *   and `checkout.rejected`
  *   via real `WebhookDeliveryQueue` + `processWebhookDeliveryJob` + `webhook-sink`, including
  *   `checkout_id`/`asset_id`/`client_id` filtering and default allowlist excluding commercial fields/secrets.
  */
@@ -49,7 +53,9 @@ import {
   getOpenAssetCheckout,
   isAssetCheckoutError,
   rejectCheckout,
+  requestCheckin,
 } from '@alga-psa/shared/models/assetCheckoutModel';
+import { setCheckoutStrictCustody } from '@alga-psa/shared/models/checkoutCustodySettings';
 import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
 
 import { EmulatorHost } from '../../../../packages/emulators/host/src';
@@ -165,6 +171,7 @@ import {
   checkOutAsset,
   getAssetCheckouts,
   rejectAssetCheckout,
+  requestAssetCheckin,
 } from '@alga-psa/assets/actions/assetCheckoutActions';
 import { WebhookDeliveryQueue } from '@/lib/webhooks/WebhookDeliveryQueue';
 import { processWebhookDeliveryJob } from '@/lib/webhooks/processWebhookDeliveryJob';
@@ -822,8 +829,9 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
     expect(movementsAfterApprove[0].movement_type).toBe('issue_out');
   });
 
-  it('F090: MSP-owned self-checkout auto-requests across asset/license/product, and enforces SoD on approve, mark-accepted, and check-in', async () => {
+  it('F090 (strict custody on): MSP-owned self-checkout auto-requests across asset/license/product, and enforces SoD on approve, mark-accepted, and check-in', async () => {
     const f = await seedTenant();
+    await setCheckoutStrictCustody(db, f.tenantId, true);
 
     // 1. MSP-owned asset self-checkout -> auto-recorded as requested (publishes CHECKOUT_REQUESTED only)
     bus.published.length = 0;
@@ -939,36 +947,144 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
       'self_custody_forbidden',
     );
 
-    // Waiver requires BOTH actorCanApprove === true AND checkinRequestedByUserId !== actorUserId
+    // 8. Check-in request: only the holder may ask; a repeat is a no-op.
     await expectCheckoutError(
-      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
-        actorUserId: f.techUserId,
-        actorCanApprove: true,
-        checkinRequestedByUserId: f.techUserId, // same user -> still blocked
-      }),
+      requestCheckin(db, f.tenantId, openAsset.checkout.checkout_id, { actorUserId: f.managerUserId }),
+      'checkin_request_forbidden',
+    );
+    bus.published.length = 0;
+    const checkinReq = await requestCheckin(db, f.tenantId, openAsset.checkout.checkout_id, {
+      actorUserId: f.techUserId,
+    });
+    expect(checkinReq.alreadyRequested).toBe(false);
+    expect(checkinReq.checkout).toMatchObject({ state: 'open', checkin_requested_by: f.techUserId });
+    expect(checkinReq.checkout.checkin_requested_at).toEqual(expect.any(String));
+    expect(bus.published.map((e) => e.eventType)).toEqual(['CHECKOUT_CHECKIN_REQUESTED']);
+    bus.published.length = 0;
+    const repeatReq = await requestCheckin(db, f.tenantId, openAsset.checkout.checkout_id, {
+      actorUserId: f.techUserId,
+    });
+    expect(repeatReq.alreadyRequested).toBe(true);
+    expect(bus.published).toHaveLength(0);
+
+    // 9. The holder still cannot complete their own requested check-in or transfer, even with approve permission.
+    await expectCheckoutError(
+      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, { actorUserId: f.techUserId, actorCanApprove: true }),
       'self_custody_forbidden',
     );
     await expectCheckoutError(
-      checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
-        actorUserId: f.techUserId,
-        actorCanApprove: false,
-        checkinRequestedByUserId: f.peerUserId, // lacks approve permission -> still blocked
-      }),
+      checkOut(
+        db,
+        f.tenantId,
+        { kind: 'asset', id: f.mspAssetId },
+        { kind: 'contact', id: f.contactAId },
+        { actorUserId: f.techUserId, transfer: true, actorCanApprove: true },
+      ),
       'self_custody_forbidden',
     );
 
-    // Waiver succeeds when actor holds asset_checkout:approve AND another user requested check-in
-    const waivedCheckIn = await checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
-      actorUserId: f.techUserId,
-      actorCanApprove: true,
-      checkinRequestedByUserId: f.peerUserId,
-      note: 'Waived check-in requested by peer',
+    // 10. Another user checks in the requested checkout; the request columns are cleared on close.
+    const approverCheckIn = await checkIn(db, f.tenantId, openAsset.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+      note: 'Checked in on request',
     });
-    expect(waivedCheckIn.checkout.state).toBe('closed');
+    expect(approverCheckIn.checkout).toMatchObject({
+      state: 'closed',
+      checked_in_by: f.managerUserId,
+      checkin_requested_by: null,
+      checkin_requested_at: null,
+    });
+    const closedRow = await table(f.tenantId, 'checkouts')
+      .where({ checkout_id: openAsset.checkout.checkout_id })
+      .first();
+    expect(closedRow.checkin_requested_by).toBeNull();
+    expect(closedRow.checkin_requested_at).toBeNull();
+
+    // License and product requests work the same way.
+    await requestCheckin(db, f.tenantId, openLic.checkout.checkout_id, { actorUserId: f.techUserId });
+    expect((await checkIn(db, f.tenantId, openLic.checkout.checkout_id, { actorUserId: f.managerUserId })).checkout)
+      .toMatchObject({ state: 'closed', checkin_requested_by: null });
+    await requestCheckin(db, f.tenantId, openProd.checkout.checkout_id, { actorUserId: f.techUserId });
+    expect((await checkIn(db, f.tenantId, openProd.checkout.checkout_id, { actorUserId: f.managerUserId })).checkout)
+      .toMatchObject({ state: 'closed', checkin_requested_by: null });
+  });
+
+  it('F090 (strict custody off, the default): MSP-owned self-checkout opens and the holder can check in and transfer; approver rules still apply', async () => {
+    const f = await seedTenant();
+
+    // Self-checkouts open directly across asset, license, and product.
+    bus.published.length = 0;
+    const selfAsset = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId },
+    );
+    expect(selfAsset.checkout).toMatchObject({ state: 'open', holder_id: f.techUserId, requested_by: null });
+    expect(bus.published.map((e) => e.eventType)).not.toContain('CHECKOUT_REQUESTED');
+    expect((await table(f.tenantId, 'assets').where({ asset_id: f.mspAssetId }).first()).holder_id).toBe(f.techUserId);
+
+    const selfLic = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'license', id: f.mspLicenseId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId },
+    );
+    expect(selfLic.checkout.state).toBe('open');
+    const selfProd = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'product', id: f.accessoryServiceId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.techUserId, stockLocationId: f.mspStockLocationId, quantity: 1 },
+    );
+    expect(selfProd.checkout.state).toBe('open');
+
+    // The holder checks in and transfers what they hold.
+    expect((await checkIn(db, f.tenantId, selfLic.checkout.checkout_id, { actorUserId: f.techUserId })).checkout.state)
+      .toBe('closed');
+    expect((await checkIn(db, f.tenantId, selfProd.checkout.checkout_id, { actorUserId: f.techUserId })).checkout.state)
+      .toBe('closed');
+    const transferred = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'contact', id: f.contactAId },
+      { actorUserId: f.techUserId, transfer: true },
+    );
+    expect(transferred.previousCheckout).toMatchObject({ checkout_id: selfAsset.checkout.checkout_id, state: 'closed' });
+    expect(transferred.checkout.state).toBe('open');
+    expect((await checkIn(db, f.tenantId, transferred.checkout.checkout_id, { actorUserId: f.techUserId })).checkout.state)
+      .toBe('closed');
+
+    // Approver rules hold whatever the setting: requester cannot approve; holder cannot approve or mark-accept.
+    const explicitReq = await checkOut(
+      db,
+      f.tenantId,
+      { kind: 'asset', id: f.mspAssetId },
+      { kind: 'user', id: f.techUserId },
+      { actorUserId: f.peerUserId, requested: true, requestedByUserId: f.peerUserId },
+    );
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, explicitReq.checkout.checkout_id, { actorUserId: f.peerUserId, actorCanApprove: true }),
+      'self_approval_forbidden',
+    );
+    await expectCheckoutError(
+      approveCheckout(db, f.tenantId, explicitReq.checkout.checkout_id, { actorUserId: f.techUserId }),
+      'self_custody_forbidden',
+    );
+    const approved = await approveCheckout(db, f.tenantId, explicitReq.checkout.checkout_id, {
+      actorUserId: f.managerUserId,
+    });
+    expect(() => assertActorCanMarkCheckoutAccepted(approved.checkout, f.techUserId)).toThrow();
+    expect(() => assertActorCanMarkCheckoutAccepted(approved.checkout, f.managerUserId)).not.toThrow();
   });
 
   it('F091: dark server actions enforce asset_checkout:approve, record-level scope, and permission migration provisions Admin/Manager only', async () => {
     const f = await seedTenant();
+    await setCheckoutStrictCustody(db, f.tenantId, true);
     authState.tenant = f.tenantId;
     authState.userId = f.managerUserId;
 
@@ -1116,13 +1232,13 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
       actionError: expect.stringMatching(/cannot approve/i),
     });
 
-    // checkInAsset / checkOutAsset(transfer) / approveAssetCheckout(transfer) cannot spoof checkinRequestedByUserId
-    // even when the acting holder has asset_checkout:approve
+    // Strict custody: the holder cannot close what they hold through any action, and a caller-supplied
+    // check-in requester is ignored (the engine reads it from the checkout row only).
     authState.userId = f.techUserId;
     authState.permissions = new Set(['asset:read', 'asset:update']); // no asset_checkout:approve
     const blockedSelfCheckInNoPerm = await checkInAsset(
       inScopeReq.checkout.checkout_id,
-      { checkinRequestedByUserId: f.peerUserId } as any,
+      { checkinRequestedByUserId: f.peerUserId, checkin_requested_by: f.peerUserId } as any,
     );
     expect(blockedSelfCheckInNoPerm).toMatchObject({
       actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
@@ -1131,7 +1247,7 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
     authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
     const blockedSelfCheckInWithPerm = await checkInAsset(
       inScopeReq.checkout.checkout_id,
-      { checkinRequestedByUserId: f.peerUserId, note: 'Fabricated peer request' } as any,
+      { checkinRequestedByUserId: f.peerUserId, checkin_requested_by: f.peerUserId, note: 'Fabricated peer request' } as any,
     );
     expect(blockedSelfCheckInWithPerm).toMatchObject({
       actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
@@ -1152,6 +1268,38 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
     );
     expect(blockedSelfApproveTransfer).toMatchObject({
       actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    // requestAssetCheckin: non-holders are refused, unreadable checkouts fail closed, the holder succeeds (idempotent).
+    authState.userId = f.managerUserId;
+    expect(await requestAssetCheckin(inScopeReq.checkout.checkout_id)).toMatchObject({
+      actionError: expect.stringMatching(/only the user holding this checkout/i),
+    });
+    authState.userId = f.techUserId;
+    authState.permissions = new Set(['asset:update']);
+    expect(await requestAssetCheckin(inScopeReq.checkout.checkout_id)).toHaveProperty('permissionError');
+    authState.permissions = new Set(['asset:read', 'asset:update']);
+    const techRequest = await requestAssetCheckin(inScopeReq.checkout.checkout_id) as any;
+    expect(techRequest).toMatchObject({
+      alreadyRequested: false,
+      checkout: { checkout_id: inScopeReq.checkout.checkout_id, checkin_requested_by: f.techUserId },
+    });
+    expect(await requestAssetCheckin(inScopeReq.checkout.checkout_id)).toMatchObject({ alreadyRequested: true });
+
+    // Even with a recorded request and approve permission, the holder cannot complete it themselves.
+    authState.permissions = new Set(['asset:read', 'asset:update', 'asset_checkout:approve']);
+    expect(await checkInAsset(inScopeReq.checkout.checkout_id)).toMatchObject({
+      actionError: expect.stringMatching(/cannot perform this action on a checkout you hold/i),
+    });
+
+    // getAssetCheckouts exposes the request for S25 with a resolved display name.
+    authState.userId = f.managerUserId;
+    const requestedLedger = await getAssetCheckouts(f.mspAssetId) as any;
+    expect(requestedLedger.open_checkout).toMatchObject({
+      checkout_id: inScopeReq.checkout.checkout_id,
+      checkin_requested_by: f.techUserId,
+      checkin_requested_by_name: 'Sam Technician',
+      checkin_requested_at: expect.any(String),
     });
 
     // Cleanly reject the extra spoofed request and check in as manager (different user)
@@ -1196,8 +1344,9 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
     expect(grantedRoleKeys).toEqual(['msp:Admin', 'msp:Manager']);
   });
 
-  it('FR-L L1/L2: delivers signed checkout.requested, checkout.approved, and checkout.rejected webhooks with filtering and allowlist enforcement', async () => {
+  it('FR-L L1/L2: delivers signed checkout.requested, checkout.approved, checkout.checkin_requested, and checkout.rejected webhooks with filtering and allowlist enforcement', async () => {
     const f = await seedTenant();
+    await setCheckoutStrictCustody(db, f.tenantId, true);
     authState.tenant = f.tenantId;
     authState.userId = f.managerUserId;
 
@@ -1209,7 +1358,7 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
       tenant: f.tenantId,
       name: 'Default Checkout Lifecycle',
       url: `${sinkBaseUrl}/default`,
-      eventTypes: ['checkout.requested', 'checkout.approved', 'checkout.rejected'],
+      eventTypes: ['checkout.requested', 'checkout.approved', 'checkout.checkin_requested', 'checkout.rejected'],
       signingSecret: secretDefault,
       verifySsl: false,
       createdByUserId: f.managerUserId,
@@ -1304,6 +1453,22 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
       note: 'Approved for travel',
     });
     expect(defApp.body.data).not.toHaveProperty('purchase_cost');
+
+    // 2b. checkout.checkin_requested (default subscription only)
+    const checkinReq = await requestCheckin(db, f.tenantId, req1.checkout.checkout_id, { actorUserId: f.techUserId });
+    const checkinDeliveries = await drainWebhooks(1);
+    expect(checkinDeliveries).toHaveLength(1);
+    expect(checkinDeliveries[0].path).toBe('/default');
+    expect(checkinDeliveries[0].body.event_type).toBe('checkout.checkin_requested');
+    expect(checkinDeliveries[0].body.data).toMatchObject({
+      checkout_id: req1.checkout.checkout_id,
+      asset_id: f.mspAssetId,
+      holder_kind: 'user',
+      holder_id: f.techUserId,
+      checkin_requested_by_user_id: f.techUserId,
+      checkin_requested_at: checkinReq.checkout.checkin_requested_at,
+    });
+    expect(checkinDeliveries[0].body.data).not.toHaveProperty('purchase_cost');
 
     // 3. checkout.rejected
     const req2 = await checkOut(

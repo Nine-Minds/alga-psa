@@ -387,6 +387,7 @@ const {
   getOpenAssetCheckout,
   isAssetCheckoutError,
   rejectCheckout,
+  requestCheckin,
   resolveEffectiveContact,
   validateAndResolveHolder,
 } = await import('../assetCheckoutModel');
@@ -420,6 +421,13 @@ const LICENSE_MSP = '44000000-0000-4000-8000-000000000002';
 const LICENSE_NON_REASSIGNABLE = '44000000-0000-4000-8000-000000000003';
 const ACTOR = 'd0000000-0000-4000-8000-00000000000d';
 
+/** Turns the tenant's strict-custody setting (PRD A11) on or off in the in-memory `tenant_settings`. */
+function setStrictCustody(on: boolean) {
+  h.dbState.tenant_settings = [
+    { tenant: TENANT, settings: { assets: { checkouts: { strictCustody: on } } } },
+  ];
+}
+
 function assetRow(assetId: string): Row {
   const row = h.dbState.assets.find((a) => a.asset_id === assetId);
   if (!row) throw new Error(`Asset ${assetId} not found in fixture`);
@@ -449,6 +457,7 @@ function assertPublishedEventsSchemaValid() {
       CHECKOUT_REQUESTED: 'payload.CheckoutRequested.v1',
       CHECKOUT_APPROVED: 'payload.CheckoutApproved.v1',
       CHECKOUT_REJECTED: 'payload.CheckoutRejected.v1',
+      CHECKOUT_CHECKIN_REQUESTED: 'payload.CheckoutCheckinRequested.v1',
     };
     const workflowSchema = workflowEventPayloadSchemas[refMap[call.eventType]];
     expect(workflowSchema.safeParse(built).success, `${call.eventType} failed workflowEventPayloadSchemas`).toBe(true);
@@ -3701,7 +3710,8 @@ describe('S24 — requested checkouts, approval, rejection, and separation of du
     assertPublishedEventsSchemaValid();
   });
 
-  it('auto-records MSP-owned self-checkout as requested, refuses self-approval and self-custody, and opens when approved by another user', async () => {
+  it('with strict custody on, auto-records MSP-owned self-checkout as requested, refuses self-approval and self-custody, and opens when approved by another user', async () => {
+    setStrictCustody(true);
     const req = await checkOut(
       h.knexMock,
       TENANT,
@@ -3769,7 +3779,7 @@ describe('S24 — requested checkouts, approval, rejection, and separation of du
     );
   });
 
-  it('enforces separation of duties on mark-accepted and check-in (including approver waiver when another user requested check-in)', async () => {
+  it('enforces separation of duties on approve and mark-accepted regardless of strict custody, and gates holder check-in on it', async () => {
     const heldByUser1 = { holder_kind: 'user' as const, holder_id: USER_1, requested_by: ACTOR };
 
     expect(() => assertActorCanMarkCheckoutAccepted(heldByUser1, USER_1)).toThrow(AssetCheckoutError);
@@ -3779,40 +3789,187 @@ describe('S24 — requested checkouts, approval, rejection, and separation of du
     expect(() => assertActorCanApproveCheckout(heldByUser1, ACTOR)).toThrow(AssetCheckoutError);
     expect(() => assertActorCanApproveCheckout(heldByUser1, USER_NO_NAME)).not.toThrow();
 
-    // Self-check-in blocked without waiver
-    expect(() => assertActorCanCheckInCheckout(heldByUser1, { actorUserId: USER_1 })).toThrow(AssetCheckoutError);
-    // Blocked if actorCanApprove is true but no other requester
+    // Strict custody off: the holder may check in what they hold.
     expect(() =>
-      assertActorCanCheckInCheckout(heldByUser1, {
-        actorUserId: USER_1,
-        actorCanApprove: true,
-        checkinRequestedByUserId: null,
-      }),
-    ).toThrow(AssetCheckoutError);
-    // Blocked if checkinRequestedByUserId === actorUserId
-    expect(() =>
-      assertActorCanCheckInCheckout(heldByUser1, {
-        actorUserId: USER_1,
-        actorCanApprove: true,
-        checkinRequestedByUserId: USER_1,
-      }),
-    ).toThrow(AssetCheckoutError);
-    // Blocked if another user requested check-in but actor lacks approve permission
-    expect(() =>
-      assertActorCanCheckInCheckout(heldByUser1, {
-        actorUserId: USER_1,
-        actorCanApprove: false,
-        checkinRequestedByUserId: ACTOR,
-      }),
-    ).toThrow(AssetCheckoutError);
-    // Allowed when actorCanApprove === true AND another user requested check-in
-    expect(() =>
-      assertActorCanCheckInCheckout(heldByUser1, {
-        actorUserId: USER_1,
-        actorCanApprove: true,
-        checkinRequestedByUserId: ACTOR,
-      }),
+      assertActorCanCheckInCheckout(heldByUser1, { actorUserId: USER_1, strictCustody: false }),
     ).not.toThrow();
+
+    // Strict custody on: the holder is blocked, with or without approve permission...
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, { actorUserId: USER_1, strictCustody: true }),
+    ).toThrow(AssetCheckoutError);
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, { actorUserId: USER_1, actorCanApprove: true, strictCustody: true }),
+    ).toThrow(AssetCheckoutError);
+    // ...including when the row's check-in request is their own.
+    expect(() =>
+      assertActorCanCheckInCheckout(
+        { ...heldByUser1, checkin_requested_by: USER_1 },
+        { actorUserId: USER_1, actorCanApprove: true, strictCustody: true },
+      ),
+    ).toThrow(AssetCheckoutError);
+    // The waiver reads the requester from the row only: another requester plus approve permission.
+    expect(() =>
+      assertActorCanCheckInCheckout(
+        { ...heldByUser1, checkin_requested_by: ACTOR },
+        { actorUserId: USER_1, actorCanApprove: false, strictCustody: true },
+      ),
+    ).toThrow(AssetCheckoutError);
+    expect(() =>
+      assertActorCanCheckInCheckout(
+        { ...heldByUser1, checkin_requested_by: ACTOR },
+        { actorUserId: USER_1, actorCanApprove: true, strictCustody: true },
+      ),
+    ).not.toThrow();
+    // Non-holders are never blocked by the custody guard.
+    expect(() =>
+      assertActorCanCheckInCheckout(heldByUser1, { actorUserId: ACTOR, strictCustody: true }),
+    ).not.toThrow();
+  });
+
+  it('with strict custody off (default), MSP-owned self-checkout opens and the holder can check in and transfer what they hold', async () => {
+    const own = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: USER_1 },
+    );
+    expect(own.checkout.state).toBe('open');
+    expect(assetRow(ASSET_MSP).holder_id).toBe(USER_1);
+
+    const transferred = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_NO_NAME },
+      { actorUserId: USER_1, transfer: true },
+    );
+    expect(transferred.previousCheckout?.checkout_id).toBe(own.checkout.checkout_id);
+    expect(transferred.checkout.state).toBe('open');
+
+    const again = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_1 },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: USER_1 },
+    );
+    const checkedIn = await checkIn(h.knexMock, TENANT, again.checkout.checkout_id, { actorUserId: USER_1 });
+    expect(checkedIn.checkout.state).toBe('closed');
+  });
+
+  it('with strict custody on, refuses holder check-in and transfer; a check-in request lets another user close it and is cleared on close', async () => {
+    // Open the MSP-owned checkout to USER_1 on someone else's say-so (no self-request).
+    const open = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: ACTOR },
+    );
+    expect(open.checkout.state).toBe('open');
+    setStrictCustody(true);
+
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: USER_1, actorCanApprove: true }),
+      'self_custody_forbidden',
+    );
+    await expectCheckoutError(
+      checkOut(
+        h.knexMock,
+        TENANT,
+        { kind: 'asset', id: ASSET_MSP },
+        { kind: 'user', id: USER_NO_NAME },
+        { actorUserId: USER_1, transfer: true, actorCanApprove: true },
+      ),
+      'self_custody_forbidden',
+    );
+
+    // Only the holder can request; others are refused.
+    await expectCheckoutError(
+      requestCheckin(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: ACTOR }),
+      'checkin_request_forbidden',
+    );
+
+    h.publishWorkflowEvent.mockClear();
+    const requested = await requestCheckin(h.knexMock, TENANT, open.checkout.checkout_id, {
+      actorUserId: USER_1,
+      requestedAt: '2026-12-12T10:00:00.000Z',
+    });
+    expect(requested.alreadyRequested).toBe(false);
+    expect(requested.checkout).toMatchObject({
+      state: 'open',
+      checkin_requested_by: USER_1,
+      checkin_requested_at: '2026-12-12T10:00:00.000Z',
+    });
+    expect(h.dbState.asset_history.at(-1)).toMatchObject({
+      asset_id: ASSET_MSP,
+      change_type: 'checkin_requested',
+    });
+    expect(h.publishWorkflowEvent.mock.calls.map(([c]) => c.eventType)).toEqual(['CHECKOUT_CHECKIN_REQUESTED']);
+    expect(h.publishWorkflowEvent.mock.calls[0][0].payload).toMatchObject({
+      checkoutId: open.checkout.checkout_id,
+      checkinRequestedByUserId: USER_1,
+    });
+    assertPublishedEventsSchemaValid();
+
+    // Idempotent: a repeat keeps the first request and publishes nothing.
+    h.publishWorkflowEvent.mockClear();
+    const repeat = await requestCheckin(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: USER_1 });
+    expect(repeat.alreadyRequested).toBe(true);
+    expect(repeat.checkout.checkin_requested_at).toBe('2026-12-12T10:00:00.000Z');
+    expect(h.publishWorkflowEvent).not.toHaveBeenCalled();
+
+    // The holder still cannot complete their own requested check-in, even with approve permission.
+    await expectCheckoutError(
+      checkIn(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: USER_1, actorCanApprove: true }),
+      'self_custody_forbidden',
+    );
+
+    // Another user checks it in; the request columns are cleared on close.
+    const closed = await checkIn(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: ACTOR });
+    expect(closed.checkout).toMatchObject({
+      state: 'closed',
+      checkin_requested_by: null,
+      checkin_requested_at: null,
+    });
+
+    await expectCheckoutError(
+      requestCheckin(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: USER_1 }),
+      'checkout_not_open',
+    );
+    await expectCheckoutError(
+      requestCheckin(h.knexMock, TENANT, 'missing-checkout', { actorUserId: USER_1 }),
+      'checkout_not_found',
+    );
+  });
+
+  it('clears a check-in request when another user transfers the checkout away', async () => {
+    const open = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_1 },
+      { actorUserId: ACTOR },
+    );
+    setStrictCustody(true);
+    await requestCheckin(h.knexMock, TENANT, open.checkout.checkout_id, { actorUserId: USER_1 });
+
+    const transferred = await checkOut(
+      h.knexMock,
+      TENANT,
+      { kind: 'asset', id: ASSET_MSP },
+      { kind: 'user', id: USER_NO_NAME },
+      { actorUserId: ACTOR, transfer: true },
+    );
+    expect(transferred.previousCheckout).toMatchObject({
+      checkout_id: open.checkout.checkout_id,
+      state: 'closed',
+      checkin_requested_by: null,
+      checkin_requested_at: null,
+    });
+    expect(transferred.checkout.checkin_requested_by).toBeNull();
   });
 
   it('rejects requested checkout with note, sets checked_in_at, and emits CHECKOUT_REJECTED', async () => {

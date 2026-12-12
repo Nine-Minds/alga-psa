@@ -840,6 +840,9 @@ export interface Checkout {
   approved_by: string | null;
   approved_at: string | null;
   rejection_note: string | null;
+  /** User holding the open checkout who asked for it to be checked in (strict custody); cleared on close. */
+  checkin_requested_by: string | null;
+  checkin_requested_at: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   origin_stock_location_id: string | null;
@@ -879,6 +882,9 @@ export interface AssetCheckoutRecord {
   approved_by_name?: string | null;
   approved_at?: string | null;
   rejection_note?: string | null;
+  checkin_requested_by?: string | null;
+  checkin_requested_by_name?: string | null;
+  checkin_requested_at?: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   is_overdue: boolean;

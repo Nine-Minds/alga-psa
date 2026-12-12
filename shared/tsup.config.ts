@@ -107,6 +107,7 @@ export default defineConfig({
     'rmm/mappingBillingProfile': 'rmm/mappingBillingProfile.ts',
     'models/assetAssignmentModel': 'models/assetAssignmentModel.ts',
     'models/assetCheckoutModel': 'models/assetCheckoutModel.ts',
+    'models/checkoutCustodySettings': 'models/checkoutCustodySettings.ts',
     'models/assetGroupContactModel': 'models/assetGroupContactModel.ts',
     'models/assetTicketContactModel': 'models/assetTicketContactModel.ts',
     'models/assetBillingProfileModel': 'models/assetBillingProfileModel.ts',

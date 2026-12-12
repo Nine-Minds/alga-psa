@@ -85,6 +85,11 @@
   - The webhook registry (`server/src/lib/webhooks/eventRegistry.ts`) lists `asset.` in `LEGACY_WEBHOOK_EVENT_PREFIXES` (line ~183).
   - `receiveEquipmentForTicket` takes an existing `asset_id` or creates a new asset; it does not search by serial.
   - RBAC precedent for an approve action: `timesheet:approve`.
+- Strict custody (S24 round 2, captain's fix instructions):
+  - The setting lives in `tenant_settings.settings.assets.checkouts.strictCustody` (`shared/models/checkoutCustodySettings.ts`), default off. S27 creates an `asset_checkout_settings` table for its screen; S27 can read this key or move it into that table.
+  - The check-in request is `checkouts.checkin_requested_by` / `checkin_requested_at` (migration `20261212090000`), written only by `requestCheckin`, cleared on every close.
+  - Only the user holder may request. The row's requester is therefore always the holder, so the approver waiver in `assertActorCanCheckInCheckout` (holder with approve permission, requester someone else) cannot fire today. Non-holders, including approvers, are never blocked by the custody guard.
+  - A partial product check-in keeps the request on the remaining open row.
 
 ## Follow-ups (not in this plan)
 

@@ -732,7 +732,7 @@
   },
   {
     "id": "F090",
-    "description": "Separation of duties: a checkout of an MSP-owned item to the acting user is recorded as requested; nobody can approve, mark-accepted or check in on behalf of a checkout they hold",
+    "description": "Separation of duties with a strict-custody tenant setting (default off): nobody approves or marks accepted a checkout they hold. Off, a self check-out of an MSP-owned item opens and its holder may check in or transfer it. On, it is recorded as requested, and the holder cannot check in or transfer it; they record a check-in request (holder only, idempotent, CHECKOUT_CHECKIN_REQUESTED / checkout.checkin_requested) read from the checkout row and cleared on close, and another user closes it",
     "implemented": true,
     "prdRefs": [
       "FR-A A11"

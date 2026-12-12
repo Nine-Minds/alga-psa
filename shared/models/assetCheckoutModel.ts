@@ -12,12 +12,14 @@ import {
   type ProductAssetRole,
 } from '@alga-psa/types';
 import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovements';
+import { isStrictCustodyEnabled } from './checkoutCustodySettings';
 import {
   buildAssetAssignedPayload,
   buildAssetCheckedInPayload,
   buildAssetCheckedOutPayload,
   buildAssetUnassignedPayload,
   buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
   buildCheckoutRejectedPayload,
   buildCheckoutRequestedPayload,
 } from '../workflow/streams/domainEventBuilders/assetEventBuilders';
@@ -141,6 +143,7 @@ export type AssetCheckoutErrorCode =
   | 'approver_required'
   | 'self_approval_forbidden'
   | 'self_custody_forbidden'
+  | 'checkin_request_forbidden'
   | 'invalid_status'
   | 'invalid_location'
   | 'invalid_source';
@@ -194,8 +197,6 @@ export interface CheckOutOptions {
   requestedByUserId?: string | null;
   /** Server-derived flag indicating whether `actorUserId` holds `asset_checkout:approve` (used on transfer self-check-in). */
   actorCanApprove?: boolean;
-  /** User ID who requested check-in of a prior self-held checkout on transfer (used with `actorCanApprove`). */
-  checkinRequestedByUserId?: string | null;
 }
 
 export interface CheckOutResult {
@@ -213,8 +214,6 @@ export interface ApproveCheckoutOptions {
   note?: string | null;
   /** Server-derived flag indicating whether `actorUserId` holds `asset_checkout:approve` (used if `transfer` closes a prior self-held checkout). */
   actorCanApprove?: boolean;
-  /** User ID who requested check-in of a prior self-held checkout on transfer (used with `actorCanApprove`). */
-  checkinRequestedByUserId?: string | null;
 }
 
 export interface ApproveCheckoutResult {
@@ -244,8 +243,18 @@ export interface CheckInOptions {
   stockLocationId?: string | null;
   /** Server-derived flag indicating whether `actorUserId` holds `asset_checkout:approve` (never accept from untrusted client input). */
   actorCanApprove?: boolean;
-  /** User ID who requested the check-in; waives self-check-in only when `actorCanApprove` is true and this differs from `actorUserId`. */
-  checkinRequestedByUserId?: string | null;
+}
+
+export interface RequestCheckinOptions {
+  /** The user asking for the check-in; must be the user holding the open checkout. */
+  actorUserId: string;
+  requestedAt?: string | Date;
+}
+
+export interface RequestCheckinResult {
+  checkout: Checkout;
+  /** True when the checkout already carried a check-in request; nothing was changed or published. */
+  alreadyRequested: boolean;
 }
 
 export interface CheckInResult {
@@ -376,6 +385,8 @@ function mapCheckoutRow(row: any): Checkout {
     approved_by: row.approved_by ?? null,
     approved_at: toIsoOrNull(row.approved_at),
     rejection_note: row.rejection_note ?? null,
+    checkin_requested_by: row.checkin_requested_by ?? null,
+    checkin_requested_at: toIsoOrNull(row.checkin_requested_at),
     acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
     acceptance_request_id: row.acceptance_request_id ?? null,
     origin_stock_location_id: row.origin_stock_location_id ?? null,
@@ -424,7 +435,8 @@ function normalizeUserId(value: string | null | undefined): string | null {
 
 /**
  * Returns true when an acting user is checking out an MSP-owned item to themselves
- * (FR-A A11 / F090). Such checkouts must be recorded as `requested` rather than opened.
+ * (FR-A A11 / F090). Under strict custody such checkouts are recorded as `requested`
+ * rather than opened; see `shouldRecordSelfCheckoutAsRequested`.
  */
 export function isSelfMspCheckout(
   ownership: CheckoutItemOwnership,
@@ -439,6 +451,23 @@ export interface CheckoutCustodySubject {
   holder_kind: CheckoutHolderKind;
   holder_id: string;
   requested_by?: string | null;
+  checkin_requested_by?: string | null;
+}
+
+/**
+ * Strict-custody self check-out (FR-A A11 / F090): true when the tenant has strict custody on
+ * and the actor is checking an MSP-owned item out to themselves. The tenant setting is read
+ * only when the checkout is a self MSP checkout.
+ */
+async function shouldRecordSelfCheckoutAsRequested(
+  trx: Knex.Transaction,
+  tenant: string,
+  ownership: CheckoutItemOwnership,
+  holder: Pick<CheckoutHolderRef, 'kind' | 'id'>,
+  actorUserId: string | null | undefined,
+): Promise<boolean> {
+  if (!isSelfMspCheckout(ownership, holder, actorUserId)) return false;
+  return isStrictCustodyEnabled(trx, tenant);
 }
 
 function isCheckoutHeldByActor(
@@ -497,34 +526,57 @@ export function assertActorCanMarkCheckoutAccepted(
 }
 
 /**
- * Separation-of-duties guard for checking in a checkout (FR-A A11 / F090):
- * Nobody can check in a checkout they hold, EXCEPT when the actor holds `asset_checkout:approve`
- * (`actorCanApprove === true`, server-derived) AND another user requested the check-in
- * (`checkinRequestedByUserId !== actorUserId`).
+ * Strict-custody guard for checking in or transferring away a checkout (FR-A A11 / F090).
+ *
+ * With strict custody off, anyone allowed to check in may close a checkout, including its holder.
+ * With it on, the user holding the checkout cannot close it themselves, EXCEPT when the actor holds
+ * `asset_checkout:approve` (`actorCanApprove === true`, server-derived) AND the check-in request
+ * recorded on the checkout row was made by a different user. The requester is always read from
+ * the row (`checkin_requested_by`, written only by `requestCheckin`), never from the caller.
  */
 export function assertActorCanCheckInCheckout(
-  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id'>,
-  options?: {
+  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id' | 'checkin_requested_by'>,
+  options: {
     actorUserId?: string | null;
     actorCanApprove?: boolean;
-    checkinRequestedByUserId?: string | null;
+    strictCustody: boolean;
   },
 ): void {
-  const actor = normalizeUserId(options?.actorUserId);
+  if (!options.strictCustody) return;
+
+  const actor = normalizeUserId(options.actorUserId);
   if (!actor || !isCheckoutHeldByActor(checkout, actor)) {
     return;
   }
 
-  const checkinRequester = normalizeUserId(options?.checkinRequestedByUserId);
-  if (options?.actorCanApprove === true && checkinRequester !== null && checkinRequester !== actor) {
+  const checkinRequester = normalizeUserId(checkout.checkin_requested_by);
+  if (options.actorCanApprove === true && checkinRequester !== null && checkinRequester !== actor) {
     return;
   }
 
   throw new AssetCheckoutError(
     'self_custody_forbidden',
-    'A user cannot check in a checkout they hold unless they have checkout approval permission and another user requested the check-in',
+    'You hold this checkout, so another user with checkout approval permission must check it in. Request a check-in instead.',
   );
 }
+
+/**
+ * Loads the tenant's strict-custody setting only when the actor holds the checkout, then applies
+ * `assertActorCanCheckInCheckout`.
+ */
+async function assertActorCanCloseCheckout(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Pick<CheckoutCustodySubject, 'holder_kind' | 'holder_id' | 'checkin_requested_by'>,
+  options: { actorUserId?: string | null; actorCanApprove?: boolean },
+): Promise<void> {
+  if (!isCheckoutHeldByActor(checkout, options.actorUserId)) return;
+  const strictCustody = await isStrictCustodyEnabled(trx, tenant);
+  assertActorCanCheckInCheckout(checkout, { ...options, strictCustody });
+}
+
+/** Columns cleared whenever a checkout closes, so a stale check-in request never outlives it. */
+const CLEARED_CHECKIN_REQUEST = { checkin_requested_by: null, checkin_requested_at: null } as const;
 
 /**
  * Validates that `holder` satisfies FR-A A4 ownership, active-state, user-type,
@@ -1254,6 +1306,43 @@ function registerCheckoutRejectedEvent(
   );
 }
 
+function registerCheckoutCheckinRequestedEvent(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkout: Checkout,
+  holderName: string | null,
+  requestedByUserId: string,
+  requestedAt: string,
+): void {
+  const ctx = checkoutEventCtx(tenant, requestedAt, requestedByUserId);
+  const payload = buildCheckoutCheckinRequestedPayload({
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    quantity: checkout.quantity,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    holderName,
+    source: checkout.source,
+    checkinRequestedByUserId: requestedByUserId,
+    checkinRequestedAt: requestedAt,
+  });
+
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'CHECKOUT_CHECKIN_REQUESTED',
+        payload,
+        ctx,
+        idempotencyKey: `checkout_checkin_requested:${checkout.checkout_id}:${requestedAt}`,
+      }),
+    `CHECKOUT_CHECKIN_REQUESTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+  );
+}
+
 async function checkOutProduct(
   trx: Knex.Transaction,
   tenant: string,
@@ -1338,7 +1427,8 @@ async function checkOutProduct(
   );
 
   const shouldRequest =
-    params.requested || isSelfMspCheckout(ownership, resolvedHolder, params.actorUserId);
+    params.requested ||
+    (await shouldRecordSelfCheckoutAsRequested(trx, tenant, ownership, resolvedHolder, params.actorUserId));
 
   if (shouldRequest) {
     const [insertedRow] = await table(trx, tenant, 'checkouts')
@@ -1465,7 +1555,6 @@ async function checkInProduct(
     actorUserId: string | null;
     note: string | null;
     actorCanApprove?: boolean;
-    checkinRequestedByUserId?: string | null;
   },
 ): Promise<CheckInResult> {
   if (initialRow.state !== 'open' || initialRow.checked_in_at != null) {
@@ -1548,10 +1637,9 @@ async function checkInProduct(
     throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
   }
 
-  assertActorCanCheckInCheckout(checkoutRow, {
+  await assertActorCanCloseCheckout(trx, tenant, checkoutRow, {
     actorUserId: params.actorUserId,
     actorCanApprove: params.actorCanApprove,
-    checkinRequestedByUserId: params.checkinRequestedByUserId,
   });
 
   const openQuantity = Number(checkoutRow.quantity ?? 1);
@@ -1573,6 +1661,7 @@ async function checkInProduct(
         checked_in_by: params.actorUserId,
         checkin_note: params.note,
         state: 'closed',
+        ...CLEARED_CHECKIN_REQUEST,
       })
       .returning('*');
 
@@ -1918,7 +2007,8 @@ export async function checkOut(
       );
 
       const shouldRequest =
-        requestedFlag || isSelfMspCheckout(ownership, resolvedHolder, actorUserId);
+        requestedFlag ||
+        (await shouldRecordSelfCheckoutAsRequested(trx, tenant, ownership, resolvedHolder, actorUserId));
 
       if (shouldRequest) {
         const [insertedRow] = await table(trx, tenant, 'checkouts')
@@ -2051,7 +2141,8 @@ export async function checkOut(
     );
 
     const shouldRequest =
-      requestedFlag || isSelfMspCheckout(asset.ownership, resolvedHolder, actorUserId);
+      requestedFlag ||
+      (await shouldRecordSelfCheckoutAsRequested(trx, tenant, asset.ownership, resolvedHolder, actorUserId));
 
     if (shouldRequest) {
       const [insertedRow] = await table(trx, tenant, 'checkouts')
@@ -2120,10 +2211,9 @@ export async function checkOut(
         );
       }
 
-      assertActorCanCheckInCheckout(existingOpen, {
+      await assertActorCanCloseCheckout(trx, tenant, existingOpen, {
         actorUserId,
         actorCanApprove: options?.actorCanApprove,
-        checkinRequestedByUserId: options?.checkinRequestedByUserId,
       });
 
       const [closedRow] = await table(trx, tenant, 'checkouts')
@@ -2133,6 +2223,7 @@ export async function checkOut(
           checked_in_by: actorUserId,
           checkin_note: transferNote,
           state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
         })
         .returning('*');
 
@@ -2411,7 +2502,6 @@ export async function checkIn(
         actorUserId,
         note,
         actorCanApprove: options?.actorCanApprove,
-        checkinRequestedByUserId: options?.checkinRequestedByUserId,
       });
     }
 
@@ -2450,10 +2540,9 @@ export async function checkIn(
         );
       }
 
-      assertActorCanCheckInCheckout(checkoutRow, {
+      await assertActorCanCloseCheckout(trx, tenant, checkoutRow, {
         actorUserId,
         actorCanApprove: options?.actorCanApprove,
-        checkinRequestedByUserId: options?.checkinRequestedByUserId,
       });
 
       if (license.reassignable === false) {
@@ -2470,6 +2559,7 @@ export async function checkIn(
           checked_in_by: actorUserId,
           checkin_note: note,
           state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
         })
         .returning('*');
 
@@ -2562,10 +2652,9 @@ export async function checkIn(
       );
     }
 
-    assertActorCanCheckInCheckout(checkoutRow, {
+    await assertActorCanCloseCheckout(trx, tenant, checkoutRow, {
       actorUserId,
       actorCanApprove: options?.actorCanApprove,
-      checkinRequestedByUserId: options?.checkinRequestedByUserId,
     });
 
     const targetStatus = await resolveCheckInStatus(trx, tenant, asset.status, options?.status);
@@ -2612,6 +2701,7 @@ export async function checkIn(
         checked_in_by: actorUserId,
         checkin_note: note,
         state: 'closed',
+        ...CLEARED_CHECKIN_REQUEST,
       })
       .returning('*');
 
@@ -3125,10 +3215,9 @@ export async function approveCheckout(
         );
       }
 
-      assertActorCanCheckInCheckout(existingOpen, {
+      await assertActorCanCloseCheckout(trx, tenant, existingOpen, {
         actorUserId: approverUserId,
         actorCanApprove: options?.actorCanApprove,
-        checkinRequestedByUserId: options?.checkinRequestedByUserId,
       });
 
       const [closedRow] = await table(trx, tenant, 'checkouts')
@@ -3138,6 +3227,7 @@ export async function approveCheckout(
           checked_in_by: approverUserId,
           checkin_note: transferNote,
           state: 'closed',
+          ...CLEARED_CHECKIN_REQUEST,
         })
         .returning('*');
 
@@ -3455,6 +3545,96 @@ export async function rejectCheckout(
     registerCheckoutRejectedEvent(trx, tenant, checkout, holderName, actorUserId, now);
 
     return { checkout };
+  });
+}
+
+/**
+ * Records a check-in request on an open checkout (FR-A A11 strict custody).
+ *
+ * Only the user holding the checkout may ask (`checkin_request_forbidden` otherwise). The
+ * requester and time are written to the checkout row; check-in and transfer read them from
+ * there, and every close clears them. Repeating the request is a no-op that returns
+ * `alreadyRequested: true` and publishes nothing.
+ */
+export async function requestCheckin(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: RequestCheckinOptions,
+): Promise<RequestCheckinResult> {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  if (!actorUserId) {
+    throw new AssetCheckoutError(
+      'checkin_request_forbidden',
+      'A requesting user ID is required to request a check-in',
+    );
+  }
+  const now = options.requestedAt !== undefined
+    ? normalizeTimestamp(options.requestedAt, 'requestedAt')
+    : new Date().toISOString();
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    if (!isCheckoutHeldByActor(checkoutRow, actorUserId)) {
+      throw new AssetCheckoutError(
+        'checkin_request_forbidden',
+        'Only the user holding this checkout can request its check-in',
+      );
+    }
+
+    if (normalizeUserId(checkoutRow.checkin_requested_by) !== null) {
+      return { checkout: mapCheckoutRow(checkoutRow), alreadyRequested: true };
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({ checkin_requested_by: actorUserId, checkin_requested_at: now })
+      .returning('*');
+
+    const checkout = mapCheckoutRow(updatedRow);
+    const holderName = await resolveHolderDisplayName(
+      trx,
+      tenant,
+      checkout.holder_kind,
+      checkout.holder_id,
+    );
+
+    if (checkout.item_kind === 'asset') {
+      await table(trx, tenant, 'asset_history').insert({
+        tenant,
+        asset_id: checkout.item_id,
+        changed_by: actorUserId,
+        change_type: 'checkin_requested',
+        changes: {
+          checkout_id: checkout.checkout_id,
+          holder_kind: checkout.holder_kind,
+          holder_id: checkout.holder_id,
+          holder_name: holderName,
+        },
+        changed_at: now,
+      });
+    }
+
+    registerCheckoutCheckinRequestedEvent(trx, tenant, checkout, holderName, actorUserId, now);
+
+    return { checkout, alreadyRequested: false };
   });
 }
 

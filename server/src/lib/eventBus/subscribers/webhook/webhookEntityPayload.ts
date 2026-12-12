@@ -92,6 +92,8 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'rejectedByUserId',
       'rejectedAt',
       'rejectionNote',
+      'checkinRequestedByUserId',
+      'checkinRequestedAt',
     ],
   },
 };

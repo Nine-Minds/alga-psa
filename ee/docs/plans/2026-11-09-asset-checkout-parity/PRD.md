@@ -104,7 +104,7 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - **Owner, holder, location:** the asset Identity tile shows three distinct rows: Owner (client, or the MSP), Held by (accountable holder), and Physical location (custody bin or stock location when in MSP custody, else the asset's location).
 - **Chain of custody:** one timeline on the asset merges checkouts, approvals, acceptance decisions, custody events, receiving, delivery and staging.
 - **Import preview:** the migration dry-run page lists records grouped as matched, new, skipped and conflict, with the match key and, for conflicts, the competing rows and field differences. Conflicts block apply until resolved (pick a target, create new, or skip).
-- **Tenant settings** (Assets settings tab): default "requires acceptance", acceptance agreement text (versioned), default checkout period in days, reminder lead time, and whether to email holders on checkout and check-in.
+- **Tenant settings** (Assets settings tab): default "requires acceptance", acceptance agreement text (versioned), default checkout period in days, reminder lead time, whether to email holders on checkout and check-in, and strict custody (A11; stored at `tenant_settings.settings.assets.checkouts.strictCustody`, default off).
 
 ## Requirements
 
@@ -139,7 +139,12 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
   - `asset_assignments` keeps receiving writes until a follow-up removes it
 - A9. Checking in an asset sets its status to the chosen status, defaulting to the tenant's first active status of kind "available". It optionally sets the location.
 - A10. A checkout may start as `requested`. It holds nothing (no current-holder columns, no stock movement) until approved. Approving opens it; rejecting closes it with a note. Approval requires the checkout approve permission (Security / Permissions), and the approver must not be the requester.
-- A11. Separation of duties for MSP-owned items: when the actor is also the user holder, the engine records the checkout as `requested` instead of opening it. An actor can never approve, mark-accepted or check in on behalf of a checkout they hold. The check-in rule is waived for users with approve permission when another user requested the check-in.
+- A11. Separation of duties for MSP-owned items. A tenant setting, strict custody, is off by default.
+  - Always: the approver must differ from the requester, approving or rejecting needs the approve permission, and nobody approves or marks accepted a checkout they hold.
+  - Strict custody off: checking an MSP-owned item out to yourself opens it directly, and a holder may check in or transfer what they hold.
+  - Strict custody on: checking an MSP-owned item out to yourself records it as `requested`. A holder cannot check in or transfer a checkout they hold. Instead they record a check-in request on the open checkout (only the user holder may, and repeating it changes nothing). Another user then checks it in or transfers it.
+  - The engine reads the check-in requester from the checkout row, never from the caller, and clears it when the checkout closes. The holder can never complete their own request: a holder with approve permission is waived only when the row's requester is another user, and only the holder can record one.
+  - Recording a request publishes `CHECKOUT_CHECKIN_REQUESTED` (webhook `checkout.checkin_requested`). The Assets settings tab exposes the setting (S27), and the check-in request button and approver state are in S25.
 - A12. Internal custodians: contacts of the tenant's own client record (`tenant_companies.is_default`) are valid holders for MSP-owned items. They need no user account or license.
 
 #### FR-B Asset checkout UX
@@ -273,7 +278,7 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - L1. The webhook registry gains `asset` and `checkout` entities with public events:
   - `asset.created`, `asset.updated`, `asset.deleted`
   - `asset.checked_out`, `asset.checked_in`
-  - `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.accepted`, `checkout.declined`, `checkout.overdue`
+  - `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.checkin_requested`, `checkout.accepted`, `checkout.declined`, `checkout.overdue`
   Each maps to its domain event (FR-E) and filters by asset id and client id.
 - L2. Payload allowlists cover asset identity, client, holder kind, id and display name, item kind, quantity, dates, source and acceptance state. They never carry license keys or commercial fields unless the subscription's payload fields include them.
 - L3. Legacy rows that stored an `asset.*` name before this plan stay non-delivering until re-saved by an admin. The admin UI and REST listing advertise the new names, and the legacy-prefix rule narrows to names not in the registry.
@@ -306,7 +311,7 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - **Service requests:** new field type in `basicFormBuilder.ts` and a new destination in `mapping/destinations/`.
 - **Migration importer:** connector in `packages/migration-connectors` with spec additions in `packages/migration-spec` (assets gain `asset_tag`) and appliers in `server/src/lib/migrations/appliers/entityAppliers.ts`. Reconciliation lives in `MigrationPlanner.ts` (planned outcome per staged record, persisted on the staging row) and the appliers (enrich on matched).
 - **Webhooks:** entries in `server/src/lib/webhooks/eventRegistry.ts` (single source of truth for the REST enum, OpenAPI and subscribers).
-- **Checkout approval columns:** `checkouts.state`, `requested_by`, `approved_by`, `approved_at`, `rejection_note`.
+- **Checkout approval columns:** `checkouts.state`, `requested_by`, `approved_by`, `approved_at`, `rejection_note`, and the strict-custody check-in request `checkin_requested_by`, `checkin_requested_at` (cleared on close).
 
 ## Security / Permissions
 

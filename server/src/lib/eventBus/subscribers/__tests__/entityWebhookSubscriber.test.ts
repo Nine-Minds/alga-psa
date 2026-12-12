@@ -890,4 +890,39 @@ describe('checkout webhooks (S24: checkout.requested, checkout.approved, checkou
       }),
     );
   });
+
+  it('maps CHECKOUT_CHECKIN_REQUESTED to checkout.checkin_requested with the requester and time', async () => {
+    mockAssetDb({ name: 'Loaner ThinkPad', asset_tag: 'MSP-009' });
+    state.enqueue.mockClear();
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_CHECKIN_REQUESTED', {
+        checkoutId: CHECKOUT,
+        itemKind: 'asset',
+        itemId: ASSET,
+        assetId: ASSET,
+        clientId: CLIENT,
+        quantity: 1,
+        holderKind: 'user',
+        holderId: REQUESTER,
+        holderName: 'Morgan Tech',
+        source: 'manual',
+        checkinRequestedByUserId: REQUESTER,
+        checkinRequestedAt: TS,
+      }),
+    );
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'checkout.checkin_requested',
+        payload: expect.objectContaining({
+          checkout_id: CHECKOUT,
+          asset_id: ASSET,
+          client_id: CLIENT,
+          holder_kind: 'user',
+          holder_id: REQUESTER,
+          checkin_requested_by_user_id: REQUESTER,
+          checkin_requested_at: TS,
+        }),
+      }),
+    );
+  });
 });

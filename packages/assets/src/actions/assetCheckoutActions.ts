@@ -26,6 +26,7 @@ import {
   checkIn,
   checkOut,
   rejectCheckout,
+  requestCheckin,
   type ApproveCheckoutOptions,
   type ApproveCheckoutResult,
   type CheckInOptions,
@@ -35,6 +36,7 @@ import {
   type CheckoutHolderRef,
   type RejectCheckoutOptions,
   type RejectCheckoutResult,
+  type RequestCheckinResult,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
@@ -42,15 +44,15 @@ import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors
 
 export type CheckOutAssetOptions = Omit<
   CheckOutOptions,
-  'actorUserId' | 'actorCanApprove' | 'requestedByUserId' | 'checkinRequestedByUserId'
+  'actorUserId' | 'actorCanApprove' | 'requestedByUserId'
 >;
 export type CheckInAssetOptions = Omit<
   CheckInOptions,
-  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+  'actorUserId' | 'actorCanApprove'
 >;
 export type ApproveAssetCheckoutOptions = Omit<
   ApproveCheckoutOptions,
-  'actorUserId' | 'actorCanApprove' | 'checkinRequestedByUserId'
+  'actorUserId' | 'actorCanApprove'
 >;
 export type RejectAssetCheckoutOptions = Omit<RejectCheckoutOptions, 'actorUserId'>;
 
@@ -155,6 +157,8 @@ export const getAssetCheckouts = withAuth(async (
           'approved_by',
           'approved_at',
           'rejection_note',
+          'checkin_requested_by',
+          'checkin_requested_at',
           'acceptance_state',
           'acceptance_request_id'
         );
@@ -190,6 +194,9 @@ export const getAssetCheckouts = withAuth(async (
         }
         if (typeof row.approved_by === 'string' && row.approved_by) {
           userIds.add(row.approved_by);
+        }
+        if (typeof row.checkin_requested_by === 'string' && row.checkin_requested_by) {
+          userIds.add(row.checkin_requested_by);
         }
       }
 
@@ -281,6 +288,7 @@ export const getAssetCheckouts = withAuth(async (
         const requestedBy = trimOrNull(row.requested_by);
         const approvedBy = trimOrNull(row.approved_by);
         const approvedAt = toIsoOrNull(row.approved_at);
+        const checkinRequestedBy = trimOrNull(row.checkin_requested_by);
         const expectedCheckinAt = toIsoOrNull(row.expected_checkin_at);
         const checkedInAt = toIsoOrNull(row.checked_in_at);
         const state = row.state as CheckoutState;
@@ -355,6 +363,9 @@ export const getAssetCheckouts = withAuth(async (
           approved_by_name: approvedBy ? (userMap.get(approvedBy) ?? null) : null,
           approved_at: approvedAt,
           rejection_note: typeof row.rejection_note === 'string' ? row.rejection_note : null,
+          checkin_requested_by: checkinRequestedBy,
+          checkin_requested_by_name: checkinRequestedBy ? (userMap.get(checkinRequestedBy) ?? null) : null,
+          checkin_requested_at: toIsoOrNull(row.checkin_requested_at),
           acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
           acceptance_request_id: trimOrNull(row.acceptance_request_id),
           is_overdue: isOverdue,
@@ -426,7 +437,6 @@ export const checkOutAsset = withAuth(async (
           actorUserId: user.user_id,
           requestedByUserId: user.user_id,
           actorCanApprove,
-          checkinRequestedByUserId: null,
         }
       );
     });
@@ -495,7 +505,6 @@ export const checkInAsset = withAuth(async (
         ...options,
         actorUserId: user.user_id,
         actorCanApprove,
-        checkinRequestedByUserId: null,
       });
     });
   } catch (error) {
@@ -560,7 +569,6 @@ export const approveAssetCheckout = withAuth(async (
         ...options,
         actorUserId: user.user_id,
         actorCanApprove: true,
-        checkinRequestedByUserId: null,
       });
     });
   } catch (error) {
@@ -625,6 +633,64 @@ export const rejectAssetCheckout = withAuth(async (
         ...options,
         actorUserId: user.user_id,
       });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Dark check-in request server action (FR-A A11 strict custody): the user holding an open
+ * asset checkout asks another user with `asset_checkout:approve` to check it in. Requires
+ * coarse `asset:read` plus record-level `read` authorization on the checkout's asset; the
+ * engine refuses anyone but the user holder. Repeating the request is a no-op
+ * (`alreadyRequested: true`). Missing checkouts and checkouts for unreadable assets fail
+ * closed with `checkout_not_found`.
+ */
+export const requestAssetCheckin = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string
+): Promise<RequestCheckinResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'read')) {
+    return permissionError('Permission denied: Cannot read assets', 'msp/assets:errors.permissions.readAssets');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      const context = await createAssetReadContext(trx, tenant, user as AssetAuthUser);
+      const asset = await tenantDb(trx, tenant)
+        .table('assets')
+        .where({ asset_id: row.item_id })
+        .first<AssetAuthorizationInput>('asset_id', 'client_id');
+
+      if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      return requestCheckin(trx, tenant, row.checkout_id, { actorUserId: user.user_id });
     });
   } catch (error) {
     const expected = assetActionErrorFrom(error);

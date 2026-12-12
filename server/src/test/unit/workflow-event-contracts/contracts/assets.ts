@@ -9,6 +9,7 @@ import {
   buildAssetWarrantyExpiringPayload,
   buildCheckoutAcceptedPayload,
   buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
   buildCheckoutDeclinedPayload,
   buildCheckoutRejectedPayload,
   buildCheckoutRequestedPayload,
@@ -41,6 +42,7 @@ type AssetEventType =
   | 'CHECKOUT_REQUESTED'
   | 'CHECKOUT_APPROVED'
   | 'CHECKOUT_REJECTED'
+  | 'CHECKOUT_CHECKIN_REQUESTED'
   | 'CHECKOUT_ACCEPTED'
   | 'CHECKOUT_DECLINED';
 
@@ -470,6 +472,30 @@ export const assetContracts = {
             rejectedByUserId: IDS.user,
             rejectedAt: NOW,
             rejectionNote: 'Use pool loaner instead',
+          }),
+      },
+    ],
+  },
+  CHECKOUT_CHECKIN_REQUESTED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#requestCheckin`,
+        ctx: { actor: { actorType: 'USER' as const, actorUserId: IDS.technician }, occurredAt: NOW },
+        build: () =>
+          buildCheckoutCheckinRequestedPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.technician,
+            holderName: 'Sam Technician',
+            source: 'manual',
+            checkinRequestedByUserId: IDS.technician,
+            checkinRequestedAt: NOW,
           }),
       },
     ],

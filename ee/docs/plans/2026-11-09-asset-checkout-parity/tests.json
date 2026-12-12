@@ -379,7 +379,7 @@
   },
   {
     "id": "T041",
-    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; MSP-owned self-checkout by the actor becomes requested; holder cannot mark-accept or approve their own",
+    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; holder cannot mark-accept or approve their own. Strict custody off: MSP-owned self-checkout opens and the holder checks in and transfers. On: it becomes requested; holder check-in and transfer are refused; only the holder can request check-in; another user's check-in succeeds and clears the request; caller arguments cannot spoof the requester; the holder cannot complete their own request; checkout.checkin_requested is delivered",
     "implemented": true,
     "featureIds": [
       "F089",

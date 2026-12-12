@@ -65,6 +65,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   CHECKOUT_APPROVED: { schemaRef: 'payload.CheckoutApproved.v1' },
   CHECKOUT_DECLINED: { schemaRef: 'payload.CheckoutDeclined.v1' },
   CHECKOUT_REJECTED: { schemaRef: 'payload.CheckoutRejected.v1' },
+  CHECKOUT_CHECKIN_REQUESTED: { schemaRef: 'payload.CheckoutCheckinRequested.v1' },
   CHECKOUT_REQUESTED: { schemaRef: 'payload.CheckoutRequested.v1' },
   CLIENT_ARCHIVED: { schemaRef: 'payload.ClientArchived.v1' },
   CLIENT_CREATED: { schemaRef: 'payload.ClientCreated.v1' },

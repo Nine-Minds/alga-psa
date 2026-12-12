@@ -138,6 +138,7 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'checkout.requested', entity: 'checkout', sourceEvents: ['CHECKOUT_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
   def({ name: 'checkout.approved', entity: 'checkout', sourceEvents: ['CHECKOUT_APPROVED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
   def({ name: 'checkout.rejected', entity: 'checkout', sourceEvents: ['CHECKOUT_REJECTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.checkin_requested', entity: 'checkout', sourceEvents: ['CHECKOUT_CHECKIN_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];

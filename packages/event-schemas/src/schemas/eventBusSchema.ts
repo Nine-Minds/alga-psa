@@ -171,6 +171,7 @@ import {
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
   checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
   checkoutRejectedEventPayloadSchema,
   checkoutRequestedEventPayloadSchema,
@@ -557,6 +558,7 @@ const CORE_EVENT_TYPES = [
   'CHECKOUT_REQUESTED',
   'CHECKOUT_APPROVED',
   'CHECKOUT_REJECTED',
+  'CHECKOUT_CHECKIN_REQUESTED',
   'CHECKOUT_ACCEPTED',
   'CHECKOUT_DECLINED',
   'FILE_UPLOADED',
@@ -1646,6 +1648,7 @@ export const CorePayloadSchemas = {
   CHECKOUT_REQUESTED: checkoutRequestedEventPayloadSchema,
   CHECKOUT_APPROVED: checkoutApprovedEventPayloadSchema,
   CHECKOUT_REJECTED: checkoutRejectedEventPayloadSchema,
+  CHECKOUT_CHECKIN_REQUESTED: checkoutCheckinRequestedEventPayloadSchema,
   CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
   CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
@@ -1826,6 +1829,7 @@ export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
 export type CheckoutRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_REQUESTED>;
 export type CheckoutApprovedEvent = z.infer<typeof EventSchemas.CHECKOUT_APPROVED>;
 export type CheckoutRejectedEvent = z.infer<typeof EventSchemas.CHECKOUT_REJECTED>;
+export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_CHECKIN_REQUESTED>;
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 

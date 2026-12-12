@@ -92,7 +92,6 @@ function unscoped(name: string) {
 type Fixture = {
   tenantId: string;
   userId: string;
-  holderUserId: string;
   mspClientId: string;
   clientA: string;
   contactA1: string;
@@ -113,25 +112,19 @@ async function seedTenant(): Promise<Fixture> {
   });
 
   const userId = randomUUID();
-  const holderUserId = randomUUID();
-  for (const [id, first, last, suffix] of [
-    [userId, 'Morgan', 'Tech', 'actor'],
-    [holderUserId, 'Alex', 'Holder', 'holder'],
-  ] as const) {
-    await table(tenantId, 'users').insert({
-      tenant: tenantId,
-      user_id: id,
-      username: `s5-${suffix}-${tenantId.slice(0, 8)}`,
-      hashed_password: 'not-used',
-      first_name: first,
-      last_name: last,
-      ...(hasColumn('users', 'email') ? { email: `s5-${suffix}-${tenantId.slice(0, 8)}@example.com` } : {}),
-      ...(hasColumn('users', 'user_type') ? { user_type: 'internal' } : {}),
-      ...(hasColumn('users', 'is_inactive') ? { is_inactive: false } : {}),
-      ...(hasColumn('users', 'created_at') ? { created_at: db.fn.now() } : {}),
-      ...(hasColumn('users', 'updated_at') ? { updated_at: db.fn.now() } : {}),
-    });
-  }
+  await table(tenantId, 'users').insert({
+    tenant: tenantId,
+    user_id: userId,
+    username: `s5-${tenantId.slice(0, 8)}`,
+    hashed_password: 'not-used',
+    first_name: 'Morgan',
+    last_name: 'Tech',
+    ...(hasColumn('users', 'email') ? { email: `s5-${tenantId.slice(0, 8)}@example.com` } : {}),
+    ...(hasColumn('users', 'user_type') ? { user_type: 'internal' } : {}),
+    ...(hasColumn('users', 'is_inactive') ? { is_inactive: false } : {}),
+    ...(hasColumn('users', 'created_at') ? { created_at: db.fn.now() } : {}),
+    ...(hasColumn('users', 'updated_at') ? { updated_at: db.fn.now() } : {}),
+  });
 
   const mspClientId = randomUUID();
   const clientA = randomUUID();
@@ -193,7 +186,7 @@ async function seedTenant(): Promise<Fixture> {
 
   actionAuth.tenant = tenantId;
   actionAuth.userId = userId;
-  return { tenantId, userId, holderUserId, mspClientId, clientA, contactA1, contactA2, locationA };
+  return { tenantId, userId, mspClientId, clientA, contactA1, contactA2, locationA };
 }
 
 async function cleanupTenant(tenant: string): Promise<void> {
@@ -428,19 +421,19 @@ describe('T009 / F013 / F014 — asset checkout and assignment paths emit workfl
     expect(assetActionErrorFrom(dock)).toBeNull();
     publishedWorkflowEvents.mockClear();
 
-    // Check out to user holder (distinct from actor to satisfy F090 separation of duties on subsequent transfer)
+    // Check out to user holder
     const userOut = await checkOut(
       db,
       fx.tenantId,
       { kind: 'asset', id: laptop.asset_id },
-      { kind: 'user', id: fx.holderUserId },
+      { kind: 'user', id: fx.userId },
       { actorUserId: fx.userId, source: 'manual', expectedCheckinAt: '2026-12-31T12:00:00.000Z' },
     );
     expect(publishedCalls().map((c) => c.eventType)).toEqual(['ASSET_CHECKED_OUT', 'ASSET_ASSIGNED']);
     expect(publishedCalls()[1].payload).toMatchObject({
       assetId: laptop.asset_id,
       newOwnerType: 'user',
-      newOwnerId: fx.holderUserId,
+      newOwnerId: fx.userId,
     });
     assertAllPublishedEventsSchemaValid();
     publishedWorkflowEvents.mockClear();
@@ -462,7 +455,7 @@ describe('T009 / F013 / F014 — asset checkout and assignment paths emit workfl
     expect(publishedCalls()[0].payload).toMatchObject({
       checkoutId: userOut.checkout.checkout_id,
       holderKind: 'user',
-      holderId: fx.holderUserId,
+      holderId: fx.userId,
       transfer: true,
     });
     expect(publishedCalls()[2].payload).toMatchObject({
@@ -474,7 +467,7 @@ describe('T009 / F013 / F014 — asset checkout and assignment paths emit workfl
     });
     expect(publishedCalls()[3].payload).toMatchObject({
       previousOwnerType: 'user',
-      previousOwnerId: fx.holderUserId,
+      previousOwnerId: fx.userId,
       newOwnerType: 'location',
       newOwnerId: fx.locationA,
     });

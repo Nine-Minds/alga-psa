@@ -260,6 +260,23 @@ export const checkoutRejectedEventPayloadSchema = BaseDomainEventPayloadSchema.e
 
 export type CheckoutRejectedEventPayload = z.infer<typeof checkoutRejectedEventPayloadSchema>;
 
+export const checkoutCheckinRequestedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  quantity: z.number().int().positive().optional(),
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().min(1).optional(),
+  source: checkoutSourceSchema,
+  checkinRequestedByUserId: userIdSchema,
+  checkinRequestedAt: z.string().datetime(),
+}).describe('Payload for CHECKOUT_CHECKIN_REQUESTED');
+
+export type CheckoutCheckinRequestedEventPayload = z.infer<typeof checkoutCheckinRequestedEventPayloadSchema>;
+
 export const fileUploadedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   fileId: fileIdSchema,
   uploadedByUserId: userIdSchema.optional(),
