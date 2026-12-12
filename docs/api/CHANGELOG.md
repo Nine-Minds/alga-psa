@@ -2,6 +2,44 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-11 — Software licenses REST API with protected product keys
+
+**Affected endpoints (new):** `GET`/`POST /api/v1/licenses`, `GET`/`PATCH`/`PUT`/`DELETE /api/v1/licenses/{id}`, `GET /api/v1/licenses/{id}/product-key`, `GET /api/v1/licenses/{id}/seats`, `POST /api/v1/licenses/{id}/seats/checkout`, `POST /api/v1/licenses/{id}/seats/{checkoutId}/checkin`
+
+Software licenses can now be managed over REST. A license records the product, optional client, manufacturer and vendor, seat count, purchase, expiration and termination data, and whether its seats are reassignable. Seats are handed out to a contact, an MSP user, or an asset as checkouts.
+
+**Changes:**
+
+- New RBAC resource `license` with `create`, `read`, `update` and `delete`. Default grants: `read` for Admin, Dispatcher, Finance, Manager, Project Manager and Technician; `create` and `update` for Admin, Manager and Technician; `delete` for Admin. The co-managed Seat Technician role does not receive it. Existing tenants are reconciled by migration.
+- **Product keys are never returned in plaintext by the ordinary endpoints.** List, detail, create and update return masked key metadata only (the last four characters for keys longer than four, fully masked otherwise). The key is stored in the tenant secret store, not in the database row.
+- `GET /api/v1/licenses/{id}/product-key` reveals the plaintext key. It requires `license:update` (not just `license:read`) and responds with `Cache-Control: no-store`.
+- `GET /api/v1/licenses/{id}/seats` lists seat checkouts, filtered with `status=open|closed|all`. Seat checkout and check-in require `license:update`, and checkout also requires that the caller can read the holder (record-level client scope for contacts, asset read rules for assets).
+- Creating or updating a license with a `client_id` is checked against the caller's client scope.
+- `requires_acceptance` is accepted on licenses and seat checkouts, but checkouts are currently recorded as not requiring acceptance until the acceptance flow ships.
+
+## 2026-12-11 — Knowledge base articles can be restricted to specific clients
+
+**Affected endpoints:** `GET`/`POST /api/v1/kb-articles`, `GET`/`PUT /api/v1/kb-articles/{id}`
+
+**Changes:**
+
+- New optional fields `client_scope` (`all` | `restricted`, default `all`) and `client_ids` on create and update. `restricted` limits the article to the listed clients in the client portal; a restricted article with no `client_ids` is visible to no client, never to all. On update, `client_ids` replaces the list, and omitting it leaves the list unchanged.
+- `restricted` is refused for articles with `audience: public`.
+- List rows include `client_scope`; a single-article read also includes `client_ids`. The list accepts a `client_id` filter returning only the articles restricted to that client.
+- Internal (MSP) callers are not narrowed by the restriction; it bounds client-portal and co-managed seat readers.
+
+## 2026-12-11 — `PUT /api/v1/assets/{id}/software` replaces an asset's software list
+
+**Affected endpoint (new):** `PUT /api/v1/assets/{id}/software`
+
+**Changes:**
+
+- Send the complete `software` array (at most 5000 items) to replace an asset's installed software. Titles missing from the body are marked uninstalled, never deleted, so their history is kept; an empty array uninstalls everything. A repeated identical request changes nothing.
+- Within a title, an omitted field keeps the stored value and an explicit `null` clears it. Items with the same normalized name and publisher collapse into one row, and the last one wins.
+- `install_date` accepts only a calendar date (`YYYY-MM-DD`), while `GET` returns it as a timestamp, so shorten the value before sending back what you read.
+- Requires `asset:update` on that asset (record-level), not only the coarse permission. Invalid input returns `400` naming the failing field and writes nothing.
+- On an asset linked to an RMM, the next RMM sync can overwrite changes made through this endpoint.
+
 ## 2026-12-08 — Ticket webhooks carry `ticket_origin` and `source`
 
 **Affected:** outbound ticket webhooks (`ticket.*` events), `payload_fields.ticket`, `event_filter` conditions; workflow action `tickets.find`

@@ -1,7 +1,8 @@
 # alga-migrate CLI
 
 `alga-migrate` validates and converts local package files. The MSP Manager
-pull command also downloads source feeds through read-only API requests.
+and Snipe-IT pull commands also download source feeds through read-only API
+requests.
 It never connects to a database and cannot mutate an Alga tenant.
 
 ```text
@@ -11,6 +12,7 @@ alga-migrate csv <convert-config.json>     Convert CSV/XLSX files into a package
 alga-migrate package check <package.amp>   Validate and summarize
 alga-migrate package sample <out.amp>      Write the canonical sample package
 alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds
+alga-migrate snipeit pull <out-dir>        Download Snipe-IT API feeds
 ```
 
 ## Exit codes
@@ -73,6 +75,27 @@ The number of omitted findings is `diagnosticCount - diagnostics.length`.
 Writes the canonical dependency-complete sample package (one record per
 entity group plus auxiliary rows). Useful for exercising pipelines and as a
 producer reference.
+
+## snipeit pull
+
+Downloads the Snipe-IT REST API v1 feeds the `snipeit` connector reads
+(`companies`, `locations`, `users`, `categories`, `manufacturers`, `models`,
+`statuslabels`, `suppliers`, `hardware`, `activity`) into `<out-dir>`, one
+`<feed>.json` per feed. Upload the files under **Settings → Migrations →
+Upload package → Snipe-IT → Upload pulled Snipe-IT JSON files**.
+
+| Option | Meaning |
+| --- | --- |
+| `--base-url <url>` | Snipe-IT instance URL (required, e.g. `https://snipeit.example.com`) |
+| `--page-size <n>` | Records per request: 1..500 (default 500) |
+
+The API token comes from `SNIPEIT_API_TOKEN` or a masked prompt. It is never
+written to disk, to the dump directory, or to any output. Every request is a
+read-only `GET`.
+
+```bash
+SNIPEIT_API_TOKEN=… npx alga-migrate snipeit pull ./snipeit-dump --base-url https://snipeit.example.com
+```
 
 ## mspmanager pull
 
