@@ -340,19 +340,19 @@
         "errorNegative": "Die afrondingsinterval kan nie negatief wees nie."
       },
       "newUserType": {
-        "label": "Gebruikertipe",
-        "placeholder": "Kies gebruikertipe"
+        "label": "Gebruikerstipe",
+        "placeholder": "Kies gebruikerstipe"
       },
       "newUserTypeRate": {
         "label": "Tarief",
         "placeholder": "Voer tarief in",
-        "errorNegative": "Die tarief vir die gebruikertipe kan nie negatief wees nie."
+        "errorNegative": "Die tarief vir die gebruikerstipe kan nie negatief wees nie."
       }
     },
     "userTypeRates": {
-      "title": "Tariewe per gebruikertipe",
+      "title": "Tariewe per gebruikerstipe",
       "headers": {
-        "userType": "Gebruikertipe",
+        "userType": "Gebruikerstipe",
         "rate": "Tarief"
       },
       "options": {

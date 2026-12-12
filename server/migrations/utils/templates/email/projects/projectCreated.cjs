@@ -144,7 +144,7 @@ COPY.af = {
   startDate: 'Begindatum',
   projectManager: 'Projekbestuurder',
   viewButton: 'Bekyk projek',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Nuwe projek geskep',
   textIntro: '’n Nuwe projek is geskep:',
   textView: 'Bekyk die projek hier',

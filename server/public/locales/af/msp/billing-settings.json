@@ -51,13 +51,13 @@
       }
     },
     "zeroDollar": {
-      "title": "Fakture met ’n nultotaal",
+      "title": "Nulbedragfakture",
       "description": "Bepaal hoe fakture sonder koste hanteer word.",
       "fields": {
         "handling": {
           "label": "Hantering van fakture",
           "placeholder": "Kies hoe om fakture te hanteer",
-          "help": "Kies hoe die stelsel nuutgeskepte fakture met ’n nultotaal moet hanteer."
+          "help": "Kies hoe die stelsel nuutgeskepte nulbedragfakture moet hanteer."
         },
         "suppress": {
           "label": "Onderdruk leë fakture",
@@ -69,7 +69,7 @@
         "finalized": "Skep en finaliseer"
       },
       "toast": {
-        "updated": "Die instellings vir fakture met ’n nultotaal is bygewerk."
+        "updated": "Die instellings vir nulbedragfakture is bygewerk."
       },
       "errors": {
         "load": "Die instellings kon nie gelaai word nie.",
@@ -120,7 +120,7 @@
         },
         "serviceTypes": {
           "label": "Dienstipes wat vir krediet kwalifiseer",
-          "help": "Kies of krediet op alle koste toegepas kan word of slegs op koste vir die gekose dienstipes.",
+          "help": "Kies of krediet op alle heffings toegepas kan word of slegs op heffings vir die gekose dienstipes.",
           "empty": "Geen dienstipes is opgestel nie.",
           "restricted": "Krediet is tot die gekose dienstipes beperk.",
           "mode": {

@@ -48,7 +48,7 @@
     "orderNumber": "Bestelnommer",
     "orderTotal": "Besteltotaal",
     "ordered": "Bestel",
-    "packingSlipTitle": "PAKLYS",
+    "packingSlipTitle": "PAKSTROKIE",
     "phase": "Fase",
     "pickListTitle": "VERSAMELLYS",
     "picked": "Versamel",
@@ -103,7 +103,7 @@
       "noMonthlyItems": "Geen maandelikse items",
       "noOneTimeItems": "Geen eenmalige items",
       "noPhasesDefined": "Geen fases omskryf nie",
-      "noItemsInBox": "Hierdie houer is leeg."
+      "noItemsInBox": "Hierdie boks is leeg."
     },
     "note": {
       "billedTimePortalDetail": "Kontak u diensverskaffer vir ’n uiteensetting van die gefaktureerde tyd.",
@@ -115,8 +115,8 @@
     },
     "serialNumbers": "Reeksnommers",
     "allocatedSerialsNote": "Die toegewysde reeksnommers kan verander wanneer die bestelling uitgevoer word.",
-    "stagingManifestTitle": "VERPAKKINGSMANIFES",
-    "boxNumber": "Houernr.",
+    "stagingManifestTitle": "PAKMANIFES",
+    "boxNumber": "Boksnr.",
     "project": "Projek",
     "client": "Kliënt",
     "task": "Taak",
@@ -133,7 +133,7 @@
     "ownerClient": "Kliënt",
     "statusOpen": "Oop",
     "statusSealed": "Verseël",
-    "rmaReturnSlipTitle": "RMA-TERUGSENDINGSTROKIE",
+    "rmaReturnSlipTitle": "RMA-TERUGSENDINGSBEWYS",
     "device": "Toestel",
     "vendor": "Verskaffer",
     "vendorReference": "Verskaffer se verwysing",

@@ -277,7 +277,7 @@ COPY.af = {
   notesTitle: 'Notas',
   calendarButton: 'Voeg by kalender',
   contactMsg: 'As u vrae het, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Afspraak toegewys',
   textAppointmentHeader: 'AFSPRAAKBESONDERHEDE',
   textService: 'Diens',

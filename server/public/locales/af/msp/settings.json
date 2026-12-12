@@ -211,7 +211,7 @@
         "clientOptional": "(opsioneel)",
         "primaryRole": "Primêre rol",
         "selectRole": "Kies rol",
-        "reportsTo": "Doen verslag aan",
+        "reportsTo": "Rapporteer aan",
         "reportsToOptional": "(opsioneel)",
         "selectManager": "Kies bestuurder",
         "existingContact": "Bestaande kontakpersoon",
@@ -366,7 +366,7 @@
         "placeholder": "Voer e-posadres in"
       },
       "reportsTo": {
-        "label": "Doen verslag aan",
+        "label": "Rapporteer aan",
         "placeholder": "Kies bestuurder"
       },
       "workSchedule": {
@@ -429,7 +429,7 @@
         "updateUserNotFound": "Gebruiker kon nie bygewerk word nie. Gebruiker nie gevind nie.",
         "updateFailed": "Gebruiker kon nie bygewerk word nie. Probeer weer.",
         "emailAlreadyExists": "Daar is reeds ’n gebruiker met hierdie e-posadres.",
-        "reportsToSelf": "Gebruikers kan nie aan hulself verslag doen nie.",
+        "reportsToSelf": "Gebruikers kan nie aan hulself rapporteer nie.",
         "reportsToCycle": "Dit sou ’n kringloop in die verslagdoeningstruktuur skep.",
         "invalidTimezone": "Kies ’n tydsone wat op ’n stad gebaseer is, soos America/New_York.",
         "passwordTooShort": "Die wagwoord moet minstens 8 karakters lank wees.",
@@ -3400,7 +3400,7 @@
     },
     "loading": {
       "extensions": "Laai uitbreidings…",
-      "installer": "Laai installeerder…"
+      "installer": "Installasieprogram word gelaai…"
     }
   },
   "policyManagement": {
@@ -3753,7 +3753,7 @@
         "fillRequiredFields": "Vul al die verpligte velde in.",
         "saveFailed": "Profiel kon nie gestoor word nie.",
         "emailAlreadyExists": "Daar is reeds ’n gebruiker met hierdie e-posadres.",
-        "reportsToSelf": "Gebruikers kan nie aan hulself verslag doen nie.",
+        "reportsToSelf": "Gebruikers kan nie aan hulself rapporteer nie.",
         "reportsToCycle": "Dit sou ’n kringloop in die verslagdoeningstruktuur skep."
       }
     },
@@ -3966,19 +3966,19 @@
     },
     "dashboard": {
       "atRisk": {
-        "empty": "Geen ondersteuningskaartjies loop tans gevaar om die SLA te oorskry nie.",
+        "empty": "Geen ondersteuningskaartjies is tans naby die SLA-spertyd nie.",
         "overdueHours": "{{hours}} h {{minutes}} min laat",
         "overdueMinutes": "{{minutes}} min laat",
-        "title": "Ondersteuningskaartjies met ’n dreigende SLA-oorskryding"
+        "title": "Ondersteuningskaartjies naby die SLA-spertyd"
       },
       "breachChart": {
-        "breachRate": "Oorskrydingskoers",
-        "empty": "Geen data oor oorskrydings beskikbaar nie",
-        "title": "Oorskrydings volgens prioriteit"
+        "breachRate": "Oortredingskoers",
+        "empty": "Geen data oor oortredings beskikbaar nie",
+        "title": "Oortredings volgens prioriteit"
       },
       "columns": {
         "assignee": "Toegewysde persoon",
-        "breachType": "Tipe oorskryding",
+        "breachType": "Tipe oortreding",
         "client": "Kliënt",
         "priority": "Prioriteit",
         "progress": "Vordering",
@@ -3992,15 +3992,15 @@
       },
       "labels": {
         "resolution": "Oplossing",
-        "resolutionSla": "SLA vir oplossing",
+        "resolutionSla": "SLA vir oplossingstyd",
         "response": "Reaksie",
-        "responseSla": "SLA vir reaksie"
+        "responseSla": "SLA vir reaksietyd"
       },
       "metrics": {
-        "approachingBreach": "ondersteuningskaartjies wat die SLA byna oorskry",
-        "atRisk": "SLA-oorskryding dreig",
+        "approachingBreach": "ondersteuningskaartjies naby die SLA-spertyd",
+        "atRisk": "SLA-oortreding dreig",
         "currentlyPaused": "Tans onderbreek",
-        "metBreached": "{{met}} nagekom / {{breached}} oorskry",
+        "metBreached": "{{met}} nagekom / {{breached}} nie nagekom nie",
         "overallCompliance": "Algehele nakoming",
         "pausedSla": "ondersteuningskaartjies waarvan die SLA-tydhouer onderbreek is",
         "ticketsTracked_one": "{{count}} ondersteuningskaartjie gemonitor",
@@ -4009,12 +4009,12 @@
         "ticketsTracked_many": "{{count}} ondersteuningskaartjies gemonitor"
       },
       "recentBreaches": {
-        "empty": "Geen SLA-oorskrydings in die gekose tydperk nie",
-        "title": "Onlangse oorskrydings",
+        "empty": "Geen SLA-oortredings in die gekose tydperk nie",
+        "title": "Onlangse SLA-oortredings",
         "unassigned": "Nie toegewys nie"
       },
       "trendChart": {
-        "breaches": "Oorskrydings",
+        "breaches": "Oortredings",
         "compliance": "Nakoming",
         "compliancePercent": "Nakoming %",
         "empty": "Geen tendensdata vir die gekose tydperk beskikbaar nie",
@@ -4032,7 +4032,7 @@
       "global": {
         "description": "Stel die algemene reëls vir die onderbreking van die SLA-tydhouer op.",
         "pauseOnAwaitingClient": {
-          "description": "As dit geaktiveer is, word die SLA-tydhouer outomaties onderbreek wanneer ’n ondersteuningskaartjie as “Wag op kliënt se antwoord” gemerk word. Die tydhouer hervat wanneer die kliënt antwoord of die ondersteuningskaartjie se status verander.",
+          "description": "As dit geaktiveer is, word die SLA-tydhouer outomaties onderbreek wanneer ’n ondersteuningskaartjie as “Wag op kliënt” gemerk word. Die tydhouer hervat wanneer die kliënt antwoord of die ondersteuningskaartjie se status verander.",
           "label": "Onderbreek die SLA outomaties terwyl daar op die kliënt se antwoord gewag word",
           "requiresTracking": "Aktiveer die nasporing van antwoordstatus hier bo om hierdie opsie te gebruik."
         },
@@ -4150,7 +4150,7 @@
         "recipientsLabel": "Ontvangers",
         "remove": "Verwyder",
         "title": "Kennisgewingdrempels",
-        "typeBreach": "Oorskryding",
+        "typeBreach": "Oortreding",
         "typeLabel": "Kennisgewingtipe",
         "typeWarning": "Waarskuwing",
         "viaChannels": "via {{channels}}"
@@ -4223,15 +4223,15 @@
     },
     "status": {
       "atRisk": "In gevaar",
-      "breached": "Oorskry",
+      "breached": "Nie nagekom nie",
       "onTrack": "Op koers",
       "paused": "Onderbreek",
-      "resolutionBreached": "SLA vir oplossing oorskry",
-      "responseBreached": "SLA vir reaksie oorskry",
+      "resolutionBreached": "SLA vir oplossingstyd nie nagekom nie",
+      "responseBreached": "SLA vir reaksietyd nie nagekom nie",
       "tooltip": {
-        "resolutionBreachedBy": "Oplossing: met {{time}} oorskry",
+        "resolutionBreachedBy": "Oplossing: Tyd met {{time}} oorskry",
         "resolutionRemaining": "Oplossing: {{time}} oor",
-        "responseBreachedBy": "Reaksie: met {{time}} oorskry",
+        "responseBreachedBy": "Reaksie: Tyd met {{time}} oorskry",
         "responseRemaining": "Reaksie: {{time}} oor",
         "statusLine": "SLA-status: {{status}}",
         "timerPaused": "SLA-tydhouer: onderbreek"
@@ -5053,7 +5053,7 @@
       "copySuccess": "API-sleutel na knipbord gekopieer!",
       "copyFailed": "API-sleutel kon nie na die knipbord gekopieer word nie.",
       "downloadFailed": "API-sleutel kon nie afgelaai word nie.",
-      "title": "API-sleutel geskep",
+      "title": "API-sleutel gegenereer",
       "warning": "Kopieer nou u API-sleutel. Om veiligheidsredes sal dit nie weer gewys word nie.",
       "rotationNote": "Die vorige sleutel werk nog 5 minute sodat u kan oorskakel.",
       "copy": "Kopieer na knipbord",

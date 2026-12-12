@@ -108,8 +108,8 @@
     "cadenceOwnerClient": "Volgens die kliënt se faktureringskedule",
     "billingTimingAdvance": "Vooruit",
     "billingTimingArrears": "Agterna",
-    "cadenceOwner": "Grondslag vir die skedule",
-    "billingTiming": "Tydstip van fakturering"
+    "cadenceOwner": "Grondslag vir die faktureringskedule",
+    "billingTiming": "Faktureringstydstip"
   },
   "payment": {
     "method": "Betaalmetode",
@@ -438,7 +438,7 @@
       "Fixed": "Vas",
       "Hourly": "Per uur",
       "Usage": "Verbruiksgebaseer",
-      "PrepaidBlock": "Voorafbetaalde uurblok"
+      "PrepaidBlock": "Vooruitbetaalde blok"
     },
     "quoteStatus": {
       "draft": "Konsep",
@@ -518,12 +518,12 @@
     }
   },
   "dashboard": {
-    "prepaidHours": "Voorafbetaalde ure",
+    "prepaidHours": "Vooruitbetaalde ure",
     "viewBilling": "Bekyk rekeningadministrasie"
   },
   "hourBlocks": {
-    "title": "Voorafbetaalde uurblokke",
-    "blockLabel": "Uurblok vir {{service}}",
+    "title": "Vooruitbetaalde ureblokke",
+    "blockLabel": "Ureblok vir {{service}}",
     "expiringSoon": "Verval oor {{days}} d",
     "hoursLeft": "{{hours}} h oor",
     "expires": "Verval op {{date}}",
@@ -534,8 +534,8 @@
     "validFrom": "Geldig vanaf {{date}}"
   },
   "invoiceLines": {
-    "prepaidBlockFee": "{{name}} — voorafbetaalde uurblok, {{hours}} h",
-    "overPrepaidBlock": "{{name}} (bo die limiet van die voorafbetaalde uurblok)"
+    "prepaidBlockFee": "{{name}} — vooruitbetaalde ureblok, {{hours}} h",
+    "overPrepaidBlock": "{{name}} (bo die limiet van die vooruitbetaalde ureblok)"
   },
   "bucketUsage": {
     "contractLine": "Kontrakreël vir urepoel",

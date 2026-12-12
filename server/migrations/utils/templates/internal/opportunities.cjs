@@ -131,7 +131,7 @@ const TEMPLATES = [
       },
       af: {
         title: 'U weeklikse oorsig van verkoopsgeleenthede',
-        message: 'Aksies wat dié week afgehandel moet word: {{actionsDue}}. Transaksies wat vashaak: {{stalledDeals}}. Nuwe voorstelle: {{newSuggestions}}. Verkoopsgeleenthede wat verlede week gewen is: {{winsLastWeek}}.',
+        message: 'Aksies met ’n sperdatum hierdie week: {{actionsDue}}. Transaksies wat vasgeval het: {{stalledDeals}}. Nuwe voorstelle: {{newSuggestions}}. Verkoopsgeleenthede wat verlede week gewen is: {{winsLastWeek}}.',
       },
       sv: {
         title: 'Din veckosammanfattning av affärsmöjligheter',

@@ -160,7 +160,7 @@ const COPY = {
     commentLabel: '&#x1F4AC; Opmerking',
     commentVar: '{{{comment.contentHtml}}}',
     viewButton: 'Bekyk taak',
-    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
     textHeader: 'Nuwe opmerking oor ’n taak',
     textIntro: '{{comment.author}} het ’n opmerking by die taak “{{task.name}}” in die projek “{{project.name}}” gevoeg.',
     textComment: 'Opmerking',

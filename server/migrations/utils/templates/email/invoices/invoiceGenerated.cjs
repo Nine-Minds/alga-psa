@@ -135,7 +135,7 @@ COPY.af = {
   dueDateLabel: 'Uiterste betaaldatum',
   clientLabel: 'Kliënt',
   viewButton: 'Bekyk faktuur',
-  footer: 'Aangedryf deur AlgaPSA &middot; Help spanne om in pas te bly',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Faktuur {{invoice.number}}',
   textIntro: '’n Nuwe faktuur is geskep wat u kan nagaan:',
 };

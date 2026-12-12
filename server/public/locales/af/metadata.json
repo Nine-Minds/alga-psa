@@ -244,7 +244,7 @@
     "contacts": {
       "title": "Kontakpersone",
       "detail": {
-        "fallbackTitle": "Besonderhede van die kontakpersoon",
+        "fallbackTitle": "Kontakpersoon se besonderhede",
         "activity": {
           "title": "{{contactName}} - Aktiwiteit",
           "fallbackTitle": "Aktiwiteit van die kontakpersoon"
@@ -313,7 +313,7 @@
         "title": "Voorraadstelle"
       },
       "loaners": {
-        "title": "Leentoerusting"
+        "title": "Leeneenhede"
       },
       "locations": {
         "title": "Voorraadliggings"
@@ -335,7 +335,7 @@
       },
       "title": "Voorraadbestuur",
       "transfers": {
-        "title": "Voorraadoordragte"
+        "title": "Oorplasings"
       },
       "units": {
         "title": "Voorraadeenhede"

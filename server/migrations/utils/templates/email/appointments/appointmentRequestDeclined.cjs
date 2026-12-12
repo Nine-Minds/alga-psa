@@ -256,7 +256,7 @@ COPY.af = {
   helpBody: 'Ons vra om verskoning vir enige ongerief. Dien gerus ’n nuwe versoek in vir ’n ander datum en tyd wanneer ons beskikbaar is.',
   requestButton: 'Versoek ’n ander tyd',
   contactMsg: 'As u vrae het of hulp nodig het om ’n beskikbare tyd te kry, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}. Ons span help u graag om ’n tyd te vind wat u pas.',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Terugvoer oor u afspraakversoek',
   textDetailsHeader: 'OORSPRONKLIKE VERSOEK',
   textService: 'Diens',

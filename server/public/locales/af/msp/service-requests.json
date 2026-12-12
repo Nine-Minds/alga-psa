@@ -617,7 +617,7 @@
     },
     "toolbar": {
       "undo": "Maak ongedaan",
-      "redo": "Herhaal",
+      "redo": "Herdoen",
       "mode": "Redigeermodus",
       "edit": "Wysig",
       "tryIt": "Probeer dit",
@@ -843,7 +843,7 @@
             "5": "Uitstekend"
           },
           "10": {
-            "1": "Verskriklik",
+            "1": "Uiters swak",
             "2": "Baie swak",
             "3": "Swak",
             "4": "Ondergemiddeld",
@@ -988,7 +988,7 @@
     "alreadySubmitted": "Hierdie versoek is reeds ingedien.",
     "viewTicket": "Bekyk die ondersteuningskaartjie",
     "noTicket": "Geen ondersteuningskaartjie is vir hierdie versoek geskep nie.",
-    "action": "Dien namens ’n kliënt in…",
+    "action": "Dien namens ’n kontakpersoon in…",
     "actionShort": "Dien namens ’n kliënt in",
     "noAccess": {
       "title": "U kan nie diensversoeke indien nie",

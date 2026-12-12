@@ -984,7 +984,7 @@
       "after": "Teks ná die merker",
       "before": "Teks voor die merker",
       "between": "Teks tussen skeidingstekens",
-      "regex": "Reguliere uitdrukking (gevorderd)"
+      "regex": "Regulêre uitdrukking (gevorderd)"
     },
     "fields": {
       "bodyText": "Boodskapteks",
@@ -1030,7 +1030,7 @@
       "occurrence": "Voorkoms",
       "onNoMatch": "As geen kliënt ooreenstem nie",
       "pattern": "Patroon (vasleggingsgroep 1 bevat die kliëntnaam)",
-      "regexPlaceholder": "Reguliere uitdrukking",
+      "regexPlaceholder": "Regulêre uitdrukking",
       "saving": "Word gestoor…",
       "startDelimiter": "Beginskeidingsteken",
       "update": "Werk reël by",
@@ -1064,7 +1064,7 @@
       "contains": "bevat",
       "endsWith": "eindig op",
       "equals": "is gelyk aan",
-      "matchesRegex": "pas by die reguliere uitdrukking",
+      "matchesRegex": "pas by die regulêre uitdrukking",
       "startsWith": "begin met"
     },
     "summary": {
@@ -1149,7 +1149,7 @@
       "orderingMismatch": "Die volgorde van die reëls stem nie met die huidige stel reëls ooreen nie.",
       "clientNotFound": "Die kliënt is nie gevind nie.",
       "aliasAlreadyAssigned": "Die alias “{{alias}}” is reeds aan ’n kliënt toegewys.",
-      "invalidRegex": "Ongeldige reguliere uitdrukking.",
+      "invalidRegex": "Ongeldige regulêre uitdrukking.",
       "fallbackDestinationRequired": "Kies ’n alternatiewe bestemming as die reël boodskappe daarheen moet stuur wanneer geen kliënt ooreenstem nie."
     },
     "inboundDefaults": {

@@ -151,7 +151,7 @@ const COPY = {
     assignedTo: 'Toegewys aan',
     fallbackPrefix: 'Werk die knoppies nie?',
     fallbackLink: 'Maak die opname oop',
-    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op dieselfde bladsy',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   },
   sv: {
     headerLabel: 'Begäran om återkoppling',

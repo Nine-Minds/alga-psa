@@ -103,16 +103,16 @@
       "prepaidBlock": {
         "due": "{{trigger}} · faktureerbaar op {{date}}",
         "trigger": {
-          "contract_start": "Voorafbetaalde blok: kontrakbegin",
-          "exhaustion": "Voorafbetaalde blok: opgebruik",
-          "threshold": "Voorafbetaalde blok: verbruiksdrempel",
-          "expiry": "Voorafbetaalde blok: vervaldatum",
-          "renewal": "Voorafbetaalde blok: hernuwing",
-          "manual": "Voorafbetaalde blok: handmatig uitgereik"
+          "contract_start": "Vooruitbetaalde blok: kontrakbegin",
+          "exhaustion": "Vooruitbetaalde blok: opgebruik",
+          "threshold": "Vooruitbetaalde blok: verbruiksdrempel",
+          "expiry": "Vooruitbetaalde blok: vervaldatum",
+          "renewal": "Vooruitbetaalde blok: hernuwing",
+          "manual": "Vooruitbetaalde blok: handmatig uitgereik"
         },
-        "stalePendingWarning": "{{count}} hangende voorafbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word.",
-        "stalePendingWarning_one": "{{count}} hangende voorafbetaalde blok wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfaktuur sodat die teruggehoue tyd gefaktureer kan word.",
-        "stalePendingWarning_other": "{{count}} hangende voorafbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word."
+        "stalePendingWarning": "{{count}} hangende vooruitbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word.",
+        "stalePendingWarning_one": "{{count}} hangende vooruitbetaalde blok wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfaktuur sodat die teruggehoue tyd gefaktureer kan word.",
+        "stalePendingWarning_other": "{{count}} hangende vooruitbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word."
       }
     },
     "actions": {
@@ -591,7 +591,7 @@
         "project_deposit_credits": "krediete vir projekdeposito’s",
         "workflow_events": "werkvloeigebeurtenisse",
         "accounting_export": "uitvoer na die rekeningkundige stelsel",
-        "replenishment_status": "status van aanvulling van voorafbetaalde blokke",
+        "replenishment_status": "status van aanvulling van vooruitbetaalde blokke",
         "autopay": "outomatiese betaling"
       }
     }
@@ -636,7 +636,7 @@
       "bulkUnfinalizeFailed": "Die fakture kon nie heropen word nie. Probeer weer.",
       "bulkUnfinalizeInvoiceFailed": "{{invoiceNumber}} kon nie heropen word nie: {{reason}}",
       "explainThis": "Verduidelik dit",
-      "usedHourBlockExplanation": "Toe hierdie faktuur gefinaliseer is, het die voorafbetaalde ure vir tydinskrywings beskikbaar geword. Tyd is sedertdien aan die blok toegewys. As u die faktuur heropen, verval die blok terwyl dié toewysings en latere heffings steeds daarvan kan afhang. Om fakturering konsekwent te hou, kan fakture vir blokke wat al gebruik is, nie heropen word nie, selfs al is die tyd later omgekeer. Oorweeg ’n afsonderlike aanpassing of kredietnota om die faktuur reg te stel."
+      "usedHourBlockExplanation": "Toe hierdie faktuur gefinaliseer is, het die vooruitbetaalde ure vir tydinskrywings beskikbaar geword. Tyd is sedertdien aan die blok toegewys. As u die faktuur heropen, verval die blok terwyl dié toewysings en latere heffings steeds daarvan kan afhang. Om fakturering konsekwent te hou, kan fakture vir blokke wat al gebruik is, nie heropen word nie, selfs al is die tyd later omgekeer. Oorweeg ’n afsonderlike aanpassing of kredietnota om die faktuur reg te stel."
     },
     "bulk": {
       "actionBar": {
@@ -825,7 +825,7 @@
     },
     "cycles": {
       "weekly": "Weekliks",
-      "bi-weekly": "Tweeweekliks",
+      "bi-weekly": "Elke twee weke",
       "monthly": "Maandeliks",
       "quarterly": "Kwartaalliks",
       "semi-annually": "Halfjaarliks",
@@ -924,20 +924,20 @@
     },
     "syncFeedback": {
       "synced": "Die faktuur is met {{provider}} gesinchroniseer.",
-      "failed": "Sinchronisering met {{provider}} het misluk: {{reason}}",
-      "failedNoReason": "Sinchronisering met {{provider}} het misluk. Gaan die lys “Mislukte bewerkings” op die bladsy vir rekeningkundige integrasie na.",
+      "failed": "Sinchronisasie met {{provider}} het misluk: {{reason}}",
+      "failedNoReason": "Sinchronisasie met {{provider}} het misluk. Gaan die lys “Mislukte bewerkings” op die bladsy vir rekeningkundige integrasie na.",
       "skipped": "Die faktuur is oorgeslaan en nie na {{provider}} gestuur nie: {{reason}}",
       "skippedNoReason": "Die faktuur is oorgeslaan en nie na {{provider}} gestuur nie.",
-      "pending": "Die faktuur is in die tou vir sinchronisering met {{provider}} en is nog nie verwerk nie.",
+      "pending": "Die faktuur is in die tou vir sinchronisasie met {{provider}} en is nog nie verwerk nie.",
       "unknown": "Daar kon nie vasgestel word of die faktuur met {{provider}} gesinchroniseer is nie.",
-      "notRun": "Sinchronisering met {{provider}} is nie uitgevoer nie: {{reason}}",
-      "notRunNoReason": "Sinchronisering met {{provider}} is nie uitgevoer nie.",
-      "error": "Sinchronisering het misluk: {{error}}",
+      "notRun": "Sinchronisasie met {{provider}} is nie uitgevoer nie: {{reason}}",
+      "notRunNoReason": "Sinchronisasie met {{provider}} is nie uitgevoer nie.",
+      "error": "Sinchronisasie het misluk: {{error}}",
       "refusedNotFound": "Faktuur nie gevind nie.",
       "refusedPaid": "Betaalde fakture word nie met {{provider}} gesinchroniseer nie.",
       "refusedCancelled": "Fakture wat nietig verklaar of gekanselleer is, word nie met {{provider}} gesinchroniseer nie.",
-      "cycleFailed": "Sinchronisering met {{provider}} het misluk: {{reason}} Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisering.",
-      "cycleFailedNoReason": "Sinchronisering met {{provider}} het misluk. Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisering."
+      "cycleFailed": "Sinchronisasie met {{provider}} het misluk: {{reason}} Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie.",
+      "cycleFailedNoReason": "Sinchronisasie met {{provider}} het misluk. Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie."
     },
     "paymentLink": {
       "copy": "Kopieer betalingskakel",
@@ -1168,7 +1168,7 @@
     "recipients": {
       "title": "Ontvangers",
       "billingContact": "Kontakpersoon vir rekeningadministrasie",
-      "billingEmail": "E-posadres vir fakturering",
+      "billingEmail": "E-posadres vir rekeningadministrasie",
       "clientEmail": "Kliënt se e-posadres",
       "noEmailFound": "Geen e-posadres gevind nie",
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
@@ -1292,7 +1292,7 @@
       "queued": "In die tou",
       "synced": "Gesinchroniseer",
       "drift": "Afwyking",
-      "error": "Sinchroniseringsfout",
+      "error": "Sinchronisasiefout",
       "voided": "Nietig verklaar"
     },
     "tooltip": {
@@ -1386,7 +1386,7 @@
   },
   "designer": {
     "toolbar": {
-      "undo": "Ontdoen",
+      "undo": "Maak ongedaan",
       "redo": "Herdoen",
       "snap": "Lyn outomaties uit",
       "guides": "Hulplyne",
@@ -2399,11 +2399,11 @@
       },
       "label_assetSerialNumber": {
         "label": "Bate se volledige reeksnommer",
-        "description": "Die gekose bate se volledige reeksnommer, beskikbaar op volbladwerkvelle vir klante."
+        "description": "Die gekose bate se volledige reeksnommer, beskikbaar op volbladwerkvelle vir kliënte."
       },
       "label_ticketDescription": {
         "label": "Beskrywing van ondersteuningskaartjie",
-        "description": "Die beskrywing van die ondersteuningskaartjie as gewone teks, beskikbaar op volbladwerkvelle vir klante."
+        "description": "Die beskrywing van die ondersteuningskaartjie as gewone teks, beskikbaar op volbladwerkvelle vir kliënte."
       },
       "label_contactName": {
         "label": "Kontakpersoon se naam",
@@ -2768,7 +2768,7 @@
           "hint": "Nommer en titel van ondersteuningskaartjie"
         },
         "ticketDescription": {
-          "hint": "Beskrywing van die ondersteuningskaartjie wat die klant kan sien"
+          "hint": "Beskrywing van die ondersteuningskaartjie wat die kliënt kan sien"
         },
         "hours": {
           "label": "Ure"
@@ -2970,7 +2970,7 @@
         "labelClass": "Etiketklas",
         "labelFields": "Velde op die etiket",
         "labelFieldsHint": "Die skakel na die rekord (QR-kode) en die identifiseerder word altyd gewys.",
-        "worksheetPageHint": "Op papier van minstens 210 mm breed in portretformaat (A4, Letter, Legal of geskikte pasgemaakte papier) word ’n werketiket vir ’n ondersteuningskaartjie as ’n volbladwerkvel vir die klant gedruk. Dit sluit velde vir die bate se volledige reeksnommer en die beskrywing van die ondersteuningskaartjie in. Kleiner bladsye word as etikette gedruk.",
+        "worksheetPageHint": "Op papier van minstens 210 mm breed in portretformaat (A4, Letter, Legal of geskikte pasgemaakte papier) word ’n werketiket vir ’n ondersteuningskaartjie as ’n volbladwerkvel vir die kliënt gedruk. Dit sluit velde vir die bate se volledige reeksnommer en die beskrywing van die ondersteuningskaartjie in. Kleiner bladsye word as etikette gedruk.",
         "worksheetFieldsHint": "As u die laaste deel van die reeksnommer versteek, word die volledige reeksnommer ook versteek. As u die besonderhede versteek, word die beskrywing van die ondersteuningskaartjie ook versteek.",
         "notSaved": "Nog nie gestoor nie",
         "savedAt": "Gestoor {{time}}",
@@ -3117,7 +3117,7 @@
     "void": {
       "paymentsRecorded": "Keer die betalings om voordat u die faktuur nietig verklaar.",
       "paymentsRecordedManual": "Keer die betalings wat in AlgaPSA aangeteken is ({{sources}}) om voordat u hierdie faktuur nietig verklaar.",
-      "paymentsRecordedIntegration": "Daar is betalings uit u rekeningkundige stelsel ({{sources}}) op hierdie faktuur. Skrap of wysig dié betalings daar. Hulle word dan met die volgende sinchronisering hier omgekeer. U kan die betalings ook slegs in AlgaPSA omkeer.",
+      "paymentsRecordedIntegration": "Daar is betalings uit u rekeningkundige stelsel ({{sources}}) op hierdie faktuur. Skrap of wysig dié betalings daar. Hulle word dan met die volgende sinchronisasie hier omgekeer. U kan die betalings ook slegs in AlgaPSA omkeer.",
       "paymentsRecordedGateway": "Betalings vir hierdie faktuur is deur ’n betalingsverskaffer ({{sources}}) ontvang. Betaal die bedrae daar terug voordat u die faktuur nietig verklaar.",
       "paymentsRecordedMixed": "Keer die betalings op hierdie faktuur ({{sources}}) om voordat u dit nietig verklaar.",
       "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar."
@@ -3129,7 +3129,7 @@
       "notReversible": "Hierdie betaling kan nie omgekeer word nie.",
       "alreadyReversed": "Hierdie betaling is reeds omgekeer.",
       "gatewayRefundRequired": "Hierdie betaling is deur ’n betalingsverskaffer ({{method}}) ontvang. Betaal die bedrag eerder daar terug.",
-      "integrationOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling in {{provider}}. Met die volgende sinchronisering word dit hier omgekeer.",
+      "integrationOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling in {{provider}}. Met die volgende sinchronisasie word dit hier omgekeer.",
       "remoteMutateRequired": "Toegang geweier. Om ’n gesinchroniseerde betaling slegs in AlgaPSA om te keer, het u toestemming nodig om rekeningkundige data op afstand te wysig (remote-mutate).",
       "reverseFailed": "Die betaling kon nie omgekeer word nie. Probeer weer."
     }
@@ -3161,12 +3161,12 @@
     "titleForInvoice": "Teken betaling aan — {{invoiceNumber}}",
     "loading": "Faktuursaldo word gelaai…",
     "summary": {
-      "balanceDue": "Uitstaande saldo",
+      "balanceDue": "Saldo verskuldig",
       "alreadyPaid": "Reeds betaal"
     },
     "fields": {
       "amount": "Bedrag",
-      "paymentDate": "Betalingsdatum",
+      "paymentDate": "Betaaldatum",
       "method": "Betaalmetode",
       "reference": "Verwysing",
       "notes": "Notas"
@@ -3217,7 +3217,7 @@
     "notes": {
       "gatewayRefund": "Deur ’n betalingsverskaffer ({{method}}) ontvang. Betaal die bedrag eerder daar terug.",
       "alreadyReversed": "Reeds omgekeer.",
-      "providerOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling daar. Met die volgende sinchronisering word dit hier omgekeer.",
+      "providerOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling daar. Met die volgende sinchronisasie word dit hier omgekeer.",
       "algaOnlyWarning": "AlgaPSA en {{provider}} se rekords van hierdie betaling sal verskil. Die rekord in {{provider}} bly onveranderd en die betaling word hier ontkoppel."
     },
     "toasts": {

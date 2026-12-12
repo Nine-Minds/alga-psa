@@ -199,7 +199,7 @@ const COPY = {
     reviewCta: 'Gaan die kwotasie na en keur dit goed',
     closingNote: 'Kontak ons gerus as u enige vrae oor hierdie kwotasie het.',
     thankYou: 'Baie dankie,',
-    footer: 'Moontlik gemaak deur AlgaPSA',
+    footer: 'Aangedryf deur AlgaPSA',
     textHeader: 'Herinnering: Kwotasie {{quote.number}} verval op {{quote.validUntil}}',
     textDetailsHeader: 'Kwotasiebesonderhede:',
     textNoteLabel: 'Nota',

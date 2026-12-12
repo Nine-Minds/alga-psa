@@ -1,7 +1,7 @@
 {
   "section": {
     "title": "Ureblokke",
-    "description": "Voorafbetaalde ureblokke wat u na behoefte uitreik, dek slegs tyd wat nie onder ’n kontrakreël val nie. Blokke wat deur ’n kontrakreël van die tipe “Voorafbetaalde blok” uitgereik word, dek slegs tyd wat aan daardie reël toegewys is.",
+    "description": "Vooruitbetaalde ureblokke wat u na behoefte uitreik, dek slegs tyd wat nie onder ’n kontrakreël val nie. Blokke wat deur ’n kontrakreël van die tipe “Vooruitbetaalde blok” uitgereik word, dek slegs tyd wat aan daardie reël toegewys is.",
     "availableBalance": "{{hours}} h beskikbaar",
     "noBlocks": "Daar is nog geen ureblokke nie. Verkoop ’n blok aan hierdie kliënt of ken gratis ure toe.",
     "loadFailed": "Die ureblokke kon nie gelaai word nie. Probeer weer."

@@ -145,7 +145,7 @@ const COPY = {
     totalLabel: 'Totaal',
     signerLabel: 'Onderteken deur',
     cta: 'Maak die kwotasie oop',
-    footer: 'Moontlik gemaak deur AlgaPSA',
+    footer: 'Aangedryf deur AlgaPSA',
     textHeading: '’n Kliënt het u kwotasie aanvaar',
     textCta: 'Maak die kwotasie oop',
   },

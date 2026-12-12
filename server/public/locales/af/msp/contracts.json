@@ -84,7 +84,7 @@
     },
     "frequency": {
       "annually": "Jaarliks",
-      "biweekly": "Tweeweekliks",
+      "biweekly": "Elke twee weke",
       "monthly": "Maandeliks",
       "quarterly": "Kwartaalliks",
       "weekly": "Weekliks"
@@ -92,7 +92,7 @@
     "labels": {
       "billingFrequency": "Faktureringsfrekwensie",
       "timing": "Faktureringstydstip",
-      "cadenceOwner": "Grondslag vir skedule"
+      "cadenceOwner": "Grondslag vir die faktureringskedule"
     },
     "timing": {
       "advance": "Vooruit",
@@ -335,7 +335,7 @@
     },
     "frequency": {
       "annually": "Jaarliks",
-      "biweekly": "Tweeweekliks",
+      "biweekly": "Elke twee weke",
       "semi_annually": "Halfjaarliks",
       "weekly": "Weekliks"
     },
@@ -1682,7 +1682,7 @@
       "recurring": {
         "frequency": {
           "annually": "jaarliks",
-          "biweekly": "tweeweekliks",
+          "biweekly": "elke twee weke",
           "monthly": "maandeliks",
           "quarterly": "kwartaalliks",
           "semi-annually": "halfjaarliks",
@@ -1902,7 +1902,7 @@
       "labels": {
         "alternateFrequency": "Alternatiewe faktureringsfrekwensie:",
         "billingTiming": "Faktureringstydstip:",
-        "cadenceOwner": "Grondslag vir skedule:",
+        "cadenceOwner": "Grondslag vir die faktureringskedule:",
         "invoiceWindow": "Faktureringsvenster:",
         "recurringRate": "Herhalende tarief:",
         "service": "Diens:",
@@ -2141,7 +2141,7 @@
     },
     "recurring": {
       "cadenceOwner": {
-        "label": "Grondslag vir skedule:",
+        "label": "Grondslag vir die faktureringskedule:",
         "contractAnniversary": "Volgens die kontrak se begindatum",
         "clientBillingSchedule": "Kliënt se faktureringskedule"
       },
@@ -2288,7 +2288,7 @@
           "semi-annually": "halfjaarliks",
           "annually": "jaarliks",
           "weekly": "weekliks",
-          "biweekly": "tweeweekliks"
+          "biweekly": "elke twee weke"
         },
         "lineType": {
           "fixed": "Vas",
@@ -2332,7 +2332,7 @@
       "description": "Hierdie dienste het ’n vaste herhalende prys. U teken steeds tyd vir die dienste aan, maar fakturering berus op die vaste tarief en nie op die ure gewerk nie."
     },
     "cadenceOwner": {
-      "label": "Grondslag vir skedule",
+      "label": "Grondslag vir die faktureringskedule",
       "help": "Kies die skedule wat herhalende dienstydperke sal bepaal vir kontrakte wat uit hierdie sjabloon geskep word.",
       "client": {
         "label": "Faktureer volgens die kliënt se faktureringskedule",
@@ -2367,7 +2367,7 @@
     },
     "preview": {
       "unknownService": "Onbekende diens",
-      "cadenceOwnerLabel": "Grondslag vir skedule:",
+      "cadenceOwnerLabel": "Grondslag vir die faktureringskedule:",
       "billingTimingLabel": "Faktureringstydstip:",
       "serviceLabel": "Diens:",
       "invoiceWindowLabel": "Faktureringsvenster:"
@@ -2495,7 +2495,7 @@
       "recurringQuantity": "Herhalende hoeveelheid:"
     },
     "fixed": {
-      "cadenceOwnerLabel": "Grondslag vir skedule:",
+      "cadenceOwnerLabel": "Grondslag vir die faktureringskedule:",
       "cadenceOwner": {
         "contract": "Volgens die kontrak se begindatum",
         "client": "Kliënt se faktureringskedule"
@@ -3270,13 +3270,13 @@
     "scheduleUnavailable": "Kliëntskedule nie beskikbaar nie",
     "followsClientSchedule": "Reëls volg die kliënt se faktureringskedule ({{cycle}}).",
     "pointer": "Om teen ’n ander frekwensie te faktureer, kies “Faktureer volgens die kontrak se begindatum” hieronder.",
-    "pointerCadenceAbove": "Om teen ’n ander frekwensie te faktureer, kies “Volgens die kontrak se begindatum” onder “Grondslag vir skedule” hierbo.",
+    "pointerCadenceAbove": "Om teen ’n ander frekwensie te faktureer, kies “Volgens die kontrak se begindatum” onder “Grondslag vir die faktureringskedule” hierbo.",
     "pointerCadenceField": "Om teen ’n ander frekwensie te faktureer, stel “{{field}}” op “{{option}}”.",
     "pointerContractLines": "Om teen ’n ander frekwensie te faktureer, maak die oortjie “Kontrakreëls” oop, stel die reël op “Volgens die kontrak se begindatum” en kies die frekwensie daar.",
     "pointerContractWizard": "Om teen ’n ander frekwensie te faktureer, skep die kontrak met die kontrakassistent en kies “Faktureer volgens die kontrak se begindatum”.",
     "unknownCycle": "die kliënt se faktureringskedule",
     "cycleUnavailable": "Die kliënt se faktureringskedule kon nie gelees word nie. Reëls wat dit volg, kan dus nie hier gestoor word nie. Vra ’n administrateur vir leestoegang tot hierdie kliënt se rekeningadministrasie en probeer dan weer.",
-    "clientUnassigned": "Hierdie reël volg die kliënt se faktureringskedule, maar die kontrak is nog nie aan ’n kliënt toegewys nie. Daar is dus geen skedule om volgens te faktureer nie. Wys ’n kliënt toe of kies “Volgens die kontrak se begindatum” onder “Grondslag vir skedule” om ’n faktureringsfrekwensie vir hierdie reël te kies.",
+    "clientUnassigned": "Hierdie reël volg die kliënt se faktureringskedule, maar die kontrak is nog nie aan ’n kliënt toegewys nie. Daar is dus geen skedule om volgens te faktureer nie. Wys ’n kliënt toe of kies “Volgens die kontrak se begindatum” onder “Grondslag vir die faktureringskedule” om ’n faktureringsfrekwensie vir hierdie reël te kies.",
     "perClientPeriodWithCycle": "per faktureringstydperk van die kliënt ({{cycle}})",
     "perClientPeriod": "per faktureringstydperk van die kliënt",
     "billedPerClientPeriod": "Die reël word een keer per faktureringstydperk van die kliënt ({{cycle}}) gefaktureer.",
@@ -3296,7 +3296,7 @@
     "followsClientScheduleUnknownCycle": "Reëls volg die kliënt se faktureringskedule.",
     "selectFrequencyPlaceholder": "Kies faktureringsfrekwensie",
     "contractCadenceFrequencyRequired": "Kies hoe gereeld hierdie reël volgens die kontrak se eie skedule gefaktureer word.",
-    "contractCadenceFrequencyUnsupported": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Kies ’n ondersteunde frekwensie voordat u stoor of stel “Grondslag vir skedule” terug op die kliënt se skedule.",
+    "contractCadenceFrequencyUnsupported": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Kies ’n ondersteunde frekwensie voordat u stoor of stel “Grondslag vir die faktureringskedule” terug op die kliënt se skedule.",
     "contractCadenceNotSchedulable": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Slegs {{supported}} word ondersteun. Kies ’n ondersteunde frekwensie vir hierdie reël.",
     "contractCadenceLinesBill": "Reëls word {{frequency}} volgens die kontrak se eie skedule gefaktureer.",
     "contractCadenceLinesMixed": "Reëls word volgens hul eie skedules gefaktureer, soos op elke reël ingestel.",

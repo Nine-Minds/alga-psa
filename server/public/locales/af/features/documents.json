@@ -112,11 +112,11 @@
     "creating": "Vouer word geskep...",
     "createButton": "Skep vouer",
     "newFolderButton": "Nuwe vouer",
-    "parentLabel": "Boliggende vouer: {{folder}}",
+    "parentLabel": "Ouervouer: {{folder}}",
     "rootLabel": "/ (Hoofvlak)",
     "namePlaceholder": "Voer vouernaam in",
     "loading": "Vouers word gelaai...",
-    "rootOption": "Hoofvlak (geen vouer)",
+    "rootOption": "Hoofvlak (geen vouer nie)",
     "empty": "Geen vouers is beskikbaar nie. Dokumente sal op die hoofvlak gestoor word."
   },
   "filters": {
@@ -135,7 +135,7 @@
     "typeOptions": {
       "all": "Alle dokumenttipes",
       "pdf": "PDF",
-      "image": "Prente",
+      "image": "Afbeeldings",
       "text": "Dokumente",
       "video": "Video",
       "other": "Ander"
@@ -356,7 +356,7 @@
       "failed": "Die prent kon nie opgelaai word nie.",
       "tooLarge": "Die prent oorskry die oplaailimiet van 10 MB.",
       "notAnImage": "Slegs prentlêers kan in die redigeerder ingevoeg word.",
-      "noSession": "Meld weer aan om prente op te laai."
+      "noSession": "Meld weer aan om afbeeldings op te laai."
     }
   },
   "form": {

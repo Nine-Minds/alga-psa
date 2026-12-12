@@ -137,7 +137,7 @@
     "saveAsDraft": "Stoor as konsep",
     "completing": "Word voltooi...",
     "more": "Meer",
-    "closeDialog": "Sluit dialoogkassie",
+    "closeDialog": "Sluit dialoogvenster",
     "insertField": "Voeg veld in",
     "clearSearch": "Vee soektog uit",
     "exportCsv": "Voer CSV uit"
@@ -510,7 +510,7 @@
       },
       "card": {
         "unnamed": "Ligging sonder naam",
-        "setDefault": "Stel as verstek",
+        "setDefault": "Stel as verstek in",
         "edit": "Wysig ligging",
         "delete": "Skrap ligging",
         "addressLabel": "Adres",
@@ -837,11 +837,11 @@
       "createButton": "Skep vouer",
       "newFolderButton": "Nuwe vouer",
       "parentLabel": "Ouervouer: {{folder}}",
-      "rootLabel": "/ (Hoofvouer)",
+      "rootLabel": "/ (Hoofvlak)",
       "namePlaceholder": "Voer vouernaam in",
       "loading": "Vouers word gelaai...",
-      "rootOption": "Hoofvouer (geen vouer nie)",
-      "empty": "Geen vouers beskikbaar nie. Dokumente sal in die hoofvouer gestoor word.",
+      "rootOption": "Hoofvlak (geen vouer nie)",
+      "empty": "Geen vouers beskikbaar nie. Dokumente sal op die hoofvlak gestoor word.",
       "showAllFolders": "Wys alle vouers",
       "showEntityFolders": "Wys entiteitsvouers",
       "bulkMoveDescription_few": "Kies bestemmingsvouer vir {{count}} dokumente",
@@ -958,7 +958,7 @@
       "progressLabel": "Vordering met die oplaai van {{name}}"
     },
     "folders": {
-      "root": "Hoofvouer",
+      "root": "Hoofvlak",
       "loadFailed": "Die vouerstruktuur kon nie gelaai word nie.",
       "deleteConfirm": "Is u seker u wil die vouer “{{name}}” skrap? U kan dit slegs skrap as dit leeg is.",
       "deleteSuccess": "Die vouer “{{name}}” is suksesvol geskrap.",
@@ -981,7 +981,7 @@
     "notifications": {
       "viewAll": "Bekyk alle kennisgewings",
       "categories": {
-        "Authentication": "Verifikasie",
+        "Authentication": "Stawing",
         "Invoices": "Fakture",
         "Projects": "Projekte",
         "Tickets": "Ondersteuningskaartjies",
@@ -1108,7 +1108,7 @@
           "ratingScale": "Graderingskaal",
           "ratingLabels": "Graderingsetikette",
           "promptText": "Opnamevraag",
-          "commentPrompt": "Versoek om ’n opmerking",
+          "commentPrompt": "Versoek om opmerkings",
           "thankYouText": "Dankboodskap",
           "isDefault": "Stel as versteksjabloon",
           "enabled": "Sjabloon geaktiveer"
@@ -1165,7 +1165,7 @@
         "errors": {
           "load": "Die opnamesnellers kon nie gelaai word nie."
         },
-        "deleteConfirm": "Wil u hierdie sneller skrap? Uitnodigings wat reeds op die waglys is, sal steeds gestuur word."
+        "deleteConfirm": "Wil u hierdie sneller skrap? Uitnodigings wat reeds in die tou is, sal steeds gestuur word."
       },
       "triggerForm": {
         "titleCreate": "Skep opnamesneller",
@@ -1239,7 +1239,7 @@
     },
     "tabs": {
       "general": "Algemene instellings",
-      "userHours": "Beskikbare ure per gebruiker",
+      "userHours": "Gebruikersure",
       "serviceRules": "Diensreëls",
       "exceptions": "Uitsonderings"
     },
@@ -1259,13 +1259,13 @@
       "endTime": "Eindtyd",
       "available": "Beskikbaar",
       "cloneSettings": "Kopieer na ander gebruikers",
-      "maxAppointmentsPerDay": "Maksimum afsprake per dag"
+      "maxAppointmentsPerDay": "Maksimum aantal afsprake per dag"
     },
     "serviceRules": {
       "selectService": "Kies diens",
       "allowWithoutContract": "Laat sonder kontrak toe",
       "advanceBooking": "Maksimum aantal dae vooruit",
-      "maxAppointments": "Maksimum afsprake per dag"
+      "maxAppointments": "Maksimum aantal afsprake per dag"
     },
     "exceptions": {
       "addException": "Voeg uitsondering by",
@@ -1303,7 +1303,7 @@
       "requesterName": "Versoeker",
       "companyName": "Maatskappy",
       "service": "Diens",
-      "requestedDateTime": "Versoekte datum en tyd",
+      "requestedDateTime": "Aangevraagde datum en tyd",
       "duration": "Tydsduur",
       "preferredTechnician": "Voorkeurtegnikus",
       "linkedTicket": "Gekoppelde ondersteuningskaartjie",
@@ -2189,7 +2189,7 @@
       "select": "Kies",
       "searchPlaceholder": "Soek volgens naam, e-posadres of telefoonnommer..."
     },
-    "defaultTitle": "Dialoogkassie",
+    "defaultTitle": "Dialoogvenster",
     "confirmDelete": {
       "title": "Skrap {{itemType}}",
       "message": "Is u seker u wil “{{itemName}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
@@ -2203,7 +2203,7 @@
     "confirmAction": {
       "title": "Bevestig aksie"
     },
-    "contentTitle": "Inhoud van dialoogkassie"
+    "contentTitle": "Inhoud van dialoogvenster"
   },
   "viewDensity": {
     "compact": {

@@ -139,7 +139,7 @@ const COPY = {
 };
 
 SUBJECTS.pt = 'Limite do pacote de horas pré-pago atingido: {{client.name}}';
-SUBJECTS.af = 'Drempel vir voorafbetaalde urepoel bereik: {{client.name}}';
+SUBJECTS.af = 'Drempel vir vooruitbetaalde urepoel bereik: {{client.name}}';
 SUBJECTS.sv = 'Tröskelvärde för förbetald timpott uppnått: {{client.name}}';
 COPY.pt = {
   headerLabel: 'Limite do pacote de horas pré-pago atingido',
@@ -158,8 +158,8 @@ COPY.pt = {
   textView: 'Ver cliente em',
 };
 COPY.af = {
-  headerLabel: 'Drempel vir voorafbetaalde urepoel bereik',
-  intro: 'In <strong>{{client.name}}</strong> se voorafbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
+  headerLabel: 'Drempel vir vooruitbetaalde urepoel bereik',
+  intro: 'In <strong>{{client.name}}</strong> se vooruitbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
   capacity: 'Kapasiteit',
   used: 'Gebruik',
   consumedPercent: 'Verbruik',
@@ -167,9 +167,9 @@ COPY.af = {
   period: 'Verbruikstydperk',
   closingNote: 'Gaan die urepoel na om te voorkom dat meer ure gebruik word as wat beskikbaar is.',
   viewButton: 'Bekyk kliënt',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne in pas',
-  textHeader: 'Drempel vir voorafbetaalde urepoel bereik',
-  textIntro: 'In {{client.name}} se voorafbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Drempel vir vooruitbetaalde urepoel bereik',
+  textIntro: 'In {{client.name}} se vooruitbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
   textClosingNote: 'Gaan die urepoel na om te voorkom dat meer ure gebruik word as wat beskikbaar is.',
   textView: 'Bekyk kliënt by',
 };

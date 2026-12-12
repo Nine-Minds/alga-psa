@@ -40,7 +40,7 @@
         "disabled": "Gedeaktiveer"
       },
       "actions": {
-        "setDefault": "Stel as verstek"
+        "setDefault": "Stel as verstek in"
       },
       "toasts": {
         "created": "Sjabloon geskep",

@@ -390,7 +390,7 @@
       },
       "userTypeRates": {
         "addNewRateLabel": "Voeg nuwe tarief by",
-        "heading": "Tariewe per gebruikertipe",
+        "heading": "Tariewe per gebruikerstipe",
         "options": {
           "administrator": "Administrateur",
           "consultant": "Konsultant",
@@ -401,10 +401,10 @@
         "perHourSuffix": "/uur",
         "selectTypePlaceholder": "Kies tipe",
         "tooltip": "Stel verskillende uurtariewe in vir spesifieke tipes gebruikers wat aan hierdie diens werk. Hierdie tariewe vervang die diens se verstekuurtarief.",
-        "userTypeSrLabel": "Gebruikertipe",
+        "userTypeSrLabel": "Gebruikerstipe",
         "validation": {
-          "duplicateType": "Daar is reeds ’n spesifieke tarief vir hierdie gebruikertipe.",
-          "selectTypeAndRate": "Kies ’n gebruikertipe en voer ’n geldige tarief van nul of meer in."
+          "duplicateType": "Daar is reeds ’n spesifieke tarief vir hierdie gebruikerstipe.",
+          "selectTypeAndRate": "Kies ’n gebruikerstipe en voer ’n geldige tarief van nul of meer in."
         }
       }
     },

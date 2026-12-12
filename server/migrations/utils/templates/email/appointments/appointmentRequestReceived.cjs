@@ -275,7 +275,7 @@ COPY.af = {
   nextTitle: 'Wat gebeur volgende?',
   nextBody: 'Ons span sal u versoek nagaan en bevestig of die tyd beskikbaar is. Ons sal u per e-pos in kennis stel sodra u afspraak goedgekeur is of as enige wysigings nodig is. Ons reageer gewoonlik binne {{responseTime}}.',
   contactMsg: 'As u vrae het of u versoek wil wysig, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Afspraakversoek ontvang',
   textRefLabel: 'Verwysingsnommer',
   textDetailsHeader: 'BESONDERHEDE VAN DIE VERSOEK',

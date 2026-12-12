@@ -308,7 +308,7 @@ COPY.af = {
   cancellationTitle: 'Kansellasiebeleid',
   rescheduleMsg: 'As u hierdie afspraak wil verskuif of kanselleer, laat weet ons asseblief minstens {{minimumNoticeHours}} uur vooraf. Stuur ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
   reminderMsg: 'Ons sal u voor u afspraak ’n herinnering stuur. Tot binnekort!',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Afspraak bevestig',
   textAppointmentHeader: 'U AFSPRAAK',
   textService: 'Diens',

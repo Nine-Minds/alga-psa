@@ -135,7 +135,7 @@ COPY.af = {
   dueDateLabel: 'Uiterste betaaldatum',
   daysOverdueLabel: 'Dae agterstallig',
   viewButton: 'Bekyk faktuur',
-  footer: 'Aangedryf deur AlgaPSA &middot; Help spanne om in pas te bly',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Betaling agterstallig',
   textIntro: 'Die betaling vir faktuur #{{invoice.number}} is agterstallig:',
 };

@@ -78,7 +78,7 @@
       "created": "Geskep",
       "closed": "Gesluit",
       "openNow": "Tans oop",
-      "awaitingCustomer": "Wag op die kliënt",
+      "awaitingCustomer": "Wag op die kliënt se antwoord",
       "awaitingInternal": "Wag op ’n interne antwoord",
       "under2Days": "Minder as 2 dae",
       "days2To7": "2 tot 7 dae",
@@ -161,7 +161,7 @@
         "description": "Sien hoe lank ondersteuningskaartjies al oop is, wie moet antwoord en watter aktiewe ondersteuningskaartjies die oudste is."
       },
       "emailChannelHealth": {
-        "title": "Toestand van e-poskanale",
+        "title": "Status van e-poskanale",
         "description": "Hoeveel e-pos inkom, hoe vinnig ondersteuningskaartjies geskep word en hoe goed die posbusverbindings werk."
       },
       "timeUtilization": {

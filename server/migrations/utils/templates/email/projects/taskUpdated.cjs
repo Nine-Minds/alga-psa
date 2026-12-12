@@ -141,7 +141,7 @@ COPY.af = {
   progress: 'Vordering',
   updatedBy: 'Bygewerk deur',
   viewButton: 'Bekyk taak',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Taak bygewerk',
   textIntro: '’n Taak in die projek {{project.name}} is bygewerk:',
   textView: 'Bekyk die taak hier',

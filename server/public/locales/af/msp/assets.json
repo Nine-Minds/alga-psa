@@ -100,7 +100,7 @@
     "searchPlaceholder": "Soek bates, kliënte en ondersteuningskaartjies…",
     "empty": "Nog geen resultate nie. Probeer ’n ander sleutelwoord.",
     "groups": {
-      "quickActions": "Kitsaksies",
+      "quickActions": "Vinnige aksies",
       "assets": "Bates",
       "hints": "Wenke"
     },
@@ -714,7 +714,7 @@
       "vendor": "Verskaffer",
       "purchaseCost": "Aankoopkoste",
       "orderNumber": "Bestelnr.",
-      "billingProfile": "Profiel vir rekeningadministrasie",
+      "billingProfile": "Faktureringsprofiel",
       "ownership": "Eienaarskap"
     },
     "placeholders": {
@@ -1924,7 +1924,7 @@
     "assignDialogTitle": "Wys hierdie bate toe",
     "sharedWorkspace": "Gedeelde werkruimte",
     "sharedWorkspaceValue": "{{name}} · aantal gebruikers: {{count}}",
-    "billingProfile": "Profiel vir rekeningadministrasie",
+    "billingProfile": "Faktureringsprofiel",
     "lastAudited": "Laas geoudit",
     "importedFrom": "Ingevoer vanaf"
   },
@@ -2085,7 +2085,7 @@
       "contactUnavailable": "Die gekose kontakpersoon is nie vir hierdie kliënt beskikbaar nie.",
       "vendorUnavailable": "Die gekose verskaffer is nie beskikbaar nie.",
       "workspaceMember": "Hierdie bate behoort aan ’n gedeelde werkruimte en kan dus nie aan een persoon toegewys word nie.",
-      "billingProfileUnavailable": "Die gekose profiel vir rekeningadministrasie is nie vir hierdie kliënt beskikbaar nie."
+      "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie."
     },
     "assetGroup": {
       "not_found": "Die bategroep is nie gevind nie.",
@@ -2193,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Bates",
+    "title": "Toerusting",
     "empty": "Geen bates is aan hierdie kontakpersoon toegewys nie.",
     "sharedWorkspaces": "Gedeelde werkruimtes",
     "memberCount_one": "{{count}} bate",

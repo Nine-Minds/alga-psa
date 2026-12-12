@@ -2152,7 +2152,7 @@
     "undoneToast": "Installasie ongedaan gemaak. Die item is weer gereedgesit.",
     "undoInstall": "Maak installasie ongedaan",
     "boxesHeading": "Bokse",
-    "noBoxes": "Daar is nog geen bokse nie. Skep ’n boks, pak items daarin en druk dan die etiket en paklys.",
+    "noBoxes": "Daar is nog geen bokse nie. Skep ’n boks, pak items daarin en druk dan die etiket en pakmanifes.",
     "boxPosition": "Boks {{n}} van {{total}}",
     "boxSealed": "Verseël",
     "boxOpen": "Oop",
@@ -2160,7 +2160,7 @@
     "unpack": "Pak uit",
     "boxLabel": "Etiket",
     "boxAllLabels": "Alle etikette",
-    "manifest": "Paklys",
+    "manifest": "Pakmanifes",
     "reopen": "Heropen",
     "seal": "Verseël",
     "editBox": "Wysig boks",
@@ -2233,7 +2233,7 @@
       "location": "Waar die boks is",
       "noLocation": "Nie ingestel nie",
       "locationNote": "Rak / vak",
-      "notes": "Notas (op die paklys gedruk)",
+      "notes": "Notas (op die pakmanifes gedruk)",
       "create": "Skep boks"
     },
     "pack": {

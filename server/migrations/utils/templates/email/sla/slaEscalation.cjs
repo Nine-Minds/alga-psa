@@ -289,7 +289,7 @@ const COPY = {
     assignedTo: 'Toegewys aan',
     callToAction: 'Gaan asseblief hierdie ondersteuningskaartjie na en doen die nodige.',
     viewButton: 'Bekyk ondersteuningskaartjie',
-    footer: 'Aangedryf deur AlgaPSA &middot; Ons help spanne om saam te werk',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
     textHeader: 'ESKALASIE VAN ONDERSTEUNINGSKAARTJIE: vlak {{escalationLevel}}',
     textGreeting: 'Hallo {{recipientName}},',
     textIntro: 'Weens kommer oor die nakoming van die SLA is ’n ondersteuningskaartjie na u geëskaleer. U is as eskalasiebestuurder bygevoeg.',

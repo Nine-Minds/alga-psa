@@ -205,7 +205,7 @@
   },
   "aiBalance": {
     "title": "AI-krediete",
-    "subtitle": "Voorafbetaalde krediete dek die koste van AI-funksies op hierdie toestel. U koop krediete in die Nine Minds-winkel.",
+    "subtitle": "Vooruitbetaalde krediete dek die koste van AI-funksies op hierdie toestel. U koop krediete in die Nine Minds-winkel.",
     "refresh": "Verfris",
     "unreachable": "Die AI-diens kon nie bereik word om u kredietsaldo te laai nie. Probeer binnekort weer.",
     "blockedPendingConsent": "AI bly geblokkeer totdat u hierbo toestemming vir datadeling verleen. Geen krediete word gebruik terwyl AI gedeaktiveer is nie.",
@@ -220,7 +220,7 @@
     "creditsUnit": "krediete",
     "included": "Ingesluit (maandeliks)",
     "resetsMonthly": "word elke siklus teruggestel",
-    "topup": "Ekstra krediete (bly beskikbaar)",
+    "topup": "Bygekoopte krediete (bly beskikbaar)",
     "carriesOver": "word oorgedra",
     "manage": {
       "heading": "Koop krediete of bestuur die intekening",

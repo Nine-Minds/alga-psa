@@ -38,7 +38,7 @@
       "saveChanges": "Stoor wysigings"
     },
     "notifications": {
-      "title": "Voorkeure vir kennisgewings",
+      "title": "Kennisgewingvoorkeure",
       "viewSwitcher": {
         "email": "E-pos",
         "internal": "Intern"
@@ -92,7 +92,7 @@
       "roles": "Rolle",
       "sessions": "Sessies",
       "sso": "Enkelaanmelding",
-      "permissions": "Toegangsregte",
+      "permissions": "Toestemmings",
       "userRoles": "Gebruikersrolle",
       "policies": "Beleide",
       "apiKeys": "API-sleutels",
@@ -102,7 +102,7 @@
     },
     "loading": {
       "roles": "Rolinstellings word gelaai...",
-      "permissions": "Instellings vir toegangsregte word gelaai...",
+      "permissions": "Instellings vir toestemmings word gelaai...",
       "userRoles": "Instellings vir gebruikersrolle word gelaai...",
       "policies": "Beleidsinstellings word gelaai...",
       "apiKeys": "Instellings vir API-sleutels word gelaai...",

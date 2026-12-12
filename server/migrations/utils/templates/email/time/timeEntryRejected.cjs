@@ -157,7 +157,7 @@ COPY.af = {
   rejectedBy: 'Afgekeur deur',
   reason: 'Rede',
   viewButton: 'Bekyk tydinskrywing',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde golflengte',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Tydinskrywing afgekeur',
   textIntro: 'U tydinskrywing is afgekeur:',
   textView: 'Bekyk die tydinskrywing hier',

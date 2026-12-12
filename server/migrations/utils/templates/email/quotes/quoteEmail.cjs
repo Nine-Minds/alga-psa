@@ -199,7 +199,7 @@ const COPY = {
     reviewCta: 'Gaan die kwotasie na en keur dit goed',
     attachmentNote: 'Die kwotasie is as ’n PDF by hierdie e-posboodskap aangeheg. Kontak ons gerus as u enige vrae het.',
     thankYou: 'Baie dankie,',
-    footer: 'Moontlik gemaak deur AlgaPSA',
+    footer: 'Aangedryf deur AlgaPSA',
     textHeader: 'Kwotasie {{quote.number}} van {{company.name}}',
     textDetailsHeader: 'Kwotasiebesonderhede:',
     textNoteLabel: 'Nota',

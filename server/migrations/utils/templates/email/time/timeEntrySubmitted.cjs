@@ -148,7 +148,7 @@ COPY.af = {
   project: 'Projek',
   task: 'Taak',
   viewButton: 'Beoordeel tydinskrywing',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde golflengte',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Tydinskrywing ingedien',
   textIntro: '’n Tydinskrywing is vir beoordeling ingedien:',
   textView: 'Beoordeel die tydinskrywing hier',

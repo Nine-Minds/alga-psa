@@ -148,7 +148,7 @@ COPY.af = {
   task: 'Taak',
   approvedBy: 'Goedgekeur deur',
   viewButton: 'Bekyk tydinskrywing',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde golflengte',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Tydinskrywing goedgekeur',
   textIntro: 'U tydinskrywing is goedgekeur:',
   textView: 'Bekyk die tydinskrywing hier',

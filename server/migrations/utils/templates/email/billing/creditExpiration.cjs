@@ -200,7 +200,7 @@ COPY.af = {
   tableHeaderTransaction: 'Oorspronklike transaksie',
   closingNote: 'Gebruik hierdie krediete voor die vervaldatum sodat u dit nie verloor nie.',
   viewButton: 'Bekyk krediete',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne in pas',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Krediete verval binnekort',
   textIntro: 'Die volgende krediete vir {{client.name}} verval binnekort:',
   textCreditDetails: 'Kredietbesonderhede',

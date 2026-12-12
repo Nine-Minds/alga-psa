@@ -124,7 +124,7 @@ const COPY = {
 };
 
 SUBJECTS.pt = 'Crédito pré-pago baixo: {{client.name}}';
-SUBJECTS.af = 'Voorafbetaalde krediet raak min: {{client.name}}';
+SUBJECTS.af = 'Vooruitbetaalde krediet raak min: {{client.name}}';
 SUBJECTS.sv = 'Förbetalt saldo börjar ta slut: {{client.name}}';
 COPY.pt = {
   headerLabel: 'Crédito pré-pago baixo',
@@ -141,16 +141,16 @@ COPY.pt = {
   textView: 'Ver cliente em',
 };
 COPY.af = {
-  headerLabel: 'Lae voorafbetaalde kredietsaldo',
-  intro: 'Die voorafbetaalde kredietsaldo van <strong>{{client.name}}</strong> het tot onder die ingestelde drempel gedaal.',
+  headerLabel: 'Lae vooruitbetaalde kredietsaldo',
+  intro: 'Die vooruitbetaalde kredietsaldo van <strong>{{client.name}}</strong> het tot onder die ingestelde drempel gedaal.',
   available: 'Beskikbare krediet',
   threshold: 'Ingestelde drempel',
   currency: 'Geldeenheid',
   closingNote: 'Gaan die saldo na sodat die werk nie onderbreek word nie.',
   viewButton: 'Bekyk kliënt',
-  footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne in pas',
-  textHeader: 'Lae voorafbetaalde kredietsaldo',
-  textIntro: 'Die voorafbetaalde kredietsaldo van {{client.name}} het tot onder die ingestelde drempel gedaal.',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Lae vooruitbetaalde kredietsaldo',
+  textIntro: 'Die vooruitbetaalde kredietsaldo van {{client.name}} het tot onder die ingestelde drempel gedaal.',
   textClosingNote: 'Gaan die saldo na sodat die werk nie onderbreek word nie.',
   textView: 'Bekyk kliënt by',
 };

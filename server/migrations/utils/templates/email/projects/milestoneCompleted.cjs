@@ -141,7 +141,7 @@ COPY.af = {
   completedBy: 'Voltooi deur',
   projectProgress: 'Projekvordering',
   viewButton: 'Bekyk projek',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Mylpaal voltooi',
   textIntro: '’n Mylpaal in die projek {{project.name}} is voltooi:',
   textView: 'Bekyk die projek hier',

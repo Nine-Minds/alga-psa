@@ -20,7 +20,7 @@ const SUBJECTS = {
   it: 'VIOLAZIONE SLA: ticket #{{ticketNumber}} - SLA {{slaType}} superato',
   pl: 'NARUSZENIE SLA: zg\u0142oszenie #{{ticketNumber}} - SLA {{slaType}} przekroczone',
   pt: 'VIOLAÇÃO DE SLA: ticket #{{ticketNumber}} - SLA {{slaType}} excedido',
-  af: 'SLA-SKENDING: ondersteuningskaartjie #{{ticketNumber}} - SLA-tyd oorskry ({{slaType}})',
+  af: 'SLA-OORTREDING: ondersteuningskaartjie #{{ticketNumber}} - SLA-tyd oorskry ({{slaType}})',
   sv: 'SLA-brott: ärende #{{ticketNumber}} – SLA-tiden ({{slaType}}) har överskridits',
 };
 
@@ -259,7 +259,7 @@ const COPY = {
     textFooter: 'Powered by AlgaPSA',
   },
   af: {
-    headerLabel: 'SLA-skending',
+    headerLabel: 'SLA-oortreding',
     headerTitle: 'SLA-tyd oorskry ({{slaType}})',
     headerMeta: 'Ondersteuningskaartjie #{{ticketNumber}}',
     greeting: 'Hallo {{recipientName}},',
@@ -272,8 +272,8 @@ const COPY = {
     policy: 'SLA-beleid',
     callToAction: 'Gee asseblief onmiddellik aandag aan hierdie ondersteuningskaartjie.',
     viewButton: 'Bekyk ondersteuningskaartjie nou',
-    footer: 'Aangedryf deur AlgaPSA &middot; Ons help spanne om saam te werk',
-    textHeader: 'SLA-SKENDING: SLA-tyd oorskry ({{slaType}})',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'SLA-OORTREDING: SLA-tyd oorskry ({{slaType}})',
     textGreeting: 'Hallo {{recipientName}},',
     textAlert: 'Die SLA-sperdatum vir ’n ondersteuningskaartjie het verstryk. Die ondersteuningskaartjie verg onmiddellike aandag.',
     textDetailsHeader: 'Besonderhede van die ondersteuningskaartjie:',

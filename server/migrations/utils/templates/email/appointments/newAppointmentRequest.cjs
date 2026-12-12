@@ -459,7 +459,7 @@ COPY.af = {
   reviewButton: 'Gaan na en keur goed',
   reviewMsg: 'Gaan asseblief hierdie versoek na en doen wat nodig is. Die versoeker wag op bevestiging.',
   referenceMsg: 'Verwysing vir die versoek: {{referenceNumber}}',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Nuwe afspraakversoek – aksie vereis',
   textRequesterHeader: 'BESONDERHEDE VAN DIE VERSOEKER',
   textName: 'Naam',

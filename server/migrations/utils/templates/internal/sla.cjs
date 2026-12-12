@@ -98,7 +98,7 @@ const TEMPLATES = [
         message: 'VIOLAÇÃO DE SLA: o ticket #{{ticketNumber}} "{{ticketTitle}}" excedeu a meta de SLA {{slaType}}. Política: {{policyName}}. Cliente: {{clientName}}.',
       },
       af: {
-        title: 'SLA oortree',
+        title: 'SLA nie nagekom nie',
         message: 'SLA-OORTREDING: Ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” het die SLA-teikentyd vir {{slaType}} oorskry. Beleid: {{policyName}}. Kliënt: {{clientName}}.',
       },
       sv: {

@@ -135,7 +135,7 @@ COPY.af = {
   paymentDateLabel: 'Betaaldatum',
   paymentMethodLabel: 'Betaalmetode',
   viewButton: 'Bekyk faktuur',
-  footer: 'Aangedryf deur AlgaPSA &middot; Help spanne om in pas te bly',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Betaling ontvang',
   textIntro: 'Betaling vir faktuur #{{invoice.number}} is ontvang:',
 };

@@ -1342,7 +1342,7 @@
         "invalid": "Ongeldige regulêre uitdrukking: {{pattern}}",
         "exclusions": "Uitsluitings van die invoerfilter",
         "unknown": "Die verskafferdata wat die filter benodig, is onbeskikbaar. Die betrokke gebruikers bly ingesluit.",
-        "userType": "Gebruikertipe onbeskikbaar: {{count}}.",
+        "userType": "Gebruikerstipe onbeskikbaar: {{count}}.",
         "license": "Lisensiedata onbeskikbaar: {{count}}.",
         "transitive": "Met Direct sluit groeplidmaatskap ook indirekte lede in. CIPP gee moontlik slegs direkte lede terug.",
         "defaultsDescription": "Hierdie instellings geld by verstek vir alle bestuurde huurders. U kan dit vir elke huurder afsonderlik aanpas.",
@@ -2747,7 +2747,7 @@
           "lastSynced": "Laas gesinchroniseer: {{time}}"
         },
         "setup": {
-          "title": "Opstelinstruksies",
+          "title": "Opstellingsinstruksies",
           "steps": {
             "login": "Meld by u NinjaOne-kontrolepaneel aan",
             "navigate": "Gaan na “Administration → Apps → API”",
@@ -2759,7 +2759,7 @@
             "grantTypes": "Merk “Authorization code”, “Client credentials” en “Refresh token” onder “Allowed grant types”",
             "addAndCopy": "Klik op “Add” en kopieer “Client ID” en “Client Secret” na die velde hier onder"
           },
-          "docsPrefix": "Vir volledige opstelinstruksies, raadpleeg",
+          "docsPrefix": "Vir volledige opstellingsinstruksies, raadpleeg",
           "docsSection": "Afdeling 10.15",
           "docsSuffix": "in die dokumentasie.",
           "openApiSettings": "Maak NinjaOne se API-instellings oop"
@@ -3684,17 +3684,17 @@
       },
       "clientChange": {
         "title": "Skuif hierdie organisasie se toestelle?",
-        "message": "Aantal bates wat na {{client}} geskuif word: {{count}}. Die bates se toewysings aan persone, groepe en rekeningadministrasieprofiele van die vorige kliënt word verwyder.",
+        "message": "Aantal bates wat na {{client}} geskuif word: {{count}}. Die bates se toewysings aan persone, groepe en faktureringsprofiele van die vorige kliënt word verwyder.",
         "confirm": "Skuif toestelle"
       },
       "billingProfile": {
-        "label": "Rekeningadministrasieprofiel",
+        "label": "Faktureringsprofiel",
         "clientDefault": "Kliëntverstek",
-        "updateFailed": "Kon nie die rekeningadministrasieprofiel bywerk nie."
+        "updateFailed": "Kon nie die faktureringsprofiel bywerk nie."
       },
       "errors": {
         "invalidPeopleMode": "Dit is nie ’n geldige modus vir persone nie.",
-        "billingProfileUnavailable": "Daardie rekeningadministrasieprofiel is nie vir hierdie kliënt beskikbaar nie.",
+        "billingProfileUnavailable": "Daardie faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
         "mappingNotFound": "Daardie kartering bestaan nie meer nie. Verfris en probeer weer.",
         "forbidden": "U het nie toestemming om dit te verander nie.",
         "clientNotFound": "Daardie kliënt bestaan nie meer nie. Verfris en probeer weer.",
@@ -4165,7 +4165,7 @@
           "packageVersion": "Pakketweergawe",
           "projectTaskTemplate": "Projektaaksjabloon",
           "section": "Pakket",
-          "ticketTemplate": "Ondersteuningskaartjiesjabloon",
+          "ticketTemplate": "Sjabloon vir ondersteuningskaartjies",
           "title": "Teams-pakket",
           "validDomains": "Geldige domeine",
           "webResource": "Webtoepassingshulpbron"

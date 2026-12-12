@@ -141,7 +141,7 @@ COPY.af = {
   startDate: 'Begindatum',
   assignedBy: 'Toegewys deur',
   viewButton: 'Bekyk projek',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Projek toegewys',
   textIntro: 'U is aan die volgende projek toegewys:',
   textView: 'Bekyk die projek hier',

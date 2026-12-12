@@ -523,8 +523,8 @@
     "title": "Reëlitems",
     "actions": {
       "addDiscount": "Voeg afslag by",
-      "collapse": "Vou toe",
-      "expand": "Vou oop",
+      "collapse": "Vou in",
+      "expand": "Vou uit",
       "hideDiscount": "Versteek afslag",
       "remove": "Verwyder"
     },

@@ -145,7 +145,7 @@ COPY.af = {
   changes: 'Wysigings',
   closedBy: 'Gesluit deur',
   viewButton: 'Bekyk projek',
-  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne op koers',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
   textHeader: 'Projek gesluit',
   textIntro: 'Die volgende projek is gesluit:',
   textView: 'Bekyk die projek hier',
