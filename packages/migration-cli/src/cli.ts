@@ -5,6 +5,11 @@ import {
   validateAmpPackage,
 } from '@alga-psa/migration-sdk';
 import { listPullSources, runCliPull } from './pull';
+import {
+  promptSnipeItToken,
+  pullSnipeItFeedsCli,
+  snipeItTokenFromEnv,
+} from './snipeitPull';
 
 const USAGE = `alga-migrate — Alga Migration Package (AMP) tooling
 
@@ -16,6 +21,7 @@ Usage:
   alga-migrate package sample <out.amp>      Write the canonical AMP sample package.
   alga-migrate pull <source> <out-dir>       Download a source system's feeds into a directory.
   alga-migrate mspmanager pull <out-dir>     Alias for "pull mspmanager-odata".
+  alga-migrate snipeit pull <out-dir>        Download Snipe-IT API feeds into a directory.
 
 pull options:
   --since <date>       Only records created or updated on or after this date.
@@ -36,6 +42,14 @@ pull options:
   follows a redirect, because the request carries the credential. Point the CLI
   at a local mock with --allow-private-addresses; without it a private
   destination is refused before anything connects.
+
+snipeit pull options:
+  --base-url <url>   Snipe-IT instance URL (required, e.g. https://snipeit.example.com).
+  --page-size <n>    Records per request: 1..500 (default 500).
+
+  Snipe-IT credentials come from SNIPEIT_API_TOKEN or a masked prompt. They are
+  never written to disk, to the dump directory, or to this output. Every request
+  is a read-only GET.
 
 Exit codes: 0 ok, 2 invalid package, 3 I/O or conversion failure, 64 usage error.
 
@@ -184,6 +198,52 @@ async function runPull(source: string, outDir: string, flags: string[]): Promise
   }
 }
 
+async function runSnipeItPull(outDir: string, flags: string[]): Promise<never> {
+  let baseUrl: string | undefined;
+  let pageSize: number | undefined;
+  for (let index = 0; index < flags.length; index += 1) {
+    const flag = flags[index];
+    const value = flags[index + 1];
+    if (flag === '--base-url') {
+      if (!value) usageError('--base-url requires a URL.');
+      baseUrl = value;
+      index += 1;
+    } else if (flag === '--page-size') {
+      if (!value || !/^\d+$/.test(value)) usageError('--page-size requires a whole number.');
+      pageSize = Number(value);
+      index += 1;
+    } else {
+      usageError(`Unknown snipeit pull option "${flag}".`);
+    }
+  }
+  if (!baseUrl) {
+    usageError('snipeit pull requires --base-url <url>.');
+  }
+
+  let apiToken: string;
+  try {
+    apiToken = snipeItTokenFromEnv() ?? (await promptSnipeItToken());
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    process.exit(AMP_CLI_EXIT_CODES.usage);
+  }
+
+  try {
+    const result = await pullSnipeItFeedsCli({
+      outDir,
+      baseUrl,
+      apiToken,
+      pageSize,
+      log: (message) => process.stderr.write(`${message}\n`),
+    });
+    printJson(result);
+    process.exit(AMP_CLI_EXIT_CODES.ok);
+  } catch (error) {
+    process.stderr.write(`Snipe-IT pull failed: ${(error as Error).message}\n`);
+    process.exit(AMP_CLI_EXIT_CODES.ioError);
+  }
+}
+
 export async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
   switch (command) {
@@ -234,6 +294,15 @@ export async function main(argv: string[]): Promise<void> {
       }
       if (!outDir) usageError('mspmanager pull requires an output directory.');
       await runPull('mspmanager-odata', outDir, flags);
+      break;
+    }
+    case 'snipeit': {
+      const [subcommand, outDir, ...flags] = rest;
+      if (subcommand !== 'pull') {
+        usageError(`Unknown snipeit subcommand "${subcommand ?? ''}".`);
+      }
+      if (!outDir) usageError('snipeit pull requires an output directory.');
+      await runSnipeItPull(outDir, flags);
       break;
     }
     case '--help':

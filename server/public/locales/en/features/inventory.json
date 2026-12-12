@@ -490,6 +490,7 @@
       "recordInvalid": "One of the selected landed-cost records is no longer valid. Please refresh and try again."
     },
     "loaners": {
+      "alreadyCheckedOut": "This unit's linked asset is already checked out. Check it in before loaning it out.",
       "cannotLoanOut": "This unit can't be loaned out.",
       "cannotLoanOutStatus": {
         "allocated": "This unit can't be loaned out — it's currently Allocated.",
@@ -504,7 +505,12 @@
       "clientRequired": "Choose a client before loaning out the unit.",
       "conflict": "This loaner update conflicts with an existing record. Refresh and try again.",
       "dueDateInvalid": "Choose a valid due date.",
+      "holderClientMismatch": "The selected contact doesn't belong to the chosen client or this unit's owner.",
+      "holderNotFound": "The selected client or contact could not be found. Refresh and try again.",
       "invalidReferenceUnitClient": "That doesn't look like a valid record reference. Pick the unit and client from the lists.",
+      "invalidStockLocation": "The selected return location is invalid or inactive. Choose another location.",
+      "missingDefaultCompany": "Configure a default company in Settings before loaning out MSP stock.",
+      "noOpenCheckout": "No open loan checkout exists for this unit. Refresh and try again.",
       "notOnLoan": "This unit isn't out on loan.",
       "notOnLoanStatus": {
         "allocated": "This unit isn't out on loan — it's currently Allocated.",
@@ -517,7 +523,8 @@
         "returned": "This unit isn't out on loan — it's currently Returned."
       },
       "recordInvalid": "One of the selected loaner records is no longer valid. Refresh and try again.",
-      "returnLocationRequired": "Choose a return location."
+      "returnLocationRequired": "Choose a return location.",
+      "sharedMailboxContact": "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank."
     },
     "openingBalance": {
       "conflict": "The import conflicts with existing inventory records. Validate the file again and retry.",
@@ -1017,13 +1024,14 @@
     "daysOverdue": "{{n}}d overdue",
     "dueToday": "Due today",
     "dueInDays": "Due in {{n}}d",
-    "searchPlaceholder": "Search serial, MAC, client, or product",
+    "searchPlaceholder": "Search serial, MAC, client, contact, or product",
     "columns": {
       "serial": "Serial",
       "product": "Product",
       "client": "Client",
       "loaned": "Loaned",
-      "due": "Due"
+      "due": "Due",
+      "contact": "Contact"
     },
     "summary": {
       "out": "{{n}} out",
@@ -1049,8 +1057,14 @@
       "client": "Client",
       "dueDate": "Due date",
       "returnLocation": "Return to location",
-      "locationPlaceholder": "Select a location…"
-    }
+      "locationPlaceholder": "Select a location…",
+      "contact": "Contact (optional)",
+      "contactPlaceholder": "Optional — leave blank for client-level loan",
+      "contactSelectClientFirst": "Select a client first",
+      "contactLoading": "Loading contacts…",
+      "clearContact": "Clear contact"
+    },
+    "loadContactsFailed": "Couldn't load contacts for this client."
   },
   "locations": {
     "addLocation": "Add Location",

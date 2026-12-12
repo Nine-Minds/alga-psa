@@ -2704,7 +2704,17 @@
         "pullOptionUnsupported": "Este origen no puede limitar los datos de esa manera. Elija otras opciones.",
         "pullStateInvalid": "Esta importación ya avanzó, así que esa acción no corresponde. Actualice la página.",
         "pullOverLimit": "La selección es mayor de lo que una importación puede convertir. Redúzcala con una fecha posterior o excluyendo tableros.",
-        "pullAlreadyRunning": "Ya hay otra importación de esta cuenta descargando datos. Comenzará cuando esa termine."
+        "pullAlreadyRunning": "Ya hay otra importación de esta cuenta descargando datos. Comenzará cuando esa termine.",
+        "snipeItFilesInvalid": "Seleccione archivos de exportación JSON de Snipe-IT no vacíos (incluido hardware.json).",
+        "snipeItFeedMissing": "Faltan fuentes obligatorias de Snipe-IT: {{files}}.",
+        "snipeItFeedDuplicate": "Fuentes de Snipe-IT duplicadas: {{files}}. Seleccione solo un archivo por fuente.",
+        "snipeItFeedUnknown": "Archivos de Snipe-IT no reconocidos: {{files}}. Use solo los nombres JSON documentados de Snipe-IT.",
+        "snipeItUrlInvalid": "Introduzca una URL base de Snipe-IT http:// o https:// válida sin credenciales incrustadas.",
+        "snipeItUrlUnsafe": "Esa URL de Snipe-IT no es públicamente accesible o intentó una redirección. Use la URL pública canónica de Snipe-IT.",
+        "snipeItTokenMissing": "Introduzca un token de API de Snipe-IT para extraer los datos.",
+        "snipeItAuthFailed": "Snipe-IT rechazó el token de API. Verifique el token y sus permisos de lectura.",
+        "snipeItRateLimited": "Snipe-IT limitó la velocidad de la solicitud. Espere un momento e inténtelo de nuevo.",
+        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API."
       },
       "carried": {
         "title": "Historial conservado",
@@ -2988,7 +2998,24 @@
         },
         "saved": "Configuración guardada. Ejecute la verificación previa para validarla con los registros preparados.",
         "saving": "Guardando…",
-        "save": "Guardar configuración"
+        "save": "Guardar configuración",
+        "assetStatusMapping": {
+          "title": "Asignación de estados de activos",
+          "description": "Confirme cómo se asignan las etiquetas de estado de origen a los estados de activos del inquilino (preasignadas por etiqueta y tipo).",
+          "empty": "No se encontraron etiquetas de estado de origen.",
+          "kind": "Tipo: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Asignación de proveedores",
+          "description": "Opcionalmente asigne proveedores de origen a proveedores existentes. Déjelo en blanco para coincidir o crear automáticamente por nombre.",
+          "empty": "No se encontraron proveedores de origen."
+        },
+        "checkouts": {
+          "title": "Asignaciones (personal MSP)",
+          "userMappingTitle": "Asignación de usuarios MSP",
+          "userMappingDescription": "Confirme qué usuario MSP activo posee cada asignación del personal (emparejado automáticamente por correo electrónico cuando es posible).",
+          "userMappingEmpty": "No hay personal MSP en las asignaciones preparadas."
+        }
       },
       "home": {
         "title": "Migraciones",
@@ -3223,7 +3250,8 @@
         "service_policy_alerts": "Alertas de políticas de servicio",
         "service_categories": "Categorías de servicio",
         "document_folder_rules": "Reglas de carpetas de documentos",
-        "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos"
+        "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos",
+        "checkouts": "Asignaciones"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3444,6 +3472,19 @@
           "inUse": "Una importación está usando esta conexión."
         },
         "trustedCertificate": "Esta conexión acepta un certificado que el origen no puede acreditar como propio. Los datos siguen cifrados en tránsito, pero nada confirma qué servidor respondió."
+      },
+      "snipeIt": {
+        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas e historial de actividad — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
+        "modeLabel": "Método de importación",
+        "modeApi": "Conectar a la API de Snipe-IT (solo lectura)",
+        "modeFiles": "Cargar archivos JSON de Snipe-IT descargados",
+        "baseUrlLabel": "URL base de Snipe-IT",
+        "apiTokenLabel": "Token de API",
+        "tokenSecurityHint": "Se usa una sola vez para solicitudes GET de solo lectura durante esta extracción. Nunca se guarda, registra ni incluye en el paquete de migración.",
+        "accountHelp": "Mantenga la misma clave al reimportar desde esta instancia de Snipe-IT para que los activos coincidentes conserven su identidad de origen.",
+        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias, accesorios, consumibles y componentes se importan por separado.",
+        "pulling": "Extrayendo desde Snipe-IT…",
+        "connectSubmit": "Extraer e iniciar importación"
       }
     },
     "jobDetails": {

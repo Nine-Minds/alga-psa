@@ -2704,7 +2704,17 @@
         "pullOptionUnsupported": "Den här källan kan inte begränsa data på det sättet. Välj andra alternativ.",
         "pullStateInvalid": "Importen har gått vidare, så åtgärden gäller inte längre. Uppdatera sidan.",
         "pullOverLimit": "Urvalet är större än vad en import kan konvertera. Begränsa det med ett senare datum eller genom att utesluta tavlor.",
-        "pullAlreadyRunning": "En annan import för det här kontot hämtar redan data. Den här startar när den föregående är klar."
+        "pullAlreadyRunning": "En annan import för det här kontot hämtar redan data. Den här startar när den föregående är klar.",
+        "snipeItFilesInvalid": "Välj icke-tomma JSON-exportfiler från Snipe-IT (inklusive hardware.json).",
+        "snipeItFeedMissing": "Saknade obligatoriska Snipe-IT-flöden: {{files}}.",
+        "snipeItFeedDuplicate": "Duplicerade Snipe-IT-flöden: {{files}}. Välj endast en fil per flöde.",
+        "snipeItFeedUnknown": "Okända Snipe-IT-filer: {{files}}. Använd endast dokumenterade Snipe-IT JSON-filnamn.",
+        "snipeItUrlInvalid": "Ange en giltig http://- eller https://-bas-URL för Snipe-IT utan inbäddade autentiseringsuppgifter.",
+        "snipeItUrlUnsafe": "Denna Snipe-IT-URL är inte publikt nåbar eller försökte omdirigera. Använd den kanoniska publika Snipe-IT-URL:en.",
+        "snipeItTokenMissing": "Ange en Snipe-IT API-token för att hämta data.",
+        "snipeItAuthFailed": "Snipe-IT avvisade API-token. Kontrollera token och dess läsbehörigheter.",
+        "snipeItRateLimited": "Snipe-IT begränsade begäran. Vänta en stund och försök igen.",
+        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -2988,7 +2998,24 @@
         },
         "saved": "Konfigurationen har sparats. Kör förkontrollen för att validera den mot de mellanlagrade posterna.",
         "saving": "Sparar…",
-        "save": "Spara konfiguration"
+        "save": "Spara konfiguration",
+        "assetStatusMapping": {
+          "title": "Mappning av tillgångsstatus",
+          "description": "Bekräfta hur källans statusetiketter mappas till klientens tillgångsstatus (förhandskopplat efter etikett och typ).",
+          "empty": "Inga statusetiketter från källan hittades.",
+          "kind": "Typ: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Leverantörsmappning",
+          "description": "Mappa valfritt källans leverantörer till befintliga leverantörer. Lämna tomt för att automatiskt matcha eller skapa efter namn.",
+          "empty": "Inga leverantörer från källan hittades."
+        },
+        "checkouts": {
+          "title": "Utlämningar (MSP-personal)",
+          "userMappingTitle": "Mappning av MSP-användare",
+          "userMappingDescription": "Bekräfta vilken aktiv MSP-användare som innehar varje personalutlämning (automatiskt matchad via e-post när möjligt).",
+          "userMappingEmpty": "Ingen MSP-personal i förberedda utlämningar."
+        }
       },
       "home": {
         "title": "Migreringar",
@@ -3223,7 +3250,8 @@
         "service_policy_alerts": "Varningar för tjänstepolicyer",
         "service_categories": "Tjänstekategorier",
         "document_folder_rules": "Regler för dokumentmappar",
-        "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar"
+        "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar",
+        "checkouts": "Utlämningar"
       },
       "states": {
         "uploaded": "Uppladdad",
@@ -3444,6 +3472,19 @@
           "inUse": "En import använder den här anslutningen."
         },
         "trustedCertificate": "Den här anslutningen godtar ett certifikat som källan inte kan styrka är dess eget. Data är fortfarande krypterad under överföringen, men inget bekräftar vilken server som svarade."
+      },
+      "snipeIt": {
+        "instructions": "Anslut till Snipe-IT via skrivskyddat API för att hämta företag, platser, användare, kategorier, tillverkare, modeller, statusetiketter, leverantörer, hårdvara med anpassade fält, öppna utlämningar och aktivitetshistorik — eller ladda upp JSON-filer sparade med alga-migrate snipeit pull.",
+        "modeLabel": "Importmetod",
+        "modeApi": "Anslut till Snipe-IT API (skrivskyddat)",
+        "modeFiles": "Ladda upp hämtade Snipe-IT JSON-filer",
+        "baseUrlLabel": "Snipe-IT bas-URL",
+        "apiTokenLabel": "API-token",
+        "tokenSecurityHint": "Används en gång för skrivskyddade GET-förfrågningar under hämtningen. Lagras, loggas eller inkluderas aldrig i migreringspaketet.",
+        "accountHelp": "Behåll samma nyckel vid återimporter från denna Snipe-IT-instans så att matchade tillgångar behåller sin källidentitet.",
+        "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser, tillbehör, förbrukningsartiklar och komponenter importeras separat.",
+        "pulling": "Hämtar från Snipe-IT…",
+        "connectSubmit": "Hämta & starta import"
       }
     },
     "jobDetails": {

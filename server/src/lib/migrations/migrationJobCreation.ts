@@ -20,6 +20,7 @@ import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSess
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
+import { validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
 import { PullOptionUnsupported, getPuller, normalizePullOptions } from '@alga-psa/migration-sources';
@@ -72,6 +73,7 @@ const SOURCE_DISPLAY_NAMES: Record<MigrationSourceType, string | null> = {
   generic: null,
   'mspmanager-odata': 'MSP-Manager',
   'connectwise-psa-csv': 'ConnectWise-PSA',
+  snipeit: 'Snipe-IT',
 };
 
 /**
@@ -122,6 +124,10 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
     validateMspManagerFiles(files.map(({ name, size }) => ({ name, size })), bounds);
     return;
   }
+  if (sourceType === 'snipeit') {
+    validateSnipeItFiles(files.map(({ name, size }) => ({ name, size })), bounds);
+    return;
+  }
   if (files.length !== 1) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const name = files[0].name.toLowerCase();
   if (sourceType === 'amp') {
@@ -155,7 +161,10 @@ export async function createMigrationJob(
   const files = await resolveMigrationSourceFiles(knex, tenant, fileIds);
   validateFileSet(sourceType, files, input.entityType);
 
-  const sourceExport = sourceType === 'mspmanager-odata' || sourceType === 'connectwise-psa-csv';
+  const sourceExport =
+    sourceType === 'mspmanager-odata' ||
+    sourceType === 'connectwise-psa-csv' ||
+    sourceType === 'snipeit';
   // Validated here rather than at conversion time, so an unusable account key is
   // refused while the operator is still looking at the dialog. Throws
   // AMP_MSP_ACCOUNT_INVALID.

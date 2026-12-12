@@ -63,6 +63,7 @@ import {
   isPullPartName,
 } from '../migrations/pullPartAssembly';
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
+import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
 import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
@@ -377,7 +378,11 @@ async function conversionFor(
   // the uploaded file names, and the set is re-checked here: the files were
   // validated at job creation, but the job row is what this attempt reads.
   const rows = await uploadedNames(fileIds);
-  const validate = sourceType === 'connectwise-psa-csv' ? validateConnectWiseFiles : validateMspManagerFiles;
+  const validate = sourceType === 'connectwise-psa-csv'
+    ? validateConnectWiseFiles
+    : sourceType === 'snipeit'
+      ? validateSnipeItFiles
+      : validateMspManagerFiles;
   if (rows.some((row) => isPullPartName(row.name))) {
     // A pulled job's sources are the part objects a pull stored (FR22), so the
     // feed the connector reads is the assembly of its parts. The file set is
@@ -388,12 +393,16 @@ async function conversionFor(
     const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
     await downloadMigrationSources(requests, directory);
   }
+  const defaultCurrency = sourceType === 'snipeit'
+    ? (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined
+    : undefined;
   return {
     kind: 'connector',
     connector: sourceType,
     inputDir: directory,
     outputPath,
     namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
+    ...(defaultCurrency ? { defaultCurrency } : {}),
   };
 }
 

@@ -591,6 +591,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           due_at: l.due_at,
           overdue_days: l.overdue_days,
           ...(l.serial_number ? { serial_number: l.serial_number } : {}),
+          ...(l.contact_name ? { contact_name: l.contact_name } : {}),
         },
         amount_cents: l.unit_cost,
         age_days: l.overdue_days,

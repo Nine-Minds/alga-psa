@@ -301,6 +301,16 @@ export interface AssetMigrationConfiguration {
   assetTypeMapping: Record<string, string>;
   /** Target custom asset-type slug → source custom field name → target field key. */
   customFieldMapping?: Record<string, Record<string, string>>;
+  /** Optional source asset status label → tenant asset_statuses.slug override. */
+  statusMapping?: Record<string, string>;
+  /** Optional source supplier name → existing tenant vendor_id override (blank = auto match or create). */
+  vendorMapping?: Record<string, string>;
+}
+
+/** Operator-supplied checkout holder overrides. Optional when checkouts are staged. */
+export interface CheckoutMigrationConfiguration {
+  /** Source MSP user email, external identifier, or display name → active tenant MSP user_id. */
+  userMapping?: Record<string, string>;
 }
 
 /** Operator-supplied product reference data. Required when products are staged. */
@@ -338,6 +348,7 @@ export interface MigrationJobConfiguration {
   defaultClientId?: string | null;
   tickets?: TicketMigrationConfiguration;
   assets?: AssetMigrationConfiguration;
+  checkouts?: CheckoutMigrationConfiguration;
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;

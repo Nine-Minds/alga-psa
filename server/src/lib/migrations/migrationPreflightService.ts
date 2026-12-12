@@ -169,6 +169,25 @@ function buildStagedRecordSummary(
         subtitle: asNonEmptyString(payload.vendor_sku),
       };
     }
+    case 'checkouts': {
+      const holderName =
+        asNonEmptyString(payload.holder_name) ??
+        asNonEmptyString(payload.holder_user_email) ??
+        asNonEmptyString(payload.holder_kind);
+      const holderKind = asNonEmptyString(payload.holder_kind);
+      const isClosed = payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
+      const stateLabel = isClosed ? 'History (closed)' : 'Open checkout';
+      const checkedOutDate = asNonEmptyString(payload.checked_out_at)?.slice(0, 10) ?? null;
+      const dueDate = asNonEmptyString(payload.expected_checkin_at)?.slice(0, 10) ?? null;
+      return {
+        label: safeNonUuidLabel(holderName ? `${stateLabel} → ${holderName}` : stateLabel, fallback),
+        subtitle: joinParts([
+          holderKind,
+          checkedOutDate ? `Out ${checkedOutDate}` : null,
+          dueDate ? `Due ${dueDate}` : null,
+        ]),
+      };
+    }
     case 'tickets': {
       const title = asNonEmptyString(payload.title);
       return {
@@ -239,6 +258,9 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    case 'checkout':
+    case 'checkouts':
+      return 'checkout';
     case 'staged_asset':
       return 'staged_asset';
     default:
