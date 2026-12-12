@@ -249,7 +249,7 @@
   {
     "id": "F031",
     "description": "Migration creates acceptance_requests, acceptance_links (hashed tokens, expiry, revocation, use count) and append-only acceptance_decisions (decision, method, signer, comment, agreement hash and version, ip, user agent)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D1"
     ]
@@ -257,7 +257,7 @@
   {
     "id": "F032",
     "description": "Acceptance engine service creates a request for a subject and recipient, issues and revokes links, and records decisions idempotently",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D1"
     ]

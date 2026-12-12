@@ -145,7 +145,7 @@
   {
     "id": "T016",
     "description": "DB integration: acceptance engine creates request and hashed link, rejects expired/revoked/reused tokens, records one decision with ip/user agent/agreement hash, and acceptance_decisions refuses update on plain Postgres",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F031",
       "F032"
