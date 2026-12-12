@@ -103,6 +103,44 @@ describe('reduceIncomingCalls', () => {
     expect(cards[1].state).toBe('ringing');
   });
 
+  describe('more calls than the screen holds', () => {
+    /** `count` cards, each in wrap-up, each carrying the notes the agent typed. */
+    const withNotes = (count: number) => {
+      let cards = reduceIncomingCalls([], ringing, now);
+      for (let index = 2; index <= count; index += 1) {
+        cards = reduceIncomingCalls(cards, event('ringing', { callId: `call-${index}` }), now);
+      }
+      return cards.map((card) => ({ ...card, state: 'wrapUp' as const, notes: `note ${card.key}` }));
+    };
+
+    it('retires the oldest untouched card to make room', () => {
+      const cards = reduceIncomingCalls(
+        withNotes(3).map((card, index) => (index === 0 ? { ...card, notes: '' } : card)),
+        event('ringing', { callId: 'call-4' }),
+        now,
+      );
+      expect(cards.map((card) => card.key)).toEqual(['yeastar|call-2', 'yeastar|call-3', 'yeastar|call-4']);
+    });
+
+    it('keeps a fourth card rather than throwing away what the agent wrote', () => {
+      // Nothing here is droppable: every card carries notes, and notes are only
+      // ever discarded by the agent (with the card's own confirmation).
+      const cards = reduceIncomingCalls(withNotes(3), event('ringing', { callId: 'call-4' }), now);
+      expect(cards.map((card) => card.key)).toEqual([
+        'yeastar|call-1',
+        'yeastar|call-2',
+        'yeastar|call-3',
+        'yeastar|call-4',
+      ]);
+      expect(cards.map((card) => card.notes)).toEqual([
+        'note yeastar|call-1',
+        'note yeastar|call-2',
+        'note yeastar|call-3',
+        '',
+      ]);
+    });
+  });
+
   it('keys cards by provider, so two providers cannot collide on a call id', () => {
     const cards = reduceIncomingCalls(
       reduceIncomingCalls([], ringing, now),

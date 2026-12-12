@@ -176,10 +176,17 @@ function pickedParty(card: IncomingCallCardEntry): Partial<IncomingCallPayload> 
 
 function capCards(cards: IncomingCallCardEntry[]): IncomingCallCardEntry[] {
   if (cards.length <= MAX_INCOMING_CALL_CARDS) return cards;
-  // Drop the oldest wrap-up card with no notes before anything live.
-  const droppable = cards.findIndex((card) => card.state === 'wrapUp' && !hasNotes(card));
-  const index = droppable >= 0 ? droppable : 0;
-  return cards.filter((_, position) => position !== index);
+  // The oldest wrap-up card nobody typed into goes first, then the oldest
+  // untouched card of any state. Nothing the agent wrote is ever thrown away to
+  // make room: a fourth card on a busy phone is a crowded screen, while a
+  // dropped card is notes gone with no warning and nothing to copy them from.
+  // The list shrinks again as they close the ones they are done with.
+  // Only a card that was already here may go: the last one is the call ringing
+  // now, which is the one the agent is about to need.
+  const older = cards.slice(0, -1);
+  const droppable = older.findIndex((card) => card.state === 'wrapUp' && !hasNotes(card));
+  const index = droppable >= 0 ? droppable : older.findIndex((card) => !hasNotes(card));
+  return index >= 0 ? cards.filter((_, position) => position !== index) : cards;
 }
 
 /**
