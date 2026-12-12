@@ -4357,6 +4357,21 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     // is the one that carries its one-off Cc/Bcc. Only a comment of THIS close is read: a
     // resolution left without a close already mailed its own copied recipients.
     const closePairedResolutionComment = pairedExternalComment;
+    // Only a close that really carries files claims a delivery row. There the claim earns its
+    // keep — nobody should be mailed the same attachments or download links twice, and an unknown
+    // provider outcome has to be reconciled rather than repeated. A close with nothing managed
+    // attached keeps the plain retry behaviour every other ticket email has: EventEmailRetryQueue
+    // can replay it, because what a replay risks duplicating is only the notification.
+    const quotedCloseCommentIds = [...new Set(
+      [pairedInternalComment?.comment_id, pairedExternalComment?.comment_id]
+        .filter((id): id is string => typeof id === 'string'),
+    )];
+    const closeCarriesManagedFiles = quotedCloseCommentIds.length > 0 && Boolean(
+      await tenantDb(db, tenantId).table('ticket_comment_attachments')
+        .whereIn('comment_id', quotedCloseCommentIds)
+        .first(),
+    );
+    const closeDeliveryEventId = closeCarriesManagedFiles ? closeEventId : undefined;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -4509,13 +4524,13 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
         audienceContent: internalRendering ? internalCloseAudience : TICKET_FACTS_AUDIENCE,
         attachments: params.attachments ?? (internalRendering ? internalResolution.attachments : externalResolution.attachments),
         quotedComment: params.quotedComment ?? (internalRendering ? internalQuotedComment : externalQuotedComment),
-        // One delivery per actual recipient of this close, under the close's own identity: a
-        // replay finds the `sent` rows and mails nobody twice, a confirmed failure is retried,
-        // and an already-sent comment email can never suppress the close itself.
-        ...(closeEventId ? {
+        // One delivery per actual recipient of a close that carries files, under the close's own
+        // identity: a replay finds the `sent` rows and mails nobody twice, a confirmed failure is
+        // retried, and an already-sent comment email can never suppress the close itself.
+        ...(closeDeliveryEventId ? {
           delivery: {
             ledger: TICKET_CLOSE_EMAIL_LEDGER,
-            key: { close_event_id: closeEventId, recipient: email },
+            key: { close_event_id: closeDeliveryEventId, recipient: email },
             extra: { recipient_role: 'to' },
             trackCopies: true,
           },

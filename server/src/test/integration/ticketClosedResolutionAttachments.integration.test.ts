@@ -298,6 +298,21 @@ describe('ticket closed resolution attachments (migrated PostgreSQL)', () => {
     }
     expect(messages.some(mail => (mail.cc?.value ?? []).some((entry: any) => entry.address === copied))).toBe(false);
     expect(messages.some(mail => mail.to.value[0].address === blind)).toBe(false);
+    // Nothing managed rides on it, so this close claims no delivery row: an unknown provider
+    // outcome stays retryable rather than parking a plain notification nobody can resend.
+    expect(await table('ticket_close_email_deliveries')).toEqual([]);
+  });
+
+  // The overwhelming majority of closes carry no files at all. Those keep the retry behaviour
+  // every other ticket email has — the ledger exists for the ones whose attachments or download
+  // links must not be delivered twice.
+  it('leaves a close that carries no files unledgered', async () => {
+    await wireEmail({});
+
+    await closeTicket();
+
+    expect(mailFor(requester)).toBeTruthy();
+    expect(await table('ticket_close_email_deliveries')).toEqual([]);
   });
 
   // Reopened, resolved again, closed again: the audience is sent the new resolution's files and
