@@ -15,8 +15,11 @@ import {
  *
  * The true author (jane.doe@vendor.example) survives in `X-Original-From` /
  * `X-Original-Sender` / `Reply-To`. This module detects that rewrite and recovers
- * the original sender so downstream contact-matching, watch-list seeding, and
- * notifications use the human author rather than the list address.
+ * a *candidate* for the original author. The candidate is an unauthenticated
+ * claim and is never substituted for the wire `From:`: contact matching, ticket
+ * creation, watch-list seeding and notifications keep using the list address or
+ * relay. Its only legitimate use is selecting a confirmation recipient, and only
+ * when it is already a registered mailbox for the thread.
  *
  * When the author's domain does NOT enforce DMARC the list may leave `From:`
  * intact while the relay re-signs using its own bounce address. List markers and

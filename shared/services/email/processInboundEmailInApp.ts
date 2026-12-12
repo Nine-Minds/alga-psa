@@ -469,6 +469,31 @@ async function loadTicketOneOffRecipients(tenantId: string, ticketId: string): P
   }
 }
 
+/**
+ * A list-rewrite candidate is an unauthenticated claim. It may only select a
+ * confirmation recipient, and only when it already is a registered mailbox for
+ * this thread: the reply token's recipient, the ticket's contact, or an active
+ * internal user. Anything else is dropped so the relay cannot make us mail
+ * arbitrary addresses.
+ */
+async function isRegisteredThreadMailbox(params: {
+  tenantId: string;
+  ticketId: string;
+  replyToken?: string;
+  candidateEmail: string;
+  matched: { user_type?: string; contact_id?: string | null };
+}): Promise<boolean> {
+  if (params.matched.user_type === 'internal') return true;
+  if (!params.matched.contact_id) return false;
+  return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
+    const ticket = await db.table('tickets').where({ ticket_id: params.ticketId }).first('contact_name_id');
+    if (ticket?.contact_name_id && ticket.contact_name_id === params.matched.contact_id) return true;
+    if (!params.replyToken) return false;
+    const token = await db.table('email_reply_tokens').where({ token: params.replyToken, ticket_id: params.ticketId }).first('recipient_email');
+    return normalizeEmailAddress(token?.recipient_email) === params.candidateEmail;
+  });
+}
+
 async function loadInboundReplyPolicyContext(params: {
   tenantId: string;
   ticketId: string;
@@ -973,6 +998,8 @@ export async function processInboundEmailInApp(
       && options.confirmedContact.contentSha256 === canonicalReply.sha256;
   };
   const contactAttributionEmail = senderEmail;
+  // Unauthenticated list-rewrite claim; read only by confirmation-recipient selection.
+  const listCandidateEmail = normalizeEmailAddress(emailData.listSenderCandidate?.email);
   const durableExecution = options.durableExecution ?? null;
 
   const helperExecutionOptions = (kind: 'ticket' | 'comment'): InboundEmailExecutionOptions | undefined => {
@@ -1370,12 +1397,26 @@ export async function processInboundEmailInApp(
     const parsedText = parsedEmail?.sanitizedText ?? emailData.body?.text;
     const blocks = canonicalReply.blocks;
     const serializedBlocks = canonicalReply.serialized;
-    const matchedSenderContact = await resolveSenderContact({ ticketId: params.ticketId, includeUntrustedContactCandidate: true, includeUntrustedInternalCandidate: true });
+    const wireSenderContact = await resolveSenderContact({ ticketId: params.ticketId, includeUntrustedContactCandidate: true, includeUntrustedInternalCandidate: true });
+    // The wire sender wins. Only when it matches no one may the unauthenticated
+    // list candidate pick whom to ask for confirmation, never who is trusted.
+    let listCandidateContact: Awaited<ReturnType<typeof findContactByEmail>> = null;
+    if (!wireSenderContact && listCandidateEmail) {
+      const found = await findContactByEmail(listCandidateEmail, tenantId, { ticketId: params.ticketId });
+      if (found && await isRegisteredThreadMailbox({
+        tenantId, ticketId: params.ticketId, replyToken: conversationToken,
+        candidateEmail: listCandidateEmail, matched: found,
+      })) {
+        listCandidateContact = found;
+      }
+    }
+    const matchedViaListCandidate = Boolean(listCandidateContact);
+    const matchedSenderContact = wireSenderContact ?? listCandidateContact;
     const matchedSenderIsInternalUser = matchedSenderContact?.user_type === 'internal';
     const matchedSenderContactId = matchedSenderContact?.contact_id || undefined;
     const senderKind = matchedSenderIsInternalUser ? 'internal' : 'client';
 
-    if (matchedSenderIsInternalUser && !internalSenderTrusted
+    if (matchedSenderIsInternalUser && (!internalSenderTrusted || matchedViaListCandidate)
       && !confirmedInternalActorMatches(matchedSenderContact.user_id, matchedSenderContact.email)) {
       const nativeTokenReply = params.matchedBy === 'reply_token'
         && conversationToken !== undefined
@@ -1417,10 +1458,10 @@ export async function processInboundEmailInApp(
     }
 
     if (matchedSenderContact?.contact_id && !matchedSenderIsInternalUser
-      && !contactSenderTrusted
+      && (!contactSenderTrusted || matchedViaListCandidate)
       && !confirmedContactMatches(matchedSenderContact.contact_id, matchedSenderContact.matched_email ?? matchedSenderContact.email)) {
       const writer = await coManagedInboundCommentSeam.resolve(tenantId);
-      if (senderEmail) {
+      if (senderEmail || listCandidateEmail) {
         // Native contact confirmation is required for unsigned replies on ordinary PSA
         // tenants too; it must not depend on optional co-managed participation.
         const requestConfirmation = writer?.requestContactSenderConfirmation
@@ -1836,7 +1877,7 @@ export async function processInboundEmailInApp(
           }
         }
         // Not served, requester-thread token: the token is inert and thread headers decide (native writer).
-        const admission = provider
+        let admission = provider
           ? await provider.admitReplyToken(tenantId, String(token), match.metadata, {
               // Provider metadata and message headers do not prove which user authored the message.
               // Untrusted From may identify a confirmation candidate, never an admitted actor.
@@ -1844,6 +1885,17 @@ export async function processInboundEmailInApp(
               internalAttributionTrusted: internalSenderTrusted,
             })
           : null;
+        // The wire From (a list/relay address) is not a participant. Ask admission once more
+        // about the unauthenticated list candidate, forced untrusted: it can only yield a
+        // confirmation to a registered mailbox or hand a requester thread to the native
+        // writer, which applies its own candidate rules and confirmation.
+        if (provider && listCandidateEmail && admission && admission.admitted === false
+          && (admission.reason === 'not_participant' || admission.reason === 'sender_unauthenticated')) {
+          admission = await provider.admitReplyToken(tenantId, String(token), match.metadata, {
+            email: listCandidateEmail,
+            internalAttributionTrusted: false,
+          });
+        }
         // Only "not served" (or no provider) leaves the token inert: thread headers decide. Every other
         // refusal is terminal and quarantined; `acknowledge` only decides whether the sender is mailed.
         tokenInert = !admission || (admission.admitted === false && admission.reason === 'not_served');

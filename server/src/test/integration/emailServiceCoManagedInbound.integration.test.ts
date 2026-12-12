@@ -483,11 +483,9 @@ describe('email-service boot registers co-managed inbound', () => {
         provider, providerId: PROVIDER_ID, tenant: ticketTenant, rawMimeBuffer: rawMime,
         parsed: await simpleParser(rawMime), fallbackMessageId: `${provider}-list-${MARK}`,
       });
-      expect(message.from.email).toBe(contactEmail);
-      expect(message.headers).toMatchObject({
-        'x-list-candidate-sender': contactEmail,
-        'x-list-candidate-via': 'x-original-from',
-      });
+      // The wire From stays the relay; the unauthenticated list author is only a typed candidate.
+      expect(message.from.email).toBe('relay@attacker.test');
+      expect(message.listSenderCandidate).toMatchObject({ email: contactEmail, via: 'x-original-from', listAddress: 'relay@attacker.test' });
       expect(message.headers).not.toHaveProperty('x-resolved-original-sender');
       expect(message.senderAuthentication).toMatchObject({
         author: { authorization: 'confirmation_required' },
@@ -514,6 +512,74 @@ describe('email-service boot registers co-managed inbound', () => {
       if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
     }
   });
+
+  it('never lets a forged list author become the ticket sender, watcher, contact or mail recipient', async () => {
+    const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');
+    const priorSecret = process.env.NEXTAUTH_SECRET, priorOrigin = process.env.APP_BASE_URL;
+    process.env.NEXTAUTH_SECRET = 'confirmation-test-secret-0123456789-abcdef';
+    process.env.APP_BASE_URL = 'https://psa.example.test';
+    const sendEmail = vi.fn(async () => ({ success: true }));
+    registerWorkflowEmailProvider({
+      TenantEmailService: { getInstance: () => ({ sendEmail }) },
+      StaticTemplateProcessor: class { constructor(public subject: string, public html: string, public text?: string) {} async process() { return { subject: this.subject, html: this.html, text: this.text }; } },
+    } as any);
+    const forged = `support-${MARK}@bank.example`;
+    const ticket = await db('tickets').where({ tenant: ticketTenant, ticket_id: ticketId }).first('status_id', 'board_id', 'priority_id', 'client_id');
+    const inboundDefaultsId = uuidv4();
+    await db('inbound_ticket_defaults').insert({
+      id: inboundDefaultsId, tenant: ticketTenant, short_name: `forged-${MARK}`, display_name: `Forged ${MARK}`,
+      description: 'Forged list author defaults', board_id: ticket.board_id, status_id: ticket.status_id,
+      priority_id: ticket.priority_id, client_id: ticket.client_id, entered_by: techId,
+      is_active: true, is_default: false, created_at: db.fn.now(), updated_at: db.fn.now(),
+    });
+    await db('email_providers').insert({
+      id: PROVIDER_ID, tenant: ticketTenant, provider_type: 'google', provider_name: `Gmail ${MARK}`,
+      mailbox: 'support@msp.example.test', is_active: true, status: 'connected', inbound_ticket_defaults_id: inboundDefaultsId,
+      created_at: db.fn.now(), updated_at: db.fn.now(),
+    });
+    try {
+      const rawMime = Buffer.from([
+        'From: List relay <relay@attacker.test>',
+        'Sender: relay@attacker.test',
+        'To: support@msp.example.test',
+        `Subject: forged-list-${MARK}`,
+        `Message-ID: <forged-list-${MARK}@attacker.test>`,
+        'X-BeenThere: relay@attacker.test',
+        'List-Id: <relay.attacker.test>',
+        `X-Original-Sender: ${forged}`,
+        'Authentication-Results: attacker; dmarc=pass header.from=bank.example',
+        'ARC-Authentication-Results: i=1; attacker; arc=pass dkim=pass header.d=bank.example',
+        '',
+        `forged-list-body-${MARK}`,
+      ].join('\r\n'));
+      const message = await mapParsedMimeToEmailMessageDetails({
+        provider: 'imap', providerId: PROVIDER_ID, tenant: ticketTenant, rawMimeBuffer: rawMime,
+        parsed: await simpleParser(rawMime), fallbackMessageId: `imap-forged-${MARK}`,
+      });
+      expect(message.from.email).toBe('relay@attacker.test');
+      expect(message.listSenderCandidate?.email).toBe(forged);
+      const result: any = await processInbound({ tenantId: ticketTenant, providerId: PROVIDER_ID, emailData: message as any });
+      expect(result.outcome).toBe('created');
+      const created = await db('tickets').where({ tenant: ticketTenant, ticket_id: result.ticketId }).first();
+      const createdContact = created.contact_name_id
+        ? await db('contacts').where({ tenant: ticketTenant, contact_name_id: created.contact_name_id }).first('email')
+        : null;
+      expect(createdContact?.email?.toLowerCase() ?? null).not.toBe(forged);
+      expect(JSON.stringify(created.attributes ?? {}).toLowerCase()).not.toContain(forged);
+      expect(JSON.stringify(created).toLowerCase()).not.toContain(forged);
+      expect(await db('contacts').where({ tenant: ticketTenant }).whereRaw('lower(email) = ?', [forged])).toHaveLength(0);
+      const sentTo = sendEmail.mock.calls.flatMap((call: any[]) => [call[0]?.to, call[0]?.cc, call[0]?.bcc].flat().filter(Boolean).map(String));
+      expect(sentTo.map((address) => address.toLowerCase())).not.toContain(forged);
+      const deliveries = await db('co_management_deliveries').where({ tenant: ticketTenant }).whereRaw('lower(recipient) = ?', [forged]);
+      expect(deliveries).toHaveLength(0);
+    } finally {
+      await db('email_providers').where({ tenant: ticketTenant, id: PROVIDER_ID }).delete();
+      await db('inbound_ticket_defaults').where({ tenant: ticketTenant, id: inboundDefaultsId }).delete();
+      resetWorkflowEmailProvider();
+      if (priorSecret === undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET = priorSecret;
+      if (priorOrigin === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = priorOrigin;
+    }
+  }, 60_000);
 
   it('confirms a native internal reply through the production Gmail adapter, reopens its ticket, and denies replay', async () => {
     const { registerWorkflowEmailProvider, resetWorkflowEmailProvider } = await import('@alga-psa/shared/workflow/runtime/registries/workflowEmailRegistry');

@@ -350,14 +350,16 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
   const threadId = references[0] || inReplyTo;
 
   // Mailing-list / Google-Group DMARC rewrites replace the visible From with the
-  // list address (e.g. "'Jane Doe' via support <support@lists.example.com>").
-  // A list rewrite can suggest a different contact candidate. The list fields
-  // and its Authentication-Results/ARC headers are message data, so identity
-  // remains untrusted unless original-byte verification or mailbox confirmation
-  // supplies independent evidence.
+  // list address (e.g. "'Jane Doe' via support <support@lists.example.com>"), and
+  // the list fields (X-Original-From, X-Original-Sender, Reply-To) are plain
+  // message data that any sender can forge. `from` therefore always stays the
+  // wire From: ticket creation, contact matching, watch lists, notifications and
+  // DKIM alignment all use it. The recovered author travels separately in the
+  // typed `listSenderCandidate` and may only pick a confirmation recipient among
+  // mailboxes already registered for the thread.
   const listRewriteCandidate = resolveListRewriteCandidate(params.parsed);
-  const fromEmail = listRewriteCandidate ? listRewriteCandidate.sender.email : (from?.address || '');
-  const fromName = listRewriteCandidate ? (listRewriteCandidate.sender.name || from?.name || undefined) : (from?.name || undefined);
+  const fromEmail = from?.address || '';
+  const fromName = from?.name || undefined;
   const resolvedHeaders: Record<string, string> = {};
   const authenticationResults: string[] = [];
   // Preserve duplicate raw headers in wire order for downstream diagnostics;
@@ -366,8 +368,8 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
   if (parsedHeaders?.forEach) {
     parsedHeaders.forEach((value: unknown, key: string) => {
       const headerName = key.toLowerCase();
-      // These names are processor metadata, never wire data. Only the verified
-      // listRewrite branch below may add them to the downstream header bag.
+      // These names are processor metadata, never wire data. Only the
+      // listRewrite branch below may add them, for diagnostics only.
       if (headerName.startsWith('x-resolved-') || headerName.startsWith('x-list-')) {
         return;
       }
@@ -383,6 +385,8 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
     });
   }
   if (listRewriteCandidate) {
+    // Diagnostic echo only; decisions read `listSenderCandidate`.
+    // LEVERAGE: friction header-bag-semantic-fields — processor metadata (x-resolved-*, x-list-*) rides the wire header bag and must be stripped from adapters and the mapper.
     resolvedHeaders['x-list-address'] = listRewriteCandidate.listAddress;
     resolvedHeaders['x-list-candidate-sender'] = listRewriteCandidate.sender.email;
     resolvedHeaders['x-list-candidate-via'] = listRewriteCandidate.via;
@@ -444,8 +448,17 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
     inReplyTo: inReplyTo || undefined,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     headers: Object.keys(resolvedHeaders).length ? resolvedHeaders : undefined,
-    // DKIM is independently checked over the original bytes and against DNS.
-    // It is domain evidence only; it never grants a mailbox actor by itself.
+    listSenderCandidate: listRewriteCandidate
+      ? {
+          email: listRewriteCandidate.sender.email,
+          name: listRewriteCandidate.sender.name || undefined,
+          listAddress: listRewriteCandidate.listAddress,
+          via: listRewriteCandidate.via,
+        }
+      : undefined,
+    // DKIM is independently checked over the original bytes and against DNS,
+    // aligned to the wire From domain only. It never vouches for the list
+    // candidate and never grants a mailbox actor by itself.
     senderAuthentication: {
       provider: params.provider,
       // Graph sender is derived from the message's Sender/From headers; an OAuth

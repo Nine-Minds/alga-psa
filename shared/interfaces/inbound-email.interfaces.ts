@@ -148,6 +148,19 @@ export interface EmailMessage {
   ingressSkipReasons?: EmailIngressSkipReason[];
 }
 
+/**
+ * Unauthenticated mailing-list author claim (X-Original-From / X-Original-Sender /
+ * Reply-To / preserved From). It is message data and may be forged. The only
+ * permitted use is choosing a confirmation recipient, and only when it is already
+ * a registered mailbox for the thread. It never replaces `EmailMessage.from`.
+ */
+export interface ListSenderCandidate {
+  email: string;
+  name?: string;
+  listAddress: string;
+  via: 'x-original-from' | 'x-original-sender' | 'reply-to' | 'preserved-from';
+}
+
 export interface EmailMessageDetails extends EmailMessage {
   /** Provider-assigned identity, kept separate from the RFC 5322 display id. */
   providerIdentity?: string;
@@ -155,6 +168,8 @@ export interface EmailMessageDetails extends EmailMessage {
   sourceSha256?: string;
   // Additional details that might be available when fetching full message
   headers?: Record<string, string>;
+  /** Untrusted list-rewrite author claim; see {@link ListSenderCandidate}. Decisions read this, never `headers['x-list-*']`. */
+  listSenderCandidate?: ListSenderCandidate;
   /** Typed authorization evidence from ingestion. Message supplied assertions never establish author identity. */
   senderAuthentication?: SenderAuthenticationEvidence;
   messageSize?: number;
