@@ -36,6 +36,11 @@ This starts every emulator on its default port and the console at
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
 
+`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
+only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
+sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+it. A slice that moves an emulator into the default set must update that pin.
+
 To run a subset, or your own set of emulator modules:
 
 ```bash

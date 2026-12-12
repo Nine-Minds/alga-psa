@@ -1,6 +1,6 @@
 # `@alga-psa/emulator-algapay`
 
-Deterministic sandbox simulator for the AlgaPay v1 integration contract (`defaultPort: 4130`), mounted under `/v1`.
+Deterministic sandbox simulator for the AlgaPay v1 integration contract (`defaultPort: 4130`), mounted under `/v1`. The `algasim` suite serves it only with `ALGASIM_OPT_IN=algapay` (set in `packages/emulators/compose.yml`).
 
 It imports the frozen v1 schemas, error envelopes, and fixtures directly from `@alga-psa/shared/lib/algapay` (bundled into `dist/` at build time so the standalone `algasim` image requires no monorepo dependencies) and uses `env.clock.now()` / `env.rng()` exclusively.
 

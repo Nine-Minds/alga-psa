@@ -21,6 +21,8 @@ services:
     environment:
       # Seeds (clients, users, meetings, calls) survive a container restart.
       ALGASIM_STATE_FILE: /var/lib/algasim/state.json
+      # Opt-in emulators not in the default catalog.
+      ALGASIM_OPT_IN: algapay
     volumes:
       - algasim-state:/var/lib/algasim
     healthcheck:
