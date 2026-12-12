@@ -25,7 +25,7 @@
  *   (`assertActorCanMarkCheckoutAccepted`), and cannot check in their own held checkout across
  *   asset/license/product/transfer — EXCEPT when `actorCanApprove === true` AND another user
  *   requested the check-in (`checkinRequestedByUserId !== actorUserId`).
- * - Permission migration (`20261212090000_add_asset_checkout_approve_permission.cjs`) provisions
+ * - Permission migration (`20261211180000_add_asset_checkout_approve_permission.cjs`) provisions
  *   `asset_checkout:approve` to `msp:Admin` and `msp:Manager` (not `msp:Technician` or client roles).
  * - Dark server actions (`approveAssetCheckout`, `rejectAssetCheckout`, `checkInAsset`, `getAssetCheckouts`)
  *   enforce `asset_checkout:approve`, record-level read/update asset scope, and server-derived `actorCanApprove`.
@@ -1161,7 +1161,7 @@ describe('T041 / F089 / F090 / F091 — requested checkouts, approval, separatio
 
     // 3. Permission migration provisions `asset_checkout:approve` to msp:Admin & msp:Manager only
     const { DEFAULT_ROLES } = require(path.resolve(__dirname, '../../../migrations/utils/permissions/roleGrants.cjs'));
-    const migration = require(path.resolve(__dirname, '../../../migrations/20261212090000_add_asset_checkout_approve_permission.cjs'));
+    const migration = require(path.resolve(__dirname, '../../../migrations/20261211180000_add_asset_checkout_approve_permission.cjs'));
 
     const roleRows = DEFAULT_ROLES.psa.map((r: any) => ({
       tenant: f.tenantId,

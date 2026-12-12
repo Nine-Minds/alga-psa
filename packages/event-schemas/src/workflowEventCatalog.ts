@@ -29,7 +29,7 @@
  *   20261028020100_seed_quote_lifecycle_workflow_events
  *   20261207070035_seed_service_request_submitted_workflow_event
  *   20261210213931_upsert_asset_checkout_workflow_events
- *   20261212090100_upsert_checkout_approval_workflow_events
+ *   20261211180100_upsert_checkout_approval_workflow_events
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
