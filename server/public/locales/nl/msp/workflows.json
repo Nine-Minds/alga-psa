@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Assetonderhoud pauzeren of hervatten",
         "description": "Pauzeer of hervat een onderhoudsplan."
+      },
+      "assets.find": {
+        "label": "Assets zoeken",
+        "description": "Selecteer de apparaten die aan een voorwaarde voldoen: openstaande patches, mislukte patches, agentstatus, verouderde laatste verbinding, tijd sinds de laatste herstart, garantie, schijfgebruik of antivirusstatus."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Ticketacties"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Selecteer de apparaten die aan een voorwaarde voldoen, zoals openstaande patches of een verouderde laatste verbinding."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contactacties"
@@ -1316,6 +1324,10 @@
           "label": "CRM",
           "description": "CRM-acties"
         },
+        "activities": {
+          "label": "Activiteiten",
+          "description": "Activiteitengroepen van gebruikers oplossen en activiteiten zoals tickets daarin plaatsen."
+        },
         "transform": {
           "label": "Transformeren",
           "description": "Transformatieacties"
@@ -1331,6 +1343,10 @@
         "maintenance": {
           "label": "Onderhoud",
           "description": "Zoek onderhoud, koppel tickets, voltooi of sla onderhoudsbeurten over en pauzeer of hervat plannen."
+        },
+        "tags": {
+          "label": "Labels",
+          "description": "Labels toevoegen aan of verwijderen van tickets, klanten, contactpersonen en andere records met labels."
         }
       },
       "noMatches": {
@@ -1580,7 +1596,6 @@
         "not_contains_ci": "bevat niet, zonder onderscheid in hoofdletters",
         "starts_with": "begint met",
         "ends_with": "eindigt op",
-        "not_contains": "bevat niet",
         "not_starts_with": "begint niet met",
         "not_ends_with": "eindigt niet op",
         "is_empty": "is leeg",

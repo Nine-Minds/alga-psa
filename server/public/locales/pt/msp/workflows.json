@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar ou retomar manutenção",
         "description": "Pause ou retome um plano de manutenção."
+      },
+      "assets.find": {
+        "label": "Pesquisar ativos",
+        "description": "Selecione os dispositivos que atendem a uma condição: patches pendentes, patches com falha, status do agente, última conexão desatualizada, tempo desde a última reinicialização, garantia, uso do disco ou status do antivírus."
       }
     },
     "validation": {
@@ -1166,6 +1170,10 @@
           "label": "Ticket",
           "description": "Ações de tickets"
         },
+        "asset": {
+          "label": "Ativo",
+          "description": "Selecione os dispositivos que atendem a uma condição, como patches pendentes ou uma última conexão desatualizada."
+        },
         "contact": {
           "label": "Contato",
           "description": "Ações de contato"
@@ -1194,6 +1202,10 @@
           "label": "CRM",
           "description": "Ações de CRM"
         },
+        "activities": {
+          "label": "Atividades",
+          "description": "Resolva os grupos de atividades dos usuários e arquive nelas atividades como tickets."
+        },
         "transform": {
           "label": "Transformar",
           "description": "Transformar ações"
@@ -1209,6 +1221,10 @@
         "maintenance": {
           "label": "Manutenção",
           "description": "Encontre manutenções, associe tickets, conclua ou ignore ocorrências e pause ou retome planos."
+        },
+        "tags": {
+          "label": "Etiquetas",
+          "description": "Adicione ou remova etiquetas em tickets, clientes, contatos e outros registros com etiquetas."
         }
       },
       "noMatches": {
@@ -1458,7 +1474,6 @@
         "not_contains_ci": "não contém sem distinção entre maiúsculas e minúsculas",
         "starts_with": "começa com",
         "ends_with": "termina com",
-        "not_contains": "não contém",
         "not_starts_with": "não começa com",
         "not_ends_with": "não termina com",
         "is_empty": "está vazio",

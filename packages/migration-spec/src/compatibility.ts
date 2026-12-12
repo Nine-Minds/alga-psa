@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.1.0';
+export const AMP_FORMAT_VERSION = '2.2.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 1,
+  supportedMinor: 2,
 } as const;
 
 /**
@@ -22,6 +22,8 @@ export const AMP_COMPATIBILITY = {
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['source_ticket_number'],
+  assets: ['asset_tag'],
+  services: ['sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

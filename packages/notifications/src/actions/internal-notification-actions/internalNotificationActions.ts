@@ -316,15 +316,16 @@ export const getNotificationsAction = withAuth(async (
       query = query.where({ category: request.category });
     }
 
-    // Get total count
-    const [{ count: totalCount }] = await query.clone().count('* as count');
-
-    // Get notifications
+    // The page rows are read first. An unfiltered first page that is not full holds every visible row, so its
+    // total and both badges come from the rows and the aggregate is skipped; a full page, a later page or a
+    // filtered request asks one aggregate for the filtered total, the unread badge and the unread-high badge
+    // (the latter so the bell can render high-only without another round trip). The badges ignore the
+    // request filters; only the total honours them.
     // `toast_on_arrival` comes from the notification's subtype (template name ->
     // template -> subtype). Templates and subtypes are global catalogs, so the
-    // scalar subselect needs no tenant predicate; it runs inside this one query
-    // (page-sized) rather than as a lookup per row. Templates for one name share
-    // a subtype across languages, so LIMIT 1 is safe.
+    // scalar subselect needs no tenant predicate; it runs inside this one page-sized
+    // query rather than as a lookup per row. Templates for one name share a subtype
+    // across languages, so LIMIT 1 is safe.
     const notifications = await query
       .select(
         'internal_notifications.*',
@@ -343,25 +344,38 @@ export const getNotificationsAction = withAuth(async (
       .limit(limit)
       .offset(offset);
 
-    // Get unread count
-    const [{ count: unreadCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
-
-    // Unread high-priority count so the bell badge can render high-only
-    // (task 29.8.46) without a second round-trip.
-    const [{ count: unreadHighCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false,
-        priority: 'high'
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
+    let totalCount: number | string;
+    let unreadCount: number | string;
+    let unreadHighCount: number | string;
+    const unfiltered = request.is_read === undefined && !request.category;
+    if (unfiltered && offset === 0 && notifications.length < limit) {
+      totalCount = notifications.length;
+      unreadCount = notifications.filter((row: { is_read: boolean | null }) => row.is_read === false).length;
+      unreadHighCount = notifications.filter((row: { is_read: boolean | null; priority: string }) =>
+        row.is_read === false && row.priority === 'high').length;
+    } else {
+      const totalFilter: string[] = [];
+      const totalBindings: unknown[] = [];
+      if (request.is_read !== undefined) {
+        totalFilter.push('is_read = ?');
+        totalBindings.push(request.is_read);
+      }
+      if (request.category) {
+        totalFilter.push('category = ?');
+        totalBindings.push(request.category);
+      }
+      const [counts] = await tenantScopedTable(trx, 'internal_notifications', tenant)
+        .where({ user_id: userId })
+        .whereNull('deleted_at')
+        .select(
+          trx.raw(`count(*) filter (where ${totalFilter.length ? totalFilter.join(' and ') : 'true'}) as total_count`, totalBindings as any),
+          trx.raw('count(*) filter (where is_read = false) as unread_count'),
+          trx.raw("count(*) filter (where is_read = false and priority = 'high') as unread_high_count"),
+        );
+      totalCount = counts?.total_count ?? 0;
+      unreadCount = counts?.unread_count ?? 0;
+      unreadHighCount = counts?.unread_high_count ?? 0;
+    }
 
     return {
       notifications,

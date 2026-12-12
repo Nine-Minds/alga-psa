@@ -159,7 +159,8 @@
           "_default": "Richiesta di servizio: {{name}}",
           "pending": "Richiesta di servizio inviata: {{name}}",
           "succeeded": "Richiesta di servizio completata: {{name}}",
-          "failed": "Richiesta di servizio fallita: {{name}}"
+          "failed": "Richiesta di servizio fallita: {{name}}",
+          "cancelled": "Richiesta di servizio annullata: {{name}}"
         },
         "appointment": {
           "_default": "Appuntamento: {{name}}",
@@ -713,7 +714,9 @@
       "cropFromWide": "Ritaglia dal logo largo",
       "recropSuccess": "Simbolo aggiornato.",
       "recropError": "Impossibile aggiornare il simbolo.",
-      "fileNameLabel": "File memorizzato"
+      "fileNameLabel": "File memorizzato",
+      "changeLogo": "Cambia logo",
+      "changeAvatar": "Cambia avatar"
     },
     "validation": {
       "clientNameRequired": "Il nome dell'azienda è obbligatorio",
@@ -991,6 +994,13 @@
       "endDate": "Data di fine",
       "apply": "Applica filtro"
     },
+    "export": {
+      "csv": "Esporta CSV",
+      "client": "Cliente",
+      "dateRange": "Intervallo date",
+      "period": "Periodo",
+      "rangeValue": "dal {{start}} al {{end}}"
+    },
     "usageMetrics": {
       "title": "Metriche di utilizzo",
       "bucketHistoryTitle": "Cronologia di utilizzo del pacchetto ore",
@@ -1001,9 +1011,19 @@
       "empty": {
         "title": "Nessuna metrica di utilizzo disponibile",
         "description": "Non sono state registrate metriche di utilizzo per l'intervallo di date selezionato."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Inizio periodo",
+          "periodEnd": "Fine periodo",
+          "hoursUsed": "Ore utilizzate",
+          "hoursTotal": "Ore totali",
+          "percentUsed": "% utilizzato"
+        }
       }
     },
     "hoursByService": {
+      "title": "Ore per servizio",
       "columns": {
         "serviceType": "Tipo di servizio",
         "hours": "Ore"
@@ -1086,13 +1106,24 @@
       }
     },
     "segments": {
+      "title": "Fatturazione per segmento",
       "allSegments": "Intera organizzazione",
       "organizationTotalLabel": "Totale della tua organizzazione",
       "periodLabel": "dal {{start}} al {{end}}",
       "selectorLabel": "Mostra",
       "empty": "Nessun addebito fatturato in questo periodo.",
       "chargesTitle": "Addebiti di questo segmento",
-      "noCharges": "Nessun addebito in questo periodo."
+      "noCharges": "Nessun addebito in questo periodo.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Totale",
+        "share": "Quota %",
+        "currency": "Valuta",
+        "description": "Descrizione",
+        "invoiceNumber": "Numero della fattura",
+        "invoiceDate": "Data della fattura",
+        "amount": "Importo"
+      }
     }
   },
   "assets": {

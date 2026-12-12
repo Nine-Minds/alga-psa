@@ -1048,6 +1048,10 @@
         "label": "Wstrzymaj lub wznów konserwację",
         "description": "Wstrzymaj lub wznów plan konserwacji."
       },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
+      },
       "ai": {
         "infer": {
           "label": "Wnioskuj ustrukturyzowane dane wyjściowe",
@@ -1288,6 +1292,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1316,6 +1324,10 @@
           "label": "CRM",
           "description": "Akcje CRM"
         },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
+        },
         "transform": {
           "label": "Przekształć",
           "description": "Akcje transformacji"
@@ -1331,6 +1343,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1580,7 +1596,6 @@
         "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",

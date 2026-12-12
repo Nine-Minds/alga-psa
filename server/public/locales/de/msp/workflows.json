@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Asset-Wartung pausieren oder fortsetzen",
         "description": "Einen Wartungsplan pausieren oder fortsetzen."
+      },
+      "assets.find": {
+        "label": "Assets suchen",
+        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Ticket-Aktionen"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Geräte auswählen, die eine Bedingung erfüllen, etwa ausstehende Patches oder eine veraltete letzte Verbindung."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontakt-Aktionen"
@@ -1316,6 +1324,10 @@
           "label": "CRM",
           "description": "CRM-Aktionen"
         },
+        "activities": {
+          "label": "Aktivitäten",
+          "description": "Aktivitätsgruppen von Benutzern auflösen und Aktivitäten wie Tickets darin einordnen."
+        },
         "transform": {
           "label": "Transformieren",
           "description": "Transformations-Aktionen"
@@ -1331,6 +1343,10 @@
         "maintenance": {
           "label": "Wartung",
           "description": "Wartungen finden, Tickets verknüpfen, Vorgänge abschließen oder überspringen und Pläne pausieren oder fortsetzen."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Tags zu Tickets, Kunden, Kontakten und anderen taggbaren Datensätzen hinzufügen oder entfernen."
         }
       },
       "noMatches": {
@@ -1580,7 +1596,6 @@
         "not_contains_ci": "enthält nicht, Groß-/Kleinschreibung ignorierend",
         "starts_with": "beginnt mit",
         "ends_with": "endet mit",
-        "not_contains": "enthält nicht",
         "not_starts_with": "beginnt nicht mit",
         "not_ends_with": "endet nicht mit",
         "is_empty": "ist leer",

@@ -101,6 +101,7 @@ const featureCards: FeatureCardDefinition[] = [
     id: 'reports',
     // Same glyph the nav uses for Reports.
     icon: FileBarChart,
+    href: '/msp/reports',
     analyticsName: 'reporting_analytics',
     titleKey: 'features.reports.title',
     titleDefault: 'Reporting & Analytics',

@@ -131,6 +131,32 @@ export function sampleEntityRows(): AmpPackageRows {
         is_active: 1,
       },
     ],
+    services: [
+      {
+        package_record_id: 'service-onboarding',
+        source_record_id: 'src-service-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        name: 'Managed Onboarding',
+        sku: 'SVC-ONB',
+        service_type_name: 'Professional Services',
+        category_name: 'Onboarding',
+        unit_of_measure: 'each',
+        description: 'Fixed-fee onboarding.',
+        is_active: 1,
+      },
+    ],
+    catalog_prices: [
+      {
+        package_record_id: 'catalog-price-1',
+        source_record_id: 'src-catalog-price-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        product_package_record_id: 'product-fw-license',
+        item_kind: 'product',
+        sku: 'FC-10-0060F-950-02-12',
+        currency: 'USD',
+        rate_minor: 134900,
+      },
+    ],
     vendor_products: [
       {
         package_record_id: 'vendor-product-1',
@@ -143,6 +169,24 @@ export function sampleEntityRows(): AmpPackageRows {
         cost_currency: 'USD',
         lead_time_days: 5,
         is_preferred: 1,
+      },
+    ],
+    checkouts: [
+      {
+        package_record_id: 'checkout-1',
+        source_record_id: 'src-checkout-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        item_kind: 'asset',
+        item_package_record_id: 'asset-fw-1',
+        holder_kind: 'contact',
+        holder_contact_package_record_id: 'contact-jane',
+        holder_name: 'Jane Doe',
+        quantity: 1,
+        checked_out_at: '2026-02-01T10:00:00Z',
+        expected_checkin_at: '2026-06-01T00:00:00Z',
+        checked_in_at: null,
+        checkout_note: 'Assigned to IT Manager',
+        is_open: 1,
       },
     ],
     external_identifiers: [

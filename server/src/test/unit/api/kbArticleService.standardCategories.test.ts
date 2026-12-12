@@ -22,7 +22,7 @@ describe('T297: REST KB category filters across boards', () => {
       CREATE TABLE itil_category_remap (tenant text, old_category_id text, standard_category_id text);
       CREATE TABLE documents (tenant text, document_id text, document_name text);
       CREATE TABLE kb_articles (tenant text, article_id text, category_id text, document_id text,
-        slug text, article_type text, audience text, status text, next_review_due text,
+        client_scope text, slug text, article_type text, audience text, status text, next_review_due text,
         review_cycle_days integer, last_reviewed_at text, last_reviewed_by text, view_count integer,
         helpful_count integer, not_helpful_count integer, created_at text, updated_at text,
         created_by text, updated_by text, published_at text, published_by text);
@@ -46,7 +46,7 @@ describe('T297: REST KB category filters across boards', () => {
       ['custom', 'public'], ['foreign', 'public'],
     ]) {
       await fixture.db('kb_articles').insert({ tenant, article_id: id, category_id: id, audience,
-        status: 'published', article_type: 'how_to', document_id: id });
+        status: 'published', article_type: 'how_to', document_id: id, client_scope: 'all' });
       await fixture.db('documents').insert({ tenant, document_id: id, document_name: `Article ${id}` });
     }
     await fixture.db('kb_articles').insert({ tenant: foreignTenant, article_id: 'other-tenant', category_id: 'a', audience: 'public' });

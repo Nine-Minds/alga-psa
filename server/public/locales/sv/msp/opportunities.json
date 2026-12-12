@@ -590,5 +590,21 @@
       "editEvidence": "Redigera underlag",
       "addEvidence": "Lägg till underlag"
     }
+  },
+  "reports": {
+    "title": "Säljpipeline",
+    "csv": {
+      "currency": "Valuta",
+      "stage": "Steg",
+      "byStage": "Per steg",
+      "openCount": "Öppna affärer",
+      "openMrr": "Öppen MRR",
+      "openOneTime": "Öppet engångsbelopp",
+      "weightedMrr": "Viktad MRR",
+      "weightedOneTime": "Viktat engångsbelopp",
+      "closing30dCount": "Avslut inom 30 dagar",
+      "wonQuarterCount": "Vunna detta kvartal",
+      "wonQuarterMrr": "Vunnen MRR detta kvartal"
+    }
   }
 }

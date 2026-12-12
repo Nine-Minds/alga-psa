@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ validate: vi.fn() }));
 
-vi.mock('@/lib/migrations/ticketBoardConfiguration', () => ({
+vi.mock('@alga-psa/jobs/lib/migrations/apply/ticketBoardConfiguration', () => ({
   validateTicketBoardConfiguration: mocks.validate,
 }));
 

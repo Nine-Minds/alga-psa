@@ -712,7 +712,7 @@
       "Hudu", "Huntress", "Keycloak", "Keycloak / OpenID Connect", "Knox", "Linux", "Meta", "Microsoft",
       "Microsoft 365", "Microsoft 365 (Microsoft Graph)", "Microsoft Entra", "Microsoft Entra ID", "Microsoft OAuth",
       "Microsoft Teams", "NinjaOne", "Outlook", "QuickBooks", "QuickBooks CSV", "QuickBooks Online", "Stripe",
-      "Tactical RMM", "Tanium", "Teams", "Teams Phone", "Temporal", "Windows", "Xero", "Xero CSV", "Zoom", "iOS", "macOS",
+      "Tactical RMM", "Tanium", "Teams", "Teams Phone", "Temporal", "Windows", "Xero", "Xero CSV", "Yeastar", "Zoom", "iOS", "macOS",
       "AI", "API", "CPU", "CSV", "Cron", "DNS", "GB", "GHz", "GPU", "HMAC-SHA256", "HTML", "HTTP", "HTTPS",
       "ID", "IIF", "IMAP", "IMEI", "IP", "IT", "ITIL", "JSON", "KB", "LAN", "MAC", "MB", "MHz", "MRR", "MSP",
       "NRR", "NVMe", "OAuth", "OAuth2 (XOAUTH2)", "OK", "OpenID Connect", "PDF", "PSA", "RAM", "RAM (GB)",
@@ -756,7 +756,10 @@
       "Auto", "Normal (400)", "auto | 50% | 120px", "In",
       "Presentation",
       "Xcitium",
-      "{{devices}}; {{contacts}}."
+      "{{devices}}; {{contacts}}.",
+      "Segment",
+      "Action1",
+      "Region: {{region}}"
     ],
     "caseInsensitive": [
       "adapter", "budget", "fax", "filter", "kanban", "layout", "offline", "online", "prefix", "router", "server", "status", "support", "team", "webhook"
@@ -768,7 +771,7 @@
       "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
       "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
       "^\\{\\{[^{}]+\\}\\}$",
-      "^[\\s()\\[\\]{},.:;#/+\\-–—·×|=]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·×|=]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·×|=]*$",
+      "^[\\s()\\[\\]{},.:;#/+\\-–—·×|=→]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·×|=→]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·×|=→]*$",
       "^v\\{\\{[^{}]+\\}\\}$",
       "^\\{\\{[^{}]+\\}\\}[ \\u00A0](?:ms|s|min|h|mm|cm|m|g|kg|KB|MB|GB|TB|%)$",
       "^\\(\\{\\{(?:size|count)\\}\\}[ \\u00A0](?:KB|MB|GB|TB)\\)$",

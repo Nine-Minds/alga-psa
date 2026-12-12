@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.0.1",
+  "version": "2.0.4",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -29,6 +29,10 @@
     "./logger": {
       "import": "./dist/lib/logger.js",
       "types": "./src/lib/logger.ts"
+    },
+    "./globalSlot": {
+      "import": "./dist/lib/globalSlot.js",
+      "types": "./src/lib/globalSlot.ts"
     },
     "./formatters": {
       "import": "./dist/lib/formatters.js",
@@ -61,6 +65,10 @@
     "./timeZones": {
       "import": "./dist/lib/timeZones.js",
       "types": "./src/lib/timeZones.ts"
+    },
+    "./calendarDate": {
+      "import": "./dist/lib/calendarDate.js",
+      "types": "./src/lib/calendarDate.ts"
     },
     "./unitOfMeasure": {
       "import": "./dist/lib/unitOfMeasure.js",

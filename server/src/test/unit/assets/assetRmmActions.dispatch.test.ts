@@ -43,7 +43,7 @@ vi.mock('@alga-psa/db', () => {
 
 vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
   resolveRmmAssetDeviceActions: vi.fn(async (provider: string) =>
-    provider === 'tacticalrmm' || provider === 'datto' || provider === 'xcitium'
+    provider === 'tacticalrmm' || provider === 'datto' || provider === 'xcitium' || provider === 'action1'
       ? {
           runScript: async (ref: any, scriptId: string) => {
             adapterCalls.push({ op: `runScript:${scriptId}`, ref });
@@ -78,6 +78,7 @@ describe('asset RMM actions (provider dispatch)', () => {
         { asset_id: 'asset_lvl', asset_type: 'workstation', name: 'lvl-1', rmm_provider: 'levelio', rmm_device_id: 'dev-9', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_manual', asset_type: 'workstation', name: 'manual', rmm_provider: null, rmm_device_id: null, agent_status: null, last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_xcitium', asset_type: 'server', name: 'xc-1', rmm_provider: 'xcitium', rmm_device_id: '969', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_action1', asset_type: 'workstation', name: 'a1-1', rmm_provider: 'action1', rmm_device_id: 'endpoint-1', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_datto', asset_type: 'workstation', name: 'dt-1', rmm_provider: 'datto', rmm_device_id: 'DEV-UID-1', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
         { asset_id: 'asset_offline', asset_type: 'server', name: 'srv-1', rmm_provider: 'tacticalrmm', rmm_device_id: 'OFFLINE', agent_status: 'offline', last_seen_at: null, last_rmm_sync_at: null },
       ],
@@ -147,7 +148,7 @@ describe('asset RMM actions (provider dispatch)', () => {
     expect(await triggerRmmReboot('asset_1')).toMatchObject({ success: true });
   });
 
-  it.each(['asset_datto', 'asset_xcitium'])('gates remote access to %s on rmm execute_command', async assetId => {
+  it.each(['asset_datto', 'asset_xcitium', 'asset_action1'])('gates remote access to %s on rmm execute_command', async assetId => {
     const { getAssetRemoteControlTypes, getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
     expect(await getAssetRemoteControlTypes(assetId)).toEqual(['splashtop']);
     expect(await getAssetRemoteControlUrl(assetId, 'splashtop')).toBe('https://remote.example/x');

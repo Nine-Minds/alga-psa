@@ -282,6 +282,7 @@
     "eslint-plugin-custom-rules": "file:eslint-plugin-custom-rules",
     "eslint-plugin-react": "^7.37.2",
     "eslint-plugin-react-hooks": "^5.0.0",
+    "fzstd": "^0.1.1",
     "globals": "^15.14.0",
     "ink-testing-library": "^4.0.0",
     "jsdom": "^25.0.1",

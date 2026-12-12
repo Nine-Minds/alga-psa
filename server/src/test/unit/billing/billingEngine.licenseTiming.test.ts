@@ -31,6 +31,7 @@ const buildQuery = (firstResult: any, selectResult: any = []) => {
   });
   builder.andWhere = vi.fn().mockImplementation(() => builder);
   builder.whereNull = vi.fn().mockImplementation(() => builder);
+  builder.whereRaw = vi.fn().mockImplementation(() => builder);
   builder.whereIn = vi.fn().mockImplementation(() => builder);
   builder.orderBy = vi.fn().mockImplementation(() => builder);
   builder.join = vi.fn().mockImplementation(() => builder);
@@ -94,22 +95,25 @@ const installLicenseChargeMocks = (
     },
   ];
 
-  (engine as any).knex = vi.fn().mockImplementation((tableName: string) => {
-    if (tableName === "clients") {
-      return buildQuery({
-        client_id: "client-1",
-        tenant: "test_tenant",
-        client_name: "Mock Client",
-        is_tax_exempt: false,
-      });
-    }
+  (engine as any).knex = Object.assign(
+    vi.fn().mockImplementation((tableName: string) => {
+      if (tableName === "clients") {
+        return buildQuery({
+          client_id: "client-1",
+          tenant: "test_tenant",
+          client_name: "Mock Client",
+          is_tax_exempt: false,
+        });
+      }
 
-    if (tableName === "contract_line_services as cls") {
-      return buildQuery(null, licenseRows);
-    }
+      if (tableName === "contract_line_services as cls") {
+        return buildQuery(null, licenseRows);
+      }
 
-    return buildQuery(null);
-  });
+      return buildQuery(null);
+    }),
+    { raw: vi.fn((sql: string) => sql) },
+  );
 
   return { calculateTax };
 };

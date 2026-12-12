@@ -94,6 +94,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
+vi.mock('../src/lib/catalog/priceBooks', () => ({
+  activateDuePriceBookItems: vi.fn(async () => 0),
+}));
+
 describe('searchServiceCatalogForPicker label (product_category)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

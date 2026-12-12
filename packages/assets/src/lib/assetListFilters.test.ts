@@ -136,7 +136,7 @@ describe('applyAssetListFilters SQL', () => {
         expect(listSql).toContain(`"assets"."status" = 'active'`);
     });
 
-    it('searches across asset columns and the joined client name', () => {
+    it('searches across asset columns, the joined client name, and tenant-scoped migration source IDs without joining mappings', () => {
         const sql = build({ search: 'lab top' });
 
         for (const column of [
@@ -151,6 +151,22 @@ describe('applyAssetListFilters SQL', () => {
             expect(sql).toContain(column);
         }
         expect(sql).toContain("'%lab top%'");
+        expect(sql).toContain('in (select "target_entity_id" from "migration_identity_mappings"');
+        expect(sql).toContain(`"migration_identity_mappings"."tenant" = '${TENANT}'`);
+        expect(sql).toContain(`"target_entity_type" = 'asset'`);
+        expect(sql).toContain(`"source_record_id" ilike '%lab top%'`);
+        expect(sql).not.toContain('join "migration_identity_mappings"');
+    });
+
+    it('filters by source_id via a tenant-scoped subquery without joining migration_identity_mappings', () => {
+        const sql = build({ source_id: '  SNIPE-42  ' });
+
+        expect(sql).toContain('in (select "target_entity_id" from "migration_identity_mappings"');
+        expect(sql).toContain(`"migration_identity_mappings"."tenant" = '${TENANT}'`);
+        expect(sql).toContain(`"target_entity_type" = 'asset'`);
+        expect(sql).toContain(`"source_record_id" ilike '%SNIPE-42%'`);
+        expect(sql).not.toContain('join "migration_identity_mappings"');
+        expect(build({ source_id: '   ' })).not.toContain('migration_identity_mappings');
     });
 
     it('keys in_custody off the open custody episode, tenant-scoped', () => {
@@ -220,6 +236,7 @@ describe('AssetListFilterParams shape', () => {
             'group_id',
             'ungrouped_only',
             'search',
+            'source_id',
             'agent_status',
             'rmm_managed',
             'last_audit_result',
@@ -227,7 +244,7 @@ describe('AssetListFilterParams shape', () => {
         ];
         const rejected = ['page', 'pageSize', 'limit', 'offset', 'sort_by', 'sort_direction', 'include_extension_data'];
 
-        expect(allowed).toHaveLength(16);
+        expect(allowed).toHaveLength(17);
         expect(rejected.every((key) => !allowed.includes(key))).toBe(true);
     });
 });

@@ -100,10 +100,11 @@ describe('mergeTimelineEntries', () => {
 describe('timeline reader history', () => {
   it.each(['asc', 'desc'] as const)('keeps sub-millisecond comment order through the reader (%s)', async (order) => {
     const queries: CapturedKnexQuery[] = [];
-    // IDs deliberately sort opposite to the two source instants.
+    // IDs deliberately sort opposite to the two source instants; truncated Date
+    // values in `created_at` verify `created_at_iso` wins and is not leaked.
     const comments = [
-      { comment_id: 'a-later', created_at: '2026-07-03T10:00:00.123900Z' },
-      { comment_id: 'z-earlier', created_at: '2026-07-03T10:00:00.123100Z' },
+      { comment_id: 'a-later', created_at: new Date('2026-07-03T10:00:00.123Z'), created_at_iso: '2026-07-03T10:00:00.123900Z' },
+      { comment_id: 'z-earlier', created_at: new Date('2026-07-03T10:00:00.123Z'), created_at_iso: '2026-07-03T10:00:00.123100Z' },
     ];
     const db = recordingKnex(queries, ({ sql }) => ({
       command: 'SELECT',
@@ -114,10 +115,12 @@ describe('timeline reader history', () => {
       expect(timeline.map(row => row.sortId)).toEqual(order === 'asc'
         ? ['z-earlier', 'a-later'] : ['a-later', 'z-earlier']);
       expect(timeline.map(row => row.occurredAt)).toEqual(timeline.map(row => row.comment!.created_at));
+      expect(timeline.every(row => !('created_at_iso' in row.comment!))).toBe(true);
       const query = queries.find(q => q.sql.includes('from "comments"'))!;
-      // This text projection bypasses the pg Date parser: returned strings must
-      // contain all six PostgreSQL fractional digits, independent of session TZ.
-      expect(query.sql).toContain(`to_char("comments"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at"`);
+      // Distinct alias avoids duplicate `created_at` columns alongside `comments.*`
+      // that Citus rejects on single-table queries (`ORDER BY "created_at" is ambiguous`).
+      expect(query.sql).toContain(`to_char("comments"."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at_iso"`);
+      expect(query.sql).not.toContain('AS "created_at"');
       expect(query.bindings).toEqual(['tenant-1', 'ticket-1']);
     } finally {
       await db.destroy();
@@ -163,15 +166,18 @@ describe('timeline reader history', () => {
     const queries: CapturedKnexQuery[] = [];
     const db = recordingKnex(queries, () => ({ command: 'SELECT', rows: [{
       event_type: 'TICKET_EXTERNAL_LINK_REMOVED', source: 'external_link',
-      occurred_at: '2026-07-03T10:00:00.123900Z',
+      occurred_at: new Date('2026-07-03T10:00:00.123Z'),
+      occurred_at_iso: '2026-07-03T10:00:00.123900Z',
       details: JSON.stringify({ external_id: 'OLD-42' }),
     }] }));
     try {
       const rows = await readTicketActivity(db, 'tenant-1', 'ticket-1', { includeExternalLinkActivity: true });
       expect(rows[0].details).toEqual({ external_id: 'OLD-42' });
       expect(rows[0].occurred_at).toBe('2026-07-03T10:00:00.123900Z');
+      expect('occurred_at_iso' in rows[0]).toBe(false);
       expect(queries[0].bindings).toEqual(['tenant-1', 'ticket-1']);
-      expect(queries[0].sql).toContain(`to_char("ticket_audit_logs"."occurred_at" AT TIME ZONE 'UTC'`);
+      expect(queries[0].sql).toContain(`to_char("ticket_audit_logs"."occurred_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "occurred_at_iso"`);
+      expect(queries[0].sql).not.toContain('AS "occurred_at"');
     } finally {
       await db.destroy();
     }

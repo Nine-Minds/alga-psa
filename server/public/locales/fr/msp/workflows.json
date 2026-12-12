@@ -1101,6 +1101,10 @@
       "assets.set_maintenance_paused": {
         "label": "Suspendre ou reprendre la maintenance",
         "description": "Suspendre ou reprendre un plan de maintenance."
+      },
+      "assets.find": {
+        "label": "Rechercher des actifs",
+        "description": "Sélectionner les appareils qui remplissent une condition : correctifs en attente, correctifs en échec, statut de l'agent, dernière connexion trop ancienne, temps depuis le dernier redémarrage, garantie, utilisation du disque ou statut de l'antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1292,10 @@
           "label": "Ticket",
           "description": "Actions de ticket"
         },
+        "asset": {
+          "label": "Actif",
+          "description": "Sélectionner les appareils qui remplissent une condition, par exemple des correctifs en attente ou une dernière connexion trop ancienne."
+        },
         "contact": {
           "label": "Contact",
           "description": "Actions de contact"
@@ -1316,6 +1324,10 @@
           "label": "CRM",
           "description": "Actions CRM"
         },
+        "activities": {
+          "label": "Activités",
+          "description": "Résoudre les groupes d’activités des utilisateurs et y classer des activités telles que des tickets."
+        },
         "transform": {
           "label": "Transformer",
           "description": "Actions de transformation"
@@ -1331,6 +1343,10 @@
         "maintenance": {
           "label": "Entretien",
           "description": "Rechercher la maintenance, lier des tickets, terminer ou ignorer des occurrences et suspendre ou reprendre des plans."
+        },
+        "tags": {
+          "label": "Étiquettes",
+          "description": "Ajouter ou retirer des étiquettes sur les tickets, clients, contacts et autres enregistrements étiquetables."
         }
       },
       "noMatches": {
@@ -1580,7 +1596,6 @@
         "not_contains_ci": "ne contient pas sans tenir compte de la casse",
         "starts_with": "commence par",
         "ends_with": "se termine par",
-        "not_contains": "ne contient pas",
         "not_starts_with": "ne commence pas par",
         "not_ends_with": "ne se termine pas par",
         "is_empty": "est vide",

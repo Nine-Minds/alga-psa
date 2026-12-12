@@ -218,11 +218,33 @@ function kbAudienceIndexSql(user: SearchAclPrincipal): SqlFragment {
   };
 }
 
+/**
+ * Knowledge base CLIENT-RESTRICTION predicate over the index. An article may be limited to particular
+ * clients (`kb_articles.client_scope`); the indexer stores the scope and the allowed clients in
+ * `metadata`. A reader the kernel narrows to one client (a seat technician) reads an unrestricted
+ * article, or a restricted one that names their client. A restricted row with no stored list is
+ * hidden: an unknown restriction is a closed one.
+ */
+function kbClientScopeIndexSql(user: SearchAclPrincipal): SqlFragment {
+  const reader = restrictedAudienceReader(user);
+  if (reader === undefined) return { sql: 'TRUE', bindings: [] };
+  if (reader?.kind !== 'seat') return { sql: `(object_type <> 'kb_article')`, bindings: [] };
+  return {
+    sql: `(
+      object_type <> 'kb_article'
+      OR metadata->>'client_scope' IS DISTINCT FROM 'restricted'
+      OR (metadata->'restricted_client_ids') @> to_jsonb(?::text)
+    )`,
+    bindings: [reader.clientId],
+  };
+}
+
 export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
   const clientAccess = user.clientAccess ?? { mode: 'all' };
   const clientScope = clientScopeSql(clientAccess);
   const commentAudience = commentAudienceIndexSql(user);
   const kbAudience = kbAudienceIndexSql(user);
+  const kbClientScope = kbClientScopeIndexSql(user);
 
   const boardIds = clientAccess.boardIds;
   // `s` is the search index alias every query in query.ts uses. The correlated reads are tenant-joined.
@@ -263,6 +285,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
         AND ${clientScope.sql}
         AND ${commentAudience.sql}
         AND ${kbAudience.sql}
+        AND ${kbClientScope.sql}
         AND ${boardClause}
       )
     `,
@@ -275,6 +298,7 @@ export function aclPredicateSql(user: SearchAclPrincipal): SqlFragment {
       ...clientScope.bindings,
       ...commentAudience.bindings,
       ...kbAudience.bindings,
+      ...kbClientScope.bindings,
       ...boardBindings,
     ],
   };
@@ -575,8 +599,8 @@ registerSearchVisibilityVerifier('document', async (knex, user, row) => {
 // A principal no rule narrows (staff, the common case) is answered with no statement.
 registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
   if (!user.tenant || restrictedAudienceReader(user) === undefined) return true;
-  const article = await tenantScopedRoot<{ audience: string | null }>(knex, user, 'kb_articles')
-    .select('audience')
+  const article = await tenantScopedRoot<{ audience: string | null; client_scope: string | null }>(knex, user, 'kb_articles')
+    .select('audience', 'client_scope')
     .where('article_id', row.id)
     .first();
   if (!article) return false;
@@ -584,7 +608,7 @@ registerSearchVisibilityVerifier('kb_article', async (knex, user, row) => {
     knex,
     user.tenant,
     { user_id: user.userId, user_type: user.isInternal ? 'internal' : 'client' },
-    { article_id: row.id, audience: article.audience },
+    { article_id: row.id, audience: article.audience, client_scope: article.client_scope },
   );
 });
 

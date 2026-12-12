@@ -19,7 +19,12 @@ import {
   GENERATE_DOCUMENT_PREVIEWS_JOB,
   GenerateDocumentPreviewsJobData,
 } from '@alga-psa/documents/lib/documentPreviewJob';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import {
+  handleMigrationPrepareJob,
+  MigrationPrepareJobData,
+} from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -78,7 +83,7 @@ import { cleanupTemporaryFormsJob } from '@alga-psa/jobs/handlers/cleanupTempora
 import {
   cleanupAiSessionKeysHandler,
   CleanupAiSessionKeysJobData,
-} from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+} from './handlers/cleanupAiSessionKeysHandler';
 import {
   renewMicrosoftCalendarWebhooks,
   verifyGoogleCalendarProvisioning,
@@ -116,6 +121,14 @@ import {
   ThreecxChatJobData,
   THREECX_CHAT_JOB,
 } from '@alga-psa/jobs/handlers/threecxChatHandler';
+import {
+  processYeastarCallEvent,
+  refreshYeastarExtensions,
+  YeastarCallEventJobData,
+  YeastarExtensionRefreshJobData,
+  YEASTAR_CALL_EVENT_JOB,
+  YEASTAR_EXTENSION_REFRESH_JOB,
+} from '@alga-psa/jobs/handlers/yeastarCallEventHandler';
 import {
   syncThreecxPhonebookContactHandler,
   ThreecxPhonebookContactJobData,
@@ -485,6 +498,23 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // AMP migration preparation: convert, validate and store a job's package.
+  // The CPU-bound half runs in a worker thread inside this handler, so a
+  // pg-boss host keeps answering health checks while it works. Retries are
+  // safe: an already-prepared job is a no-op and a crashed one restarts from
+  // its stored source files.
+  JobHandlerRegistry.register<MigrationPrepareJobData & BaseJobData>(
+    {
+      name: MIGRATION_PREPARE_JOB,
+      handler: async (jobId, data) => {
+        await handleMigrationPrepareJob(jobId, data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 4 * 60 * 60 * 1000, // conversion of the largest allowed source, with room
+    },
+    registerOpts
+  );
+
   // AMP migration apply handler. Retries are safe by construction: the
   // identity ledger skips every record already applied under its source key.
   JobHandlerRegistry.register<MigrationApplyJobData & BaseJobData>(
@@ -494,7 +524,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 3600000, // 1 hour for large packages
+      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
   );
@@ -820,6 +851,30 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Yeastar Webhook Event Push: ring-time card events (30011) and the daily
+    // extension-map refresh the webhook asks for when the map goes stale.
+    JobHandlerRegistry.register<YeastarCallEventJobData & BaseJobData>(
+      {
+        name: YEASTAR_CALL_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processYeastarCallEvent(data);
+        },
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<YeastarExtensionRefreshJobData & BaseJobData>(
+      {
+        name: YEASTAR_EXTENSION_REFRESH_JOB,
+        handler: async (_jobId, data) => {
+          await refreshYeastarExtensions(data);
+        },
+        retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ThreecxChatJobData & BaseJobData>(
       {
         name: THREECX_CHAT_JOB,
@@ -1111,7 +1166,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

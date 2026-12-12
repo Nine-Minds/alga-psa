@@ -36,6 +36,11 @@
       "import": "./dist/lib/handlers/*.mjs",
       "require": "./dist/lib/handlers/*.js"
     },
+    "./lib/migrations/*": {
+      "types": "./src/lib/migrations/*.ts",
+      "import": "./dist/lib/migrations/*.mjs",
+      "require": "./dist/lib/migrations/*.js"
+    },
     "./date-triggers": {
       "types": "./src/lib/dateTriggers/index.ts",
       "import": "./dist/lib/dateTriggers/index.mjs",
@@ -78,6 +83,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@alga-psa/assets": "*",
     "@alga-psa/auth": "*",
     "@alga-psa/billing": "*",
     "@alga-psa/clients": "*",
@@ -86,25 +92,29 @@
     "@alga-psa/event-bus": "*",
     "@alga-psa/event-schemas": "*",
     "@alga-psa/integrations": "*",
+    "@alga-psa/inventory": "*",
+    "@alga-psa/migration-sdk": "*",
+    "@alga-psa/migration-spec": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/scheduling": "*",
     "@alga-psa/search": "file:../search",
     "@alga-psa/shared": "*",
     "@alga-psa/storage": "*",
     "@alga-psa/tickets": "*",
-    "@alga-psa/ui": "*",
     "@alga-psa/types": "*",
+    "@alga-psa/ui": "*",
     "@alga-psa/validation": "*",
     "@alga-psa/workflow-streams": "*",
     "@alga-psa/workflows": "*",
-    "@temporalio/client": "~1.14.1",
     "@js-temporal/polyfill": "^0.4.4",
+    "@temporalio/client": "~1.14.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
     "htmlparser2": "^8.0.2",
     "knex": "^3.1.0",
-    "marked": "^15.0.7",
     "lucide-react": "^0.428.0",
+    "marked": "^15.0.7",
+    "pg": "^8.16.0",
     "pg-boss": "^10.1.5",
     "uuid": "^11.1.1"
   },

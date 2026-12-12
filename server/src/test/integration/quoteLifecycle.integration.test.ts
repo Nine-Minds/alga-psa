@@ -15,6 +15,9 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { EventSchemas, WORKFLOW_EVENT_CATALOG } from '@alga-psa/event-schemas';
 import { withTransaction } from '@alga-psa/db';
 import Quote from '../../../../packages/billing/src/models/quote';
+import QuoteItem from '../../../../packages/billing/src/models/quoteItem';
+import { searchServiceCatalogForPicker } from '../../../../packages/billing/src/actions/serviceActions';
+import { createDraftQuoteItemFromService } from '../../../../packages/billing/src/components/billing-dashboard/quotes/quoteLineItemDraft';
 import { Quote as WorkerQuote } from '../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { transitionQuoteStatus } from '../../../../shared/lib/quotes/quoteLifecycleEvents';
 import { withWebhookDeliveryReceipt } from '@/lib/webhooks/deliveryReceipt';
@@ -280,6 +283,123 @@ describe('quote lifecycle operational paths', () => {
       (await db('quotes').where({ tenant, quote_id: rolledBack }).first())
         .status
     ).toBe('sent');
+  });
+
+  it('persists an explicitly entered zero quote unit price', async () => {
+    const quoteId = await seedQuote('draft');
+    const item = await QuoteItem.create(db, tenant, {
+      quote_id: quoteId,
+      description: 'Explicit zero catalog price',
+      quantity: 1,
+      unit_price: 0,
+      is_optional: false,
+      is_selected: true,
+      is_recurring: false,
+      is_taxable: false,
+    } as any);
+    const persisted = await db('quote_items').where({ tenant, quote_item_id: item.quote_item_id }).first('unit_price', 'total_price', 'net_amount');
+    expect(Number(persisted.unit_price)).toBe(0);
+    expect(Number(persisted.total_price)).toBe(0);
+    expect(Number(persisted.net_amount)).toBe(0);
+  });
+
+  it('refuses omitted catalog prices when the quote currency has no applicable rate', async () => {
+    const serviceType = await db('service_types').where({ tenant }).first();
+    const typeId = serviceType?.id ?? randomUUID();
+    if (!serviceType) {
+      const template = await db('service_types').first();
+      await db('service_types').insert({ ...template, id: typeId, tenant });
+    }
+    const quoteId = await seedQuote('draft');
+    const foreignOnlyId = randomUUID();
+    const retiredId = randomUUID();
+    await db('service_catalog').insert([
+      { tenant, service_id: foreignOnlyId, custom_service_type_id: typeId, service_name: 'Foreign only', item_kind: 'product', billing_method: 'fixed', default_rate: 1700, unit_of_measure: 'each' },
+      { tenant, service_id: retiredId, custom_service_type_id: typeId, service_name: 'Retired USD', item_kind: 'product', billing_method: 'fixed', default_rate: 2200, unit_of_measure: 'each' },
+    ]);
+    await db('service_prices').insert([
+      { tenant, price_id: randomUUID(), service_id: foreignOnlyId, currency_code: 'CAD', rate: 1700, effective_date: '2025-01-01', display_order: 0, is_retired: false },
+      { tenant, price_id: randomUUID(), service_id: retiredId, currency_code: 'USD', rate: 2200, effective_date: '2025-01-01', display_order: 0, is_retired: true },
+    ]);
+
+    for (const serviceId of [foreignOnlyId, retiredId]) {
+      await expect(QuoteItem.create(db, tenant, {
+        quote_id: quoteId,
+        service_id: serviceId,
+        description: 'Missing applicable price',
+        quantity: 1,
+        is_optional: false,
+        is_selected: true,
+        is_recurring: false,
+        is_taxable: false,
+      } as any)).rejects.toThrow(/explicit price in the quote currency/i);
+    }
+    expect(await db('quote_items').where({ tenant, quote_id: quoteId })).toHaveLength(0);
+  });
+
+  it('uses one current picker rate through ordinary quote creation and keeps a retired rate unresolved', async () => {
+    const serviceType = await db('service_types').where({ tenant }).first();
+    const typeId = serviceType?.id ?? randomUUID();
+    if (!serviceType) {
+      const template = await db('service_types').first();
+      await db('service_types').insert({ ...template, id: typeId, tenant });
+    }
+    await db('default_billing_settings').insert({ tenant, default_currency_code: 'CAD' });
+    const today = new Date().toISOString().slice(0, 10);
+    const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+    const currentId = randomUUID();
+    const retiredId = randomUUID();
+    await db('service_catalog').insert([
+      { tenant, service_id: currentId, custom_service_type_id: typeId, service_name: 'Current picker rate', sku: `PICK-${currentId.slice(0, 6)}`, item_kind: 'product', billing_method: 'fixed', default_rate: 1700, unit_of_measure: 'each' },
+      { tenant, service_id: retiredId, custom_service_type_id: typeId, service_name: 'Retired picker rate', sku: `PICK-${retiredId.slice(0, 6)}`, item_kind: 'product', billing_method: 'fixed', default_rate: 1700, unit_of_measure: 'each' },
+    ]);
+    const futureBookId = randomUUID();
+    await db('catalog_price_books').insert({ tenant, price_book_id: futureBookId, name: `Future picker ${futureBookId.slice(0, 6)}`, effective_date: future, status: 'scheduled' });
+    await db('service_prices').insert([
+      { tenant, price_id: randomUUID(), service_id: currentId, currency_code: 'CAD', rate: 1700, effective_date: today, display_order: 0, is_retired: false },
+      { tenant, price_id: randomUUID(), service_id: currentId, currency_code: 'CAD', rate: 2300, effective_date: future, display_order: 0, is_retired: false, price_book_id: futureBookId },
+      { tenant, price_id: randomUUID(), service_id: retiredId, currency_code: 'CAD', rate: 1700, effective_date: today, display_order: 0, is_retired: true },
+    ]);
+
+    const currentResult = await searchServiceCatalogForPicker({ currency_code: 'CAD', search: 'Current picker rate', limit: 10 });
+    expect(currentResult.items).toHaveLength(1);
+    expect(currentResult.items[0]).toMatchObject({ service_id: currentId, currency_rate: 1700 });
+    const currentDraft = createDraftQuoteItemFromService(currentResult.items[0], 'CAD');
+    expect(currentDraft).toMatchObject({ service_id: currentId, unit_price: 1700, needs_price: false });
+    const currentQuoteId = await seedQuote('draft', { currency_code: 'CAD' });
+    const currentSaved = await QuoteItem.create(db, tenant, {
+      quote_id: currentQuoteId,
+      service_id: currentDraft.service_id,
+      service_item_kind: currentDraft.service_item_kind,
+      description: currentDraft.description,
+      quantity: currentDraft.quantity,
+      unit_price: currentDraft.unit_price,
+      is_optional: false,
+      is_selected: true,
+      is_recurring: false,
+      is_taxable: false,
+    } as any);
+    expect(Number((await db('quote_items').where({ tenant, quote_item_id: currentSaved.quote_item_id }).first()).unit_price)).toBe(1700);
+
+    const retiredResult = await searchServiceCatalogForPicker({ currency_code: 'CAD', search: 'Retired picker rate', limit: 10 });
+    expect(retiredResult.items).toHaveLength(1);
+    expect(retiredResult.items[0].currency_rate).toBeNull();
+    const retiredDraft = createDraftQuoteItemFromService(retiredResult.items[0], 'CAD');
+    expect(retiredDraft).toMatchObject({ service_id: retiredId, unit_price: 0, needs_price: true });
+    const retiredQuoteId = await seedQuote('draft', { currency_code: 'CAD' });
+    await expect(QuoteItem.create(db, tenant, {
+      quote_id: retiredQuoteId,
+      service_id: retiredDraft.service_id,
+      service_item_kind: retiredDraft.service_item_kind,
+      description: retiredDraft.description,
+      quantity: retiredDraft.quantity,
+      is_optional: false,
+      is_selected: true,
+      is_recurring: false,
+      is_taxable: false,
+    } as any))
+      .rejects.toThrow(/explicit price in the quote currency/i);
+    expect(await db('quote_items').where({ tenant, quote_id: retiredQuoteId })).toHaveLength(0);
   });
 
   it('portal first view is recorded once under concurrency and acceptance uses the contact actor', async () => {

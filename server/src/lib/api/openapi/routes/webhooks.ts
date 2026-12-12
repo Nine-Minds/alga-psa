@@ -108,8 +108,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi
       .enum(WEBHOOK_EVENT_NAMES as unknown as [string, ...string[]])
       .describe(
-        'Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*). ' +
-          'Webhooks created earlier may still store retired names (time.entry.*, invoice.*, asset.*, system.*, workflow.*, custom.event); ' +
+        'Public webhook event name from the single event registry (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*). ' +
+          'Webhooks created earlier may still store retired names (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*, custom.event); ' +
           'those are returned as stored, never deliver, and are rejected when newly added.',
       ),
   );
@@ -677,6 +677,8 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       updated_at: zOpenApi.string().datetime().nullable().optional(),
       closed_at: zOpenApi.string().datetime().nullable().optional(),
       due_date: zOpenApi.string().nullable().optional(),
+      ticket_origin: zOpenApi.string().nullable().optional(),
+      source: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       changes: zOpenApi
         .record(zOpenApi.string(), TicketChangeEntry)
@@ -967,7 +969,7 @@ export function registerWebhookRoutes(registry: ApiOpenApiRegistry) {
       action: 'read',
       summary: 'List available webhook events',
       description:
-        'Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*).',
+        'Returns the supported webhook event types from webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*, client_location.*, quote.*, asset.*).',
       success: { description: 'Event type list.', schema: WebhookEventListEnvelope },
     },
     {

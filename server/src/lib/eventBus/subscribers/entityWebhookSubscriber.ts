@@ -54,6 +54,25 @@ function toBusEvent(event: unknown): BusEvent | null {
   return c as BusEvent;
 }
 
+export interface HydratedEntityWebhookData {
+  /** Default/non-opt-in fields merged into the payload when absent from the domain event. */
+  baseFields?: Record<string, unknown>;
+  /** Opt-in-only fields merged ONLY when a subscriber's explicit allowlist selects them. */
+  optInFields?: Record<string, unknown>;
+}
+
+export interface CreateEntityWebhookSubscriberOptions {
+  /**
+   * Optional per-event hydration hook (memoized once per event, invoked only
+   * when at least one active subscriber listens for the public event).
+   */
+  hydrate?: (
+    tenantId: string,
+    internalEvent: string,
+    rawData: Record<string, unknown>,
+  ) => Promise<HydratedEntityWebhookData | null>;
+}
+
 export interface EntityWebhookSubscriber {
   readonly entity: EntityWebhookEntity;
   /** Internal event types this subscriber listens to (derived from the registry). */
@@ -68,6 +87,7 @@ export interface EntityWebhookSubscriber {
 export function createEntityWebhookSubscriber(
   entity: EntityWebhookEntity,
   label: string,
+  options?: CreateEntityWebhookSubscriberOptions,
 ): EntityWebhookSubscriber {
   const internalToPublic = internalToPublicMap(entity as WebhookEntity);
   const internalEvents = sourceEventsForEntity(entity as WebhookEntity);
@@ -102,18 +122,35 @@ export function createEntityWebhookSubscriber(
         return tagsPromise;
       };
 
+      let hydratedPromise: Promise<HydratedEntityWebhookData | null> | null = null;
+      const hydrateOnce = (rawData: Record<string, unknown>): Promise<HydratedEntityWebhookData | null> => {
+        if (!options?.hydrate) return Promise.resolve(null);
+        hydratedPromise ??= options.hydrate(tenantId, busEvent.eventType, rawData);
+        return hydratedPromise;
+      };
+
       for (const publicEventType of publicEvents) {
-        const data = buildEntityWebhookPayload(entity, busEvent.eventType, publicEventType, busEvent.payload);
-        if (!data) continue;
+        const rawData = buildEntityWebhookPayload(entity, busEvent.eventType, publicEventType, busEvent.payload);
+        if (!rawData) continue;
 
         const subscribers = await webhookModel.listForEventType(tenantId, publicEventType);
         if (subscribers.length === 0) continue;
+
+        const hydrated = await hydrateOnce(rawData);
+        const data: Record<string, unknown> = { ...rawData };
+        if (hydrated?.baseFields) {
+          for (const [key, value] of Object.entries(hydrated.baseFields)) {
+            if (data[key] === undefined && value !== undefined) {
+              data[key] = value;
+            }
+          }
+        }
 
         const definition = getWebhookEventDefinition(publicEventType);
         const candidateIds = (definition?.entityIdKeys ?? []).map((key) => data[key] as string | undefined);
 
         for (const subscriber of subscribers) {
-          // Filters run against the full payload, before the per-subscriber allowlist.
+          // Filters run against the base payload (before per-subscriber allowlist and opt-in fields).
           const matches = await matchesEventFilter(subscriber.eventFilter, {
             entityType: entity,
             candidateIds,
@@ -125,13 +162,22 @@ export function createEntityWebhookSubscriber(
           const perEntity = subscriber.payloadFields?.[entity];
           const allowlist = perEntity === undefined || perEntity === null ? null : perEntity;
 
+          let payloadForProjection = data;
+          if (Array.isArray(allowlist) && hydrated?.optInFields) {
+            const requested = new Set(allowlist);
+            const hasOptIn = Object.keys(hydrated.optInFields).some((key) => requested.has(key));
+            if (hasOptIn) {
+              payloadForProjection = { ...data, ...hydrated.optInFields };
+            }
+          }
+
           await WebhookDeliveryQueue.getInstance().enqueue({
             webhookId: subscriber.webhookId,
             eventId: busEvent.id,
             eventType: publicEventType,
             occurredAt: busEvent.timestamp,
             tenantId,
-            payload: applyPayloadAllowlist(entity, data, allowlist),
+            payload: applyPayloadAllowlist(entity, payloadForProjection, allowlist),
             attempt: 1,
             deliverAt: Date.now(),
           });

@@ -1,14 +1,21 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
-import type { AssetAssignment, AssetAssignmentSource } from '@alga-psa/types';
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import type { AssetAssignment, AssetAssignmentSource, CheckoutHolderKind } from '@alga-psa/types';
+import {
+  checkIn,
+  checkOut,
+  getOpenAssetCheckout,
+  isAssetCheckoutError,
+} from './assetCheckoutModel';
 
 /**
- * The one place `assets.contact_name_id` changes (FR-C2).
+ * Compatibility wrapper over the checkout engine (`shared/models/assetCheckoutModel.ts`)
+ * for legacy contact-assignment writers (plan 2026-11-09-asset-checkout-parity, F011).
  *
- * Every writer — the edit form, bulk update, the REST service, RMM sync, bundle
- * propagation, the migration importer, client merge — goes through here so the
- * open/closed `asset_assignments` row, the column and the `assignee_changed`
- * history entry can never disagree.
+ * Every legacy assignment writer — the edit form, bulk update, the REST service,
+ * RMM sync, bundle propagation, the migration importer, RMM org move — goes through
+ * here so `checkouts` is the source of truth, `assets.{holder_kind,holder_id,contact_name_id}`
+ * stay consistent, and `asset_assignments` remains in step until a follow-up drops it.
  */
 
 export const ASSET_ASSIGNEE_CONTACT_UNAVAILABLE = 'Selected contact is not available for this client';
@@ -49,7 +56,15 @@ export interface SetAssetAssigneeResult {
   contactId: string | null;
 }
 
-type AssetRow = { asset_id: string; client_id: string; contact_name_id: string | null };
+type AssetRow = {
+  asset_id: string;
+  client_id: string;
+  ownership?: 'client' | 'msp' | null;
+  status?: string | null;
+  contact_name_id: string | null;
+  holder_kind?: CheckoutHolderKind | null;
+  holder_id?: string | null;
+};
 
 function table(trx: Knex | Knex.Transaction, tenant: string, name: string): Knex.QueryBuilder<any, any> {
   return tenantDb(trx, tenant).table(name) as Knex.QueryBuilder<any, any>;
@@ -92,26 +107,16 @@ async function sharedWorkspaceGroupId(
   }
 }
 
-async function contactDisplayName(
-  trx: Knex | Knex.Transaction,
-  tenant: string,
-  contactId: string
-): Promise<string | null> {
-  const row = await table(trx, tenant, 'contacts')
-    .where({ contact_name_id: contactId })
-    .first<{ full_name?: string | null }>('full_name');
-  return row?.full_name ?? null;
-}
-
 /**
- * Assigns (or clears, with `null`) the asset's contact.
+ * Assigns (or clears, with `null`) the asset's contact through the checkout engine.
  *
- * - Validates the contact exists in the tenant, belongs to the asset's client
- *   and is a real person rather than a shared mailbox.
- * - No-op when the assignee is unchanged: no new row, no history.
- * - Closes the open assignment, opens a new one when `contactId` is set,
- *   updates `assets.contact_name_id` and writes an `assignee_changed`
- *   `asset_history` row.
+ * - No-op when unchanged (including preserving non-contact open checkouts such
+ *   as backfilled `client` loaners when `contactId` is unchanged `null`).
+ * - Enforces the shared-workspace guard (FR-E4) for non-null contact assignments.
+ * - Delegates assign/reassign to `checkOut(..., { transfer: true })` and unassign
+ *   to `checkIn(..., { status: asset.status })` so legacy unassign never alters
+ *   `assets.status`.
+ * - Keeps `asset_assignments` mirrored in the same transaction with the same timestamp.
  */
 export async function setAssetAssignee(
   trx: Knex | Knex.Transaction,
@@ -120,90 +125,122 @@ export async function setAssetAssignee(
   contactId: string | null,
   options: SetAssetAssigneeOptions
 ): Promise<SetAssetAssigneeResult> {
-  const asset = await table(trx, tenant, 'assets')
-    .where({ asset_id: assetId })
-    .first<AssetRow>('asset_id', 'client_id', 'contact_name_id');
+  return withTransaction(trx, async (tx) => {
+    const asset = await table(tx, tenant, 'assets')
+      .where({ asset_id: assetId })
+      .first<AssetRow>(
+        'asset_id',
+        'client_id',
+        'ownership',
+        'status',
+        'contact_name_id',
+        'holder_kind',
+        'holder_id'
+      );
 
-  if (!asset) {
-    throw new Error('Asset not found');
-  }
-
-  const previousContactId = asset.contact_name_id ?? null;
-  if ((previousContactId ?? null) === (contactId ?? null)) {
-    return { changed: false, previousContactId, contactId: contactId ?? null };
-  }
-
-  if (contactId) {
-    if (!options.allowWorkspaceMember && await sharedWorkspaceGroupId(trx, tenant, assetId)) {
-      throw new AssetAssigneeError('workspace_member', ASSET_ASSIGNEE_WORKSPACE_MEMBER);
+    if (!asset) {
+      throw new Error('Asset not found');
     }
 
-    const contact = await table(trx, tenant, 'contacts')
-      .where({ contact_name_id: contactId, client_id: asset.client_id })
-      .whereNot({ contact_kind: 'shared_mailbox' })
-      .first<{ contact_name_id: string }>('contact_name_id');
+    const openCheckout = await getOpenAssetCheckout(tx, tenant, assetId);
+    const normalizedContactId = contactId ?? null;
 
-    if (!contact) {
-      throw new AssetAssigneeError('contact_unavailable', ASSET_ASSIGNEE_CONTACT_UNAVAILABLE);
+    if (normalizedContactId !== null) {
+      if (
+        openCheckout?.holder_kind === 'contact'
+        && openCheckout.holder_id === normalizedContactId
+        && asset.contact_name_id === normalizedContactId
+      ) {
+        return {
+          changed: false,
+          previousContactId: normalizedContactId,
+          contactId: normalizedContactId,
+        };
+      }
+    } else if (asset.contact_name_id == null && openCheckout?.holder_kind !== 'contact') {
+      return { changed: false, previousContactId: null, contactId: null };
     }
-  }
 
-  const now = new Date().toISOString();
+    const previousContactId = asset.contact_name_id
+      ?? (openCheckout?.holder_kind === 'contact' ? openCheckout.holder_id : null);
 
-  await table(trx, tenant, 'asset_assignments')
-    .where({ asset_id: assetId })
-    .whereNull('unassigned_at')
-    .update({
-      unassigned_at: now,
-      unassigned_by_user_id: options.actorUserId ?? null,
-    });
+    if (normalizedContactId !== null) {
+      if (!options.allowWorkspaceMember && await sharedWorkspaceGroupId(tx, tenant, assetId)) {
+        throw new AssetAssigneeError('workspace_member', ASSET_ASSIGNEE_WORKSPACE_MEMBER);
+      }
+    }
 
-  if (contactId) {
-    await table(trx, tenant, 'asset_assignments').insert({
-      tenant,
-      asset_id: assetId,
-      contact_name_id: contactId,
-      assigned_at: now,
-      assigned_by_user_id: options.actorUserId ?? null,
-      source: options.source,
-      note: options.note ?? null,
-    });
-  }
+    const now = new Date().toISOString();
 
-  await table(trx, tenant, 'assets')
-    .where({ asset_id: assetId })
-    .update({ contact_name_id: contactId, updated_at: now });
+    if (normalizedContactId !== null) {
+      try {
+        await checkOut(
+          tx,
+          tenant,
+          { kind: 'asset', id: assetId },
+          { kind: 'contact', id: normalizedContactId },
+          {
+            actorUserId: options.actorUserId ?? null,
+            source: options.source,
+            note: options.note ?? null,
+            provider: options.provider ?? null,
+            transfer: true,
+            checkedOutAt: now,
+          }
+        );
+      } catch (error) {
+        if (
+          isAssetCheckoutError(error)
+          && (
+            error.code === 'holder_not_found'
+            || error.code === 'holder_client_mismatch'
+            || error.code === 'shared_mailbox_contact'
+          )
+        ) {
+          throw new AssetAssigneeError('contact_unavailable', ASSET_ASSIGNEE_CONTACT_UNAVAILABLE);
+        }
+        throw error;
+      }
+    } else if (openCheckout) {
+      await checkIn(tx, tenant, openCheckout.checkout_id, {
+        actorUserId: options.actorUserId ?? null,
+        note: options.note ?? null,
+        ...(asset.status ? { status: asset.status } : {}),
+        checkedInAt: now,
+      });
+    } else {
+      await table(tx, tenant, 'assets')
+        .where({ asset_id: assetId })
+        .update({
+          contact_name_id: null,
+          holder_kind: null,
+          holder_id: null,
+          updated_at: now,
+        });
+    }
 
-  // The names travel with the history entry so the timeline can render
-  // "Assigned to Jane Doe" without a second lookup per row — and still read
-  // correctly after the contact is renamed or deleted.
-  //
-  // `changed_by` is nullable since 20261009125200: RMM sync has no session,
-  // and skipping the row left every auto-assignment invisible on the timeline
-  // of the device it had just reassigned.
-  const [contactName, previousContactName] = await Promise.all([
-    contactId ? contactDisplayName(trx, tenant, contactId) : Promise.resolve(null),
-    previousContactId ? contactDisplayName(trx, tenant, previousContactId) : Promise.resolve(null),
-  ]);
+    await table(tx, tenant, 'asset_assignments')
+      .where({ asset_id: assetId })
+      .whereNull('unassigned_at')
+      .update({
+        unassigned_at: now,
+        unassigned_by_user_id: options.actorUserId ?? null,
+      });
 
-  await table(trx, tenant, 'asset_history').insert({
-    tenant,
-    asset_id: assetId,
-    changed_by: options.actorUserId ?? null,
-    change_type: 'assignee_changed',
-    changes: {
-      source: options.source,
-      previous_contact_name_id: previousContactId,
-      previous_contact_name: previousContactName,
-      contact_name_id: contactId,
-      contact_name: contactName,
-      ...(options.provider ? { provider: options.provider } : {}),
-      ...(options.note ? { note: options.note } : {}),
-    },
-    changed_at: now,
+    if (normalizedContactId !== null) {
+      await table(tx, tenant, 'asset_assignments').insert({
+        tenant,
+        asset_id: assetId,
+        contact_name_id: normalizedContactId,
+        assigned_at: now,
+        assigned_by_user_id: options.actorUserId ?? null,
+        source: options.source,
+        note: options.note ?? null,
+      });
+    }
+
+    return { changed: true, previousContactId, contactId: normalizedContactId };
   });
-
-  return { changed: true, previousContactId, contactId };
 }
 
 /** The asset's current assignment, if it has one. */
@@ -221,8 +258,9 @@ export async function getOpenAssetAssignment(
 }
 
 /**
- * FR-C5: closes every open assignment held by a contact that is about to be
- * deleted. The caller nulls `assets.contact_name_id` in the same transaction.
+ * FR-C5 / F011: closes every open checkout and compatibility assignment held by
+ * a contact that is about to be deleted, preserving asset status and clearing
+ * descendant effective contacts through the checkout engine.
  */
 export async function closeOpenAssignmentsForContact(
   trx: Knex | Knex.Transaction,
@@ -230,11 +268,40 @@ export async function closeOpenAssignmentsForContact(
   contactId: string,
   options?: { actorUserId?: string | null }
 ): Promise<number> {
-  return table(trx, tenant, 'asset_assignments')
-    .where({ contact_name_id: contactId })
-    .whereNull('unassigned_at')
-    .update({
-      unassigned_at: new Date().toISOString(),
-      unassigned_by_user_id: options?.actorUserId ?? null,
-    });
+  return withTransaction(trx, async (tx) => {
+    const now = new Date().toISOString();
+    const openCheckouts = await table(tx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'contact',
+        holder_id: contactId,
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .select<Array<{ checkout_id: string; item_id: string }>>('checkout_id', 'item_id');
+
+    let closedCheckouts = 0;
+    for (const row of openCheckouts) {
+      const asset = await table(tx, tenant, 'assets')
+        .where({ asset_id: row.item_id })
+        .first<{ status?: string | null }>('status');
+      if (!asset) continue;
+      await checkIn(tx, tenant, row.checkout_id, {
+        actorUserId: options?.actorUserId ?? null,
+        ...(asset.status ? { status: asset.status } : {}),
+        checkedInAt: now,
+      });
+      closedCheckouts += 1;
+    }
+
+    const closedAssignments = await table(tx, tenant, 'asset_assignments')
+      .where({ contact_name_id: contactId })
+      .whereNull('unassigned_at')
+      .update({
+        unassigned_at: now,
+        unassigned_by_user_id: options?.actorUserId ?? null,
+      });
+
+    return Math.max(closedCheckouts, Number(closedAssignments ?? 0));
+  });
 }

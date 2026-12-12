@@ -1047,6 +1047,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausa eller återuppta underhåll",
         "description": "Pausa eller återuppta en underhållsplan."
+      },
+      "assets.find": {
+        "label": "Sök tillgångar",
+        "description": "Välj de enheter som uppfyller ett villkor: väntande patchar, misslyckade patchar, agentstatus, för gammal senaste anslutning, tid sedan senaste omstart, garanti, diskanvändning eller antivirusstatus."
       }
     },
     "validation": {
@@ -1166,6 +1170,10 @@
           "label": "Ärende",
           "description": "Ärendeåtgärder"
         },
+        "asset": {
+          "label": "Tillgång",
+          "description": "Välj de enheter som uppfyller ett villkor, till exempel väntande patchar eller en för gammal senaste anslutning."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontaktåtgärder"
@@ -1194,6 +1202,10 @@
           "label": "CRM",
           "description": "CRM-åtgärder"
         },
+        "activities": {
+          "label": "Aktiviteter",
+          "description": "Lös upp användarnas aktivitetsgrupper och sortera in aktiviteter som ärenden i dem."
+        },
         "transform": {
           "label": "Transformering",
           "description": "Transformeringsåtgärder"
@@ -1209,6 +1221,10 @@
         "maintenance": {
           "label": "Underhåll",
           "description": "Hitta underhåll, länka ärenden, slutför eller hoppa över tillfällen och pausa eller återuppta planer."
+        },
+        "tags": {
+          "label": "Taggar",
+          "description": "Lägg till eller ta bort taggar på ärenden, kunder, kontakter och andra taggbara poster."
         }
       },
       "noMatches": {
@@ -1458,7 +1474,6 @@
         "not_contains_ci": "innehåller inte utan skiftlägeskänslighet",
         "starts_with": "börjar med",
         "ends_with": "slutar med",
-        "not_contains": "innehåller inte",
         "not_starts_with": "börjar inte med",
         "not_ends_with": "slutar inte med",
         "is_empty": "är tomt",

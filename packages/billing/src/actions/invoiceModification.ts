@@ -507,23 +507,8 @@ async function issueProjectDepositCreditsForInvoice(
       throw new Error(`Client ${invoice.client_id} not found`);
     }
 
-    const clientSettings = await tenantScopedTable(trx, tenant, 'client_billing_settings')
-      .where({ client_id: invoice.client_id })
-      .first();
-    const defaultSettings = await tenantScopedTable(trx, tenant, 'default_billing_settings')
-      .first();
-    const expirationDays = clientSettings?.credit_expiration_days
-      ?? defaultSettings?.credit_expiration_days;
-    const expirationEnabled = clientSettings?.enable_credit_expiration
-      ?? defaultSettings?.enable_credit_expiration
-      ?? true;
     const now = new Date().toISOString();
-    let expirationDate: string | null = null;
-    if (expirationEnabled && Number(expirationDays) > 0) {
-      const expiresAt = new Date(now);
-      expiresAt.setDate(expiresAt.getDate() + Number(expirationDays));
-      expirationDate = expiresAt.toISOString();
-    }
+    const expirationDate = (await resolveCreditExpirationDate(trx, tenant, invoice.client_id)) ?? null;
 
     const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
       .where({ client_id: invoice.client_id })

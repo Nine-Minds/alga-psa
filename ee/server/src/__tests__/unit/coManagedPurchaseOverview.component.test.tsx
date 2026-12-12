@@ -214,7 +214,7 @@ it('shows and clears the authorized return link on the French Account page', asy
   }
 });
 
-function Probe({ onValue }: { onValue: (value: unknown) => void }) { onValue(useCoManagedPurchaseNavigation()); return null; }
+function Probe({ onValue, seed }: { onValue: (value: unknown) => void; seed?: PromiseLike<boolean | null> }) { onValue(useCoManagedPurchaseNavigation(seed)); return null; }
 
 describe('navigation contribution', () => {
   it('contributes the overview root only, with no permission requirement and no archive row', async () => {
@@ -247,5 +247,28 @@ describe('navigation contribution', () => {
     expect(value).not.toBeNull();
     await act(async () => { resolveSecond(true); });
     expect(value).not.toBeNull();
+  });
+
+  it('uses the shell seed without a browser read, and asks only when the seed is missing or an access refresh arrives', async () => {
+    let value: any = null;
+    render(<Probe seed={Promise.resolve(true)} onValue={(v) => { value = v; }} />);
+    await waitFor(() => expect(value).not.toBeNull());
+    expect(mocks.discovery).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new Event(CO_MANAGED_ACCESS_CHANGED)); });
+    await waitFor(() => expect(mocks.discovery).toHaveBeenCalledTimes(1));
+  });
+
+  it('a seeded false is final, and a failed seed falls back to the browser read', async () => {
+    let value: any = 'unset';
+    const closed = render(<Probe seed={Promise.resolve(false)} onValue={(v) => { value = v; }} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(value).toBeNull();
+    expect(mocks.discovery).not.toHaveBeenCalled();
+    closed.unmount();
+
+    value = null;
+    render(<Probe seed={Promise.resolve(null)} onValue={(v) => { value = v; }} />);
+    await waitFor(() => expect(mocks.discovery).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(value).not.toBeNull());
   });
 });

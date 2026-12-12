@@ -114,7 +114,7 @@
   {
     "id": "T012",
     "description": "Unit: push dispatcher builds a schedule push with kind/entryId/workItem/url and no top-level ticketId, and skips tokens below the minimum app version",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F033",
       "F034",

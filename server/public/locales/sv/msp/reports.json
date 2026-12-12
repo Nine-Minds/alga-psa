@@ -27,22 +27,22 @@
         "placeholder": "[Platshållare för diagram över teamets prestation]"
       }
     },
-    "description": "Färdiga verksamhetsrapporter för den aktuella arbetsytan. Fler anpassningsmöjligheter tillkommer i rapportkatalogen senare.",
+    "description": "Alla rapporter i arbetsytan på ett ställe. Varje rapport har en egen länk att spara eller dela.",
     "categories": {
       "helpdesk": "Support",
       "operations": "Verksamhet",
       "billing": "Fakturering",
-      "inventory": "Lager"
-    },
-    "badges": {
-      "planned": "Planerad"
+      "inventory": "Lager",
+      "service": "Servicenivåer",
+      "sales": "Försäljning"
     },
     "actions": {
       "viewReport": "Visa rapport",
       "openInBilling": "Öppna i fakturering",
       "openReport": "Öppna rapport",
-      "requiresTier": "Kräver {{tier}}",
-      "comingSoon": "Kommer snart"
+      "popOut": "Öppna i nytt fönster",
+      "refresh": "Uppdatera",
+      "openOwningScreen": "Öppna på egen sida"
     },
     "errors": {
       "loadReport": "Det gick inte att läsa in rapporten."
@@ -55,7 +55,8 @@
       "noEmailChannels": "Inga e-postkanaler är konfigurerade.",
       "noCapacity": "Ej tillgängligt – ingen kapacitet angiven",
       "noEstimate": "Ej tillgängligt – ingen uppskattning angiven",
-      "noOverruns": "Ingen uppgift har överskridit sin uppskattade tid."
+      "noOverruns": "Ingen uppgift har överskridit sin uppskattade tid.",
+      "noReportsForRole": "Din roll ger inte åtkomst till några rapporter. Kontakta en administratör om du behöver en."
     },
     "fallbackTitle": "Rapport",
     "dateRange": {
@@ -64,7 +65,11 @@
       "customRange": "{{start}} till {{end}}",
       "customFrom": "Från datum",
       "customTo": "Till datum",
-      "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena."
+      "agingSnapshotNote": "Antal och åldersgrupper visar ärenden som är öppna just nu. Datumintervallet filtrerar bara listan över de äldsta öppna ärendena.",
+      "selectRange": "Välj datumintervall",
+      "month": "Månad",
+      "contractBook": "Aktuell avtalsportfölj, intäkter för året till dags dato",
+      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna"
     },
     "units": {
       "daysWithCount": "{{count}} d"
@@ -110,7 +115,11 @@
       "estimatedHours": "Uppskattade timmar",
       "actualHours": "Faktiska timmar",
       "projectsOverEstimate": "Över uppskattad tid",
-      "projectsOverBudget": "Över budget"
+      "projectsOverBudget": "Över budget",
+      "slaOverallRate": "Total uppfyllnad %",
+      "slaResponseRate": "Uppfyllnad svarstid %",
+      "slaResolutionRate": "Uppfyllnad lösningstid %",
+      "slaTrackedTickets": "Bevakade ärenden"
     },
     "sections": {
       "openByStatus": "Öppna ärenden per status",
@@ -132,7 +141,15 @@
       "utilizationByUser": "Beläggningsgrad per användare",
       "hoursByProject": "Timmar per projekt",
       "hoursByPhase": "Timmar per fas",
-      "largestTaskOverruns": "Största tidsöverskridanden per uppgift"
+      "largestTaskOverruns": "Största tidsöverskridanden per uppgift",
+      "projects": "Projekt",
+      "hourBlockUsage": "Användning av timblock",
+      "profitabilityByClient": "Lönsamhet per kund",
+      "profitabilityByAgreement": "Lönsamhet per avtal",
+      "slaBreachByPriority": "Avvikelsegrad per prioritet",
+      "slaTrend": "Uppfyllnadstrend",
+      "slaTicketsAtRisk": "Ärenden i riskzonen",
+      "slaRecentBreaches": "Senaste avvikelserna"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +178,7 @@
       },
       "contractReports": {
         "title": "Avtalsrapporter",
-        "description": "Avtalsintäkter, förnyelser, nyttjandegrad för timpotter och lönsamhet."
+        "description": "Avtalsintäkter, kommande förnyelser, nyttjande av timpotter och förbrukning av timblock."
       },
       "deferredRevenue": {
         "title": "Förutbetalda intäkter",
@@ -182,6 +199,30 @@
       "projectHours": {
         "title": "Projekttimmar jämfört med uppskattningar",
         "description": "Registrerade timmar i förhållande till uppgifternas uppskattningar och projektbudgetar, med de faser som tar längre tid än planerat."
+      },
+      "sla": {
+        "title": "SLA-uppfyllnad",
+        "description": "Uppfyllnadsgrad, avvikelser per prioritet, tekniker och kund, samt ärenden som riskerar att brista nu."
+      },
+      "csatDashboard": {
+        "title": "CSAT-panel",
+        "description": "Svarsfrekvens för enkäter, fördelning av nöjdhet och de problem kunderna tar upp mest."
+      },
+      "csatAnalytics": {
+        "title": "CSAT-analys",
+        "description": "Svarstrend, betygsfördelning och hela svarsloggen med filter."
+      },
+      "profitability": {
+        "title": "Lönsamhet",
+        "description": "Intäkter, kostnader och marginal per kund, avtal och ärende."
+      },
+      "spendByBillingProfile": {
+        "title": "Utgifter per faktureringsprofil",
+        "description": "Vad varje faktureringsprofil debiterades, och posterna bakom summan."
+      },
+      "opportunityPipeline": {
+        "title": "Affärspipeline",
+        "description": "Viktad pipeline och prognos per steg och valuta, med affärerna bakom varje summa."
       }
     },
     "table": {
@@ -215,7 +256,42 @@
       "actualHours": "Faktiska",
       "variance": "Avvikelse",
       "estimateUsed": "Andel av uppskattad tid",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} uppgifter slutförda"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} uppgifter slutförda",
+      "label": "Etikett",
+      "count": "Antal",
+      "metric": "Nyckeltal",
+      "value": "Värde",
+      "hours": "Timmar",
+      "title": "Titel",
+      "scope": "Omfattning",
+      "total": "Totalt",
+      "date": "Datum",
+      "provider": "Leverantör",
+      "failed": "Misslyckade",
+      "lastSync": "Senaste synkning",
+      "ticketsCreated": "Skapade ärenden",
+      "openTasks": "Öppna uppgifter",
+      "closedTasks": "Stängda uppgifter",
+      "contract": "Avtal",
+      "currency": "Valuta",
+      "monthlyRecurring": "Månatligt återkommande",
+      "billedYtd": "Fakturerat i år",
+      "endDate": "Slutdatum",
+      "daysUntil": "Dagar kvar",
+      "monthlyValue": "Månadsvärde",
+      "usedHours": "Använda timmar",
+      "remainingHours": "Återstående timmar",
+      "overageHours": "Övertrasserade timmar",
+      "revenue": "Intäkter",
+      "laborCost": "Arbetskostnad",
+      "materialCost": "Materialkostnad",
+      "margin": "Marginal",
+      "marginPercent": "Marginal %",
+      "breached": "Brutna",
+      "breachRate": "Avvikelsegrad %",
+      "complianceRate": "Uppfyllnad %",
+      "dueAt": "Förfaller",
+      "breachedAt": "Bröts"
     },
     "statusValues": {
       "connected": "Ansluten",
@@ -227,6 +303,22 @@
       "failed": "Misslyckades",
       "partial": "Delvis",
       "processing": "Bearbetas"
+    },
+    "search": {
+      "placeholder": "Sök rapporter",
+      "noMatches": "Inga rapporter matchar sökningen."
+    },
+    "loading": {
+      "slaDashboard": "Läser in SLA-panelen…"
+    },
+    "rosterScope": {
+      "self": "Endast ditt eget arbete visas. För att se andra personers timmar krävs behörighet att godkänna tidrapporter.",
+      "managed": "Ditt eget arbete och arbetet för de personer du ansvarar för visas, inte allas."
+    },
+    "spendByBillingProfile": {
+      "client": "Kund",
+      "pickClient": "Välj en kund",
+      "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
     }
   },
   "contractReports": {
@@ -499,7 +591,8 @@
     "csv": {
       "client": "Kund",
       "currency": "Valuta"
-    }
+    },
+    "month": "Månad"
   },
   "errors": {
     "report": {
@@ -521,6 +614,12 @@
         "backwards": "Slutdatumet ligger före startdatumet.",
         "tooLong": "Ett anpassat datumintervall kan omfatta högst {{maxDays}} dagar.",
         "startsInFuture": "Det anpassade datumintervallet börjar efter i dag, så det finns inget att rapportera än."
+      },
+      "access": {
+        "internalOnly": "Den här rapporten är endast tillgänglig för interna användare.",
+        "productUnavailable": "Den här rapporten är inte tillgänglig i den här arbetsytan.",
+        "planRequired": "Den här rapporten ingår inte i din nuvarande plan.",
+        "notPermitted": "Du har inte behörighet att visa den här rapporten."
       }
     }
   }
