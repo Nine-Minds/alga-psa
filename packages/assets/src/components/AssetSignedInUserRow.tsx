@@ -62,7 +62,11 @@ export function AssetSignedInUserRow({
     if (!suggestion?.contactId) return;
     setSaving(true);
     try {
-      const result = await assignAssetContact(assetId, suggestion.contactId);
+      const result = await assignAssetContact(assetId, suggestion.contactId, {
+        source: 'rmm',
+        provider: suggestion.provider,
+        note: suggestion.rawUser,
+      });
       if (isAssetActionError(result)) {
         toast.error(assetActionErrorMessage(result));
         return;

@@ -1,111 +1,120 @@
 import { describe, expect, it } from 'vitest';
-import { generateKeyPairSync } from 'node:crypto';
-import { dkimSign } from 'mailauth';
 import {
-  contactDkimAuthorization,
-  orderedAuthenticationResults,
-  isInternalAttributionTrusted,
-  verifyOriginalMimeDkim,
+  allowsContactSenderAttribution,
+  allowsInternalSenderAttribution,
+  isMicrosoftIntraOrgSender,
+  verifySenderAuthentication,
 } from '../senderAuthVerification';
 
-describe('verifyOriginalMimeDkim', () => {
-  it('verifies aligned signatures over original bytes and rejects signed-content tampering', async () => {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
-    const raw = Buffer.from('From: Agent <agent@example.com>\r\nSubject: Reply\r\n\r\nOriginal signed reply body\r\n');
-    const signed = await dkimSign(raw, {
-      strict: true,
-      signatureData: [{ signingDomain: 'example.com', selector: 'test', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) }],
-    });
-    const message = Buffer.concat([Buffer.from(signed.signatures), raw]);
-    const key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-    const resolver = async (name: string) => name === 'test._domainkey.example.com'
-      ? [`v=DKIM1; k=rsa; p=${key}`]
-      : [];
-
-    await expect(verifyOriginalMimeDkim(message, 'agent@example.com', resolver)).resolves.toMatchObject({
-      verified: true,
-      alignedDomains: ['example.com'],
-      reason: 'aligned_signature',
-    });
-    const tampered = Buffer.from(message.toString('utf8').replace('Original signed reply body', 'Altered signed reply body'));
-    await expect(verifyOriginalMimeDkim(tampered, 'agent@example.com', resolver)).resolves.toMatchObject({
-      verified: false,
-      reason: 'no_aligned_signature',
-    });
-    const badSignature = Buffer.from(message.toString('utf8').replace(/(b=)[A-Za-z0-9+/=]+/, '$1AAAA'));
-    await expect(verifyOriginalMimeDkim(badSignature, 'agent@example.com', resolver)).resolves.toMatchObject({
-      verified: false,
-      reason: 'no_aligned_signature',
-    });
-    await expect(verifyOriginalMimeDkim(message, 'agent@attacker.test', resolver)).resolves.toMatchObject({
-      verified: false,
-      reason: 'no_aligned_signature',
-    });
+describe('verifySenderAuthentication', () => {
+  it('uses aligned passing results for both contact and internal attribution', () => {
+    const result = verifySenderAuthentication(
+      'mx.example; spf=pass smtp.mailfrom=mailer.example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com',
+      'tech@example.com'
+    );
+    expect(result?.aligned).toEqual({ spf: true, dkim: true, dmarc: true });
+    expect(allowsContactSenderAttribution(result)).toBe(true);
+    expect(allowsInternalSenderAttribution(result)).toBe(true);
   });
 
-  it('rejects aligned l= signatures that leave appended body bytes unsigned', async () => {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
-    const raw = Buffer.from('From: Agent <agent@example.com>\r\nSubject: Reply\r\n\r\nOriginal signed reply body\r\n');
-    const signed = await dkimSign(raw, {
-      strict: true,
-      signatureData: [{
-        signingDomain: 'example.com', selector: 'partial',
-        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
-        maxBodyLength: Buffer.byteLength('Original signed reply body\r\n'),
-      }],
-    });
-    const signedMessage = Buffer.concat([Buffer.from(signed.signatures), raw]);
-    const appended = Buffer.concat([signedMessage, Buffer.from('Attacker appended body\r\n')]);
-    const key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-    const resolver = async (name: string) => name === 'partial._domainkey.example.com'
-      ? [`v=DKIM1; k=rsa; p=${key}`]
-      : [];
-
-    const evidence = await verifyOriginalMimeDkim(appended, 'agent@example.com', resolver);
-    expect(evidence).toMatchObject({ verified: false, alignedDomains: [], reason: 'partially_unsigned_body' });
-    expect(contactDkimAuthorization(evidence)).toMatchObject({ authorization: 'untrusted', alignedDomains: [] });
+  it('fails closed when the header is absent or has no authentication methods', () => {
+    expect(verifySenderAuthentication(undefined, 'tech@example.com')).toBeNull();
+    expect(verifySenderAuthentication('mx.example; arc=pass', 'tech@example.com')).toBeNull();
   });
 
-  it('reports missing signatures as insufficient evidence', async () => {
-    await expect(verifyOriginalMimeDkim(Buffer.from('From: agent@example.com\r\n\r\nunsigned'), 'agent@example.com'))
-      .resolves.toMatchObject({ verified: false, alignedDomains: [], reason: 'no_aligned_signature' });
+  it('requires both SPF and DKIM when DMARC is not aligned for internal users', () => {
+    const result = verifySenderAuthentication(
+      'mx.example; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=unrelated.test; dmarc=fail header.from=example.com',
+      'tech@example.com'
+    );
+    expect(allowsContactSenderAttribution(result)).toBe(true);
+    expect(allowsInternalSenderAttribution(result)).toBe(false);
   });
 
-  it('fails closed when DNS key lookup fails', async () => {
-    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
-    const raw = Buffer.from('From: Agent <agent@example.com>\r\nSubject: Reply\r\n\r\nSigned reply body\r\n');
-    const signed = await dkimSign(raw, {
-      strict: true,
-      signatureData: [{ signingDomain: 'example.com', selector: 'missing-dns', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }) }],
-    });
-    const message = Buffer.concat([Buffer.from(signed.signatures), raw]);
-    await expect(verifyOriginalMimeDkim(message, 'agent@example.com', async () => { throw new Error('DNS unavailable'); }))
-      .resolves.toMatchObject({ verified: false, alignedDomains: [], reason: 'no_aligned_signature' });
+  it('uses the topmost MTA result, not an attacker-injected trailing result', () => {
+    const result = verifySenderAuthentication([
+      'our-mta.example; dmarc=fail header.from=example.com',
+      'attacker.example; dmarc=pass header.from=example.com',
+    ], 'tech@example.com');
+    expect(result?.dmarc).toBe('fail');
+    expect(allowsInternalSenderAttribution(result)).toBe(false);
+  });
+
+  it('does not align a public-suffix parent domain', () => {
+    const result = verifySenderAuthentication(
+      'mx.example; dkim=pass header.d=com',
+      'tech@example.com'
+    );
+    expect(result?.aligned.dkim).toBe(false);
+  });
+
+  it('parses a real Google Authentication-Results header (ticket alga0002339)', () => {
+    const result = verifySenderAuthentication(
+      `mx.google.com;
+       dkim=pass header.i=@techff.onmicrosoft.com header.s=selector1-techff-onmicrosoft-com header.b="cmLi/gLS";
+       arc=pass (i=1 spf=pass spfdomain=joymode.io dkim=pass dkdomain=joymode.io dmarc=pass fromdomain=joymode.io);
+       spf=pass (google.com: domain of munjal@joymode.io designates 2a01:111:f403:c005::5 as permitted sender) smtp.mailfrom=munjal@joymode.io`,
+      'munjal@joymode.io'
+    );
+    expect(result?.spf).toBe('pass');
+    expect(result?.dkim).toBe('pass');
+    expect(result?.dmarc).toBeNull();
+    // smtp.mailfrom is a full address; only its domain aligns with the From domain.
+    expect(result?.aligned.spf).toBe(true);
+    // Signer domain (onmicrosoft.com) never matches joymode.io; header.i must not fabricate alignment.
+    expect(result?.aligned.dkim).toBe(false);
+    expect(result?.aligned.dmarc).toBe(false);
+    expect(allowsContactSenderAttribution(result)).toBe(true);
+    expect(allowsInternalSenderAttribution(result)).toBe(false);
+  });
+
+  it('aligns DKIM via header.i when header.d is absent and the signer matches the From domain', () => {
+    const result = verifySenderAuthentication(
+      'mx.google.com; dkim=pass header.i=@joymode.io header.s=selector1-joymode-io header.b="abc"; spf=pass smtp.mailfrom=joymode.io',
+      'munjal@joymode.io'
+    );
+    expect(result?.aligned.dkim).toBe(true);
+    expect(allowsContactSenderAttribution(result)).toBe(true);
+    expect(allowsInternalSenderAttribution(result)).toBe(true);
+  });
+
+  it('does not treat comment text inside arc=pass (...) as top-level results', () => {
+    const result = verifySenderAuthentication(
+      'mx.google.com; arc=pass (i=1 spf=pass spfdomain=joymode.io dkim=pass dkdomain=joymode.io dmarc=pass fromdomain=joymode.io)',
+      'munjal@joymode.io'
+    );
+    // No top-level mechanism survives comment stripping: fail closed.
+    expect(result).toBeNull();
+    expect(allowsContactSenderAttribution(result)).toBe(false);
+    expect(allowsInternalSenderAttribution(result)).toBe(false);
+  });
+
+  it('keeps parsing a topmost block when later blocks are present in a single string', () => {
+    const result = verifySenderAuthentication(
+      'our-mta.example; dmarc=fail header.from=example.com\nattacker.example; dmarc=pass header.from=example.com',
+      'tech@example.com'
+    );
+    expect(result?.dmarc).toBe('fail');
+    expect(allowsInternalSenderAttribution(result)).toBe(false);
   });
 });
 
-describe('provider sender authentication evidence', () => {
-  it('requires explicit provider-attested author provenance for internal attribution', () => {
-    const receivingMailboxOnly = {
-      provider: 'google' as const,
-      author: { authorization: 'confirmation_required' as const, provenance: 'receiving_mailbox_only' as const },
-      contact: { authorization: 'untrusted' as const, provenance: 'missing_or_invalid_dkim' as const, alignedDomains: [] as [] },
-      dkim: { verified: false, alignedDomains: [], reason: 'no_aligned_signature' },
-    };
-    expect(isInternalAttributionTrusted(receivingMailboxOnly)).toBe(false);
-    expect(isInternalAttributionTrusted({
-      ...receivingMailboxOnly,
-      author: { authorization: 'internal_actor_attribution', provenance: 'provider_attested_author' },
-    })).toBe(true);
+describe('isMicrosoftIntraOrgSender', () => {
+  it('trusts the Exchange internal-auth stamp on a Microsoft provider regardless of header casing', () => {
+    expect(isMicrosoftIntraOrgSender('microsoft', { 'X-MS-Exchange-Organization-AuthAs': 'Internal' })).toBe(true);
+    expect(isMicrosoftIntraOrgSender('microsoft', { 'x-ms-exchange-organization-authas': ' internal ' })).toBe(true);
   });
 
-  it('retains duplicate Gmail authentication headers in source order', () => {
-    expect(orderedAuthenticationResults([
-      { name: 'Authentication-Results', value: 'attacker; dmarc=pass header.from=msp.test' },
-      { name: 'authentication-results', value: 'mx.google.com; dmarc=fail header.from=msp.test' },
-    ])).toEqual([
-      'attacker; dmarc=pass header.from=msp.test',
-      'mx.google.com; dmarc=fail header.from=msp.test',
-    ]);
+  it('ignores the stamp for non-Microsoft providers, which do not strip it from external mail', () => {
+    expect(isMicrosoftIntraOrgSender('google', { 'X-MS-Exchange-Organization-AuthAs': 'Internal' })).toBe(false);
+    expect(isMicrosoftIntraOrgSender('imap', { 'X-MS-Exchange-Organization-AuthAs': 'Internal' })).toBe(false);
+    expect(isMicrosoftIntraOrgSender(undefined, { 'X-MS-Exchange-Organization-AuthAs': 'Internal' })).toBe(false);
+  });
+
+  it('requires the value to be Internal and fails closed without headers', () => {
+    expect(isMicrosoftIntraOrgSender('microsoft', { 'X-MS-Exchange-Organization-AuthAs': 'Anonymous' })).toBe(false);
+    expect(isMicrosoftIntraOrgSender('microsoft', { 'X-MS-Exchange-Organization-AuthSource': 'host.outlook.com' })).toBe(false);
+    expect(isMicrosoftIntraOrgSender('microsoft', undefined)).toBe(false);
+    expect(isMicrosoftIntraOrgSender('microsoft', {})).toBe(false);
   });
 });

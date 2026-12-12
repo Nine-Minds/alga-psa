@@ -1,3 +1,4 @@
+import type { AmpWorkspaceEntity } from './workspace';
 import type { AmpEntityType } from './tables';
 
 /** The single row of `amp_manifest`. */
@@ -12,6 +13,7 @@ export interface AmpManifest {
   export_started_at?: string | null;
   export_completed_at?: string | null;
   content_sha256: string;
+  attachments_sha256?: string | null;
   capabilities_json?: string | null;
 }
 
@@ -54,6 +56,12 @@ export interface AmpContactRecord extends AmpEntityRecordBase {
 }
 
 export interface AmpTicketRecord extends AmpEntityRecordBase {
+  board_package_record_id?: string | null;
+  status_package_record_id?: string | null;
+  priority_package_record_id?: string | null;
+  category_package_record_id?: string | null;
+  assignee_package_record_id?: string | null;
+
   organization_package_record_id?: string | null;
   location_package_record_id?: string | null;
   requester_package_record_id?: string | null;
@@ -63,16 +71,38 @@ export interface AmpTicketRecord extends AmpEntityRecordBase {
   priority_name?: string | null;
   category_name?: string | null;
   closed_at?: string | null;
+  /**
+   * The source system's human ticket number (its "#1234"), not its record id.
+   * Additive in AMP 2.1. Alga's own `ticket_number` is never written from this;
+   * the applier records it as an `origin` external link so the old number is
+   * visible on the ticket and findable by search.
+   */
+  source_ticket_number?: string | null;
 }
 
 export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
   ticket_package_record_id: string;
   author_package_record_id?: string | null;
   body: string;
+  author_historical_package_record_id?: string | null;
+  author_name?: string | null;
+  author_organization?: string | null;
+  publication_state?: string | null;
+  scheduled_at?: string | null;
+  published_at?: string | null;
+  thread_package_record_id?: string | null;
+  author_person_package_record_id?: string | null;
+  parent_package_record_id?: string | null;
   is_internal?: number | null;
 }
 
 export interface AmpAssetRecord extends AmpEntityRecordBase {
+  tag?: string | null;
+  /** Physical asset tag preserved verbatim on import (FR-K K6); supersedes legacy `tag`. */
+  asset_tag?: string | null;
+  warranty_ends_on?: string | null;
+  assignee_package_record_id?: string | null;
+  notes_document_package_record_id?: string | null;
   organization_package_record_id?: string | null;
   location_package_record_id?: string | null;
   name: string;
@@ -101,6 +131,32 @@ export interface AmpProductRecord extends AmpEntityRecordBase {
   is_active?: number | null;
 }
 
+export interface AmpServiceRecord extends AmpEntityRecordBase {
+  name: string;
+  description?: string | null;
+  unit?: string | null;
+  type_package_record_id?: string | null;
+  active?: number | null;
+  sku?: string | null;
+  service_type_name?: string | null;
+  category_name?: string | null;
+  unit_of_measure?: string | null;
+  is_active?: number | null;
+}
+
+/** One price for one (item, currency); the item is a package reference, an Alga item ref, a SKU or a name. */
+export interface AmpCatalogPriceRecord extends AmpEntityRecordBase {
+  product_package_record_id?: string | null;
+  service_package_record_id?: string | null;
+  item_kind?: 'product' | 'service' | null;
+  item_ref?: string | null;
+  sku?: string | null;
+  name?: string | null;
+  service_type_name?: string | null;
+  currency?: string | null;
+  rate_minor?: number | null;
+}
+
 export interface AmpVendorProductRecord extends AmpEntityRecordBase {
   product_package_record_id?: string | null;
   product_sku?: string | null;
@@ -110,6 +166,32 @@ export interface AmpVendorProductRecord extends AmpEntityRecordBase {
   cost_currency?: string | null;
   lead_time_days?: number | null;
   is_preferred?: number | null;
+}
+
+export const AMP_CHECKOUT_ITEM_KINDS = ['asset', 'license', 'product'] as const;
+export type AmpCheckoutItemKind = (typeof AMP_CHECKOUT_ITEM_KINDS)[number];
+
+export const AMP_CHECKOUT_HOLDER_KINDS = ['contact', 'user', 'location', 'asset', 'client'] as const;
+export type AmpCheckoutHolderKind = (typeof AMP_CHECKOUT_HOLDER_KINDS)[number];
+
+export interface AmpCheckoutRecord extends AmpEntityRecordBase {
+  item_kind: AmpCheckoutItemKind;
+  item_package_record_id: string;
+  holder_kind: AmpCheckoutHolderKind;
+  holder_contact_package_record_id?: string | null;
+  holder_location_package_record_id?: string | null;
+  holder_asset_package_record_id?: string | null;
+  holder_organization_package_record_id?: string | null;
+  holder_user_email?: string | null;
+  holder_external_identifier?: string | null;
+  holder_name?: string | null;
+  quantity?: number | null;
+  checked_out_at: string;
+  expected_checkin_at?: string | null;
+  checked_in_at?: string | null;
+  checkout_note?: string | null;
+  checkin_note?: string | null;
+  is_open?: number | null;
 }
 
 export interface AmpExternalIdentifierRecord {
@@ -137,7 +219,31 @@ export interface AmpPackageDiagnosticRecord {
   entity_package_record_id?: string | null;
 }
 
-export interface AmpEntityRecordMap {
+/** Binary content is stored at attachments/<first-two-hex>/<sha256> in the ZIP. */
+export interface AmpAttachmentRecord {
+  package_record_id: string;
+  entity_type: string;
+  entity_package_record_id: string;
+  sha256: string;
+  size: number;
+  media_type?: string | null;
+  file_name?: string | null;
+}
+
+/** The canonical exclusion reason codes; the JSON schema enum and the reference docs must list exactly these. */
+export const AMP_EXCLUSION_REASONS = ['msp_private', 'commercial', 'secret', 'deferred', 'attachment_unreadable'] as const;
+export type AmpExclusionReason = (typeof AMP_EXCLUSION_REASONS)[number];
+
+/** Exclusions explain material deliberately or necessarily omitted from an export. */
+export interface AmpExclusionRecord {
+  package_record_id: string;
+  entity_type?: string | null;
+  entity_package_record_id?: string | null;
+  reason: AmpExclusionReason;
+  detail: string;
+}
+
+export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase & Record<string, unknown>> & {
   organizations: AmpOrganizationRecord;
   locations: AmpLocationRecord;
   contacts: AmpContactRecord;
@@ -145,7 +251,10 @@ export interface AmpEntityRecordMap {
   ticket_comments: AmpTicketCommentRecord;
   assets: AmpAssetRecord;
   products: AmpProductRecord;
+  services: AmpServiceRecord;
+  catalog_prices: AmpCatalogPriceRecord;
   vendor_products: AmpVendorProductRecord;
+  checkouts: AmpCheckoutRecord;
 }
 
 export type AmpEntityRecord = AmpEntityRecordMap[AmpEntityType];
@@ -164,6 +273,8 @@ export interface AmpAuxiliaryRows {
   external_identifiers?: ReadonlyArray<AmpExternalIdentifierRecord>;
   custom_field_values?: ReadonlyArray<AmpCustomFieldValueRecord>;
   package_diagnostics?: ReadonlyArray<AmpPackageDiagnosticRecord>;
+  attachments?: ReadonlyArray<AmpAttachmentRecord>;
+  exclusions?: ReadonlyArray<AmpExclusionRecord>;
 }
 
 export type AmpPackageRows = AmpEntityRows & AmpAuxiliaryRows;

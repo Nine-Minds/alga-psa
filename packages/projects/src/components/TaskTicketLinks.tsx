@@ -9,6 +9,7 @@ import {
   setTicketLinkBillingAction
 } from '../actions/projectTaskActions';
 import { ITicketListFilters } from '@alga-psa/types';
+import { matchesStandardCategoryFilter, standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { useDrawer } from "@alga-psa/ui";
 import { ITicketListItem, ITicket, ITicketCategory, IStatus } from '@alga-psa/types';
 import { IProjectTicketLinkWithDetails } from '@alga-psa/types';
@@ -23,7 +24,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
@@ -126,16 +127,42 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
   const [selectedPriority, setSelectedPriority] = useState('');
   const [selectedClient, setSelectedClient] = useState('');
   const [categories, setCategories] = useState<ITicketCategory[]>([]);
+  // R9: every id de-duplicated out of the list above, mapped to the representative that stands for
+  // the same standard category, so a ticket on another ITIL board still matches the filter.
+  const [categoryAliases, setCategoryAliases] = useState<Record<string, string>>({});
+  const [retainedCategoryAliases, setRetainedCategoryAliases] = useState<Record<string, string>>({});
   const [boards, setBoards] = useState<IBoard[]>([]);
-  const [statusOptions, setStatusOptions] = useState<SelectOption[]>([
-    { value: 'all', label: linkT('allStatuses', 'All Statuses') }
-  ]);
+  const [ticketStatuses, setTicketStatuses] = useState<IStatus[]>([]);
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([
     { value: 'all', label: linkT('allPriorities', 'All Priorities') }
   ]);
   const [boardFilterState, setBoardFilterState] = useState<'active' | 'inactive' | 'all'>('all');
   const [clientOptions, setClientOptions] = useState<SelectOption[]>([]);
   const [selectedTicketStatus, setSelectedTicketStatus] = useState('all');
+  const scopedStatuses = ticketStatuses.filter(status =>
+    !selectedBoard || selectedBoard === 'all' || status.board_id === selectedBoard
+  );
+  // Status IDs belong to individual boards; the filter represents a name
+  // so identically named statuses match tickets across all selected boards.
+  const statusOptions: SelectOption[] = [
+    { value: 'all', label: linkT('allStatuses', 'All Statuses') },
+    ...Array.from(new Set(scopedStatuses.map(status => status.name))).map(name => ({
+      value: `status:${name}`,
+      label: name,
+    })),
+  ];
+  const matchingStatusIds = new Set(scopedStatuses
+    .filter(status => `status:${status.name}` === selectedTicketStatus)
+    .map(status => status.status_id));
+
+  useEffect(() => {
+    if (selectedTicketStatus !== 'all' && !ticketStatuses.some(status =>
+      (!selectedBoard || selectedBoard === 'all' || status.board_id === selectedBoard) &&
+      `status:${status.name}` === selectedTicketStatus
+    )) {
+      setSelectedTicketStatus('all');
+    }
+  }, [ticketStatuses, selectedBoard, selectedTicketStatus]);
   const [selectedTicketId, setSelectedTicketId] = useState('');
   const [prefilledClient, setPrefilledClient] = useState<{ id: string; name: string } | undefined>(undefined);
   const ticketPrefill = taskData
@@ -246,8 +273,16 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       if (isReturnedActionError(fetchedCategories)) {
         handleError(getErrorMessage(fetchedCategories));
         setCategories([]);
+        setCategoryAliases({});
+        setRetainedCategoryAliases({});
       } else {
-        setCategories(fetchedCategories || []);
+        // R9/D10: this filter spans boards, and every ITIL board owns its own copy of each
+        // standard category (D9), so "Hardware" is listed once and the aliases keep a ticket
+        // holding another board's copy matching it.
+        const deduped = standardCategoryFilterOptions(fetchedCategories || []);
+        setCategories(deduped.categories);
+        setCategoryAliases(deduped.aliases);
+        setRetainedCategoryAliases(deduped.retainedAliases);
       }
       setBoards(fetchedBoards || []);
       const fetchedStatuses: IStatus[] = statuses || [];
@@ -257,14 +292,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
         findDefaultStatus(fetchedStatuses);
       }
       
-      const defaultStatus = { value: 'all', label: linkT('allStatuses', 'All Statuses') };
-      setStatusOptions([
-        defaultStatus,
-        ...fetchedStatuses.map((status: IStatus): SelectOption => ({
-          value: status.status_id!,
-          label: status.name ?? ""
-        }))
-      ]);
+      setTicketStatuses(fetchedStatuses);
 
       const defaultPriority = { value: 'all', label: linkT('allPriorities', 'All Priorities') };
       setPriorityOptions([
@@ -280,7 +308,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       console.error('Error fetching filter options:', error);
       setCategories([]);
       setBoards([]);
-      setStatusOptions([{ value: 'all', label: linkT('allStatuses', 'All Statuses') }]);
+      setTicketStatuses([]);
       setPriorityOptions([{ value: 'all', label: linkT('allPriorities', 'All Priorities') }]);
     }
   };
@@ -338,8 +366,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
 
       const matchesSearch = searchTerms.every(term => searchableText.includes(term));
       
-      const matchesCategory = selectedCategories.length === 0 || 
-        (ticket.category_id && selectedCategories.includes(ticket.category_id));
+      const matchesCategory = selectedCategories.length === 0 ||
+        [ticket.category_id, ticket.subcategory_id].some(categoryId =>
+          matchesStandardCategoryFilter(categoryId, selectedCategories, categoryAliases, retainedCategoryAliases));
       
       const matchesUser = !selectedUser || 
         ticket.assigned_to === selectedUser;
@@ -351,7 +380,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
         ticket.priority_id === selectedPriority;
 
       const matchesStatus = selectedTicketStatus === 'all' || 
-        ticket.status_id === selectedTicketStatus;
+        (ticket.status_id !== null && matchingStatusIds.has(ticket.status_id));
 
       return matchesSearch && matchesCategory && matchesUser && 
              matchesBoard && matchesPriority && matchesStatus;
@@ -748,11 +777,12 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     {/* Top Section - Search and Category on same line */}
                     <div className="flex gap-4">
                       <div className="flex-1">
-                        <Input
+                        <SearchInput
                           placeholder={linkT('searchTicketsPlaceholder', 'Search tickets...')}
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
-                          className="w-full"
+                          onClear={() => setSearchTerm('')}
+                          className="w-full h-9 text-sm"
                         />
                       </div>
                       <div className="flex-1">

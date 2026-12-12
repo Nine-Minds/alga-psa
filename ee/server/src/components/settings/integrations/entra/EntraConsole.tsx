@@ -58,6 +58,7 @@ import { EntraDirectConsentDialog } from './EntraDirectConsentDialog';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
 import { EntraClientsTab } from './EntraClientsTab';
 import { EntraHistoryTab } from './EntraHistoryTab';
+import { EntraSyncUserIssueList } from './EntraSyncUserIssueList';
 import { EntraScheduleTab } from './EntraScheduleTab';
 import { EntraDiagnosticsDialog } from './EntraDiagnosticsDialog';
 import { FieldSyncRules } from './FieldSyncRules';
@@ -249,7 +250,7 @@ export function EntraConsole({
   const [reconnectDirectProfile, setReconnectDirectProfile] = React.useState<{
     id: string;
     name: string;
-  } | null>(null);
+  } | null>();
   const [mappingSummary, setMappingSummary] = React.useState<EntraMappingSummary>({
     mapped: 0,
     skipped: 0,
@@ -734,6 +735,12 @@ export function EntraConsole({
               {result.errorMessage}
             </span>
           ) : null}
+          {/* Same rule one level down: which contacts failed and why, not a bare count. */}
+          <EntraSyncUserIssueList
+            failed={result.failed ?? 0}
+            issues={result.userIssues ?? []}
+            idPrefix={`entra-console-last-run-issues-${result.managedTenantId}`}
+          />
         </div>
       ),
     },
@@ -1185,7 +1192,7 @@ export function EntraConsole({
                 onChange={setReconnectMethod}
                 onContinue={handleReconnect}
                 busy={reconnectBusy || rotateBusy}
-                directProfileBound={Boolean(reconnectDirectProfile)}
+                directProfileBound={reconnectDirectProfile === undefined ? undefined : Boolean(reconnectDirectProfile)}
                 directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setReconnectDirectProfile} />}
               />
             </div>

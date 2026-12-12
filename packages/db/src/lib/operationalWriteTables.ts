@@ -27,6 +27,7 @@ export const OPERATIONAL_WRITE_TABLES: Readonly<Record<string, OperationalWriteT
   comment_threads: { reason: 'comment thread structure' },
   ticket_resources: { reason: 'ticket assignment' },
   ticket_materials: { reason: 'materials billed against a ticket' },
+  ticket_fixed_fee_services: { reason: 'fixed-fee services billed against a ticket' },
   ticket_checklist_items: { reason: 'ticket checklist progress' },
   ticket_entity_links: { reason: 'links from a ticket to other entities' },
   ticket_comment_attachments: { reason: 'attachments on ticket comments' },
@@ -67,6 +68,7 @@ export const OPERATIONAL_WRITE_TABLES: Readonly<Record<string, OperationalWriteT
   document_folders: { reason: 'document folder structure' },
   kb_articles: { reason: 'knowledge-base article writes', retainedCommand: 'kb-import' },
   kb_article_reviewers: { reason: 'knowledge-base review workflow' },
+  kb_article_clients: { reason: 'knowledge-base article client restriction', retainedCommand: 'kb-import' },
   kb_import_files: { reason: 'knowledge-base import staging', retainedCommand: 'kb-import' },
 
   // Scheduling and time

@@ -10,12 +10,15 @@ import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSw
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { assignRoleToUser, removeRoleFromUser, getRoles } from '@alga-psa/users/lib/roleActions';
 import { getUserRoles, getUserRolesBatch } from '@alga-psa/auth/actions/policyActions';
+import { isManagedRole } from '@alga-psa/auth/lib/managedRoles';
+import { ManagedRoleBadge } from '@alga-psa/auth/components/settings/policy/ManagedRoleNotice';
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IRole, IUserWithRoles } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -32,7 +35,7 @@ const isReturnedActionError = (value: unknown) =>
 // viewOptions is defined inside the component to access translations
 
 export default function UserRoleAssignment() {
-  const { t } = useTranslation('msp/profile');
+  const { t } = useTranslation(['msp/profile', 'msp/settings']);
 
   const viewOptions: ViewSwitcherOption<ViewMode>[] = [
     { value: 'msp', label: t('security.userRoles.viewSwitcher.msp') },
@@ -194,19 +197,49 @@ export default function UserRoleAssignment() {
       width: '20%',
       render: (userId) => {
         const roles = getFilteredUserRoles(userId);
+        // Counted over every portal: the server refuses only the removal that
+        // would leave the user with no role at all.
+        const isOnlyRole = (userRoles[userId] || []).length === 1;
         return (
           <Flex gap="2" wrap="wrap">
-            {roles.map((role) => (
-              <Button
-                id={`remove-role-${userId}-${role.role_id}-btn`}
-                key={role.role_id}
-                variant="destructive"
-                size="sm"
-                onClick={() => handleRemoveRole(userId, role.role_id)}
-              >
-                {t('security.userRoles.removeRole', { role: role.role_name })}
-              </Button>
-            ))}
+            {roles.map((role) => {
+              // A capability-owned role is shown read-only; only its owner removes it.
+              if (isManagedRole(role)) {
+                return (
+                  <span key={role.role_id} className="flex items-center gap-2 text-sm">
+                    {role.role_name}
+                    <ManagedRoleBadge role={role} />
+                  </span>
+                );
+              }
+              const removeButton = (
+                <Button
+                  id={`remove-role-${userId}-${role.role_id}-btn`}
+                  key={role.role_id}
+                  variant="destructive"
+                  size="sm"
+                  className={isOnlyRole ? 'cursor-not-allowed opacity-50' : undefined}
+                  aria-disabled={isOnlyRole || undefined}
+                  onClick={(e) => {
+                    if (isOnlyRole) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      return;
+                    }
+                    handleRemoveRole(userId, role.role_id);
+                  }}
+                >
+                  {t('security.userRoles.removeRole', { role: role.role_name })}
+                </Button>
+              );
+              return isOnlyRole
+                ? (
+                  <Tooltip key={role.role_id} content={t('msp/settings:errors.roles.lastRole')}>
+                    {removeButton}
+                  </Tooltip>
+                )
+                : removeButton;
+            })}
           </Flex>
         );
       },

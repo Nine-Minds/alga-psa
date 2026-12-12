@@ -6,19 +6,17 @@ import { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.i
 const historyListMock = vi.fn();
 const messageGetMock = vi.fn();
 
-vi.mock('googleapis', () => ({
-  google: {
-    gmail: vi.fn(() => ({
-      users: {
-        history: {
-          list: historyListMock
-        },
-        messages: {
-          get: messageGetMock,
-        },
-      }
-    }))
-  }
+vi.mock('googleapis/build/src/apis/gmail/index.js', () => ({
+  gmail: vi.fn(() => ({
+    users: {
+      history: {
+        list: historyListMock
+      },
+      messages: {
+        get: messageGetMock,
+      },
+    }
+  }))
 }));
 
 describe('GmailAdapter.listMessagesSince', () => {
@@ -151,69 +149,10 @@ describe('GmailAdapter.listMessagesSince', () => {
         },
       },
     });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: sender@example.com\r\n\r\nhello').toString('base64url') } });
 
     const details = await adapter.getMessageDetails('message-forged-header');
 
     expect(details.headers).not.toHaveProperty('x-resolved-original-sender');
     expect(details.headers).not.toHaveProperty('X-List-Address');
-  });
-
-  it('preserves ordered Gmail auth results for diagnostics without authorizing them', async () => {
-    const adapter = new SharedGmailAdapter(providerConfig);
-    messageGetMock.mockResolvedValueOnce({ data: {
-      id: 'message-auth-results', labelIds: ['INBOX'], payload: { headers: [
-        { name: 'From', value: 'Agent <agent@msp.test>' },
-        { name: 'Authentication-Results', value: 'mx.google.com; dmarc=fail header.from=msp.test' },
-        { name: 'Authentication-Results', value: 'attacker.test; dmarc=pass header.from=msp.test' },
-      ] },
-    } });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: agent@msp.test\r\n\r\nreply').toString('base64url') } });
-
-    const details = await adapter.getMessageDetails('message-auth-results');
-    expect(details.senderAuthentication?.author).toEqual({ authorization: 'confirmation_required', provenance: 'receiving_mailbox_only' });
-    expect(details.senderAuthentication?.reasons).toContain('gmail_receiver_results_retained_for_diagnostics_only');
-    expect(details.senderAuthentication?.contact.authorization).toBe('untrusted');
-    expect(details.senderAuthentication?.diagnostics?.authenticationResults).toEqual([
-      'mx.google.com; dmarc=fail header.from=msp.test',
-      'attacker.test; dmarc=pass header.from=msp.test',
-    ]);
-    expect(Buffer.from(details.rawMimeBase64!, 'base64').toString()).toContain('reply');
-
-    messageGetMock.mockResolvedValueOnce({ data: { id: 'message-auth-results-pass', labelIds: ['INBOX'], payload: { headers: [
-      { name: 'From', value: 'Agent <agent@msp.test>' },
-      { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=msp.test' },
-      { name: 'Authentication-Results', value: 'relay.example; dmarc=fail header.from=msp.test' },
-    ] } } });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: agent@msp.test\r\n\r\nreply').toString('base64url') } });
-    const valid = await adapter.getMessageDetails('message-auth-results-pass');
-    expect(valid.senderAuthentication?.author.authorization).toBe('confirmation_required');
-  });
-
-  it('rejects forged Gmail authserv identifiers and missing receiver results at ingestion', async () => {
-    const adapter = new SharedGmailAdapter(providerConfig);
-    messageGetMock.mockResolvedValueOnce({ data: { id: 'message-forged-authserv', labelIds: ['INBOX'], payload: { headers: [
-      { name: 'From', value: 'Agent <agent@msp.test>' },
-      { name: 'Authentication-Results', value: 'attacker.test; dmarc=pass header.from=msp.test' },
-      { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=msp.test' },
-    ] } } });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: agent@msp.test\r\n\r\nreply').toString('base64url') } });
-    const forged = await adapter.getMessageDetails('message-forged-authserv');
-    expect(forged.senderAuthentication?.author.authorization).toBe('confirmation_required');
-
-    messageGetMock.mockResolvedValueOnce({ data: { id: 'message-no-auth', labelIds: ['INBOX'], payload: { headers: [
-      { name: 'From', value: 'Agent <agent@msp.test>' },
-      { name: 'Authentication-Results', value: 'attacker.test; dmarc=pass header.from=msp.test' },
-    ] } } });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: agent@msp.test\r\n\r\nreply').toString('base64url') } });
-    const missing = await adapter.getMessageDetails('message-no-auth');
-    expect(missing.senderAuthentication?.author.authorization).toBe('confirmation_required');
-
-    messageGetMock.mockResolvedValueOnce({ data: { id: 'message-missing-receiver', labelIds: ['INBOX'], payload: { headers: [
-      { name: 'From', value: 'Agent <agent@msp.test>' },
-    ] } } });
-    messageGetMock.mockResolvedValueOnce({ data: { raw: Buffer.from('From: agent@msp.test\r\n\r\nreply').toString('base64url') } });
-    const noEvidence = await adapter.getMessageDetails('message-missing-receiver');
-    expect(noEvidence.senderAuthentication?.author.authorization).toBe('confirmation_required');
   });
 });

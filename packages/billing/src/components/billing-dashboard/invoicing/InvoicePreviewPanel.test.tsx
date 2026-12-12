@@ -13,6 +13,7 @@ const getInvoiceAnnotationsMock = vi.fn();
 const getQuoteByConvertedInvoiceIdMock = vi.fn();
 const templateRendererMock = vi.fn();
 const paperInvoiceMock = vi.fn();
+const draftInvoiceAdjustmentsCardMock = vi.fn();
 const routerPushMock = vi.fn();
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -34,6 +35,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../../../actions/voidInvoiceActions', () => ({ voidInvoice: vi.fn() }));
+const getInvoicePaymentLinkActionMock = vi.fn();
+vi.mock('../../../actions/invoicePaymentLinkActions', () => ({
+  getInvoicePaymentLinkAction: (...args: unknown[]) => getInvoicePaymentLinkActionMock(...args),
+}));
 vi.mock('../../../actions/accountingSyncActions', () => ({
   queueInvoiceSync: vi.fn(), runAccountingSyncNow: vi.fn(),
   resolveAccountingDriftReExport: vi.fn(), resolveAccountingDriftAccept: vi.fn(),
@@ -75,11 +80,36 @@ vi.mock('../PaperInvoice', () => ({
 }));
 
 vi.mock('./DraftInvoiceDetailsCard', () => ({
-  default: () => <div data-automation-id="draft-invoice-details-card-mock" />,
+  default: (props: any) => (
+    <div data-automation-id="draft-invoice-details-card-mock">
+      <button
+        onClick={() =>
+          props.onSaved?.({
+            invoiceId: props.invoice?.invoice_id ?? 'inv-1',
+            invoiceNumber: 'INV-1001',
+            invoiceDate: '2026-04-01',
+            dueDate: '2026-04-16',
+            paymentMethod: 'credit_card',
+            billingProfileId: 'profile-2',
+            billingProfileName: 'Branch Profile',
+          })
+        }
+      >
+        Save draft details
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./DraftInvoiceAdjustmentsCard', () => ({
-  default: (props: any) => <button onClick={() => props.onUpdated?.()}>Save draft adjustment</button>,
+  default: (props: any) => {
+    draftInvoiceAdjustmentsCardMock(props);
+    return (
+      <div data-automation-id="draft-invoice-adjustments-card-mock" data-refresh-key={String(props.refreshKey ?? '')}>
+        <button onClick={() => props.onUpdated?.()}>Save draft adjustment</button>
+      </div>
+    );
+  },
 }));
 
 vi.mock('./PurchaseOrderSummaryBanner', () => ({
@@ -143,6 +173,7 @@ describe('InvoicePreviewPanel', () => {
     getQuoteByConvertedInvoiceIdMock.mockReset();
     templateRendererMock.mockReset();
     paperInvoiceMock.mockReset();
+    draftInvoiceAdjustmentsCardMock.mockReset();
 
     class ResizeObserverMock {
       observe() {}
@@ -178,6 +209,24 @@ describe('InvoicePreviewPanel', () => {
     await waitFor(() => expect(getResolvedInvoiceTemplateIdMock).toHaveBeenCalledWith('inv-1'));
     expect(await screen.findByText('INV-1001::tpl-resolved')).toBeTruthy();
     expect(templateRendererMock.mock.calls.at(-1)?.[0]?.template?.template_id).toBe('tpl-resolved');
+  });
+
+  it('shows the invoice as the pages it prints as, keeping the paper shell for the fallback', async () => {
+    // A layout with page breaks has to read as separate sheets here, not as one roll.
+    render(
+      <InvoicePreviewPanel
+        invoiceId="inv-1"
+        templates={defaultTemplates as any}
+        selectedTemplateId={null}
+        onTemplateChange={vi.fn()}
+        isFinalized={false}
+      />
+    );
+
+    await waitFor(() => expect(templateRendererMock).toHaveBeenCalled());
+    const props = templateRendererMock.mock.calls.at(-1)?.[0];
+    expect(props?.paginated).toBe(true);
+    expect(typeof props?.fallbackWrapper).toBe('function');
   });
 
   it('keeps an explicit template selection over the resolved invoice template', async () => {
@@ -223,6 +272,35 @@ describe('InvoicePreviewPanel', () => {
     await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
   });
 
+  it('increments refreshKey passed to DraftInvoiceAdjustmentsCard when DraftInvoiceDetailsCard saves', async () => {
+    const onDraftInvoiceUpdated = vi.fn(async () => {});
+    render(<InvoicePreviewPanel
+      invoiceId="inv-1"
+      templates={defaultTemplates as any}
+      selectedTemplateId={null}
+      onTemplateChange={vi.fn()}
+      onDraftInvoiceUpdated={onDraftInvoiceUpdated}
+      isFinalized={false}
+      draftInvoiceSummary={{ invoice_id: 'inv-1', status: 'draft', draft_adjustment_revision: 7 } as any}
+    />);
+
+    await waitFor(() => expect(draftInvoiceAdjustmentsCardMock).toHaveBeenCalled());
+    const initialRefreshKey = draftInvoiceAdjustmentsCardMock.mock.calls.at(-1)?.[0]?.refreshKey;
+    expect(initialRefreshKey).toBe(0);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save draft details' }));
+
+    await waitFor(() => {
+      const latestRefreshKey = draftInvoiceAdjustmentsCardMock.mock.calls.at(-1)?.[0]?.refreshKey;
+      expect(latestRefreshKey).toBe(1);
+    });
+    expect(onDraftInvoiceUpdated).toHaveBeenCalledWith(expect.objectContaining({
+      invoiceId: 'inv-1',
+      billingProfileId: 'profile-2',
+      dueDate: '2026-04-16',
+    }));
+  });
+
   it('recovers when the auxiliary source quote read returns an unauthenticated action result', async () => {
     getQuoteByConvertedInvoiceIdMock.mockResolvedValueOnce({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required' });
     render(<InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any} selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized={false} />);
@@ -258,5 +336,51 @@ describe('InvoicePreviewPanel', () => {
     rejectPrevious({ success: false, code: 'UNAUTHENTICATED', params: {}, message: 'Authentication required' });
     await waitFor(() => expect(screen.getByText('INV-1001::tpl-resolved')).toBeTruthy());
     expect(screen.queryByText(/session expired while loading this invoice/i)).toBeNull();
+  });
+
+  describe('Copy payment link', () => {
+    const PAY_URL = 'https://portal.example.test/pay/token-abc';
+    const renderFinalized = () => render(
+      <InvoicePreviewPanel invoiceId="inv-1" templates={defaultTemplates as any} selectedTemplateId={null} onTemplateChange={vi.fn()} isFinalized />
+    );
+
+    beforeEach(() => {
+      getInvoicePaymentLinkActionMock.mockReset();
+      getInvoicePaymentLinkActionMock.mockResolvedValue({ url: PAY_URL });
+    });
+
+    it('writes the payment link to the clipboard', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      renderFinalized();
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy payment link' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(PAY_URL));
+      expect(getInvoicePaymentLinkActionMock).toHaveBeenCalledWith('inv-1');
+      expect(document.querySelector('#invoice-payment-link-url')).toBeNull();
+    });
+
+    it('shows the link for manual copying when the browser blocks the clipboard', async () => {
+      const writeText = vi.fn().mockRejectedValue(new DOMException('Write permission denied.', 'NotAllowedError'));
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      renderFinalized();
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy payment link' }));
+      await waitFor(() => expect((document.querySelector('#invoice-payment-link-url') as HTMLInputElement | null)?.value).toBe(PAY_URL));
+      expect(screen.queryByText(/Write permission denied/)).toBeNull();
+    });
+
+    it('shows the link when the Clipboard API is missing (non-secure context)', async () => {
+      vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+      renderFinalized();
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy payment link' }));
+      await waitFor(() => expect((document.querySelector('#invoice-payment-link-url') as HTMLInputElement | null)?.value).toBe(PAY_URL));
+    });
+
+    it('shows the refusal reason, never a link, for an ineligible invoice', async () => {
+      getInvoicePaymentLinkActionMock.mockResolvedValue({ reason: 'invoice-voided', message: 'This invoice has been voided, so it has no payment link.' });
+      renderFinalized();
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy payment link' }));
+      expect(await screen.findByText('This invoice has been voided, so it has no payment link.')).toBeTruthy();
+      expect(document.querySelector('#invoice-payment-link-url')).toBeNull();
+    });
   });
 });

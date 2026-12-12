@@ -1,9 +1,11 @@
+import { serverOnlyAlias } from '../scripts/lib/vitest-server-runtime.mjs';
 import { coverageConfigDefaults, defineConfig } from 'vitest/config';
 import fs from 'node:fs';
 import path from 'path';
 import { globSync } from 'tinyglobby';
 import { environmentProjects, partitionByEnvironment } from '../scripts/lib/jsdom-test-globs.mjs';
 import { onUnhandledError } from '../scripts/lib/vitest-unhandled-errors.mjs';
+import { DB_SETUP_HOOK_TIMEOUT_MS } from './test-utils/dbSetupHookTimeout';
 
 fs.mkdirSync(path.resolve(__dirname, './coverage/.tmp'), { recursive: true });
 
@@ -37,6 +39,7 @@ const SERVER_UNIT_INCLUDE = [
 // an unscoped run. Opt in with RUN_VISUAL=1 (see src/test/visual/README.md).
 const SERVER_UNIT_EXCLUDE = [
   '**/node_modules/**',
+  ...(process.env.TEST_DB_BACKEND === 'citus' ? [] : ['**/*.citus.integration.test.?(c|m)[jt]s?(x)']),
   ...(process.env.RUN_VISUAL ? [] : ['**/src/test/visual/**']),
   // *.db.test.* suites (shared/workflow businessOperations.*) recreate a
   // live Postgres database and mutate DB_* env for the whole fork — they
@@ -119,7 +122,7 @@ export default defineConfig({
     pool: 'forks',
     logHeapUsage: true,
     testTimeout: 20000,
-    hookTimeout: 120000,
+    hookTimeout: DB_SETUP_HOOK_TIMEOUT_MS,
     // The main vitest process retains every test's console output for the
     // report; across the widened package/shared run the chatty suites (db
     // config dumps, workflow loggers) accumulate into the multi-GB range and
@@ -194,6 +197,8 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      // Server tests run outside Next's react-server module condition.
+      serverOnlyAlias,
       { find: '@/empty', replacement: path.resolve(__dirname, '../packages/ee/src') },
       { find: '@', replacement: path.resolve(__dirname, './src') },
       // shared/services/email/inboundEmailRules/aiClassifier.ts dynamically imports this
@@ -220,6 +225,7 @@ export default defineConfig({
       { find: /^@alga-psa\/core\/capability\/testing$/, replacement: path.resolve(__dirname, '../packages/core/src/capability/testing.ts') },
       { find: /^@alga-psa\/core\/formatters$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/formatters.ts') },
       { find: /^@alga-psa\/core\/lib\/(.*)$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/$1') },
+      { find: /^@alga-psa\/core\/redirectToAppPath$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/redirectToAppPath.ts') },
       { find: /^@alga-psa\/core\/logger$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/logger.ts') },
       { find: /^@alga-psa\/core\/features$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/features.ts') },
       { find: /^@alga-psa\/core\/secrets$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/secrets/index.ts') },
@@ -308,6 +314,8 @@ export default defineConfig({
       { find: /^@alga-psa\/predicates\/(.*)$/, replacement: path.resolve(__dirname, '../packages/predicates/src/$1') },
       { find: /^@alga-psa\/formatting$/, replacement: path.resolve(__dirname, '../packages/formatting/src/index.ts') },
       { find: /^@alga-psa\/formatting\/(.*)$/, replacement: path.resolve(__dirname, '../packages/formatting/src/$1') },
+      { find: /^@alga-psa\/forms$/, replacement: path.resolve(__dirname, '../packages/forms/src/index.ts') },
+      { find: /^@alga-psa\/forms\/(.*)$/, replacement: path.resolve(__dirname, '../packages/forms/src/$1') },
       { find: /^@alga-psa\/projects$/, replacement: path.resolve(__dirname, '../packages/projects/src/index.ts') },
       { find: /^@alga-psa\/projects\/(.*)$/, replacement: path.resolve(__dirname, '../packages/projects/src/$1') },
       { find: /^@alga-psa\/onboarding$/, replacement: path.resolve(__dirname, '../packages/onboarding/src/index.ts') },
@@ -344,6 +352,8 @@ export default defineConfig({
       { find: /^@alga-psa\/ee-microsoft-teams\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/microsoft-teams/src/$1') },
       { find: /^@alga-psa\/ee-threecx$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/index.ts') },
       { find: /^@alga-psa\/ee-threecx\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/threecx/src/$1') },
+      { find: /^@alga-psa\/ee-yeastar$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/index.ts') },
+      { find: /^@alga-psa\/ee-yeastar\/(.*)$/, replacement: path.resolve(__dirname, '../ee/packages/yeastar/src/$1') },
       { find: /^@alga-psa\/ee-stubs$/, replacement: path.resolve(__dirname, '../packages/ee/src/index.ts') },
       { find: /^@alga-psa\/ee-stubs\/(.*)$/, replacement: path.resolve(__dirname, '../packages/ee/src/$1') },
       { find: /^@alga-psa\/workflows$/, replacement: path.resolve(__dirname, '../ee/packages/workflows/src/index.ts') },
@@ -384,6 +394,7 @@ export default defineConfig({
       // Emulator packages live under packages/emulators/* and are not linked
       // into node_modules; their smoke tests import each other by name.
       { find: /^@alga-psa\/emulator-host$/, replacement: path.resolve(__dirname, '../packages/emulators/host/src/index.ts') },
+      { find: /^@alga-psa\/emulator-google-calendar$/, replacement: path.resolve(__dirname, '../packages/emulators/google-calendar/src/index.ts') },
       { find: /^@alga-psa\/emulator-msgraph$/, replacement: path.resolve(__dirname, '../packages/emulators/msgraph/src/index.ts') },
       { find: /^@alga-psa\/emulator-qbo$/, replacement: path.resolve(__dirname, '../packages/emulators/qbo/src/index.ts') },
       { find: /^@alga-psa\/emulator-smtp-sink$/, replacement: path.resolve(__dirname, '../packages/emulators/smtp-sink/src/index.ts') },
@@ -393,6 +404,8 @@ export default defineConfig({
       { find: /^@alga-psa\/emulator-threecx$/, replacement: path.resolve(__dirname, '../packages/emulators/threecx/src/index.ts') },
       { find: /^@alga-psa\/emulator-levelio$/, replacement: path.resolve(__dirname, '../packages/emulators/levelio/src/index.ts') },
       { find: /^@alga-psa\/emulator-huntress$/, replacement: path.resolve(__dirname, '../packages/emulators/huntress/src/index.ts') },
+      { find: /^@alga-psa\/emulator-action1$/, replacement: path.resolve(__dirname, '../packages/emulators/action1/src/index.ts') },
+      { find: /^@alga-psa\/emulator-yeastar$/, replacement: path.resolve(__dirname, '../packages/emulators/yeastar/src/index.ts') },
 
       { find: /^@alga-psa\/media$/, replacement: path.resolve(__dirname, '../packages/media/src/index.ts') },
       { find: /^@alga-psa\/storage$/, replacement: path.resolve(__dirname, '../packages/storage/src/index.ts') },
@@ -456,6 +469,14 @@ export default defineConfig({
       { find: '@product/chat/entry', replacement: path.resolve(__dirname, './src/test/stubs/product-chat-entry.ts') },
       { find: '@product/billing/entry', replacement: path.resolve(__dirname, './src/test/stubs/product-billing-entry.tsx') },
       { find: '@product/mcp/entry', replacement: path.resolve(__dirname, '../packages/product-mcp/oss/entry.ts') },
+      {
+        find: '@product/service-principals/entry',
+        replacement: path.resolve(__dirname, process.env.EDITION === 'ee'
+          || process.env.EDITION === 'enterprise'
+          || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
+          ? '../packages/product-service-principals/ee/entry.ts'
+          : '../packages/product-service-principals/oss/entry.ts'),
+      },
       { find: 'pdf-lib', replacement: 'empty-module' },
     ],
   },

@@ -157,6 +157,8 @@
         "ghost": "ghost-verbruik",
         "rmaAging": "rma-veroudering",
         "rmaClient": "vervanging",
+        "rmaVendorReturnOverdue": "retour naar leverancier te laat",
+        "rmaVendorReturnApproaching": "retour naar leverancier binnenkort verschuldigd",
         "priceCreep": "prijsstijging",
         "billCreep": "factuurstijging",
         "billsOverdue": "achterstallige facturen",
@@ -165,7 +167,8 @@
         "stockOut": "geen voorraad",
         "poPartial": "gedeeltelijke PO",
         "warranty": "garantie",
-        "deadStock": "dode voorraad"
+        "deadStock": "dode voorraad",
+        "rmaVendorReturn": "Te late retourzending naar leverancier"
       },
       "fact": {
         "unbilledSo": "verzonden, nog niet gefactureerd",
@@ -177,6 +180,8 @@
         "ghostTech": "{{count}} hardwaretickets gesloten, geen onderdelen gefactureerd",
         "rmaVendor": "verschuldigde creditering — geen reactie {{days}} dagen",
         "rmaClient": "vervangende eenheid nog verschuldigd",
+        "rmaVendorReturnOverdue": "retour naar leverancier vervalt op {{date}} — {{days}} dagen te laat",
+        "rmaVendorReturnApproaching": "retour naar leverancier op {{date}} — nog {{days}} dagen",
         "priceCreepSo": "nog geprijsd tegen oude kostprijs",
         "priceCreepQuotes": "{{count}} open offerte(s) nu onder huidige kostprijs",
         "priceCreepBill": "factuur overschrijdt bijbehorende PO",
@@ -186,7 +191,8 @@
         "stockLow": "{{service}} onder bestelpunt",
         "poPartial": "gedeeltelijk ontvangen PO nog open",
         "warranty": "{{count}} eenheden met garantie die <30d verloopt",
-        "deadStock": "geen beweging in 90 dagen"
+        "deadStock": "geen beweging in 90 dagen",
+        "rmaVendorReturn": "Retourzending naar leverancier verschuldigd op {{date}} — {{days}} dagen te laat"
       },
       "meta": {
         "unbilledSo": "{{so}} · {{lines}} regels · verzonden {{days}}d geleden",
@@ -207,7 +213,8 @@
         "stockLevel": "beschikbaar {{available}} · bestelpunt {{reorder}}",
         "poPartial": "{{po}} · {{received}} van {{ordered}} ontvangen · {{vendor}}",
         "warranty": "{{count}} klanten",
-        "deadStock": "{{locations}} locatie(s) leggen werkkapitaal vast"
+        "deadStock": "{{locations}} locatie(s) leggen werkkapitaal vast",
+        "rmaVendorReturn": "{{ref}} · uiterste retourdatum bij leverancier"
       },
       "metric": {
         "ageDays": "{{days}}d",
@@ -483,6 +490,7 @@
       "recordInvalid": "Een van de geselecteerde aankomstkostenrecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw."
     },
     "loaners": {
+      "alreadyCheckedOut": "Het gekoppelde asset van deze eenheid is al uitgecheckt. Check het eerst in voordat u het uitleent.",
       "cannotLoanOut": "Deze eenheid kan niet worden uitgeleend.",
       "cannotLoanOutStatus": {
         "allocated": "Deze eenheid kan niet worden uitgeleend — deze is momenteel gereserveerd.",
@@ -497,7 +505,12 @@
       "clientRequired": "Kies een klant voordat u de eenheid uitleent.",
       "conflict": "Deze leenupdate is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
       "dueDateInvalid": "Kies een geldige vervaldatum.",
+      "holderClientMismatch": "De geselecteerde contactpersoon hoort niet bij de gekozen klant of eigenaar van deze eenheid.",
+      "holderNotFound": "De geselecteerde klant of contactpersoon kon niet worden gevonden. Vernieuw en probeer opnieuw.",
       "invalidReferenceUnitClient": "Dit lijkt geen geldige recordverwijzing. Kies de eenheid en de klant uit de lijsten.",
+      "invalidStockLocation": "De geselecteerde retourlocatie is ongeldig of inactief. Kies een andere locatie.",
+      "missingDefaultCompany": "Configureer een standaardbedrijf in Instellingen voordat u MSP-voorraad uitleent.",
+      "noOpenCheckout": "Er bestaat geen openstaande uitleen voor deze eenheid. Vernieuw en probeer opnieuw.",
       "notOnLoan": "Deze eenheid is niet uitgeleend.",
       "notOnLoanStatus": {
         "allocated": "Deze eenheid is niet uitgeleend — deze is momenteel gereserveerd.",
@@ -510,7 +523,8 @@
         "returned": "Deze eenheid is niet uitgeleend — deze is momenteel geretourneerd."
       },
       "recordInvalid": "Een van de geselecteerde leenrecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
-      "returnLocationRequired": "Kies een retourlocatie."
+      "returnLocationRequired": "Kies een retourlocatie.",
+      "sharedMailboxContact": "Gedeelde postvakken kunnen geen leenapparaat beheren. Kies een persoon of laat Contactpersoon leeg."
     },
     "openingBalance": {
       "conflict": "De import is in conflict met bestaande voorraadrecords. Valideer het bestand opnieuw en probeer het nogmaals.",
@@ -521,15 +535,18 @@
       "inventoryUpdate": "Toestemming geweigerd: bijwerkrechten voor voorraad vereist",
       "settingsUpdate": "Toestemming geweigerd: bijwerkrechten voor instellingen vereist",
       "vendorCreate": "Toestemming geweigerd: aanmaakrechten voor leveranciers vereist",
-      "vendorUpdate": "Toestemming geweigerd: bijwerkrechten voor leveranciers vereist"
+      "vendorUpdate": "Toestemming geweigerd: bijwerkrechten voor leveranciers vereist",
+      "assetRead": "Toegang geweigerd: leesrechten voor assets vereist"
     },
     "productSettings": {
       "alreadyExists": "Er bestaan al voorraadinstellingen voor dit product. Vernieuw de pagina en probeer het opnieuw.",
+      "invalidDefaultAssetOwnership": "Kies een geldig standaard assetbezit.",
       "invalidKitPricingMode": "Kies een geldige prijsmethode voor de kit.",
       "productNotFound": "Product niet gevonden. Dit is mogelijk bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "productsOnly": "Voorraadbeheer kan alleen voor producten worden ingeschakeld.",
       "removeComponentsFirst": "Verwijder alle kitcomponenten voordat u de kitmarkering opheft.",
-      "serializedUnitsExist": "Dit product heeft eenheden met serienummer. Verplaats, buiten gebruik stel of verwijder die eenheden voordat u serienummers uitschakelt."
+      "serializedUnitsExist": "Dit product heeft eenheden met serienummer. Verplaats, buiten gebruik stel of verwijder die eenheden voordat u serienummers uitschakelt.",
+      "invalidAssetRole": "Kies een geldige assetrol."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Deze inkooporder is geannuleerd en kan niet worden bewerkt.",
@@ -598,6 +615,7 @@
       "warrantyLocationRequired": "Kies waar het apparaat nu is, zodat het terug ontvangen kan worden.",
       "warrantyInvalidTransition": "Die stap is niet beschikbaar in de huidige status van de RMA. Vernieuw de pagina en probeer het opnieuw.",
       "warrantyReviewClose": "Keur de claim goed of wijs hem af voordat u hem sluit.",
+      "warrantyWrongTrack": "Deze stap geldt alleen voor claims met voorafgaande vervanging.",
       "duplicateReference": "Die RMA-referentie of dat nummer is al in gebruik.",
       "checkViolation": "Die waarde is niet toegestaan voor deze RMA.",
       "ticketNotFound": "Ticket niet gevonden.",
@@ -661,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Verplaats alle eenheden van deze locatie of stel ze buiten gebruik voordat u deze deactiveert.",
       "nameRequired": "De locatienaam is verplicht.",
       "notFound": "Locatie niet gevonden. Deze is mogelijk bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
-      "recordInvalid": "Een van de geselecteerde locatierecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw."
+      "recordInvalid": "Een van de geselecteerde locatierecords is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
+      "clientRequired": "Selecteer een klant voor een klantlocatie.",
+      "clientNotFound": "De geselecteerde klant is niet gevonden. Kies een andere klant.",
+      "clientOnlyForClientSite": "Alleen klantlocaties kunnen aan een klant worden gekoppeld.",
+      "clientSiteCannotBeDefault": "Een klantlocatie kan niet worden ingesteld als standaard voorraadlocatie.",
+      "cannotChangeOwnershipWithStock": "Verplaats alle voorraad uit deze locatie voordat u de klanteigenaar wijzigt.",
+      "cannotChangeOwnershipWithUnits": "Verplaats of verwijder alle eenheden van deze locatie voordat u de klanteigenaar wijzigt.",
+      "cannotChangeOwnershipWithCheckouts": "Check alle openstaande productuitgiftes van deze locatie in voordat u de klanteigenaar wijzigt."
     },
     "stockUnits": {
       "conflict": "Deze zoekopdracht naar voorraadeenheden is in conflict met een bestaand record. Vernieuw de pagina en probeer het opnieuw.",
@@ -702,6 +727,22 @@
       "hasOpenPurchaseOrders": "Een leverancier met openstaande inkooporders kan niet worden gedeactiveerd",
       "nameRequired": "Leveranciersnaam is verplicht",
       "notFound": "Leverancier niet gevonden"
+    },
+    "stockPools": {
+      "clientNotFound": "Klant niet gevonden. Deze is mogelijk verwijderd. Vernieuw en probeer opnieuw.",
+      "holderClientMismatch": "De geselecteerde houder behoort niet tot deze klant.",
+      "holderNotFound": "De geselecteerde houder is niet gevonden. Kies een andere houder.",
+      "inactiveLocation": "De geselecteerde locatie is inactief.",
+      "inactiveUser": "De geselecteerde gebruiker is inactief en kan geen apparatuur beheren.",
+      "insufficientStock": "Onvoldoende beschikbare voorraad op deze locatie.",
+      "invalidHolderKind": "Het geselecteerde type houder is niet toegestaan voor dit artikel.",
+      "invalidQuantity": "De hoeveelheid moet een positief geheel getal zijn.",
+      "invalidStockLocation": "De voorraadlocatie is niet actief voor deze klant.",
+      "nonMspUser": "De geselecteerde gebruiker is geen MSP-medewerker.",
+      "productNotFound": "Product niet gevonden. Vernieuw en probeer opnieuw.",
+      "serializedProductNotSupported": "Geserialiseerde producten kunnen niet vanuit reservevoorraadpools worden uitgegeven.",
+      "sharedMailboxContact": "Gedeelde postvakcontacten kunnen geen apparatuur beheren.",
+      "unsupportedProductRole": "Dit product is niet geconfigureerd als accessoire, verbruiksartikel of onderdeel."
     }
   },
   "ghostUsage": {
@@ -1008,13 +1049,14 @@
     "daysOverdue": "{{n}} d achterstallig",
     "dueToday": "Vandaag verschuldigd",
     "dueInDays": "Verschuldigd over {{n}} d",
-    "searchPlaceholder": "Serienummer, MAC, klant of product zoeken",
+    "searchPlaceholder": "Serienummer, MAC, klant, contactpersoon of product zoeken",
     "columns": {
       "serial": "Serienummer",
       "product": "Product",
       "client": "Klant",
       "loaned": "Uitgeleend",
-      "due": "Vervaldatum"
+      "due": "Vervaldatum",
+      "contact": "Contactpersoon"
     },
     "summary": {
       "out": "{{n}} uitgeleend",
@@ -1040,8 +1082,14 @@
       "client": "Klant",
       "dueDate": "Vervaldatum",
       "returnLocation": "Retourneren naar locatie",
-      "locationPlaceholder": "Selecteer een locatie…"
-    }
+      "locationPlaceholder": "Selecteer een locatie…",
+      "contact": "Contactpersoon (optioneel)",
+      "contactPlaceholder": "Optioneel — laat leeg voor uitleen op klantniveau",
+      "contactSelectClientFirst": "Selecteer eerst een klant",
+      "contactLoading": "Contactpersonen laden…",
+      "clearContact": "Contactpersoon wissen"
+    },
+    "loadContactsFailed": "Kan contactpersonen voor deze klant niet laden."
   },
   "locations": {
     "addLocation": "Locatie toevoegen",
@@ -1056,7 +1104,8 @@
       "product": "Product",
       "sku": "SKU",
       "stock": "Voorraad",
-      "type": "Type"
+      "type": "Type",
+      "client": "Klant"
     },
     "count": "{{n}} locatie",
     "countPlural": "{{n}} locaties",
@@ -1106,13 +1155,15 @@
     "suitePlaceholder": "Suite, unit, verdieping (optioneel)",
     "title": "Voorraadlocaties",
     "type": {
+      "clientSite": "Klantlocatie",
       "office": "Kantoor",
       "other": "Overig",
       "van": "Voertuig",
       "warehouse": "Magazijn"
     },
     "updated": "Locatie bijgewerkt.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Selecteer een klant voor een klantlocatie"
   },
   "margin": {
     "columns": {
@@ -1268,7 +1319,12 @@
     "title": "Inkooporders",
     "unnamedProduct": "Naamloos product",
     "vendorRequired": "Leverancier is verplicht",
-    "vendorsLoadError": "Kon leveranciers niet laden."
+    "vendorsLoadError": "Kon leveranciers niet laden.",
+    "labels": {
+      "offer": "{{quantity}} × {{product}} ontvangen. Labels hiervoor afdrukken?",
+      "printProduct": "Productlabels afdrukken",
+      "printUnits": "Eenheidslabels afdrukken ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA-zaak geopend.",
@@ -1324,6 +1380,7 @@
       "replacementReceived": "Vervanging ontvangen",
       "replacementDeployed": "Vervanging uitgerold",
       "deadUnitOwed": "Defecte eenheid verschuldigd",
+      "deadUnitToVendor": "Defecte unit naar leverancier",
       "deadUnitReturned": "Defecte eenheid geretourneerd",
       "replaced": "Vervangen",
       "credited": "Gecrediteerd",
@@ -1373,6 +1430,12 @@
       "noEvents": "Nog geen geschiedenis.",
       "confirmReceived": "Bevestig dat het apparaat op kantoor is. De bewaring moet op kantoor zijn.",
       "confirmCredit": "Registreer dat de leverancier dit apparaat heeft gecrediteerd. De bewaringsperiode wordt afgesloten als afgevoerd.",
+      "confirmShipDeadUnit": "Stuur de defecte unit terug naar de leverancier. Het apparaat in bewaring wordt vastgelegd als bij de leverancier.",
+      "confirmVendorReceipt": "Bevestig dat de leverancier de defecte unit heeft ontvangen. De zaak wordt gesloten als opgelost en de bewaring als teruggegeven aan de leverancier.",
+      "deadUnitNotShipped": "Defecte unit nog niet verzonden, uiterlijk {{date}}",
+      "deadUnitApproaching": "Retour van defecte eenheid binnenkort verschuldigd: {{date}}",
+      "deadUnitShippedLate": "Defecte unit te laat verzonden, uiterlijk {{date}}",
+      "returnByHint": "De datum waarop de leverancier de defecte unit verzonden wil hebben, geteld vanaf levering van deze vervanging. Laat het ongewijzigd om de datum van de goedkeuring te behouden.",
       "actions": {
         "approveStandard": "Goedkeuren (standaard)",
         "approveAdvance": "Goedkeuren (vervroegde vervanging)",
@@ -1384,7 +1447,10 @@
         "recordRepair": "Reparatie registreren",
         "recordCredit": "Leverancierscredit registreren",
         "returnToClient": "Terug naar klant",
-        "close": "RMA sluiten"
+        "shipDeadUnitToVendor": "Defecte unit naar leverancier verzenden",
+        "confirmVendorReceipt": "Leverancier heeft defecte unit ontvangen",
+        "close": "RMA sluiten",
+        "chargeVendorNonReturn": "Kosten voor niet-geretourneerd artikel registreren"
       },
       "events": {
         "opened": "Claim geopend",
@@ -1397,8 +1463,11 @@
         "repairReceived": "Reparatie ontvangen",
         "vendorCredited": "Door leverancier gecrediteerd",
         "returnedToClient": "Teruggestuurd naar klant",
+        "deadUnitShipped": "Defecte unit naar leverancier verzonden",
+        "vendorReceiptConfirmed": "Leverancier heeft defecte unit ontvangen",
         "closed": "Gesloten",
-        "note": "Notitie"
+        "note": "Notitie",
+        "vendorNonReturnCharge": "Kosten voor niet-geretourneerd artikel geregistreerd"
       },
       "outcome": {
         "covered": "Gedekt",
@@ -1433,7 +1502,10 @@
         "inboundTracking": "Inkomend trackingnummer",
         "counterparty": "Teruggestuurd naar",
         "closeReason": "Reden van sluiting",
-        "note": "Notitie"
+        "note": "Notitie",
+        "vendorChargeAmount": "Kostenbedrag",
+        "vendorChargeCurrency": "Valuta",
+        "selectCurrency": "Valuta selecteren"
       },
       "claim": {
         "title": "Nieuwe garantieclaim",
@@ -1449,7 +1521,8 @@
         "track": "Volgen",
         "stockHint": "Apparaten die uit voorraad zijn verkocht kunnen hier niet worden geclaimd. Gebruik in plaats daarvan RMA openen vanaf de voorraadeenheid.",
         "submit": "Claim openen"
-      }
+      },
+      "vendorChargeHint": "Met deze kosten wordt de te late retourverplichting aan de leverancier afgesloten. De verzending of ontvangst wordt hiermee niet geregistreerd."
     }
   },
   "salesOrders": {
@@ -1472,7 +1545,8 @@
       "reopening": "Heropenen…",
       "cancelSalesOrder": "Verkooporder annuleren",
       "moreActions": "Meer acties",
-      "orderPdfs": "Order-pdf's"
+      "orderPdfs": "Order-pdf's",
+      "printLabel": "Label afdrukken"
     },
     "addSalesOrder": "Verkooporder toevoegen",
     "allocationMode": {
@@ -1579,6 +1653,9 @@
     "fromQuote": "Uit offerte",
     "fulfillDialog": {
       "allocatedToThis": "Toegewezen aan deze order",
+      "assetOwnership": "Eigendom van asset",
+      "assetOwnershipClient": "Eigendom van klant",
+      "assetOwnershipMsp": "Eigendom van MSP",
       "hardHeldMany": "{{count}} eenheden zijn hard gereserveerd door andere orders en worden niet getoond.",
       "hardHeldOne": "{{count}} eenheid is hard gereserveerd door andere orders en wordt niet getoond.",
       "loadingUnits": "Eenheden laden…",
@@ -1667,10 +1744,19 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Label afdrukken",
       "receive": "Ontvangen"
     },
     "badge": {
-      "serial": "Serienummer"
+      "serial": "Serienummer",
+      "accessory": "Accessoire",
+      "consumable": "Verbruiksartikel",
+      "component": "Onderdeel"
+    },
+    "bulk": {
+      "printLabels": "Labels afdrukken",
+      "selectAll": "Alle producten selecteren",
+      "selectedCount": "{{count}} geselecteerd"
     },
     "clearFilters": "Filters wissen",
     "columns": {
@@ -1699,6 +1785,7 @@
     },
     "loadLocationsFailed": "Kon locaties niet laden.",
     "loadProductsFailed": "Kon producten niet laden.",
+    "linkedProductNotTracked": "Voor dit product wordt geen voorraad bijgehouden, dus er is hier niets te zien. Schakel voorraadregistratie ervoor in bij Facturatie → Producten.",
     "needsAttention": "Vereist aandacht",
     "rebuild": {
       "button": "Voorraadcaches opnieuw opbouwen",
@@ -1918,6 +2005,10 @@
       "dispatched": "Verzonden",
       "received": "Ontvangen",
       "cancelled": "Geannuleerd"
+    },
+    "printLabels": "Labels afdrukken",
+    "labels": {
+      "noLines": "Deze overboeking heeft geen regels om te labelen."
     }
   },
   "vendorBills": {
@@ -2082,5 +2173,44 @@
       "writtenOff": "Afgeschreven: "
     },
     "truncatedNotice": "De meest recente {{count}} gebeurtenissen worden getoond — de totalen hierboven dekken nog steeds de hele periode. Verklein het datumbereik om alles gespecificeerd te zien."
+  },
+  "stockPools": {
+    "title": "Reservevoorraadpools",
+    "subtitle": "Accessoires, verbruiksartikelen en onderdelen op de voorraadlocaties van deze klant.",
+    "loadError": "Kan reservevoorraadpools momenteel niet laden.",
+    "emptyTitle": "Nog geen reservevoorraad",
+    "emptyDescription": "Ontvang accessoires, verbruiksartikelen of onderdelen op de voorraadlocaties van deze klant om ze hier uit te geven of te installeren.",
+    "availableCount": "{{count}} beschikbaar",
+    "roles": {
+      "accessories": "Accessoires",
+      "consumables": "Verbruiksartikelen",
+      "components": "Onderdelen"
+    },
+    "columns": {
+      "product": "Product",
+      "location": "Locatie",
+      "onHand": "Op voorraad",
+      "checkedOut": "Uitgegeven"
+    },
+    "actions": {
+      "checkOut": "Uitchecken",
+      "checkingOut": "Uitchecken…",
+      "issue": "Uitgeven",
+      "issuing": "Uitgeven…",
+      "install": "Installeren",
+      "installing": "Installeren…"
+    },
+    "dialog": {
+      "checkOutTitle": "Accessoire uitchecken",
+      "issueTitle": "Verbruiksartikel uitgeven",
+      "installTitle": "Onderdeel installeren",
+      "itemSummary": "{{product}} — {{location}} ({{available}} beschikbaar)",
+      "quantityInvalid": "Voer een geheel getal tussen 1 en {{max}} in."
+    },
+    "toast": {
+      "checkedOut": "Accessoire uitgecheckt.",
+      "issued": "Verbruiksartikel uitgegeven.",
+      "installed": "Onderdeel geïnstalleerd."
+    }
   }
 }

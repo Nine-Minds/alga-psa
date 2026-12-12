@@ -8,47 +8,16 @@ import { SlaPolicyForm } from '@alga-psa/sla/components/SlaPolicyForm';
 import { SlaPauseSettings } from '@alga-psa/sla/components/SlaPauseSettings';
 import { BusinessHoursSettings } from '@alga-psa/sla/components/BusinessHoursSettings';
 import { EscalationManagerSettings } from '@alga-psa/sla/components/EscalationManagerSettings';
-import { SlaMetricsCards } from '@alga-psa/sla/components/dashboard/SlaMetricsCards';
-import { SlaComplianceGauge } from '@alga-psa/sla/components/dashboard/SlaComplianceGauge';
-import { SlaTrendChart } from '@alga-psa/sla/components/dashboard/SlaTrendChart';
-import { SlaBreachChart } from '@alga-psa/sla/components/dashboard/SlaBreachChart';
-import { SlaBreachesTable } from '@alga-psa/sla/components/dashboard/SlaBreachesTable';
-import { SlaTicketsAtRisk } from '@alga-psa/sla/components/dashboard/SlaTicketsAtRisk';
-import {
-  getSlaOverview,
-  getSlaTrend,
-  getBreachRateByPriority,
-  getRecentBreaches,
-  getTicketsAtRisk
-} from '@alga-psa/sla/actions/slaReportingActions';
-import {
-  ISlaPolicy,
-  ISlaOverview,
-  ISlaTrendDataPoint,
-  ISlaBreachRateByDimension,
-  ISlaRecentBreach,
-  ISlaTicketAtRisk,
-  ISlaReportingFilters
-} from '@alga-psa/sla/types';
+import { SlaDashboardView } from '@alga-psa/sla/components/dashboard/SlaDashboardView';
+import { ISlaPolicy } from '@alga-psa/sla/types';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
-import { getAllClients } from '@alga-psa/clients/actions/queryActions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ArrowLeft, RefreshCw, Calendar } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const DEFAULT_TAB = 'dashboard';
 const SLA_TAB_IDS = ['dashboard', 'policies', 'business-hours', 'pause-rules', 'escalation'] as const;
-
-type DateRangeOption = '7d' | '14d' | '30d' | '90d';
-
-const DATE_RANGE_OPTIONS: { value: DateRangeOption; label: string }[] = [
-  { value: '7d', label: 'Last 7 days' },
-  { value: '14d', label: 'Last 14 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' }
-];
 
 export default function SlaSettingsPage() {
   const { t } = useTranslation('common');
@@ -59,18 +28,8 @@ export default function SlaSettingsPage() {
   const [editingPolicy, setEditingPolicy] = useState<ISlaPolicy | null>(null);
   const [isAddingPolicy, setIsAddingPolicy] = useState(false);
 
-  // Board/client reference data for SlaPolicyForm
+  // Board reference data for SlaPolicyForm (clients are searched on the server by the form's picker)
   const [boardOptions, setBoardOptions] = useState<{ board_id: string; name: string }[]>([]);
-  const [clientOptions, setClientOptions] = useState<{ client_id: string; client_name: string; logoUrl: string | null }[]>([]);
-
-  // Dashboard state
-  const [dashboardLoading, setDashboardLoading] = useState(false);
-  const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
-  const [overview, setOverview] = useState<ISlaOverview | null>(null);
-  const [trendData, setTrendData] = useState<ISlaTrendDataPoint[]>([]);
-  const [breachByPriority, setBreachByPriority] = useState<ISlaBreachRateByDimension[]>([]);
-  const [recentBreaches, setRecentBreaches] = useState<ISlaRecentBreach[]>([]);
-  const [atRiskTickets, setAtRiskTickets] = useState<ISlaTicketAtRisk[]>([]);
 
   // Determine initial tab from URL
   const getInitialTab = (): string => {
@@ -141,68 +100,13 @@ export default function SlaSettingsPage() {
     setIsAddingPolicy(false);
   }, []);
 
-  // Dashboard data fetching
-  const getFilters = useCallback((): ISlaReportingFilters => {
-    const days = parseInt(dateRange.replace('d', ''));
-    const dateFrom = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    return { dateFrom };
-  }, [dateRange]);
-
-  const fetchDashboardData = useCallback(async () => {
-    try {
-      setDashboardLoading(true);
-      const filters = getFilters();
-      const days = parseInt(dateRange.replace('d', ''));
-
-      const [
-        overviewData,
-        trendResult,
-        breachByPriorityResult,
-        recentBreachesResult,
-        atRiskResult
-      ] = await Promise.all([
-        getSlaOverview(filters),
-        getSlaTrend(filters, days),
-        getBreachRateByPriority(filters),
-        getRecentBreaches(filters, 10),
-        getTicketsAtRisk(10)
-      ]);
-
-      setOverview(overviewData);
-      setTrendData(trendResult);
-      setBreachByPriority(breachByPriorityResult);
-      setRecentBreaches(recentBreachesResult);
-      setAtRiskTickets(atRiskResult);
-    } catch (error) {
-      console.error('Error fetching SLA dashboard data:', error);
-    } finally {
-      setDashboardLoading(false);
-    }
-  }, [getFilters, dateRange]);
-
-  // Fetch dashboard data when switching to Dashboard tab or when date range changes
-  useEffect(() => {
-    if (currentTab === 'dashboard') {
-      fetchDashboardData();
-    }
-  }, [currentTab, dateRange, fetchDashboardData]);
-
   // Fetch board/client data when the policy form is about to be shown
   useEffect(() => {
     if (isAddingPolicy || editingPolicy !== null) {
-      Promise.all([
-        getAllBoards(true).then(boards => boards
-          .filter((b): b is typeof b & { board_id: string; board_name: string } => !!b.board_id && !!b.board_name)
-          .map(b => ({ board_id: b.board_id, name: b.board_name }))),
-        getAllClients(false).then(clients => clients.map(c => ({
-          client_id: c.client_id,
-          client_name: c.client_name,
-          logoUrl: (c as any).logoUrl ?? null
-        })))
-      ]).then(([boards, clients]) => {
-        setBoardOptions(boards);
-        setClientOptions(clients);
-      });
+      getAllBoards(true).then(boards => boards
+        .filter((b): b is typeof b & { board_id: string; board_name: string } => !!b.board_id && !!b.board_name)
+        .map(b => ({ board_id: b.board_id, name: b.board_name }))
+      ).then(setBoardOptions);
     }
   }, [isAddingPolicy, editingPolicy]);
 
@@ -232,7 +136,6 @@ export default function SlaSettingsPage() {
           <SlaPolicyForm
             policyId={editingPolicy?.sla_policy_id}
             boards={boardOptions}
-            clients={clientOptions}
             onSave={handleFormSave}
             onCancel={handleFormCancel}
           />
@@ -258,77 +161,11 @@ export default function SlaSettingsPage() {
     );
   };
 
-  // Render the dashboard tab content
-  const renderDashboardContent = () => {
-    if (dashboardLoading && !overview) {
-      return (
-        <div className="flex items-center justify-center py-8">
-          <LoadingIndicator
-            layout="stacked"
-            text="Loading SLA dashboard..."
-            spinnerProps={{ size: 'md' }}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-6 pt-4">
-        {/* Header with date range and refresh */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-gray-500" />
-            <CustomSelect
-              options={DATE_RANGE_OPTIONS}
-              value={dateRange}
-              onValueChange={(value) => setDateRange(value as DateRangeOption)}
-              placeholder={t('pages.actions.selectDateRange', { defaultValue: 'Select date range' })}
-            />
-          </div>
-          <Button
-            id="refresh-sla-dashboard"
-            variant="outline"
-            size="sm"
-            onClick={fetchDashboardData}
-            disabled={dashboardLoading}
-            className="gap-1"
-          >
-            <RefreshCw className={`h-4 w-4 ${dashboardLoading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-
-        {/* Metrics Cards */}
-        <SlaMetricsCards data={overview} loading={dashboardLoading} />
-
-        {/* Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <SlaTrendChart data={trendData} loading={dashboardLoading} />
-          <SlaComplianceGauge
-            overallRate={overview?.compliance?.overallRate ?? 0}
-            responseRate={overview?.compliance?.responseRate ?? 0}
-            resolutionRate={overview?.compliance?.resolutionRate ?? 0}
-            loading={dashboardLoading}
-          />
-        </div>
-
-        {/* Breach Chart */}
-        <SlaBreachChart data={breachByPriority} loading={dashboardLoading} />
-
-        {/* Tables Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <SlaTicketsAtRisk data={atRiskTickets} loading={dashboardLoading} />
-          <SlaBreachesTable data={recentBreaches} loading={dashboardLoading} />
-        </div>
-      </div>
-    );
-  };
-
   const tabs = [
     {
       id: 'dashboard',
       label: 'Dashboard',
-      content: renderDashboardContent(),
+      content: <SlaDashboardView />,
     },
     {
       id: 'policies',

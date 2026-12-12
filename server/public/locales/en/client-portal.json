@@ -46,7 +46,11 @@
     "goToDashboard": "Go to dashboard",
     "logoAlt": "Client Portal Logo",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "needHelp": {
+      "title": "Need help?",
+      "trigger": "Show support contact"
+    }
   },
   "devices": {
     "pageTitle": "My devices",
@@ -155,7 +159,8 @@
           "_default": "Service request: {{name}}",
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
-          "failed": "Service request failed: {{name}}"
+          "failed": "Service request failed: {{name}}",
+          "cancelled": "Service request cancelled: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",
@@ -163,6 +168,11 @@
           "approved": "Appointment confirmed: {{name}}",
           "declined": "Appointment declined: {{name}}",
           "cancelled": "Appointment cancelled: {{name}}"
+        }
+      },
+      "descriptions": {
+        "service_request": {
+          "failed": "This request couldn't be processed. Contact your service provider for help."
         }
       },
       "algadeskEmptyHint": "When tickets are updated, you will see them here."
@@ -220,7 +230,9 @@
       "emailPlaceholder": "Enter your email",
       "sendResetButton": "Send Reset Link",
       "backToLogin": "← Back to log in",
-      "resetLinkSent": "If an account exists with this email, a password reset link has been sent."
+      "resetLinkSent": "If an account exists with this email, a password reset link has been sent.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again."
     },
     "resetPassword": "Reset Password",
     "backToSignIn": "Back to sign in",
@@ -292,14 +304,19 @@
         "contactNotFound": "Contact not found.",
         "contactMissingEmail": "The contact doesn't have an email address.",
         "contactInvalidEmail": "The contact has an invalid email address.",
+        "contactInactive": "This contact is no longer active. Please contact your service provider.",
         "userExistsForContact": "A user account already exists for this contact.",
-        "portalUserAlreadyExists": "A portal user already exists for this contact.",
+        "portalUserAlreadyExists": "An account already exists for this email address. Please sign in, or reset your password from the sign-in page.",
         "noDefaultClient": "No default client is configured for this tenant.",
         "noDefaultLocation": "The default client has no default location configured.",
         "noLocationEmail": "The client location has no contact email configured.",
         "baseUrlNotConfigured": "The application base URL is not configured.",
         "invitationNotFound": "Invitation not found.",
-        "revokeFailed": "Failed to revoke the invitation. Please try again."
+        "revokeFailed": "Failed to revoke the invitation. Please try again.",
+        "batchLimitExceeded": "Too many contacts in one request. Please invite fewer contacts at a time.",
+        "noTargetsSelected": "Select at least one contact to invite.",
+        "invitationStateMismatch": "This invitation is no longer valid. Please ask your service provider for a new one.",
+        "rateLimited": "Too many attempts. Please wait a few minutes and try again."
       }
     },
     "features": {
@@ -344,6 +361,8 @@
       "submitting": "Sending...",
       "invalidEmail": "Please enter a valid email address",
       "linksSent": "Check your email for login links",
+      "rateLimited_one": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "sent": {
         "title": "Check Your Email",
         "description": "If an account exists with that email address, we've sent you login links for each organization you have access to.",
@@ -695,7 +714,9 @@
       "cropFromWide": "Crop from wide logo",
       "recropSuccess": "Mark updated.",
       "recropError": "Failed to update the mark.",
-      "fileNameLabel": "Stored file"
+      "fileNameLabel": "Stored file",
+      "changeLogo": "Change logo",
+      "changeAvatar": "Change avatar"
     },
     "validation": {
       "clientNameRequired": "Client name is required",
@@ -778,7 +799,43 @@
       "deleteError": "Failed to delete user",
       "reportsTo": "Reports to",
       "noManager": "No manager",
-      "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records."
+      "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records.",
+      "locations": "Locations",
+      "primaryLocation": "Primary",
+      "remote": "Remote",
+      "thisUser": "this user",
+      "deactivate": {
+        "title": "Deactivate user and dispose of open work",
+        "confirm": "Deactivate user",
+        "deactivating": "Deactivating…",
+        "thisUserCapitalized": "This user",
+        "openWorkPrompt": "has open work. Choose what should happen before they are deactivated.",
+        "reassignTo": "Reassign open work to",
+        "selectAssignee": "Select an active internal user",
+        "noAssignee": "No active internal user is available for reassignment.",
+        "selectedUser": "the selected user",
+        "buckets": {
+          "tickets": "Tickets",
+          "tasks": "Project tasks"
+        },
+        "openCount": "{{count}} open {{label}}",
+        "actions": {
+          "reassign": "Reassign",
+          "unassign": "Unassign",
+          "archive": "Archive"
+        },
+        "labels": {
+          "ticket": "ticket",
+          "tickets": "tickets",
+          "projectTask": "project task",
+          "projectTasks": "project tasks"
+        },
+        "summary": {
+          "archived": "{{count}} {{label}} will be archived",
+          "unassigned": "{{count}} {{label}} will be unassigned",
+          "reassigned": "{{count}} {{label}} will be reassigned to {{name}}"
+        }
+      }
     },
     "messages": {
       "saveChanges": "Save Changes",
@@ -918,7 +975,12 @@
       "noMessage": "No message"
     },
     "unreadCount_few": "{{count}} unread notifications",
-    "unreadCount_many": "{{count}} unread notifications"
+    "unreadCount_many": "{{count}} unread notifications",
+    "reconnectingToServer": "Reconnecting to server...",
+    "refresh": "Refresh",
+    "markAllRead": "Mark all read",
+    "emptyTitle": "No notifications",
+    "emptyDescription": "You're all caught up!"
   },
   "billing": {
     "columns": {
@@ -931,6 +993,13 @@
       "endDate": "End Date",
       "apply": "Apply Filter"
     },
+    "export": {
+      "csv": "Export CSV",
+      "client": "Client",
+      "dateRange": "Date Range",
+      "period": "Period",
+      "rangeValue": "{{start}} to {{end}}"
+    },
     "usageMetrics": {
       "title": "Usage Metrics",
       "bucketHistoryTitle": "Bucket Hours Usage History",
@@ -941,9 +1010,19 @@
       "empty": {
         "title": "No usage metrics available",
         "description": "There are no usage metrics recorded for the selected date range."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Period start",
+          "periodEnd": "Period end",
+          "hoursUsed": "Hours used",
+          "hoursTotal": "Hours total",
+          "percentUsed": "% used"
+        }
       }
     },
     "hoursByService": {
+      "title": "Hours by Service",
       "columns": {
         "serviceType": "Service Type",
         "hours": "Hours"
@@ -1026,13 +1105,24 @@
       }
     },
     "segments": {
+      "title": "Billing by segment",
       "allSegments": "Whole organisation",
       "organizationTotalLabel": "Total across your organisation",
       "periodLabel": "{{start}} to {{end}}",
       "selectorLabel": "Show",
       "empty": "No billed charges in this period.",
       "chargesTitle": "Charges in this segment",
-      "noCharges": "No charges in this period."
+      "noCharges": "No charges in this period.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Total",
+        "share": "Share %",
+        "currency": "Currency",
+        "description": "Description",
+        "invoiceNumber": "Invoice number",
+        "invoiceDate": "Invoice date",
+        "amount": "Amount"
+      }
     }
   },
   "assets": {
@@ -1048,7 +1138,34 @@
     },
     "unassigned": "Unassigned",
     "sharedWorkspace": "Shared workspace: {{name}}",
-    "sharedWorkspaceLabel": "Shared workspace"
+    "sharedWorkspaceLabel": "Shared workspace",
+    "details": {
+      "notProvided": "Not provided",
+      "notAvailable": "N/A",
+      "cpuWithModel": "{{model}} ({{count}} cores)",
+      "cpuCores": "{{count}} cores",
+      "workstationTitle": "Workstation Details",
+      "networkDeviceTitle": "Network Device Details",
+      "serverTitle": "Server Details",
+      "basicInformation": "Basic Information",
+      "os": "OS",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Storage",
+      "deviceType": "Device Type",
+      "ipAddress": "IP Address",
+      "ports": "Ports",
+      "firmware": "Firmware",
+      "type": "Type",
+      "virtual": "Virtual",
+      "physical": "Physical",
+      "assetTag": "Asset Tag",
+      "serialNumber": "Serial Number",
+      "status": "Status",
+      "location": "Location",
+      "purchaseDate": "Purchase Date",
+      "warrantyEndDate": "Warranty End Date"
+    }
   },
   "errors": {
     "account": {
@@ -1101,6 +1218,10 @@
       "recordInvalid": "One of the selected visibility group records is no longer valid. Please refresh and try again.",
       "duplicate": "A visibility group with these details already exists for this client.",
       "invalidData": "Invalid visibility group data provided. Please check the group details and selected boards."
+    },
+    "roles": {
+      "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
+      "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
     }
   }
 }

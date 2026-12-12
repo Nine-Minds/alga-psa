@@ -3,6 +3,8 @@
 import { Knex } from 'knex';
 import { withTransaction, createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { resolveEffectiveTimeZone } from '@alga-psa/db';
+import { toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   permissionError,
@@ -15,6 +17,7 @@ import {
   queryDeployments,
   queryGhostWeek,
   queryOverdueLoaners,
+  queryOverdueAdvanceVendorReturns,
   queryPipeline,
   queryPriceCreep,
   queryRmaReceivables,
@@ -30,7 +33,10 @@ import {
   type UnbilledSoRow,
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
+import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
+import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
+import { overdueVendorReturnAttention } from '../lib/overdueVendorReturnAttention';
 
 /**
  * Consolidated data feed for the Inventory dashboard ("money before lunch").
@@ -55,6 +61,7 @@ export type AttentionKind =
   | 'ghost_tech'
   | 'rma_vendor'
   | 'rma_client'
+  | 'rma_vendor_return'
   | 'price_creep_so'
   | 'price_creep_quotes'
   | 'price_creep_bill'
@@ -371,10 +378,22 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .first();
 
     /* ---- D1–D9 derivations ---- */
-    const ghost_week = await queryGhostWeek(trx, tenant);
+    // Everything else on this dashboard is the shop's own stock — movements, dead stock, POs, RMAs —
+    // which belongs to the MSP and not to any client, so there is nothing to narrow. The ghost funnel is
+    // the exception: its rows are clients' closed tickets, and the Ghost Usage report it leads to narrows
+    // them. Without the same predicate the tile would count every client's tickets and the report list
+    // only the viewer's.
+    const ghost_week = await queryGhostWeek(trx, tenant, await ghostTicketNarrowing(trx, tenant, user));
     const unbilled = await queryUnbilled(trx, tenant, ghost_week);
     const priceCreep = await queryPriceCreep(trx, tenant);
     const rma_receivables = await queryRmaReceivables(trx, tenant);
+    const rmaReadScope = await resolveRmaReadScope(user);
+    const effectiveTimeZone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
+    const today = toCalendarDateStringInTimeZone(new Date(), effectiveTimeZone);
+    const overdueVendorReturnRows = rmaReadScope.allowed
+      ? await queryOverdueAdvanceVendorReturns(trx, tenant, today)
+      : [];
+    const readableOverdueVendorReturns = await filterReadableRmaCases(trx, tenant, user, overdueVendorReturnRows, rmaReadScope);
     const deployments = await queryDeployments(trx, tenant);
     const pipeline = await queryPipeline(trx, tenant);
     const deadStock = await queryDeadStock(trx, tenant, currency_code);
@@ -425,7 +444,9 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .leftJoin('service_catalog as sc', function () {
         this.on('r.service_id', '=', 'sc.service_id').andOn('r.tenant', '=', 'sc.tenant');
       })
+      // Stock-unit track only; advance-track vendor return deadlines have their own attention signal above.
       .where({ 'r.tenant': tenant, 'r.status': 'dead_unit_owed' })
+      .whereNotNull('r.returned_unit_id')
       .select<any[]>(
         'r.rma_id as rma_id',
         'r.rma_reference as rma_reference',
@@ -570,6 +591,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           due_at: l.due_at,
           overdue_days: l.overdue_days,
           ...(l.serial_number ? { serial_number: l.serial_number } : {}),
+          ...(l.contact_name ? { contact_name: l.contact_name } : {}),
         },
         amount_cents: l.unit_cost,
         age_days: l.overdue_days,
@@ -613,6 +635,9 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         action: { key: 'chase', href: ROUTES.rmaVendorCredits },
       });
     }
+
+    // Advance-track warranty returns are obligations to the vendor, separate from stock/client dead-unit debts.
+    attention.push(...overdueVendorReturnAttention(readableOverdueVendorReturns));
 
     // Dead units owed to clients (advance replacement clock).
     for (const r of deadOwedRows) {

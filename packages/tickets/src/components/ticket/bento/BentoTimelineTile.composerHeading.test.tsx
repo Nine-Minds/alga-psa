@@ -324,7 +324,9 @@ describe('BentoTimelineTile composer heading', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: 'Mark as Resolution' }));
     expect(screen.getByText('Reply to Andrew')).toBeInTheDocument();
-    expect(document.getElementById('ticket-timeline-composer-resolution-options')).not.toBeNull();
+    // The close-status select folded into the always-present "status after
+    // posting" options row, which carries the closed statuses now.
+    expect(document.getElementById('ticket-timeline-composer-status-after-posting-options')).not.toBeNull();
   });
 
   it.each([

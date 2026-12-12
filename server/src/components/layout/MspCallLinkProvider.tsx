@@ -6,6 +6,7 @@ import {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
   placeThreecxCall as placeThreecxCallAction,
+  placeYeastarCall as placeYeastarCallAction,
 } from '@alga-psa/integrations/actions/integrations/telephonyActions';
 import { isEnterprise } from '@alga-psa/core/features';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
@@ -19,8 +20,11 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
  */
 export function MspCallLinkProvider({
   children,
+  initialState,
 }: {
   children: React.ReactNode;
+  /** The shell's own read of the same action; the browser asks only when it is missing or failed. */
+  initialState?: PromiseLike<Awaited<ReturnType<typeof getTelephonyCallLinkState>> | null> | null;
 }) {
   const { toast } = useToast();
   const { t } = useTranslation('common');
@@ -28,23 +32,31 @@ export function MspCallLinkProvider({
     teamsIntegrationActive: false,
     teamsPhoneConnected: false,
     threecx: { connected: false, extension: null as string | null },
+    yeastar: { connected: false, extension: null as string | null },
   });
 
   React.useEffect(() => {
     let cancelled = false;
-    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, threecx: { connected: false, extension: null } };
+    const none = {
+      teamsIntegrationActive: false,
+      teamsPhoneConnected: false,
+      threecx: { connected: false, extension: null },
+      yeastar: { connected: false, extension: null },
+    };
     if (!isEnterprise) {
       setState(none);
       return () => { cancelled = true; };
     }
 
-    void getTelephonyCallLinkState()
+    void Promise.resolve(initialState)
+      .then((seed) => seed ?? getTelephonyCallLinkState())
       .then((result) => {
         if (!cancelled && result.success) {
           setState({
             teamsIntegrationActive: result.teamsIntegrationActive,
             teamsPhoneConnected: result.teamsPhoneConnected,
             threecx: result.threecx ?? none.threecx,
+            yeastar: result.yeastar ?? none.yeastar,
           });
         }
       })
@@ -55,7 +67,7 @@ export function MspCallLinkProvider({
       });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [initialState]);
 
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {
@@ -81,6 +93,30 @@ export function MspCallLinkProvider({
     }
   }, [t, toast]);
 
+  const placeYeastarCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
+    try {
+      const result = await placeYeastarCallAction(input);
+      if (result.success) {
+        toast({
+          title: t('callLink.yeastarDialing', { defaultValue: 'Dialing from your Yeastar extension' }),
+          description: input.phoneNumber,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: t('callLink.yeastarFailed', { defaultValue: 'The PBX could not place the call' }),
+          description: result.message,
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: t('callLink.yeastarFailed', { defaultValue: 'The PBX could not place the call' }),
+        description: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [t, toast]);
+
   const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string }) => {
     // A failed intent must never prevent the Teams deep link from opening. The
     // server action re-checks provider state, permissions, and ticket scope.
@@ -99,6 +135,8 @@ export function MspCallLinkProvider({
       recordCallIntent={recordCallIntent}
       threecx={state.threecx}
       placeThreecxCall={placeThreecxCall}
+      yeastar={state.yeastar}
+      placeYeastarCall={placeYeastarCall}
     >
       {children}
     </CallLinkProvider>

@@ -9,12 +9,14 @@
  */
 
 export interface SqliteStatement {
+  iterate(...params: unknown[]): Iterable<Record<string, unknown>>;
   all(...params: unknown[]): unknown[];
   get(...params: unknown[]): unknown;
   run(...params: unknown[]): unknown;
 }
 
 export interface SqliteDatabase {
+  function(name: string, options: { deterministic: boolean }, fn: (...args: any[]) => any): void;
   prepare(sql: string): SqliteStatement;
   exec(sql: string): void;
   close(): void;
@@ -42,11 +44,19 @@ function loadNodeSqlite(): NodeSqliteModule {
 /** Open an untrusted package: read-only, extensions disabled. */
 export function openPackageDatabase(path: string): SqliteDatabase {
   const { DatabaseSync } = loadNodeSqlite();
-  return new DatabaseSync(path, { readOnly: true, allowExtension: false });
+  return configure(new DatabaseSync(path, { readOnly: true, allowExtension: false }));
 }
 
 /** Open a writable database for package *production* (trusted output path). */
 export function openWritableDatabase(path: string): SqliteDatabase {
   const { DatabaseSync } = loadNodeSqlite();
-  return new DatabaseSync(path, { allowExtension: false });
+  return configure(new DatabaseSync(path, { allowExtension: false }));
+}
+
+function configure(db: SqliteDatabase): SqliteDatabase {
+  // SQLite spills sorts and temporary lookup tables to disk, not the JS heap.
+  db.exec('PRAGMA temp_store=FILE; PRAGMA cache_size=-8192; PRAGMA temp.cache_size=-8192;');
+  // JS string comparison sorts UTF-16 code units, unlike SQLite UTF-8 BINARY.
+  db.function('amp_sort_key', { deterministic: true }, value => Buffer.from(String(value), 'utf16le').swap16());
+  return db;
 }

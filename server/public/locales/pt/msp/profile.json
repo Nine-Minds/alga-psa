@@ -8,7 +8,8 @@
       "apiKeys": "Chaves de API",
       "notifications": "Notificações",
       "calendar": "Calendário",
-      "keyboardShortcuts": "Atalhos de teclado"
+      "keyboardShortcuts": "Atalhos de teclado",
+      "equipment": "Equipamento"
     },
     "basicInfo": {
       "title": "Informações Básicas"
@@ -96,7 +97,8 @@
       "policies": "Políticas",
       "apiKeys": "Chaves de API",
       "webhooks": "Webhooks",
-      "userProvisioning": "Provisionamento de usuários"
+      "userProvisioning": "Provisionamento de usuários",
+      "servicePrincipals": "Principais de serviço"
     },
     "loading": {
       "roles": "Carregando configuração de função...",
@@ -107,12 +109,13 @@
       "webhooks": "Carregando configuração do webhook...",
       "sso": "Carregando ferramentas de gerenciamento de SSO...",
       "sessions": "Carregando sessões ativas...",
-      "userProvisioning": "Carregando provisionamento via SCIM..."
+      "userProvisioning": "Carregando provisionamento via SCIM...",
+      "servicePrincipals": "Carregando principais de serviço..."
     },
     "sso": {
       "advanced": {
         "title": "Avançado: roteamento de provedor de identidade personalizado",
-        "description": "Direcione o login único do MSP ao seu próprio provedor de identidade usando domínios de login verificados. Necessário apenas em instalações personalizadas ou locais.",
+        "description": "Direcione o login único do MSP ao seu próprio provedor de identidade usando domínios de login verificados. Necessário quando a equipe faz login pelo seu próprio realm do Keycloak ou pelo seu próprio aplicativo do Google ou da Microsoft.",
         "inertNotice": "Nenhum provedor de identidade do tenant está configurado, então as declarações de domínio não têm efeito no momento. Configure o Keycloak acima ou, na Enterprise Edition, as credenciais do seu aplicativo Google / Microsoft, e depois reivindique aqui o domínio de login da equipe."
       }
     },
@@ -484,6 +487,80 @@
           "next_version": "Próxima versão"
         }
       },
+      "assetPayload": {
+        "entity": "Ativo",
+        "fields": {
+          "name": "Nome",
+          "asset_tag": "Etiqueta do ativo",
+          "serial_number": "Número de série",
+          "asset_type": "Tipo de ativo",
+          "status": "Status",
+          "previous_status": "Estado anterior",
+          "location_id": "ID da localização",
+          "changed_fields": "Campos alterados",
+          "created_at": "Criado em",
+          "updated_at": "Atualizado em",
+          "deleted_at": "Excluído em",
+          "client_id": "ID do cliente",
+          "checkout_id": "ID do empréstimo",
+          "item_kind": "Tipo de item",
+          "item_id": "ID do item",
+          "quantity": "Quantidade",
+          "holder_kind": "Tipo de detentor",
+          "holder_id": "ID do detentor",
+          "holder_name": "Nome do detentor",
+          "expected_checkin_at": "Devolução prevista em",
+          "checked_out_at": "Retirado em",
+          "checked_in_at": "Devolvido em",
+          "source": "Origem",
+          "acceptance_state": "Estado de aceitação",
+          "note": "Nota",
+          "transfer": "Transferência",
+          "previous_checkout_id": "ID do empréstimo anterior",
+          "purchase_cost": "Custo de compra",
+          "purchase_cost_currency": "Moeda do custo de compra",
+          "purchase_date": "Data de compra",
+          "order_number": "Número do pedido",
+          "vendor_id": "ID do fornecedor"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Empréstimo",
+        "fields": {
+          "asset_id": "ID do ativo",
+          "name": "Nome",
+          "asset_tag": "Etiqueta do ativo",
+          "serial_number": "Número de série",
+          "asset_type": "Tipo de ativo",
+          "status": "Status",
+          "previous_status": "Estado anterior",
+          "location_id": "ID da localização",
+          "changed_fields": "Campos alterados",
+          "created_at": "Criado em",
+          "updated_at": "Atualizado em",
+          "deleted_at": "Excluído em",
+          "client_id": "ID do cliente",
+          "item_kind": "Tipo de item",
+          "item_id": "ID do item",
+          "quantity": "Quantidade",
+          "holder_kind": "Tipo de detentor",
+          "holder_id": "ID do detentor",
+          "holder_name": "Nome do detentor",
+          "expected_checkin_at": "Devolução prevista em",
+          "checked_out_at": "Retirado em",
+          "checked_in_at": "Devolvido em",
+          "source": "Origem",
+          "acceptance_state": "Estado de aceitação",
+          "note": "Nota",
+          "transfer": "Transferência",
+          "previous_checkout_id": "ID do empréstimo anterior",
+          "purchase_cost": "Custo de compra",
+          "purchase_cost_currency": "Moeda do custo de compra",
+          "purchase_date": "Data de compra",
+          "order_number": "Número do pedido",
+          "vendor_id": "ID do fornecedor"
+        }
+      },
       "form": {
         "createTitle": "Criar webhook",
         "editTitle": "Editar webhook",
@@ -801,10 +878,11 @@
     "providers": {
       "title": "Conecte um provedor",
       "description": "Escolha um provedor para finalizar o link SSO. Você será redirecionado pelo fluxo de login do provedor.",
-      "noneConfigured": "Nenhum provedor de SSO está configurado para este ambiente. Peça ao seu administrador para configurar as credenciais do Google ou da Microsoft.",
-      "noneConfiguredAdmin": "Nenhum provedor de SSO foi configurado ainda. Primeiro configure o aplicativo do Google ou da Microsoft da sua organização.",
-      "openProviderSetup": "Configurar um provedor de SSO",
+      "noneConfigured": "Nenhum provedor de SSO está configurado para a sua organização. Peça ao seu administrador para configurar um.",
+      "noneConfiguredAdmin": "Nenhum provedor de SSO foi configurado ainda. Use o link de configuração em um dos provedores abaixo para começar.",
       "notConfigured": "Não configurado",
+      "setUpProvider": "Configurar {{provider}}",
+      "askAdministrator": "Peça ao seu administrador para configurá-lo.",
       "branding": {
         "google": "Continuar com o Google",
         "microsoft": "Continuar com a Microsoft",
@@ -830,6 +908,7 @@
     },
     "apiKeys": {
       "internalOnly": "Permissão negada: o gerenciamento de chaves de API é restrito a usuários internos",
+      "notAvailableForAccount": "As chaves de API não estão disponíveis para esta conta.",
       "configInternalOnly": "Permissão negada: a configuração de chaves de API é restrita a usuários internos",
       "invalidExpiration": "Escolha uma data de expiração válida para esta chave de API.",
       "notFound": "Chave de API não encontrada.",
@@ -843,7 +922,10 @@
       "testNotRetryable": "Entregas de teste não podem ser repetidas.",
       "unsupportedEventType": "Tipo de evento não suportado: {{eventTypes}}",
       "payloadInvalid": "Esta entrega não pode ser repetida porque o payload armazenado é inválido.",
-      "validation": { "unknownEntity": "Entidade de webhook desconhecida \"{{entity}}\".", "unknownField": "Campo desconhecido \"{{field}}\" para a entidade de webhook \"{{entity}}\"." }
+      "validation": {
+        "unknownEntity": "Entidade de webhook desconhecida \"{{entity}}\".",
+        "unknownField": "Campo desconhecido \"{{field}}\" para a entidade de webhook \"{{entity}}\"."
+      }
     },
     "inboundWebhooks": {
       "permissions": {
@@ -862,7 +944,11 @@
       "deliveryNotFound": "Entrega de entrada não encontrada.",
       "replayMissingConfig": "Não é possível reenviar uma entrega de entrada sem uma configuração de webhook.",
       "notFoundOrInactive": "Webhook de entrada não encontrado ou inativo.",
-      "validation": { "slugReserved": "Este identificador é reservado para uma integração incluída.", "authTypeMismatch": "O tipo de configuração de autenticação deve corresponder ao tipo de autenticação selecionado.", "handlerTypeMismatch": "O tipo de configuração do manipulador deve corresponder ao tipo de manipulador selecionado." }
+      "validation": {
+        "slugReserved": "Este identificador é reservado para uma integração incluída.",
+        "authTypeMismatch": "O tipo de configuração de autenticação deve corresponder ao tipo de autenticação selecionado.",
+        "handlerTypeMismatch": "O tipo de configuração do manipulador deve corresponder ao tipo de manipulador selecionado."
+      }
     }
   }
 }

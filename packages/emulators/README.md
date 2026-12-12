@@ -28,7 +28,9 @@ This starts every emulator on its default port and the console at
 | `xero` | `@alga-psa/emulator-xero` | 4060 | Xero identity OAuth + connections list + api.xro/2.0 accounting API (invoices, contacts, settings) |
 | `levelio` | `@alga-psa/emulator-levelio` | 4080 | Level v2 REST API (groups, devices, alerts, updates) with API-key auth and cursor pagination; sends Level's native webhooks (signed envelopes, retries, re-run) and monitor-automation HTTP Request actions rendered with Level's system variables |
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
+| `action1` | `@alga-psa/emulator-action1` | 4110 | Action1 v3 API (`/api/3.0`): client-credentials token grant, organizations, managed endpoints with `from`/`limit` paging and the `fields=` gate on update and vulnerability counts, installed software, remote sessions, and the ETP-protected automation endpoint. Comes up with a seeded MSP fleet |
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
+| `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
@@ -64,10 +66,13 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | QBO | `QBO_OAUTH_AUTHORIZE_URL=http://localhost:4020/connect/oauth2`, `QBO_OAUTH_TOKEN_URL=http://localhost:4020/oauth2/v1/tokens/bearer`, `QBO_OAUTH_REVOKE_URL=http://localhost:4020/v2/oauth2/tokens/revoke`, `QBO_API_BASE_URL=http://localhost:4020/v3/company` |
 | Stripe | `STRIPE_API_BASE_URL=http://localhost:4050`, `STRIPE_SECRET_KEY=sk_test_algasim`, `STRIPE_PAYMENT_WEBHOOK_SECRET=whsec_algasim`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_algasim` |
 | Xero | `XERO_OAUTH_AUTHORIZE_URL=http://localhost:4060/identity/connect/authorize`, `XERO_OAUTH_TOKEN_URL=http://localhost:4060/connect/token`, `XERO_OAUTH_REVOKE_URL=http://localhost:4060/connect/revocation`, `XERO_REVOCATION_URL=http://localhost:4060/connect/revocation`, `XERO_CONNECTIONS_URL=http://localhost:4060/connections`, `XERO_API_BASE_URL=http://localhost:4060/api.xro/2.0` |
+| Google Calendar | `GOOGLE_CALENDAR_API_ROOT_URL=http://localhost:4100/`, `GOOGLE_OAUTH_TOKEN_URL=http://localhost:4100/token`, then connect a Google calendar provider whose refresh token is `emulated-refresh-token` (or seed your own with `seed/oauth-client`) |
 | Webhooks | Point the integration's webhook/notification URL at `http://localhost:4030/<any path>` |
 | SMTP | Configure the SMTP provider with host `localhost`, port `4040`, no TLS |
 | 3CX | `THREECX_EMULATOR_MODE=true`, then enter `http://localhost:4070` as the PBX base URL on the 3CX integration card |
+| Yeastar | `YEASTAR_EMULATOR_MODE=true`, then enter `http://localhost:4120` as the PBX base URL on the Yeastar integration card. Webhook Event Push goes outbound: name your app's base URL, tenant slug and the card's signing secret with `action yeastar configure` (see [Yeastar P-Series](#yeastar-p-series)) |
 | Level | `LEVELIO_API_BASE_URL=http://localhost:4080`, then save `algasim-level-key` as the Level API key. Webhooks and automations go outbound: register their target URL in the emulator (see [Level](#level)) |
+| Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
@@ -258,6 +263,7 @@ checks run in the normal msgraph Vitest suite against local HTTP listeners.
 
 | Surface | Contract evidence | Remaining limitation |
 | --- | --- | --- |
+| Recurring series expansion | `calendar.test.ts` expands weekly/relative-monthly/counted/until series through `calendarView/delta`, asserts type/seriesMasterId/originalStart, `$select` projection, occurrence GET/DELETE, cancellation as `@removed` and an overridden instance as `type: 'exception'` | UTC-only expansion, synthetic occurrence ids, no Outlook-side series-split (`_R`) behaviour |
 | Calendar create/error responses | `tests/contracts/calendar.ts` and real HTTP checks in `calendar.test.ts`; malformed event/error bodies and wrong create status fail | Consumed fields only; no full event schema or live sandbox comparison |
 | OAuth token responses | `tests/contracts/oauth.ts` applied to code, refresh and client-credential responses in `smoke.test.ts`; wrong expiry type and bearer type fail | Opaque token envelope only; does not establish Entra signatures, consent, PKCE, SSO, or complete scope-dependent token issuance parity |
 | Subscription validation | `calendar.test.ts` verifies request method/content type, accepts only 200/plain-text matching token responses, and verifies rejected callbacks leave no subscription | HTTP loopback transport; real HTTPS trust and tenant registration require application/sandbox coverage |
@@ -310,6 +316,28 @@ mailbox message. Only unexpired mail subscriptions requesting `created` receive
 it. Delivery has a ten-second timeout and does not follow redirects. The existing
 `message` seeder still creates a message and sends its initial notification.
 
+A series master (an event with a Graph `recurrence` object) is expanded by
+`calendarView/delta` into the occurrences overlapping the requested window,
+each carrying `type: 'occurrence'`, its `seriesMasterId`, the `originalStart`
+slot and `recurrence: null`; the master itself is never returned from
+calendarView, and is served with its recurrence intact by
+`GET /me/events/{id}` and `GET /me/calendar/events/{id}`. Daily, weekly,
+absolute/relative monthly and absolute/relative yearly patterns are modelled
+with `noEnd`, `endDate` and `numbered` ranges; anything else answers
+`400 Request_UnsupportedQuery` rather than silently expanding wrongly. Use the
+`calendar-occurrence` control action (`action: 'cancel' | 'override'`) to
+cancel one instance — reported as an `@removed` item for that occurrence id —
+or to move/rename one, which is then expanded as `type: 'exception'`.
+
+An occurrence or exception also resolves through `GET /me/events/{id}` and
+`GET /me/calendar/events/{id}` even though nothing is stored for it, and a
+`DELETE` on that id cancels just that slot; once cancelled the id answers 404,
+which is the pair of behaviours a client needs to tell "this occurrence moved"
+from "this occurrence is gone". `$select` is honoured on `calendarView/delta`
+(projected fields plus `id`, `@removed` items untouched) and carried into the
+next/delta link, which is how a client asks for `type`/`seriesMasterId`/
+`originalStart`.
+
 Use the `calendar-change` control action to create/update/delete vendor events;
 it returns the event and each matching webhook delivery's HTTP status. Supply
 `changeType`, an `event` object for creation/update, and `eventId` for update/delete.
@@ -323,8 +351,10 @@ This delta model handles single-instance UTC and IANA-zone events. Explicit
 ISO offsets identify instants; offset-free event dates use the supplied zone,
 including its winter/summer offset. Delta responses normalize dates to UTC
 without mutating vendor state. Windows timezone names, ambiguous/nonexistent
-local times, recurrence expansion and unsupported query options remain explicit
-model limitations; refusal does not claim Graph rejects those cases. The separate
+local times and unsupported query options remain explicit model limitations;
+refusal does not claim Graph rejects those cases. Series expansion is UTC-only
+and occurrence ids are `<masterId>_<compact ISO slot>`, where real Graph uses
+opaque ids — resolve instances through `seriesMasterId`, never by parsing an id. The separate
 legacy event-list filter still models UTC values only.
 It reports deletions for previously tracked events; it does not reproduce Graph's
 optional tombstones for unrelated changes outside the window. Tokens are bound
@@ -335,6 +365,40 @@ instead of disabling that check. Browser configuration, callback persistence and
 worker synchronization require their own full application journey.
 
 Protocol references: [Graph dateTimeTimeZone](https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0) and [Microsoft calendar-view delta](https://learn.microsoft.com/en-us/graph/api/event-delta?view=graph-rest-1.0).
+
+### Google Calendar synchronization
+
+The Google adapter honours `GOOGLE_CALENDAR_API_ROOT_URL` (and
+`GOOGLE_OAUTH_TOKEN_URL`), so no adapter change is needed to point it here. The
+emulator serves `calendar/v3` as the googleapis client calls it: calendar
+metadata and `calendarList`, `events.list`, `events.get/insert/patch/put/delete`,
+`events.instances`, `events.watch` and `channels.stop`, plus the OAuth token
+refresh on `/token` (JSON or form-encoded).
+
+`events.list` models the parts incremental sync depends on: `singleEvents`
+true/false, `timeMin`/`timeMax`, `showDeleted`, `maxResults` with
+`pageToken`/`nextPageToken`, and `nextSyncToken` — an incremental round returns
+only the events whose version changed plus cancelled tombstones, and an expired
+token answers `410 fullSyncRequired` (arm it with the `expire-sync-tokens`
+action). With `singleEvents=true` a series master is expanded into instances
+with ids `<masterId>_<YYYYMMDDTHHMMSSZ>` (`<masterId>_<YYYYMMDD>` for an all-day
+series), each carrying `recurringEventId` and `originalStartTime` and no
+`recurrence`; the master itself only appears with `singleEvents=false`. Series
+are expanded in the master's own `start.timeZone`, so a 10:15 America/New_York
+series alternates 14:15Z and 15:15Z across DST, exactly as production did.
+
+An unbounded series is capped by instance count — default 730, Google's observed
+answer for the production case — and `seed/expansion-cap` changes it. Deleting
+or `seed/cancel-occurrence`-ing one instance cancels that occurrence (it then
+lists only with `showDeleted=true`, as a tombstone); patching one materializes it
+as a stored exception that keeps its original slot; `EXDATE` lines in the
+master's `recurrence[]` are honoured; and a `<base>_R<timestamp>` split master is
+an ordinary separate master whose instances point at it.
+
+Contract checks live in `google-calendar/tests/contracts/events.ts` and run
+against the real HTTP responses in `google-calendar/tests/calendar.test.ts`.
+Limits: one primary calendar, no push-notification delivery (channels are
+recorded, not called back), no attendee/ACL semantics, and no reminders.
 
 ### Teams meetings and recordings
 
@@ -506,6 +570,79 @@ Click-to-call from a ticket lands in `algasim state threecx makecalls`; call
 history import reads whatever `cdr-segment` rows you seeded; phonebook push
 shows up in `pbx-contacts`.
 
+### Yeastar P-Series
+
+The `yeastar` emulator plays both sides of the integration on port 4120.
+
+**Open API (server).** AlgaPSA's PBX client dials these. Every route needs a
+`User-Agent` header — the real PBX answers 403 without one — and everything
+past the token endpoints needs `?access_token=<issued token>` on the query
+string, never a header:
+
+| Route | Behaviour |
+| --- | --- |
+| `POST /openapi/v1.0/get_token` | JSON body `username` / `password` (the API application's client id and secret); answers `{ errcode: 0, access_token, access_token_expire_time: 1800, refresh_token, refresh_token_expire_time: 86400 }` for a seeded `pbx-app`, `errcode 10003` otherwise. Tokens expire on the virtual clock, and a ninth valid token silently invalidates the oldest — the real cap, which is what breaks a worker that does not share the cache |
+| `POST /openapi/v1.0/refresh_token` | Swaps a live `refresh_token` for a new pair; `errcode 10003` once it is expired or unknown, which is what sends the client back to `get_token` |
+| `GET /openapi/v1.0/extension/list` | Seeded extensions as `{ number, email_addr, caller_id_name, status }` with `page` / `page_size` and `total_number` |
+| `GET /openapi/v1.0/recording/download?file=<name>` | Answers `{ errcode: 0, file, download_resource_url }`; the URL is relative, exactly as the PBX returns it, and the caller appends its own token |
+| `GET /openapi/v1.0/resource/fetch?file=<name>` | Streams the seeded bytes (a short WAV header by default) as `audio/wav`; `errcode 10006` for an unknown file |
+| `POST /openapi/v1.0/call/dial` | Body `{ caller, callee }`; records the dial, answers `{ errcode: 0, call_id }`, `errcode 10006` when the calling extension is not seeded |
+
+Yeastar's failure shape is HTTP 200 with a non-zero `errcode`, and that is what
+the emulator returns — a client that only checks the status code sees success.
+
+**Webhook Event Push (client).** The emulator posts to the app's Yeastar events
+route with an `X-Signature` it computes over the exact bytes it sends, so the
+app's signature check runs for real. Name the target first:
+
+```bash
+algasim action yeastar configure -p '{"baseUrl":"http://localhost:3000",
+  "tenantSlug":"<the slug in the card s webhook URL>",
+  "signingSecret":"<the secret you pasted into the card>"}'
+```
+
+Then `send-test-event` (the PBX Test button's `{"event":"test"}`, which flips
+the card to **Verified**), `send-call-state { extension, memberStatus,
+callId?, callerNumber?, callerName? }` (a 30011 Call Status Changed, with
+`ALERT`/`RING` raising the incoming-call card, `ANSWER` connecting it and `BYE`
+clearing it) and `send-call-end { callFrom, callTo, type?, status?,
+callDuration?, talkDuration?, timeStart?, recording? }` (a 30012 Call End
+Details, which journals the call and queues its recording). Every delivery,
+its signature and the app's response status land in the `exchanges` state view.
+
+Seeds: `pbx-app { clientId, clientSecret }`, `extension { number, email?,
+callerIdName?, status? }` and `recording { file, callId?, timeStart?,
+bytesBase64? }`.
+
+State views: `config` (the push target, secret masked), `exchanges`,
+`extensions`, `recordings`, `tokens` (masked, with the valid count the PBX caps
+at eight) and `dials`.
+
+Faults: `token-invalid` makes both token endpoints answer `errcode 10003` while
+armed, while tokens already issued keep working — so a refusal during refresh
+can be exercised separately from a refusal during use.
+
+AlgaPSA's Yeastar client only accepts an `https://` base URL unless
+`YEASTAR_EMULATOR_MODE=true` is set on the server and Temporal worker (never in
+production, where the flag is ignored). With it set:
+
+```bash
+algasim seed yeastar pbx-app   -p '{"clientId":"algasim-yeastar","clientSecret":"algasim-yeastar-secret"}'
+algasim seed yeastar extension -p '{"number":"1000","email":"<an Alga user email>","callerIdName":"Ada Byron"}'
+# On the Yeastar card: PBX base URL http://localhost:4120, client id/secret as seeded,
+# then Test connection — the extension map fills and 1000 maps to that user.
+algasim action yeastar configure -p '{"baseUrl":"http://localhost:3000","tenantSlug":"…","signingSecret":"…"}'
+algasim action yeastar send-call-state -p '{"extension":"1000","memberStatus":"ALERT","callerNumber":"+15550001111"}'
+algasim action yeastar send-call-end   -p '{"callFrom":"+15550001111","callTo":"1000","type":"inbound","status":"ANSWERED","callDuration":60,"talkDuration":42}'
+algasim state  yeastar exchanges
+```
+
+The whole walk, including the recording and the click-to-call leg, is the
+`yeastar-call-journey` scenario; its `configure` step ships placeholders on
+purpose, so nothing is ever posted at a host you did not name.
+
+Click-to-call from a ticket lands in `algasim state yeastar dials`.
+
 ### Level
 
 The `levelio` emulator on port 4080 covers both directions of the Level
@@ -664,6 +801,73 @@ this emulator in
 [huntressEmulatorApiClient.integration.test.ts](../../ee/server/src/__tests__/integration/huntressEmulatorApiClient.integration.test.ts)
 and
 [huntressEmulatorPoller.integration.test.ts](../../ee/server/src/__tests__/integration/huntressEmulatorPoller.integration.test.ts).
+
+### Action1
+
+The `action1` emulator on port 4110 serves the Action1 v3 API Alga's
+`Action1ApiClient` calls, under `/api/3.0`. Auth is the documented
+client-credentials grant: `POST /api/3.0/oauth2/token` with `client_id` and
+`client_secret` (JSON or form encoded) returns a bearer valid 3600 s. A
+missing, unknown, revoked or expired token answers `401`.
+
+It is the only emulator that boots with a dataset: four organizations — one
+left unmapped on purpose, for the **Add new client** path — and 25 endpoints
+across Windows, Windows Server, macOS and Linux, some `Disconnected` with a
+five-day-old `last_seen`, some `reboot_required`, some with critical missing
+updates and vulnerabilities, each with installed software. A tester can connect
+and map without a single control call. Ids are deterministic, so a restart does
+not orphan the assets Alga already synced.
+
+| Route | Behaviour |
+| --- | --- |
+| `GET /organizations`, `GET /organizations/:orgId` | `id`, `type`, `self`, `name`, `description` |
+| `GET /endpoints/managed/:orgId` | `:orgId` may be `all`. Every field the mapper reads, `Yes`/`No` string booleans, `YYYY-MM-DD_HH-mm-ss` dates, `online_status` derived from `last_seen`. `missing_updates` and `vulnerabilities` appear **only** with `fields=*` or the named field |
+| `GET /endpoints/managed/:orgId/:endpointId` | One endpoint; 404 when it is not in that organization |
+| `GET /installed-software/:orgId/data/:endpointId` | Rows keyed by display name (`Name`, `Vendor`, `Version`, `Install Location`, …) |
+| `POST …/remote-sessions`, `GET …/remote-sessions/:sessionId` | Windows only (Mac and Linux answer 400); `connected` flips to `yes` after two polls and the response then carries `remote_session` |
+| `POST /automations/instances/:orgId` | Answers an unsigned body the way an ETP tenant does: 403 `ETP_SIGNATURE_REQUIRED`. Modeled for the signed-action phase; Alga never calls it |
+| any other `/api/3.0` route | `501` with `code: EmulatorUnsupportedOperation` |
+
+Every list is offset-paged — `from`/`limit` (1–200, default 100) in,
+`{ items, total_items, limit, next_page?, prev_page? }` out — and an
+out-of-range value answers 400 rather than being clamped.
+
+```bash
+algasim state  action1 organizations
+algasim seed   action1 endpoint -p '{"organization_id":"<org id>","name":"WS-900","platform":"Windows"}'
+algasim action action1 endpoint-offline -p '{"endpointId":"<id>","minutesAgo":2880}'
+algasim action action1 set-patch-state -p '{"endpointId":"<id>","missing_updates":{"critical":3,"other":0}}'
+algasim action action1 configure -p '{"requestsPerMinute":20,"tokenTtlSeconds":61}'
+algasim state  action1 endpoints
+```
+
+Controls: `configure` (credentials, enterprise id, the requests-per-minute
+ceiling with its `retry_after`, and the bearer lifetime), `revoke-tokens`, the
+`organization` and `endpoint` seeders, `rename-organization`,
+`remove-organization`, `endpoint-offline`/`endpoint-online`,
+`set-reboot-required`, `set-patch-state`, `update-endpoint`,
+`remove-endpoint`, and the `software` seeder.
+
+Faults: `rate-limit` (429 with `details.retry_after` and `Retry-After`),
+`operation-fault` (any operation, a trailing-`*` prefix or `*`),
+`slow-listing`, `total-items-drift`, `duplicate-ids`, `malformed-page`,
+`remote-session-stuck` and `remote-session-refused`. The transport faults apply
+too.
+
+State views: `config` (secret masked), `organizations`, `endpoints` (always
+with their counts), `software`, `remote-sessions`, `automations`, `tokens`
+(masked), `operation-faults`, `listing-faults`.
+
+One bundled scenario, `action1-endpoint-lifecycle`, walks a single organization
+from two healthy endpoints through an offline, reboot-required, unpatched and
+vulnerable workstation and back to healthy. Wire-contract coverage lives in
+[action1/tests/](action1/tests/); Alga's own client, service, device sync,
+remote desktop and condition-alert fetcher run against this emulator in
+[action1EmulatorApiClient.integration.test.ts](../../ee/server/src/__tests__/integration/action1EmulatorApiClient.integration.test.ts)
+and
+[action1EmulatorDeviceSync.integration.test.ts](../../ee/server/src/__tests__/integration/action1EmulatorDeviceSync.integration.test.ts).
+Package detail, including the slot setup, is in
+[action1/README.md](action1/README.md).
 
 ### Living with the emulator
 

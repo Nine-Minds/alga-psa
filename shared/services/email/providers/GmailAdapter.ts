@@ -1,14 +1,13 @@
 import axios, { AxiosInstance } from 'axios';
-import { createHash } from 'node:crypto';
 import { BaseEmailAdapter, type AdapterConnectionTestResult } from './base/BaseEmailAdapter';
 import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/inbound-email.interfaces';
-import { contactDkimAuthorization, orderedAuthenticationResults, verifyOriginalMimeDkim } from '../../../lib/email/senderAuthVerification';
-import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { google } from 'googleapis';
+import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from './googleMailboxOAuthClient';
+import * as google from 'googleapis/build/src/apis/gmail/index.js';
 import { OAuth2Client } from 'google-auth-library';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '../../../lib/email/addressUtils';
+import { repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
 
 /**
  * Gmail API adapter for email processing
@@ -87,20 +86,12 @@ export class GmailAdapter extends BaseEmailAdapter {
 
       const vendorConfig = this.config.provider_config || {};
       
-      // Get client credentials from provider config, environment, or tenant secrets
-      let clientId = vendorConfig.client_id || process.env.GOOGLE_CLIENT_ID;
-      let clientSecret = vendorConfig.client_secret || process.env.GOOGLE_CLIENT_SECRET;
-      
-      // Fall back to tenant secrets if not found in config or environment
-      if (!clientId || !clientSecret) {
-        const secretProvider = await getSecretProviderInstance();
-        clientId = clientId || await secretProvider.getTenantSecret(this.config.tenant, 'google_client_id');
-        clientSecret = clientSecret || await secretProvider.getTenantSecret(this.config.tenant, 'google_client_secret');
-      }
-
-      if (!clientId || !clientSecret) {
-        throw new Error('Google OAuth credentials not configured');
-      }
+      // One resolver for every Google mailbox OAuth path: the refresh must use the
+      // client that issued the token (tenant-owned), never Alga's env client.
+      const { clientId, clientSecret } = await resolveGoogleMailboxOAuthClient({
+        tenant: this.config.tenant,
+        vendorConfig,
+      });
 
       // Configure OAuth2 client with app credentials
       this.oauth2Client = new OAuth2Client(clientId, clientSecret);
@@ -109,7 +100,12 @@ export class GmailAdapter extends BaseEmailAdapter {
       });
 
       // Get new access token
-      const { credentials } = await this.oauth2Client.refreshAccessToken();
+      let credentials;
+      try {
+        ({ credentials } = await this.oauth2Client.refreshAccessToken());
+      } catch (refreshError) {
+        throw toActionableGoogleRefreshError(refreshError) ?? refreshError;
+      }
       
       if (!credentials.access_token) {
         throw new Error('Failed to obtain new access token');
@@ -184,6 +180,9 @@ export class GmailAdapter extends BaseEmailAdapter {
   async connect(): Promise<void> {
     try {
       await this.loadCredentials();
+      // The constructor's OAuth2Client has no client ID, so an expired token must be
+      // refreshed through the tenant's client before any Gmail call.
+      await this.ensureValidToken();
       const connection = await this.testConnection();
       if (!connection.success) {
         // Preserve structured failure metadata (status, code, responseBody)
@@ -715,8 +714,6 @@ This indicates a problem with the OAuth token saving process.`;
       const parsedFrom = parseEmailAddress(fromEmail);
       const parsedTo = parseEmailAddressList(toEmails);
       const parsedCc = parseEmailAddressList(ccEmails);
-      const originalMime = await this.downloadMessageSource(message.data.id!);
-      const dkim = await verifyOriginalMimeDkim(originalMime, parsedFrom?.email || fromEmail.trim());
       
       return {
         id: message.data.id!,
@@ -724,15 +721,13 @@ This indicates a problem with the OAuth token saving process.`;
         providerId: this.config.id,
         tenant: this.config.tenant,
         receivedAt: getHeader('Date') || new Date().toISOString(),
-        sourceSha256: createHash('sha256').update(originalMime).digest('hex'),
-        rawMimeBase64: originalMime.toString('base64'),
         from: {
           email: parsedFrom?.email || fromEmail.trim(),
           name: parsedFrom?.name
         },
         to: parsedTo,
         cc: parsedCc.length > 0 ? parsedCc : undefined,
-        subject: getHeader('Subject') || '',
+        subject: repairUtf8Mojibake(getHeader('Subject') || ''),
         body: {
           text: bodyContent,
           html: htmlContent
@@ -745,24 +740,6 @@ This indicates a problem with the OAuth token saving process.`;
           contentId: att.contentId,
           isInline: att.isInline
         })),
-        senderAuthentication: (() => {
-          // Gmail API returns the mailbox's stored RFC 5322 headers without
-          // provenance metadata; keep duplicate receiver claims ordered for
-          // diagnostics but do not use them as authentication evidence.
-          const orderedResults = orderedAuthenticationResults(headers);
-          return {
-            provider: 'google' as const,
-            author: { authorization: 'confirmation_required' as const, provenance: 'receiving_mailbox_only' as const },
-            contact: contactDkimAuthorization(dkim),
-            dkim,
-            diagnostics: { authenticationResults: orderedResults },
-            reasons: [
-              dkim.reason,
-              orderedResults.length ? 'gmail_receiver_results_retained_for_diagnostics_only' : 'gmail_receiver_results_missing',
-              'gmail_api_does_not_expose_authenticated_sender_mailbox',
-            ],
-          };
-        })(),
         headers: headers.reduce((acc: any, header: any) => {
           const headerName = String(header?.name || '');
           const normalizedHeaderName = headerName.toLowerCase();
@@ -772,9 +749,7 @@ This indicates a problem with the OAuth token saving process.`;
           if (normalizedHeaderName.startsWith('x-resolved-') || normalizedHeaderName.startsWith('x-list-')) {
             return acc;
           }
-          const priorKey = Object.keys(acc).find((key) => key.toLowerCase() === normalizedHeaderName);
-          if (priorKey) acc[priorKey] = `${acc[priorKey]}\n${header.value}`;
-          else acc[headerName] = header.value;
+          acc[headerName] = header.value;
           return acc;
         }, {})
       };

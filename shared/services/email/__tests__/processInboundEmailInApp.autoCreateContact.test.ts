@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
-import { unverifiedSenderEvidence, verifiedContactEvidence } from './senderAuthenticationFixtures';
 import { parseEmailReply } from '../../../lib/email/replyParser';
 
 /** Same algorithm as BaseEmailService.logEmailSendResult / notificationLoopDetection.ts. */
@@ -69,7 +68,6 @@ function buildEmailData(
     body: { text: 'Hello from client', html: undefined },
     attachments: [],
     headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com' },
-    senderAuthentication: verifiedContactEvidence('google'),
     ...overrides,
   };
 }
@@ -78,6 +76,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
@@ -234,6 +234,24 @@ describe('processInboundEmailInApp auto-create contact', () => {
     expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
   });
 
+  it('marks the new-ticket comment as the opener with the non-inline attachment count and no legacy suppress flag', async () => {
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({
+        attachments: [
+          { id: 'a1', name: 'invoice.pdf', contentType: 'application/pdf', size: 10 },
+          { id: 'a2', name: 'logo.png', contentType: 'image/png', size: 5, contentId: 'cid-1', isInline: true },
+        ],
+      }),
+    });
+    const payload = createCommentFromEmailMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.opensTicket).toBe(true);
+    expect(payload.attachmentCount).toBe(1);
+    expect('suppressTechEmailNotification' in payload).toBe(false);
+  });
+
   it('leaves the primary-contact fallback when domain auto-create is disabled', async () => {
     findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: false });
     findValidClientPrimaryContactIdMock.mockResolvedValue('primary-contact');
@@ -246,25 +264,8 @@ describe('processInboundEmailInApp auto-create contact', () => {
   it('does not create contacts when sender authentication is not aligned', async () => {
     findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: true });
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
-    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData({
-      headers: { 'authentication-results': 'mx.example; spf=fail; dmarc=fail' },
-      senderAuthentication: unverifiedSenderEvidence('google'),
-    }) });
+    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData({ headers: { 'authentication-results': 'mx.example; spf=fail; dmarc=fail' } }) });
     expect(createContactForInboundSenderMock).not.toHaveBeenCalled();
-  });
-
-  it('uses independently verified aligned DKIM for Microsoft contact attribution without trusting mailbox identity', async () => {
-    findInboundEmailDomainMappingMock.mockResolvedValue({ clientId: 'client-domain', autoCreateContacts: true });
-    createContactForInboundSenderMock.mockResolvedValue({ contactId: 'created-contact', created: true });
-    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
-    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData({
-      senderAuthentication: {
-        ...verifiedContactEvidence('microsoft'),
-      },
-    }) });
-
-    expect(createContactForInboundSenderMock).toHaveBeenCalledTimes(1);
-    expect(createTicketFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({ contact_id: 'created-contact' }), 'tenant-1');
   });
 
   it('skips automated messages and provider mailbox senders', async () => {
@@ -274,10 +275,7 @@ describe('processInboundEmailInApp auto-create contact', () => {
     expect(createContactForInboundSenderMock).not.toHaveBeenCalled();
 
     findContactByEmailMock.mockResolvedValue(null);
-    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData({
-      from: { email: 'support@example.com', name: 'Support' },
-      senderAuthentication: unverifiedSenderEvidence('google'),
-    }) });
+    await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData({ from: { email: 'support@example.com', name: 'Support' } }) });
     expect(createContactForInboundSenderMock).not.toHaveBeenCalled();
   });
 

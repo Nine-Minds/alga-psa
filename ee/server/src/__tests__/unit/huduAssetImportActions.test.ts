@@ -16,6 +16,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { contactDesignatedLayoutIds } from '@ee/lib/integrations/hudu/assetLayoutMapShared';
 
 import { deriveHuduAssetTag, huduImportAssetStatus } from '../../lib/integrations/hudu/assetImport';
 import { buildHuduFieldsAttribute } from '../../lib/integrations/hudu/assetAttributes';
@@ -64,7 +65,7 @@ const knexCallableMock = vi.fn((_table: string) => {
   });
   qb.select = vi.fn(async () => assetsRows);
   // findSerialConflict: where({ tenant }).whereRaw(lower(trim(...))).first(...)
-  // deriveHuduAssetTag's collision pre-check: where({ tenant, asset_tag }).first(...)
+  // Hudu external identity never supplies a physical tag.
   qb.first = vi.fn(async () => {
     if (whereRawArgs) {
       const needle = String(whereRawArgs.bindings[0]);
@@ -73,7 +74,7 @@ const knexCallableMock = vi.fn((_table: string) => {
       );
       return hit ? { asset_id: hit.asset_id, name: hit.name, client_id: hit.client_id } : undefined;
     }
-    return typeof whereArg?.asset_tag === 'string' && takenAssetTags.includes(whereArg.asset_tag as string)
+    return typeof whereArg?.asset_tag_normalized === 'string' && takenAssetTags.some((tag) => tag.trim().toUpperCase() === whereArg?.asset_tag_normalized)
       ? { asset_id: 'asset-owning-tag' }
       : undefined;
   });
@@ -93,6 +94,7 @@ const getHuduAssetMappingRowsMock = vi.fn();
 const setHuduAssetMappingRowMock = vi.fn();
 const resolveAlgaAssetIdForHuduAssetMock = vi.fn();
 const getHuduAssetLayoutTypeMapMock = vi.fn();
+const getHuduLayoutImportScopeMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
@@ -138,10 +140,11 @@ vi.mock('@ee/lib/integrations/hudu/assetMapping', async (importOriginal) => ({
   resolveAlgaAssetIdForHuduAsset: resolveAlgaAssetIdForHuduAssetMock,
 }));
 
-// Keep resolveAssetTypeForLayout REAL; fake only the settings read.
+// Keep resolveAssetTypeForLayout REAL; fake only the settings reads.
 vi.mock('@ee/lib/integrations/hudu/assetLayoutMap', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   getHuduAssetLayoutTypeMap: getHuduAssetLayoutTypeMapMock,
+  getHuduLayoutImportScope: getHuduLayoutImportScopeMock,
 }));
 
 async function importActions() {
@@ -233,6 +236,7 @@ beforeEach(() => {
   createAssetMock.mockImplementation(async (data: { name: string }) => ({
     asset_id: `created-${data.name}`,
     ...data,
+    asset_tag: `ALLOC-${data.name}`,
   }));
   deleteAssetMock.mockResolvedValue({ success: true, deleted: true });
   getHuduAssetMappingRowsMock.mockResolvedValue([]);
@@ -242,6 +246,12 @@ beforeEach(() => {
   }));
   resolveAlgaAssetIdForHuduAssetMock.mockResolvedValue(null);
   getHuduAssetLayoutTypeMapMock.mockResolvedValue({ '7': 'workstation' });
+  // Phase 3: the import reads the map AND the contact-sync scope together.
+  // Derive the scope from the faked map so the designation logic stays real.
+  getHuduLayoutImportScopeMock.mockImplementation(async () => {
+    const map = await getHuduAssetLayoutTypeMapMock();
+    return { map, contactLayoutIds: contactDesignatedLayoutIds(map) };
+  });
 });
 
 // ============================================================================
@@ -258,7 +268,7 @@ describe('T218: importHuduAsset', () => {
     expect(createAssetMock).toHaveBeenCalledWith({
       asset_type: 'workstation',
       client_id: CLIENT_1,
-      asset_tag: 'SN-EC-1001',
+      asset_tag: '',
       name: 'EC-WS-001',
       status: huduImportAssetStatus(),
       serial_number: 'SN-EC-1001',
@@ -291,7 +301,7 @@ describe('T218: importHuduAsset', () => {
       data: {
         asset_id: 'created-EC-WS-001',
         mapping_id: 'map-1',
-        asset_tag: 'SN-EC-1001',
+        asset_tag: 'ALLOC-EC-WS-001',
         asset_type: 'workstation',
         status: huduImportAssetStatus(),
       },
@@ -376,36 +386,34 @@ describe('T218: importHuduAsset', () => {
 // ============================================================================
 
 describe('T219: asset_tag derivation', () => {
-  it('uses primary_serial when no asset in the tenant already carries it as a tag', async () => {
+  it('keeps Hudu serial numbers separate from physical asset tags', async () => {
+    expect(await deriveHuduAssetTag(knexCallableMock as any, TENANT, { huduAssetId: 1, primarySerial: 'SN-EC-1001' })).toBe('');
+
+    const { importHuduAsset } = await importActions();
+    await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
+    expect(createAssetMock).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: '' }));
+  });
+
+  it('uses shared numbering when serial matches an existing physical tag', async () => {
+    takenAssetTags = ['sn-ec-1001'];
+
     expect(await deriveHuduAssetTag(knexCallableMock as any, TENANT, { huduAssetId: 1, primarySerial: 'SN-EC-1001' })).toBe(
-      'SN-EC-1001'
+      ''
     );
 
     const { importHuduAsset } = await importActions();
     await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
-    expect(createAssetMock).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: 'SN-EC-1001' }));
+    expect(createAssetMock).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: '' }));
   });
 
-  it('falls back to hudu-<id> when the serial is already used as another asset_tag', async () => {
-    takenAssetTags = ['SN-EC-1001'];
-
-    expect(await deriveHuduAssetTag(knexCallableMock as any, TENANT, { huduAssetId: 1, primarySerial: 'SN-EC-1001' })).toBe(
-      'hudu-1'
-    );
-
-    const { importHuduAsset } = await importActions();
-    await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
-    expect(createAssetMock).toHaveBeenCalledWith(expect.objectContaining({ asset_tag: 'hudu-1' }));
-  });
-
-  it('falls back to hudu-<id> for missing or blank serials', async () => {
+  it('uses automatic shared numbering for missing or blank serials', async () => {
     const { importHuduAsset } = await importActions();
 
     await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 2 }); // primary_serial null
-    expect(createAssetMock).toHaveBeenLastCalledWith(expect.objectContaining({ asset_tag: 'hudu-2' }));
+    expect(createAssetMock).toHaveBeenLastCalledWith(expect.objectContaining({ asset_tag: '' }));
 
     await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 3 }); // primary_serial blank
-    expect(createAssetMock).toHaveBeenLastCalledWith(expect.objectContaining({ asset_tag: 'hudu-3' }));
+    expect(createAssetMock).toHaveBeenLastCalledWith(expect.objectContaining({ asset_tag: '' }));
   });
 });
 
@@ -563,6 +571,29 @@ describe('T259: layout_excluded single import', () => {
     expect(createAssetMock).not.toHaveBeenCalled();
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
     expect(deleteAssetMock).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The duplicate this prevents: a layout the admin picked in the contact-sync
+   * card but never designated is read as People by the contact sync, so the
+   * asset import must not create a device for the same person. The import
+   * honours the contact sync's OWN scope, not the designation alone.
+   */
+  it('refuses a layout the enabled contact sync reads, even if undesignated', async () => {
+    getHuduAssetLayoutTypeMapMock.mockResolvedValue({ '7': 'workstation' });
+    getHuduLayoutImportScopeMock.mockResolvedValue({
+      map: { '7': 'workstation' },
+      contactLayoutIds: [7],
+    });
+    const { importHuduAsset, importAllUnmatchedHuduAssets } = await importActions();
+
+    const single = await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
+    expect(single).toMatchObject({ success: false, code: 'layout_contacts' });
+    expect(createAssetMock).not.toHaveBeenCalled();
+
+    // The bulk path counts it skipped rather than attempting it.
+    const bulk = await importAllUnmatchedHuduAssets({ clientId: CLIENT_1 });
+    expect(bulk).toMatchObject({ success: true, data: { skipped: 2 } });
   });
 
   it('only the excluded layout is blocked — other layouts still import', async () => {

@@ -11,17 +11,20 @@
  */
 import type { WebhookEntity } from '../../../webhooks/eventRegistry';
 
-export type EntityWebhookEntity = Extract<WebhookEntity, 'client' | 'contact' | 'client_location' | 'quote'>;
+export type EntityWebhookEntity = Extract<
+  WebhookEntity,
+  'client' | 'contact' | 'client_location' | 'quote' | 'asset'
+>;
 
 /** Internal domain-event payload (camelCase, as published on the bus). */
 export type DomainEventPayload = Record<string, unknown> & { tenantId: string };
 
 interface EntityPayloadSpec {
   /** Snake-case key of the entity's own id in the webhook payload. */
-  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id';
+  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id' | 'asset_id';
   /** Camel-case key holding that id on the domain event, per internal event. */
   idSource: (internalEvent: string) => string;
-  /** Whether the payload carries the parent `client_id` (contact / client_location). */
+  /** Whether the payload carries the parent `client_id` (contact / client_location / quote / asset). */
   parentClient: boolean;
   carriedFields?: readonly string[];
 }
@@ -37,6 +40,35 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
   contact: { idKey: 'contact_id', idSource: () => 'contactId', parentClient: true },
   client_location: { idKey: 'location_id', idSource: () => 'locationId', parentClient: true },
   quote: { idKey: 'quote_id', idSource: () => 'quoteId', parentClient: true, carriedFields: ['clientId', 'quoteNumber', 'version', 'contactId', 'opportunityId', 'previousStatus', 'newStatus', 'currencyCode', 'totalAmount', 'performedByType', 'performedById', 'sentAt', 'viewedAt', 'approvedAt', 'acceptedAt', 'rejectedAt', 'expiredAt', 'convertedAt', 'conversionRevertedAt', 'supersededAt', 'cancelledAt', 'acceptedByName', 'acceptedOnBehalf', 'selectedOptionalItemIds', 'rejectionReason', 'conversionTargets', 'contractId', 'invoiceId', 'salesOrderId', 'releasedInvoiceId', 'supersededByQuoteId', 'nextVersion'] },
+  asset: {
+    idKey: 'asset_id',
+    idSource: () => 'assetId',
+    parentClient: true,
+    carriedFields: [
+      'createdAt',
+      'updatedAt',
+      'assetType',
+      'serialNumber',
+      'checkoutId',
+      'itemKind',
+      'itemId',
+      'quantity',
+      'holderKind',
+      'holderId',
+      'holderName',
+      'expectedCheckinAt',
+      'checkedOutAt',
+      'checkedInAt',
+      'source',
+      'acceptanceState',
+      'note',
+      'status',
+      'previousStatus',
+      'locationId',
+      'transfer',
+      'previousCheckoutId',
+    ],
+  },
 };
 
 function nonEmptyString(value: unknown): string | null {
@@ -68,6 +100,15 @@ export function buildEntityWebhookPayload(
   publicEvent: string,
   payload: DomainEventPayload,
 ): Record<string, unknown> | null {
+  if (
+    entity === 'asset'
+    && (internalEvent === 'ASSET_CHECKED_OUT' || internalEvent === 'ASSET_CHECKED_IN')
+    && payload.itemKind !== undefined
+    && payload.itemKind !== 'asset'
+  ) {
+    return null;
+  }
+
   const spec = ENTITY_PAYLOAD_SPECS[entity];
   const entityId = nonEmptyString(payload[spec.idSource(internalEvent)]);
   if (!entityId) return null;
@@ -82,6 +123,11 @@ export function buildEntityWebhookPayload(
 
   for (const field of spec.carriedFields ?? []) {
     if (payload[field] !== undefined) data[toSnakeFieldPath(field)] = payload[field];
+  }
+
+  if (entity === 'asset' && internalEvent === 'ASSET_DELETED') {
+    const deletedAt = nonEmptyString(payload.deletedAt) ?? nonEmptyString(payload.timestamp);
+    if (deletedAt) data.deleted_at = deletedAt;
   }
 
   if (publicEvent.endsWith('.updated')) {

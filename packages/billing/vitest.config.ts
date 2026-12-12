@@ -1,5 +1,7 @@
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
+import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
 
 export default defineConfig({
   test: {
@@ -13,7 +15,13 @@ export default defineConfig({
       'tests/**/*.test.tsx',
       'src/lib/invoice-template-ast/printSettings.test.ts',
       'src/lib/invoice-template-ast/previewSheet.test.ts',
+      // Preview framing (sheet, guide, page caption) must never reach a PDF.
+      'src/lib/invoice-template-ast/previewSeparation.test.ts',
+      // And the caption it does draw speaks the reader's language, not the document's.
+      'src/lib/invoice-template-ast/previewPageCaption.test.ts',
       'src/components/invoice-designer/preview/previewSheetScale.test.ts',
+      // A page at 100% is wider than the pane it is read in, so it is dragged into view.
+      'src/components/invoice-designer/preview/previewPan.test.ts',
       'src/components/invoice-designer/ast/workspaceAst.roundtrip.nodes.test.ts',
       'src/lib/invoice-template-ast/barcode/barcode.test.ts',
       'src/lib/invoice-template-ast/barcode/clientBundle.test.ts',
@@ -24,30 +32,48 @@ export default defineConfig({
       'src/components/invoice-designer/fields/documentBindingCatalog.test.ts',
       'src/actions/projectBillingActions.contract.test.ts',
       'src/actions/invoiceEmailBrandLogo.contract.test.ts',
+      // Scheduler and immediate invoice email authorization behavior.
+      'src/actions/invoiceJobActions.sender.test.ts',
       'src/lib/prepaidBalanceAlerts.test.ts',
+      'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
+      'src/lib/billing/ticketFixedFeeWindow.test.ts',
       // Preview/generation consistency for scheduled recurring quantity/price
       // revisions — listed explicitly so this package's own `npm test` target
       // covers the stale-source comparison, not only the server-wide glob.
       'src/lib/billing/recurringPricingIdentity.test.ts',
+      'src/lib/billing/__tests__/**/*.test.ts',
       'src/schemas/**/*.test.ts',
+      'src/services/quoteAccessLinks.test.ts',
+      'src/services/quoteAccessLinks.revoke.test.ts',
+      'src/services/publicQuoteView.test.ts',
       'src/constants/billingQuoteValidity.test.ts',
       // Colocated suites for the document-preview tenant-branding seam. Most
       // src/ tests are reached only through server/vitest.config.ts (which globs
       // ../packages/**), but this package's own `npm test` target is a separate
       // CI job — listing them here keeps both invocations covering the seam
       // instead of silently reporting "No test files found".
+      'src/actions/documentTemplateActions.worksheetPreview.test.ts',
+      'src/actions/documentTemplateActions.labelQrContent.test.ts',
       'src/actions/documentTemplateActions.tenantBranding.test.ts',
+      'src/actions/finalizeInvoice.authorization.test.ts',
+      'src/actions/materialActions.readAuthorization.test.ts',
+      'src/actions/voidInvoiceActions.test.ts',
       'src/actions/documentTemplateActions.existingDocument.test.ts',
       'src/components/billing-dashboard/documents/DocumentTemplateEditor.existingDocument.test.tsx',
+      // A standard layout is listed under its own name; only the "(Standard)" badge is translated.
+      'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
+      // Every surface that reads a document shows it as the pages it prints as.
+      'src/components/billing-dashboard/TemplateRenderer.paginated.test.tsx',
+      'src/components/billing-dashboard/quotes/QuotePreviewPanel.pages.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx',
       // Manual invoice total arithmetic must be selected by the billing
       // package's own test command as well as the server's monorepo glob.
@@ -59,6 +85,10 @@ export default defineConfig({
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
+      // The Billing → General tab reads the tenant settings once and shares the
+      // result with its eight cards; listed here for the same reason as its
+      // sibling card suites above.
+      'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.
@@ -67,24 +97,48 @@ export default defineConfig({
       // same reason as the suites above.
       'src/components/settings/billing/ServiceCatalogManager.search.contract.test.tsx',
       'src/components/settings/billing/ProductsManager.bulkActions.contract.test.tsx',
+      'src/components/settings/billing/ProductsManager.printLabels.test.tsx',
+      // Server-side sorting on both catalog lists — listed for the same reason as
+      // the suites above.
+      'src/components/settings/billing/catalogSorting.contract.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.tenantBranding.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteDocumentTemplateEditor.existingQuote.test.tsx',
       'src/components/invoice-designer/DesignerVisualWorkspace.test.tsx',
+      // Totals-row presets are selected from the active document binding catalog
+      // and export only render-model paths that catalog publishes.
+      'src/components/invoice-designer/inspector/TotalsRowsEditorWidget.integration.test.tsx',
       'src/components/invoice-designer/preview/tenantBrandingOverlay.test.ts',
       // Tenant logo precedence on generated documents (Settings -> Branding
       // first, own-company client record second) — listed for the same reason
       // as the branding-seam suites above.
       'src/lib/adapters/tenantPartyAdapter.test.ts',
       'src/services/pdfGenerationService.tenantClientLogo.test.ts',
+      // Server PDFs must embed the bundled Inter / JetBrains Mono rather than
+      // whatever the image's fontconfig falls through to.
+      'src/services/pdfFontEmbedding.e2e.test.ts',
+      'src/lib/pdf-fonts/pdfFonts.drift.test.ts',
       // Behavioral coverage for realm-exact QBO mapping resolution — listed
       // explicitly for the same reason as the suites above.
       'src/services/accountingSync/realmScopedOperations.test.ts',
+      // Provider/organisation scoping of sync status and health, and the
+      // resolved target's realm + Intuit environment that the invoice deep
+      // link reads — listed for the same reason as the suites above.
+      'src/actions/accountingSyncActions.org.test.ts',
+      'src/actions/accountingSyncActions.disconnectScope.test.ts',
+      'src/actions/accountingSyncActions.erroredOps.test.ts',
+      'src/services/accountingSync/syncOperationsRepository.listErrored.test.ts',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx',
+      'src/actions/resolveSyncTarget.test.ts',
       // Project billing-currency drift notices and cap re-pinning — listed for
       // the same reason as the suites above.
       'src/components/project-billing/projectBillingCurrency.test.tsx',
       // Ticket-level billed-time detail: snapshot aggregation, standard-template
       // bindings, and render parity — listed for the same reason as above.
       'src/lib/adapters/invoiceAdapters.test.ts',
+      // The quote view model its by-location bands are built from — its sibling
+      // adapters were already listed, this one was only reached by the
+      // server-wide glob.
+      'src/lib/adapters/quoteAdapters.test.ts',
       'src/lib/adapters/salesOrderAdapters.test.ts',
       'src/lib/sales-order-template-ast/standardTemplates.test.ts',
       'src/lib/invoice-template-ast/standardTemplates.test.ts',
@@ -94,20 +148,75 @@ export default defineConfig({
       // alongside the server-wide glob.
       'src/lib/quoteTermsContent.test.ts',
       'src/components/invoice-designer/ast/workspaceAst.richText.test.ts',
+      'src/components/invoice-designer/ast/workspaceAst.childRows.test.ts',
+      'src/components/invoice-designer/inspector/widgets/BundleComponentRowsWidget.test.tsx',
+      'src/components/invoice-designer/preview/sampleScenarios.bundles.test.ts',
+      'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateFixedFeeServicesStep.invoiceText.test.tsx',
+      'src/components/invoice-designer/canvas/DesignCanvas.bundleRows.test.tsx',
       'src/components/billing-dashboard/quotes/QuoteForm.terms.test.tsx',
+      // Multi-location quote editing (alga-2026-0002902): client-change
+      // clearing, discount lines staying unsited, the remove-location
+      // move/delete choice, and the create-from-template item override.
+      'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
       // Timezone-safe date-only rendering: the renderer and field formatting
       // share one UTC-pinned formatter — listed for the same reason as above.
       'src/lib/invoice-template-ast/fieldFormatting.test.ts',
+      'src/lib/invoice-template-ast/childRows.test.ts',
+      'src/lib/invoice-template-ast/bundleChildRows.test.ts',
+      'src/lib/invoice-template-ast/standardTemplates.bundleQuantities.test.ts',
+      'src/lib/invoice-template-ast/bundleRows.pdf.test.ts',
+      // Forced page breaks only exist in a paginating engine, so this one also
+      // prints with real Chromium and counts the pages it produced.
+      'src/lib/invoice-template-ast/pageBreaks.pdf.test.ts',
+      // The paginated preview is only true if it agrees with the printed pages:
+      // this one draws both and compares them page for page.
+      'src/lib/invoice-template-ast/previewPagination.pdf.test.ts',
+      // Margins that repeat per page, and print scaling, likewise only exist on
+      // paper: this one prints and measures where the ink landed.
+      'src/lib/invoice-template-ast/printGeometry.pdf.test.ts',
+      'src/lib/invoiceBundleComponents/**/*.test.ts',
       'src/lib/invoice-template-ast/react-renderer.test.tsx',
+      // Template value wording (alga-2026-0003138): the shared formatter, the author's
+      // valueLabels map, and the standard quote template's Optional/Recurring columns.
+      'src/lib/invoice-template-ast/valueFormatting.test.ts',
+      'src/lib/invoice-template-ast/react-renderer.valueLabels.test.tsx',
+      'src/lib/quote-template-ast/standardTemplates.optionalRecurring.test.ts',
+      'src/components/invoice-designer/ast/workspaceAst.roundtrip.i18n.test.ts',
+      'src/components/invoice-designer/inspector/widgets/ValueLabelsEditor.test.tsx',
       'src/lib/invoice-template-ast/server-render.inlineImages.test.ts',
+      // The chunker has no route to the app, so a preview it paginates has to carry
+      // its images inline or its pages disagree with the printed ones.
+      'src/actions/templatePreviewImageInlining.test.ts',
+      // Invoice discount render model (alga0002295): unformatted-field behaviour,
+      // opt-in layout + back-compat renders, the derivation helper's call sites, and
+      // the designer's catalog / Discount Row / preview-sample coverage.
+      'src/lib/invoice-template-ast/react-renderer.unformattedField.test.tsx',
+      'src/lib/invoice-template-ast/react-renderer.invoiceDiscount.test.tsx',
+      'src/components/invoice-designer/ast/workspaceAst.discountRow.test.ts',
+      'src/components/invoice-designer/fields/documentBindingCatalog.test.ts',
+      'src/components/invoice-designer/preview/previewBindings.test.ts',
+      'src/components/invoice-designer/utils/documentKind.test.ts',
+      // Designer FIELDS-panel locale copy must match the field catalog in every locale.
+      'src/components/invoice-designer/fields/fieldLocaleParity.test.ts',
+      // A label class or field added to the contracts needs its name in every locale,
+      // or a translated designer shows English beside its translated siblings.
+      'src/components/billing-dashboard/documents/labelClassLocaleParity.test.ts',
       // Country-driven date shape: a document is dated the way its recipient
       // writes dates, whatever language it is written in.
       'src/lib/invoice-template-ast/fieldFormatting.country.test.ts',
       'src/lib/invoice-template-ast/react-renderer.country.test.tsx',
       'src/services/pdfGenerationService.renderCountry.test.ts',
+      'src/services/pdfGenerationService.printSettings.test.ts',
+      'src/services/pdfGenerationService.locale.test.ts',
+      'src/services/pdfGenerationService.documentHtml.test.ts',
+      // PDF document rendering must exercise the isolated Chromium policy, and
+      // its existing print-settings tests must remain part of the package lane.
+      'src/services/pdfGenerationService.ssrf.test.ts',
       // Per-seat unit-rate rendering on the template detail page and the
       // currency-neutral template review step — listed for the same reason as above.
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.unitRate.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractTemplateDetail.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.manageServices.test.tsx',
       'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep.unitRate.test.tsx',
       // Contract-line service rates are stored in minor units; the services list
@@ -116,6 +225,11 @@ export default defineConfig({
       // Live contract-line adornments (preset picker, bucket overlay) follow the contract currency.
       'src/components/billing-dashboard/contracts/ContractLineCurrency.adornments.test.tsx',
       'src/components/billing-dashboard/contracts/ContractLineCurrency.inputs.test.tsx',
+      // Hourly minimum/rounding must be stated wherever a line is created from.
+      'src/components/billing-dashboard/ContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/ContractLinePresetPicker.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ReviewContractStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/BucketPoolEditor.currency.test.tsx',
       // Wizard quantity input draft/commit behavior.
       'src/components/billing-dashboard/contracts/QuantityInput.test.tsx',
@@ -125,6 +239,15 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/templateLineAmounts.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/templatePickerOption.test.ts',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.fallback.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.clientCadence.test.tsx',
+      // A client-cadence line cannot be authored with no client to follow.
+      'src/components/billing-dashboard/contracts/CreateCustomContractLineDialog.unassignedClient.test.tsx',
+      // A failed frequency audit must not read as "no mismatches".
+      'src/components/billing-dashboard/contracts/ContractCadenceFrequencyAuditPanel.loadFailure.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
       'src/models/templateSaveUpsert.citus.test.ts',
@@ -134,6 +257,12 @@ export default defineConfig({
       'src/lib/balanceDue.test.ts',
       'src/lib/creditBalance.test.ts',
       'src/actions/contractSimulationActions.refusals.test.ts',
+      // Pricing schedules: which line a schedule reprices, and the calendar
+      // date it is stored under (a day early reprices a whole extra period).
+      'src/components/billing-dashboard/contracts/PricingScheduleDialog.contract.test.tsx',
+      'src/components/billing-dashboard/contracts/PricingSchedules.contract.test.tsx',
+      'src/actions/contractPricingScheduleActions.customRate.test.ts',
+      'src/actions/contractPricingScheduleActions.dates.test.ts',
     ],
     // Above vitest.setup.ts's 20s asyncUtilTimeout, so a stalled waitFor fails
     // as itself rather than as a test timeout.
@@ -154,6 +283,11 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      serverOnlyAlias,
+      {
+        find: /^@alga-psa\/core\/net\/safeFetch$/,
+        replacement: path.resolve(__dirname, '../core/src/lib/net/safeFetch.ts'),
+      },
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
       {
         find: /^@alga-psa\/billing\/(.*)$/,
@@ -188,9 +322,18 @@ export default defineConfig({
         find: /^@alga-psa\/workflows\/(.*)$/,
         replacement: `${path.resolve(__dirname, '../../ee/packages/workflows/src')}/$1`,
       },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       {
         find: /^@alga-psa\/core\/fileNames$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/fileNames.ts')}`,
+      },
+      {
+        find: /^@alga-psa\/core\/rendering\/(.*)$/,
+        replacement: `${path.resolve(__dirname, '../core/src/lib/rendering')}/$1.ts`,
+      },
+      {
+        find: /^@alga-psa\/core\/net\/(.*)$/,
+        replacement: `${path.resolve(__dirname, '../core/src/lib/net')}/$1.ts`,
       },
       {
         find: /^@alga-psa\/core\/logger$/,
@@ -214,10 +357,8 @@ export default defineConfig({
         find: /^@alga-psa\/core\/i18n\/(.*)$/,
         replacement: `${path.resolve(__dirname, '../core/src/lib/i18n')}/$1`,
       },
-      {
-        find: /^@alga-psa\/db\/(admin|connection|tenant|tenantDb|workDate|commentEventRegistry)$/,
-        replacement: `${path.resolve(__dirname, '../db/src/lib')}/$1.ts`,
-      },
+      // Published @alga-psa/db subpaths come from its exports map (most live under src/lib).
+      ...exportedSourceAliases('@alga-psa/db', path.resolve(__dirname, '../db')),
       {
         find: /^@alga-psa\/auth\/sso\/entry$/,
         replacement: path.resolve(__dirname, '../auth/src/components/SsoProviderButtons.tsx'),
@@ -233,6 +374,10 @@ export default defineConfig({
       {
         find: /^@alga-psa\/product-extension-actions$/,
         replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts'),
+      },
+      {
+        find: /^@product\/service-principals\/entry$/,
+        replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts'),
       },
       {
         find: /^@enterprise$/,

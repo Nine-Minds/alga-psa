@@ -12,6 +12,7 @@
  * task counts) and the ticket one wraps delivery in the inbound-outbox dedupe ledger.
  */
 import logger from '@alga-psa/core/logger';
+import { getConnection } from '../../db/db';
 import { getEventBus } from '../index';
 import {
   getWebhookEventDefinition,
@@ -20,6 +21,8 @@ import {
   type WebhookEntity,
 } from '../../webhooks/eventRegistry';
 import { applyPayloadAllowlist } from '../../webhooks/payloadFields';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { WEBHOOK_TAGGED_TYPE_BY_ENTITY, fetchTagTextsForEntity } from '../../webhooks/entityTags';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 import {
@@ -51,18 +54,23 @@ function toBusEvent(event: unknown): BusEvent | null {
   return c as BusEvent;
 }
 
-/**
- * `event_filter.entity_ids` matches when it is empty/absent, or when any entry
- * equals one of the event's id values (the entity's own id, or for contact and
- * client_location the parent client_id).
- */
-export function matchesEntityIdFilter(
-  eventFilter: Record<string, unknown> | null | undefined,
-  candidateIds: readonly (string | undefined)[],
-): boolean {
-  const entityIds = eventFilter?.entity_ids;
-  if (!Array.isArray(entityIds) || entityIds.length === 0) return true;
-  return candidateIds.some((id) => typeof id === 'string' && entityIds.includes(id));
+export interface HydratedEntityWebhookData {
+  /** Default/non-opt-in fields merged into the payload when absent from the domain event. */
+  baseFields?: Record<string, unknown>;
+  /** Opt-in-only fields merged ONLY when a subscriber's explicit allowlist selects them. */
+  optInFields?: Record<string, unknown>;
+}
+
+export interface CreateEntityWebhookSubscriberOptions {
+  /**
+   * Optional per-event hydration hook (memoized once per event, invoked only
+   * when at least one active subscriber listens for the public event).
+   */
+  hydrate?: (
+    tenantId: string,
+    internalEvent: string,
+    rawData: Record<string, unknown>,
+  ) => Promise<HydratedEntityWebhookData | null>;
 }
 
 export interface EntityWebhookSubscriber {
@@ -79,10 +87,14 @@ export interface EntityWebhookSubscriber {
 export function createEntityWebhookSubscriber(
   entity: EntityWebhookEntity,
   label: string,
+  options?: CreateEntityWebhookSubscriberOptions,
 ): EntityWebhookSubscriber {
   const internalToPublic = internalToPublicMap(entity as WebhookEntity);
   const internalEvents = sourceEventsForEntity(entity as WebhookEntity);
   const subscriberId = `webhook-${entity}`;
+  // client_location and quote are not taggable, so an `event_filter.tags`
+  // filter resolves to an empty set for them and never delivers.
+  const taggedType = WEBHOOK_TAGGED_TYPE_BY_ENTITY[entity as keyof typeof WEBHOOK_TAGGED_TYPE_BY_ENTITY];
   let isRegistered = false;
 
   async function handle(event: unknown): Promise<void> {
@@ -98,21 +110,66 @@ export function createEntityWebhookSubscriber(
 
       const tenantId = busEvent.payload.tenantId;
 
+      // These payloads carry no tag snapshot. Resolved at most once per event,
+      // only when a surviving subscriber actually has a `tags` filter.
+      let tagsPromise: Promise<readonly string[]> | null = null;
+      const resolveTagsForFilter = (entityId: string | undefined): Promise<readonly string[]> => {
+        if (!taggedType || typeof entityId !== 'string' || entityId.length === 0) {
+          return Promise.resolve([]);
+        }
+        tagsPromise ??= (async () =>
+          fetchTagTextsForEntity(await getConnection(tenantId), tenantId, entityId, taggedType))();
+        return tagsPromise;
+      };
+
+      let hydratedPromise: Promise<HydratedEntityWebhookData | null> | null = null;
+      const hydrateOnce = (rawData: Record<string, unknown>): Promise<HydratedEntityWebhookData | null> => {
+        if (!options?.hydrate) return Promise.resolve(null);
+        hydratedPromise ??= options.hydrate(tenantId, busEvent.eventType, rawData);
+        return hydratedPromise;
+      };
+
       for (const publicEventType of publicEvents) {
-        const data = buildEntityWebhookPayload(entity, busEvent.eventType, publicEventType, busEvent.payload);
-        if (!data) continue;
+        const rawData = buildEntityWebhookPayload(entity, busEvent.eventType, publicEventType, busEvent.payload);
+        if (!rawData) continue;
 
         const subscribers = await webhookModel.listForEventType(tenantId, publicEventType);
         if (subscribers.length === 0) continue;
+
+        const hydrated = await hydrateOnce(rawData);
+        const data: Record<string, unknown> = { ...rawData };
+        if (hydrated?.baseFields) {
+          for (const [key, value] of Object.entries(hydrated.baseFields)) {
+            if (data[key] === undefined && value !== undefined) {
+              data[key] = value;
+            }
+          }
+        }
 
         const definition = getWebhookEventDefinition(publicEventType);
         const candidateIds = (definition?.entityIdKeys ?? []).map((key) => data[key] as string | undefined);
 
         for (const subscriber of subscribers) {
-          if (!matchesEntityIdFilter(subscriber.eventFilter, candidateIds)) continue;
+          // Filters run against the base payload (before per-subscriber allowlist and opt-in fields).
+          const matches = await matchesEventFilter(subscriber.eventFilter, {
+            entityType: entity,
+            candidateIds,
+            payload: data,
+            getTags: () => resolveTagsForFilter(candidateIds[0]),
+          });
+          if (!matches) continue;
 
           const perEntity = subscriber.payloadFields?.[entity];
           const allowlist = perEntity === undefined || perEntity === null ? null : perEntity;
+
+          let payloadForProjection = data;
+          if (Array.isArray(allowlist) && hydrated?.optInFields) {
+            const requested = new Set(allowlist);
+            const hasOptIn = Object.keys(hydrated.optInFields).some((key) => requested.has(key));
+            if (hasOptIn) {
+              payloadForProjection = { ...data, ...hydrated.optInFields };
+            }
+          }
 
           await WebhookDeliveryQueue.getInstance().enqueue({
             webhookId: subscriber.webhookId,
@@ -120,7 +177,7 @@ export function createEntityWebhookSubscriber(
             eventType: publicEventType,
             occurredAt: busEvent.timestamp,
             tenantId,
-            payload: applyPayloadAllowlist(entity, data, allowlist),
+            payload: applyPayloadAllowlist(entity, payloadForProjection, allowlist),
             attempt: 1,
             deliverAt: Date.now(),
           });

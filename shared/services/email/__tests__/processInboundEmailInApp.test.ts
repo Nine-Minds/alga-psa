@@ -1,8 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
 import { parseEmailReply } from '../../../lib/email/replyParser';
-import { verifiedContactEvidence, verifiedInternalActorEvidence } from './senderAuthenticationFixtures';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const readEmailFixture = (file: string) =>
+  fs.readFileSync(path.join(__dirname, '..', '..', '..', 'lib', 'email', '__fixtures__', file), 'utf8');
+
+/** Non-empty visible text of each stored BlockNote block, inline links included. */
+function blockTexts(blocks: any[]): string[] {
+  const inlineText = (node: any): string =>
+    typeof node?.text === 'string' ? node.text : (node?.content ?? []).map(inlineText).join('');
+  return blocks
+    .map((block) => (block?.content ?? []).map(inlineText).join('').trim())
+    .filter(Boolean);
+}
 
 /** Same algorithm as BaseEmailService.logEmailSendResult / notificationLoopDetection.ts. */
 function replyTokenHash(token: string): string {
@@ -68,7 +83,6 @@ function buildEmailData(
     body: { text: 'Hello from client', html: undefined },
     attachments: [],
     headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com' },
-    senderAuthentication: verifiedInternalActorEvidence('google'),
     ...overrides,
   };
 }
@@ -77,6 +91,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
@@ -104,6 +120,13 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+// The sender-organization lookup is a database read of its own (covered against the real schema by
+// the seat technician journey test). Here every internal sender is ordinary MSP staff.
+vi.mock('../../../lib/notificationAudience', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/notificationAudience')>()),
+  resolveInboundReplyAudience: vi.fn(async () => ({ seat: false })),
+}));
+
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   parseEmailReplyBody: (...args: any[]) => parseEmailReplyBodyMock(...args),
   findTicketByReplyToken: (...args: any[]) => findTicketByReplyTokenMock(...args),
@@ -121,6 +144,20 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   processEmailAttachment: (...args: any[]) => processEmailAttachmentMock(...args),
 }));
 
+// Rule evaluation is passed through to the real implementation unless a test seeds an outcome
+// (forwarded-sender matrix row 2).
+const ruleOutcomeOverride: { value: any } = { value: undefined };
+vi.mock('../inboundEmailRules', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../inboundEmailRules')>();
+  return {
+    ...actual,
+    evaluateInboundEmailRules: (...args: any[]) =>
+      ruleOutcomeOverride.value
+        ? Promise.resolve({ outcome: ruleOutcomeOverride.value, trace: [] })
+        : (actual.evaluateInboundEmailRules as any)(...args),
+  };
+});
+
 vi.mock('../processInboundEmailArtifacts', () => ({
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
@@ -134,6 +171,8 @@ describe('processInboundEmailInApp', () => {
     reopenPolicyRows.board = undefined;
     reopenPolicyRows.status = undefined;
     emailSendingLogsState.row = undefined;
+    ruleOutcomeOverride.value = undefined;
+    delete process.env.INBOUND_RESOLVE_FORWARDED_SENDER;
 
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
@@ -301,7 +340,6 @@ describe('processInboundEmailInApp', () => {
         body: { text: 'Hello from client', html: undefined },
         attachments: [],
         headers: { 'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com' },
-        senderAuthentication: verifiedContactEvidence('google'),
       } as any,
     });
 
@@ -367,7 +405,6 @@ describe('processInboundEmailInApp', () => {
       emailData: buildEmailData({
         from: { email: 'ROBERT@NINEMINDS.COM', name: 'Robert Isaacs' },
         headers: { 'authentication-results': 'mx.nineminds.com; dmarc=pass header.from=nineminds.com' },
-        senderAuthentication: verifiedInternalActorEvidence('google'),
       }),
     });
 
@@ -620,7 +657,6 @@ describe('processInboundEmailInApp', () => {
   });
 
   it.each(['', 'The restart worked.'])('processes actual notification parsing with reply %j', async (reply) => {
-    findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-notification', client_id: 'client-1', email: 'hello@example.com', matched_email: 'hello@example.com' });
     parseEmailReplyBodyMock.mockImplementation(async (body) => parseEmailReply(body));
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-1' });
     const token = '[ALGA-REPLY-TOKEN test-token ticketId=ticket-1 commentId=comment-1]';
@@ -682,7 +718,6 @@ describe('processInboundEmailInApp', () => {
   });
 
   it('threads an HTML-only reply (no text part) onto the ticket instead of skipping it as self_notification', async () => {
-    findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-html', client_id: 'client-1', email: 'client@example.com', matched_email: 'client@example.com' });
     const html = '<div>Thanks, that fixed it.</div>';
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: undefined,
@@ -705,6 +740,52 @@ describe('processInboundEmailInApp', () => {
 
     expect(result).toMatchObject({ outcome: 'replied', ticketId: 'ticket-html-only' });
     expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('processes an attachment-only reply and reaches the comment writer (Alga token: %j)', async (withToken) => {
+    parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+    findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-1', client_id: 'client-1' });
+    reopenPolicyRows.ticket = { ticket_id: 'ticket-attachments', board_id: 'board-1', client_id: 'client-1', is_closed: false };
+    if (withToken) {
+      findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-attachments' });
+    } else {
+      findTicketByEmailThreadMock.mockResolvedValue({ ticketId: 'ticket-attachments', matchedBy: 'in_reply_to' });
+    }
+    const attachments = [{ id: 'attachment-1', name: 'diagnostics.txt', contentType: 'text/plain', size: 128 }];
+    const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+    const result = await processInboundEmailInApp({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      emailData: buildEmailData({
+        from: { email: 'client@example.com', name: 'Client' },
+        inReplyTo: '<previous-message@example.test>',
+        body: {
+          text: withToken ? '[ALGA-REPLY-TOKEN attachment-token]\n--- Please reply above this line ---\nOld notification' : '',
+          html: '<div dir="ltr"><br></div>',
+        },
+        attachments,
+      }),
+    });
+
+    expect(result).toMatchObject({ outcome: 'replied', ticketId: 'ticket-attachments' });
+    expect(createCommentFromEmailMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        ticket_id: 'ticket-attachments',
+        author_type: 'contact',
+        contact_id: 'contact-1',
+        source: 'email',
+        inboundReplyEvent: expect.objectContaining({ from: 'client@example.com' }),
+      }),
+      'tenant-1',
+    );
+    expect(processInboundEmailArtifactsBestEffortMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ticketId: 'ticket-attachments',
+        scopeLabel: 'reply',
+        emailData: expect.objectContaining({ attachments }),
+      }),
+    );
+    expect(createTicketFromEmailMock).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -991,7 +1072,7 @@ describe('processInboundEmailInApp', () => {
     );
   });
 
-  it('T022: unmatched reply-token sender is quarantined before comment or watch-list mutation', async () => {
+  it('T022: reply-token path calls watch-list upsert for existing ticket', async () => {
     // Pin the sender as UNMATCHED: beforeEach only clears calls, so without
     // this the mock inherits whichever mockResolvedValue an earlier test set
     // (order-dependent under seed shuffle), and matched senders are excluded
@@ -1012,7 +1093,7 @@ describe('processInboundEmailInApp', () => {
 
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
 
-    const result = await processInboundEmailInApp({
+    await processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       emailData: buildEmailData({
@@ -1024,9 +1105,26 @@ describe('processInboundEmailInApp', () => {
       }),
     });
 
-    expect(result).toMatchObject({ outcome: 'quarantined', reason: 'unauthorized_thread_header_sender' });
-    expect(createCommentFromEmailMock).not.toHaveBeenCalled();
-    expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
+    expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
+      {
+        ticketId: 'ticket-reply-123',
+        recipients: [
+          {
+            email: 'watcher@example.com',
+            active: true,
+            name: 'Watcher',
+            source: 'inbound_to',
+          },
+          {
+            email: 'client@example.com',
+            active: true,
+            name: 'Client User',
+            source: 'inbound_from',
+          },
+        ],
+      },
+      'tenant-1'
+    );
   });
 
   it('T023: thread-header path calls watch-list upsert for existing ticket', async () => {
@@ -1084,7 +1182,7 @@ describe('processInboundEmailInApp', () => {
     expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
   });
 
-  it('T024: an unmatched From cannot create a comment or add itself to the ticket watch list', async () => {
+  it('T024: when sender is unmatched and To/CC recipients are excluded, sender is still upserted to watch-list', async () => {
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'Reply body',
       sanitizedHtml: undefined,
@@ -1101,7 +1199,7 @@ describe('processInboundEmailInApp', () => {
 
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
 
-    const result = await processInboundEmailInApp({
+    await processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       emailData: buildEmailData({
@@ -1113,9 +1211,20 @@ describe('processInboundEmailInApp', () => {
       }),
     });
 
-    expect(result).toMatchObject({ outcome: 'quarantined', reason: 'unauthorized_thread_header_sender' });
-    expect(createCommentFromEmailMock).not.toHaveBeenCalled();
-    expect(upsertTicketWatchListRecipientsMock).not.toHaveBeenCalled();
+    expect(upsertTicketWatchListRecipientsMock).toHaveBeenCalledWith(
+      {
+        ticketId: 'ticket-reply-123',
+        recipients: [
+          {
+            email: 'client@example.com',
+            active: true,
+            name: 'Client User',
+            source: 'inbound_from',
+          },
+        ],
+      },
+      'tenant-1'
+    );
   });
 
   // --- Cross-mailbox notification-loop suppression ------------------------
@@ -1344,7 +1453,6 @@ describe('processInboundEmailInApp', () => {
         subject: 'Re: Ticket Updated: TK-PROBE',
         body: { text: 'Hi Jamie, I already called the customer, please close it out.', html: undefined },
         headers: { 'authentication-results': 'mx.jayscomputers.com.au; dmarc=pass header.from=jayscomputers.com.au' },
-        senderAuthentication: verifiedInternalActorEvidence('google'),
       }),
     }, { collectDiagnostics: true });
 
@@ -1406,7 +1514,6 @@ describe('processInboundEmailInApp', () => {
         subject: 'Re: Ticket Assigned: TK-99',
         body: { text: 'Looping in the customer on this — please see the details below.', html: undefined },
         headers: { 'authentication-results': 'mx.jayscomputers.com.au; dmarc=pass header.from=jayscomputers.com.au' },
-        senderAuthentication: verifiedInternalActorEvidence('google'),
       }),
     });
 
@@ -1423,7 +1530,6 @@ describe('processInboundEmailInApp', () => {
   });
 
   it('negative: a reply carrying attachments is not suppressed and the artifact path still runs', async () => {
-    findContactByEmailMock.mockResolvedValue({ contact_id: 'contact-attachment', client_id: 'client-1', email: 'client@example.com', matched_email: 'client@example.com' });
     findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-77' });
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'See the attached screenshot.',
@@ -1526,5 +1632,345 @@ describe('processInboundEmailInApp', () => {
     expect(result.diagnostics?.notificationLoop?.evidence.tokenHashMatched).toBe(false);
     expect(result.outcome).not.toBe('skipped');
     expect(createTicketFromEmailMock).toHaveBeenCalled();
+  });
+
+  // alga-2026-0003353: the parser's safety net hands back the text result when it rejects its
+  // own HTML trim. The comment must then be built from that text, never from the original body,
+  // which still carries every level of quoted history.
+  describe('safety-net rejection of the HTML trim', () => {
+    const AUTHORED = 'Thursday afternoon works for us. Please go ahead and book it.';
+    const QUOTED_HISTORY = [
+      'ALGA-REPLY-TOKEN',
+      'Please reply above this line',
+      'still sealed in the shipping box',
+      'Comment from Dana Tech',
+      'Enroll both machines in Intune before delivery',
+      'runbooks/laptop-imaging',
+    ];
+
+    const storedCommentContent = async (emailId: string, body = {
+      text: readEmailFixture('gmail-reply-own-reply.txt'),
+      html: readEmailFixture('gmail-reply-own-reply.html'),
+    }): Promise<string> => {
+      findTicketByReplyTokenMock.mockResolvedValue({ ticketId: 'ticket-own-reply' });
+      let content = '';
+      createCommentFromEmailMock.mockImplementation(async (data: any) => {
+        content = String(data.content ?? '');
+        return 'comment-own-reply';
+      });
+
+      const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+      const result = await processInboundEmailInApp({
+        tenantId: 'tenant-1',
+        providerId: 'provider-1',
+        emailData: buildEmailData({
+          id: emailId,
+          from: { email: 'jane.client@example.test', name: 'Jane Client' },
+          body,
+        }),
+      });
+
+      expect(result).toMatchObject({ outcome: 'replied', ticketId: 'ticket-own-reply' });
+      expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
+      return content;
+    };
+
+    it('builds the comment from the text result, not the original HTML', async () => {
+      parseEmailReplyBodyMock.mockResolvedValue({
+        sanitizedText: AUTHORED,
+        sanitizedHtml: undefined,
+        confidence: 'high',
+        strategy: 'custom-boundary',
+        appliedHeuristics: ['token-strip', 'explicit-boundary', 'html-blockquote-trim', 'html-trim-rejected'],
+        warnings: [
+          'HTML blockquote trim removed significantly more content than text heuristics; using text result.',
+        ],
+        tokens: { conversationToken: 'OWNREPLY-TOKEN-11', ticketId: 'ticket-own-reply' },
+      });
+
+      const content = await storedCommentContent('email-safety-net-rejected-1');
+
+      expect(content).toContain(AUTHORED);
+      for (const leaked of QUOTED_HISTORY) {
+        expect(content).not.toContain(leaked);
+      }
+    });
+
+    it('stores only the authored reply for the real Gmail reply-to-own-reply mail', async () => {
+      parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+
+      const content = await storedCommentContent('email-own-reply-end-to-end-1');
+
+      expect(content).toContain(AUTHORED);
+      for (const leaked of QUOTED_HISTORY) {
+        expect(content).not.toContain(leaked);
+      }
+      // The comment the reporter saw was 65 blocks of thread. All that is left here is the
+      // authored line and the attribution ahead of the cut quote (existing parser behaviour).
+      const texts = blockTexts(JSON.parse(content));
+      expect(texts[0]).toBe(AUTHORED);
+      expect(texts).toHaveLength(2);
+      expect(texts[1]).toMatch(/^On Mon, .*wrote:$/);
+    });
+
+    it('stores a multipart bottom answer below a legacy notification', async () => {
+      parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+      const answer = 'No, do not restart it. Payroll is still running.';
+      const content = await storedCommentContent('email-multipart-bottom-reply', {
+        text: 'See my answer below.\nOn Mon, Nov 17, 2026 Dana Tech wrote:\n'
+          + '[ALGA-REPLY-TOKEN OWNREPLY-TOKEN-11]\n--- Please reply above this line ---\n'
+          + `Old notification\n${answer}`,
+        html: '<p>See my answer below.</p><div>On Mon, Nov 17, 2026 Dana Tech wrote:</div>'
+          + '<div style="display:none">[ALGA-REPLY-TOKEN OWNREPLY-TOKEN-11]</div>'
+          + `<p>--- Please reply above this line ---</p><p>Old notification</p><p>${answer}</p>`,
+      });
+
+      expect(content).toContain(answer);
+    });
+
+    it.each([
+      'The deployment failed with this error:',
+      'Subject: Deployment failure',
+      'Here is what the deployment script wrote:',
+      'Deployment details:\n> Here is what the deployment script wrote:',
+      'On startup the deployment script wrote:',
+      'Deployment details:\nOn startup the deployment script wrote:',
+      'Deployment details:\n> On startup the deployment script wrote:',
+      'Deployment details:\nOn startup at 09:15 the deployment script wrote:',
+      'Deployment details:\n> On startup at 09:15 the deployment script wrote:',
+      'Deployment details:\nOn Nov 17 the deployment script wrote:',
+      'Deployment details:\n> On Nov 17 the deployment script wrote:',
+      'Le 17 novembre le script a écrit :',
+      'Deployment details:\n> Le 17 novembre le script a écrit :',
+      'Am 17. November schrieb das Skript:',
+      'Deployment details:\n> Am 17. November schrieb das Skript:',
+    ])(
+      'stores the trailing error quotation introduced by %s above an explicit reply boundary', async (prefix) => {
+        parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+        const content = await storedCommentContent('email-trailing-error-quotation', {
+          text: readEmailFixture('authored-trailing-quotation.txt').replace('The deployment failed with this error:', prefix)
+            + '\n[ALGA-REPLY-TOKEN OWNREPLY-TOKEN-11]',
+          html: '',
+        });
+
+        expect(content).toContain('ACCESS DENIED (code 5). The service account cannot access the deployment share.');
+        expect(content).toContain('Retry failed. No machines were updated.');
+        expect(content).not.toContain('Old notification');
+        expect(content).not.toContain('[ALGA-REPLY-TOKEN');
+      },
+    );
+    it.each(['-----Original Message-----', ''])(
+      'stores pasted report evidence and subsequent instructions with separator %j', async (separator) => {
+        parseEmailReplyBodyMock.mockImplementation(async (body: any) => parseEmailReply(body));
+        const content = await storedCommentContent('email-forwarded-report', {
+          text: readEmailFixture('authored-forwarded-report.txt').replace('-----Original Message-----\n', separator ? `${separator}\n` : '')
+            + '\n[ALGA-REPLY-TOKEN OWNREPLY-TOKEN-11]',
+          html: '',
+        });
+
+        expect(content).toContain('Delivery failed: 550 5.1.1 Recipient address rejected.');
+        expect(content).toContain('Recipient: operations@example.test');
+        expect(content).toContain('This is the recipient we need you to restore. Please call me before making changes.');
+        expect(content).not.toContain('Old notification');
+        expect(content).not.toContain('[ALGA-REPLY-TOKEN');
+      },
+    );
+  });
+
+  describe('forwarded-sender attribution (new-ticket path)', () => {
+    const TECH_AUTH = { 'authentication-results': 'mx.nineminds.com; dmarc=pass header.from=nineminds.com' };
+    const technician = {
+      contact_id: '',
+      client_id: '',
+      user_id: 'tech-user-1',
+      user_type: 'internal',
+      email: 'tom@nineminds.com',
+      name: 'Tom Technician',
+    };
+    const clientContact = {
+      contact_id: 'contact-dana',
+      client_id: 'client-a',
+      user_id: undefined,
+      email: 'dana@client-a.example',
+      name: 'Dana Whitfield',
+      client_name: 'Client A',
+    };
+    const forwardText = (from = 'Dana Whitfield <dana@client-a.example>') => [
+      'Please open a ticket for this.',
+      '',
+      `From: ${from}`,
+      'Sent: Tuesday, November 18, 2025 9:14 AM',
+      'To: Tom Technician <tom@nineminds.com>',
+      'Subject: VPN keeps dropping',
+      '',
+      'Hello Tom, the VPN has dropped three times today.',
+    ].join('\n');
+    const techEmail = (overrides: Partial<EmailMessageDetails> = {}) =>
+      buildEmailData({
+        from: { email: 'tom@nineminds.com', name: 'Tom Technician' },
+        headers: TECH_AUTH,
+        body: { text: forwardText(), html: undefined },
+        ...overrides,
+      });
+    const lookupBy = (map: Record<string, unknown>) =>
+      findContactByEmailMock.mockImplementation(async (email: string) => map[email.toLowerCase()] ?? null);
+
+    const run = async (emailData: EmailMessageDetails) => {
+      const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+      return processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData });
+    };
+    const expectTodaysRouting = () => {
+      expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'default-client-id', contact_id: undefined }),
+        'tenant-1'
+      );
+      expect(createCommentFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ author_type: 'internal', author_id: 'tech-user-1' }),
+        'tenant-1'
+      );
+      expect(createTicketFromEmailMock.mock.calls[0][0]).not.toHaveProperty('sender_contact_id');
+    };
+
+    it('row 1: internal forwarder + contact original sender files under the contact/client, technician stays author', async () => {
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      const result = await run(techEmail());
+
+      expect(result.outcome).toBe('created');
+      // The ticket is Dana's, but Dana did not send this email: the sender identity is withheld so
+      // the creation activity/event is not credited to the recovered (unauthenticated) address.
+      expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'client-a', contact_id: 'contact-dana', sender_contact_id: null }),
+        'tenant-1'
+      );
+      expect(createCommentFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ author_type: 'internal', author_id: 'tech-user-1', contact_id: undefined }),
+        'tenant-1'
+      );
+      const attributed = info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_attributed');
+      expect(attributed?.[1]).toMatchObject({
+        tenantId: 'tenant-1', source: 'text-block', original_contact_id: 'contact-dana',
+        client_id: 'client-a', forwarder_user_id: 'tech-user-1',
+      });
+      expect(JSON.stringify(attributed)).not.toContain('dana@client-a.example');
+      info.mockRestore();
+    });
+
+    it('row 2: a rule-assigned client wins over the forwarded contact', async () => {
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      ruleOutcomeOverride.value = {
+        kind: 'assign_client', ruleId: 'rule-1', ruleName: 'Route', clientId: 'client-b', matchSource: 'rule_extraction', matchedBy: 'x',
+      };
+      findValidClientPrimaryContactIdMock.mockResolvedValue('contact-b-primary');
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      await run(techEmail());
+
+      expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'client-b', contact_id: 'contact-b-primary' }),
+        'tenant-1'
+      );
+      expect(info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_not_applied')?.[1])
+        .toMatchObject({ reason: 'rule-assigned-client' });
+      expect(findContactByEmailMock).not.toHaveBeenCalledWith('dana@client-a.example', 'tenant-1', expect.anything());
+      info.mockRestore();
+    });
+
+    it('row 3: original sender with no contact match leaves today\'s behaviour', async () => {
+      lookupBy({ 'tom@nineminds.com': technician });
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      await run(techEmail());
+      expectTodaysRouting();
+      expect(info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_not_applied')?.[1])
+        .toMatchObject({ reason: 'no-contact-match' });
+      info.mockRestore();
+    });
+
+    it('row 4: original sender who is an internal user is never promoted', async () => {
+      lookupBy({
+        'tom@nineminds.com': technician,
+        'dana@client-a.example': { ...technician, user_id: 'other-user', email: 'dana@client-a.example' },
+      });
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      await run(techEmail());
+      expectTodaysRouting();
+      expect(info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_not_applied')?.[1])
+        .toMatchObject({ reason: 'internal-match' });
+      info.mockRestore();
+    });
+
+    it('row 5: a contact forwarding keeps the forwarder as the contact', async () => {
+      lookupBy({
+        'client@example.com': { ...clientContact, contact_id: 'contact-forwarder', client_id: 'client-f' },
+        'dana@client-a.example': clientContact,
+      });
+      await run(buildEmailData({ body: { text: forwardText(), html: undefined } }));
+      expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'client-f', contact_id: 'contact-forwarder' }),
+        'tenant-1'
+      );
+      // The forwarding contact really is the sender, so the ticket contact stays the actor.
+      expect(createTicketFromEmailMock.mock.calls[0][0]).not.toHaveProperty('sender_contact_id');
+      expect(findContactByEmailMock).not.toHaveBeenCalledWith('dana@client-a.example', 'tenant-1', expect.anything());
+    });
+
+    it('row 6: an internal From that fails the gate gets no forward attribution and still logs the auth failure', async () => {
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await run(techEmail({ headers: {} }));
+
+      expect(warn.mock.calls.some((c) => c[0] === 'SECURITY_EVENT inbound_email_internal_sender_auth_failed')).toBe(true);
+      // The audit write is attempted (it fails in this table-restricted mock, which is swallowed).
+      expect(error.mock.calls.some((c) => String(c[0]).includes('Failed to persist inbound sender-auth security event'))).toBe(true);
+      expect(findContactByEmailMock).not.toHaveBeenCalledWith('dana@client-a.example', 'tenant-1', expect.anything());
+      expect(createTicketFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ client_id: 'default-client-id', contact_id: undefined }),
+        'tenant-1'
+      );
+      warn.mockRestore();
+      error.mockRestore();
+    });
+
+    it('row 7: two candidate addresses in the block leave today\'s behaviour', async () => {
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+      await run(techEmail({
+        body: { text: forwardText('Dana <dana@client-a.example>; Eve <eve@client-b.example>'), html: undefined },
+      }));
+      expectTodaysRouting();
+      expect(info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_not_applied')?.[1])
+        .toMatchObject({ reason: 'ambiguous' });
+      info.mockRestore();
+    });
+
+    it('row 8: a forward into an existing thread keeps the thread path', async () => {
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      findTicketByEmailThreadMock.mockResolvedValue({ ticketId: 'ticket-thread-1' });
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      const result = await run(techEmail({ threadId: 'thread-1', inReplyTo: 'parent', references: ['parent'] }));
+
+      expect(result).toMatchObject({ outcome: 'replied', ticketId: 'ticket-thread-1' });
+      expect(createTicketFromEmailMock).not.toHaveBeenCalled();
+      expect(createCommentFromEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ticket_id: 'ticket-thread-1', author_type: 'internal', author_id: 'tech-user-1' }),
+        'tenant-1'
+      );
+      expect(findContactByEmailMock).not.toHaveBeenCalledWith('dana@client-a.example', 'tenant-1', expect.anything());
+      expect(info.mock.calls.find((c) => c[0] === 'inbound_email_forwarded_sender_not_applied')?.[1])
+        .toMatchObject({ reason: 'thread-path' });
+      info.mockRestore();
+    });
+
+    it('kill switch: INBOUND_RESOLVE_FORWARDED_SENDER=false turns row 1 back into today\'s behaviour', async () => {
+      process.env.INBOUND_RESOLVE_FORWARDED_SENDER = 'false';
+      lookupBy({ 'tom@nineminds.com': technician, 'dana@client-a.example': clientContact });
+      await run(techEmail());
+      expectTodaysRouting();
+      expect(findContactByEmailMock).not.toHaveBeenCalledWith('dana@client-a.example', 'tenant-1', expect.anything());
+    });
   });
 });

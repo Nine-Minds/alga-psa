@@ -48,7 +48,8 @@ export const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
 export const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 export const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 
-const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'datto'];
+// LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
+const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'xcitium', 'action1'];
 
 /**
  * Which providers get a recurring device sync. Deliberately NOT the alert
@@ -61,7 +62,8 @@ const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'datto'];
  * entitlement, so its engine asserts the tier itself rather than relying on the
  * action wrapper a scheduled run never passes through.
  */
-const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium'];
+// LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
+const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium', 'action1'];
 
 const RMM_POLLING_RECONCILE_TENANT = '__rmm_polling_reconcile__';
 const RMM_POLLING_RECONCILE_REASON = 'RMM polling reconciler scans integration schedules across tenants';
@@ -100,6 +102,15 @@ async function ensureFetchersRegistered(): Promise<void> {
   } catch {
     // CE build without the alias target — NinjaOne polling simply unavailable.
   }
+  // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
+  try {
+    const mod = await import('@enterprise/lib/integrations/unifi/alerts/reconciliationFetcher');
+    if (mod.unifiAlertFetcher) {
+      registerRmmAlertFetcher('unifi', mod.unifiAlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — UniFi offline alerts unavailable.
+  }
   try {
     const mod = await import('@enterprise/lib/integrations/datto/alertFetcher');
     if (mod.dattoRmmAlertFetcher) {
@@ -107,6 +118,23 @@ async function ensureFetchersRegistered(): Promise<void> {
     }
   } catch {
     // CE build without the alias target — Datto polling simply unavailable.
+  }
+  try {
+    const mod = await import('@enterprise/lib/integrations/xcitium/alerts/reconciliationFetcher');
+    if (mod.xcitiumAlertFetcher) {
+      registerRmmAlertFetcher('xcitium', mod.xcitiumAlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — Xcitium monitor alerts unavailable.
+  }
+  // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
+  try {
+    const mod = await import('@enterprise/lib/integrations/action1/alerts/reconciliationFetcher');
+    if (mod.action1AlertFetcher) {
+      registerRmmAlertFetcher('action1', mod.action1AlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — Action1 condition alerts unavailable.
   }
   fetchersEnsured = true;
 }
@@ -263,6 +291,7 @@ export async function rmmAlertReconciliationHandler(
     ...data,
     remoteActive: result.remoteActive,
     ingested: result.ingested,
+    resolved: result.resolved,
     resetsSynthesized: result.resetsSynthesized,
   });
 }
@@ -336,6 +365,22 @@ async function ensureDeviceSyncStrategiesRegistered(): Promise<void> {
     // Subpath unavailable in this build — Tactical device sync unavailable.
   }
   try {
+    const mod = await import('@enterprise/lib/integrations/xcitium/deviceSyncStrategy');
+    if (mod.xcitiumDeviceSyncStrategy) {
+      registerRmmDeviceSyncStrategy('xcitium', mod.xcitiumDeviceSyncStrategy);
+    }
+  } catch {
+    // No Xcitium strategy in Community Edition.
+  }
+  try {
+    const mod = await import('@enterprise/lib/integrations/action1/deviceSyncStrategy');
+    if (mod.action1DeviceSyncStrategy) {
+      registerRmmDeviceSyncStrategy('action1', mod.action1DeviceSyncStrategy);
+    }
+  } catch {
+    // No Action1 strategy in Community Edition.
+  }
+  try {
     const mod = await import('@enterprise/lib/integrations/datto/deviceSyncStrategy');
     if (mod.dattoRmmDeviceSyncStrategy) {
       registerRmmDeviceSyncStrategy('datto', mod.dattoRmmDeviceSyncStrategy);
@@ -350,6 +395,15 @@ async function ensureDeviceSyncStrategiesRegistered(): Promise<void> {
     }
   } catch {
     // CE build without the alias target — Tanium device sync unavailable.
+  }
+  // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
+  try {
+    const mod = await import('@enterprise/lib/integrations/unifi/sync/deviceSyncStrategy');
+    if (mod.uniFiDeviceSyncStrategy) {
+      registerRmmDeviceSyncStrategy('unifi', mod.uniFiDeviceSyncStrategy);
+    }
+  } catch {
+    // CE build without the alias target — UniFi device sync unavailable.
   }
   deviceSyncStrategiesEnsured = true;
 }

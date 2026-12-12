@@ -6,11 +6,13 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
+import { ServiceRequestTicketLink } from '../ServiceRequestTicketLink';
+import { getSubmissionStatusPresentation } from '../submissionStatusPresentation';
 
 export interface MyRequestsTableRow {
   submission_id: string;
   request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at: string;
   created_ticket_id?: string | null;
   ticket_number?: string | null;
@@ -24,11 +26,14 @@ interface MyRequestsTableLabels {
   noTicket: string;
   details: string;
   view: string;
+  /** Link text when a ticket exists but its number is unavailable. */
+  viewTicket: string;
   unknownDate: string;
   statuses: {
     pending: string;
     succeeded: string;
     failed: string;
+    cancelled: string;
   };
 }
 
@@ -69,18 +74,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
         dataIndex: 'execution_status',
         render: (value) => {
           const status = value as MyRequestsTableRow['execution_status'];
-          const tone =
-            status === 'succeeded'
-              ? 'success'
-              : status === 'failed'
-                ? 'error'
-                : 'warning';
-          const label =
-            status === 'succeeded'
-              ? labels.statuses.succeeded
-              : status === 'failed'
-                ? labels.statuses.failed
-                : labels.statuses.pending;
+          const { tone, label } = getSubmissionStatusPresentation(status, labels.statuses);
           return <Badge variant={tone}>{label}</Badge>;
         },
       },
@@ -93,12 +87,11 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
             return <span className="text-[rgb(var(--color-text-500))]">{labels.noTicket}</span>;
           }
           return (
-            <Link
-              href={`/client-portal/tickets/${row.created_ticket_id}`}
-              className="text-[rgb(var(--color-primary-600))] hover:underline"
-            >
-              {row.ticket_number ? `#${row.ticket_number}` : labels.view}
-            </Link>
+            <ServiceRequestTicketLink
+              ticketId={row.created_ticket_id}
+              ticketNumber={row.ticket_number}
+              labels={{ viewTicket: labels.viewTicket }}
+            />
           );
         },
       },

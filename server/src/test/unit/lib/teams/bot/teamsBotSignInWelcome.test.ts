@@ -24,8 +24,11 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/resolveTeamsTabAuthState', () =>
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotConnector', () => ({
-  isBotConnectorConfigured: (...args: unknown[]) => isBotConnectorConfiguredMock(...args),
   sendBotActivity: sendBotActivityMock,
+}));
+
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsBotCredentials', () => ({
+  isBotConnectorConfigured: (...args: unknown[]) => isBotConnectorConfiguredMock(...args),
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences', () => ({
@@ -52,7 +55,7 @@ describe('Teams bot sign-in completion (F032)', () => {
       profileId: 'profile-1',
       microsoftTenantId: 'entra-tenant-1',
     });
-    isBotConnectorConfiguredMock.mockReturnValue(true);
+    isBotConnectorConfiguredMock.mockResolvedValue(true);
     sendBotActivityMock.mockResolvedValue({ status: 'sent' });
     findTeamsConversationReferenceByConversationIdMock.mockResolvedValue({
       tenant: 'tenant-1',

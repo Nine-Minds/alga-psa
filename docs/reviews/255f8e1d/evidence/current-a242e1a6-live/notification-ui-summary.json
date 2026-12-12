@@ -1,0 +1,14 @@
+{
+  "restricted": {
+    "canaryVisible": false,
+    "titleVisible": false,
+    "emptyPreviewPresent": true,
+    "snippet": "ion\nNo location specified\nCo-managed\nResponsible\nNotification Security Sponsor\nMSP assignment\nRestricted ticket\nService level\n\nNo service level is being tracked for this ticket yet.\n\nCalls and emails\nNotifications\nMark all read\n1 unread notification\nNew Comment\n\nCustomer Admin commented on ticket #Shared ticket: \"\"\n\nTickets\n9m ago\nView all notifications"
+  },
+  "visible": {
+    "canaryVisible": true,
+    "titleVisible": true,
+    "emptyPreviewPresent": true,
+    "snippet": "\nResponsible\nNotification Security Sponsor\nMSP assignment\nThe assigned MSP collaborator is no longer available.\nService level\n\nNo service level is being tracked for this ticket yet.\n\nCalls and emails\nNotifications\nMark all read\n1 unread notification\nNew Comment\n\nCustomer Admin commented on ticket #NOTIFY-001: \"Unrestricted control CONTROL-A242-20261201042648. The visible sponsor is authorized to see this...\"\n\nUnrestricted control CONTROL-A242-20261201042648. The visible sponsor is authorized to see this...\n\nTickets\n1m ago\nView all notifications"
+  }
+}

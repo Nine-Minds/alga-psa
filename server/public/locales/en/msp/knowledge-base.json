@@ -120,6 +120,17 @@
         "delete": "Delete",
         "clear": "Clear"
       }
+    },
+    "clientScope": {
+      "none": "No client",
+      "oneClient": "1 selected client",
+      "clientCount": "{{count}} clients",
+      "tooltip": "Only these clients can see this article: {{clients}}",
+      "noneTooltip": "Limited to selected clients, but none is selected, so no client can see it."
+    },
+    "externalSource": {
+      "stale": "Source gone",
+      "staleTooltip": "The {{integration}} article this was imported from is archived or gone. Nothing was deleted here; the content is no longer being updated."
     }
   },
   "editor": {
@@ -181,7 +192,13 @@
         "category": "Category",
         "reviewCycle": "Review Cycle",
         "nextReview": "Next review",
-        "noCategory": "No category"
+        "noCategory": "No category",
+        "clientScope": "Visible to",
+        "clientScopeAll": "All clients",
+        "clientScopeRestricted": "Selected clients",
+        "clientScopePlaceholder": "Select clients...",
+        "clientScopeEmpty": "With no client selected, no client can see this article.",
+        "clientScopePublicConflict": "A public article cannot be limited to particular clients. Saving will remove the restriction."
       }
     },
     "tags": {
@@ -199,7 +216,8 @@
       "audience": "Audience",
       "articleType": "Article Type",
       "category": "Category",
-      "tags": "Tags"
+      "tags": "Tags",
+      "client": "Restricted to client"
     },
     "placeholders": {
       "search": "Search articles...",
@@ -207,7 +225,8 @@
       "audience": "Select audience...",
       "articleType": "Select type...",
       "category": "Select category...",
-      "tags": "Filter by tags..."
+      "tags": "Filter by tags...",
+      "client": "Any client"
     },
     "options": {
       "status": {

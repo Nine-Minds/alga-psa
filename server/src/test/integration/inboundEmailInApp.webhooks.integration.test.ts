@@ -5,7 +5,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { NextRequest } from 'next/server';
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
-import { verifiedContactEvidence } from '../../../../shared/services/email/__tests__/senderAuthenticationFixtures';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { tenantDb } from '@alga-psa/db';
 
@@ -31,6 +30,41 @@ const enqueueUnifiedInboundEmailQueueJobMock = vi.fn(async () => ({
   queueDepth: 1,
 }));
 let storageUploadMock = vi.fn(async (_buffer: Buffer, storagePath: string) => ({ path: storagePath }));
+/**
+ * In-memory provider. Inbound artifacts are written through the ingest pipeline's write session
+ * (beginWrite / writePart / completeWrite), so the session collects the parts and hands the whole
+ * body to `storageUploadMock` on complete, keeping the assertions written against `upload`.
+ */
+function fakeStorageProvider() {
+  const sessions = new Map<string, { path: string; mime?: string; parts: Map<number, Buffer> }>();
+  const toBuffer = async (part: any): Promise<Buffer> => {
+    if (Buffer.isBuffer(part)) return part;
+    const chunks: Buffer[] = [];
+    for await (const chunk of part) chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks);
+  };
+  return {
+    upload: (...args: any[]) => storageUploadMock(...args),
+    beginWrite: async (path: string, options: { mimeType?: string } = {}) => {
+      const uploadId = `fake-${sessions.size + 1}-${path}`;
+      sessions.set(uploadId, { path, mime: options.mimeType, parts: new Map() });
+      return { provider: 'fake', path, uploadId };
+    },
+    writePart: async (handle: { uploadId: string }, partNumber: number, part: any, size: number) => {
+      sessions.get(handle.uploadId)!.parts.set(partNumber, await toBuffer(part));
+      return { partNumber, etag: `p${partNumber}`, size };
+    },
+    completeWrite: async (handle: { uploadId: string }) => {
+      const session = sessions.get(handle.uploadId)!;
+      sessions.delete(handle.uploadId);
+      const body = Buffer.concat([...session.parts.entries()].sort(([a], [b]) => a - b).map(([, b]) => b));
+      return storageUploadMock(body, session.path, { mime_type: session.mime });
+    },
+    abortWrite: async (handle: { uploadId: string }) => {
+      sessions.delete(handle.uploadId);
+    },
+  };
+}
 let inboundReplyAckDeciderDecideMock = vi.fn(async () => ({
   decision: 'NOT_ACK',
   source: 'default',
@@ -149,9 +183,7 @@ vi.mock('@alga-psa/shared/services/email/unifiedInboundEmailQueue', () => ({
 
 vi.mock('@alga-psa/storage', () => ({
   StorageProviderFactory: {
-    createProvider: vi.fn(async () => ({
-      upload: (...args: any[]) => storageUploadMock(...args),
-    })),
+    createProvider: vi.fn(async () => fakeStorageProvider()),
   },
   generateStoragePath: vi.fn((tenant: string, _prefix: string, fileName: string) => `${tenant}/${fileName}`),
 }));
@@ -159,9 +191,7 @@ vi.mock('@alga-psa/storage', () => ({
 // The artifact orchestrator imports the subpath directly.
 vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
   StorageProviderFactory: {
-    createProvider: vi.fn(async () => ({
-      upload: (...args: any[]) => storageUploadMock(...args),
-    })),
+    createProvider: vi.fn(async () => fakeStorageProvider()),
   },
   generateStoragePath: vi.fn((tenant: string, _prefix: string, fileName: string) => `${tenant}/${fileName}`),
 }));
@@ -589,10 +619,14 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     return contactId;
   }
 
-  // Raw headers are diagnostics only. Positive cases supply typed evidence as
-  // if original-byte DKIM verification and DNS alignment had succeeded.
+  // Aligned DKIM authorizes contact attribution; aligned DMARC is required
+  // before an internal identity is granted (see allowsInternalSenderAttribution).
   function dkimPassHeaders(email: string) {
     return { 'authentication-results': `mx.example.com; dkim=pass header.d=${email.split('@')[1]}` };
+  }
+
+  function dmarcPassHeaders(email: string) {
+    return { 'authentication-results': `mx.example.com; dmarc=pass header.from=${email.split('@')[1]}` };
   }
 
   beforeAll(async () => {
@@ -1448,7 +1482,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
   });
 
   it('Reply threading: reply token resolves ticket and creates exactly 1 new comment', async () => {
-    await seedClientContactSender('sender@example.com');
     const providerId = uuidv4();
     const mailbox = `support-reply-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -1490,6 +1523,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       comment_id: null,
       project_id: null,
       created_at: db.fn.now(),
+      expires_at: new Date(Date.now() + 60_000),
     });
     cleanup.push(async () => {
       await tenantTable('email_reply_tokens').where({ token: replyToken }).delete();
@@ -1512,8 +1546,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', 'example.com'),
-        headers: dkimPassHeaders('sender@example.com'),
       } as any,
     });
 
@@ -1588,7 +1620,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -1606,7 +1637,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     expect(ticketAfterReply.board_id).toBe(boardId);
   });
 
-  it('T001: raw DMARC header cannot authenticate an internal threaded reply or reopen a closed ticket', async () => {
+  it('T001: closed ticket internal threaded reply inside cutoff reopens to explicit board reopen status and adds comment', async () => {
     const providerId = uuidv4();
     const mailbox = `support-reopen-internal-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -1717,19 +1748,22 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [],
-        headers: { 'authentication-results': `mx.example.com; dmarc=pass header.from=${internalReplyEmail.split('@')[1]}` },
+        headers: dmarcPassHeaders(internalReplyEmail),
       } as any,
     });
 
-    expect(result.outcome).toBe('quarantined');
+    expect(result.outcome).toBe('replied');
+    expect(result.outcome === 'replied' ? result.ticketId : null).toBe(ticketId);
 
     const ticketAfter = await tenantTable('tickets').where({ ticket_id: ticketId }).first<any>();
     expect(ticketAfter).toBeDefined();
-    expect(ticketAfter.status_id).toBe(closedStatus.status_id);
-    expect(ticketAfter.is_closed).toBe(true);
+    expect(ticketAfter.status_id).toBe(explicitReopenStatusId);
+    expect(ticketAfter.is_closed).toBe(false);
+    expect(ticketAfter.closed_at).toBeNull();
+    expect(ticketAfter.closed_by).toBeNull();
 
     const comments = await tenantTable('comments').where({ ticket_id: ticketId });
-    expect(comments).toHaveLength(0);
+    expect(comments).toHaveLength(1);
   });
 
   it('T002: closed ticket internal threaded reply inside cutoff falls back to board default open status when explicit reopen status is unset', async () => {
@@ -1839,15 +1873,14 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Follow-up requiring reopen', html: undefined },
         attachments: [],
-        headers: { 'authentication-results': `mx.example.com; dmarc=pass header.from=${internalReplyEmail.split('@')[1]}` },
+        headers: dmarcPassHeaders(internalReplyEmail),
       } as any,
     });
 
-    expect(result.outcome).toBe('quarantined');
+    expect(result.outcome).toBe('replied');
     const ticketAfter = await tenantTable('tickets').where({ ticket_id: ticketId }).first<any>();
-    expect(ticketAfter.status_id).toBe(closedStatus.status_id);
-    expect(ticketAfter.is_closed).toBe(true);
-    expect(await tenantTable('comments').where({ ticket_id: ticketId })).toHaveLength(0);
+    expect(ticketAfter.status_id).toBe(defaultOpenStatus.status_id);
+    expect(ticketAfter.is_closed).toBe(false);
   });
 
   it('T003: when board reopen-on-reply is disabled, threaded reply on closed ticket adds comment without reopening', async () => {
@@ -1933,7 +1966,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Any update?', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2032,7 +2064,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Need more work on this issue.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2146,7 +2177,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Can you continue this work?', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2254,7 +2284,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Thanks, all set.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2371,7 +2400,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Please reopen and continue work on this issue.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2482,7 +2510,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Please proceed with additional work.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2593,7 +2620,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Please continue work despite classification fallback.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2676,6 +2702,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       comment_id: null,
       project_id: null,
       created_at: db.fn.now(),
+      expires_at: new Date(Date.now() + 60_000),
     });
     cleanup.push(async () => {
       await tenantTable('email_reply_tokens').where({ token: replyToken }).delete();
@@ -2797,7 +2824,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         references: [originalMessageId],
         body: { text: 'Thanks for closing this.', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', threadSenderEmail.split('@')[1]),
         headers: dkimPassHeaders(threadSenderEmail),
       } as any,
     });
@@ -2863,7 +2889,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject: 'Contact matched subject',
         body: { text: 'Hello', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('google', contactEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${contactEmail.split('@')[1]}`,
         },
@@ -2948,7 +2973,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: 'Hello from microsoft contact', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', contactEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${contactEmail.split('@')[1]}`,
         },
@@ -2976,7 +3000,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     });
   });
 
-  it('Contact match (Microsoft intra-org): AuthAs alone cannot attribute a contact', async () => {
+  it('Contact match (Microsoft intra-org): same-tenant sender with no Authentication-Results is attributed via the Exchange internal-auth stamp', async () => {
     const providerId = uuidv4();
     const mailbox = `support-ms-intraorg-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -3044,18 +3068,194 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       .where({ title: subject })
       .first<any>();
     expect(ticket).toBeDefined();
-    expect(ticket.client_id).not.toBe(contactClientId);
-    expect(ticket.contact_name_id).not.toBe(contactId);
+    expect(ticket.client_id).toBe(contactClientId);
+    expect(ticket.contact_name_id).toBe(contactId);
 
     const comments = await tenantTable('comments').where({ ticket_id: ticket.ticket_id });
     expect(comments).toHaveLength(1);
     expect(comments[0].author_type).toBe('client');
-    expect(comments[0].contact_id).not.toBe(contactId);
+    expect(comments[0].contact_id).toBe(contactId);
 
     cleanup.push(async () => {
       await tenantTable('comments').where({ ticket_id: ticket.ticket_id }).delete();
       await deleteTicketRows(ticket.ticket_id);
     });
+  });
+
+  // Forwarded-sender attribution (plan 2026-11-23-inbound-forwarded-sender-attribution §7).
+  async function seedForwardFixture(label: string) {
+    const providerId = uuidv4();
+    const mailbox = `support-fwd-${label}-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupMicrosoftProvider({
+      providerId,
+      mailbox,
+      subscriptionId: `sub-ms-${uuidv4()}`,
+    });
+    cleanup.push(async () => {
+      await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const contactClientId = uuidv4();
+    await tenantTable('clients').insert({
+      tenant: tenantId,
+      client_id: contactClientId,
+      client_name: `Forward Client ${uuidv4().slice(0, 6)}`,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('clients').where({ client_id: contactClientId }).delete();
+    });
+
+    const contactEmail = `fwd-original-${uuidv4().slice(0, 6)}@example.com`;
+    const contactId = uuidv4();
+    await tenantTable('contacts').insert({
+      tenant: tenantId,
+      contact_name_id: contactId,
+      full_name: 'Dana Whitfield',
+      email: contactEmail,
+      client_id: contactClientId,
+      created_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('contacts').where({ contact_name_id: contactId }).delete();
+    });
+
+    // Gmail-shaped forward of the client's message.
+    const forwardText = [
+      'Please open a ticket for this one.',
+      '',
+      '---------- Forwarded message ---------',
+      `From: Dana Whitfield <${contactEmail}>`,
+      'Date: Tue, Nov 18, 2025 at 9:14 AM',
+      'Subject: VPN keeps dropping',
+      `To: Tom Technician <tom@msp.example>`,
+      '',
+      'Hello Tom, the VPN has dropped three times today.',
+    ].join('\n');
+
+    return { providerId, mailbox, contactClientId, contactEmail, contactId, forwardText };
+  }
+
+  it('Forwarded sender (Microsoft intra-org): technician forward of a client message files under the client with the technician as internal author', async () => {
+    const fx = await seedForwardFixture('ms');
+
+    const technicianId = uuidv4();
+    const technicianEmail = `fwd-tech-${uuidv4().slice(0, 6)}@example.com`;
+    await tenantTable('users').insert({
+      user_id: technicianId,
+      tenant: tenantId,
+      username: `fwd-tech-${technicianId.slice(0, 8)}`,
+      email: technicianEmail,
+      first_name: 'Tom',
+      last_name: 'Technician',
+      hashed_password: 'not-a-real-hash',
+      user_type: 'internal',
+      is_inactive: false,
+      created_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('users').where({ user_id: technicianId }).delete();
+    });
+
+    const subject = `Fwd: VPN keeps dropping ${uuidv4().slice(0, 6)}`;
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId: fx.providerId,
+      emailData: {
+        id: `new-email-${uuidv4()}`,
+        provider: 'microsoft',
+        providerId: fx.providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: technicianEmail, name: 'Tom Technician' },
+        to: [{ email: fx.mailbox, name: 'Support' }],
+        subject,
+        body: { text: fx.forwardText, html: undefined },
+        attachments: [],
+        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+      } as any,
+    });
+    expect(result.outcome).toBe('created');
+
+    const ticket = await tenantTable('tickets').where({ title: subject }).first<any>();
+    expect(ticket).toBeDefined();
+    cleanup.push(async () => {
+      await tenantTable('comments').where({ ticket_id: ticket.ticket_id }).delete();
+      await deleteTicketRows(ticket.ticket_id);
+    });
+    expect(ticket.client_id).toBe(fx.contactClientId);
+    expect(ticket.contact_name_id).toBe(fx.contactId);
+
+    const comments = await tenantTable('comments').where({ ticket_id: ticket.ticket_id });
+    expect(comments).toHaveLength(1);
+    expect(comments[0].author_type).toBe('internal');
+    expect(comments[0].user_id).toBe(technicianId);
+    expect(comments[0].contact_id ?? null).toBeNull();
+
+    // The ticket is the client contact's, but the contact did not send this email: the audit
+    // trail must not credit the recovered (unauthenticated) address as the email sender.
+    const activity = await tenantTable('ticket_audit_logs')
+      .where({ ticket_id: ticket.ticket_id })
+      .whereIn('event_type', ['TICKET_CREATED', 'TICKET_INBOUND_EMAIL_RECEIVED']);
+    expect(activity).toHaveLength(2);
+    for (const row of activity) {
+      expect(row.actor_type).toBe('system');
+      expect(row.actor_contact_id ?? null).toBeNull();
+    }
+  });
+
+  it('Forwarded sender (row 5): a contact forwarding a message quoting another client stays the forwarder', async () => {
+    const fx = await seedForwardFixture('g');
+
+    // The forwarder is a contact of the seeded default client, not an internal user.
+    const forwarderEmail = `fwd-contact-${uuidv4().slice(0, 6)}@example.com`;
+    const forwarderContactId = await seedClientContactSender(forwarderEmail, 'Forwarding Contact');
+
+    const subject = `Fwd: contact forward ${uuidv4().slice(0, 6)}`;
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId: fx.providerId,
+      emailData: {
+        id: `new-email-${uuidv4()}`,
+        provider: 'google',
+        providerId: fx.providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: forwarderEmail, name: 'Forwarding Contact' },
+        to: [{ email: fx.mailbox, name: 'Support' }],
+        subject,
+        body: { text: fx.forwardText, html: undefined },
+        attachments: [],
+        headers: dkimPassHeaders(forwarderEmail),
+      } as any,
+    });
+    expect(result.outcome).toBe('created');
+
+    const ticket = await tenantTable('tickets').where({ title: subject }).first<any>();
+    expect(ticket).toBeDefined();
+    cleanup.push(async () => {
+      await tenantTable('comments').where({ ticket_id: ticket.ticket_id }).delete();
+      await deleteTicketRows(ticket.ticket_id);
+    });
+    expect(ticket.client_id).toBe(clientId);
+    expect(ticket.client_id).not.toBe(fx.contactClientId);
+    expect(ticket.contact_name_id).toBe(forwarderContactId);
+
+    const comments = await tenantTable('comments').where({ ticket_id: ticket.ticket_id });
+    expect(comments).toHaveLength(1);
+    expect(comments[0].author_type).toBe('client');
+    expect(comments[0].contact_id).toBe(forwarderContactId);
+
+    // The forwarding contact really sent it, so it stays the email-sender actor.
+    const created = await tenantTable('ticket_audit_logs')
+      .where({ ticket_id: ticket.ticket_id, event_type: 'TICKET_CREATED' })
+      .first<any>();
+    expect(created?.actor_type).toBe('email_sender');
+    expect(created?.actor_contact_id).toBe(forwarderContactId);
   });
 
   it('Contact match (Google): the Exchange internal-auth stamp alone does not authorize contact attribution', async () => {
@@ -3131,6 +3331,280 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     });
   });
 
+  // alga-2026-0003119: an MSP technician forwarding a customer chain onto an existing
+  // ticket from the same Microsoft 365 organization as the helpdesk mailbox. Intra-tenant
+  // Exchange delivery carries no Authentication-Results, so before the fix the internal
+  // identity was dropped and the thread-header gate quarantined the message silently.
+  async function seedIntraOrgThreadFixture(params: {
+    internalEmail: string;
+  }): Promise<{ internalUserId: string; ticketId: string; originalMessageId: string }> {
+    const internalUserId = uuidv4();
+    await tenantTable('users').insert({
+      user_id: internalUserId,
+      tenant: tenantId,
+      username: `intraorg-tech-${internalUserId.slice(0, 8)}`,
+      email: params.internalEmail,
+      first_name: 'Intra-Org',
+      last_name: 'Technician',
+      hashed_password: 'not-a-real-hash',
+      user_type: 'internal',
+      is_inactive: false,
+      created_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('users').where({ user_id: internalUserId }).delete();
+    });
+
+    const ticketId = uuidv4();
+    const originalMessageId = `orig-intraorg-${uuidv4()}@mail`;
+    await tenantTable('tickets').insert({
+      tenant: tenantId,
+      ticket_id: ticketId,
+      ticket_number: `INTRAORG-${Math.floor(Math.random() * 1_000_000)}`,
+      title: 'Forwarded customer chain',
+      client_id: clientId,
+      status_id: statusId,
+      priority_id: priorityId,
+      board_id: boardId,
+      entered_by: enteredByUserId,
+      email_metadata: JSON.stringify({ messageId: originalMessageId, threadId: `thread-intraorg-${uuidv4()}` }),
+      entered_at: db.fn.now(),
+      updated_at: db.fn.now(),
+    });
+    cleanup.push(async () => {
+      await tenantTable('comments').where({ ticket_id: ticketId }).delete();
+      await deleteTicketRows(ticketId);
+    });
+
+    return { internalUserId, ticketId, originalMessageId };
+  }
+
+  it('Internal reply (Microsoft intra-org): same-org technician with no Authentication-Results comments on the threaded ticket', async () => {
+    const providerId = uuidv4();
+    const mailbox = `helpdesk-intraorg-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupMicrosoftProvider({
+      providerId,
+      mailbox,
+      subscriptionId: `sub-ms-${uuidv4()}`,
+    });
+    cleanup.push(async () => {
+      await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const internalEmail = `intraorg-tech-${uuidv4().slice(0, 6)}@example.com`;
+    const { internalUserId, ticketId, originalMessageId } = await seedIntraOrgThreadFixture({ internalEmail });
+
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId,
+      emailData: {
+        id: `reply-intraorg-${uuidv4()}`,
+        provider: 'microsoft',
+        providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: internalEmail, name: 'Intra-Org Technician' },
+        to: [{ email: mailbox, name: 'Helpdesk' }],
+        subject: 'FW: Forwarded customer chain',
+        inReplyTo: originalMessageId,
+        references: [originalMessageId],
+        body: { text: 'Forwarding the rest of the customer chain.', html: undefined },
+        attachments: [],
+        // Intra-tenant Exchange delivery: no Authentication-Results, only the org stamp.
+        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+      } as any,
+    });
+
+    expect(result.outcome).toBe('replied');
+    expect(result.outcome === 'replied' ? result.ticketId : null).toBe(ticketId);
+
+    const comments = await tenantTable('comments').where({ ticket_id: ticketId });
+    expect(comments).toHaveLength(1);
+    expect(comments[0].author_type).toBe('internal');
+    expect(comments[0].user_id).toBe(internalUserId);
+    expect(comments[0].contact_id ?? null).toBeNull();
+  });
+
+  it('Internal reply (Google): a forged Exchange internal-auth stamp stays quarantined on the thread-header path', async () => {
+    const providerId = uuidv4();
+    const mailbox = `helpdesk-g-stamp-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupInboundDefaults({ providerId, mailbox });
+    cleanup.push(async () => {
+      await tenantTable('gmail_processed_history').where({ provider_id: providerId }).delete();
+      await tenantTable('google_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const internalEmail = `g-stamp-tech-${uuidv4().slice(0, 6)}@example.com`;
+    const { ticketId, originalMessageId } = await seedIntraOrgThreadFixture({ internalEmail });
+
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId,
+      emailData: {
+        id: `reply-g-stamp-${uuidv4()}`,
+        provider: 'google',
+        providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: internalEmail, name: 'Intra-Org Technician' },
+        to: [{ email: mailbox, name: 'Helpdesk' }],
+        subject: 'FW: Forwarded customer chain',
+        inReplyTo: originalMessageId,
+        references: [originalMessageId],
+        body: { text: 'Header injected by an external sender.', html: undefined },
+        attachments: [],
+        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+      } as any,
+    });
+
+    expect(result.outcome).toBe('quarantined');
+    expect(result.outcome === 'quarantined' ? result.reason : null).toBe('unauthorized_thread_header_sender');
+
+    const comments = await tenantTable('comments').where({ ticket_id: ticketId });
+    expect(comments).toHaveLength(0);
+  });
+
+  it('quarantine surfacing: unauthorized_thread_header_sender records a ticket-linked row, dedupes redelivery, and throttles notifications per window', async () => {
+    const providerId = uuidv4();
+    const mailbox = `helpdesk-quarantine-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupInboundDefaults({ providerId, mailbox });
+    cleanup.push(async () => {
+      await tenantTable('inbound_email_quarantine').where({ provider_id: providerId }).delete();
+      await tenantTable('google_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const internalEmail = `quarantine-tech-${uuidv4().slice(0, 6)}@example.com`;
+    const { ticketId, originalMessageId } = await seedIntraOrgThreadFixture({ internalEmail });
+    const messageId = `<reply-quarantine-${uuidv4()}@mail>`;
+    const longSubject = `Re: ${'very long subject '.repeat(30)}`;
+    const deliver = () => processInboundEmailInApp({
+      tenantId,
+      providerId,
+      emailData: {
+        id: messageId,
+        provider: 'google',
+        providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: internalEmail, name: 'Forged Sender' },
+        to: [{ email: mailbox, name: 'Helpdesk' }],
+        subject: longSubject,
+        inReplyTo: originalMessageId,
+        references: [originalMessageId],
+        body: { text: 'Must never be stored.', html: undefined },
+        attachments: [],
+        headers: { 'X-MS-Exchange-Organization-AuthAs': 'Internal' },
+      } as any,
+    });
+
+    const first = await deliver();
+    expect(first.outcome).toBe('quarantined');
+    expect(first.diagnostics?.threading.failureReason ?? 'quarantined').toBe('quarantined');
+
+    const rows = await tenantTable('inbound_email_quarantine').where({ provider_id: providerId });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      reason: 'unauthorized_thread_header_sender',
+      matched_by: 'thread_headers',
+      ticket_id: ticketId,
+      mailbox,
+      sender: internalEmail,
+      status: 'open',
+    });
+    expect(rows[0].ticket_number).toMatch(/^INTRAORG-/);
+    expect(rows[0].subject.length).toBeLessThanOrEqual(200);
+    expect(rows[0].message_id_hash).toMatch(/^[0-9a-f]{64}$/);
+    // No body or header column exists at all.
+    expect(Object.keys(rows[0])).not.toContain('body');
+    expect(JSON.stringify(rows[0])).not.toContain('Must never be stored');
+
+    // The reason column is unconstrained: a reason added to QUARANTINE_REASONS later persists with no migration.
+    await expect(tenantTable('inbound_email_quarantine').insert({
+      tenant: tenantId, id: uuidv4(), provider_id: providerId, mailbox, sender: internalEmail, subject: 's',
+      received_at: db.fn.now(), reason: 'some_future_reason', matched_by: null, ticket_id: ticketId,
+      message_id_hash: 'f'.repeat(64), status: 'open',
+    })).resolves.toBeDefined();
+    await tenantTable('inbound_email_quarantine').where({ message_id_hash: 'f'.repeat(64) }).delete();
+
+    // Redelivery of the same Message-ID must not create a second row.
+    const second = await deliver();
+    expect(second.outcome).toBe('quarantined');
+    expect(await tenantTable('inbound_email_quarantine').where({ provider_id: providerId })).toHaveLength(1);
+
+    // Notification throttle: one claim per (tenant, mailbox, reason) per 15-minute window.
+    const { claimQuarantineNotificationWindow } = await import('../../services/email/inboundQuarantineNotificationService');
+    const claim = (id: string, reason = 'unauthorized_thread_header_sender') =>
+      claimQuarantineNotificationWindow(db, { tenant: tenantId, quarantineId: id, providerId, reason: reason as any });
+    expect(await claim(rows[0].id)).toBe(true);
+
+    const siblingId = uuidv4();
+    const insertSibling = (id: string, reason: string) => tenantTable('inbound_email_quarantine').insert({
+      tenant: tenantId, id, provider_id: providerId, mailbox, sender: internalEmail, subject: 's',
+      received_at: db.fn.now(), reason, matched_by: 'thread_headers', ticket_id: ticketId,
+      message_id_hash: uuidv4().replace(/-/g, '').padEnd(64, '0'), status: 'open',
+    });
+    await insertSibling(siblingId, 'unauthorized_thread_header_sender');
+    expect(await claim(siblingId)).toBe(false); // same reason inside the window
+    const otherReasonId = uuidv4();
+    await insertSibling(otherReasonId, 'co_managed_token_refused');
+    expect(await claim(otherReasonId, 'co_managed_token_refused')).toBe(true); // different reason is its own window
+
+    await tenantTable('inbound_email_quarantine')
+      .where({ id: rows[0].id })
+      .update({ notified_at: db.raw("now() - interval '16 minutes'") });
+    expect(await claim(siblingId)).toBe(true); // window elapsed
+  });
+
+  it('Internal reply (Microsoft): a verified list rewrite alone does not grant an internal identity', async () => {
+    const providerId = uuidv4();
+    const mailbox = `helpdesk-rewrite-${uuidv4().slice(0, 6)}@example.com`;
+    const { defaultsId } = await setupMicrosoftProvider({
+      providerId,
+      mailbox,
+      subscriptionId: `sub-ms-${uuidv4()}`,
+    });
+    cleanup.push(async () => {
+      await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).delete();
+      await tenantTable('email_providers').where({ id: providerId }).delete();
+      await tenantTable('inbound_ticket_defaults').where({ id: defaultsId }).delete();
+    });
+
+    const internalEmail = `rewrite-tech-${uuidv4().slice(0, 6)}@example.com`;
+    const { ticketId, originalMessageId } = await seedIntraOrgThreadFixture({ internalEmail });
+
+    const result = await processInboundEmailInApp({
+      tenantId,
+      providerId,
+      emailData: {
+        id: `reply-rewrite-${uuidv4()}`,
+        provider: 'microsoft',
+        providerId,
+        tenant: tenantId,
+        receivedAt: new Date().toISOString(),
+        from: { email: internalEmail, name: 'Intra-Org Technician' },
+        to: [{ email: mailbox, name: 'Helpdesk' }],
+        subject: 'FW: Forwarded customer chain',
+        inReplyTo: originalMessageId,
+        references: [originalMessageId],
+        body: { text: 'Relayed through a verified list.', html: undefined },
+        attachments: [],
+        headers: { 'x-resolved-original-sender': internalEmail },
+      } as any,
+    });
+
+    expect(result.outcome).toBe('quarantined');
+    expect(result.outcome === 'quarantined' ? result.reason : null).toBe('unauthorized_thread_header_sender');
+
+    const comments = await tenantTable('comments').where({ ticket_id: ticketId });
+    expect(comments).toHaveLength(0);
+  });
+
   it('Contact reply match: reply-token threading stores contact-authored comment when sender has no user', async () => {
     const providerId = uuidv4();
     const mailbox = `support-ms-contact-reply-${uuidv4().slice(0, 6)}@example.com`;
@@ -3188,6 +3662,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       comment_id: null,
       project_id: null,
       created_at: db.fn.now(),
+      expires_at: new Date(Date.now() + 60_000),
     });
     cleanup.push(async () => {
       await tenantTable('email_reply_tokens').where({ token: replyToken }).delete();
@@ -3210,7 +3685,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('microsoft', contactEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${contactEmail.split('@')[1]}`,
         },
@@ -3299,7 +3773,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: 'Hello', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('google', contactEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${contactEmail.split('@')[1]}`,
         },
@@ -3464,7 +3937,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: 'Hello', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('google', senderEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${senderEmail.split('@')[1]}`,
         },
@@ -3554,7 +4026,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject,
         body: { text: 'Hello', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('google', senderEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${senderEmail.split('@')[1]}`,
         },
@@ -4142,10 +4613,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     expect(audit.details).toMatchObject({
       emailId: `<${messageId}>`,
       senderEmail: internalEmail,
-      authResults: {
-        provider: 'microsoft',
-        author: { authorization: 'confirmation_required', provenance: 'receiving_mailbox_only' },
-      },
+      authResults: null,
     });
 
     cleanup.push(async () => {
@@ -4155,7 +4623,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
     });
   });
 
-  it('does not let a forged DMARC header grant internal authorship to a matched From address', async () => {
+  it('does not mark an authenticated, matched internal sender as unmatched', async () => {
     const providerId = uuidv4();
     const mailbox = `support-auth-match-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupInboundDefaults({ providerId, mailbox });
@@ -4212,8 +4680,8 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       .first<any>();
     expect(ticket).toBeDefined();
     const comment = await tenantTable('comments').where({ ticket_id: ticket.ticket_id }).first<any>();
-    expect(comment).toMatchObject({ author_type: 'client', user_id: null });
-    expect(comment.metadata).toMatchObject({ unmatchedSender: true });
+    expect(comment).toMatchObject({ author_type: 'internal', user_id: internalUserId });
+    expect(comment.metadata).toMatchObject({ unmatchedSender: false });
 
     cleanup.push(async () => {
       await tenantTable('comments').where({ ticket_id: ticket.ticket_id }).delete();
@@ -4275,7 +4743,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         subject: 'Contact normalized sender subject',
         body: { text: 'Hello', html: undefined },
         attachments: [],
-        senderAuthentication: verifiedContactEvidence('google', canonicalEmail.split('@')[1]),
         headers: {
           'authentication-results': `mx.example.com; dkim=pass header.d=${canonicalEmail.split('@')[1]}`,
         },
@@ -4397,7 +4864,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
   });
 
   it('Attachments: attachment failure does not prevent reply comment creation', async () => {
-    await seedClientContactSender('sender@example.com');
     storageUploadMock.mockImplementation(async (buffer: Buffer, storagePath: string) => {
       if (buffer.toString() === 'attachment') throw new Error('simulated upload failure');
       return { path: storagePath };
@@ -4444,6 +4910,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       comment_id: null,
       project_id: null,
       created_at: db.fn.now(),
+      expires_at: new Date(Date.now() + 60_000),
     });
     cleanup.push(async () => {
       await tenantTable('email_reply_tokens').where({ token: replyToken }).delete();
@@ -4466,8 +4933,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
           html: undefined,
         },
         attachments: [{ id: 'att-1', name: 'file.txt', contentType: 'text/plain', size: 10, content: Buffer.from('attachment').toString('base64') }],
-        senderAuthentication: verifiedContactEvidence('microsoft', 'example.com'),
-        headers: dkimPassHeaders('sender@example.com'),
       } as any,
     });
 
@@ -4484,7 +4949,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
   });
 
   it('Idempotency: replay same reply email does not create duplicate comments', async () => {
-    await seedClientContactSender('sender@example.com');
     const providerId = uuidv4();
     const mailbox = `support-idem-reply-${uuidv4().slice(0, 6)}@example.com`;
     const { defaultsId } = await setupMicrosoftProvider({
@@ -4526,6 +4990,7 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       comment_id: null,
       project_id: null,
       created_at: db.fn.now(),
+      expires_at: new Date(Date.now() + 60_000),
     });
     cleanup.push(async () => {
       await tenantTable('email_reply_tokens').where({ token: replyToken }).delete();
@@ -4546,8 +5011,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
         html: undefined,
       },
       attachments: [],
-      senderAuthentication: verifiedContactEvidence('microsoft', 'example.com'),
-      headers: dkimPassHeaders('sender@example.com'),
     } as any;
 
     const first = await processInboundEmailInApp({ tenantId, providerId, emailData });
@@ -4669,7 +5132,6 @@ describeDb('Inbound email in-app processing via webhooks (integration)', () => {
       subject,
       body: { text: 'Hello', html: undefined },
       attachments: [],
-      senderAuthentication: verifiedContactEvidence('google', senderEmail.split('@')[1]),
       headers: {
         'authentication-results': `mx.example.com; dkim=pass header.d=${senderEmail.split('@')[1]}`,
       },

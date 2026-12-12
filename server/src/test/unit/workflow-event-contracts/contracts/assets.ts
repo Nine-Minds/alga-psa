@@ -1,10 +1,14 @@
 import {
   buildAssetAssignedPayload,
+  buildAssetCheckedInPayload,
+  buildAssetCheckedOutPayload,
   buildAssetCreatedPayload,
   buildAssetCustodyChangedPayload,
   buildAssetUnassignedPayload,
   buildAssetUpdatedPayload,
   buildAssetWarrantyExpiringPayload,
+  buildCheckoutAcceptedPayload,
+  buildCheckoutDeclinedPayload,
   computeAssetWarrantyExpiring,
 } from '@alga-psa/workflow-streams';
 import type { EmitterContracts } from '../registryTypes';
@@ -18,6 +22,7 @@ import { IDS, NOW, EARLIER } from '../fixtures';
 
 const ASSET_ACTIONS = 'packages/assets/src/actions/assetActions.ts';
 const ASSET_SERVICE = 'server/src/lib/api/services/AssetService.ts';
+const CHECKOUT_MODEL = 'shared/models/assetCheckoutModel.ts';
 const CUSTODY_CORE = 'packages/assets/src/lib/custody/publishCustodyChanged.ts';
 const WARRANTY_SOURCE = 'packages/jobs/src/lib/dateTriggers/sources/assetWarrantyEnd.ts';
 
@@ -27,7 +32,11 @@ type AssetEventType =
   | 'ASSET_ASSIGNED'
   | 'ASSET_UNASSIGNED'
   | 'ASSET_WARRANTY_EXPIRING'
-  | 'ASSET_CUSTODY_CHANGED';
+  | 'ASSET_CUSTODY_CHANGED'
+  | 'ASSET_CHECKED_OUT'
+  | 'ASSET_CHECKED_IN'
+  | 'CHECKOUT_ACCEPTED'
+  | 'CHECKOUT_DECLINED';
 
 const user = { actor: { actorType: 'USER' as const, actorUserId: IDS.user }, occurredAt: NOW };
 
@@ -141,6 +150,44 @@ export const assetContracts = {
             assignedAt: NOW,
           }),
       },
+      {
+        // checked out to a contact holder via the checkout engine
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: user,
+        build: () =>
+          buildAssetAssignedPayload({
+            assetId: IDS.asset,
+            newOwnerType: 'contact',
+            newOwnerId: IDS.contact,
+            assignedAt: NOW,
+          }),
+      },
+      {
+        // transferred from a contact holder to a user holder via the checkout engine
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: user,
+        build: () =>
+          buildAssetAssignedPayload({
+            assetId: IDS.asset,
+            previousOwnerType: 'contact',
+            previousOwnerId: IDS.contact,
+            newOwnerType: 'user',
+            newOwnerId: IDS.user,
+            assignedAt: NOW,
+          }),
+      },
+      {
+        // checked out to a location holder via the checkout engine
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetAssignedPayload({
+            assetId: IDS.asset,
+            newOwnerType: 'location',
+            newOwnerId: IDS.location,
+            assignedAt: NOW,
+          }),
+      },
     ],
   },
   ASSET_UNASSIGNED: {
@@ -156,6 +203,32 @@ export const assetContracts = {
             previousOwnerId: IDS.ticket,
             unassignedAt: NOW,
             reason: 'manual_detach',
+          }),
+      },
+      {
+        // checked in from a contact holder via the checkout engine
+        site: `${CHECKOUT_MODEL}#checkIn`,
+        ctx: user,
+        build: () =>
+          buildAssetUnassignedPayload({
+            assetId: IDS.asset,
+            previousOwnerType: 'contact',
+            previousOwnerId: IDS.contact,
+            unassignedAt: NOW,
+            reason: 'Returned in good condition',
+          }),
+      },
+      {
+        // prior holder closed during a transfer checkout
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetUnassignedPayload({
+            assetId: IDS.asset,
+            previousOwnerType: 'location',
+            previousOwnerId: IDS.location,
+            unassignedAt: NOW,
+            reason: 'transfer',
           }),
       },
     ],
@@ -214,5 +287,157 @@ export const assetContracts = {
           }),
       },
     ],
+  },
+  ASSET_CHECKED_OUT: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: user,
+        build: () =>
+          buildAssetCheckedOutPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            holderName: 'Jane Doe',
+            expectedCheckinAt: '2026-08-01T12:00:00.000Z',
+            source: 'manual',
+            acceptanceState: 'not_required',
+            checkedOutAt: NOW,
+            checkedOutByUserId: IDS.user,
+            note: 'Issued laptop',
+          }),
+      },
+      {
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckedOutPayload({
+            checkoutId: IDS.interaction,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.user,
+            holderName: 'Alex Rivera',
+            source: 'rmm',
+            acceptanceState: 'not_required',
+            checkedOutAt: NOW,
+            transfer: true,
+            previousCheckoutId: IDS.note,
+          }),
+      },
+    ],
+  },
+  ASSET_CHECKED_IN: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#checkIn`,
+        ctx: user,
+        build: () =>
+          buildAssetCheckedInPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            holderName: 'Jane Doe',
+            expectedCheckinAt: '2026-08-01T12:00:00.000Z',
+            source: 'manual',
+            acceptanceState: 'not_required',
+            checkedInAt: NOW,
+            checkedInByUserId: IDS.user,
+            note: 'Returned clean',
+            status: 'in_stock',
+            previousStatus: 'active',
+            locationId: IDS.location,
+          }),
+      },
+      {
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckedInPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            holderName: 'Jane Doe',
+            source: 'manual',
+            acceptanceState: 'not_required',
+            checkedInAt: NOW,
+            note: 'Reassigned to new holder',
+            transfer: true,
+          }),
+      },
+    ],
+  },
+  CHECKOUT_ACCEPTED: {
+    status: 'no-product-emitter',
+    ticket: 'alga-2026-0002944',
+    reason: 'Catalogued in S5; product emitter lands with the checkout acceptance flow in S31.',
+    builderProbe: {
+      site: 'shared/workflow/streams/domainEventBuilders/assetEventBuilders.ts#buildCheckoutAcceptedPayload',
+      ctx: { actor: { actorType: 'CONTACT', actorContactId: IDS.contact }, occurredAt: NOW },
+      build: () =>
+        buildCheckoutAcceptedPayload({
+          checkoutId: IDS.note,
+          itemKind: 'asset',
+          itemId: IDS.asset,
+          assetId: IDS.asset,
+          clientId: IDS.client,
+          holderKind: 'contact',
+          holderId: IDS.contact,
+          acceptanceRequestId: IDS.document,
+          decisionId: IDS.otherDocument,
+          method: 'email_link',
+          signerName: 'Jane Doe',
+          signerEmail: 'jane@acme.example',
+          agreementVersion: '1',
+          agreementHash: 'sha256:abcdef123456',
+          acceptedAt: NOW,
+        }),
+    },
+  },
+  CHECKOUT_DECLINED: {
+    status: 'no-product-emitter',
+    ticket: 'alga-2026-0002944',
+    reason: 'Catalogued in S5; product emitter lands with the checkout acceptance flow in S31.',
+    builderProbe: {
+      site: 'shared/workflow/streams/domainEventBuilders/assetEventBuilders.ts#buildCheckoutDeclinedPayload',
+      ctx: { actor: { actorType: 'CONTACT', actorContactId: IDS.contact }, occurredAt: NOW },
+      build: () =>
+        buildCheckoutDeclinedPayload({
+          checkoutId: IDS.note,
+          itemKind: 'asset',
+          itemId: IDS.asset,
+          assetId: IDS.asset,
+          clientId: IDS.client,
+          holderKind: 'contact',
+          holderId: IDS.contact,
+          acceptanceRequestId: IDS.document,
+          decisionId: IDS.otherDocument,
+          method: 'portal',
+          signerName: 'Jane Doe',
+          signerEmail: 'jane@acme.example',
+          comment: 'Wrong serial number delivered',
+          declinedAt: NOW,
+        }),
+    },
   },
 } satisfies Pick<EmitterContracts, AssetEventType>;

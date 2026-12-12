@@ -56,6 +56,19 @@
     "manageLicense": "Licentie beheren",
     "ariaLabel": "Licentiestatus",
     "dismiss": "Sluiten",
+    "subscriptionEnding": "Uw Pro-abonnement is opgezegd. Pro eindigt op {{date}}. Abonneer opnieuw om Pro te behouden.",
+    "subscriptionEndingNoDate": "Uw Pro-abonnement is opgezegd. Abonneer opnieuw om Pro te behouden.",
+    "subscriptionLapsed": "U gebruikt nu de gratis editie. Abonneer opnieuw om Pro te herstellen.",
+    "resubscribe": "Opnieuw abonneren",
+    "termEnds": "Uw Pro-toegang eindigt op {{date}}. Verleng om Pro te behouden.",
+    "termEndsNoDate": "Uw Pro-periode loopt af. Verleng om Pro te behouden.",
+    "paymentFailed": "Betaling mislukt — we proberen het opnieuw op {{date}}. Werk uw betaalmethode bij om Pro te behouden.",
+    "paymentFailedNoRetry": "Betaling mislukt. Werk uw betaalmethode bij om Pro te behouden.",
+    "paymentFailedEndsOn": "Pro eindigt op {{date}} als de betaling blijft mislukken.",
+    "paymentFailedEnded": "Pro is beëindigd — betaling mislukt. Uw appliance draait Essentials.",
+    "paymentFailedEndedEnding": "Uw Pro-abonnement is beëindigd — betaling mislukt. Pro blijft actief tot {{date}}. Abonneer opnieuw om Pro te behouden.",
+    "paymentFailedEndedEndingNoDate": "Uw Pro-abonnement is beëindigd — betaling mislukt. Abonneer opnieuw om Pro te behouden.",
+    "updatePaymentMethod": "Betaalmethode bijwerken",
     "licenseExpiresIn_few": "De licentie verloopt over {{count}} dagen. Verleng om serviceonderbreking te voorkomen.",
     "licenseExpiresIn_many": "De licentie verloopt over {{count}} dagen. Verleng om serviceonderbreking te voorkomen.",
     "trialDaysRemaining_few": "Pro-proefperiode actief — nog {{count}} dagen.",
@@ -125,7 +138,9 @@
     "completing": "Voltooien...",
     "more": "Meer",
     "closeDialog": "Dialoogvenster sluiten",
-    "clearSearch": "Zoekopdracht wissen"
+    "insertField": "Veld invoegen",
+    "clearSearch": "Zoekopdracht wissen",
+    "exportCsv": "CSV exporteren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -224,7 +239,8 @@
       "textTooLong": "Labeltekst te lang (maximaal 50 tekens)",
       "textInvalidCharacters": "De labeltekst bevat ongeldige tekens",
       "backgroundColorInvalid": "Ongeldige indeling voor achtergrondkleur. Dit moet een geldige hexadecimale kleurcode zijn (bijv. #FF0000)",
-      "textColorInvalid": "Ongeldige indeling voor tekstkleur. Dit moet een geldige hexadecimale kleurcode zijn (bijv. #FFFFFF)"
+      "textColorInvalid": "Ongeldige indeling voor tekstkleur. Dit moet een geldige hexadecimale kleurcode zijn (bijv. #FFFFFF)",
+      "creationRestricted": "U kunt alleen bestaande tags toepassen."
     }
   },
   "time": {
@@ -741,6 +757,7 @@
       "pending": "In behandeling",
       "error": "Document kon niet worden geüpload",
       "fileError": "Bestand kon niet worden geüpload",
+      "fileTooLarge": "Dit bestand is {{size}}. De huidige limiet is {{limit}} per bestand.",
       "associatedEntityTypeLabel": "Koppelen aan",
       "noAssociation": "Geen koppeling",
       "selectAssociatedEntityError": "Selecteer een gekoppelde entiteit voordat u uploadt.",
@@ -752,7 +769,16 @@
       "emptyDropMessage": "Er zijn geen bestanden ontvangen. Sla de bijlage of e-mail op uw computer op en sleep het opgeslagen bestand hierheen of gebruik ‘Bestanden bladeren’.",
       "uploadInProgress": "Er is al een upload bezig. Wacht tot deze is voltooid voordat u meer bestanden toevoegt.",
       "refreshFailed": "Uw bestanden zijn geüpload, maar de documentenlijst kon niet worden vernieuwd. Herlaad de pagina om ze te zien.",
-      "clearResults": "Resultaten wissen"
+      "clearResults": "Resultaten wissen",
+      "typeNotAllowed": "Dit bestandstype is niet toegestaan. Kies een ander bestand.",
+      "permissionDenied": "U hebt geen toestemming om hier documenten te uploaden.",
+      "networkFailed": "De verbinding is verbroken en de upload kon niet worden hervat. Controleer uw verbinding en probeer het opnieuw.",
+      "sessionGone": "Deze upload is verlopen voordat hij klaar was. Start hem opnieuw.",
+      "cancelled": "Geannuleerd",
+      "cancelUpload": "Upload annuleren",
+      "tryAgain": "Opnieuw proberen",
+      "progress": "{{committed}} van {{total}}",
+      "progressLabel": "Uploadvoortgang van {{name}}"
     },
     "folders": {
       "root": "Hoofdmap",
@@ -766,7 +792,8 @@
       "collapse": "Mappen samenvouwen",
       "allDocuments": "Alle documenten",
       "expand": "Mappen tonen",
-      "deleteTitle": "Map verwijderen"
+      "deleteTitle": "Map verwijderen",
+      "show": "Mappen tonen"
     },
     "folderManager": {
       "title": "Nieuwe map maken",
@@ -828,6 +855,28 @@
     "huduTab": {
       "documentsTabLabel": "Documenten",
       "tabLabel": "Hudu"
+    },
+    "fallbackUserName": "Gebruiker",
+    "selectOrCreate": "Selecteer een document of maak een nieuw document aan.",
+    "actions": {
+      "markdown": "Markdown",
+      "print": "Afdrukken",
+      "edit": "Bewerken",
+      "upload": "Uploaden",
+      "closePreview": "Voorbeeld sluiten",
+      "cancel": "Annuleren",
+      "save": "Opslaan",
+      "saving": "Bezig met opslaan..."
+    },
+    "viewMode": {
+      "grid": "Raster",
+      "list": "Lijst"
+    },
+    "unsavedChanges": {
+      "title": "Niet-opgeslagen wijzigingen",
+      "message": "Weet u zeker dat u wilt annuleren? Alle niet-opgeslagen wijzigingen gaan verloren.",
+      "confirm": "Wijzigingen verwerpen",
+      "cancel": "Doorgaan met bewerken"
     }
   },
   "fields": {
@@ -860,7 +909,22 @@
       "verify": "Verifiëren",
       "title": "Heel eenvoudig",
       "instructions": "Voer de 6-cijferige code uit uw authenticator-app in.",
-      "digitsLeft": "Nog {{count}} cijfers"
+      "digitsLeft": "Nog {{count}} cijfers",
+      "enroll": {
+        "title": "Tweefactorauthenticatie instellen",
+        "instructions": "Uw organisatie verplicht tweefactorauthenticatie. Scan de QR-code met een authenticator-app en voer vervolgens de code van 6 cijfers in.",
+        "qrAlt": "QR-code voor uw authenticator-app",
+        "manualKey": "Of voer deze sleutel handmatig in:",
+        "cancel": "Annuleren",
+        "errors": {
+          "invalid_credentials": "Uw e-mailadres of wachtwoord is niet meer geldig. Meld u opnieuw aan.",
+          "enrollment_not_required": "Voor dit account is geen installatie nodig. Meld u opnieuw aan.",
+          "invalid_code": "Deze code is ongeldig. Probeer het opnieuw.",
+          "rate_limited": "Te veel pogingen. Wacht een paar minuten en probeer het opnieuw.",
+          "captcha_required": "Voltooi eerst de verificatie op de aanmeldpagina.",
+          "unavailable": "Instellen is momenteel niet beschikbaar. Probeer het opnieuw."
+        }
+      }
     },
     "messages": {
       "handoffMissingToken": "Het login-overdrachtstoken ontbreekt of is ongeldig. Log opnieuw in.",
@@ -870,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail verzonden! Controleer uw inbox.",
       "resendFailed": "E-mail opnieuw verzenden is mislukt. Probeer het opnieuw.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
       "didntReceive": "E-mail niet ontvangen?"
     },
@@ -1392,10 +1458,12 @@
     "toDate": "Tot",
     "noResults": "Geen resultaten gevonden",
     "searchPlaceholder": "Zoeken...",
-    "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen"
+    "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
+    "selected": "Geselecteerd"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant toevoegen",
+    "clientsSelectedCount": "{{count}} klanten",
     "addNewContact": "Nieuwe contactpersoon toevoegen",
     "loadingUsers": "Gebruikers laden...",
     "errorLoadingUsers": "Fout bij laden van gebruikers",
@@ -1410,7 +1478,19 @@
     "unnamedUser": "Naamloze gebruiker",
     "unnamedTeam": "Naamloos team",
     "userPicker": "Gebruikerskiezer",
-    "noUsersFound": "Geen gebruikers gevonden"
+    "noUsersFound": "Geen gebruikers gevonden",
+    "contactRemoteLocation": "Op afstand",
+    "selectBoard": "Bord selecteren",
+    "activeBoards": "Actieve borden",
+    "inactiveBoards": "Inactieve borden",
+    "allBoards": "Alle borden",
+    "boardPicker": "Bordkiezer",
+    "filterByStatus": "Filteren op status",
+    "statusFilter": "Statusfilter",
+    "boards": "Borden",
+    "inactiveSuffix": "(Inactief)",
+    "searchClients": "Klanten zoeken...",
+    "noClientsFound": "Geen klanten gevonden."
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetype selecteren...",
@@ -1611,14 +1691,49 @@
       "printing": "Voorbereiden…",
       "print": "Afdrukken",
       "reason": "Reden",
+      "sizeMismatch": "Deze indeling is kleiner dan het label waarvoor dit sjabloon is ontworpen. Druk in plaats daarvan af op het eigen formaat van het sjabloon.",
       "skipFailures": "Deze overslaan en de rest afdrukken",
       "skipped_one": "{{count}} record is overgeslagen omdat het niet kon worden geopend.",
       "skipped_other": "{{count}} records zijn overgeslagen omdat ze niet konden worden geopend.",
+      "missingImages_one": "{{count}} afbeelding in de ticketbeschrijvingen kon niet worden opgenomen. Deze is gemarkeerd op het werkblad.",
+      "missingImages_other": "{{count}} afbeeldingen in de ticketbeschrijvingen konden niet worden opgenomen. Ze zijn gemarkeerd op de werkbladen.",
+      "unavailableImages_one": "{{count}} afbeelding in de ticketbeschrijvingen kon niet uit de opslag worden gelezen. Deze is gemarkeerd op het werkblad; probeer later opnieuw af te drukken.",
+      "unavailableImages_other": "{{count}} afbeeldingen in de ticketbeschrijvingen konden niet uit de opslag worden gelezen. Ze zijn gemarkeerd op de werkbladen; probeer later opnieuw af te drukken.",
       "template": "Sjabloon",
       "ticketTitle": "Werklabels afdrukken",
       "tooMany": "U kunt maximaal {{max}} labels tegelijk afdrukken.",
       "unnamedAsset": "Naamloze asset",
-      "useTemplate": "{{template}} gebruiken"
+      "useTemplate": "{{template}} gebruiken",
+      "copiesPerAsset": "Exemplaren per asset",
+      "adjacentCopies": "De exemplaren van elke asset worden samen afgedrukt.",
+      "productTitle": "Productlabels afdrukken",
+      "quantityPerProduct": "Aantal labels per product",
+      "quantityPerRow": "Of stel een aantal per product in",
+      "adjacentQuantities": "De labels van elk product worden samen afgedrukt.",
+      "batches": "{{total}} labels worden afgedrukt in {{batches}} batches van maximaal {{max}}, elk een eigen PDF, op volgorde.",
+      "confirmLargeJob": "Ja, alle {{total}} labels afdrukken",
+      "openEachBatch": "Elke batch is een eigen PDF en alleen de eerste is automatisch geopend. Open de andere om ze af te drukken.",
+      "openBatch": "Batch {{index}} van {{total}} openen",
+      "templatePaperWarning": "Deze sjabloon wordt op een volledig vel afgedrukt. Kies „Sjabloonformaat gebruiken“ (of een indeling voor een volledig vel), anders past de inhoud niet op het label.",
+      "paperMismatchWarning": "Deze sjabloon is ontworpen voor {{template}}, maar de geselecteerde indeling print op {{layout}}. Kies „Sjabloonformaat gebruiken“ of de passende indeling voor volle vellen, anders past de inhoud niet.",
+      "smallerThanLayoutWarning": "Deze sjabloon is ontworpen voor labels van {{template}}, maar de geselecteerde indeling print labels van {{layout}}. Elk label zou in de hoek van zijn vak worden afgedrukt en op geen enkel label van het materiaal uitkomen. Kies „Sjabloonformaat gebruiken“ om op het eigen formaat van de sjabloon af te drukken.",
+      "worksheetPageSizeError": "Het werkblad past niet bij de geselecteerde printindeling. Gebruik „Sjabloonformaat gebruiken“ of een indeling met hetzelfde papier als de sjabloon.",
+      "worksheetTextOverflowError": "Dit werkblad bevat tekst die niet past. Pas de indeling aan of verkort de inhoud voordat u afdrukt.",
+      "worksheetMixedBatchError": "Klantenwerkbladen kunnen niet samen met andere labels worden afgedrukt. Druk ze afzonderlijk af."
+    },
+    "layout": {
+      "template-preferred": "Sjabloonformaat gebruiken",
+      "roll-4x2": "Eén per label (rol van 4 × 2 in)",
+      "letter-2x5": "Letter-vel, 2 × 5 (Avery 5163-stijl)",
+      "a4-2x7": "A4-vel, 2 × 7 (99,1 × 38,1 mm-stijl)",
+      "a4-full": "A4-vel, één per pagina",
+      "letter-full": "Letter-vel, één per pagina"
+    },
+    "paper": {
+      "a4": "A4-vel",
+      "letter": "Letter-vel",
+      "legal": "Legal-vel",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1681,6 +1796,13 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "unreadDot": "Ongelezen notificaties",
+    "reconnecting": "Opnieuw verbinden...",
+    "unreadCount_one": "{{count}} ongelezen notificatie",
+    "unreadCount_other": "{{count}} ongelezen notificaties",
+    "unreadCount_few": "{{count}} ongelezen notificaties",
+    "unreadCount_many": "{{count}} ongelezen notificaties",
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "detail": {
@@ -1711,7 +1833,14 @@
       "assigned": "Toegewezen:",
       "performedBy": "door {{name}}",
       "internal": "Intern"
-    }
+    },
+    "title": "Meldingen",
+    "reconnectingToServer": "Opnieuw verbinden met de server...",
+    "refresh": "Vernieuwen",
+    "markAllAsRead": "Alles als gelezen markeren",
+    "markAllRead": "Alles als gelezen markeren",
+    "emptyTitle": "Geen meldingen",
+    "emptyDescription": "U bent helemaal op de hoogte!"
   },
   "importConflicts": {
     "title": "Importconflicten oplossen",
@@ -1785,6 +1914,9 @@
       },
       "newTag": {
         "placeholder": "Nieuw label"
+      },
+      "existingTag": {
+        "placeholder": "Bestaande tag"
       }
     },
     "actions": {
@@ -1822,7 +1954,10 @@
     "teamsCall": "Bellen in Microsoft Teams",
     "threecxCall": "Bellen via 3CX",
     "threecxDialing": "Bellen vanaf uw 3CX-toestel",
-    "threecxFailed": "De PBX kon de oproep niet plaatsen"
+    "threecxFailed": "De PBX kon de oproep niet plaatsen",
+    "yeastarCall": "Bellen via Yeastar",
+    "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
+    "yeastarFailed": "De PBX kon de oproep niet plaatsen"
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",
@@ -2214,5 +2349,11 @@
   },
   "entityChip": {
     "moreTags": "{{count}} meer tags: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Focusmodus",
+      "exit": "Focusmodus verlaten"
+    }
   }
 }

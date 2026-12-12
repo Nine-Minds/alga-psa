@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { commercialTimeEntryRowFilter } from "../../../test-utils/commercialTimeEntryMock";
 
 import {
   findOrCreateCurrentBucketUsageRecord,
@@ -34,6 +35,8 @@ type ClientContractRow = {
   contract_line_id: string;
   start_date: string;
   billing_frequency: string;
+  client_billing_cycle: string;
+  owning_client_id: string;
   cadence_owner: "client" | "contract" | null;
 };
 
@@ -43,6 +46,8 @@ const PRIMARY_ASSIGNMENT: ClientContractRow = {
   contract_line_id: "contract-line-1",
   start_date: "2025-01-01",
   billing_frequency: "monthly",
+  client_billing_cycle: "monthly",
+  owning_client_id: "client-1",
   cadence_owner: "client",
 };
 
@@ -97,6 +102,9 @@ function buildBucketUsageTransaction(config: {
   };
 
   const listRowsFor = (tableName: string): unknown[] => {
+    if (tableName === "client_billing_profiles") {
+      return [{ billing_profile_id: "default-profile", is_default: true, is_active: true }];
+    }
     if (tableName === "contract_line_service_configuration") {
       // The line's roster of configured services — the catch-all draw set.
       return lineConfiguredServices.map((service_id) => ({ service_id }));
@@ -292,6 +300,13 @@ function buildBucketUsageUpdateTransaction(config: {
     builder.andOnVal = vi.fn().mockImplementation(() => builder);
     builder.select = vi.fn().mockImplementation(() => builder);
     builder.sum = vi.fn().mockImplementation(() => builder);
+    const rowFilters: Array<(row: Record<string, any>) => boolean> = [];
+    builder.whereRaw = vi.fn().mockImplementation((sql: string) => {
+      const commercialOnly = commercialTimeEntryRowFilter(sql);
+      if (!commercialOnly) throw new Error(`Unsupported whereRaw expression: ${sql}`);
+      rowFilters.push(commercialOnly);
+      return builder;
+    });
 
     // List reads are awaited directly (`await q.select(...)`): make the
     // builder thenable. `.first()` still works because chainable methods keep
@@ -301,7 +316,7 @@ function buildBucketUsageUpdateTransaction(config: {
         reject(new Error(`${tableName} aggregation failed`));
         return;
       }
-      resolve(listRowsFor(tableName));
+      resolve(listRowsFor(tableName).filter((row) => rowFilters.every((keep) => keep(row as Record<string, any>))));
     };
 
     builder.first = vi.fn().mockImplementation(async () => {

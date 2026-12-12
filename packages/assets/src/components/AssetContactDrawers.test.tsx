@@ -12,9 +12,10 @@ import { ContactDrawerContext } from '@alga-psa/ui';
 
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { ContactAssetsSection } from './ContactAssetsSection';
+import { AssetSurfaceAccessProvider } from '../context/AssetSurfaceAccessContext';
 
 const mockLoadDrawerData = vi.fn();
-const mockGetContactAssignedAssets = vi.fn();
+const mockGetHolderEquipment = vi.fn();
 const mockGetContactSharedWorkspaces = vi.fn();
 
 vi.mock('../actions/assetDrawerActions', () => ({
@@ -22,7 +23,9 @@ vi.mock('../actions/assetDrawerActions', () => ({
 }));
 vi.mock('../actions/assetAssignmentActions', () => ({
   assignAssetContact: vi.fn(),
-  getContactAssignedAssets: (...args: unknown[]) => mockGetContactAssignedAssets(...args),
+}));
+vi.mock('../actions/holderEquipmentActions', () => ({
+  getHolderEquipment: (...args: unknown[]) => mockGetHolderEquipment(...args),
 }));
 vi.mock('../actions/assetGroupActions', () => ({
   getContactSharedWorkspaces: (...args: unknown[]) => mockGetContactSharedWorkspaces(...args),
@@ -54,8 +57,17 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
 
+vi.mock('@alga-psa/ui/components/Badge', () => ({
+  Badge: ({ children }: any) => <span>{children}</span>,
+}));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, variant: _v, size: _s, ...props }: any) => <button {...props}>{children}</button>,
+  Button: ({ children, variant: _v, size: _s, asChild, ...props }: any) =>
+    asChild && React.isValidElement(children)
+      ? React.cloneElement(children as React.ReactElement<any>, props)
+      : <button {...props}>{children}</button>,
+}));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
   ContactPicker: ({ id }: any) => <div id={id} />,
@@ -65,16 +77,57 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/bento', () => ({
-  BentoTile: ({ children, id }: any) => <section id={id}>{children}</section>,
+  BentoTile: ({ children, id, action }: any) => <section id={id}>{action}{children}</section>,
   BentoTileEmpty: ({ children, id }: any) => <div id={id}>{children}</div>,
+  BentoTileEmptyScope: ({ children }: any) => <>{children}</>,
 }));
 
 describe('asset ↔ contact drawers', () => {
   beforeEach(() => {
     mockLoadDrawerData.mockReset().mockResolvedValue({ data: { asset: { asset_id: 'a-1' } }, error: null });
-    mockGetContactAssignedAssets.mockReset().mockResolvedValue([
-      { assignment_id: 'as-1', asset_id: 'a-1', asset_name: 'Dorothy laptop', asset_type: 'workstation', asset_tag: 'OZ-1', asset_status: 'active' },
-    ]);
+    mockGetHolderEquipment.mockReset().mockResolvedValue({
+      holder: {
+        holder_kind: 'contact',
+        holder_id: 'contact-1',
+        holder_name: 'Dorothy Gale',
+        client_id: 'c-1',
+        client_name: 'Kansas Inc',
+        email: 'dorothy@oz.test',
+        location_address: null,
+        generated_at: '2026-12-11T12:00:00.000Z',
+      },
+      summary: {
+        asset_count: 1,
+        license_seat_count: 0,
+        accessory_line_count: 0,
+        accessory_quantity_total: 0,
+        component_line_count: 0,
+        component_quantity_total: 0,
+      },
+      assets: [
+        {
+          checkout_id: 'co-1',
+          asset_id: 'a-1',
+          asset_name: 'Dorothy laptop',
+          asset_type: 'workstation',
+          asset_tag: 'OZ-1',
+          serial_number: null,
+          asset_status: 'active',
+          client_id: 'c-1',
+          client_name: 'Kansas Inc',
+          checked_out_at: '2026-12-01T10:00:00.000Z',
+          expected_checkin_at: null,
+          acceptance_state: 'not_required',
+          is_overdue: false,
+          checkout_note: null,
+          held_via_asset_id: null,
+          held_via_asset_name: null,
+        },
+      ],
+      license_seats: [],
+      accessories: [],
+      components: [],
+    });
     mockGetContactSharedWorkspaces.mockReset().mockResolvedValue([]);
   });
 
@@ -113,6 +166,21 @@ describe('asset ↔ contact drawers', () => {
     const link = document.getElementById('asset-assignee-link')!;
     expect(link.tagName).toBe('A');
     expect(link.getAttribute('href')).toBe('/msp/contacts/contact-1');
+  });
+
+  it('offers Assign on an open surface and leaves it out of a read-only one (S30 seat technician)', () => {
+    render(assigneeRow(undefined));
+    expect(document.getElementById('asset-assign-button')).toBeTruthy();
+    cleanup();
+
+    render(
+      <AssetSurfaceAccessProvider access={{ closedActions: ['create', 'update', 'delete'], closedOperations: [], closedFields: [] }}>
+        {assigneeRow(undefined)}
+      </AssetSurfaceAccessProvider>
+    );
+    // The assignee is still shown; only the write control is gone.
+    expect(document.getElementById('asset-assignee-link')?.textContent).toBe('Dorothy Gale');
+    expect(document.getElementById('asset-assign-button')).toBeNull();
   });
 
   it('opens an assigned asset in the asset drawer from the contact page', async () => {

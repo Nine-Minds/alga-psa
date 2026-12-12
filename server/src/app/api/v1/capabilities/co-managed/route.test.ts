@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.hoisted(() => vi.fn());
-const flag = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/auth', () => ({ getSession }));
-vi.mock('@alga-psa/core/features', () => ({ isFeatureFlagEnabled: flag }));
 
-import {  } from '@alga-psa/core/capability';
+import { registerCapabilityEligibility } from '@alga-psa/core/capability';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import { GET } from './route';
 
@@ -18,7 +16,6 @@ describe('GET /api/v1/capabilities/co-managed', () => {
     resetCapabilityRegistry();
     clearCapabilityCache();
     getSession.mockResolvedValue(msp);
-    flag.mockImplementation(async () => true);
     delete process.env.FORCE_CAPABILITIES;
   });
   afterEach(() => {
@@ -40,17 +37,18 @@ describe('GET /api/v1/capabilities/co-managed', () => {
     expect(await res.json()).toEqual(NOT_FOUND);
   });
 
-  it('404 today (flag on, no eligibility resolver) with no-store', async () => {
+  it('404 today (no eligibility resolver) with no-store', async () => {
     const res = await GET();
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual(NOT_FOUND);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('404 (not 500) when the flag evaluator throws', async () => {
-    flag.mockRejectedValue(new Error('posthog down'));
+  it('404 (not 500) when a resolver throws', async () => {
+    registerCapabilityEligibility('co-managed', async () => { throw new Error('db down'); });
     const res = await GET();
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual(NOT_FOUND);
   });
 
   it('200 with the caller own decision under co-managed:on', async () => {
@@ -65,8 +63,10 @@ describe('GET /api/v1/capabilities/co-managed', () => {
       admitted: true,
       served: true,
       forced: 'on',
-      featureFlag: { key: 'release-v2-0-feature', value: true },
     });
+    // The probe reports the decision, its reasons and its resolvers: no flag key rides along.
+    expect(body).not.toHaveProperty('featureFlag');
+    expect(body.resolvers).toBeDefined();
     expect(body.reasons).toBeDefined();
     expect(typeof body.evaluatedAt).toBe('string');
   });
@@ -87,12 +87,11 @@ describe('GET /api/v1/capabilities/co-managed', () => {
     expect(await res.json()).toEqual(NOT_FOUND);
   });
 
-  it('co-managed:off closes co-managed; the Timeline flag is untouched', async () => {
+  it('co-managed:off closes co-managed even with an eligible, participating tenant', async () => {
     process.env.FORCE_CAPABILITIES = 'co-managed:off';
+    registerCapabilityEligibility('co-managed', async () => true);
     const res = await GET();
     expect(res.status).toBe(404);
-    // The forced switch never evaluates or alters release-v2-0-feature.
-    const { isFeatureFlagEnabled } = await import('@alga-psa/core/features');
-    expect(await isFeatureFlagEnabled('release-v2-0-feature', { tenantId: 'tenant-1' })).toBe(true);
+    expect(await res.json()).toEqual(NOT_FOUND);
   });
 });

@@ -47,6 +47,7 @@ export interface EmailProviderConfig {
     resolved_client_id?: string;
     resolved_client_secret?: string;
     resolved_tenant_id?: string;
+    resolved_issuer_kind?: 'platform-managed' | 'tenant-owned';
     resolved_credential_source?: 'profile' | 'vendor' | 'environment' | 'legacy';
     resolved_profile_id?: string;
     resolved_client_secret_ref?: string;
@@ -148,19 +149,6 @@ export interface EmailMessage {
   ingressSkipReasons?: EmailIngressSkipReason[];
 }
 
-/**
- * Unauthenticated mailing-list author claim (X-Original-From / X-Original-Sender /
- * Reply-To / preserved From). It is message data and may be forged. The only
- * permitted use is choosing a confirmation recipient, and only when it is already
- * a registered mailbox for the thread. It never replaces `EmailMessage.from`.
- */
-export interface ListSenderCandidate {
-  email: string;
-  name?: string;
-  listAddress: string;
-  via: 'x-original-from' | 'x-original-sender' | 'reply-to' | 'preserved-from';
-}
-
 export interface EmailMessageDetails extends EmailMessage {
   /** Provider-assigned identity, kept separate from the RFC 5322 display id. */
   providerIdentity?: string;
@@ -168,49 +156,10 @@ export interface EmailMessageDetails extends EmailMessage {
   sourceSha256?: string;
   // Additional details that might be available when fetching full message
   headers?: Record<string, string>;
-  /** Untrusted list-rewrite author claim; see {@link ListSenderCandidate}. Decisions read this, never `headers['x-list-*']`. */
-  listSenderCandidate?: ListSenderCandidate;
-  /** Typed authorization evidence from ingestion. Message supplied assertions never establish author identity. */
-  senderAuthentication?: SenderAuthenticationEvidence;
   messageSize?: number;
   importance?: 'low' | 'normal' | 'high';
   sensitivity?: 'normal' | 'personal' | 'private' | 'confidential';
 }
-
-export type SenderAuthorEvidence =
-  | { authorization: 'confirmation_required'; provenance: 'receiving_mailbox_only' | 'message_claims_only' }
-  | { authorization: 'internal_actor_attribution'; provenance: 'provider_attested_author' };
-export type SenderContactEvidence =
-  | { authorization: 'untrusted'; provenance: 'missing_or_invalid_dkim'; alignedDomains: [] }
-  | { authorization: 'domain_only'; provenance: 'aligned_original_mime_dkim'; alignedDomains: string[] };
-
-export type SenderAuthenticationEvidence = {
-  provider: 'google' | 'microsoft' | 'imap';
-  reasons?: string[];
-  /** Raw receiver assertions are retained for diagnostics only, in wire order. */
-  diagnostics?: { authenticationResults: string[] };
-} & (
-  | {
-      author: SenderAuthorEvidence;
-      contact: SenderContactEvidence;
-      dkim: { verified: boolean; alignedDomains: string[]; reason: string };
-      /** @deprecated Accepted on old queued payloads and ignored for authorization. */
-      internalAttributionTrusted?: boolean;
-      /** @deprecated Accepted on old queued payloads and ignored for authorization. */
-      contactAttributionTrusted?: boolean;
-      /** @deprecated Accepted on old queued payloads and ignored for authorization. */
-      mailboxEvidence?: 'mailbox_confirmation_required';
-    }
-  | {
-      /** Legacy queued payloads carry only raw booleans; they never grant attribution. */
-      author?: undefined;
-      contact?: undefined;
-      dkim?: { verified: boolean; alignedDomains: string[]; reason: string };
-      internalAttributionTrusted?: boolean;
-      contactAttributionTrusted?: boolean;
-      mailboxEvidence?: 'mailbox_confirmation_required';
-    }
-);
 
 export interface InboundEmailEvent {
   event_type: 'INBOUND_EMAIL_RECEIVED';

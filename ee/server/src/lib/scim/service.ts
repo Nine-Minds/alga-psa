@@ -1,8 +1,9 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { CoManagedAdmissionError } from '@alga-psa/licensing';
 import {
+  admitInternalUserSeat,
   assertInternalUserSeatsWithinLimit,
-  checkInternalUserLicenseLimit,
   isInternalUserLicenseLimitRejected,
   lockInternalUserSeats,
 } from '@alga-psa/users/lib/internalUserLicenseGuard';
@@ -470,7 +471,18 @@ export class ScimProvisioningService {
         });
     } else if (link.scim_inactive_at) {
       if (user.is_inactive) {
-        const licenseCheck = await checkInternalUserLicenseLimit(trx, this.connection.tenant);
+        // Use the shared admission primitive so seat technicians are checked against
+        // their arrangement allocation, while ordinary users follow tenant limits.
+        const licenseCheck = await admitInternalUserSeat(trx, this.connection.tenant, {
+          email: user.email ?? user.username,
+          kind: 'user',
+          existingUserId: user.user_id,
+        }).catch((error: unknown) => {
+          if (error instanceof CoManagedAdmissionError) {
+            throw new ScimError(409, error.message);
+          }
+          throw error;
+        });
         if (isInternalUserLicenseLimitRejected(licenseCheck)) {
           throw new ScimError(409, licenseCheck.error);
         }
@@ -478,7 +490,7 @@ export class ScimProvisioningService {
           is_inactive: false,
           updated_at: trx.fn.now(),
         });
-        await assertInternalUserSeatsWithinLimit(trx, this.connection.tenant);
+        await assertInternalUserSeatsWithinLimit(trx, this.connection.tenant, licenseCheck);
         lifecycleOperation = 'reactivate';
       }
       scimInactiveAt = null;
@@ -728,7 +740,7 @@ export function scimSchemas(baseUrl: string): Record<string, unknown> {
         attributes: [
           { name: 'userName', type: 'string', multiValued: false, required: true, caseExact: false, mutability: 'readWrite', returned: 'default', uniqueness: 'none' },
           { name: 'externalId', type: 'string', multiValued: false, required: true, caseExact: true, mutability: 'immutable', returned: 'default', uniqueness: 'server' },
-          { name: 'active', type: 'boolean', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
+          { name: 'active', type: 'boolean', multiValued: false, required: true, mutability: 'readWrite', returned: 'default' },
           { name: 'displayName', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'title', type: 'string', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },
           { name: 'name', type: 'complex', multiValued: false, required: false, mutability: 'readWrite', returned: 'default' },

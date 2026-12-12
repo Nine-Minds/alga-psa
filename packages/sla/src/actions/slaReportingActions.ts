@@ -5,10 +5,25 @@
  *
  * Server actions for SLA dashboard and reporting.
  * Provides metrics, compliance rates, breach statistics, and trend data.
+ *
+ * Every action here is the `sla` catalog report, so it is refused unless the caller is an internal user
+ * holding `reports.read` + `ticket.read` on a tenant at or above the entry's tier, and the rows it reads are
+ * narrowed to the clients that caller may see. The refusal is *returned* rather than thrown: Next.js replaces
+ * a thrown message on the way to the browser, so a dashboard that wants to say "this report is not for you"
+ * instead of "it broke" needs the catalogued sentence to travel as a payload.
  */
 
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import {
+  isActionMessageError,
+  isActionPermissionError,
+  type ActionMessageError,
+  type ActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
 import {
   ISlaReportingFilters,
@@ -37,7 +52,10 @@ function applyFilters(
     query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
   }
   if (filters.dateTo) {
-    query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
+    // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
+    // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
+    // window, today's — would fall out of the figures the header says it is showing.
+    query.where(`${tableAlias}.entered_at`, '<', exclusiveEndBound(filters.dateTo));
   }
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
@@ -58,6 +76,13 @@ function applyFilters(
   return query;
 }
 
+/** The overview composes three of the actions below; none of them can refuse once its own gate passed. */
+function assertNotRefused<T>(value: T, part: string): void {
+  if (isActionMessageError(value) || isActionPermissionError(value)) {
+    throw new Error(`SLA overview: ${part} was refused after the overview's own gate allowed it`);
+  }
+}
+
 // ============================================================================
 // Compliance Rate Metrics
 // ============================================================================
@@ -66,14 +91,16 @@ function applyFilters(
  * Get SLA compliance rate metrics.
  */
 export const getSlaComplianceRate = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaComplianceRate> => {
+): Promise<ISlaComplianceRate | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get tickets with SLA tracking that have been closed/resolved
     let query = scopedDb.table<any>('tickets as t')
@@ -131,14 +158,16 @@ export const getSlaComplianceRate = withAuth(async (
  * Get average response and resolution time metrics.
  */
 export const getAverageTimesMetrics = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaAverageTimeMetrics> => {
+): Promise<ISlaAverageTimeMetrics | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get average actual times
     let query = scopedDb.table<any>('tickets as t')
@@ -192,14 +221,16 @@ export const getAverageTimesMetrics = withAuth(async (
  * Get breach rate grouped by priority.
  */
 export const getBreachRateByPriority = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaBreachRateByDimension[]> => {
+): Promise<ISlaBreachRateByDimension[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -236,14 +267,16 @@ export const getBreachRateByPriority = withAuth(async (
  * Get breach rate grouped by technician.
  */
 export const getBreachRateByTechnician = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaBreachRateByDimension[]> => {
+): Promise<ISlaBreachRateByDimension[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .whereNotNull('t.assigned_to')
@@ -282,14 +315,16 @@ export const getBreachRateByTechnician = withAuth(async (
  * Get breach rate grouped by client.
  */
 export const getBreachRateByClient = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaBreachRateByDimension[]> => {
+): Promise<ISlaBreachRateByDimension[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -331,15 +366,17 @@ export const getBreachRateByClient = withAuth(async (
  * Get SLA compliance trend over time.
  */
 export const getSlaTrend = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {},
   days: number = 30
-): Promise<ISlaTrendDataPoint[]> => {
+): Promise<ISlaTrendDataPoint[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     let query = scopedDb.table<any>('tickets as t')
@@ -348,7 +385,9 @@ export const getSlaTrend = withAuth(async (
       .where('t.closed_at', '>=', dateFrom);
 
     if (filters.dateTo) {
-      query.where('t.closed_at', '<=', filters.dateTo);
+      // Inclusive last day again: without the step to the following midnight the trend's final point —
+      // today's — is always missing from a window that ends today.
+      query.where('t.closed_at', '<', exclusiveEndBound(filters.dateTo));
     }
     if (filters.boardId) {
       query.where('t.board_id', filters.boardId);
@@ -392,15 +431,17 @@ export const getSlaTrend = withAuth(async (
  * Get recent SLA breaches.
  */
 export const getRecentBreaches = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {},
   limit: number = 10
-): Promise<ISlaRecentBreach[]> => {
+): Promise<ISlaRecentBreach[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .where(function() {
@@ -450,14 +491,16 @@ export const getRecentBreaches = withAuth(async (
  * Get tickets that are at risk of breaching SLA.
  */
 export const getTicketsAtRisk = withAuth(async (
-  _user,
+  user,
   { tenant },
   limit: number = 10
-): Promise<ISlaTicketAtRisk[]> => {
+): Promise<ISlaTicketAtRisk[] | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
     const now = new Date();
 
     // Get open tickets with SLA tracking
@@ -572,19 +615,25 @@ export const getTicketsAtRisk = withAuth(async (
  * Get combined SLA overview for dashboard.
  */
 export const getSlaOverview = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters: ISlaReportingFilters = {}
-): Promise<ISlaOverview> => {
+): Promise<ISlaOverview | ActionPermissionError | ActionMessageError> => {
   const { knex: db } = await createTenantKnex();
+  const refused = await reportAccessRefusal(user, tenant, 'sla', db);
+  if (refused) return refused;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
-    const scopedDb = tenantDb(trx, tenant);
+    const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
 
     // Get compliance metrics - call the wrapped functions directly with just filters
     // (they get user/tenant from session automatically)
+    // Both re-run the gate this action just passed with the same report id, so a refusal here cannot
+    // happen; assert it rather than fold a refusal payload into the overview.
     const complianceResult = await getSlaComplianceRate(filters);
+    assertNotRefused(complianceResult, 'compliance rate');
     const averageTimesResult = await getAverageTimesMetrics(filters);
+    assertNotRefused(averageTimesResult, 'average times');
 
     // Get active ticket counts
     let activeQuery = scopedDb.table<any>('tickets as t')
@@ -611,6 +660,7 @@ export const getSlaOverview = withAuth(async (
 
     // Get at-risk count (simplified - tickets > 75% elapsed)
     const atRiskTickets = await getTicketsAtRisk(100);
+    assertNotRefused(atRiskTickets, 'tickets at risk');
     const atRiskCount = atRiskTickets.filter(t => t.percentElapsed >= 75 && t.minutesRemaining > 0).length;
 
     return {

@@ -3,8 +3,9 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { TagFilter } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -12,7 +13,7 @@ import {
   useArticleStatusOptions,
   useArticleTypeOptions,
 } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
-import { X, Search } from 'lucide-react';
+import { X } from 'lucide-react';
 import { IArticleFilters, ArticleStatus, ArticleAudience, ArticleType } from '../../actions/kbArticleActions';
 import type { ITag } from '@alga-psa/types';
 
@@ -59,6 +60,7 @@ export default function KBArticleFilters({
     filters.audience ||
     filters.articleType ||
     filters.categoryId ||
+    filters.clientId ||
     (filters.tags && filters.tags.length > 0);
 
   return (
@@ -87,15 +89,14 @@ export default function KBArticleFilters({
             {t('filters.labels.search', { defaultValue: 'Search' })}
           </label>
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
+            <SearchInput
               placeholder={t('filters.placeholders.search', { defaultValue: 'Search articles...' })}
               value={filters.search || ''}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 onFiltersChange({ ...filters, search: e.target.value || undefined })
               }
-              className="pl-8"
+              onClear={() => onFiltersChange({ ...filters, search: undefined })}
+              className="w-full h-9 text-sm"
             />
           </div>
         </div>
@@ -161,6 +162,19 @@ export default function KBArticleFilters({
             />
           </div>
         )}
+
+        {/* Restricted to client */}
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+            {t('filters.labels.client', { defaultValue: 'Restricted to client' })}
+          </label>
+          <AsyncClientPicker
+            id="kb-filter-client"
+            selectedClientId={filters.clientId ?? null}
+            onSelect={(clientId) => onFiltersChange({ ...filters, clientId: clientId || undefined })}
+            placeholder={t('filters.placeholders.client', { defaultValue: 'Any client' })}
+          />
+        </div>
 
         {/* Tags */}
         {availableTags.length > 0 && (

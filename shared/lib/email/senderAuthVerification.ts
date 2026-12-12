@@ -1,68 +1,137 @@
-import { dkimVerify, type DKIMVerifyOptions } from 'mailauth';
-import type { SenderAuthenticationEvidence, SenderContactEvidence } from '../../interfaces/inbound-email.interfaces';
+import { extractEmailDomain } from './addressUtils';
 
-export interface VerifiedDkimEvidence {
-  verified: boolean;
-  alignedDomains: string[];
-  reason: 'aligned_signature' | 'no_aligned_signature' | 'partially_unsigned_body' | 'verification_error';
+export interface SenderAuthResults {
+  spf: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
+  dkim: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
+  dmarc: 'pass' | 'fail' | 'neutral' | 'none' | 'temperror' | 'permerror' | null;
+  aligned: { spf: boolean; dkim: boolean; dmarc: boolean };
 }
 
-export function contactDkimAuthorization(dkim: VerifiedDkimEvidence): SenderContactEvidence {
-  return dkim.verified
-    ? { authorization: 'domain_only', provenance: 'aligned_original_mime_dkim', alignedDomains: dkim.alignedDomains }
-    : { authorization: 'untrusted', provenance: 'missing_or_invalid_dkim', alignedDomains: [] };
-}
+const RESULT = /\b(spf|dkim|dmarc)\s*=\s*(pass|fail|neutral|none|temperror|permerror)\b([^;]*)/gi;
 
-/** Verify signatures over the original RFC 822 bytes using DNS-published keys.
- * A passing aligned signature authenticates domain control and signed content;
- * it deliberately does not establish which mailbox authored the message.
+/**
+ * Unfolds RFC 5322 continuation lines (a CRLF followed by whitespace continues
+ * the previous header line) so a folded Authentication-Results header is parsed
+ * as a single authserv block.
  */
-export async function verifyOriginalMimeDkim(
-  rawMime: Buffer,
-  fromEmail: string | null | undefined,
-  resolver?: DKIMVerifyOptions['resolver'],
-): Promise<VerifiedDkimEvidence> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const verified = await Promise.race([
-      dkimVerify(rawMime, { strict: true, rejectRsaSha1: true, resolver }),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('dkim_dns_timeout')), 5_000);
-      }),
-    ]);
-    const requestedFrom = String(fromEmail ?? '').trim().toLowerCase();
-    const signedFromMatches = verified.headerFrom.some((address) => address.trim().toLowerCase() === requestedFrom);
-    const alignedResults = (signedFromMatches ? verified.results : [])
-      .filter((result) => result.status.result === 'pass' && result.status.aligned && result.signingDomain);
-    const alignedDomains = alignedResults
-      .filter((result) => result.status.underSized === undefined
-        || result.status.underSized === 0)
-      .map((result) => result.signingDomain!.toLowerCase())
-      .filter((domain) => Boolean(fromEmail) && Boolean(domain));
-    if (alignedDomains.length) {
-      return { verified: true, alignedDomains: [...new Set(alignedDomains)], reason: 'aligned_signature' };
-    }
-    return alignedResults.some((result) => typeof result.status.underSized === 'number' && result.status.underSized > 0)
-      ? { verified: false, alignedDomains: [], reason: 'partially_unsigned_body' }
-      : { verified: false, alignedDomains: [], reason: 'no_aligned_signature' };
-  } catch {
-    return { verified: false, alignedDomains: [], reason: 'verification_error' };
-  } finally {
-    if (timeout) clearTimeout(timeout);
+function unfoldHeader(value: string): string {
+  return value.replace(/\r?\n[ \t]+/g, ' ');
+}
+
+/**
+ * Strips RFC 8601 parenthesized comments from a header block. Comment text must
+ * not feed mechanism/property matching (e.g. the `spf=pass dmarc=pass` tokens
+ * Google nests inside `arc=pass (...)` or its free-text SPF comment).
+ * Repeatedly removes innermost `(…)` spans until none remain, which handles
+ * balanced nesting without a full recursive parser.
+ */
+function stripComments(value: string): string {
+  let current = value;
+  let previous: string;
+  do {
+    previous = current;
+    current = current.replace(/\([^()]*\)/g, ' ');
+  } while (current !== previous);
+  return current;
+}
+
+/**
+ * Reduces a domain-bearing property value to its bare domain: a value may be a
+ * plain domain (`example.com`), an address (`munjal@example.com`), or Google's
+ * DKIM signer `header.i` shape (`@example.com` / `user@example.com`). In every
+ * case only the text after the last `@` matters for alignment.
+ */
+function extractDomain(value: string | undefined): string {
+  if (!value) return '';
+  const atIndex = value.lastIndexOf('@');
+  const withoutLocalPart = atIndex >= 0 ? value.slice(atIndex + 1) : value;
+  return withoutLocalPart.trim().replace(/[>;,)]+$/, '').toLowerCase();
+}
+
+function domainAligned(candidate: string | undefined, fromDomain: string | null): boolean {
+  if (!candidate || !fromDomain) return false;
+  const domain = extractDomain(candidate);
+  return domain === fromDomain || domain.endsWith(`.${fromDomain}`);
+}
+
+/**
+ * Parses the Authentication-Results header added by the receiving MTA. Missing or
+ * malformed headers deliberately return null: sender attribution must fail closed.
+ * A single header is one authserv block; when callers supply multiple values, the
+ * first value is the topmost (our-MTA) result per RFC 8601 handling policy.
+ */
+export function verifySenderAuthentication(
+  authenticationResults: string | string[] | null | undefined,
+  fromEmail: string | null | undefined
+): SenderAuthResults | null {
+  // Multiple values are multiple authserv blocks; a single string may still fold
+  // across physical lines, so unfold continuation lines first, then split on
+  // remaining newlines and keep only the topmost block (RFC 8601 handling).
+  const rawBlocks = Array.isArray(authenticationResults)
+    ? authenticationResults
+    : typeof authenticationResults === 'string' && authenticationResults.trim()
+      ? unfoldHeader(authenticationResults).split(/\r?\n/)
+      : [];
+  const blocks = rawBlocks
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .map(unfoldHeader);
+  const block = blocks[0];
+  const fromDomain = extractEmailDomain(fromEmail ?? '')?.toLowerCase() ?? null;
+  if (!block || !fromDomain) return null;
+
+  // Drop parenthesized comments before mechanism matching so comment text
+  // (e.g. the `spf=pass dmarc=pass` tokens inside Google's `arc=pass (...)` or
+  // its free-text SPF comment) cannot fabricate results.
+  const commentFree = stripComments(block);
+
+  const results: SenderAuthResults = {
+    spf: null, dkim: null, dmarc: null,
+    aligned: { spf: false, dkim: false, dmarc: false },
+  };
+  let match: RegExpExecArray | null;
+  let found = false;
+  while ((match = RESULT.exec(commentFree))) {
+    found = true;
+    const mechanism = match[1].toLowerCase() as 'spf' | 'dkim' | 'dmarc';
+    const verdict = match[2].toLowerCase() as NonNullable<SenderAuthResults[typeof mechanism]>;
+    const properties = match[3] ?? '';
+    results[mechanism] = verdict;
+    const domain = mechanism === 'spf'
+      ? properties.match(/\bsmtp\.mailfrom\s*=\s*([^\s;]+)/i)?.[1]
+      : mechanism === 'dkim'
+        ? properties.match(/\bheader\.d\s*=\s*([^\s;]+)/i)?.[1]
+          ?? properties.match(/\bheader\.i\s*=\s*([^\s;]+)/i)?.[1]
+        : properties.match(/\bheader\.from\s*=\s*([^\s;]+)/i)?.[1];
+    results.aligned[mechanism] = verdict === 'pass' && domainAligned(domain, fromDomain);
   }
+  return found ? results : null;
 }
 
-/** Retain repeated provider claims in wire order for diagnostics; never authorize from them. */
-export function orderedAuthenticationResults(headers: Array<{ name?: unknown; value?: unknown }>): string[] {
-  return headers
-    .filter((header) => String(header?.name ?? '').toLowerCase() === 'authentication-results')
-    .map((header) => header.value)
-    .filter((value): value is string => typeof value === 'string');
+export function allowsInternalSenderAttribution(results: SenderAuthResults | null): boolean {
+  return Boolean(results?.aligned.dmarc || (results?.aligned.spf && results?.aligned.dkim));
 }
 
-export function isInternalAttributionTrusted(
-  decision: SenderAuthenticationEvidence | null | undefined
+export function allowsContactSenderAttribution(results: SenderAuthResults | null): boolean {
+  return Boolean(results?.aligned.spf || results?.aligned.dkim);
+}
+
+/**
+ * Exchange Online stamps `X-MS-Exchange-Organization-AuthAs: Internal` on mail that
+ * was authenticated inside the receiving Microsoft 365 organization, and strips every
+ * `X-MS-Exchange-Organization-*` header from mail arriving from outside it. Such mail
+ * carries no Authentication-Results header (SPF/DKIM are never evaluated for
+ * intra-tenant delivery), so it would otherwise fail both the contact gate and the
+ * internal-user gate closed — the latter silently quarantining an MSP technician who
+ * mails their own helpdesk mailbox about an existing ticket.
+ * Only trust this for Microsoft providers: other MTAs do not strip the header.
+ */
+export function isMicrosoftIntraOrgSender(
+  provider: string | null | undefined,
+  headers: Record<string, string> | null | undefined
 ): boolean {
-  return decision?.author?.authorization === 'internal_actor_attribution'
-    && decision.author.provenance === 'provider_attested_author';
+  if (provider !== 'microsoft' || !headers) return false;
+  const authAs = Object.entries(headers).find(
+    ([name]) => name.toLowerCase() === 'x-ms-exchange-organization-authas'
+  )?.[1];
+  return typeof authAs === 'string' && authAs.trim().toLowerCase() === 'internal';
 }

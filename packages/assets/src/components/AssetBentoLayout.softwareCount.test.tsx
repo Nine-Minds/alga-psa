@@ -24,6 +24,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
       String(o?.defaultValue ?? k).replace('{{count}}', String(o?.count ?? '')),
   }),
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/components', () => ({
   ContentCardVariantProvider: ({ children }: any) => <>{children}</>,
@@ -33,6 +36,8 @@ vi.mock('./shared/useAssetStatusOptions', () => ({
   useAssetStatusRegistry: () => ({ statuses: [] }),
 }));
 vi.mock('./AssetAssigneeRow', () => ({ AssetAssigneeRow: () => null }));
+vi.mock('./checkouts/AssetHolderRow', () => ({ AssetHolderRow: () => null }));
+vi.mock('./checkouts/AssetCheckoutsPanel', () => ({ AssetCheckoutsPanel: () => null }));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
 vi.mock('./AssetTimeline', () => ({ AssetTimeline: () => null }));
@@ -57,6 +62,7 @@ vi.mock('./warranty/WarrantyCard', () => ({
 }));
 
 import { AssetBentoLayout } from './AssetBentoLayout';
+import { AssetSurfaceAccessProvider } from '../context/AssetSurfaceAccessContext';
 
 const asset: any = {
   asset_id: 'a1',
@@ -65,17 +71,19 @@ const asset: any = {
   server: { installed_software: [] },
 };
 
-function renderLayout(onFocusChange = vi.fn()) {
+function renderLayout(onFocusChange = vi.fn(), access?: any, layoutAsset: any = asset) {
   render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}>
-      <AssetBentoLayout
-        asset={asset}
-        metrics={undefined}
-        rmmData={null}
-        assetFacts={undefined}
-        focusView={null}
-        onFocusChange={onFocusChange}
-      />
+      <AssetSurfaceAccessProvider access={access}>
+        <AssetBentoLayout
+          asset={layoutAsset}
+          metrics={undefined}
+          rmmData={null}
+          assetFacts={undefined}
+          focusView={null}
+          onFocusChange={onFocusChange}
+        />
+      </AssetSurfaceAccessProvider>
     </SWRConfig>
   );
   return onFocusChange;
@@ -130,5 +138,69 @@ describe('AssetBentoLayout software tile count', () => {
     expect(screen.queryByText('No software inventory reported.')).not.toBeInTheDocument();
     expect(screen.queryByText(/packages reported/)).not.toBeInTheDocument();
     expect(document.getElementById('asset-bento-software-open')).toBeNull();
+  });
+});
+
+describe('AssetBentoLayout security tile vulnerabilities', () => {
+  beforeEach(() => {
+    getAssetSoftwareSummary.mockReset();
+    getAssetSoftwareSummary.mockResolvedValue({ total_installed: 0 });
+  });
+  afterEach(cleanup);
+
+  const withCounts = (vulnerabilities: unknown) => ({
+    ...asset,
+    server: { installed_software: [], system_info: { vulnerabilities } },
+  });
+
+  const securityRow = () => document.getElementById('asset-bento-security-vulnerabilities');
+
+  it('shows the critical count the RMM reported, with the other count beside it', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 3, other: 12 }));
+    expect(await screen.findByText('3 critical')).toBeInTheDocument();
+    expect(screen.getByText('+12 other')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities3 critical +12 other');
+  });
+
+  it('leaves the other count out when nothing else is outstanding', async () => {
+    renderLayout(vi.fn(), undefined, withCounts({ critical: 0, other: 0 }));
+    expect(await screen.findByText('0 critical')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities0 critical');
+  });
+
+  it('shows no count for a provider that never reported vulnerabilities', async () => {
+    renderLayout(vi.fn(), undefined, asset);
+    expect(await screen.findByText('No software inventory reported.')).toBeInTheDocument();
+    expect(securityRow()?.textContent).toBe('Vulnerabilities—');
+  });
+});
+
+describe('AssetBentoLayout on a read-only device surface', () => {
+  beforeEach(() => {
+    getAssetSoftwareSummary.mockReset();
+    getAssetSoftwareSummary.mockResolvedValue({ total_installed: 0 });
+  });
+  afterEach(cleanup);
+
+  const ungrouped = { ...asset, client_id: 'c1', group: null };
+  const readOnly = { closedActions: ['create', 'update', 'delete'], closedOperations: [], closedFields: [] };
+
+  it('offers Add to group and the Manage entry points on an open surface', async () => {
+    renderLayout(vi.fn(), undefined, ungrouped);
+    expect(await screen.findByText('No software inventory reported.')).toBeInTheDocument();
+    expect(document.getElementById('asset-bento-add-to-group')).not.toBeNull();
+    expect(document.getElementById('asset-bento-related-manage')).not.toBeNull();
+    expect(document.getElementById('asset-bento-maintenance-open')).not.toBeNull();
+    expect(document.getElementById('asset-bento-docs')).not.toBeNull();
+  });
+
+  it('leaves out grouping, the write entry points and documents when updates are closed', async () => {
+    renderLayout(vi.fn(), readOnly, ungrouped);
+    expect(await screen.findByText('No software inventory reported.')).toBeInTheDocument();
+    expect(document.getElementById('asset-bento-related')).not.toBeNull();
+    expect(document.getElementById('asset-bento-add-to-group')).toBeNull();
+    expect(document.getElementById('asset-bento-related-manage')).toBeNull();
+    expect(document.getElementById('asset-bento-maintenance-open')).toBeNull();
+    expect(document.getElementById('asset-bento-docs')).toBeNull();
   });
 });

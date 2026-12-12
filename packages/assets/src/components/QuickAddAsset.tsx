@@ -8,6 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { createAsset } from '../actions/assetActions';
+import { previewAssetNumber } from '../actions/assetNumberingActions';
 import { unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
 import { parseMoneyToMinorUnits } from '../lib/money';
@@ -15,9 +16,15 @@ import { isBuiltinAssetTypeSlug, pickSchemaAttributes, validateAttributesAgainst
 import { buildAssetTypeOptions, findCustomAssetType, useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
-import type { CreateAssetRequest, IClient, IClientLocation, IContact } from '@alga-psa/types';
+import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
+import type { CreateAssetRequest, IClientLocation, IContact } from '@alga-psa/types';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { getAllClientsForAssets, getClientContactsForAssets, getClientLocationsForAssets, getVendorOptionsForAssets } from '../actions/clientLookupActions';
+import {
+  getClientContactsForAssets,
+  getClientLocationsForAssets,
+  getTenantOwnClientForAssets,
+  getVendorOptionsForAssets,
+} from '../actions/clientLookupActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -78,10 +85,12 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const { renderQuickAddClient } = useQuickAddClient();
   const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<string | null>(null);
-  const [clients, setClients] = useState<IClient[]>([]);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(clientId || null);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [automaticTag, setAutomaticTag] = useState(true);
+  const [tagPreview, setTagPreview] = useState<string | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -91,6 +100,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const [contactsLoading, setContactsLoading] = useState(false);
   const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
   const [vendors, setVendors] = useState<Array<{ vendor_id: string; vendor_name: string }>>([]);
+  const [tenantOwnClient, setTenantOwnClient] = useState<{ client_id: string; client_name: string } | null>(null);
+  const [tenantOwnClientLoading, setTenantOwnClientLoading] = useState(false);
+  const [tenantOwnClientError, setTenantOwnClientError] = useState<string | null>(null);
   const vendorOptions: SelectOption[] = [
     { value: '', label: t('quickAddAsset.placeholders.noVendor', { defaultValue: 'No vendor' }) },
     ...vendors.map((vendor) => ({ value: vendor.vendor_id, label: vendor.vendor_name })),
@@ -148,6 +160,67 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     attributes: {}
   });
 
+  const isMspOwned = formData.ownership === 'msp';
+  const effectiveClientId = isMspOwned
+    ? (tenantOwnClient?.client_id ?? null)
+    : (clientId || selectedClientId);
+
+  useEffect(() => {
+    if (!open || !isMspOwned) {
+      setTenantOwnClientError(null);
+      setTenantOwnClientLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setTenantOwnClientLoading(true);
+    setTenantOwnClientError(null);
+
+    void getTenantOwnClientForAssets()
+      .then((ownClient) => {
+        if (!isMounted) return;
+        if (!ownClient) {
+          setTenantOwnClient(null);
+          setTenantOwnClientError(
+            t('assetForm.errors.mspDefaultCompanyMissing', {
+              defaultValue: 'No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.',
+            })
+          );
+          return;
+        }
+        setTenantOwnClient(ownClient);
+        setTenantOwnClientError(null);
+      })
+      .catch((err) => {
+        console.error('Error fetching tenant own client for MSP asset:', err);
+        if (!isMounted) return;
+        setTenantOwnClient(null);
+        setTenantOwnClientError(
+          err instanceof Error && err.message
+            ? err.message
+            : t('assetForm.errors.mspDefaultCompanyLoadFailed', {
+                defaultValue: 'Unable to load your default company record.',
+              })
+        );
+      })
+      .finally(() => {
+        if (isMounted) setTenantOwnClientLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [open, isMspOwned, t]);
+
+  useEffect(() => {
+    let active = true;
+    if (!open || !effectiveClientId || !automaticTag) { setTagPreview(null); return; }
+    void previewAssetNumber(effectiveClientId)
+      .then((preview) => { if (active) setTagPreview(preview.tag); })
+      .catch(() => { if (active) setTagPreview(null); });
+    return () => { active = false; };
+  }, [open, effectiveClientId, automaticTag]);
+
   // Built-in entries may also define tenant-specific additional fields.
   const selectedTypeEntry = registryEntries?.find((entry) => entry.slug === formData.asset_type) ?? null;
   const customTypeFields = selectedTypeEntry?.fields_schema ?? [];
@@ -174,27 +247,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       isMounted = false;
     };
   }, [open]);
-
-  useEffect(() => {
-    const fetchClients = async () => {
-      try {
-        if (!clientId) {
-          const clientsData = await getAllClientsForAssets(false);
-          setClients(clientsData);
-        }
-      } catch (error) {
-        console.error('Error fetching clients:', error);
-        setError(t('quickAddAsset.errors.fetchClientsFailed', {
-          defaultValue: 'Failed to fetch clients'
-        }));
-      }
-    };
-    if (open) {
-      fetchClients();
-    }
-  }, [open, clientId, t]);
-
-  const effectiveClientId = clientId || selectedClientId;
 
   useEffect(() => {
     if (!open || !effectiveClientId) {
@@ -276,16 +328,36 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
   const validateForm = () => {
     const validationErrors: string[] = [];
-    if (!effectiveClientId) validationErrors.push(t('quickAddAsset.validation.client', { defaultValue: 'Client' }));
+    if (isMspOwned && tenantOwnClientError) {
+      validationErrors.push(tenantOwnClientError);
+    } else if (!effectiveClientId) {
+      validationErrors.push(t('quickAddAsset.validation.client', { defaultValue: 'Client' }));
+    }
     if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset Name' }));
-    if (!formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset Tag' }));
+    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset Tag' }));
     if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset Type' }));
     return validationErrors;
+  };
+
+  const handleOwnershipChange = (nextOwnership: 'client' | 'msp') => {
+    if (nextOwnership === formData.ownership) return;
+    setFormData((prev) => ({
+      ...prev,
+      ownership: nextOwnership,
+      location_id: null,
+      contact_name_id: null,
+      location: '',
+    }));
+    if (nextOwnership === 'client') {
+      setTenantOwnClientError(null);
+    }
+    clearErrorIfSubmitted();
   };
 
   const clearErrorIfSubmitted = () => {
     if (hasAttemptedSubmit) {
       setError(null);
+      setValidationErrors([]);
     }
   };
 
@@ -299,9 +371,10 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       : [];
     setAttributeErrors(Object.fromEntries(attributeIssues.map((issue) => [issue.key, issue.message])));
 
-    const validationErrors = [...validateForm(), ...attributeIssues.map((issue) => issue.message)];
-    if (validationErrors.length > 0) {
-      setError(validationErrors.join('\n'));
+    const missingFields = [...validateForm(), ...attributeIssues.map((issue) => issue.message)];
+    setValidationErrors(missingFields);
+    if (missingFields.length > 0) {
+      setError(null);
       return;
     }
 
@@ -309,8 +382,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     setError(null);
 
     try {
-      const effectiveClientId = clientId || selectedClientId;
-
       if (!formData.asset_type) {
         return; // This should never happen due to validation
       }
@@ -322,7 +393,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       const assetData: CreateAssetRequest = {
         asset_type: formData.asset_type,
         client_id: effectiveClientId,
-        asset_tag: formData.asset_tag,
+        asset_tag: automaticTag ? '' : formData.asset_tag,
         name: formData.name,
         status: formData.status,
         ownership: formData.ownership,
@@ -430,9 +501,11 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         attributes: {}
       });
       setAttributeErrors({});
+      setAutomaticTag(true);
       if (!clientId) {
         setSelectedClientId(null);
       }
+      setTenantOwnClientError(null);
       setHasAttemptedSubmit(false);
     } catch (error) {
       console.error('Error creating asset:', error);
@@ -480,12 +553,13 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
               </label>
-              <Input
+              <AssetSpecSelect
                 {...withDataAutomationId({ id: 'workstation-os-type-input' })}
+                optionGroup="os"
                 value={formData.workstation.os_type}
-                onChange={(e) => setFormData(prev => ({
+                onValueChange={(value) => setFormData(prev => ({
                   ...prev,
-                  workstation: { ...prev.workstation, os_type: e.target.value }
+                  workstation: { ...prev.workstation, os_type: value }
                 }))}
                 placeholder={t('quickAddAsset.placeholders.workstationOsType', {
                   defaultValue: 'e.g., Windows, macOS, Linux'
@@ -518,15 +592,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.deviceType', { defaultValue: 'Device Type' })}
               </label>
-              <CustomSelect
+              <AssetSpecSelect
                 {...withDataAutomationId({ id: 'network-device-type-select' })}
-                options={[
-                  { value: 'switch', label: t('quickAddAsset.networkDeviceTypes.switch', { defaultValue: 'Switch' }) },
-                  { value: 'router', label: t('quickAddAsset.networkDeviceTypes.router', { defaultValue: 'Router' }) },
-                  { value: 'firewall', label: t('quickAddAsset.networkDeviceTypes.firewall', { defaultValue: 'Firewall' }) },
-                  { value: 'access_point', label: t('quickAddAsset.networkDeviceTypes.accessPoint', { defaultValue: 'Access Point' }) },
-                  { value: 'load_balancer', label: t('quickAddAsset.networkDeviceTypes.loadBalancer', { defaultValue: 'Load Balancer' }) }
-                ]}
+                optionGroup="network"
                 value={formData.network_device.device_type}
                 onValueChange={(value) => setFormData(prev => ({
                   ...prev,
@@ -563,12 +631,13 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
               </label>
-              <Input
+              <AssetSpecSelect
                 {...withDataAutomationId({ id: 'server-os-type-input' })}
+                optionGroup="os"
                 value={formData.server.os_type}
-                onChange={(e) => setFormData(prev => ({
+                onValueChange={(value) => setFormData(prev => ({
                   ...prev,
-                  server: { ...prev.server, os_type: e.target.value }
+                  server: { ...prev.server, os_type: value }
                 }))}
                 placeholder={t('quickAddAsset.placeholders.serverOsType', {
                   defaultValue: 'e.g., Windows Server, Ubuntu Server'
@@ -601,12 +670,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
               </label>
-              <CustomSelect
+              <AssetSpecSelect
                 {...withDataAutomationId({ id: 'mobile-device-os-type-select' })}
-                options={[
-                  { value: 'ios', label: t('quickAddAsset.mobileOsTypes.ios', { defaultValue: 'iOS' }) },
-                  { value: 'android', label: t('quickAddAsset.mobileOsTypes.android', { defaultValue: 'Android' }) }
-                ]}
+                optionGroup="mobileOs"
                 value={formData.mobile_device.os_type}
                 onValueChange={(value) => setFormData(prev => ({
                   ...prev,
@@ -671,7 +737,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         type="button"
         onClick={() => (document.getElementById('quick-add-asset-form') as HTMLFormElement | null)?.requestSubmit()}
         disabled={isSubmitting}
-        className={(!formData.name.trim() || !formData.asset_tag.trim() || !formData.asset_type || (!clientId && !selectedClientId)) && !isSubmitting ? 'opacity-50' : ''}
+        className={(!formData.name.trim() || (!automaticTag && !formData.asset_tag.trim()) || !formData.asset_type || !effectiveClientId) && !isSubmitting ? 'opacity-50' : ''}
       >
         {isSubmitting
           ? t('quickAddAsset.actions.creating', { defaultValue: 'Creating...' })
@@ -695,7 +761,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         footer={quickAddAssetFooter}
       >
         <DialogContent>
-          {hasAttemptedSubmit && error && (
+          {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive" className="mb-4">
               <AlertDescription>
                 <p className="font-medium mb-2">
@@ -704,16 +770,60 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                   })}
                 </p>
                 <ul className="list-disc list-inside space-y-1">
-                  {error.split('\n').map((err, index) => (
+                  {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
                 </ul>
               </AlertDescription>
             </Alert>
           )}
+
+          {error && (
+            <Alert variant="destructive" className="mb-4" data-testid="quick-add-asset-error">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           
           <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-4">
-            {!clientId && (
+            {isMspOwned ? (
+              <div>
+                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client *' })}
+                </label>
+                <ClientPicker
+                  {...withDataAutomationId({ id: 'client-picker' })}
+                  selectedClientId={tenantOwnClient?.client_id ?? null}
+                  knownClients={
+                    tenantOwnClient
+                      ? [{ client_id: tenantOwnClient.client_id, client_name: tenantOwnClient.client_name }]
+                      : undefined
+                  }
+                  onSelect={() => undefined}
+                  placeholder={
+                    tenantOwnClientLoading
+                      ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
+                      : t('assetForm.placeholders.selectClient', { defaultValue: 'Select client' })
+                  }
+                  disabled={true}
+                />
+                {tenantOwnClientError ? (
+                  <Alert id="quick-add-asset-msp-client-error" variant="destructive" className="mt-2" role="alert">
+                    <AlertDescription>{tenantOwnClientError}</AlertDescription>
+                  </Alert>
+                ) : (
+                  <p id="quick-add-asset-msp-client-hint" className="mt-1.5 text-xs text-[rgb(var(--color-text-600))]">
+                    {tenantOwnClientLoading
+                      ? t('assetForm.placeholders.loadingOwnCompany', { defaultValue: 'Loading your company…' })
+                      : t('assetForm.help.mspOwnedClient', {
+                          defaultValue: 'MSP-owned assets belong to your own company ({{companyName}}).',
+                          companyName:
+                            tenantOwnClient?.client_name ||
+                            t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }),
+                        })}
+                  </p>
+                )}
+              </div>
+            ) : !clientId && (
               <div>
                 <label className="block text-sm font-medium text-gray-700">
                   {t('quickAddAsset.fields.clientRequired', { defaultValue: 'Client *' })}
@@ -721,7 +831,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                 <div className={hasAttemptedSubmit && !selectedClientId ? 'ring-1 ring-red-500 rounded-lg' : ''}>
                   <ClientPicker
                     {...withDataAutomationId({ id: 'client-picker' })}
-                    clients={clients}
                     selectedClientId={selectedClientId}
                     onSelect={(id) => {
                       setSelectedClientId(id);
@@ -812,22 +921,24 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-tag-container' })}>
-              <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag *' })}
-              </label>
-              <Input
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag' })}</label>
+                <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
+                  <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
+                  {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
+                </label>
+              </div>
+              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 font-mono text-sm" aria-live="polite">
+                {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
+                <span className="ml-2 font-sans text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
+              </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}
-                onChange={(e) => {
-                  setFormData(prev => ({ ...prev, asset_tag: e.target.value }));
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('quickAddAsset.placeholders.assetTag', {
-                  defaultValue: 'Enter asset tag'
-                })}
+                onChange={(e) => { setFormData(prev => ({ ...prev, asset_tag: e.target.value })); clearErrorIfSubmitted(); }}
+                placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter existing or scanned tag' })}
                 className={hasAttemptedSubmit && !formData.asset_tag.trim() ? 'border-red-500' : ''}
                 required
-              />
+              />}
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-type-container' })}>
@@ -881,7 +992,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                   { value: 'msp', label: t('assetForm.ownership.msp', { defaultValue: 'MSP-owned' }) },
                 ]}
                 value={formData.ownership}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, ownership: value as 'client' | 'msp' }))}
+                onValueChange={(value) => handleOwnershipChange(value as 'client' | 'msp')}
               />
             </div>
 
@@ -980,7 +1091,6 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         open: isQuickAddClientOpen,
         onOpenChange: setIsQuickAddClientOpen,
         onClientAdded: (newClient) => {
-          setClients(prev => [...prev, newClient]);
           setSelectedClientId(newClient.client_id);
           setFormData(prev => ({ ...prev, location_id: null, contact_name_id: null, location: '' }));
         },

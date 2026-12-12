@@ -1,6 +1,11 @@
+import { Context } from '@temporalio/activity';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
+import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getAdminConnection, withAdminTransactionRetryReadOnly } from '@alga-psa/db/admin';
+import { getEventBus } from '@alga-psa/event-bus';
 import type { Knex } from 'knex';
 import {
   workflowOneTimeScheduledRunHandler,
@@ -19,6 +24,18 @@ import {
   kbArticleImportHandler,
 } from '@alga-psa/jobs/handlers/kbArticleImportHandler';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
+import {
+  beginForwardedJobExecution,
+  recordForwardedJobExecutionOutcome,
+  waitForForwardedJobCompletion,
+} from '@alga-psa/jobs/lib/forwardedJobCompletion';
+// AMP preparation runs here, not on a web pod: that is the whole point of the
+// job. It lives in @alga-psa/jobs, like every other handler this worker runs
+// natively, because nothing here may import the Next server tree. Its graph is
+// Node-ESM clean (@alga-psa/db, storage, migration-spec) and the conversion
+// itself happens in a worker thread this handler starts, so the activity thread
+// stays responsive while a large export converts.
+import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -32,9 +49,31 @@ const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
+const MIGRATION_PREPARE_JOB = 'migration_prepare';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
+const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
+const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
+
+/**
+ * Jobs whose handler failure must reach Temporal's activity retry policy.
+ *
+ * `{ success: false }` fails the *workflow*, not the activity, so the per-job
+ * retry policy the workflow declares never applies to it. Quote finalization
+ * retries a failed server handoff that way; `migration_prepare` rethrows only
+ * the failures a second conversion could survive (a missing source, a timeout,
+ * a host with no worker file) and records every terminal one itself, so its
+ * declared two attempts are exactly what should happen here — and the pg-boss
+ * runner in CE already retries the same codes. Native apply rethrows only
+ * activity/session interruptions, preserving terminal domain failures.
+ */
+const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
+  FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  MIGRATION_PREPARE_JOB,
+  MIGRATION_APPLY_JOB,
+]);
 
 // Configure logger
 const logger = createLogger({
@@ -57,6 +96,14 @@ type JobHandler = (
 ) => Promise<void | Record<string, unknown>>;
 
 const jobHandlers = new Map<string, JobHandler>();
+const forwardedJobHandlers = new Set<string>();
+/**
+ * Handlers that open their own tenant context and run far longer than a
+ * transaction should be held. They are invoked outside the activity's outer
+ * admin transaction, like forwarded ones, so a multi-minute conversion cannot
+ * hold a connection from the shared admin pool for its whole duration.
+ */
+const selfTenantedJobHandlers = new Set<string>();
 let jobHandlersInitialized = false;
 
 async function runWithTenant<T>(
@@ -66,6 +113,44 @@ async function runWithTenant<T>(
   return withAdminTransactionRetryReadOnly(async (trx) => {
     await trx.raw(`SELECT set_config('app.current_tenant', ?, true)`, [tenantId]);
     return callback(trx);
+  });
+}
+
+/**
+ * Say at boot when this worker cannot reach the files its native jobs read.
+ *
+ * `@alga-psa/storage` resolves its provider from the hosting process's own
+ * environment: `STORAGE_DEFAULT_PROVIDER` (`local` when unset) plus
+ * `EDITION=enterprise` for s3. A worker deployment that was given the database
+ * but not the server's storage configuration therefore looks for uploaded
+ * migration sources in an empty directory of its own container and fails every
+ * import — a configuration mistake that otherwise only shows up as an operator
+ * being told to upload their files again.
+ */
+function warnOnUnconfiguredFileStorage(): void {
+  const provider = process.env.STORAGE_DEFAULT_PROVIDER;
+  const enterprise =
+    process.env.EDITION === 'enterprise' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
+  if (!provider) {
+    logger.warn('No STORAGE_DEFAULT_PROVIDER: native jobs will read tenant files from the local provider', {
+      basePath: process.env.STORAGE_LOCAL_BASE_PATH ?? `${process.cwd()}/tmp/storage`,
+      action: 'set STORAGE_DEFAULT_PROVIDER (and EDITION=enterprise plus STORAGE_S3_* for s3) to the values the server uses',
+    });
+    return;
+  }
+  if (provider === 's3' && !enterprise) {
+    logger.warn('STORAGE_DEFAULT_PROVIDER=s3 without EDITION=enterprise: the storage provider will refuse to start', {
+      action: 'set EDITION=enterprise on this worker',
+    });
+  }
+}
+
+/** Execution provenance in the worker log, including its real task queue/namespace. */
+function logNativeMigration(activity: Context, handler: string, jobId: string): void {
+  logger.info('Executing native migration handler', {
+    handler, jobId, taskQueue: activity.info.taskQueue,
+    namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
+    stack: new Error(handler).stack,
   });
 }
 
@@ -129,6 +214,37 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // bus and let a subscriber execute the real handler for the tenant.
   const forwardJobToServer = (jobName: string, options?: { strict: boolean }) =>
     async (jobId: string, data: Record<string, unknown>) => {
+      const tenantId = (data?.tenantId as string) ?? SYSTEM_TENANT_ID;
+      const executionId = String(data?.jobExecutionId ?? '');
+      if (!executionId) throw new Error(`Forwarded job '${jobName}' is missing its Temporal execution id`);
+      const adminDb = await getAdminConnection();
+      let executionStatus: string | undefined;
+      let activeExecutionId: string | undefined;
+      await adminDb.transaction(async (trx) => {
+        await trx.raw('SELECT set_config(\'app.current_tenant\', ?, true)', [tenantId]);
+        const job = await tenantDb(trx, tenantId).table('jobs')
+          .where({ job_id: jobId }).forUpdate().first('metadata');
+        if (!job) throw new Error(`Job ${jobId} not found before forwarding '${jobName}'`);
+        const metadata = typeof job.metadata === 'string' ? JSON.parse(job.metadata) : (job.metadata ?? {});
+        const nextMetadata = beginForwardedJobExecution(metadata, executionId);
+        executionStatus = nextMetadata.serverExecution.status;
+        activeExecutionId = nextMetadata.serverExecution.executionId;
+        await tenantDb(trx, tenantId).table('jobs').where({ job_id: jobId }).update({
+          metadata: JSON.stringify(nextMetadata),
+          updated_at: new Date(),
+        });
+      });
+      // Temporal may retry an activity after its first attempt finished but its
+      // acknowledgement was lost. Reuse that durable result instead of sending
+      // another event. Failed outcomes are terminal for this run; an intentional
+      // resend creates a new job/run with a new execution id.
+      if (executionStatus === 'completed') return;
+      if (executionStatus === 'failed') {
+        throw new Error(`Forwarded job '${jobName}' already failed in execution ${executionId}`);
+      }
+      if (activeExecutionId !== executionId) {
+        throw new Error(`Forwarded job '${jobName}' is still processing execution ${activeExecutionId}`);
+      }
       await publishEvent({
         eventType: 'MAINTENANCE_JOB_REQUESTED',
         payload: {
@@ -136,81 +252,183 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
           occurredAt: new Date().toISOString(),
           jobName,
           jobId,
+          executionId,
           data: data ?? {},
         },
       }, options);
+      // Redis publication is only a handoff. The server subscriber writes a
+      // serverExecution outcome after its registered handler has actually
+      // returned, so Temporal must wait for that durable completion signal.
+      try {
+        await waitForForwardedJobCompletion(async () => runWithTenant(
+          tenantId,
+          async (trx) => {
+            const job = await tenantDb(trx, tenantId)
+              .table('jobs')
+              .where({ job_id: jobId })
+              .first<{ status: string; metadata?: Record<string, unknown> | string } | undefined>(
+                'status', 'metadata',
+              );
+            if (!job) return undefined;
+            const metadata = typeof job.metadata === 'string'
+              ? JSON.parse(job.metadata)
+              : job.metadata;
+            return {
+              executionId: metadata?.serverExecution?.executionId ?? '',
+              status: metadata?.serverExecution?.status ?? 'queued',
+              error: typeof metadata?.serverExecution?.error === 'string'
+                ? metadata.serverExecution.error
+                : typeof metadata?.error === 'string' ? metadata.error : undefined,
+            };
+          },
+        ), executionId);
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('Timed out waiting for the application server')) {
+          await failForwardedJobOnTimeout(
+            jobId,
+            tenantId,
+            executionId,
+            `${error.message}; delivery outcome is unknown`,
+          );
+        }
+        throw error;
+      }
     };
-  registerJobHandlerForActivities(RMM_ALERT_RECONCILIATION_JOB, forwardJobToServer(RMM_ALERT_RECONCILIATION_JOB));
-  registerJobHandlerForActivities(HUNTRESS_INCIDENT_POLL_JOB, forwardJobToServer(HUNTRESS_INCIDENT_POLL_JOB));
+  const registerForwardedJobHandler = (jobName: string, options?: { strict: boolean }) => {
+    forwardedJobHandlers.add(jobName);
+    registerJobHandlerForActivities(jobName, forwardJobToServer(jobName, options));
+  };
+  registerForwardedJobHandler(RMM_ALERT_RECONCILIATION_JOB);
+  registerForwardedJobHandler(HUNTRESS_INCIDENT_POLL_JOB);
+  const forwardJobToServerAndAwait = (jobName: string) =>
+    async (jobId: string, data: Record<string, unknown>) => {
+      const requestId = randomUUID();
+      const eventBus = getEventBus();
+      await eventBus.beginRequest(requestId, Math.ceil(SERVER_JOB_EXECUTION_TIMEOUT_MS / 1000) + 120);
+      try {
+        await publishEvent({
+          eventType: 'MAINTENANCE_JOB_REQUESTED',
+          payload: {
+            tenantId: (data?.tenantId as string) ?? SYSTEM_TENANT_ID,
+            occurredAt: new Date().toISOString(),
+            jobName,
+            jobId,
+            requestId,
+            data: data ?? {},
+          },
+        }, { strict: true });
+        await eventBus.waitForRequest(requestId, SERVER_JOB_EXECUTION_TIMEOUT_MS);
+      } catch (error) {
+        await eventBus.clearRequest(requestId);
+        throw error;
+      }
+    };
   // Device sync reaches provider clients under ee/server, so it forwards to the
   // server like the other RMM jobs rather than running in the worker.
-  registerJobHandlerForActivities(RMM_DEVICE_SYNC_JOB, forwardJobToServer(RMM_DEVICE_SYNC_JOB));
-  registerJobHandlerForActivities(ACCOUNTING_SYNC_CYCLE_JOB, forwardJobToServer(ACCOUNTING_SYNC_CYCLE_JOB));
-  registerJobHandlerForActivities(HUDU_AUTO_SYNC_JOB, forwardJobToServer(HUDU_AUTO_SYNC_JOB));
-  // AMP apply uses server-bound migration appliers and the tenant database
-  // connection, so Temporal forwards it to the server's registered handler.
-  registerJobHandlerForActivities(MIGRATION_APPLY_JOB, forwardJobToServer(MIGRATION_APPLY_JOB, { strict: true }));
+  registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
+  registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
+  registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
+  selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
+  registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort();
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleMigrationApplyJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ migrationJobId: data.migrationJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await handleMigrationApplyJob({ id: jobId, data } as never, { signal: controller.signal });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
+  // AMP preparation is native (FR15): conversion and validation happen in this
+  // worker's own process — in a thread with a memory ceiling — rather than
+  // being forwarded to a web pod, which is what blocked one in production.
+  // Running it here makes this worker a reader and writer of tenant files, and
+  // @alga-psa/storage picks its provider from this process's environment, not
+  // the server's: a worker deployment without the server's storage
+  // configuration reads an empty local directory and fails every import.
+  warnOnUnconfiguredFileStorage();
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
+    registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
+      logNativeMigration(Context.current(), 'handleMigrationPrepareJob', jobId);
+      await handleMigrationPrepareJob(jobId, data as never);
+    });
+  } catch (error) {
+    logger.error('Failed to register migration prepare handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
   // recurring sweep-teams-online-meetings maintenance job re-attempts any
   // cancel_pending rows if a forwarded run is lost.
-  registerJobHandlerForActivities('teams-meeting-cleanup', forwardJobToServer('teams-meeting-cleanup'));
+  registerForwardedJobHandler('teams-meeting-cleanup');
   // Teams meeting recording/transcript capture, enqueued by the app's
   // /api/teams/webhooks/recordings route when Graph notifies about a new
   // artifact. Same constraint as the cleanup job: the handler imports
   // src-consumed vertical packages (@alga-psa/clients, @alga-psa/scheduling),
   // so it executes server-side via the event bus.
-  registerJobHandlerForActivities(
-    'process-teams-meeting-artifact-notification',
-    forwardJobToServer('process-teams-meeting-artifact-notification'),
-  );
+  registerForwardedJobHandler('process-teams-meeting-artifact-notification');
   // Teams Phone call journaling, enqueued by the app's
   // /api/telephony/webhooks/teams-calls route when Graph notifies about a new
   // call record. The handler reaches the EE Teams lib and the telephony core
   // (both src-consumed), so it executes server-side via the event bus.
-  registerJobHandlerForActivities(
-    'process-telephony-call-notification',
-    forwardJobToServer('process-telephony-call-notification'),
-  );
+  registerForwardedJobHandler('process-telephony-call-notification');
   // 3CX call journaling, enqueued by the app's /api/telephony/3cx/[tenantSlug]/
   // report-call route with an already-canonical record. The handler reaches the
   // telephony core and the EE 3CX/Teams libs (src-consumed), so it executes
   // server-side via the event bus like the Teams call notification above.
-  registerJobHandlerForActivities(
-    'process-telephony-canonical-call',
-    forwardJobToServer('process-telephony-canonical-call'),
-  );
+  registerForwardedJobHandler('process-telephony-canonical-call');
   // 3CX chat journaling (report-chat route), incoming-call events from the
   // Call Control consumer, and single-contact phonebook pushes all run
   // server-side for the same src-consumed-package reason.
-  registerJobHandlerForActivities(
-    'process-threecx-chat',
-    forwardJobToServer('process-threecx-chat'),
-  );
-  registerJobHandlerForActivities(
-    'process-threecx-call-event',
-    forwardJobToServer('process-threecx-call-event'),
-  );
-  registerJobHandlerForActivities(
-    'sync-threecx-phonebook-contact',
-    forwardJobToServer('sync-threecx-phonebook-contact'),
-  );
+  registerForwardedJobHandler('process-threecx-chat');
+  registerForwardedJobHandler('process-threecx-call-event');
+  registerForwardedJobHandler('sync-threecx-phonebook-contact');
+  // Yeastar ring-time card events and the extension-map refresh, enqueued by
+  // the app's /api/telephony/yeastar/[tenantSlug]/events route. Same reason as
+  // the 3CX jobs above: the handlers reach the EE Yeastar lib and the
+  // telephony core, which are src-consumed, so they execute server-side.
+  registerForwardedJobHandler('process-yeastar-call-event');
+  registerForwardedJobHandler('refresh-yeastar-extensions');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.
-  registerJobHandlerForActivities('invoice_zip', forwardJobToServer('invoice_zip'));
-  registerJobHandlerForActivities('invoice_email', forwardJobToServer('invoice_email'));
+  registerForwardedJobHandler('invoice_zip');
+  registerForwardedJobHandler('invoice_email');
+  // Document thumbnail/preview generation reads files with server-image tools,
+  // so forward it across the same execution boundary.
+  registerForwardedJobHandler('generate-document-previews');
   // Scheduled comment publication reaches server-local ticket settings and job
   // modules, so execute it through the same server-side forwarding boundary.
+  registerForwardedJobHandler(PUBLISH_SCHEDULED_COMMENT_JOB);
+  registerForwardedJobHandler(RECOVER_COMMENT_PUBLICATIONS_JOB, { strict: true });
+
+  // Quote acceptance finalization uses server-only billing and storage services.
+  // Keep the acceptance decision committed independently, then let the server
+  // generate the signed PDF and send its confirmation through this retryable job.
   registerJobHandlerForActivities(
-    PUBLISH_SCHEDULED_COMMENT_JOB,
-    forwardJobToServer(PUBLISH_SCHEDULED_COMMENT_JOB),
+    FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
   );
-  registerJobHandlerForActivities(
-    RECOVER_COMMENT_PUBLICATIONS_JOB,
-    forwardJobToServer(RECOVER_COMMENT_PUBLICATIONS_JOB, { strict: true }),
-  );
+
+  // MSP quote-decision notifications are enqueued after a client accepts or
+  // rejects a quote. The handler lives server-side (billing/notifications/db),
+  // so the worker forwards it over the event bus, like invoice_email.
+  registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
 
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /
@@ -236,6 +454,28 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   logger.info('Initialized job handler registry for Temporal worker', {
     handlerCount: jobHandlers.size,
     handlers: Array.from(jobHandlers.keys()),
+  });
+}
+
+async function failForwardedJobOnTimeout(
+  jobId: string,
+  tenantId: string,
+  executionId: string,
+  error: string,
+): Promise<void> {
+  const adminDb = await getAdminConnection();
+  await adminDb.transaction(async (trx) => {
+    await trx.raw('SELECT set_config(\'app.current_tenant\', ?, true)', [tenantId]);
+    const table = tenantDb(trx, tenantId).table('jobs');
+    const job = await table.where({ job_id: jobId }).forUpdate().first('metadata');
+    if (!job) throw new Error(`Job ${jobId} not found while recording forwarded execution timeout`);
+    const metadata = typeof job.metadata === 'string' ? JSON.parse(job.metadata) : (job.metadata ?? {});
+    const transition = recordForwardedJobExecutionOutcome(metadata, executionId, { status: 'failed', error });
+    if (!transition.recorded) return;
+    await table.where({ job_id: jobId }).update({
+      metadata: JSON.stringify(transition.metadata),
+      updated_at: new Date(),
+    });
   });
 }
 
@@ -312,7 +552,10 @@ export async function executeJobHandler(input: {
   }
 
   try {
-    const result = await runWithTenant(tenantId, async () => {
+    // Forwarded handlers perform their own short transactions while staging
+    // and polling. Holding an outer tenant transaction across publication and
+    // completion waiting can consume every connection in the shared admin pool.
+    const invokeHandler = async () => {
       const maybeResult = await handler(jobId, {
         ...data,
         tenantId,
@@ -322,7 +565,10 @@ export async function executeJobHandler(input: {
         return maybeResult as Record<string, unknown>;
       }
       return undefined;
-    });
+    };
+    const result = forwardedJobHandlers.has(jobName) || selfTenantedJobHandlers.has(jobName)
+      ? await invokeHandler()
+      : await runWithTenant(tenantId, invokeHandler);
 
     logger.info('Job handler executed successfully', { jobId, jobName });
     return { success: true, ...(result ? { result } : {}) };
@@ -334,6 +580,10 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
+    if (ACTIVITY_RETRYING_JOBS.has(jobName)
+      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
+      throw error;
+    }
     return { success: false, error: errorMessage };
   }
 }
@@ -359,6 +609,7 @@ export async function updateJobStatus(input: {
     // Get current metadata
     const currentJob = await db.table('jobs')
       .where({ job_id: jobId })
+      .forUpdate()
       .first('metadata');
 
     const currentMetadata = currentJob?.metadata

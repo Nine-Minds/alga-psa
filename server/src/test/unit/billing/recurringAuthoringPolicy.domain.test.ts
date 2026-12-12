@@ -16,6 +16,9 @@ describe('recurring authoring policy', () => {
       billingTiming: 'arrears',
       enableProration: false,
       billingCycleAlignment: 'start',
+      // No frequency anywhere in the request and no client cycle to normalize
+      // against: the caller keeps its own default.
+      billingFrequency: null,
     });
   });
 
@@ -38,6 +41,7 @@ describe('recurring authoring policy', () => {
       billingTiming: 'advance',
       enableProration: true,
       billingCycleAlignment: 'prorated',
+      billingFrequency: null,
     });
   });
 
@@ -53,6 +57,7 @@ describe('recurring authoring policy', () => {
       billingTiming: 'advance',
       enableProration: false,
       billingCycleAlignment: 'start',
+      billingFrequency: null,
     });
   });
 

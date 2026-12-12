@@ -1,19 +1,23 @@
 'use client'
 
 import { encodeTicketWhere } from '../lib/ticketWhereUrl';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import BulkBundleDialog from './BulkBundleDialog';
-import { ITicket, ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/types';
+import { ITicket, ITicketListItem, ITicketCategory, ITicketListFilters, ITicketListViewSummary, TICKET_ASSIGNEE_ME } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { buildCreateTicketHref } from '../lib/createTicketRoute';
 import { createTicketActionsColumn } from './ticketActionsColumn';
-import { useTicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
+import BatchDuplicateTicketDialog from './ticket/BatchDuplicateTicketDialog';
+import { useTicketTemplatePermissions, type TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import { CategoryPicker } from './CategoryPicker';
 import { BoardFilterPicker, NO_BOARD_VALUE } from './BoardFilterPicker';
 import BoardTabStrip from './BoardTabStrip';
 import BulkTicketActionBar from './BulkTicketActionBar';
+import BulkHandoffDialog from './BulkHandoffDialog';
+import { selectBulkHandoffTickets, type BulkHandoffTicket } from '../lib/bulkHandoff';
 import type { SmartSearchResultsProps } from '@alga-psa/ui/components/SmartSearchResults';
 import type { TicketSmartSearchRowMetadata } from '../lib/smartTicketSearch/types';
 import {
@@ -30,6 +34,9 @@ import {
   type SmartSearchRunCache,
 } from '../lib/smartSearchSelection';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { seatResponsibilityLabel } from '../lib/seatResponsibilityLabel';
+import { getSeatResponsibilityFilter, setSeatResponsibilityFilter } from '../lib/ticketSeatResponsibilityFilter';
 import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -37,11 +44,25 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import type { PredicateGroup } from '@alga-psa/predicates';
+import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
+import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { TagFilter } from '@alga-psa/ui/components/tags/TagFilter';
 import { WhereTagFilter } from './WhereTagFilter';
-import { WHERE_TAG_FILTERS, getWhereTagSelection, setWhereTagSelection, whereTagFilterChips } from '../lib/ticketWhereFilters';
+import {
+  WHERE_FILTERS,
+  getSingleClientScope,
+  getWhereTagSelection,
+  setWhereTagSelection,
+  whereFilterChips,
+  whereFiltersFor,
+  type WhereFilterDescriptor,
+  type WhereSelection,
+} from '../lib/ticketWhereFilters';
+import { WhereClientFilter } from './WhereClientFilter';
+import { WhereLocationFilter, locationFilterLabel, type WhereLocationOption } from './WhereLocationFilter';
+import { listTicketFilterLocations } from '../actions/clientLookupActions';
 import type { TagSize } from '@alga-psa/ui/components/tags';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
 import {
@@ -66,7 +87,8 @@ import {
   ListToolbarSurface,
   useDebouncedValue,
 } from '@alga-psa/ui/components/ListToolbar';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
+import { useSeedTags, useTagPermissions } from '@alga-psa/tags/hooks';
+import type { TagPermissions } from '@alga-psa/tags/context';
 import { LabelPrintDialog } from '@alga-psa/ui/components';
 import { IBoard, IClient, IContact, IUser, ITeam } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -79,12 +101,12 @@ import {
 } from '../actions/ticketActions';
 import { getBoardTicketStatuses } from '../actions/board-actions/boardTicketStatusActions';
 import { getBoardListStats, type BoardListStats } from '../actions/board-actions/boardActions';
-import { fetchBundleChildrenForMaster, fetchTicketsWithPagination, getAllMatchingTicketIds, getTicketBoardIds, loadTicketListItemsByIds } from '../actions/optimizedTicketActions';
-import { XCircle, Clock, Download, Upload, ChevronDown, Printer, Settings2, Filter, Sparkles } from 'lucide-react';
+import { fetchBundleChildrenForMaster, fetchTicketsWithPagination, getAllMatchingTicketIds, getTicketBoardIds, getTicketChangeCounts, loadTicketListItemsByIds } from '../actions/optimizedTicketActions';
+import { XCircle, Clock, Download, Upload, ChevronDown, Printer, Settings2, Filter, Sparkles, UserCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
-import { useRangeSelection } from '@alga-psa/ui/hooks';
+import { useCapability, useRangeSelection } from '@alga-psa/ui/hooks';
 import type { TicketingDisplaySettings } from '../actions/ticketDisplaySettings';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -111,6 +133,10 @@ import {
 } from '../actions/ticketDisplaySettings';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
+import { ChangedSinceLoad } from '../lib/changedSinceLoad';
+import { handleTicketListChangeForDashboard } from '../lib/liveTicketChangeWiring';
+import { useTicketListChanges } from '../hooks/useTicketListChanges';
+import type { TicketListChange } from '../lib/listChangeFilters';
 
 import QuickAddCategory from './QuickAddCategory';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
@@ -123,7 +149,7 @@ import {
   getContactByContactNameId,
   getContactsByClient,
 } from '../actions/clientLookupActions';
-import { contactFilterUpdateForClientChange } from '../lib/ticketFilterUtils';
+import { clientRowAllows, contactFilterUpdateForClientChange } from '../lib/ticketFilterUtils';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import {
   buildTicketStatusFilterOptions,
@@ -138,6 +164,7 @@ import {
   buildBoardSelectionFilterUpdate,
   resolveActiveBoardId,
   buildBoardTabs,
+  type BoardTabDescriptor,
 } from '../lib/boardTabs';
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 import { useTicketsRouteState } from './TicketsRouteProvider';
@@ -160,25 +187,34 @@ function SmartSearchResults<TScope, TRow extends object, TMetadata>(
   return <EnterpriseSmartSearchResults {...(props as unknown as AnySmartSearchResultsProps)} />;
 }
 
-const defaultNotificationSuppression = (): TicketNotificationSuppressionValue => ({
-  suppressContactNotifications: false,
-  suppressInternalNotifications: false,
-});
-
 interface TicketingDashboardProps {
   id?: string;
   initialTickets: ITicketListItem[];
+  loadedAt: number;
+  loadedFilters: Partial<ITicketListFilters>;
+  onRefreshListForChanges: () => Promise<boolean>;
   initialBoards: IBoard[];
   initialStatuses: TicketStatusFilterOption[];
   initialPriorities: SelectOption[];
   initialCategories: ITicketCategory[];
-  initialClients: IClient[];
+  /**
+   * R9 alias map alongside `initialCategories` when that list is the de-duplicated
+   * one (another board's copy of a standard category → the kept representative).
+   * Lets the category subtitle resolve a ticket's own board-specific category id.
+   */
+  categoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   /** Contact / client tag definitions for the Requester tags / Client tags filters. */
   contactTagDefinitions?: ITag[];
   clientTagDefinitions?: ITag[];
   initialUsers?: IUser[];
   totalCount: number;
+  /** Named views of the list (with their counts) the server offers this caller. Absent for callers with none. */
+  namedViews?: ITicketListViewSummary[];
+  /** The reader is offered the responsibility column and filter. Absent: the list has neither. */
+  seatResponsibilityOffered?: boolean;
+  /** The bulk handoff the reader is offered: MSP staff hand to client IT, a seat technician hands to the MSP. Absent: none. */
+  seatHandoffDirection?: 'client_it' | 'msp';
   currentPage: number;
   pageSize: number;
   onPageChange: (page: number) => void;
@@ -198,6 +234,11 @@ interface TicketingDashboardProps {
   initialTicketTags?: Record<string, ITag[]>;
   initialTeams?: ITeam[];
   canUpdateTickets?: boolean;
+  /**
+   * The co-managed workspace is ended or lapsed: reads stay, every create/copy/delete control is withdrawn.
+   * Separate from `canUpdateTickets`, which only gates edits of existing rows.
+   */
+  workspaceReadOnly?: boolean;
   /**
    * Called immediately before any route change out of the list, so the container
    * can stop mirroring filter state into the URL. A write that lands while the
@@ -228,6 +269,22 @@ interface TicketingDashboardProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   /** App-owned slot rendered between the board tabs and the list. */
   listCallout?: React.ReactNode;
+  /**
+   * Toolbar and header lookups the page's server component already made. Each
+   * one that arrives skips its mount-time server action; each one that does not
+   * is fetched here exactly as before. Refreshes (a filter change, a tag edit)
+   * are unaffected.
+   */
+  initialFilterLocations?: WhereLocationOption[];
+  /** The client the server loaded the locations for (null = tenant-wide). */
+  initialFilterLocationsClientId?: string | null;
+  initialBoardStats?: Record<string, BoardListStats> | null;
+  initialBoardIdentities?: BoardIdentity[] | null;
+  /** Presentation gate on the save/reset view items; the actions enforce it too. */
+  initialCanManageViewDefaults?: boolean;
+  initialTemplatePermissions?: TicketTemplatePermissions | null;
+  initialAllTags?: ITag[] | null;
+  initialTagPermissions?: TagPermissions | null;
 }
 
 
@@ -321,14 +378,20 @@ function formatTicketPrintValue(value: unknown, formatDate: FormatDate): string 
 const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   id = 'ticketing-dashboard',
   initialTickets,
+  loadedAt,
+  loadedFilters,
+  onRefreshListForChanges,
   initialBoards,
   initialStatuses,
   initialPriorities,
   initialCategories,
-  initialClients,
+  categoryAliases,
   initialTags = [],
   initialUsers = [],
   totalCount,
+  namedViews: namedViewsByServer,
+  seatResponsibilityOffered: seatResponsibilityOfferedByServer = false,
+  seatHandoffDirection: seatHandoffDirectionByServer,
   currentPage,
   pageSize,
   onPageChange,
@@ -350,6 +413,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   clientTagDefinitions = EMPTY_TAG_DEFINITIONS,
   initialTeams = [],
   canUpdateTickets = true,
+  workspaceReadOnly = false,
   onNavigateAway,
   allowSlaStatusFilter = true,
   smartSearchAvailable = false,
@@ -363,12 +427,89 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   columnSizing,
   onColumnSizingChange,
   listCallout,
+  initialFilterLocations,
+  initialFilterLocationsClientId = null,
+  initialBoardStats,
+  initialBoardIdentities,
+  initialCanManageViewDefaults,
+  initialTemplatePermissions,
+  initialAllTags,
+  initialTagPermissions,
 }) => {
   const BUNDLE_VIEW_STORAGE_KEY = 'tickets_bundle_view';
   const router = useRouter();
   const { t } = useTranslation('features/tickets');
+  const changeStateRef = useRef(new ChangedSinceLoad());
+  const boardTrackingSinceRef = useRef(loadedAt);
+  const recoveryRunningRef = useRef(false);
+  const recoveryRequestedRef = useRef(false);
+  const recoverChangesRef = useRef<(() => void) | null>(null);
+  const [, setChangeRevision] = useState(0);
+  useLayoutEffect(() => {
+    changeStateRef.current.load(initialTickets.flatMap(ticket => ticket.ticket_id ? [ticket.ticket_id] : []), loadedFilters, user?.user_id ?? '', loadedAt);
+    setChangeRevision(value => value + 1);
+  }, [initialTickets, loadedAt, loadedFilters, user?.user_id]);
+  const receiveTicketChange = useCallback((event: TicketListChange) => {
+    handleTicketListChangeForDashboard(event, changeStateRef.current, loadedFilters.searchQuery ?? '',
+      () => setChangeRevision(value => value + 1), () => recoverChangesRef.current?.());
+  }, [loadedFilters.searchQuery]);
+  const recoverTicketChanges = useCallback(async (_outageStartedAt: number) => {
+    if (recoveryRunningRef.current) {
+      recoveryRequestedRef.current = true;
+      return;
+    }
+    recoveryRunningRef.current = true;
+    const requestedSnapshot = changeStateRef.current.getSnapshot();
+    try {
+      const result = await getTicketChangeCounts(
+        loadedFilters as ITicketListFilters,
+        initialTickets.flatMap(ticket => ticket.ticket_id ? [ticket.ticket_id] : []),
+        loadedAt,
+        boardTrackingSinceRef.current,
+      );
+      if (isActionMessageError(result) || isActionPermissionError(result)) return;
+      changeStateRef.current.setFallbackSnapshot({
+        since: loadedAt, asOf: result.asOf,
+        newCount: result.newCount, updatedCount: result.updatedCount, boards: result.boards,
+        boardLatestAt: result.boardLatestAt,
+        updatedTicketIds: initialTickets.flatMap((ticket, index) => result.loadedChanged[index] && ticket.ticket_id ? [ticket.ticket_id] : []),
+      }, requestedSnapshot.generation);
+      setChangeRevision(value => value + 1);
+    } catch (error) {
+      console.warn('Ticket change counts recovery failed:', error);
+    } finally {
+      recoveryRunningRef.current = false;
+      if (recoveryRequestedRef.current) {
+        recoveryRequestedRef.current = false;
+        recoverChangesRef.current?.();
+      }
+    }
+  }, [loadedAt, loadedFilters, initialTickets]);
+  recoverChangesRef.current = () => { void recoverTicketChanges(loadedAt); };
+  useTicketListChanges(user?.tenant, receiveTicketChange, {
+    onUnavailable: recoverTicketChanges,
+    onRecovered: recoverTicketChanges,
+  });
+  useEffect(() => {
+    if (changeStateRef.current.hasFallback()) void recoverTicketChanges(loadedAt);
+  }, [loadedAt, loadedFilters, recoverTicketChanges]);
+  const changeCounts = changeStateRef.current.getCounts();
+  const changedBoardIds = changeStateRef.current.boards();
+  const refreshChangedTickets = useCallback(async () => {
+    await onRefreshListForChanges();
+  }, [onRefreshListForChanges]);
+  // The server offers the responsibility column, filter and seat views; the capability is the client's own kill
+  // switch over them, so a closed capability shows none of the seat list UI whatever the payload carries.
+  const { enabled: seatServed } = useCapability('co-managed-seat');
+  const seatResponsibilityOffered = seatServed && seatResponsibilityOfferedByServer;
+  const namedViews = seatServed ? namedViewsByServer : undefined;
+  const seatHandoffDirection = seatServed ? seatHandoffDirectionByServer : undefined;
   // These followed the browser locale, so a German UI printed American dates.
   const { locale, dateFormat, formatDate } = useFormatters();
+  // Offer the provider what the page loaded on the server, before anything in
+  // this subtree can ask for it — then pre-fetch tag permissions as before, so
+  // a screen that was given nothing behaves exactly as it did.
+  useSeedTags(initialAllTags, initialTagPermissions ? { ticket: initialTagPermissions } : undefined);
   // Pre-fetch tag permissions to prevent individual API calls
   useTagPermissions(['ticket']);
 
@@ -392,9 +533,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const currentUser = user || null;
   const { openDrawer, replaceDrawer } = useDrawer();
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
+  const [batchDuplicateSourceId, setBatchDuplicateSourceId] = useState<string | null>(null);
   const [isBundleDialogOpen, setIsBundleDialogOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [bulkDeleteErrors, setBulkDeleteErrors] = useState<Array<{ ticketId: string; message: string }>>([]);
+  const [isBulkHandoffOpen, setIsBulkHandoffOpen] = useState(false);
   const [isBulkMoveDialogOpen, setIsBulkMoveDialogOpen] = useState(false);
   const [isBulkMoving, setIsBulkMoving] = useState(false);
   const [bulkMoveErrors, setBulkMoveErrors] = useState<Array<{ ticketId: string; message: string }>>([]);
@@ -403,15 +546,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const [selectedDestinationStatusId, setSelectedDestinationStatusId] = useState<string>('');
   const [isLoadingDestinationStatuses, setIsLoadingDestinationStatuses] = useState(false);
   const [destinationStatusError, setDestinationStatusError] = useState<string>('');
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [bulkMoveNotificationSuppression, setBulkMoveNotificationSuppression] =
     useState<TicketNotificationSuppressionValue>(() => defaultNotificationSuppression());
   const [additionalAgentAvatarUrls, setAdditionalAgentAvatarUrls] = useState<Record<string, string | null>>(initialAgentAvatarUrls);
   const [teamAvatarUrls, setTeamAvatarUrls] = useState<Record<string, string | null>>(initialTeamAvatarUrls);
+  // Smart Search metadata has a separate lifetime from ordinary-list metadata.
+  // The ordinary stores remain available when the user exits search, while each
+  // search run starts with an empty authorized projection and accumulates batches.
+  const [smartSearchMetadata, setSmartSearchMetadata] = useState<TicketSmartSearchRowMetadata>(() => ({
+    agentAvatarUrls: {},
+    teamAvatarUrls: {},
+    ticketTags: {},
+  }));
+  const smartSearchMetadataRef = useRef(smartSearchMetadata);
   const [printTickets, setPrintTickets] = useState<ITicketListItem[] | null>(null);
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
 
   const [boards] = useState<IBoard[]>(initialBoards);
-  const [clients] = useState<IClient[]>(initialClients);
   const [categories, setCategories] = useState<ITicketCategory[]>(initialCategories);
   const [rawStatusOptions] = useState<TicketStatusFilterOption[]>(initialStatuses);
   const [priorityOptions] = useState<SelectOption[]>(initialPriorities);
@@ -437,7 +589,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const selectedBoard = selectedBoards.length === 1 && selectedBoards[0] !== NO_BOARD_VALUE
     ? selectedBoards[0]
     : null;
-  const selectedClient = filterValues.clientId ?? null;
+  useLayoutEffect(() => {
+    if (!selectedBoard) return;
+    changeStateRef.current.acknowledgeBoard(selectedBoard, Date.now());
+    setChangeRevision(value => value + 1);
+  }, [selectedBoard]);
   const selectedContact = filterValues.contactId ?? null;
   const selectedStatus = filterValues.statusId ?? TICKET_STATUS_FILTER_OPEN;
   const selectedPriority = filterValues.priorityId ?? 'all';
@@ -494,6 +650,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   // Assignee filter values from props
   const selectedAssignees = filterValues.assignedToIds ?? EMPTY_STRING_ARRAY;
   const selectedTeams = filterValues.assignedTeamIds ?? EMPTY_STRING_ARRAY;
+  // "Me" is stored as the TICKET_ASSIGNEE_ME sentinel and resolved to the viewer only when the filter compiles to SQL.
+  const assigneePinnedOptions = useMemo(
+    () => [{ value: TICKET_ASSIGNEE_ME, label: t('filters.me', 'Me'), icon: <UserCheck className="w-4 h-4" /> }],
+    [t],
+  );
   const includeUnassigned = filterValues.includeUnassigned ?? false;
   const [teams] = useState<ITeam[]>(initialTeams);
 
@@ -511,7 +672,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
   // Gates the row menu's "Create template from ticket" item; the server action is authoritative.
-  const templatePermissions = useTicketTemplatePermissions();
+  const templatePermissions = useTicketTemplatePermissions(initialTemplatePermissions);
 
   // The only way out of this route. Announcing the departure *before* the push
   // is the point: the container mirrors filter state into the URL, and a write
@@ -529,11 +690,12 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     () => navigateAwayTo(buildCreateTicketHref({ isAlgaDeskMode: useAlgaDeskQuickAddForm })),
     [navigateAwayTo, useAlgaDeskQuickAddForm],
   );
-  usePageCreateShortcut(openQuickAddTicket);
+  usePageCreateShortcut(openQuickAddTicket, { enabled: !workspaceReadOnly });
 
   // Tag filter values from props
   const selectedTags = filterValues.tags ?? EMPTY_STRING_ARRAY;
   const selectedWhere = filterValues.where;
+  const selectedSeatResponsibility = seatResponsibilityOffered ? getSeatResponsibilityFilter(selectedWhere) : null;
   const ticketTagsRef = useRef<Record<string, ITag[]>>(initialTicketTags);
   const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>(initialTags || []);
   // `where` tag filters (Requester tags / Client tags) come from the descriptor table.
@@ -541,14 +703,52 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     () => ({ 'contact.tags': contactTagDefinitions, 'client.tags': clientTagDefinitions }),
     [contactTagDefinitions, clientTagDefinitions],
   );
-  const hasWhereTagFilters = WHERE_TAG_FILTERS.some((d) => getWhereTagSelection(selectedWhere, d.path) !== null);
-  const whereTagFilterCount = WHERE_TAG_FILTERS.filter((d) => getWhereTagSelection(selectedWhere, d.path) !== null).length;
+  const hasWhereTagFilters = WHERE_FILTERS.some((d) => getWhereTagSelection(selectedWhere, d.path) !== null);
+  const whereTagFilterCount = WHERE_FILTERS.filter((d) => getWhereTagSelection(selectedWhere, d.path) !== null).length;
+  // The client row: names for its chips come from one batched id lookup, and "Any of" exactly one
+  // client scopes the contact and location options (anything else leaves them tenant-wide).
+  const clientRow = getWhereTagSelection(selectedWhere, 'client.id');
+  const clientRowIds = clientRow?.ids ?? EMPTY_STRING_ARRAY;
+  const clientNames = useClientNames(clientRowIds, searchClientsForPicker);
+  const scopedClientId = getSingleClientScope(selectedWhere);
+
+  // The filtered client's locations, or every active tenant location grouped by client when no
+  // client narrows the list. Both Location filters share the one list.
+  const [whereLocationOptions, setWhereLocationOptions] = useState<WhereLocationOption[]>(initialFilterLocations ?? []);
+  // The scope the server's options are for, while they are still what state
+  // holds. Cleared on the first fetch of our own, so coming back to that scope
+  // loads it again rather than showing another client's locations.
+  const serverLocationScopeRef = useRef<string | null | undefined>(
+    initialFilterLocations ? initialFilterLocationsClientId : undefined
+  );
+  useEffect(() => {
+    if (serverLocationScopeRef.current !== undefined && serverLocationScopeRef.current === scopedClientId) {
+      return;
+    }
+    serverLocationScopeRef.current = undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = await listTicketFilterLocations(scopedClientId);
+        // The options are informational: anything other than a list leaves the control empty
+        // rather than failing the toolbar.
+        if (!cancelled) setWhereLocationOptions(Array.isArray(rows) ? rows : []);
+      } catch (error) {
+        console.error('Error loading the ticket location filter options:', error);
+        if (!cancelled) setWhereLocationOptions([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [scopedClientId]);
+  const whereLocationLabelById = useMemo(
+    () => new Map(whereLocationOptions.map((option) => [option.location_id, locationFilterLabel(option)])),
+    [whereLocationOptions],
+  );
   const [tagsVersion, setTagsVersion] = useState(0); // Used to force re-render when tags are fetched
 
   const isFiltered = useMemo(() => {
     return selectedBoards.length > 0 ||
       excludedBoards.length > 0 ||
-      selectedClient !== null ||
       selectedContact !== null ||
       selectedStatus !== TICKET_STATUS_FILTER_OPEN ||
       selectedPriority !== 'all' ||
@@ -563,14 +763,13 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       selectedDueDateFilter !== 'all' ||
       selectedResponseState !== 'all' ||
       (allowSlaStatusFilter && selectedSlaStatus !== 'all');
-  }, [selectedBoards, excludedBoards, selectedClient, selectedContact, selectedStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery, selectedTags, selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter, selectedResponseState, allowSlaStatusFilter, selectedSlaStatus, hasWhereTagFilters]);
+  }, [selectedBoards, excludedBoards, selectedContact, selectedStatus, selectedPriority, selectedCategories, excludedCategories, searchQuery, selectedTags, selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter, selectedResponseState, allowSlaStatusFilter, selectedSlaStatus, hasWhereTagFilters]);
 
   // Count of active filter groups (excludes the always-visible search box) — drives
   // the "Filters" button badge in the candidate #1 collapsed toolbar.
   const activeFilterCount = useMemo(() => {
     let n = 0;
     if (selectedBoards.length > 0 || excludedBoards.length > 0) n++;
-    if (selectedClient !== null) n++;
     if (selectedContact !== null) n++;
     if (selectedAssignees.length > 0 || selectedTeams.length > 0 || includeUnassigned) n++;
     if (selectedStatus !== TICKET_STATUS_FILTER_OPEN) n++;
@@ -582,7 +781,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (selectedTags.length > 0) n++;
     n += whereTagFilterCount;
     return n;
-  }, [selectedBoards, excludedBoards, selectedClient, selectedContact, selectedAssignees, selectedTeams, includeUnassigned, selectedStatus, selectedResponseState, selectedPriority, selectedDueDateFilter, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, selectedTags, whereTagFilterCount]);
+  }, [selectedBoards, excludedBoards, selectedContact, selectedAssignees, selectedTeams, includeUnassigned, selectedStatus, selectedResponseState, selectedPriority, selectedDueDateFilter, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, selectedTags, whereTagFilterCount]);
 
   // Candidate #1 toolbar: the picker controls collapse behind a "Filters" button.
   const [showFilters, setShowFilters] = useState(false);
@@ -603,8 +802,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       try {
         // 'all' rather than 'active': a ticket can name a contact who has since
         // been deactivated, and that ticket still has to be findable.
-        const contacts = selectedClient
-          ? await getContactsByClient(selectedClient, 'all')
+        const contacts = scopedClientId
+          ? await getContactsByClient(scopedClientId, 'all')
           : await getAllActiveContacts();
         if (!cancelled) setContactOptions(contacts);
       } catch {
@@ -613,7 +812,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, [needsContactOptions, selectedClient]);
+  }, [needsContactOptions, scopedClientId]);
+  // Outside the one-client scope the list is tenant-wide, so the row narrows it here. The applied
+  // contact always stays listed so the control can show (and clear) it.
+  const visibleContactOptions = useMemo(
+    () => scopedClientId
+      ? contactOptions
+      : contactOptions.filter((c) => c.contact_name_id === selectedContact || clientRowAllows(clientRow, c.client_id)),
+    [contactOptions, scopedClientId, clientRow, selectedContact],
+  );
 
   const handleTableSortChange = useCallback((columnId: string, direction: 'asc' | 'desc') => {
     if (columnId === sortBy && direction === sortDirection) {
@@ -622,8 +829,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     onSortChange(columnId, direction);
   }, [onSortChange, sortBy, sortDirection]);
   
+  const tagEditGeneration = smartSearchGenerationRef.current;
+  const tagEditBelongsToSmartSearch = smartSearch.active;
   const handleTagsChange = (ticketId: string, tags: ITag[]) => {
+    // TagManager can finish an edit after its row has been replaced. Keep that
+    // callback bound to the list/search generation that rendered it.
+    if (tagEditGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
+    // A tag edit is a user-authored update and remains visible when search ends.
     ticketTagsRef.current[ticketId] = tags;
+    if (tagEditBelongsToSmartSearch) {
+      const nextMetadata: TicketSmartSearchRowMetadata = {
+        ...smartSearchMetadataRef.current,
+        ticketTags: { ...smartSearchMetadataRef.current.ticketTags, [ticketId]: tags },
+      };
+      smartSearchMetadataRef.current = nextMetadata;
+      setSmartSearchMetadata(nextMetadata);
+    }
 
     // Update unique tags list if needed
     setAllUniqueTags(current => {
@@ -724,8 +947,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   // Board tab strip: open-ticket counts are decoration, so they load out of band
   // and the tabs render without pills until (or unless) the stats arrive.
-  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(null);
+  const [boardStats, setBoardStats] = useState<Record<string, BoardListStats> | null>(initialBoardStats ?? null);
   useEffect(() => {
+    if (initialBoardStats) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -741,14 +965,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialBoardStats]);
 
   // Board identity (manager, SLA policy) for the header. Loaded out of band
   // alongside the stats, for the same reason: the header's identity is the part
   // that must be instant, and its ownership line is decoration that can arrive a
   // beat later without the header ever looking broken.
-  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(null);
+  const [boardIdentities, setBoardIdentities] = useState<Record<string, BoardIdentity> | null>(
+    () => (initialBoardIdentities
+      ? Object.fromEntries(initialBoardIdentities.map(row => [row.boardId, row]))
+      : null)
+  );
   useEffect(() => {
+    if (initialBoardIdentities) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -761,11 +990,12 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialBoardIdentities]);
 
   // Presentation-only gate on the save/reset items; the actions enforce it too.
-  const [canManageViewDefaults, setCanManageViewDefaults] = useState(false);
+  const [canManageViewDefaults, setCanManageViewDefaults] = useState(initialCanManageViewDefaults === true);
   useEffect(() => {
+    if (initialCanManageViewDefaults !== undefined) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -776,7 +1006,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialCanManageViewDefaults]);
 
   const [isSavingView, setIsSavingView] = useState(false);
 
@@ -866,6 +1096,28 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   );
   const activeBoardTabId = boardTabId(selectedBoard);
 
+  // Named views the server offers this caller (a seat technician's Client IT / With MSP / Unassigned / All).
+  // They are a second face on the list's own `listView` filter: one tab is "this key is set", and the
+  // count on it is the number of rows that filter returns, computed by the server in the same pass.
+  const listViewTabs = useMemo(
+    () => (namedViews ?? []).map((view): BoardTabDescriptor => ({
+      id: view.key,
+      boardId: null,
+      label: t(view.labelKey, view.defaultLabel),
+      openTicketCount: view.count,
+      isInactive: false,
+    })),
+    [namedViews, t]
+  );
+  const activeListViewKey = namedViews?.find((view) => view.key === filterValues.listView)?.key
+    ?? namedViews?.find((view) => view.key === 'all')?.key
+    ?? namedViews?.[0]?.key
+    ?? '';
+  const handleListViewSelect = useCallback((key: string) => {
+    if (key === activeListViewKey) return;
+    onFilterChange({ listView: key }, { pushHistory: true });
+  }, [activeListViewKey, onFilterChange]);
+
   // Helper function to generate URL with current filter state
   const getCurrentFiltersQuery = useCallback(() => {
     const params = new URLSearchParams();
@@ -880,7 +1132,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (f.excludeBoardIds && f.excludeBoardIds.length > 0) {
       params.set('excludeBoardIds', f.excludeBoardIds.join(','));
     }
-    if (f.clientId) params.set('clientId', f.clientId);
     if (f.contactId) params.set('contactId', f.contactId);
     if (f.statusId && f.statusId !== TICKET_STATUS_FILTER_OPEN) params.set('statusId', f.statusId);
     if (f.priorityId && f.priorityId !== 'all') params.set('priorityId', f.priorityId);
@@ -913,6 +1164,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     if (f.bundleView && f.bundleView !== 'bundled') {
       params.set('bundleView', f.bundleView);
     }
+    if (f.listView) params.set('listView', f.listView);
     if (f.responseState && f.responseState !== 'all') {
       params.set('responseState', f.responseState);
     }
@@ -1245,7 +1497,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     priorityId: selectedPriority,
     categoryIds: selectedCategories.length > 0 ? selectedCategories : undefined,
     excludeCategoryIds: excludedCategories.length > 0 ? excludedCategories : undefined,
-    clientId: selectedClient ?? undefined,
     contactId: selectedContact ?? undefined,
     searchQuery: debouncedSearchQuery,
     boardFilterState: boardFilterState,
@@ -1265,7 +1516,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     where: selectedWhere,
   }), [
     selectedBoards, excludedBoards, selectedStatus, selectedPriority, selectedCategories, excludedCategories,
-    selectedClient, selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
+    selectedContact, debouncedSearchQuery, boardFilterState, selectedTags,
     selectedAssignees, selectedTeams, includeUnassigned, selectedDueDateFilter,
     filterValues.dueDateFrom, filterValues.dueDateTo, selectedResponseState,
     allowSlaStatusFilter, selectedSlaStatus, sortBy, sortDirection, bundleView, selectedWhere,
@@ -1285,6 +1536,13 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const beginSmartSearchRun = useCallback((runToken: number) => {
     const generation = smartSearchGenerationRef.current + 1;
     smartSearchGenerationRef.current = generation;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>(String(runToken), generation));
   }, []);
 
@@ -1325,19 +1583,43 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
   const exitSmartSearch = useCallback(() => {
     smartSearchGenerationRef.current += 1;
+    const emptyMetadata: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: {},
+      teamAvatarUrls: {},
+      ticketTags: {},
+    };
+    smartSearchMetadataRef.current = emptyMetadata;
+    setSmartSearchMetadata(emptyMetadata);
     setSmartSearchRunCache(createSmartSearchRunCache<ITicketListItem>('', smartSearchGenerationRef.current));
     clearSelection();
     setSmartSearch((prev) => (prev.active ? { ...prev, active: false } : prev));
   }, [clearSelection]);
 
-  // Rows streamed by smart search carry their own tags and avatar urls; fold
-  // them into the same stores the main table's columns read from.
+  // Rows streamed by smart search carry their own authorized tags and avatar
+  // urls. Merge batches only within this run; old panel callbacks are ignored
+  // after a rerun or exit, even if their request resolves late.
+  const smartSearchMetadataGeneration = smartSearchGenerationRef.current;
   const handleSmartSearchRowMetadata = useCallback((metadata: TicketSmartSearchRowMetadata) => {
-    ticketTagsRef.current = { ...ticketTagsRef.current, ...metadata.ticketTags };
+    if (smartSearchMetadataGeneration !== smartSearchGenerationRef.current) {
+      return;
+    }
+    const merged: TicketSmartSearchRowMetadata = {
+      agentAvatarUrls: { ...smartSearchMetadataRef.current.agentAvatarUrls, ...metadata.agentAvatarUrls },
+      teamAvatarUrls: { ...smartSearchMetadataRef.current.teamAvatarUrls, ...metadata.teamAvatarUrls },
+      ticketTags: { ...smartSearchMetadataRef.current.ticketTags, ...metadata.ticketTags },
+    };
+    smartSearchMetadataRef.current = merged;
+    setSmartSearchMetadata(merged);
     setTagsVersion((v) => v + 1);
-    setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...metadata.agentAvatarUrls }));
-    setTeamAvatarUrls((prev) => ({ ...prev, ...metadata.teamAvatarUrls }));
-  }, []);
+  }, [smartSearchMetadataGeneration]);
+
+  const smartSearchTicketTagsRef = useMemo(
+    () => ({ current: smartSearchMetadata.ticketTags }),
+    [smartSearchMetadata.ticketTags],
+  );
+  const displayedTicketTagsRef = smartSearch.active ? smartSearchTicketTagsRef : ticketTagsRef;
+  const displayedAgentAvatarUrls = smartSearch.active ? smartSearchMetadata.agentAvatarUrls : additionalAgentAvatarUrls;
+  const displayedTeamAvatarUrls = smartSearch.active ? smartSearchMetadata.teamAvatarUrls : teamAvatarUrls;
 
   // Every row the current run's panel holds, streamed or hydrated, so a
   // selection made from a bucket resolves against an authoritative row even
@@ -1481,6 +1763,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   );
 
 
+  // The selected rows as the handoff dialog needs them: named by number or title, with the revision each must name.
+  const selectedHandoffTickets = useMemo(
+    (): BulkHandoffTicket[] => (seatHandoffDirection ? selectBulkHandoffTickets(selectedTicketIdsArray, tickets, smartSearchRows) : []),
+    [seatHandoffDirection, selectedTicketIdsArray, tickets, smartSearchRows],
+  );
+
+  const handleBulkHandoffDone = useCallback((_handedOver: string[], failedTicketIds: string[]) => {
+    // Refresh the list (rows, responsibility column and revisions); what is left selected is what still needs attention.
+    if (failedTicketIds.length === 0) clearSelection();
+    else setSelectedTicketIds(() => new Set(failedTicketIds));
+    onFilterChange({});
+  }, [clearSelection, onFilterChange]);
+
   // Board id for every ticket currently rendered on the page.
   const onPageBoardById = useMemo(() => {
     const map = new Map<string, string | null>();
@@ -1581,6 +1876,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const columns = useMemo(() => {
     const baseColumns = createTicketColumns({
       categories,
+      categoryAliases,
       boards,
       // The live view outranks the tenant document here: the View menu is
       // interaction state layered over the resolved board->tenant->catalog
@@ -1597,7 +1893,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         : displaySettings || undefined,
       columnOrder: viewPresentation?.columnOrder,
       onTicketClick: handleTicketClick,
-      ticketTagsRef,
+      isTicketChanged: (ticketId) => changeStateRef.current.has(ticketId),
+      ticketTagsRef: displayedTicketTagsRef,
       onTagsChange: handleTagsChange,
       tagsReadOnly: !canUpdateTickets,
       tagSize: densityClasses.tagSize,
@@ -1605,8 +1902,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       onClientClick: onQuickViewClient,
       onContactClick: onQuickViewContact,
       statusIsClosedById,
-      additionalAgentAvatarUrls,
-      teamAvatarUrls,
+      additionalAgentAvatarUrls: displayedAgentAvatarUrls,
+      teamAvatarUrls: displayedTeamAvatarUrls,
       isBundleExpanded: bundleView === 'bundled' ? isBundleExpanded : undefined,
       onToggleBundleExpanded: bundleView === 'bundled' ? toggleBundleExpanded : undefined,
       t,
@@ -1714,21 +2011,39 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         duplicateFromTicketId: ticketId,
         isAlgaDeskMode: useAlgaDeskQuickAddForm,
       })),
+      onBatchDuplicate: (ticketId) => setBatchDuplicateSourceId(ticketId),
       // Opens the template editor prefilled from the ticket. Nothing is saved until Save there.
       onCreateTemplate: (ticketId) => navigateAwayTo(`/msp/tickets/templates/new?fromTicket=${encodeURIComponent(ticketId)}`),
       canCreateTemplate: templatePermissions.create,
     });
 
-    return [selectionColumn, ...baseColumns, actionsColumn];
+    // Who is responsible for a ticket of a client in a seat arrangement. Present only when the server offers it
+    // (the seat shape is released for the tenant); blank for every other ticket.
+    const responsibilityColumn: ColumnDefinition<ITicketListItem> = {
+      title: t('dashboard.responsibility.column', 'Responsible'),
+      dataIndex: 'seat_responsibility',
+      sortable: false,
+      render: (value: unknown) => value === 'client_it' || value === 'msp'
+        ? <Badge variant={value === 'client_it' ? 'info' : 'default-muted'}>{seatResponsibilityLabel(t, value)}</Badge>
+        : null,
+    };
+    const listColumns = seatResponsibilityOffered ? [...baseColumns, responsibilityColumn] : baseColumns;
+
+    // Duplicate and "Create template" are the only row actions and both write.
+    return workspaceReadOnly ? [selectionColumn, ...listColumns] : [selectionColumn, ...listColumns, actionsColumn];
   }, [
     categories,
+    categoryAliases,
     boards,
     displaySettings,
     viewPresentation,
     handleTicketClick,
     handleTagsChange,
     canUpdateTickets,
-    ticketTagsRef,
+    displayedTicketTagsRef,
+    displayedAgentAvatarUrls,
+    displayedTeamAvatarUrls,
+    workspaceReadOnly,
     onQuickViewClient,
     onQuickViewContact,
     id,
@@ -1749,6 +2064,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     densityClasses.tagSize,
     navigateAwayTo,
     useAlgaDeskQuickAddForm,
+    setBatchDuplicateSourceId,
+    seatResponsibilityOffered,
     templatePermissions.create,
     t,
     locale,
@@ -1954,7 +2271,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       entered_by_name: (ticket) => ticket.entered_by_name || t('dashboard.print.emptyValue', '—'),
       latest_activity_at: (ticket) => formatPrintDateTime(ticket.latest_activity_at, formatDate) || t('dashboard.print.emptyValue', '—'),
       tags: (ticket) => {
-        const tags = ticket.ticket_id ? ticketTagsRef.current[ticket.ticket_id] ?? [] : [];
+        const tags = ticket.ticket_id ? displayedTicketTagsRef.current[ticket.ticket_id] ?? [] : [];
         return tags.length > 0
           ? tags.map((tag) => tag.tag_text).join(', ')
           : t('dashboard.print.emptyValue', '—');
@@ -1987,7 +2304,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     categories,
     locale,
     t,
-    ticketTagsRef,
+    displayedTicketTagsRef,
   ]);
   const {
     selectedColumnKeys: selectedTicketPrintColumnKeys,
@@ -2025,11 +2342,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         setPrintTickets(rows);
         return;
       }
-      mergeSmartSearchRows(hydrated.tickets);
-      ticketTagsRef.current = {
-        ...ticketTagsRef.current,
-        ...hydrated.metadata.ticketTags,
-      };
+      if (smartSearch.active) {
+        mergeSmartSearchRows(hydrated.tickets);
+        handleSmartSearchRowMetadata(hydrated.metadata);
+      } else {
+        ticketTagsRef.current = { ...ticketTagsRef.current, ...hydrated.metadata.ticketTags };
+        setAdditionalAgentAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.agentAvatarUrls }));
+        setTeamAvatarUrls((prev) => ({ ...prev, ...hydrated.metadata.teamAvatarUrls }));
+        setTagsVersion((v) => v + 1);
+      }
       const hydratedById = new Map(hydrated.tickets.map((ticket) => [ticket.ticket_id, ticket]));
       const complete = selectedTicketIdsArray
         .map((id) => hydratedById.get(id) ?? rows.find((row) => row.ticket_id === id))
@@ -2050,10 +2371,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       setPrintTickets([]);
       return;
     }
-    ticketTagsRef.current = {
-      ...ticketTagsRef.current,
-      ...result.metadata.ticketTags,
-    };
+    if (smartSearch.active) {
+      handleSmartSearchRowMetadata(result.metadata);
+    } else {
+      ticketTagsRef.current = { ...ticketTagsRef.current, ...result.metadata.ticketTags };
+    }
     const rows = hasSelection
       ? result.tickets.filter((ticket) => Boolean(ticket.ticket_id && selectedTicketIds.has(ticket.ticket_id)))
       : result.tickets;
@@ -2064,6 +2386,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     exportFilters,
     hasSelection,
     mergeSmartSearchRows,
+    handleSmartSearchRowMetadata,
     pageSize,
     selectedTicketIds,
     selectedTicketIdsArray,
@@ -2136,16 +2459,23 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     });
   }, [onFilterChange]);
 
-  // Client and contact move together: a contact that does not belong to the
-  // newly selected client is cleared in the *same* update, so one click is one
-  // debounced fetch and no intermediate state applies both at once.
-  const handleClientSelect = useCallback((clientId: string | null) => {
+  // Every `where` control and chip changes the row through here. Client and contact move together:
+  // a contact the client row forbids is cleared in the *same* update, so one click is one debounced
+  // fetch and no intermediate state applies both at once.
+  const handleWhereChange = useCallback((nextWhere: PredicateGroup | undefined) => {
+    const nextClientRow = getWhereTagSelection(nextWhere, 'client.id');
+    const sameRow = JSON.stringify(nextClientRow) === JSON.stringify(clientRow);
+    if (sameRow || !selectedContact) {
+      onFilterChange({ where: nextWhere });
+      return;
+    }
     onFilterChange(contactFilterUpdateForClientChange({
-      nextClientId: clientId,
+      currentWhere: nextWhere,
+      nextSelection: nextClientRow,
       currentContactId: selectedContact,
       contactClientId: contactOptions.find((c) => c.contact_name_id === selectedContact)?.client_id,
     }));
-  }, [onFilterChange, selectedContact, contactOptions]);
+  }, [onFilterChange, clientRow, selectedContact, contactOptions]);
 
   const handleContactSelect = useCallback((contactId: string) => {
     onFilterChange({ contactId: contactId || undefined });
@@ -2170,7 +2500,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       boardId: undefined,
       boardIds: undefined,
       excludeBoardIds: undefined,
-      clientId: undefined,
       contactId: undefined,
       statusId: TICKET_STATUS_FILTER_OPEN,
       priorityId: 'all',
@@ -2225,11 +2554,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       });
     });
 
-    if (selectedClient) {
-      const name = clients.find((c) => c.client_id === selectedClient)?.client_name ?? t('fields.client', 'Client');
-      chips.push({ key: `client:${selectedClient}`, label: `${t('fields.client', 'Client')}: ${name}`, onRemove: () => handleClientSelect(null) });
-    }
-
     if (selectedContact) {
       const contactLabel = t('fields.contact', 'Contact');
       const name = contactOptions.find((c) => c.contact_name_id === selectedContact)?.full_name ?? contactLabel;
@@ -2241,8 +2565,8 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     }
 
     selectedAssignees.forEach((userId) => {
-      const u = initialUsers.find((x) => x.user_id === userId);
-      const name = u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
+      const u = userId === TICKET_ASSIGNEE_ME ? undefined : initialUsers.find((x) => x.user_id === userId);
+      const name = userId === TICKET_ASSIGNEE_ME ? t('filters.me', 'Me') : u ? `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || t('fields.assignedTo', 'Assignee') : t('fields.assignedTo', 'Assignee');
       chips.push({
         key: `assignee:${userId}`,
         label: name,
@@ -2304,6 +2628,14 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       chips.push({ key: 'sla', label: `${t('fields.slaStatus', 'SLA Status')}: ${map[selectedSlaStatus] ?? selectedSlaStatus}`, onRemove: () => onFilterChange({ slaStatusFilter: undefined }) });
     }
 
+    if (selectedSeatResponsibility) {
+      chips.push({
+        key: 'responsibility',
+        label: `${t('dashboard.responsibility.filter', 'Responsibility')}: ${seatResponsibilityLabel(t, selectedSeatResponsibility)}`,
+        onRemove: () => onFilterChange({ where: setSeatResponsibilityFilter(selectedWhere, null) }),
+      });
+    }
+
     selectedCategories.forEach((categoryId) => {
       const name = categories.find((c) => c.category_id === categoryId)?.category_name ?? categoryLabel;
       chips.push({
@@ -2329,15 +2661,27 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       });
     });
 
-    whereTagFilterChips(
+    whereFilterChips(
       selectedWhere,
-      (descriptor, tagId) => whereTagDefinitions[descriptor.path].find((d) => d.tag_id === tagId)?.tag_text,
+      (descriptor, valueId) => {
+        if ('tags' in descriptor.options) {
+          return whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags'].find((d) => d.tag_id === valueId)?.tag_text;
+        }
+        if ('clients' in descriptor.options) {
+          // Still resolving: a neutral ellipsis, never the id. Resolved-but-missing falls through
+          // to the descriptor's "Unknown client" label.
+          return clientNames.clients[valueId]?.client_name ?? (clientNames.unresolved.has(valueId) ? undefined : '…');
+        }
+        return whereLocationLabelById.get(valueId);
+      },
       (descriptor) => t(descriptor.labelKey, descriptor.defaultLabel),
+      WHERE_FILTERS,
+      (descriptor) => descriptor.unknownValue ? t(descriptor.unknownValue.labelKey, descriptor.unknownValue.defaultLabel) : undefined,
     ).forEach((chip) => {
       chips.push({
         key: chip.key,
         label: chip.label,
-        onRemove: () => onFilterChange({ where: chip.clear() }),
+        onRemove: () => handleWhereChange(chip.clear()),
       });
     });
 
@@ -2345,7 +2689,52 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       ...chip,
       removeLabel: t('filters.removeFilterChip', 'Remove filter: {{label}}', { label: chip.label }),
     }));
-  }, [selectedBoards, excludedBoards, boards, selectedClient, clients, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, handleBoardSelect, handleClientSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+  }, [selectedBoards, excludedBoards, boards, selectedContact, contactOptions, selectedAssignees, initialUsers, selectedTeams, teams, includeUnassigned, selectedStatus, statusOptions, selectedResponseState, selectedPriority, priorityOptions, selectedDueDateFilter, dueDateFilterValue, allowSlaStatusFilter, selectedSlaStatus, selectedCategories, excludedCategories, categories, selectedTags, selectedWhere, whereTagDefinitions, whereLocationLabelById, clientNames, handleWhereChange, handleBoardSelect, handleContactSelect, handleCategorySelect, onFilterChange, t]);
+
+  // One control per `where` descriptor row; the row's options source picks the control, and its
+  // placement picks the toolbar row. Every change goes through handleWhereChange.
+  const renderWhereFilter = (descriptor: WhereFilterDescriptor) => {
+    const selection = getWhereTagSelection(selectedWhere, descriptor.path);
+    const onChange = (next: WhereSelection | null) =>
+      handleWhereChange(setWhereTagSelection(selectedWhere, descriptor.path, next));
+    if ('tags' in descriptor.options) {
+      return (
+        <WhereTagFilter
+          key={descriptor.path}
+          id={`${id}-where-${descriptor.options.tags}-tags`}
+          label={t(descriptor.labelKey, descriptor.defaultLabel)}
+          definitions={whereTagDefinitions[descriptor.path as 'contact.tags' | 'client.tags']}
+          selection={selection}
+          onChange={onChange}
+        />
+      );
+    }
+    if ('clients' in descriptor.options) {
+      return (
+        <WhereClientFilter
+          key={descriptor.path}
+          id={`${id}-where-client`}
+          searchClients={searchClientsForPicker}
+          selection={selection}
+          onChange={onChange}
+          filterState={clientFilterState}
+          onFilterStateChange={handleClientFilterStateChange}
+          clientTypeFilter={clientTypeFilter}
+          onClientTypeFilterChange={handleClientTypeFilterChange}
+        />
+      );
+    }
+    return (
+      <WhereLocationFilter
+        key={descriptor.path}
+        id={`${id}-where-${descriptor.options.locations}-location`}
+        label={t(descriptor.labelKey, descriptor.defaultLabel)}
+        options={whereLocationOptions}
+        selection={selection}
+        onChange={onChange}
+      />
+    );
+  };
 
   return (
     <>
@@ -2389,17 +2778,19 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 disabled: !hasSelection,
                 separator: true,
               },
-              {
+              ...(workspaceReadOnly ? [] : [{
                 id: `${id}-share-import`,
                 icon: Upload,
                 label: t('dashboard.importAction', { defaultValue: 'Import CSV' }),
                 onSelect: () => navigateAwayTo('/msp/tickets/import'),
-              },
+              }]),
             ] satisfies ShareAction[]}
           />
-          <Button id="add-ticket-button" onClick={openQuickAddTicket}>
-            {t('dashboard.addTicket', 'Add Ticket')}
-          </Button>
+          {!workspaceReadOnly && (
+            <Button id="add-ticket-button" onClick={openQuickAddTicket}>
+              {t('dashboard.addTicket', 'Add Ticket')}
+            </Button>
+          )}
         </>}
       />
       <BoardTabStrip
@@ -2407,9 +2798,47 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         tabs={boardTabs}
         value={activeBoardTabId}
         onChange={handleBoardTabSelect}
+        changedBoardIds={changedBoardIds}
       />
-      {listCallout}
+      {listViewTabs.length > 0 && (
+        <>
+          <BoardTabStrip
+            id={`${id}-list-view-tabs`}
+            tabs={listViewTabs}
+            value={activeListViewKey}
+            onChange={handleListViewSelect}
+          />
+          {totalCount === 0 && !isLoadingMore && (
+            <p id={`${id}-list-view-empty`} className="px-1 py-2 text-sm text-[rgb(var(--color-text-500))]">
+              {t('dashboard.seatViews.empty', {
+                view: t(
+                  namedViews?.find((view) => view.key === activeListViewKey)?.labelKey ?? 'dashboard.seatViews.all',
+                  namedViews?.find((view) => view.key === activeListViewKey)?.defaultLabel ?? 'All',
+                ),
+                defaultValue: 'No tickets in {{view}} right now.',
+              })}
+            </p>
+          )}
+        </>
+      )}
+      {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
+        {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
+          <button id="refresh-ticket-list-changes" type="button" onClick={() => void refreshChangedTickets()} disabled={isLoadingMore}
+            className="chip-primary mb-3 w-full rounded-md px-3 py-2 text-left text-sm font-medium hover:underline disabled:opacity-60"
+            aria-live="polite">
+            {changeCounts.newCount > 0 && changeCounts.updatedCount > 0
+              ? t(`live.both.${changeCounts.newCount === 1 ? 'oneNew' : 'manyNew'}.${changeCounts.updatedCount === 1 ? 'oneUpdated' : 'manyUpdated'}`,
+                  changeCounts.newCount === 1
+                    ? changeCounts.updatedCount === 1 ? '1 new ticket and 1 updated ticket' : '1 new ticket and {{updatedCount}} updated tickets'
+                    : changeCounts.updatedCount === 1 ? '{{newCount}} new tickets and 1 updated ticket' : '{{newCount}} new tickets and {{updatedCount}} updated tickets', changeCounts)
+              : changeCounts.newCount > 0
+                ? t(changeCounts.newCount === 1 ? 'live.newOne' : 'live.newMany',
+                    changeCounts.newCount === 1 ? '1 new ticket' : '{{count}} new tickets', { count: changeCounts.newCount })
+                : t(changeCounts.updatedCount === 1 ? 'live.updatedOne' : 'live.updatedMany',
+                    changeCounts.updatedCount === 1 ? '1 ticket updated' : '{{count}} tickets updated', { count: changeCounts.updatedCount })}
+          </button>
+        )}
         {/* Gated on resolveActiveBoardId via selectedBoard rather than on a
             second board-selection derivation: the highlighted tab, the
             board-scoped status options and this header must agree by
@@ -2524,27 +2953,16 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   allowEmpty={true}
                   className="text-sm min-w-[200px]"
                 />
-                <ClientPicker
-                  id='client-picker'
-                  data-automation-id={`${id}-client-picker`}
-                  clients={clients}
-                  onSelect={handleClientSelect}
-                  selectedClientId={selectedClient}
-                  filterState={clientFilterState}
-                  onFilterStateChange={handleClientFilterStateChange}
-                  clientTypeFilter={clientTypeFilter}
-                  onClientTypeFilterChange={handleClientTypeFilterChange}
-                  fitContent={true}
-                />
+                {whereFiltersFor('primary').map(renderWhereFilter)}
                 <ContactPicker
                   id="contact-picker"
                   data-automation-id={`${id}-contact-picker`}
-                  contacts={contactOptions}
+                  contacts={visibleContactOptions}
                   value={selectedContact ?? ''}
                   onValueChange={handleContactSelect}
                   // Belt to the braces of the scoped fetch: even a mid-flight
                   // option list cannot offer another client's contact.
-                  clientId={selectedClient ?? undefined}
+                  clientId={scopedClientId ?? undefined}
                   placeholder={t('dashboard.filters.allContacts', 'All Contacts')}
                   buttonWidth="fit"
                   className="text-sm min-w-[180px]"
@@ -2562,6 +2980,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     filterMode={true}
                     includeUnassigned={includeUnassigned}
                     onUnassignedChange={(value) => onFilterChange({ includeUnassigned: value })}
+                    pinnedOptions={assigneePinnedOptions}
                     placeholder={t('dashboard.filters.allAssignees', 'All Assignees')}
                     showSearch={true}
                     compactDisplay={true}
@@ -2654,6 +3073,21 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     placeholder={t('dashboard.filters.slaStatus', 'SLA Status')}
                   />
                 )}
+                {seatResponsibilityOffered && (
+                  <CustomSelect
+                    data-automation-id={`${id}-responsibility-filter`}
+                    options={[
+                      { value: 'all', label: t('dashboard.responsibility.all', 'All responsibility') },
+                      { value: 'client_it', label: seatResponsibilityLabel(t, 'client_it') },
+                      { value: 'msp', label: seatResponsibilityLabel(t, 'msp') },
+                    ]}
+                    value={selectedSeatResponsibility ?? 'all'}
+                    onValueChange={(value) => onFilterChange({
+                      where: setSeatResponsibilityFilter(selectedWhere, value === 'client_it' || value === 'msp' ? value : null),
+                    })}
+                    placeholder={t('dashboard.responsibility.filter', 'Responsibility')}
+                  />
+                )}
               </ListFilterRow>
 
               {/* Row 2: Category, tags */}
@@ -2708,18 +3142,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   }}
                   onClearTags={() => onFilterChange({ tags: undefined })}
                 />
-                {WHERE_TAG_FILTERS.map((descriptor) => (
-                  <WhereTagFilter
-                    key={descriptor.path}
-                    id={`${id}-where-${descriptor.taggedType}-tags`}
-                    label={t(descriptor.labelKey, descriptor.defaultLabel)}
-                    definitions={whereTagDefinitions[descriptor.path]}
-                    selection={getWhereTagSelection(selectedWhere, descriptor.path)}
-                    onChange={(selection) =>
-                      onFilterChange({ where: setWhereTagSelection(selectedWhere, descriptor.path, selection) })
-                    }
-                  />
-                ))}
+                {whereFiltersFor('secondary').map(renderWhereFilter)}
                 </div>
               </div>
               </ListFilterPanel>
@@ -2973,6 +3396,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 value={selectedDestinationBoardId}
                 options={boards
                   .filter((board): board is IBoard & { board_id: string } => typeof board.board_id === 'string')
+                  .filter((board) => !board.is_inactive)
                   .map((board) => ({
                     value: board.board_id,
                     label: board.board_name ?? t('bulk.move.unnamedBoard', 'Unnamed board'),
@@ -3118,6 +3542,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         );
       })()}
 
+      {batchDuplicateSourceId && (
+        <BatchDuplicateTicketDialog
+          sourceTicketId={batchDuplicateSourceId}
+          isOpen
+          onClose={() => setBatchDuplicateSourceId(null)}
+          onCompleted={() => onFilterChange({})}
+        />
+      )}
+      {seatHandoffDirection && (
+        <BulkHandoffDialog
+          id={id}
+          isOpen={isBulkHandoffOpen && hasSelection}
+          direction={seatHandoffDirection}
+          tickets={selectedHandoffTickets}
+          onClose={() => setIsBulkHandoffOpen(false)}
+          onHandedOver={handleBulkHandoffDone}
+        />
+      )}
       <BulkBundleDialog
         id={id}
         isOpen={isBundleDialogOpen}
@@ -3136,6 +3578,11 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         showPriority={canUpdateTickets}
         showTags={canUpdateTickets}
         showDueDate={canUpdateTickets}
+        showDelete={!workspaceReadOnly}
+        // The list offers a direction only to a reader the bulk action accepts (it checks ticket:update itself), so
+        // this does not lean on canUpdateTickets: that comes from a role-permission read a seat technician cannot make.
+        handoffDirection={workspaceReadOnly ? undefined : seatHandoffDirection}
+        onHandoff={() => setIsBulkHandoffOpen(true)}
         statusDisabled={!selectedTicketsSharedBoardId}
         statusDisabledTitle={isResolvingSelectedBoards
           ? t('bulk.actionBar.statusResolvingBoards', 'Checking the boards of selected tickets…')

@@ -157,6 +157,8 @@
         "ghost": "zużycie widmo",
         "rmaAging": "starzejące się RMA",
         "rmaClient": "zamiennik",
+        "rmaVendorReturnOverdue": "zaległy zwrot do dostawcy",
+        "rmaVendorReturnApproaching": "zbliża się termin zwrotu do dostawcy",
         "priceCreep": "wzrost kosztu",
         "billCreep": "wzrost rachunku",
         "billsOverdue": "rachunki po terminie",
@@ -165,7 +167,8 @@
         "stockOut": "brak zapasu",
         "poPartial": "częściowe PO",
         "warranty": "gwarancja",
-        "deadStock": "zapas martwy"
+        "deadStock": "zapas martwy",
+        "rmaVendorReturn": "Zaległy zwrot do dostawcy"
       },
       "fact": {
         "unbilledSo": "wysłane, wciąż niezafakturowane",
@@ -177,6 +180,8 @@
         "ghostTech": "zamknięto {{count}} zgłoszeń sprzętowych bez rozliczonych części",
         "rmaVendor": "zaległy zwrot — brak odpowiedzi od {{days}} dni",
         "rmaClient": "wciąż należny zamiennik",
+        "rmaVendorReturnOverdue": "termin zwrotu do dostawcy minął {{date}} — {{days}} dni po terminie",
+        "rmaVendorReturnApproaching": "zwrot do dostawcy do {{date}} — pozostało {{days}} dni",
         "priceCreepSo": "wciąż wyceniane po starym koszcie",
         "priceCreepQuotes": "{{count}} otwartych wycen poniżej bieżącego kosztu",
         "priceCreepBill": "rachunek przekracza dopasowane PO",
@@ -186,7 +191,8 @@
         "stockLow": "{{service}} poniżej progu zamówienia",
         "poPartial": "częściowo przyjęte PO wciąż otwarte",
         "warranty": "{{count}} jednostek z gwarancją wygasającą <30d",
-        "deadStock": "brak ruchu od 90 dni"
+        "deadStock": "brak ruchu od 90 dni",
+        "rmaVendorReturn": "Zwrot do dostawcy do {{date}} — {{days}} dni opóźnienia"
       },
       "meta": {
         "unbilledSo": "{{so}} · {{lines}} pozycji · wysłane {{days}}d temu",
@@ -207,7 +213,8 @@
         "stockLevel": "dostępne {{available}} · próg zamówienia {{reorder}}",
         "poPartial": "{{po}} · przyjęto {{received}} z {{ordered}} · {{vendor}}",
         "warranty": "{{count}} klientów",
-        "deadStock": "{{locations}} lokalizacji wiąże kapitał obrotowy"
+        "deadStock": "{{locations}} lokalizacji wiąże kapitał obrotowy",
+        "rmaVendorReturn": "{{ref}} · termin zwrotu do dostawcy"
       },
       "metric": {
         "ageDays": "{{days}}d",
@@ -483,6 +490,7 @@
       "recordInvalid": "Jeden z wybranych rekordów kosztu nabycia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie."
     },
     "loaners": {
+      "alreadyCheckedOut": "Powiązany zasób tej jednostki jest już wydany. Zwróć go przed ponownym wypożyczeniem.",
       "cannotLoanOut": "Tej jednostki nie można wypożyczyć.",
       "cannotLoanOutStatus": {
         "allocated": "Tej jednostki nie można wypożyczyć — jest obecnie zarezerwowana.",
@@ -497,7 +505,12 @@
       "clientRequired": "Wybierz klienta przed wypożyczeniem jednostki.",
       "conflict": "Ta aktualizacja wypożyczenia koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "dueDateInvalid": "Wybierz prawidłowy termin.",
+      "holderClientMismatch": "Wybrany kontakt nie należy do wybranego klienta ani właściciela tej jednostki.",
+      "holderNotFound": "Nie znaleziono wybranego klienta lub kontaktu. Odśwież i spróbuj ponownie.",
       "invalidReferenceUnitClient": "To nie wygląda na prawidłowe odwołanie do rekordu. Wybierz jednostkę i klienta z list.",
+      "invalidStockLocation": "Wybrana lokalizacja zwrotu jest nieprawidłowa lub nieaktywna. Wybierz inną lokalizację.",
+      "missingDefaultCompany": "Skonfiguruj domyślną firmę w Ustawieniach przed wypożyczeniem zapasów MSP.",
+      "noOpenCheckout": "Dla tej jednostki nie ma otwartego wypożyczenia. Odśwież i spróbuj ponownie.",
       "notOnLoan": "Ta jednostka nie jest wypożyczona.",
       "notOnLoanStatus": {
         "allocated": "Ta jednostka nie jest wypożyczona — jest obecnie zarezerwowana.",
@@ -510,7 +523,8 @@
         "returned": "Ta jednostka nie jest wypożyczona — jest obecnie zwrócona."
       },
       "recordInvalid": "Jeden z wybranych rekordów wypożyczenia nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
-      "returnLocationRequired": "Wybierz lokalizację zwrotu."
+      "returnLocationRequired": "Wybierz lokalizację zwrotu.",
+      "sharedMailboxContact": "Wspólne skrzynki pocztowe nie mogą być posiadaczem wypożyczenia. Wybierz osobę lub zostaw Kontakt pusty."
     },
     "openingBalance": {
       "conflict": "Import koliduje z istniejącymi rekordami magazynowymi. Zweryfikuj plik ponownie i spróbuj jeszcze raz.",
@@ -521,15 +535,18 @@
       "inventoryUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji magazynu",
       "settingsUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji ustawień",
       "vendorCreate": "Odmowa uprawnień: wymagane uprawnienie tworzenia dostawców",
-      "vendorUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji dostawców"
+      "vendorUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji dostawców",
+      "assetRead": "Brak uprawnień: wymagany odczyt zasobów"
     },
     "productSettings": {
       "alreadyExists": "Ustawienia magazynowe dla tego produktu już istnieją. Odśwież stronę i spróbuj ponownie.",
+      "invalidDefaultAssetOwnership": "Wybierz prawidłową domyślną własność zasobu.",
       "invalidKitPricingMode": "Wybierz prawidłowy tryb wyceny zestawu.",
       "productNotFound": "Nie znaleziono produktu. Mógł zostać zaktualizowany lub usunięty. Odśwież stronę i spróbuj ponownie.",
       "productsOnly": "Obsługę magazynu można włączyć tylko dla produktów.",
       "removeComponentsFirst": "Usuń wszystkie komponenty zestawu przed wyłączeniem oznaczenia zestawu.",
-      "serializedUnitsExist": "Ten produkt ma jednostki z numerami seryjnymi. Przenieś, wycofaj lub usuń te jednostki przed wyłączeniem numerów seryjnych."
+      "serializedUnitsExist": "Ten produkt ma jednostki z numerami seryjnymi. Przenieś, wycofaj lub usuń te jednostki przed wyłączeniem numerów seryjnych.",
+      "invalidAssetRole": "Wybierz prawidłową rolę zasobu."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "To zamówienie zakupu jest anulowane i nie można go edytować.",
@@ -598,6 +615,7 @@
       "warrantyLocationRequired": "Wybierz, gdzie obecnie znajduje się urządzenie, aby można je było przyjąć z powrotem.",
       "warrantyInvalidTransition": "Ten krok nie jest dostępny w bieżącym statusie RMA. Odśwież stronę i spróbuj ponownie.",
       "warrantyReviewClose": "Zatwierdź lub odrzuć roszczenie przed jego zamknięciem.",
+      "warrantyWrongTrack": "Ten krok dotyczy tylko zgłoszeń z wymianą z wyprzedzeniem.",
       "duplicateReference": "Ta referencja lub numer RMA jest już używany.",
       "checkViolation": "Ta wartość jest niedozwolona dla tego RMA.",
       "ticketNotFound": "Nie znaleziono zgłoszenia.",
@@ -661,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Przenieś lub wycofaj wszystkie jednostki z tej lokalizacji przed jej dezaktywacją.",
       "nameRequired": "Nazwa lokalizacji jest wymagana.",
       "notFound": "Nie znaleziono lokalizacji. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
-      "recordInvalid": "Jeden z wybranych rekordów lokalizacji nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie."
+      "recordInvalid": "Jeden z wybranych rekordów lokalizacji nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
+      "clientRequired": "Wybierz klienta dla lokalizacji magazynowej u klienta.",
+      "clientNotFound": "Nie znaleziono wybranego klienta. Wybierz innego klienta.",
+      "clientOnlyForClientSite": "Tylko lokalizacje u klienta mogą być przypisane do klienta.",
+      "clientSiteCannotBeDefault": "Lokalizacja u klienta nie może być ustawiona jako domyślna lokalizacja magazynowa.",
+      "cannotChangeOwnershipWithStock": "Przenieś cały stan magazynowy z tej lokalizacji przed zmianą właściciela.",
+      "cannotChangeOwnershipWithUnits": "Przenieś lub wycofaj wszystkie jednostki z tej lokalizacji przed zmianą właściciela.",
+      "cannotChangeOwnershipWithCheckouts": "Przyjmij zwrot wszystkich otwartych wydań produktów z tej lokalizacji przed zmianą właściciela."
     },
     "stockUnits": {
       "conflict": "To wyszukiwanie jednostki magazynowej koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
@@ -702,6 +727,22 @@
       "hasOpenPurchaseOrders": "Nie można dezaktywować dostawcy z otwartymi zamówieniami zakupu",
       "nameRequired": "Nazwa dostawcy jest wymagana",
       "notFound": "Nie znaleziono dostawcy"
+    },
+    "stockPools": {
+      "clientNotFound": "Nie znaleziono klienta. Mógł zostać usunięty. Odśwież i spróbuj ponownie.",
+      "holderClientMismatch": "Wybrany posiadacz nie należy do tego klienta.",
+      "holderNotFound": "Nie znaleziono wybranego posiadacza. Wybierz innego posiadacza.",
+      "inactiveLocation": "Wybrana lokalizacja jest nieaktywna.",
+      "inactiveUser": "Wybrany użytkownik jest nieaktywny i nie może posiadać sprzętu.",
+      "insufficientStock": "Niewystarczający dostępny stan magazynowy w tej lokalizacji.",
+      "invalidHolderKind": "Wybrany typ posiadacza nie jest dozwolony dla tej pozycji.",
+      "invalidQuantity": "Ilość musi być dodatnią liczbą całkowitą.",
+      "invalidStockLocation": "Lokalizacja magazynowa nie jest aktywna dla tego klienta.",
+      "nonMspUser": "Wybrany użytkownik nie jest pracownikiem MSP.",
+      "productNotFound": "Nie znaleziono produktu. Odśwież i spróbuj ponownie.",
+      "serializedProductNotSupported": "Produktów numerowanych seryjnie nie można wydawać z pul zapasów.",
+      "sharedMailboxContact": "Kontakty współdzielonej skrzynki pocztowej nie mogą posiadać sprzętu.",
+      "unsupportedProductRole": "Ten produkt nie jest skonfigurowany jako akcesorium, materiał eksploatacyjny ani komponent."
     }
   },
   "ghostUsage": {
@@ -1008,13 +1049,14 @@
     "daysOverdue": "{{n}} dni po terminie",
     "dueToday": "Termin dzisiaj",
     "dueInDays": "Termin za {{n}} dni",
-    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta lub produktu",
+    "searchPlaceholder": "Szukaj numeru seryjnego, MAC, klienta, kontaktu lub produktu",
     "columns": {
       "serial": "Nr seryjny",
       "product": "Produkt",
       "client": "Klient",
       "loaned": "Wypożyczono",
-      "due": "Termin"
+      "due": "Termin",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "{{n}} wypożyczonych",
@@ -1040,8 +1082,14 @@
       "client": "Klient",
       "dueDate": "Termin zwrotu",
       "returnLocation": "Zwróć do lokalizacji",
-      "locationPlaceholder": "Wybierz lokalizację…"
-    }
+      "locationPlaceholder": "Wybierz lokalizację…",
+      "contact": "Kontakt (opcjonalnie)",
+      "contactPlaceholder": "Opcjonalnie — zostaw puste, aby wypożyczyć klientowi",
+      "contactSelectClientFirst": "Najpierw wybierz klienta",
+      "contactLoading": "Wczytywanie kontaktów…",
+      "clearContact": "Wyczyść kontakt"
+    },
+    "loadContactsFailed": "Nie udało się wczytać kontaktów dla tego klienta."
   },
   "locations": {
     "addLocation": "Dodaj lokalizację",
@@ -1056,7 +1104,8 @@
       "product": "Produkt",
       "sku": "SKU",
       "stock": "Zapas",
-      "type": "Typ"
+      "type": "Typ",
+      "client": "Klient"
     },
     "count": "{{n}} lokalizacja",
     "countPlural": "{{n}} lokalizacji",
@@ -1106,13 +1155,15 @@
     "suitePlaceholder": "Lokal, jednostka, piętro (opcjonalnie)",
     "title": "Lokalizacje magazynowe",
     "type": {
+      "clientSite": "Lokalizacja klienta",
       "office": "Biuro",
       "other": "Inne",
       "van": "Pojazd",
       "warehouse": "Magazyn"
     },
     "updated": "Lokalizacja zaktualizowana.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Wybierz klienta dla lokalizacji u klienta"
   },
   "margin": {
     "columns": {
@@ -1268,7 +1319,12 @@
     "title": "Zamówienia zakupu",
     "unnamedProduct": "Produkt bez nazwy",
     "vendorRequired": "Dostawca jest wymagany",
-    "vendorsLoadError": "Nie udało się wczytać dostawców."
+    "vendorsLoadError": "Nie udało się wczytać dostawców.",
+    "labels": {
+      "offer": "Przyjęto {{quantity}} × {{product}}. Wydrukować etykiety?",
+      "printProduct": "Drukuj etykiety produktów",
+      "printUnits": "Drukuj etykiety egzemplarzy ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Sprawa RMA otwarta.",
@@ -1324,6 +1380,7 @@
       "replacementReceived": "Otrzymano zamiennik",
       "replacementDeployed": "Zamiennik wdrożony",
       "deadUnitOwed": "Należna wadliwa jednostka",
+      "deadUnitToVendor": "Uszkodzona jednostka do dostawcy",
       "deadUnitReturned": "Zwrócono wadliwą jednostkę",
       "replaced": "Wymieniono",
       "credited": "Zaliczono",
@@ -1373,6 +1430,12 @@
       "noEvents": "Brak historii.",
       "confirmReceived": "Potwierdź, że urządzenie jest w biurze. Jego przechowanie musi być w biurze.",
       "confirmCredit": "Zapisz, że dostawca uznał to urządzenie. Okres przechowania zostanie zamknięty jako zutylizowany.",
+      "confirmShipDeadUnit": "Odeślij uszkodzoną jednostkę do dostawcy. Urządzenie w depozycie zostanie zapisane jako u dostawcy.",
+      "confirmVendorReceipt": "Potwierdź, że dostawca otrzymał uszkodzoną jednostkę. Zgłoszenie zostanie zamknięte jako rozwiązane, a depozyt jako zwrócony dostawcy.",
+      "deadUnitNotShipped": "Uszkodzona jednostka jeszcze niewysłana, termin: {{date}}",
+      "deadUnitApproaching": "Zbliża się termin zwrotu uszkodzonego urządzenia: {{date}}",
+      "deadUnitShippedLate": "Uszkodzona jednostka wysłana po terminie, termin: {{date}}",
+      "returnByHint": "Data, do której dostawca wymaga wysłania uszkodzonej jednostki, liczona od dostawy tego zamiennika. Pozostaw bez zmian, aby zachować datę z zatwierdzenia.",
       "actions": {
         "approveStandard": "Zatwierdź (standardowo)",
         "approveAdvance": "Zatwierdź (wymiana z wyprzedzeniem)",
@@ -1384,7 +1447,10 @@
         "recordRepair": "Zapisz naprawę",
         "recordCredit": "Zapisz uznanie od dostawcy",
         "returnToClient": "Zwróć klientowi",
-        "close": "Zamknij RMA"
+        "shipDeadUnitToVendor": "Wyślij uszkodzoną jednostkę do dostawcy",
+        "confirmVendorReceipt": "Dostawca otrzymał uszkodzoną jednostkę",
+        "close": "Zamknij RMA",
+        "chargeVendorNonReturn": "Zarejestruj opłatę za brak zwrotu do dostawcy"
       },
       "events": {
         "opened": "Roszczenie otwarte",
@@ -1397,8 +1463,11 @@
         "repairReceived": "Otrzymano naprawę",
         "vendorCredited": "Uznane przez dostawcę",
         "returnedToClient": "Zwrócono klientowi",
+        "deadUnitShipped": "Uszkodzona jednostka wysłana do dostawcy",
+        "vendorReceiptConfirmed": "Dostawca otrzymał uszkodzoną jednostkę",
         "closed": "Zamknięte",
-        "note": "Notatka"
+        "note": "Notatka",
+        "vendorNonReturnCharge": "Zarejestrowano opłatę za brak zwrotu do dostawcy"
       },
       "outcome": {
         "covered": "Objęte",
@@ -1433,7 +1502,10 @@
         "inboundTracking": "Numer śledzenia przesyłki przychodzącej",
         "counterparty": "Zwrócono do",
         "closeReason": "Powód zamknięcia",
-        "note": "Notatka"
+        "note": "Notatka",
+        "vendorChargeAmount": "Kwota opłaty",
+        "vendorChargeCurrency": "Waluta",
+        "selectCurrency": "Wybierz walutę"
       },
       "claim": {
         "title": "Nowe roszczenie gwarancyjne",
@@ -1449,7 +1521,8 @@
         "track": "Śledź",
         "stockHint": "Urządzeń sprzedanych z magazynu nie można zgłaszać tutaj. Zamiast tego użyj opcji Otwórz RMA z jednostki magazynowej.",
         "submit": "Otwórz roszczenie"
-      }
+      },
+      "vendorChargeHint": "Zarejestrowanie tej opłaty zamyka zaległe zobowiązanie do zwrotu dostawcy. Nie rejestruje wysyłki ani odbioru."
     }
   },
   "salesOrders": {
@@ -1472,7 +1545,8 @@
       "reopening": "Otwieranie ponowne…",
       "cancelSalesOrder": "Anuluj zamówienie sprzedaży",
       "moreActions": "Więcej działań",
-      "orderPdfs": "Pliki PDF zamówienia"
+      "orderPdfs": "Pliki PDF zamówienia",
+      "printLabel": "Drukuj etykietę"
     },
     "addSalesOrder": "Dodaj zamówienie sprzedaży",
     "allocationMode": {
@@ -1579,6 +1653,9 @@
     "fromQuote": "Z oferty",
     "fulfillDialog": {
       "allocatedToThis": "Zaalokowane do tego zamówienia",
+      "assetOwnership": "Właściciel zasobu",
+      "assetOwnershipClient": "Własność klienta",
+      "assetOwnershipMsp": "Własność MSP",
       "hardHeldMany": "{{count}} jednostek jest twardo zarezerwowanych przez inne zamówienia i nie jest wyświetlanych.",
       "hardHeldOne": "{{count}} jednostka jest twardo zarezerwowana przez inne zamówienia i nie jest wyświetlana.",
       "loadingUnits": "Ładowanie jednostek…",
@@ -1667,10 +1744,19 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Drukuj etykietę",
       "receive": "Przyjmij"
     },
     "badge": {
-      "serial": "Nr seryjny"
+      "serial": "Nr seryjny",
+      "accessory": "Akcesorium",
+      "consumable": "Materiał eksploatacyjny",
+      "component": "Komponent"
+    },
+    "bulk": {
+      "printLabels": "Drukuj etykiety",
+      "selectAll": "Zaznacz wszystkie produkty",
+      "selectedCount": "Zaznaczono: {{count}}"
     },
     "clearFilters": "Wyczyść filtry",
     "columns": {
@@ -1699,6 +1785,7 @@
     },
     "loadLocationsFailed": "Nie udało się wczytać lokalizacji.",
     "loadProductsFailed": "Nie udało się wczytać produktów.",
+    "linkedProductNotTracked": "Ten produkt nie ma śledzenia zapasu, więc nie ma tu czego pokazać. Włącz dla niego śledzenie zapasu w Rozliczenia → Produkty.",
     "needsAttention": "Wymaga uwagi",
     "rebuild": {
       "button": "Przebuduj pamięci podręczne zapasu",
@@ -1918,6 +2005,10 @@
       "dispatched": "Wysłano",
       "received": "Odebrano",
       "cancelled": "Anulowano"
+    },
+    "printLabels": "Drukuj etykiety",
+    "labels": {
+      "noLines": "To przesunięcie nie ma pozycji do oznakowania."
     }
   },
   "vendorBills": {
@@ -2082,5 +2173,44 @@
       "writtenOff": "Odpisane: "
     },
     "truncatedNotice": "Wyświetlanie {{count}} najnowszych zdarzeń — powyższe sumy nadal obejmują cały okres. Zawęź zakres dat, aby zobaczyć wszystko wyszczególnione."
+  },
+  "stockPools": {
+    "title": "Pule zapasów rezerwowych",
+    "subtitle": "Akcesoria, materiały eksploatacyjne i komponenty w lokalizacjach magazynowych tego klienta.",
+    "loadError": "Nie można teraz załadować pul zapasów rezerwowych.",
+    "emptyTitle": "Brak zapasów rezerwowych",
+    "emptyDescription": "Przyjmij akcesoria, materiały eksploatacyjne lub komponenty do lokalizacji magazynowych tego klienta, aby je tu wydawać lub instalować.",
+    "availableCount": "{{count}} dostępnych",
+    "roles": {
+      "accessories": "Akcesoria",
+      "consumables": "Materiały eksploatacyjne",
+      "components": "Komponenty"
+    },
+    "columns": {
+      "product": "Produkt",
+      "location": "Lokalizacja",
+      "onHand": "Na stanie",
+      "checkedOut": "Wydane"
+    },
+    "actions": {
+      "checkOut": "Wydaj",
+      "checkingOut": "Wydawanie…",
+      "issue": "Rozchoduj",
+      "issuing": "Rozchodowywanie…",
+      "install": "Zainstaluj",
+      "installing": "Instalowanie…"
+    },
+    "dialog": {
+      "checkOutTitle": "Wydaj akcesorium",
+      "issueTitle": "Rozchoduj materiał eksploatacyjny",
+      "installTitle": "Zainstaluj komponent",
+      "itemSummary": "{{product}} — {{location}} ({{available}} dostępnych)",
+      "quantityInvalid": "Podaj liczbę całkowitą od 1 do {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Akcesorium wydane.",
+      "issued": "Materiał eksploatacyjny wydany.",
+      "installed": "Komponent zainstalowany."
+    }
   }
 }

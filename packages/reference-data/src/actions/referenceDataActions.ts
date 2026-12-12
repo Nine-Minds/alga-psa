@@ -6,7 +6,11 @@ import { IStandardPriority, IPriority, DeletionValidationResult } from '@alga-ps
 import { IStandardStatus, IStatus } from '@alga-psa/types';
 import { IStandardServiceType } from '@alga-psa/types';
 import { IInteractionType } from '@alga-psa/types';
-import { withAuth } from '@alga-psa/auth';
+import { withAuth, hasPermission } from '@alga-psa/auth';
+import { retainStandardCategoryIdentities } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { requireBoardCreator } from '../lib/boardCreator';
+import { BOARD_PERMISSION_DENIED, evaluateBoardMutationPolicy } from '@alga-psa/auth/boardPolicy';
+import { permissionError, type ActionResultMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 
@@ -17,10 +21,6 @@ interface ReferenceDataConfig {
   targetTable: string;
   mapFields: (sourceData: any, tenantId: string, userId: string, options?: any) => any;
   conflictCheck?: (data: any, tenantId: string, trx?: Knex.Transaction) => Promise<boolean>;
-}
-
-function normalizeBoolean(value: unknown): boolean {
-  return value === true || value === 'true';
 }
 
 const tenantScopedTable = (trx: Knex | Knex.Transaction, table: string, tenant: string) =>
@@ -36,50 +36,6 @@ function referenceDataDeleteErrorMessage(error: unknown): string {
   }
 
   return 'Failed to delete reference data item';
-}
-
-async function seedBoardTicketStatusesFromStandards(
-  trx: Knex.Transaction,
-  tenant: string,
-  boardId: string,
-  userId: string
-): Promise<number> {
-  const existingStatus = await tenantScopedTable(trx, 'statuses', tenant)
-    .where({ board_id: boardId, status_type: 'ticket' })
-    .first('status_id');
-
-  if (existingStatus) {
-    return 0;
-  }
-
-  const standardStatuses = await tenantDb(trx, tenant).table('standard_statuses')
-    .where({ item_type: 'ticket' })
-    .orderBy('display_order', 'asc')
-    .orderBy('name', 'asc');
-
-  if (standardStatuses.length === 0) {
-    return 0;
-  }
-
-  const columns = await tenantScopedTable(trx, 'statuses', tenant).columnInfo();
-  const hasColumn = (columnName: string) => Object.prototype.hasOwnProperty.call(columns, columnName);
-
-  await tenantDb(trx, tenant).table('statuses').insert(standardStatuses.map((status: any) => ({
-    tenant,
-    board_id: boardId,
-    name: status.name,
-    status_type: 'ticket',
-    order_number: status.display_order,
-    is_closed: normalizeBoolean(status.is_closed),
-    is_default: normalizeBoolean(status.is_default),
-    created_by: userId,
-    ...(hasColumn('item_type') ? { item_type: 'ticket' } : {}),
-    ...(hasColumn('standard_status_id') ? { standard_status_id: status.standard_status_id } : {}),
-    ...(hasColumn('created_at') ? { created_at: new Date().toISOString() } : {}),
-    ...(hasColumn('updated_at') ? { updated_at: new Date().toISOString() } : {})
-  })));
-
-  return standardStatuses.length;
 }
 
 const referenceDataConfigs: Record<ReferenceDataType, ReferenceDataConfig> = {
@@ -245,6 +201,11 @@ const referenceDataConfigs: Record<ReferenceDataType, ReferenceDataConfig> = {
       display_order: source.display_order,
       is_inactive: source.is_inactive || false,
       is_default: source.is_default || false,
+      // R1/F111: the standard board's kind comes with it, so an imported ITIL board is an ITIL
+      // board — with its priorities, its own copy of the standard categories and its SLA policy —
+      // instead of a custom board wearing a standard board's name.
+      category_type: source.category_type || 'custom',
+      priority_type: source.priority_type || 'custom',
       tenant: tenantId
     }),
     conflictCheck: async (data: any, tenantId: string, trx?: Knex.Transaction) => {
@@ -414,6 +375,22 @@ export const importReferenceData = withAuth(async (
   filters?: any,
   conflictResolutions?: Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>
 ) => {
+  if (dataType === 'categories' && !await hasPermission(user, 'ticket_settings', 'update')) {
+    return permissionError(
+      'Permission denied: Cannot update ticket settings',
+      'features/tickets:errors.settings.updateDenied',
+    );
+  }
+  // Importing boards creates boards: apply the same policy as createBoard
+  // (internal principal + ticket_settings:create) before any read or write.
+  if (dataType === 'boards') {
+    const decision = await evaluateBoardMutationPolicy(user, 'create', hasPermission);
+    if (!decision.allowed) {
+      const denied = BOARD_PERMISSION_DENIED.create;
+      return permissionError(denied.message, denied.i18nKey);
+    }
+  }
+
   // Validate required filters for specific data types
   if (dataType === 'categories' && !filters?.board_id) {
     throw new Error('Board ID is required when importing categories');
@@ -424,10 +401,19 @@ export const importReferenceData = withAuth(async (
 
   const config = referenceDataConfigs[dataType];
   const { knex: db } = await createTenantKnex();
-  
+
   // Wrap everything in a transaction
   let referenceData = await getReferenceData(dataType, filters);
   return await withTransaction(db, async (trx) => {
+    if (dataType === 'categories') {
+      // Hold the destination stable while importing categories.
+      const board = await tenantDb(trx, tenant).table('boards')
+        .where({ board_id: filters.board_id }).forUpdate().first();
+      if (!board) throw new Error('The selected board no longer exists');
+      if (board.category_type === 'itil') {
+        throw new Error('Cannot add categories to a board using ITIL standard categories');
+      }
+    }
 
     if (referenceIds && referenceIds.length > 0) {
       referenceData = referenceData.filter((item: any) =>
@@ -604,26 +590,18 @@ export const importReferenceData = withAuth(async (
         }
       }
       
-	      const [savedItem] = await tenantDb(trx, tenant).table(config.targetTable)
-	        .insert(mappedData)
-	        .returning('*');
+	      // F111: an imported board is created by the one board create, registered with this package
+	      // at startup (`@alga-psa/tickets/services/registerBoardLifecycle`), so it comes out the
+	      // same as a board made in settings — kind check, statuses, default priority (R7), and an
+	      // ITIL board's own category set and SLA policy. Everything else is inserted here.
+	      const savedItem = dataType === 'boards'
+	        ? await requireBoardCreator()(trx, tenant, { userId: user.user_id, userType: user.user_type }, mappedData as any)
+	        : (await tenantDb(trx, tenant).table(config.targetTable)
+	            .insert(mappedData)
+	            .returning('*'))[0];
 
-	      if (dataType === 'boards') {
-	        await seedBoardTicketStatusesFromStandards(trx, tenant, savedItem.board_id, user.user_id);
-	      }
-
-	      if (dataType === 'boards') {
-	        await publishEvent({
-	          eventType: 'BOARD_CREATED',
-	          payload: {
-	            tenantId: tenant,
-	            boardId: savedItem.board_id,
-	            userId: user.user_id,
-	            changes: { after: savedItem },
-	            timestamp: new Date().toISOString(),
-	          },
-	        });
-	      } else if (dataType === 'categories') {
+	      // BOARD_CREATED is published by the board create itself, with the row as it is after setup.
+	      if (dataType === 'categories') {
 	        await publishEvent({
 	          eventType: 'CATEGORY_CREATED',
 	          payload: {
@@ -639,6 +617,10 @@ export const importReferenceData = withAuth(async (
 
 	      importedItems.push(savedItem);
     } catch (insertError: any) {
+      // Board setup writes several related rows before it can fail. Let the import
+      // transaction roll back all of them, including any earlier boards and their
+      // queued events, rather than committing a partially configured skipped board.
+      if (dataType === 'boards') throw insertError;
       console.error('Error inserting item:', insertError);
       
       if (insertError.code === '23505') {
@@ -698,7 +680,58 @@ export const deleteReferenceDataItem = withAuth(async (
   { tenant },
   dataType: ReferenceDataType,
   itemId: string
-): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; error?: string }> => {
+): Promise<DeletionValidationResult & ActionResultMessageKey & { success: boolean; deleted?: boolean; error?: string }> => {
+  // Boards are governed by the board mutation policy (internal principal +
+  // ticket_settings:delete) and own statuses and other rows that must be cleaned
+  // up with them. That lives in deleteBoard (@alga-psa/tickets), which this
+  // package cannot import (tickets already depends on reference-data). This
+  // generic path performs no authorization and no cleanup, so it refuses
+  // boards outright instead of deleting them unguarded.
+  if (dataType === 'boards') {
+    return {
+      success: false,
+      canDelete: false,
+      code: 'UNKNOWN_ENTITY',
+      message: 'Boards must be deleted with deleteBoard; the generic reference-data delete does not support them.',
+      dependencies: [],
+      alternatives: [],
+    };
+  }
+
+  if (dataType === 'categories') {
+    // This path reached the categories table with no authorization and no ITIL guard. Both are
+    // required now: deleting board configuration is a ticket_settings mutation, and a standard row
+    // of an ITIL board is the product's, not the tenant's (R2).
+    const { knex } = await createTenantKnex();
+    const guard = await withTransaction(knex, async (trx) => {
+      if (!await hasPermission(_user, 'ticket_settings', 'delete', trx)) {
+        return 'Permission denied: Cannot delete ticket settings';
+      }
+      const category = await tenantDb(trx, tenant).table('categories')
+        .where({ category_id: itemId })
+        .first('category_name', 'board_id', 'standard_category_id');
+      if (!category?.standard_category_id || !category.board_id) return null;
+      const board = await tenantDb(trx, tenant).table('boards')
+        .where({ board_id: category.board_id })
+        .first('category_type');
+      if (board?.category_type !== 'itil') return null;
+      return `Standard ITIL category ‘${category.category_name}’ cannot be deleted while its board uses the standard ITIL categories.`;
+    });
+    if (guard) {
+      return {
+        success: false,
+        canDelete: false,
+        code: guard.startsWith('Permission denied') ? 'PERMISSION_DENIED' : 'VALIDATION_FAILED',
+        message: guard,
+        messageKey: guard.startsWith('Permission denied')
+          ? 'features/tickets:errors.category.deleteDenied'
+          : 'features/tickets:errors.category.standardLocked',
+        dependencies: [],
+        alternatives: [],
+      };
+    }
+  }
+
   try {
     const config = referenceDataConfigs[dataType];
 
@@ -719,17 +752,22 @@ export const deleteReferenceDataItem = withAuth(async (
       throw new Error(`Unknown ID field for data type: ${dataType}`);
     }
 
-    if (dataType === 'categories' || dataType === 'statuses' || dataType === 'boards' || dataType === 'interaction_types') {
+    if (dataType === 'categories' || dataType === 'statuses' || dataType === 'interaction_types') {
       const deletionEntityType =
         dataType === 'categories'
           ? 'category'
           : dataType === 'statuses'
             ? 'status'
-            : dataType === 'boards'
-              ? 'board'
-              : 'interaction_type';
+            : 'interaction_type';
       const { knex } = await createTenantKnex();
       const result = await deleteEntityWithValidation(deletionEntityType, itemId, knex, tenant, async (trx, tenantId) => {
+        if (dataType === 'categories') {
+          // A standard copy left behind by a board that no longer uses the standard set keeps its
+          // identity, so cross-board filters still match the other boards' copies. The same rule
+          // as the board delete, the settings delete and the REST delete.
+          await retainStandardCategoryIdentities(trx, tenantId, [itemId]);
+        }
+
         const deletedCount = await tenantDb(trx, tenantId).table(config.targetTable)
           .where({
             [idField]: itemId
@@ -742,17 +780,7 @@ export const deleteReferenceDataItem = withAuth(async (
       });
 
       if (result.deleted === true) {
-        if (dataType === 'boards') {
-          await publishEvent({
-            eventType: 'BOARD_DELETED',
-            payload: {
-              tenantId: tenant,
-              boardId: itemId,
-              userId: _user.user_id,
-              timestamp: new Date().toISOString(),
-            },
-          });
-        } else if (dataType === 'categories') {
+        if (dataType === 'categories') {
           await publishEvent({
             eventType: 'CATEGORY_DELETED',
             payload: {

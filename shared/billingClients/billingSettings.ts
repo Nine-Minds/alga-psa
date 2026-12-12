@@ -2,11 +2,21 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { ensureDefaultContractForClient } from './defaultContract';
 import { assertValidClientDefaultTimeEntryService } from './defaultTimeEntryServiceValidation';
+import {
+  DEFAULT_CREDIT_EXPIRATION_DAYS,
+  DEFAULT_ENABLE_CREDIT_EXPIRATION,
+  DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+  DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+  getDefaultCreditExpirationNotificationDays,
+  type ZeroDollarInvoiceHandling,
+} from './billingSettingsDefaults';
+
+export * from './billingSettingsDefaults';
 
 export type CreditServiceTypeRestrictionMode = 'all' | 'restricted';
 
 export type ClientBillingSettings = {
-  zeroDollarInvoiceHandling?: 'normal' | 'finalized';
+  zeroDollarInvoiceHandling?: ZeroDollarInvoiceHandling;
   suppressZeroDollarInvoices?: boolean;
   enableCreditExpiration?: boolean;
   creditExpirationDays?: number;
@@ -71,11 +81,11 @@ async function ensureClientBillingSettingsRowInTransaction(
   await db.table('client_billing_settings').insert({
     tenant: params.tenant,
     client_id: params.clientId,
-    zero_dollar_invoice_handling: defaults?.zero_dollar_invoice_handling ?? 'normal',
-    suppress_zero_dollar_invoices: defaults?.suppress_zero_dollar_invoices ?? false,
-    credit_expiration_days: defaults?.credit_expiration_days ?? 365,
-    credit_expiration_notification_days: defaults?.credit_expiration_notification_days ?? [30, 7, 1],
-    enable_credit_expiration: defaults?.enable_credit_expiration ?? true,
+    zero_dollar_invoice_handling: defaults?.zero_dollar_invoice_handling ?? DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+    suppress_zero_dollar_invoices: defaults?.suppress_zero_dollar_invoices ?? DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+    credit_expiration_days: defaults?.credit_expiration_days ?? DEFAULT_CREDIT_EXPIRATION_DAYS,
+    credit_expiration_notification_days: defaults?.credit_expiration_notification_days ?? getDefaultCreditExpirationNotificationDays(),
+    enable_credit_expiration: defaults?.enable_credit_expiration ?? DEFAULT_ENABLE_CREDIT_EXPIRATION,
     created_at: trx.fn.now(),
     updated_at: trx.fn.now()
   });

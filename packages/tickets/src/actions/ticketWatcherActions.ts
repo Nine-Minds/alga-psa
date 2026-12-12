@@ -15,6 +15,12 @@ import {
   type TicketWatcherWriteResult,
 } from '@alga-psa/shared/services/tickets/ticketWatcherService';
 import type { TicketActionError } from './ticketActionErrors';
+import {
+  runAuthorizedTicketWatcherWrite,
+  TicketWatcherPermissionError,
+  TicketWatcherTicketNotFoundError,
+} from '../lib/ticketRecordAuthorization';
+import { projectWatchEntriesForCaller } from '../lib/watchListProjection';
 
 /**
  * UI write path for ticket watchers. Every call goes through TicketWatcherService
@@ -37,7 +43,17 @@ async function runWatcherWrite(
       if (!(await hasPermission(user as any, 'ticket', 'update', trx))) {
         throw new Error('Permission denied: Cannot update ticket watchers');
       }
-      return write(trx);
+      // Record-level ticket:update decision, then the watcher write, one trx.
+      const written = await runAuthorizedTicketWatcherWrite({
+        trx,
+        tenant,
+        ticketId,
+        principal: { user: user as any },
+        write,
+      });
+      // The service's watchers carry every stored email (delivery needs them); the answer is the list as the
+      // caller may read it, so a seat technician never receives a board-default MSP recipient.
+      return { ...written, watchers: await projectWatchEntriesForCaller(trx, tenant, user, written.watchers) };
     });
 
     if (result.changed) {
@@ -56,6 +72,12 @@ async function runWatcherWrite(
     }
     return { watchers: result.watchers };
   } catch (error) {
+    if (error instanceof TicketWatcherPermissionError) {
+      throw new Error(error.message);
+    }
+    if (error instanceof TicketWatcherTicketNotFoundError) {
+      return actionError(error.message);
+    }
     if (error instanceof TicketWatcherError) {
       return actionError(error.message);
     }

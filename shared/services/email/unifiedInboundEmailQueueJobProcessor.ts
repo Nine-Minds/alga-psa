@@ -2,6 +2,7 @@ import { isInboundRetryLaterError } from './inboundRetryLaterError';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
+import { repairUtf8Mojibake } from './inboundEmailMimeHelpers';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type {
@@ -21,15 +22,16 @@ import {
 } from './inboundEmailMetrics';
 import { GmailAdapter } from '@alga-psa/shared/services/email/providers/GmailAdapter';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { resolveListRewriteCandidate } from '@alga-psa/shared/lib/email/listRewriteSender';
+import { resolveListRewriteSender } from '@alga-psa/shared/lib/email/listRewriteSender';
 import { extractRelevantInboundHeaders } from '@alga-psa/shared/lib/email/automatedMessage';
 import { classifyInboundAuthFailure } from '@alga-psa/shared/services/email/InboundEmailAuthFailurePolicy';
 import { classifyGraphFailure } from '@alga-psa/shared/services/diagnostics/graphFailure';
 import { EmailProviderLifecycleService } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
+import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
+import { assertImapOauthCredentialIssuerBound, assertSafeImapHost } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { normalizeInboundMessageIdentity } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { createHash } from 'node:crypto';
-import { contactDkimAuthorization, verifyOriginalMimeDkim } from '@alga-psa/shared/lib/email/senderAuthVerification';
 
 export class SourceMessageUnavailableError extends Error {
   public readonly reason: string;
@@ -228,7 +230,7 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     throw new SourceMessageUnavailableError('microsoft_provider_not_found');
   }
 
-  const baseUrl = process.env.NGROK_URL || process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  const baseUrl = getEmailWebhookBaseUrl();
   const derivedWebhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
   const ff = (row as any).mc_folder_filters;
   const folderToMonitor = Array.isArray(ff)
@@ -327,14 +329,14 @@ export async function fetchGoogleProviderConfig(job: UnifiedInboundEmailQueueJob
   return { provider, googleConfig, config };
 }
 
-export async function mapParsedMimeToEmailMessageDetails(params: {
+function mapParsedMimeToEmailMessageDetails(params: {
   provider: 'microsoft' | 'imap';
   providerId: string;
   tenant: string;
   rawMimeBuffer: Buffer;
   parsed: any;
   fallbackMessageId: string;
-}): Promise<EmailMessageDetails> {
+}): EmailMessageDetails {
   const from = params.parsed.from?.value?.[0];
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
@@ -350,56 +352,47 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
   const threadId = references[0] || inReplyTo;
 
   // Mailing-list / Google-Group DMARC rewrites replace the visible From with the
-  // list address (e.g. "'Jane Doe' via support <support@lists.example.com>"), and
-  // the list fields (X-Original-From, X-Original-Sender, Reply-To) are plain
-  // message data that any sender can forge. `from` therefore always stays the
-  // wire From: ticket creation, contact matching, watch lists, notifications and
-  // DKIM alignment all use it. The recovered author travels separately in the
-  // typed `listSenderCandidate` and may only pick a confirmation recipient among
-  // mailboxes already registered for the thread.
-  const listRewriteCandidate = resolveListRewriteCandidate(params.parsed);
-  const fromEmail = from?.address || '';
-  const fromName = from?.name || undefined;
+  // list address (e.g. "'Jane Doe' via support <support@lists.example.com>").
+  // Recover the verified original author so downstream contact/watcher/notify
+  // logic uses the real sender. Returns null for ordinary direct mail.
+  const listRewrite = resolveListRewriteSender(params.parsed);
+  const fromEmail = listRewrite ? listRewrite.sender.email : (from?.address || '');
+  const fromName = listRewrite ? (listRewrite.sender.name || from?.name || undefined) : (from?.name || undefined);
   const resolvedHeaders: Record<string, string> = {};
-  const authenticationResults: string[] = [];
-  // Preserve duplicate raw headers in wire order for downstream diagnostics;
-  // these values do not establish provider authentication provenance.
+  // Preserve Authentication-Results from raw MIME for the sender-auth gate.
+  // mailparser normalizes header names in its Map, while Gmail already supplies
+  // a record via GmailAdapter.
   const parsedHeaders = params.parsed.headers;
   if (parsedHeaders?.forEach) {
     parsedHeaders.forEach((value: unknown, key: string) => {
       const headerName = key.toLowerCase();
-      // These names are processor metadata, never wire data. Only the
-      // listRewrite branch below may add them, for diagnostics only.
+      // These names are processor metadata, never wire data. Only the verified
+      // listRewrite branch below may add them to the downstream header bag.
       if (headerName.startsWith('x-resolved-') || headerName.startsWith('x-list-')) {
         return;
       }
       if (typeof value === 'string') {
         resolvedHeaders[headerName] = value;
-        if (headerName === 'authentication-results') authenticationResults.push(value);
       } else if (Array.isArray(value)) {
-        // Keep repeated fields ordered instead of silently retaining only the
-        // last Authentication-Results or Exchange metadata header.
+        // Header order is wire order: the first Authentication-Results block is
+        // our receiving MTA's topmost result. Preserve each block for the gate.
         resolvedHeaders[headerName] = value.filter((item): item is string => typeof item === 'string').join('\n');
-        if (headerName === 'authentication-results') authenticationResults.push(...value.filter((item): item is string => typeof item === 'string'));
       }
     });
   }
-  if (listRewriteCandidate) {
-    // Diagnostic echo only; decisions read `listSenderCandidate`.
-    // LEVERAGE: friction header-bag-semantic-fields — processor metadata (x-resolved-*, x-list-*) rides the wire header bag and must be stripped from adapters and the mapper.
-    resolvedHeaders['x-list-address'] = listRewriteCandidate.listAddress;
-    resolvedHeaders['x-list-candidate-sender'] = listRewriteCandidate.sender.email;
-    resolvedHeaders['x-list-candidate-via'] = listRewriteCandidate.via;
-    console.info('[UnifiedInboundEmailQueueJobProcessor] Identified list-rewrite sender candidate', {
+  if (listRewrite) {
+    resolvedHeaders['x-list-address'] = listRewrite.listAddress;
+    resolvedHeaders['x-resolved-original-sender'] = listRewrite.sender.email;
+    resolvedHeaders['x-resolved-original-sender-via'] = listRewrite.via;
+    console.info('[UnifiedInboundEmailQueueJobProcessor] Recovered original sender from list rewrite', {
       tenant: params.tenant,
       providerId: params.providerId,
-      listAddress: listRewriteCandidate.listAddress,
-      candidateSender: listRewriteCandidate.sender.email,
-      via: listRewriteCandidate.via,
+      listAddress: listRewrite.listAddress,
+      originalSender: listRewrite.sender.email,
+      via: listRewrite.via,
     });
   }
 
-  const dkim = await verifyOriginalMimeDkim(params.rawMimeBuffer, fromEmail);
   return {
     id: messageId,
     providerIdentity,
@@ -422,7 +415,7 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
           name: item?.name || undefined,
         }))
       : undefined,
-    subject: params.parsed.subject || '',
+    subject: repairUtf8Mojibake(params.parsed.subject || ''),
     body: {
       text: params.parsed.text || '',
       html: params.parsed.html ? String(params.parsed.html) : undefined,
@@ -448,29 +441,6 @@ export async function mapParsedMimeToEmailMessageDetails(params: {
     inReplyTo: inReplyTo || undefined,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     headers: Object.keys(resolvedHeaders).length ? resolvedHeaders : undefined,
-    listSenderCandidate: listRewriteCandidate
-      ? {
-          email: listRewriteCandidate.sender.email,
-          name: listRewriteCandidate.sender.name || undefined,
-          listAddress: listRewriteCandidate.listAddress,
-          via: listRewriteCandidate.via,
-        }
-      : undefined,
-    // DKIM is independently checked over the original bytes and against DNS,
-    // aligned to the wire From domain only. It never vouches for the list
-    // candidate and never grants a mailbox actor by itself.
-    senderAuthentication: {
-      provider: params.provider,
-      // Graph sender is derived from the message's Sender/From headers; an OAuth
-      // fetch authenticates the receiving mailbox connection, not the author.
-      // No supported ingestion path currently supplies independently established
-      // mailbox identity, so co-managed actor attribution always uses confirmation.
-      author: { authorization: 'confirmation_required', provenance: 'receiving_mailbox_only' },
-      contact: contactDkimAuthorization(dkim),
-      dkim,
-      diagnostics: { authenticationResults },
-      reasons: [dkim.reason, 'provider_does_not_establish_message_author_mailbox'],
-    },
   };
 }
 
@@ -666,6 +636,8 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       'ic.username',
       'ic.access_token',
       'ic.oauth_token_url',
+      'ic.oauth_credentials_token_url',
+      'ic.oauth_credentials_secret_version',
       'ic.oauth_client_id',
       'ic.oauth_client_secret',
       'ic.refresh_token',
@@ -696,6 +668,11 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
   const rejectUnauthorized = (process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true') !== 'false';
   const oauthMechanism: 'XOAUTH2' | 'OAUTHBEARER' =
     process.env.IMAP_OAUTH_AUTH_MECHANISM === 'OAUTHBEARER' ? 'OAUTHBEARER' : 'XOAUTH2';
+
+  const imapTarget = await assertSafeImapHost(provider.host, Number(provider.port));
+  if (provider.auth_type === 'oauth2') {
+    assertImapOauthCredentialIssuerBound(provider);
+  }
 
   const password =
     provider.auth_type === 'oauth2'
@@ -735,7 +712,10 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       connectionTimeout: connectionTimeoutMs,
       greetingTimeout: connectionTimeoutMs,
       socketTimeout: socketTimeoutMs,
-      tls: secure || provider.allow_starttls ? { rejectUnauthorized } : undefined,
+      tls: {
+        lookup: imapTarget.lookup as any,
+        ...(secure || provider.allow_starttls ? { rejectUnauthorized } : {}),
+      },
     });
     applyOauthMechanismOverride(client, oauthMechanism);
     client.on('error', (error: any) => {

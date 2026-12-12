@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailMessageDetails } from '../../../interfaces/inbound-email.interfaces';
-import { verifiedContactEvidence, verifiedInternalActorEvidence } from './senderAuthenticationFixtures';
 
 const withAdminTransactionMock = vi.fn();
 const parseEmailReplyBodyMock = vi.fn();
@@ -23,6 +22,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
@@ -76,7 +77,6 @@ function buildEmailData(
     headers: {
       'authentication-results': 'mx.example; spf=pass smtp.mailfrom=example.com',
     },
-    senderAuthentication: verifiedInternalActorEvidence('google'),
     ...overrides,
   };
 }
@@ -87,6 +87,13 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => conn(table).where({ tenant }),
   }),
+}));
+
+// The sender-organization lookup is a database read of its own (covered against the real schema by
+// the seat technician journey test). Here every internal sender is ordinary MSP staff.
+vi.mock('../../../lib/notificationAudience', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/notificationAudience')>()),
+  resolveInboundReplyAudience: vi.fn(async () => ({ seat: false })),
 }));
 
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
@@ -306,7 +313,6 @@ describe('processInboundEmailInApp additional authorship paths', () => {
       emailData: buildEmailData({
         id: 'email-reply-internal-1',
         from: { email: 'ROBERT@NINEMINDS.COM', name: 'Robert Isaacs' },
-        senderAuthentication: verifiedInternalActorEvidence('google'),
         headers: { 'authentication-results': 'mx.nineminds.com; dmarc=pass header.from=nineminds.com' },
       }),
     });
@@ -470,7 +476,6 @@ describe('processInboundEmailInApp additional authorship paths', () => {
       providerId: 'provider-1',
       emailData: buildEmailData({
         from: { email: 'munjal@joymode.io', name: 'Munjal Thakkar' },
-        senderAuthentication: verifiedContactEvidence('google', 'techff.onmicrosoft.com'),
         headers: {
           'authentication-results': `mx.google.com;
        dkim=pass header.i=@techff.onmicrosoft.com header.s=selector1-techff-onmicrosoft-com header.b="cmLi/gLS";
@@ -490,9 +495,10 @@ describe('processInboundEmailInApp additional authorship paths', () => {
         contact_id: 'contact-gmail-1',
         email_metadata: expect.objectContaining({
           clientMatchSource: 'email_match',
-          authResults: {
-            ...verifiedContactEvidence('google', 'techff.onmicrosoft.com'),
-          },
+          authResults: expect.objectContaining({
+            aligned: { spf: true, dkim: false, dmarc: false },
+            dmarc: null,
+          }),
         }),
       }),
       'tenant-1'

@@ -54,6 +54,22 @@
       "closed": "Geschlossen",
       "warranty_review": "Garantieprüfung",
       "repaired": "Repariert"
+    },
+    "assetAuditStatus": {
+      "in_progress": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "cancelled": "Abgebrochen"
+    },
+    "assetAuditResult": {
+      "expected": "Erwartet",
+      "present": "Vorhanden",
+      "missing": "Fehlend",
+      "unexpected": "Unerwartet"
+    },
+    "assetAuditMethod": {
+      "scan": "Scan",
+      "manual": "Manuell",
+      "register": "Vor Ort erfasst"
     }
   },
   "assetAlertsSection": {
@@ -131,7 +147,8 @@
       "viewDetails": "Details anzeigen",
       "editAsset": "Asset bearbeiten",
       "createTicket": "Ticket erstellen",
-      "refreshData": "Daten aktualisieren"
+      "refreshData": "Daten aktualisieren",
+      "fullAdd": "Vollständig hinzufügen"
     },
     "table": {
       "name": "Name",
@@ -148,7 +165,9 @@
       "assignedTo": "Zugewiesen an",
       "manufacturer": "Hersteller",
       "model": "Modell",
-      "group": "Gruppe"
+      "group": "Gruppe",
+      "importSource": "Importquelle",
+      "moreImportSources": "+{{count}} weitere"
     },
     "metrics": {
       "totalAssets": {
@@ -179,7 +198,7 @@
       }
     },
     "filters": {
-      "searchPlaceholder": "Suchen Sie nach Name, Tag oder Seriennummer",
+      "searchPlaceholder": "Suchen Sie nach Name, Tag, Seriennummer oder Quell-ID",
       "reset": "Zurücksetzen",
       "status": "Status",
       "type": "Typ",
@@ -204,13 +223,23 @@
         "any": "Beliebige Verwahrung",
         "inCustody": "In MSP-Verwahrung",
         "notInCustody": "Nicht in MSP-Verwahrung"
-      }
+      },
+      "audit": {
+        "any": "Beliebiges Inventurergebnis",
+        "present": "Letzte Inventur: vorhanden",
+        "missing": "Letzte Inventur: fehlend",
+        "never": "Noch keine Inventur",
+        "stale": "Seit 90 Tagen keine Inventur"
+      },
+      "sourceIdPlaceholder": "Quell-ID",
+      "sourceIdLabel": "Nach Quell-ID filtern"
     },
     "activeFilters": {
       "status": "Status: {{value}}",
       "type": "Typ: {{value}}",
       "client": "Kunde: {{value}}",
-      "agent": "Agent: {{value}}"
+      "agent": "Agent: {{value}}",
+      "sourceId": "Quell-ID: {{value}}"
     },
     "types": {
       "workstation": "Arbeitsplatz",
@@ -229,7 +258,8 @@
       "agent_status": "Agentenstatus",
       "client_name": "Kundenname",
       "location": "Standort",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "import_source": "Importquelle"
     },
     "print": {
       "title": "Assets",
@@ -377,7 +407,9 @@
       "location": "Standort",
       "purchaseDate": "Kaufdatum",
       "warrantyEnd": "Garantieende",
-      "notProvided": "Nicht bereitgestellt"
+      "notProvided": "Nicht bereitgestellt",
+      "lastAudited": "Letzte Inventur",
+      "neverAudited": "Noch keine Inventur"
     },
     "info": {
       "client": "Kunde",
@@ -392,7 +424,8 @@
       "assignedTo": "Zugewiesen an",
       "group": "Gruppe",
       "groupSharedWorkspace": "{{name}} · gemeinsamer Arbeitsplatz",
-      "groupBundle": "{{name}} · Paket"
+      "groupBundle": "{{name}} · Paket",
+      "importedFrom": "Importiert aus"
     },
     "typeDetails": {
       "workstation": "Details zur Workstation",
@@ -618,7 +651,9 @@
       "locationsLoadFailed": "Standorte für diesen Client können nicht geladen werden",
       "updateFailed": "Das Asset konnte nicht aktualisiert werden",
       "validation": "Bitte korrigieren Sie die markierten Felder vor dem Speichern.",
-      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden"
+      "contactsLoadFailed": "Kontakte für diesen Kunden konnten nicht geladen werden",
+      "mspDefaultCompanyMissing": "Für Ihre Organisation ist kein Standardunternehmen konfiguriert. Legen Sie in den Einstellungen ein Standardunternehmen fest, bevor Sie ein MSP-eigenes Asset speichern.",
+      "mspDefaultCompanyLoadFailed": "Ihr Standardunternehmen konnte nicht geladen werden."
     },
     "actions": {
       "viewClient": "Kunden ansehen",
@@ -696,7 +731,8 @@
       "noVendor": "Kein Lieferant",
       "selectVendor": "Lieferant auswählen",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Kundenstandard"
+      "clientDefaultProfile": "Kundenstandard",
+      "loadingOwnCompany": "Ihr Unternehmen wird geladen…"
     },
     "statusOptions": {
       "active": "Aktiv",
@@ -734,11 +770,20 @@
     },
     "additionalFields": "Zusätzliche Felder",
     "help": {
-      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist."
+      "assignedTo": "Im Kundenportal sehen Personen mit eingeschränkter Sichtbarkeit dieses Gerät nur, wenn es ihnen oder einer ihnen unterstellten Person zugewiesen ist.",
+      "mspOwnedClient": "MSP-eigene Assets gehören zu Ihrem eigenen Unternehmen ({{companyName}})."
     },
     "ownership": {
       "client": "Im Kundeneigentum",
       "msp": "Im MSP-Eigentum"
+    },
+    "create": {
+      "success": "Asset {{tag}} erstellt",
+      "autoTag": "Nächsten automatischen Tag zuweisen",
+      "preview": "Vorschau des nächsten Tags: {{tag}} (die Vorschau reserviert keine Nummer)",
+      "selectClient": "Kunden für die Vorschau auswählen",
+      "addAnother": "Speichern und weiteres Asset hinzufügen",
+      "submit": "Asset erstellen"
     }
   },
   "assetFormClient": {
@@ -842,24 +887,6 @@
     "links": {
       "title": "Fernzugriffslinks",
       "description": "URL-Vorlagen für ScreenConnect und andere Fernwartungstools konfigurieren.",
-      "errors": {
-        "load": "Fernzugriffslinks konnten nicht geladen werden.",
-        "save": "Fernzugriffslink konnte nicht gespeichert werden.",
-        "delete": "Fernzugriffslink konnte nicht gelöscht werden.",
-        "templateHttp": "Die Vorlage muss mit http:// oder https:// und einem direkten Hostnamen beginnen.",
-        "templatePlaceholder": "Die Vorlage enthält einen nicht unterstützten Platzhalter.",
-        "templateUrl": "Die Vorlage muss eine gültige http- oder https-URL ergeben.",
-        "required": "Eine Beschriftung und eine URL-Vorlage sind erforderlich.",
-        "partialDelete": "{{count}} ausgewählte Links konnten nicht gelöscht werden."
-      },
-      "noneAvailable": "Keine Fernzugriffsoptionen verfügbar.",
-      "confirmDeleteTitle": "Fernzugriffslink löschen?",
-      "confirmDeleteMessage": "Möchten Sie „{{label}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
-      "openMenu": "Menü öffnen",
-      "selectLabel": "{{label}} auswählen",
-      "confirmBulkDeleteTitle": "Ausgewählte Links löschen?",
-      "confirmBulkDeleteMessage": "{{count}} ausgewählte Fernzugriffslinks löschen?",
-      "selectedCount": "{{count}} ausgewählt",
       "add": "Link hinzufügen",
       "empty": "Keine Fernzugriffslinks konfiguriert.",
       "edit": "Bearbeiten",
@@ -872,10 +899,28 @@
       "template": "URL-Vorlage",
       "ninjaExample": "Beispiel für das NinjaOne-Geräte-Dashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Ersetzen Sie den Host durch Ihre NinjaOne-Region: app, eu, ca, oc oder us2 .ninjarmm.com.",
       "tokens": "Verwenden Sie {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} und {field.<key>} mit benutzerdefinierten Feldschlüsseln aus Einstellungen → Assets → Asset-Typen.",
+      "errors": {
+        "load": "Fernzugriffslinks konnten nicht geladen werden.",
+        "save": "Fernzugriffslink konnte nicht gespeichert werden.",
+        "delete": "Fernzugriffslink konnte nicht gelöscht werden.",
+        "templateHttp": "Die Vorlage muss mit http:// oder https:// und einem direkten Hostnamen beginnen.",
+        "templatePlaceholder": "Die Vorlage enthält einen nicht unterstützten Platzhalter.",
+        "templateUrl": "Die Vorlage muss eine gültige http- oder https-URL ergeben.",
+        "required": "Eine Beschriftung und eine URL-Vorlage sind erforderlich.",
+        "partialDelete": "{{count}} ausgewählte Links konnten nicht gelöscht werden."
+      },
       "loading": "Fernzugriffsoptionen werden geladen…",
+      "noneAvailable": "Keine Fernzugriffsoptionen verfügbar.",
       "unavailable": "Für dieses Asset nicht verfügbar",
+      "confirmDeleteTitle": "Fernzugriffslink löschen?",
+      "confirmDeleteMessage": "Möchten Sie „{{label}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
       "actions": "Aktionen",
-      "selectAll": "Alle Links auswählen"
+      "openMenu": "Menü öffnen",
+      "selectLabel": "{{label}} auswählen",
+      "selectAll": "Alle Links auswählen",
+      "confirmBulkDeleteTitle": "Ausgewählte Links löschen?",
+      "confirmBulkDeleteMessage": "{{count}} ausgewählte Fernzugriffslinks löschen?",
+      "selectedCount": "{{count}} ausgewählt"
     }
   },
   "assetListErrors": {
@@ -1058,7 +1103,10 @@
       "vendor": "Lieferant",
       "purchaseCost": "Kaufpreis",
       "orderNumber": "Bestellnr.",
-      "ownership": "Eigentum"
+      "ownership": "Eigentum",
+      "autoAssetTag": "Automatisch zuweisen",
+      "assetTagPreviewLoading": "Wählen Sie einen Kunden, um den nächsten Tag als Vorschau anzuzeigen",
+      "previewNotReserved": "Nur Vorschau; Zuweisung beim Speichern"
     },
     "placeholders": {
       "workstationOsType": "z. B. Windows, macOS, Linux",
@@ -1447,7 +1495,182 @@
   "maintenanceCommandCenter": {
     "title": "Wartungsleitstelle",
     "description": "Der nächste Fälligkeitstermin richtet sich nach dem tatsächlichen Abschlussdatum.",
-    "assetsLink": "Assets"
+    "assetsLink": "Assets",
+    "notRecorded": "Nicht erfasst",
+    "system": "System",
+    "checklist": {
+      "complete": "Erledigt",
+      "incomplete": "Nicht erledigt"
+    },
+    "weekdays": {
+      "0": "So",
+      "1": "Mo",
+      "2": "Di",
+      "3": "Mi",
+      "4": "Do",
+      "5": "Fr",
+      "6": "Sa"
+    },
+    "cadence": {
+      "custom": "Benutzerdefiniert",
+      "customSchedule": "Benutzerdefinierter Zeitplan",
+      "everyUnit": "Einmal pro {{unit}}",
+      "everyCountUnit": "Alle {{count}} {{unit}}",
+      "onDays": "{{base}} am {{days}}",
+      "onDatesOfMonth": "{{base}} am {{dates}}",
+      "frequency": {
+        "daily": "Täglich",
+        "weekly": "Wöchentlich",
+        "monthly": "Monatlich",
+        "quarterly": "Vierteljährlich",
+        "yearly": "Jährlich"
+      }
+    },
+    "urgency": {
+      "overdue": "{{count}} T. überfällig",
+      "dueToday": "heute fällig",
+      "inDays": "in {{count}} T."
+    },
+    "actions": {
+      "cancel": "Abbrechen",
+      "refresh": "Aktualisieren",
+      "newPlan": "Neuer Wartungsplan",
+      "skip": "Überspringen",
+      "skipTooltip": "Mit Pflichtangabe eines Grundes überspringen — der Plan rückt zum nächsten Wartungstermin vor",
+      "complete": "Wartung abschließen",
+      "createTicket": "Ticket erstellen",
+      "openTicket": "Ticket öffnen ↗",
+      "pausePlan": "Plan pausieren"
+    },
+    "assetPicker": {
+      "title": "Asset auswählen",
+      "searchPlaceholder": "Nach Name, Tag oder Seriennummer suchen",
+      "loading": "Assets werden geladen…",
+      "loadFailed": "Assets konnten nicht geladen werden.",
+      "empty": "Keine Assets gefunden.",
+      "showingFirst": "Die ersten {{shown}} von {{total}} werden angezeigt — grenzen Sie Ihre Suche ein."
+    },
+    "kpi": {
+      "overdue": "Überfällig",
+      "dueToday": "Heute fällig",
+      "upcoming7d": "Nächste 7 Tage",
+      "openTickets": "Offene Tickets",
+      "compliance90d": "Termintreue (90 Tage)",
+      "clickToFilter": "Zum Filtern klicken",
+      "allClear": "Alles im grünen Bereich",
+      "quietWeek": "Ruhige Woche steht bevor",
+      "linkedToOccurrences": "Mit Wartungsterminen verknüpft",
+      "onTimeCompletion": "Fristgerechter Abschluss"
+    },
+    "tabs": {
+      "queue": "Arbeitsliste",
+      "plans": "Planliste",
+      "history": "Verlauf"
+    },
+    "filters": {
+      "searchPlaceholder": "Pläne, Assets oder Kunden suchen",
+      "actionable": "Zu erledigen",
+      "allStatuses": "Alle Status",
+      "completed": "Abgeschlossen",
+      "skipped": "Übersprungen",
+      "button": "Filter",
+      "allClients": "Alle Kunden",
+      "allAssetTypes": "Alle Asset-Typen",
+      "allPlanTypes": "Alle Plantypen",
+      "due": "Fällig",
+      "clearAll": "Alle zurücksetzen",
+      "done": "Fertig",
+      "clientChip": "Kunde"
+    },
+    "viewMode": {
+      "list": "Liste",
+      "calendar": "Kalender"
+    },
+    "queue": {
+      "actionableTitle": "Zu erledigende Wartungstermine",
+      "plansTitle": "Aktive Planliste (mit Wartungsterminen)",
+      "loading": "Wartungen werden geladen…",
+      "empty": "Keine Wartungstermine entsprechen diesen Filtern.",
+      "emptyFiltered": "Keine Wartungstermine entsprechen diesen Filtern. Entfernen Sie einen Filter oder erweitern Sie den Fälligkeitszeitraum.",
+      "emptyHistory": "Abgeschlossene und übersprungene Wartungstermine erscheinen hier, sobald die Wartung abgeschlossen ist.",
+      "emptyPlans": "Offene Wartungstermine erscheinen hier, sobald die Zeitpläne neue Arbeit erzeugen.",
+      "clearBeyond": "Außer diesen {{count}} Einträgen ist die Arbeitsliste leer — erweitern Sie den Fälligkeitszeitraum oder prüfen Sie die Planliste.",
+      "allCaughtUp": "Alles erledigt",
+      "nextDueIn": "— nächste Fälligkeit in {{count}} T.",
+      "shownCount": "{{shown}} angezeigt · {{open}} offen ·",
+      "inHistory": "{{count}} im Verlauf",
+      "itemCount_one": "· {{count}} Eintrag",
+      "itemCount_other": "· {{count}} Einträge",
+      "overdueCount": "{{count}} überfällig",
+      "ticketChip": "Ticket"
+    },
+    "miniMonth": {
+      "atAGlance": "{{month}} auf einen Blick",
+      "overdue": "überfällig",
+      "today": "heute",
+      "upcoming": "anstehend"
+    },
+    "calendar": {
+      "dueCount": "{{count}} fällig",
+      "today": "Heute",
+      "moreCount": "+{{count}} weitere",
+      "legend": "Legende",
+      "scheduled": "Geplant"
+    },
+    "fields": {
+      "asset": "Asset",
+      "type": "Typ",
+      "cadence": "Intervall",
+      "nextDue": "Nächste Fälligkeit",
+      "lastDone": "Zuletzt durchgeführt",
+      "assignee": "Zugewiesen an",
+      "createdBy": "Erstellt von",
+      "linkedTicket": "Verknüpftes Ticket"
+    },
+    "detail": {
+      "noSelection": "Kein Wartungstermin ausgewählt",
+      "noSelectionHint": "Wählen Sie einen Wartungstermin aus der Arbeitsliste aus, um das zugehörige Asset, den Plan, das verknüpfte Ticket und die Aktionen zur Durchführung zu sehen — oder setzen Sie die Filter zurück, um weitere Arbeit anzuzeigen.",
+      "unassignedClient": "Kein Kunde zugewiesen",
+      "dueSuffix": "· fällig am {{date}}",
+      "nextDueTooltip": "Die nächste Fälligkeit wird ab dem tatsächlichen Abschlussdatum berechnet.",
+      "never": "Nie",
+      "unassigned": "Nicht zugewiesen",
+      "assignViaTicket": "Über Ticket zuweisen",
+      "ticketClosed": "Geschlossen",
+      "ticketOpen": "Offen",
+      "noTicketYet": "Noch keines",
+      "execution": "Durchführung",
+      "noChecklistPrefix": "Dieser Plan hat keine Checkliste —",
+      "addStepsLink": "fügen Sie beim Asset Schritte hinzu,",
+      "noChecklistSuffix": "um Technikern eine Anleitung zu geben.",
+      "timeline": "Zeitverlauf"
+    },
+    "timeline": {
+      "created": "Wartungstermin erstellt",
+      "ticketLinked": "Ticket verknüpft — {{ticket}}",
+      "dueRepeats": "Fällig — Wiederholung: {{cadence}}",
+      "completedBy": "Abgeschlossen von {{name}}{{notes}}",
+      "skippedBy": "Übersprungen von {{name}}"
+    },
+    "evidence": {
+      "completionTitle": "Abschlussnachweis",
+      "performed": "Durchgeführt am:",
+      "performedBy": "Durchgeführt von:",
+      "notes": "Notizen:",
+      "checklist": "Checkliste:",
+      "skipTitle": "Nachweis des Überspringens",
+      "reason": "Grund:",
+      "closedBy": "Geschlossen von:",
+      "closed": "Geschlossen am:"
+    },
+    "skip": {
+      "title": "Wartung überspringen",
+      "reason": "Grund"
+    },
+    "ticket": {
+      "title": "Wartung: {{plan}}",
+      "description": "Wartung ({{type}}) fällig am {{date}}. Wartungstermin: {{occurrenceId}}"
+    }
   },
   "maintenanceCompletionDialog": {
     "errors": {
@@ -1543,7 +1766,8 @@
       "name": "Name",
       "version": "Version",
       "publisher": "Herausgeber",
-      "installDate": "Installationsdatum"
+      "installDate": "Installationsdatum",
+      "actions": "Aktionen"
     },
     "empty": "Es wurde keine Software gefunden, die Ihrer Suche entspricht.",
     "noInventory": "Für dieses Gerät wurde noch kein Softwareinventar erfasst.",
@@ -1551,6 +1775,50 @@
     "totalItems": "Gesamtzahl der Artikel: {{count}}",
     "values": {
       "unknown": "Unbekannt"
+    },
+    "actions": {
+      "add": "Software hinzufügen",
+      "edit": "Bearbeiten",
+      "remove": "Entfernen"
+    },
+    "rmmNotice": "Die Softwareliste dieses Geräts wird von seinem RMM synchronisiert. Manuelle Änderungen können bei der nächsten Synchronisierung ersetzt werden.",
+    "dialog": {
+      "addTitle": "Software hinzufügen",
+      "editTitle": "Software bearbeiten",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "clear": "Leeren",
+      "clearHint": "Ein leeres Feld löscht den gespeicherten Wert für dieses Gerät.",
+      "installDatePlaceholder": "Datum auswählen",
+      "identityLocked": "Name und Herausgeber identifizieren die Software selbst. Um sie zu ändern, entfernen Sie diesen Eintrag und fügen Sie den richtigen Titel hinzu.",
+      "categoryLabel": "Kategorie",
+      "categoryTenantWide": "Die Kategorie gehört zur Software selbst: Eine Änderung gilt für jedes Gerät mit dieser Software.",
+      "categories": {
+        "none": "Ohne Kategorie",
+        "communication": "Kommunikation",
+        "creative": "Kreativ",
+        "runtime": "Laufzeitumgebung",
+        "driver": "Treiber"
+      },
+      "errors": {
+        "nameRequired": "Ein Softwarename ist erforderlich.",
+        "nameUnsupported": "Ein Softwarename muss Buchstaben A-Z, Ziffern, '.', '+' oder '-' enthalten.",
+        "saveFailed": "Dieser Softwareeintrag konnte nicht gespeichert werden."
+      }
+    },
+    "remove": {
+      "title": "Software entfernen",
+      "message": "{{name}} wird auf diesem Gerät als deinstalliert markiert. Der Installationsverlauf bleibt erhalten."
+    },
+    "success": {
+      "added": "Software hinzugefügt",
+      "updated": "Software aktualisiert",
+      "removed": "Software als deinstalliert markiert"
+    },
+    "errors": {
+      "removeFailed": "Diese Software konnte nicht als deinstalliert markiert werden.",
+      "softwareNotFound": "Dieser Softwareeintrag existiert nicht mehr. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "updateDenied": "Sie haben keine Berechtigung, die Software dieses Geräts zu ändern."
     }
   },
   "alerts": {
@@ -1614,6 +1882,9 @@
     "antivirus": "Virenschutz",
     "pendingPatches": "Ausstehende Patches",
     "failedPatches": "Fehlgeschlagene Patches",
+    "vulnerabilities": "Schwachstellen",
+    "vulnerabilitiesCritical": "{{count}} kritisch",
+    "vulnerabilitiesOther": "+{{count}} weitere",
     "lastScan": "Letzter Scan",
     "agentVersion": "Agent",
     "noRelated": "Mit keinem anderen Asset verknüpft.",
@@ -1653,7 +1924,9 @@
     "assignDialogTitle": "Dieses Asset zuweisen",
     "sharedWorkspace": "Gemeinsamer Arbeitsplatz",
     "sharedWorkspaceValue": "{{name}} · {{count}} Personen",
-    "billingProfile": "Abrechnungsprofil"
+    "billingProfile": "Abrechnungsprofil",
+    "lastAudited": "Letzte Inventur",
+    "importedFrom": "Importiert aus"
   },
   "assetTimeline": {
     "title": "Verlauf",
@@ -1683,7 +1956,11 @@
       "aGroup": "einer Gruppe",
       "autoAssignedFrom": "Automatisch {{contact}} zugewiesen über {{provider}}",
       "groupLocationMoved": "Mit {{group}} nach {{location}} verschoben",
-      "groupLocationCleared": "Standort mit {{group}} entfernt"
+      "groupLocationCleared": "Standort mit {{group}} entfernt",
+      "audit": "Inventur",
+      "auditPresent": "Inventur: vorhanden",
+      "auditMissing": "Inventur: fehlend",
+      "auditMethod": "Markierungsmethode: {{method}}"
     },
     "changeTypes": {
       "created": "Erstellt",
@@ -1773,10 +2050,20 @@
       "removeDocuments": "Berechtigung verweigert: Dokumente können nicht von Assets entfernt werden",
       "readAssetStatuses": "Zugriff verweigert: Asset-Status können nicht gelesen werden",
       "manageAssetStatuses": "Zugriff verweigert: Asset-Status können nicht verwaltet werden",
-      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden"
+      "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
+      "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
+      "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
     },
     "asset": {
+      "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
       "notFoundRefresh": "Asset nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "ticketNotFound": "Ticket nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
+      "teamNotFound": "Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "assigneeInvalid": "Mindestens ein ausgewählter Agent kann nicht zugewiesen werden. Wählen Sie aktive interne Agenten und versuchen Sie es erneut.",
+      "assigneeOutOfScope": "Dadurch würde einem Kunden-IT-Techniker Arbeit außerhalb seines Zuständigkeitsbereichs zugewiesen. Kunden-IT-Techniker bearbeiten nur Tickets ihres eigenen Kunden auf mit ihnen geteilten Boards.",
+      "alreadyLinkedToTicket": "Dieses Asset ist bereits mit dem Ticket verknüpft.",
       "clientNotFound": "Kunde nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "maintenanceNotFound": "Wartungsplan nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "maintenanceMismatch": "Dieser Wartungsdatensatz passt nicht zum ausgewählten Asset. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1796,7 +2083,9 @@
       "contactUnavailable": "Der ausgewählte Kontakt ist für diesen Kunden nicht verfügbar.",
       "vendorUnavailable": "Der ausgewählte Lieferant ist nicht verfügbar.",
       "workspaceMember": "Dieses Asset gehört zu einem gemeinsamen Arbeitsplatz und kann nicht einer einzelnen Person zugewiesen werden.",
-      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar."
+      "billingProfileUnavailable": "Das ausgewählte Abrechnungsprofil ist für diesen Kunden nicht verfügbar.",
+      "mspDefaultCompanyMissing": "Ein MSP-eigenes Asset kann nicht gespeichert werden, da für diesen Mandanten kein Standardunternehmen konfiguriert ist.",
+      "mspClientMismatch": "MSP-eigene Assets müssen dem eigenen Kundenkonto Ihres Unternehmens zugeordnet sein."
     },
     "assetGroup": {
       "not_found": "Asset-Gruppe nicht gefunden.",
@@ -1904,7 +2193,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Ausstattung",
     "empty": "Diesem Kontakt sind keine Assets zugewiesen.",
     "sharedWorkspaces": "Gemeinsame Arbeitsplätze",
     "memberCount_one": "{{count}} Asset",
@@ -2145,6 +2434,319 @@
     },
     "badge": {
       "label": "RMA {{number}} · {{status}}"
+    }
+  },
+  "assetAudits": {
+    "title": "Standortinventuren",
+    "startAudit": "Inventur starten",
+    "noLocation": "Kein Standort",
+    "loading": "Inventuren werden geladen…",
+    "empty": "Noch keine Standortinventuren in dieser Ansicht.",
+    "columns": {
+      "audit": "Inventur",
+      "client": "Kunde",
+      "location": "Standort",
+      "status": "Status",
+      "startedBy": "Gestartet von",
+      "started": "Gestartet",
+      "completed": "Abgeschlossen",
+      "expected": "Erwartet",
+      "present": "Vorhanden",
+      "missing": "Fehlend",
+      "unexpected": "Unerwartet"
+    },
+    "filters": {
+      "client": "Kunde",
+      "allLocations": "Alle Standorte",
+      "allStatuses": "Alle Status",
+      "started": "Gestartet"
+    },
+    "stats": {
+      "expected": "erwartet",
+      "present": "vorhanden",
+      "missing": "fehlend",
+      "remaining": "verbleibend",
+      "unexpected": "unerwartet"
+    },
+    "segments": {
+      "remaining": "Verbleibend",
+      "present": "Vorhanden",
+      "missing": "Fehlend",
+      "unexpected": "Unerwartet",
+      "all": "Alle"
+    },
+    "start": {
+      "title": "Standortinventur starten",
+      "client": "Kunde",
+      "clientPlaceholder": "Kunden auswählen",
+      "location": "Standort",
+      "locationHint": "„Kein Standort“ umfasst die Geräte des Kunden, für die kein Standort hinterlegt ist.",
+      "statuses": "Einbezogene Asset-Status",
+      "statusesHint": "Ohne Statusauswahl werden alle Status einbezogen.",
+      "statusesLoading": "Status werden geladen…",
+      "notes": "Notizen",
+      "notesPlaceholder": "Zweck dieser Begehung (optional)",
+      "pickClient": "Wählen Sie einen Kunden aus, um den Umfang der Inventur zu sehen.",
+      "counting": "Einbezogene Geräte werden gezählt…",
+      "countUnavailable": "Die Geräteanzahl ist derzeit nicht verfügbar.",
+      "expected_one": "In diesem Umfang wird 1 Gerät erwartet",
+      "expected_other": "In diesem Umfang werden {{count}} Geräte erwartet",
+      "submit": "Inventur starten",
+      "starting": "Wird gestartet…"
+    },
+    "detail": {
+      "reference": "Inventur",
+      "untitledClient": "Kunde",
+      "location": "Standort",
+      "startedBy": "Gestartet von",
+      "started": "Gestartet",
+      "completed": "Abgeschlossen",
+      "scopeStatuses": "Einbezogene Status",
+      "allStatuses": "Alle Status",
+      "notes": "Notizen",
+      "exportCsv": "CSV exportieren",
+      "exportStarted": "CSV-Export gestartet.",
+      "exportEmpty": "In dieser Ansicht gibt es nichts zu exportieren.",
+      "addUnexpected": "Unerwartetes Asset hinzufügen",
+      "addUnexpectedHint": "Ein vor Ort gefundenes Gerät außerhalb des Umfangs dieser Inventur wird als unerwartet erfasst, niemals als erwartet.",
+      "addUnexpectedPlaceholder": "Asset suchen…",
+      "addUnexpectedEmpty": "Keine weiteren Assets für diesen Kunden.",
+      "complete": "Inventur abschließen",
+      "completeConfirm_one": "1 nicht markiertes Gerät wird als fehlend erfasst.",
+      "completeConfirm_other": "{{count}} nicht markierte Geräte werden als fehlend erfasst.",
+      "cancelAudit": "Inventur abbrechen",
+      "cancelConfirm": "Die Inventur wird abgebrochen und es werden keine Änderungen an den Assets gespeichert. Dies kann nicht rückgängig gemacht werden.",
+      "keepAudit": "Inventur fortsetzen"
+    },
+    "items": {
+      "columns": {
+        "asset": "Asset",
+        "type": "Typ",
+        "serial": "Seriennummer / Tag",
+        "result": "Ergebnis",
+        "method": "Methode",
+        "markedBy": "Markiert von",
+        "markedAt": "Markiert am",
+        "actions": "Aktionen"
+      },
+      "searchPlaceholder": "Nach Name, Tag oder Seriennummer suchen",
+      "empty": "Keine Assets in dieser Ansicht.",
+      "markPresent": "Als vorhanden markieren",
+      "undoMark": "Rückgängig",
+      "createTicket": "Ticket erstellen",
+      "ticketTitle": "Bei Standortinventur fehlend: {{asset}}",
+      "ticketDescription": "Bei der am {{date}} gestarteten Standortinventur nicht gefunden."
+    }
+  },
+  "scanLookup": {
+    "title": "Asset-Tag scannen",
+    "help": "Scannen Sie ein gedrucktes Etikett mit einem Barcodescanner oder geben Sie den Tag genau wie gedruckt ein. Der zugehörige Erfassungsdatensatz wird geöffnet.",
+    "input": "Tag scannen oder eingeben",
+    "loading": "Suche läuft…",
+    "find": "Asset suchen",
+    "ambiguous": "Mehrere sichtbare Assets haben diesen Tag. Bitten Sie einen Administrator, die doppelten Tags zu bereinigen.",
+    "notFound": "Kein sichtbares Asset stimmt genau mit diesem Tag überein.",
+    "failed": "Dieser Tag konnte nicht gesucht werden. Prüfen Sie Ihre Zugriffsrechte und versuchen Sie es erneut."
+  },
+  "fullIntake": {
+    "title": "Asset hinzufügen",
+    "description": "Wählen Sie eine Mandantennummer oder behalten Sie einen bereits gedruckten Tag bei.",
+    "back": "Zurück zu Assets"
+  },
+  "labelFirstIntake": {
+    "start": "Erfassung per Etikett",
+    "help": "Erstellen Sie einen dauerhaften Asset-Datensatz mit Mindestangaben und drucken Sie zwei Exemplare seines Etiketts. Scannen Sie später eines davon, um denselben Datensatz zu vervollständigen.",
+    "client": "Kunde",
+    "clientRequired": "Wählen Sie einen Kunden, um fortzufahren.",
+    "createFailed": "Der Erfassungsdatensatz konnte nicht erstellt werden.",
+    "name": "Kurzbeschreibung (optional)",
+    "creating": "Wird erstellt…",
+    "createPrint": "Erstellen und Etikettenpaar drucken",
+    "modePrint": "Neue Etiketten drucken",
+    "modeResume": "Über Etikett fortsetzen"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "contact": "Kontakt",
+      "user": "Benutzer",
+      "location": "Standort",
+      "asset": "Asset",
+      "client": "Kunde"
+    },
+    "acceptance": {
+      "pending": "Annahme ausstehend",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "notRequired": "Nicht erforderlich"
+    },
+    "sources": {
+      "manual": "Manuell",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Paket",
+      "import": "Datenimport",
+      "merge": "Zusammenführung",
+      "system": "System",
+      "request": "Anfrage",
+      "receiving": "Wareneingang",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "actions": {
+      "checkOut": "Ausgeben",
+      "checkIn": "Zurücknehmen",
+      "transfer": "Übertragen"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "states": {
+      "open": "Offen"
+    },
+    "holderRow": {
+      "heldBy": "Ausgegeben an",
+      "available": "Verfügbar",
+      "dueDate": "Fällig am {{date}}"
+    },
+    "checkOut": {
+      "title": "Asset ausgeben",
+      "holderKindLabel": "Ausgeben an",
+      "expectedCheckinLabel": "Erwartetes Rückgabedatum",
+      "noteLabel": "Notiz",
+      "submit": "Ausgeben",
+      "submitting": "Wird ausgegeben...",
+      "success": "Asset ausgegeben",
+      "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
+      "placeholders": {
+        "selectUser": "Benutzer auswählen",
+        "selectLocation": "Standort auswählen",
+        "selectAsset": "Asset auswählen",
+        "searchAssets": "Kunden-Assets suchen...",
+        "expectedCheckin": "Optionales Rückgabedatum",
+        "note": "Optionale Ausgabenotiz",
+        "selectClient": "Kunden auswählen"
+      },
+      "errors": {
+        "holderRequired": "Bitte wählen Sie vor der Ausgabe einen Empfänger aus.",
+        "failed": "Asset konnte nicht ausgegeben werden."
+      },
+      "thisClient": "Dieser Kunde",
+      "transferTitle": "Asset übertragen",
+      "transferToLabel": "Übertragen an",
+      "transferSubmit": "Übertragen",
+      "transferring": "Wird übertragen...",
+      "transferSuccess": "Asset übertragen",
+      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden."
+    },
+    "checkIn": {
+      "title": "Asset zurücknehmen",
+      "checkingInFrom": "Rücknahme von:",
+      "statusLabel": "Status nach Rücknahme",
+      "locationLabel": "Rückgabestandort (optional)",
+      "keepCurrentLocation": "Aktuellen Standort beibehalten",
+      "noteLabel": "Zustandsnotiz",
+      "submit": "Zurücknehmen",
+      "submitting": "Wird zurückgenommen...",
+      "success": "Asset zurückgenommen",
+      "placeholders": {
+        "note": "Optionale Zustands- oder Rückgabenotiz"
+      },
+      "errors": {
+        "failed": "Asset konnte nicht zurückgenommen werden."
+      }
+    },
+    "panel": {
+      "title": "Ausgaben",
+      "empty": "Für dieses Asset wurden noch keine Ausgaben erfasst.",
+      "loadError": "Ausgabeverlauf konnte nicht geladen werden.",
+      "showAll": "Alle anzeigen ({{count}})",
+      "showLess": "Weniger anzeigen",
+      "byActor": "von {{name}}",
+      "outNotePrefix": "Aus:",
+      "inNotePrefix": "Ein:",
+      "columns": {
+        "holder": "Empfänger",
+        "checkedOut": "Ausgegeben",
+        "due": "Erwartete Rückgabe",
+        "checkedIn": "Zurückgenommen",
+        "details": "Details"
+      }
+    }
+  },
+  "holderEquipment": {
+    "title": "Ausstattung",
+    "loading": "Ausstattung wird geladen...",
+    "viaAsset": "Über {{asset}}",
+    "dueDate": "Fällig {{date}}",
+    "expiresOn": "Läuft ab am {{date}}",
+    "quantityBadge": "Menge {{quantity}}",
+    "installedIn": "Verbaut in {{asset}}",
+    "actions": {
+      "printSheet": "Ausstattungsblatt drucken"
+    },
+    "badges": {
+      "overdue": "Überfällig"
+    },
+    "sections": {
+      "assets": "Anlagen",
+      "licenseSeats": "Lizenzplätze",
+      "accessories": "Zubehör",
+      "components": "Komponenten"
+    },
+    "empty": {
+      "contact": "Dieser Kontakt hält derzeit keine Ausstattung.",
+      "user": "Dieser Benutzer hält derzeit keine Ausstattung.",
+      "location": "An diesem Standort befindet sich derzeit keine Ausstattung."
+    },
+    "errors": {
+      "permissionDenied": "Sie haben keine Berechtigung, die gehaltene Ausstattung anzuzeigen."
+    },
+    "sheet": {
+      "title": "Gehaltene Ausstattung — {{name}}",
+      "fallbackTitle": "Gehaltene Ausstattung",
+      "back": "Zurück",
+      "previewCaption": "Druckbare Übersicht der gehaltenen Ausstattung",
+      "direct": "Direkt",
+      "holderKinds": {
+        "contact": "Kontakt",
+        "user": "MSP-Benutzer",
+        "location": "Kundenstandort"
+      },
+      "fields": {
+        "holderType": "Inhabertyp",
+        "client": "Kunde",
+        "email": "E-Mail",
+        "address": "Adresse",
+        "generatedAt": "Erstellt"
+      },
+      "sections": {
+        "components": "Komponenten (in gehaltenen Anlagen verbaut)"
+      },
+      "columns": {
+        "assetName": "Bezeichnung",
+        "assetTag": "Inventarnummer",
+        "type": "Typ",
+        "serialNumber": "Seriennummer",
+        "status": "Zustand",
+        "checkedOut": "Ausgegeben",
+        "dueDate": "Fälligkeitsdatum",
+        "notes": "Notizen",
+        "licenseName": "Lizenz",
+        "manufacturer": "Hersteller",
+        "expiration": "Ablaufdatum",
+        "heldVia": "Gehalten über",
+        "accessoryName": "Zubehör",
+        "quantity": "Menge",
+        "originLocation": "Herkunftslager",
+        "componentName": "Komponente",
+        "installedInAsset": "Verbaut in Anlage"
+      },
+      "empty": {
+        "assets": "Derzeit keine Anlagen gehalten.",
+        "licenseSeats": "Derzeit keine Lizenzplätze gehalten.",
+        "accessories": "Derzeit kein Zubehör gehalten.",
+        "components": "Keine Komponenten in gehaltenen Anlagen verbaut."
+      }
     }
   }
 }

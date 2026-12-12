@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Input } from '@alga-psa/ui/components/Input';
 import { QuantityInput } from '../../QuantityInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -178,6 +179,15 @@ export function TemplateFixedFeeServicesStep({
   return (
     <ReflectionContainer id="template-fixed-fee-services-step">
       <div className="space-y-6">
+        <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
+          {t('templateBasics.help.billingFrequencyContractCadence', {
+            defaultValue: "Applies when lines bill on the contract's own cadence.",
+          })}
+          {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+          }) : null}
+        </p>
+
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">
             {t('templateFixed.heading', { defaultValue: 'Fixed Fee Services' })}
@@ -188,6 +198,33 @@ export function TemplateFixedFeeServicesStep({
                 'Configure services that are billed at a fixed rate each billing cycle. You can still track time, but billing is based on this flat amount.',
             })}
           </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="template-fixed-invoice-title" className="text-sm">
+              {t('templateFixed.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
+            </Label>
+            <Input
+              id="template-fixed-invoice-title"
+              value={data.invoice_line_description ?? ''}
+              onChange={(event) => updateData({ invoice_line_description: event.target.value })}
+              placeholder={t('templateFixed.invoiceTitlePlaceholder', { defaultValue: 'Defaults to the line name' })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="template-fixed-invoice-subtitle" className="text-sm">
+              {t('templateFixed.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
+            </Label>
+            <Input
+              id="template-fixed-invoice-subtitle"
+              value={data.invoice_line_subtitle ?? ''}
+              onChange={(event) => updateData({ invoice_line_subtitle: event.target.value })}
+              placeholder={t('templateFixed.invoiceSubtitlePlaceholder', {
+                defaultValue: 'e.g. Managed endpoint and backup services',
+              })}
+            />
+          </div>
         </div>
 
         <div className="p-4 bg-accent-50 border border-accent-200 rounded-md">

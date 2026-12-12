@@ -29,3 +29,4 @@ export * from './openingBalanceActions';
 export * from './ghostUsageActions';
 export * from './currencyActions';
 export * from './rmaWarrantyActions';
+export * from './clientStockPoolActions';

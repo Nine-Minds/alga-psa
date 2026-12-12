@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseExpression } from 'cron-parser';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const tenantHandlerMock = vi.fn();
 const systemHandlerMock = vi.fn();
@@ -43,9 +43,10 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', () => ({ ve
 vi.mock('@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler', () => ({ renewGoogleGmailWatchSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-google-gmail-watch', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingArtifactWebhookHandler', () => ({ renewTeamsMeetingArtifactSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-teams-meeting-artifact-subscriptions', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/workflowQuotaResumeScanHandler', () => ({ workflowQuotaResumeScanHandler: (...a: unknown[]) => systemHandlerMock('workflow-quota-resume-scan', ...a) }));
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
+vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', () => ({ cleanupTemporaryFormsJob: (...a: unknown[]) => systemHandlerMock('cleanup-temporary-workflow-forms', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', () => ({ cleanupWebhookDeliveriesJob: (...a: unknown[]) => systemHandlerMock('cleanup-webhook-deliveries', ...a) }));
+vi.mock('@alga-psa/jobs/handlers/cleanupInboundEmailQuarantineJob', () => ({ cleanupInboundEmailQuarantineJob: (...a: unknown[]) => systemHandlerMock('cleanup-inbound-email-quarantine', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingSweepHandler', () => ({ TEAMS_MEETING_SWEEP_JOB: 'sweep-teams-online-meetings', teamsMeetingSweepHandler: (...a: unknown[]) => tenantHandlerMock('sweep-teams-online-meetings', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/inboundEmailRecoveryHandler', () => ({ inboundEmailRecoveryHandler: (...a: unknown[]) => tenantHandlerMock('inbound-email-recovery', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/telephonyCallNotificationHandler', () => ({ renewTelephonyCallSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-telephony-call-subscriptions', ...a) }));
@@ -68,7 +69,14 @@ import { runMaintenanceJobExclusive } from '../../../lib/jobs/runMaintenanceJobE
 import { CE_MAINTENANCE_JOBS } from '../../../lib/jobs/serverMaintenanceJobNames';
 
 const repoRoot = resolve(__dirname, '../../../../..');
-const catalog = resolveCeMaintenanceSchedules({});
+// Descriptor-declared jobs (defineJob) register their schedule row process-globally, so the catalog is only
+// deterministic once the server's own registrations have run. Resolve it after them, not at import time.
+let catalog: ReturnType<typeof resolveCeMaintenanceSchedules> = [];
+beforeAll(() => {
+  registerServerMaintenanceJobs();
+  registerCeMaintenanceJobs();
+  catalog = resolveCeMaintenanceSchedules({});
+});
 const cronOf = (jobName: string) => catalog.find((e) => e.jobName === jobName)?.cron;
 
 function firesBetween(cron: string, start: string, end: string, tz = 'UTC'): number {
@@ -84,13 +92,15 @@ describe('CE maintenance schedule catalog', () => {
   it('schedules the sub-daily jobs at their cron cadence', () => {
     expect(cronOf('auto-close-tickets')).toBe('*/15 * * * *');
     expect(cronOf('sla-timer')).toBe('*/5 * * * *');
+    expect(cronOf('board-unassigned-escalation-sweep')).toBe('*/5 * * * *');
     expect(cronOf('email-webhook-maintenance')).toBe('0 4 * * *');
   });
 
-  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer in UTC', () => {
+  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer and board-unassigned-escalation-sweep in UTC', () => {
     const [s, e] = ['2026-01-01T00:00:00Z', '2026-01-01T01:00:00Z'];
     expect(firesBetween(cronOf('auto-close-tickets')!, s, e)).toBe(4);
     expect(firesBetween(cronOf('sla-timer')!, s, e)).toBe(12);
+    expect(firesBetween(cronOf('board-unassigned-escalation-sweep')!, s, e)).toBe(12);
   });
 
   it('every entry fires at least once a day', () => {
@@ -103,7 +113,9 @@ describe('CE maintenance schedule catalog', () => {
     for (const jobName of CE_SHARED_MAINTENANCE_JOBS) {
       expect(cronOf(jobName)).toBe(MAINTENANCE_FANOUT_SCHEDULES.find((s) => s.jobName === jobName)?.cron);
     }
-    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length);
+    // The co-managed SLA observation and schedule reminder descriptors contribute a global schedule each.
+    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 2);
+    expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
   });
@@ -151,12 +163,28 @@ describe('convergeCeMaintenanceSchedules', () => {
       scheduleId: 'maintenance-fanout:sla-timer', timezone: 'UTC', data: { jobName: 'sla-timer' }, queuePolicy: 'stately', expireInSeconds: 3600,
     }));
     expect(runner.scheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout', '*/5 * * * *', expect.objectContaining({
-      scheduleId: 'maintenance-fanout:inbound-sender-confirmation-recovery',
-      data: { jobName: 'inbound-sender-confirmation-recovery' },
+      scheduleId: 'maintenance-fanout:board-unassigned-escalation-sweep',
+      timezone: 'UTC',
+      data: { jobName: 'board-unassigned-escalation-sweep' },
+      queuePolicy: 'stately',
+      expireInSeconds: 3600,
     }));
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledTimes(1);
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout:obsolete');
     expect(result.removed).toEqual(['maintenance-fanout:obsolete']);
+  });
+
+  it('converges one global pg-boss schedule for reminders every minute', async () => {
+    const runner = fakeRunner('pgboss');
+    await convergeCeMaintenanceSchedules(runner as any, {});
+    const schedules = runner.scheduleGlobalRecurringJob.mock.calls.filter(
+      ([, , options]) => options.scheduleId === 'maintenance-fanout:schedule-reminder-scan',
+    );
+    expect(schedules).toEqual([['maintenance-fanout', '* * * * *', expect.objectContaining({
+      timezone: 'UTC',
+      data: { jobName: 'schedule-reminder-scan' },
+    })]]);
+    expect(isKnownMaintenanceJob(schedules[0][2].data.jobName)).toBe(true);
   });
 });
 

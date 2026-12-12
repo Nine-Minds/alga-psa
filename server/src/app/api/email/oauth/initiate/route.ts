@@ -7,6 +7,9 @@ import {
   OAuthState
 } from '@/utils/email/oauthHelpers';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
+import { createTenantKnex } from '@/lib/db';
+import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
+import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,9 +19,16 @@ export async function POST(request: NextRequest) {
     }
     await assertTenantProductAccess({
       tenantId: user.tenant,
+      userId: user.user_id,
       capability: 'email_to_ticket',
       allowedProducts: ['psa', 'algadesk'],
     });
+
+    const { knex, tenant } = await createTenantKnex(user.tenant);
+    if (!tenant || tenant !== user.tenant) {
+      return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
+    }
+    await assertProviderMutationAuthority(user, knex);
 
     const body = await request.json();
     const { provider, redirectUri } = body;
@@ -47,7 +57,11 @@ export async function POST(request: NextRequest) {
     // Microsoft was rejected above: only Google flows through this unsigned
     // HTTP initiate, and Google is always tenant-owned (CE and EE) — no
     // fallback to app-level secrets.
-    clientId = await secretProvider.getTenantSecret(user.tenant, 'google_client_id') || null;
+    try {
+      clientId = (await resolveGoogleMailboxOAuthClient({ tenant: user.tenant })).clientId;
+    } catch {
+      clientId = null;
+    }
 
     if (!effectiveRedirectUri) {
       const base =
@@ -91,6 +105,9 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error: any) {
+    if (error instanceof ProviderMutationForbiddenError) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     if (isProductAccessError(error)) {
       return toProductAccessDeniedResponse(error);
     }

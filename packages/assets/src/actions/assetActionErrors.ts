@@ -1,14 +1,28 @@
 import {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
+export {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
+import {
   actionError,
   actionErrorFromValidationIssue,
+  CodedError,
+  getActionErrorMessageKey,
   isAuthorizationThrow,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-export const ASSET_CONTACT_UNAVAILABLE_MESSAGE = 'Selected contact is not available for this client';
-export const ASSET_VENDOR_UNAVAILABLE_MESSAGE = 'Selected vendor is not available for this tenant';
+
+
 /** FR-E4: a shared-workspace member has users, not a single assignee. */
 export const ASSET_WORKSPACE_MEMBER_MESSAGE = 'This asset belongs to a shared workspace and cannot have a single assignee';
 
@@ -69,16 +83,67 @@ export function isAssetActionError(value: unknown): value is AssetActionError {
   return assetActionErrorFrom(value) !== null;
 }
 
+/**
+ * A returned action error rethrown for the catch-based call sites. `messageKey`
+ * is the one on the payload: it marks a message the `withAuth` boundary already
+ * rewrote into the caller's locale, so a screen may show it verbatim. Without a
+ * key the text is English whatever the user's language, and the caller must fall
+ * back to its own translated copy.
+ */
+export class AssetActionResultError extends Error {
+  constructor(message: string, readonly messageKey?: string) {
+    super(message);
+    this.name = 'AssetActionResultError';
+  }
+}
+
+/** The message of `error` when it is localized; null when showing it would leak English. */
+export function localizedActionErrorText(error: unknown): string | null {
+  return error instanceof AssetActionResultError && error.messageKey ? error.message : null;
+}
+
 export function unwrapAssetActionResult<T>(value: T | AssetActionError): T {
   const expected = assetActionErrorFrom(value);
   if (expected) {
-    throw new Error(assetActionErrorMessage(expected));
+    // The key comes off the returned payload: the mapper above re-wraps a
+    // payload by shape and does not carry it over.
+    throw new AssetActionResultError(assetActionErrorMessage(expected), getActionErrorMessageKey(value));
   }
   return value as T;
 }
 
 export function assetActionErrorFrom(error: unknown): AssetActionError | null {
   if (error && typeof error === 'object') {
+    const assignment = error as { name?: string; kind?: string; code?: string; reason?: string };
+    if (assignment.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+      return assignment.reason === 'seat_out_of_scope'
+        ? actionError(
+            "This would leave a client IT technician on work outside their scope. Client IT technicians work only on their own client's tickets, on boards shared with them.",
+            'msp/assets:errors.asset.assigneeOutOfScope',
+          )
+        : actionError(
+            'One or more selected agents cannot be assigned. Choose active internal agents and try again.',
+            'msp/assets:errors.asset.assigneeInvalid',
+          );
+    }
+    if (assignment.name === 'TeamAssignmentError') {
+      if (assignment.kind === 'team_lead_missing') {
+        return actionError(
+          'The selected team does not have a team lead. Choose another team or assign a lead first.',
+          'msp/assets:errors.asset.teamLeadNotFound',
+        );
+      }
+      if (assignment.kind === 'team_not_found') {
+        return actionError('Team not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.teamNotFound');
+      }
+    }
+    if ((error as { code?: unknown }).code === 'ASSET_TAG_CONFLICT') {
+      return assetValidationError([{
+        code: 'custom', path: ['asset_tag'],
+        message: 'This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.',
+        params: { messageKey: 'msp/assets:errors.asset.tagAlreadyExists' },
+      }]);
+    }
     const candidate = error as { permissionError?: unknown; actionError?: unknown };
     if (typeof candidate.permissionError === 'string') {
       return permissionError(candidate.permissionError);
@@ -91,10 +156,61 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
   if (error instanceof Error) {
     const message = error.message;
     if (isAuthorizationThrow(error)) {
-      return permissionError(message);
+      // A refusal thrown as a keyed CodedError keeps its key, so the withAuth
+      // boundary localizes the sentence a dialog then shows. Un-keyed throws —
+      // every existing one — behave exactly as before.
+      return error instanceof CodedError && error.messageKey
+        ? permissionError(message, error.messageKey, error.messageParams)
+        : permissionError(message);
+    }
+    if (error.name === 'AssetCheckoutError' && typeof (error as { code?: unknown }).code === 'string') {
+      const code = (error as { code?: unknown }).code as string;
+      if (code === 'asset_not_found') {
+        return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+      }
+      if (code === 'asset_holder_cycle') {
+        return actionError('Cannot check this asset out to the selected asset because it would create a circular holder chain.');
+      }
+      if (code === 'already_checked_out') {
+        return actionError('This asset is already checked out. Refresh the page or check it in first.');
+      }
+      if (code === 'checkout_not_found') {
+        return actionError('Checkout record not found. Please refresh and try again.');
+      }
+      if (code === 'holder_not_found') {
+        return actionError('Selected holder was not found. Please choose another holder.');
+      }
+      return actionError(message);
+    }
+    if (error.name === 'LicenseServiceError' && typeof (error as { code?: unknown }).code === 'string') {
+      return actionError(message);
     }
     if (message === 'Asset not found') {
       return actionError('Asset not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.notFoundRefresh');
+    }
+    if (message === 'Ticket not found') {
+      return actionError('Ticket not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.ticketNotFound');
+    }
+    if (message === 'Asset is already linked to this ticket') {
+      return actionError('This asset is already linked to the ticket.', 'msp/assets:errors.asset.alreadyLinkedToTicket');
+    }
+    if (message === 'Software name is required') {
+      return actionError(
+        'A software name is required.',
+        'msp/assets:softwareInventoryTab.dialog.errors.nameRequired',
+      );
+    }
+    if (message === 'Software name is unsupported') {
+      return actionError(
+        "A software name must contain letters A-Z, digits, '.', '+' or '-'.",
+        'msp/assets:softwareInventoryTab.dialog.errors.nameUnsupported',
+      );
+    }
+    if (message === 'Software not found') {
+      return actionError(
+        'This software entry no longer exists. Please refresh and try again.',
+        'msp/assets:softwareInventoryTab.errors.softwareNotFound',
+      );
     }
     if (message === 'Client not found') {
       return actionError('Client not found. It may have been deleted. Please refresh and try again.', 'msp/assets:errors.asset.clientNotFound');
@@ -113,6 +229,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     }
     if (message === ASSET_VENDOR_UNAVAILABLE_MESSAGE) {
       return actionError('Selected vendor is not available.', 'msp/assets:errors.asset.vendorUnavailable');
+    }
+    if (message === ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE) {
+      return actionError(
+        ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+        'msp/assets:errors.asset.mspDefaultCompanyMissing',
+      );
+    }
+    if (message === ASSET_MSP_CLIENT_MISMATCH_MESSAGE) {
+      return actionError(
+        ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+        'msp/assets:errors.asset.mspClientMismatch',
+      );
     }
     if (message === 'Selected billing profile is not available for this client') {
       return actionError(

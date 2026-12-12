@@ -18,10 +18,6 @@ vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
   return createAuthModuleMock();
 });
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(() => Promise.resolve(true)),
-}));
-
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { manualInvoiceRequestSchema } from '@/lib/api/schemas/invoiceSchemas';
@@ -39,6 +35,7 @@ const {
 describe('REST manual invoice creation takes terms from the effective billing identity', () => {
   let context: TestContext;
   let serviceId: string;
+  let user: Record<string, unknown>;
 
   beforeAll(async () => {
     context = await setupContext({ runSeeds: false });
@@ -46,7 +43,17 @@ describe('REST manual invoice creation takes terms from the effective billing id
 
   beforeEach(async () => {
     context = await resetContext();
-    setupCommonMocks({ tenantId: context.tenantId, userId: context.userId, permissionCheck: () => true });
+    user = await context.db('users')
+      .where({ tenant: context.tenantId, user_id: context.userId })
+      .first();
+    expect(user).toBeDefined();
+    setupCommonMocks({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      user: user as any,
+      permissionCheck: (actor, resource, action) =>
+        actor.user_id === context.userId && resource === 'invoice' && action === 'create',
+    });
     await ensureDefaultBillingSettings(context);
     serviceId = await createTestService(context, {
       billing_method: 'fixed',
@@ -70,7 +77,7 @@ describe('REST manual invoice creation takes terms from the effective billing id
     return service;
   }
 
-  async function create(extra: Record<string, unknown> = {}) {
+  async function createWithResult(extra: Record<string, unknown> = {}) {
     const request = manualInvoiceRequestSchema.parse({
       clientId: context.clientId,
       items: [{ service_id: serviceId, quantity: 1, description: 'Work', rate: 5000 }],
@@ -79,10 +86,16 @@ describe('REST manual invoice creation takes terms from the effective billing id
     const created = await serviceUnderTest().generateManualInvoice(request, {
       tenant: context.tenantId,
       userId: context.userId,
+      user,
     } as any);
-    return context.db('invoices')
+    const header = await context.db('invoices')
       .where({ tenant: context.tenantId, invoice_id: (created as any).invoice_id })
       .first();
+    return { created, header };
+  }
+
+  async function create(extra: Record<string, unknown> = {}) {
+    return (await createWithResult(extra)).header;
   }
 
   const dateOnly = (v: Date | string) => (v instanceof Date ? v.toISOString() : v).slice(0, 10);
@@ -187,6 +200,58 @@ describe('REST manual invoice creation takes terms from the effective billing id
     expect(after?.n).toEqual(before?.n);
   });
 
+  describe('manual invoice currency resolution', () => {
+    it('uses the client default_currency_code on both the DB row and returned view model', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: 'AUD' });
+
+      const { created, header } = await createWithResult();
+
+      expect(header.currency_code).toBe('AUD');
+      expect((created as any).currencyCode).toBe('AUD');
+    });
+
+    it('falls back to default_billing_settings.default_currency_code when client currency is blank', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: '' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: 'EUR' });
+
+      const { created, header } = await createWithResult();
+
+      expect(header.currency_code).toBe('EUR');
+      expect((created as any).currencyCode).toBe('EUR');
+    });
+
+    it('rejects with a 400 ValidationError when neither request, client, nor billing settings configure a currency', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: '' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: '' });
+
+      await expect(createWithResult()).rejects.toMatchObject({ statusCode: 400 });
+    });
+
+    it('lets an explicit currency_code in the request override both client and billing settings', async () => {
+      await context.db('clients')
+        .where({ tenant: context.tenantId, client_id: context.clientId })
+        .update({ default_currency_code: 'AUD' });
+      await context.db('default_billing_settings')
+        .where({ tenant: context.tenantId })
+        .update({ default_currency_code: 'EUR' });
+
+      const { created, header } = await createWithResult({ currency_code: ' gbp ' });
+
+      expect(header.currency_code).toBe('GBP');
+      expect((created as any).currencyCode).toBe('GBP');
+    });
+  });
+
   describe('update guards', () => {
     async function updateAs(id: string, data: Record<string, unknown>) {
       return serviceUnderTest().update(id, data as any, {
@@ -248,13 +313,10 @@ describe('REST manual invoice creation takes terms from the effective billing id
       return createBillingProfile(context, otherClientId, 'Foreign');
     }
 
-    const ctx = () => ({ tenant: context.tenantId, userId: context.userId } as any);
+    const ctx = () => ({ tenant: context.tenantId, userId: context.userId, user } as any);
     const base = () => ({
       client_id: context.clientId,
       invoice_date: '2026-03-01',
-      subtotal: 0,
-      tax: 0,
-      total_amount: 0,
       status: 'draft',
     });
 

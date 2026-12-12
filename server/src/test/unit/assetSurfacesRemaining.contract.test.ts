@@ -18,12 +18,12 @@ function source(relativePath: string): string {
 describe('RMM signed-in user suggestion row', () => {
   const file = 'packages/assets/src/components/AssetSignedInUserRow.tsx';
 
-  it('T084: shows "Looks like … · Assign" and assigns through the asset action', () => {
+  it('T084: shows "Looks like … · Assign" and assigns through the asset action with source rmm (F026)', () => {
     const text = source(file);
 
     expect(text).toContain("t('assetBento.rmmUser.looksLike'");
     expect(text).toContain('id="asset-rmm-user-assign"');
-    expect(text).toMatch(/assignAssetContact\(assetId, suggestion\.contactId\)/);
+    expect(text).toMatch(/assignAssetContact\(assetId,\s*suggestion\.contactId,\s*\{[\s\S]*?source:\s*'rmm'[\s\S]*?\}\)/);
     // Clicking hides it: the row tracks a dismissal rather than waiting for a
     // refetch that may not come.
     expect(text).toMatch(/const showSuggestion = Boolean\(suggestion\) && !dismissed;/);
@@ -143,8 +143,8 @@ describe('client portal asset surfaces (FR-E7)', () => {
     // `assets` stores a contact id and no group, so a bare `assets.*` read
     // renders every device as "Unassigned".
     expect(text).toMatch(/'contacts\.full_name as contact_name'/);
-    expect(text).toMatch(/getAssetGroupSummariesForAssets\(\s*trx,\s*tenant,/);
-    expect(text).toContain('await getAssetGroupSummary(trx, tenant, assetId)');
+    expect(text).toMatch(/getAuthorizedAssetGroupSummariesForAssets\(\s*trx,\s*tenant,\s*assetGroupAuthUser\(user\),/);
+    expect(text).toMatch(/getAuthorizedAssetGroupSummary\(\s*trx,\s*tenant,\s*assetGroupAuthUser\(user\),\s*assetId,\s*portalAssetReadCheck\(tenant, visibility\),/);
     // Every row read goes through the joining helper.
     expect(text).toMatch(/withAssigneeName\(trx, tenant, baseQuery\(\)\)/);
     expect(
@@ -158,7 +158,7 @@ describe('client portal asset surfaces (FR-E7)', () => {
     // The asset a portal contact files against must pass the same filter the
     // list uses, workspace included, and the check has to happen before the
     // association is written.
-    expect(text).toMatch(/applyAssetVisibilityFilter\([\s\S]{0,400}sharedWorkspace: \{ assetIdColumn: 'assets\.asset_id', tenantColumn: 'assets\.tenant' \}/);
+    expect(text).toMatch(/applyAssetVisibilityFilter\([\s\S]{0,400}sharedWorkspace: \{ sharedWorkspaceIdColumn: 'assets\.asset_id' \}/);
     expect(text).toContain("throw expectedClientTicketActionError('Selected asset does not belong to this client')");
   });
 });
