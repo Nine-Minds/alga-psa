@@ -5740,13 +5740,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "fields",
         "in": "query",
         "required": false,
-        "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list.",
+        "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.",
         "schema": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list."
+          "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list."
         }
       }
     ],

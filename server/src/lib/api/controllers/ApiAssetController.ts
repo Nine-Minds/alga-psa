@@ -958,12 +958,17 @@ export class ApiAssetController {
     // Holder columns come from the open checkout ledger in one batched query (display names
     // only). They are added after projection so redaction has already run, and before `fields`
     // filtering so `fields=holder_name` works for both CSV and JSON.
-    const holders = await loadAssetExportHolders(
-      await getConnection(context.tenant),
-      context.tenant,
-      rows.map((r) => String(r.asset_id)),
+    // The holder columns describe the same holder as the asset's own holder_kind/holder_id, so
+    // they are only added where the projection left those visible: a row whose holder fields
+    // were redacted must not get them back (or the holder's name) from the ledger.
+    const holderVisible = (r: Record<string, any>) => 'holder_kind' in r && 'holder_id' in r;
+    const holderAssetIds = rows.filter(holderVisible).map((r) => String(r.asset_id));
+    const holders = holderAssetIds.length
+      ? await loadAssetExportHolders(await getConnection(context.tenant), context.tenant, holderAssetIds)
+      : new Map();
+    rows = rows.map((r) =>
+      holderVisible(r) ? { ...r, ...(holders.get(String(r.asset_id)) ?? EMPTY_ASSET_EXPORT_HOLDER) } : r,
     );
-    rows = rows.map((r) => ({ ...r, ...(holders.get(String(r.asset_id)) ?? EMPTY_ASSET_EXPORT_HOLDER) }));
 
     // Apply the export-only set filters in memory (list() takes single-value filters).
     if (assetTypes.length) rows = rows.filter((r) => assetTypes.includes(r.asset_type));
