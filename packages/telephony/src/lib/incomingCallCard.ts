@@ -403,16 +403,43 @@ export function parseStoredIncomingCalls(
   return capIncomingCalls(pruneIncomingCalls(restored, now));
 }
 
+/** How far along a card is. A call only ever moves forward through these. */
+const CARD_STATE_ORDER: Record<IncomingCallCardState, number> = {
+  ringing: 0,
+  connected: 1,
+  wrapUp: 2,
+};
+
+/** The earlier of two call stamps; a missing or unreadable one does not vote. */
+function earlierStamp(mine: string | null, theirs: string | null): string | null {
+  if (!mine) return theirs;
+  if (!theirs) return mine;
+  const left = Date.parse(mine);
+  const right = Date.parse(theirs);
+  if (!Number.isFinite(left)) return theirs;
+  if (!Number.isFinite(right)) return mine;
+  return left <= right ? mine : theirs;
+}
+
 /**
- * One card held by two tabs. The newest `touchedAt` decides how the card
- * stands — its state, whether it is collapsed, which party the agent picked —
- * so acting on it in one tab reaches the others.
+ * One card held by two tabs. The newest `touchedAt` decides how the agent left
+ * the card — whether it is collapsed, which party they picked, what they
+ * typed — so acting on it in one tab reaches the others.
  *
- * Typed notes are the exception: a copy that has none never erases the other's.
- * Recency cannot be trusted with them, because the tab that wrote them is not
- * always the tab that acted last, and the agent's own words are the one thing
- * no tab may discard on another's behalf. Closing a card is still how notes go,
- * and a close shows up as absence from the other list, not as emptied notes.
+ * Two things recency may not decide:
+ *
+ * Typed notes. A copy that has none never erases the other's, because the tab
+ * that wrote them is not always the tab that acted last, and the agent's own
+ * words are the one thing no tab may discard on another's behalf. Closing a
+ * card is still how notes go, and a close shows up as absence from the other
+ * list, not as emptied notes.
+ *
+ * Where the call stands. `connectedAt`, `endedAt` and the state they imply are
+ * facts of the call rather than of any tab: a write queued mid-call can reach
+ * another tab after the hangup, and that older copy winning would put the card
+ * back in call, erase the hangup, and leave the quick form prefilling the
+ * minutes since the call connected instead of the minutes that were spoken. A
+ * call only moves forward, so the furthest-along copy says where it is.
  */
 function reconcileIncomingCall(
   mine: IncomingCallCardEntry,
@@ -420,8 +447,14 @@ function reconcileIncomingCall(
 ): IncomingCallCardEntry {
   const newest = Date.parse(mine.touchedAt) >= Date.parse(theirs.touchedAt) ? mine : theirs;
   const other = newest === mine ? theirs : mine;
-  if (hasNotes(newest) || !hasNotes(other)) return newest;
-  return { ...newest, notes: other.notes };
+  return {
+    ...newest,
+    notes: hasNotes(newest) || !hasNotes(other) ? newest.notes : other.notes,
+    state:
+      CARD_STATE_ORDER[other.state] > CARD_STATE_ORDER[newest.state] ? other.state : newest.state,
+    connectedAt: earlierStamp(newest.connectedAt, other.connectedAt),
+    endedAt: earlierStamp(newest.endedAt, other.endedAt),
+  };
 }
 
 /**

@@ -379,6 +379,25 @@ describe('restore and several tabs', () => {
     }
   });
 
+  it('a write queued before the hangup cannot put the card back in call', () => {
+    // The quiet tab's write was made mid-call and only reaches this one after
+    // the hangup: its copy is the newer *touch* and the older *call*. Where
+    // the call stands is a fact of the call, not of which tab acted last, so
+    // letting recency decide it would restore the in-call state and erase the
+    // hangup — and the quick form would then prefill the minutes since the
+    // call connected instead of the two minutes that were spoken.
+    const hangupAt = now + 120_000;
+    const endedAt = new Date(hangupAt).toISOString();
+    const heard = reduceIncomingCalls(connected, event('ended', {}, endedAt), hangupAt);
+    const queued = patchIncomingCall(connected, 'yeastar|call-1', { notes: 'vpn drops' }, hangupAt - 1_000);
+
+    for (const merged of [mergeIncomingCalls(heard, queued), mergeIncomingCalls(queued, heard)]) {
+      expect(merged[0]).toMatchObject({ state: 'wrapUp', endedAt, notes: 'vpn drops' });
+      // Five minutes later, opening a ticket still offers the talk time.
+      expect(incomingCallTimePrefillMinutes(merged[0], hangupAt + 5 * 60_000)).toBe(2);
+    }
+  });
+
   it('an action in another tab keeps the notes that tab had not seen yet', () => {
     // Collapsing the card there is a real, later agent action, so it decides
     // how the card looks — but never that the notes typed here were nothing.
