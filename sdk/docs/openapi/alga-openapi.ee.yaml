@@ -11158,6 +11158,22 @@ components:
             - string
             - "null"
           format: uuid
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Clients a restricted article is visible to. Present on a
+            single-article read.
         review_cycle_days:
           type:
             - integer
@@ -11251,6 +11267,22 @@ components:
             - markdown
             - blocknote
           description: Defaults to markdown.
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Clients a restricted article is visible to; must belong to the
+            tenant.
       required:
         - title
     KbArticleUpdateRequest:
@@ -11287,6 +11319,22 @@ components:
             - review
             - published
             - archived
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Replaces the restricted article's clients. Omitted leaves them as
+            they are.
     KbArticleContentUpdateRequest:
       type: object
       properties:
@@ -11336,6 +11384,10 @@ components:
           format: uuid
         search:
           type: string
+        client_id:
+          type: string
+          format: uuid
+          description: Only articles restricted to this client.
     KbArticleResponse:
       type: object
       properties:
@@ -62228,8 +62280,9 @@ paths:
     get:
       summary: List knowledge base articles
       description: Returns a paginated list of KB articles for the tenant, with
-        optional status, audience, article_type, category_id, and free-text
-        search filters. Each row includes the joined document name.
+        optional status, audience, article_type, category_id, client_id
+        (articles restricted to that client) and free-text search filters. Each
+        row includes the joined document name and its client_scope.
       tags:
         - Knowledge Base
       security:
@@ -62294,6 +62347,14 @@ paths:
             type: string
           required: false
           name: search
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Only articles restricted to this client.
+          required: false
+          description: Only articles restricted to this client.
+          name: client_id
           in: query
         - schema:
             type: string

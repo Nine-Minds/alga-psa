@@ -1,9 +1,6 @@
 import {
-  isReadFieldHidden,
   isRecordFieldHidden,
-  isResourceHidden,
   recordProjectionFieldAliases,
-  TICKET_IDENTITY_ALIASES,
 } from '@alga-psa/authorization/recordProjection';
 
 /** Canonical ticket fields exposed by list and smart-search readers. */
@@ -12,7 +9,7 @@ const FIELD_ALIASES: Record<string, readonly string[]> = {
   ticket_number: ['ticket_number', 'tickets.ticket_number', 'number'],
   title: ['title', 'tickets.title'],
   url: ['url', 'tickets.url'],
-  description: ['description', 'tickets.description', 'attributes.description'],
+  description: ['description', 'ticket.description', 'tickets.description', 'attributes.description'],
   attributes: ['attributes', 'tickets.attributes'],
   entered_by: ['entered_by', 'tickets.entered_by'],
   updated_by: ['updated_by', 'tickets.updated_by'],
@@ -69,6 +66,7 @@ const FIELD_ALIASES: Record<string, readonly string[]> = {
   client_tags: ['client_tags'],
   additional_agent_count: ['additional_agent_count'],
   additional_agents: ['additional_agents'],
+  ticket_tags: ['ticket_tags'],
   latest_activity_at: ['latest_activity_at'],
   latest_activity_actor: ['latest_activity_actor'],
   client_logo_url: ['client_logo_url'],
@@ -85,6 +83,8 @@ for (const [field, aliases] of Object.entries(FIELD_ALIASES)) {
 export interface TicketReadMask {
   /** Canonical policy fields; aliases have already been folded together. */
   fields: ReadonlySet<string>;
+  /** Individual keys in the open-ended attributes JSON object. */
+  attributeKeys: ReadonlySet<string>;
   /** Wildcards and unknown names cannot be projected safely, so omit the resource. */
   dropResource: boolean;
   /** Derived activity, bundle, comment, tag, and enrichment fields are suppressed on any redaction. */
@@ -93,8 +93,8 @@ export interface TicketReadMask {
 
 export function ticketReadMask(redactedFields: readonly string[]): TicketReadMask {
   const fields = new Set<string>();
-  let dropResource = isResourceHidden(redactedFields, ['ticket', 'tickets']) ||
-    isReadFieldHidden(redactedFields, TICKET_IDENTITY_ALIASES);
+  const attributeKeys = new Set<string>();
+  let dropResource = false;
   for (const raw of redactedFields) {
     if (typeof raw !== 'string' || !raw.trim()) {
       dropResource = true;
@@ -110,11 +110,21 @@ export function ticketReadMask(redactedFields: readonly string[]): TicketReadMas
       dropResource = true;
       continue;
     }
-    // Attributes are open-ended JSON. Any key-level restriction hides the full JSON value.
-    if (value === 'attributes' || value === 'tickets.attributes' || value.startsWith('attributes.') || value.startsWith('tickets.attributes.')) {
+    // Attribute key paths are projected from JSON separately from built-in ticket fields.
+    if (value === 'attributes' || value === 'ticket.attributes' || value === 'tickets.attributes' ||
+        value === 'attributes.*' || value === 'ticket.attributes.*' || value === 'tickets.attributes.*') {
       fields.add('attributes');
       continue;
     }
+    if (value.startsWith('attributes.') || value.startsWith('ticket.attributes.') || value.startsWith('tickets.attributes.')) {
+      const prefix = value.startsWith('tickets.') ? 'tickets.attributes.' : value.startsWith('ticket.') ? 'ticket.attributes.' : 'attributes.';
+      const key = value.slice(prefix.length);
+      if (key === '*') { fields.add('attributes'); continue; }
+      if (!key || key.includes('.')) { dropResource = true; continue; }
+      attributeKeys.add(key.toLocaleLowerCase());
+      continue;
+    }
+    if (value === 'description' || value === 'ticket.description' || value === 'tickets.description') attributeKeys.add('description');
     const canonical = ALIAS_TO_FIELD.get(value);
     if (!canonical) {
       // Resolve non-list aliases from the same exact field table as the shared
@@ -133,13 +143,29 @@ export function ticketReadMask(redactedFields: readonly string[]): TicketReadMas
     fields.add(canonical);
   }
   if (fields.has('ticket_id') || fields.has('ticket_number')) dropResource = true;
-  return { fields, dropResource, redactDerived: redactedFields.length > 0 };
+  // A custom attribute key restriction does not hide unrelated list metadata.
+  // Built-in field and whole-object restrictions still suppress derived values.
+  return { fields, attributeKeys, dropResource, redactDerived: fields.size > 0 || dropResource };
+}
+
+/** The shared record projector accepts the canonical description field, while ticket policies
+ * may spell that built-in field as `ticket.description`. */
+export function ticketProjectionRedactions(redactedFields: readonly string[]): string[] {
+  return redactedFields.map((raw) => raw.trim().replace(/^(?:(?:fields|values)\.)?ticket\.description$/i, 'description'));
 }
 
 export function ticketReadFieldHidden(redactedFields: readonly string[], field: string): boolean {
   const mask = ticketReadMask(redactedFields);
   if (mask.dropResource || mask.fields.has(field)) return true;
-  if (isRecordFieldHidden('ticket', field, redactedFields)) return true;
+  if (field === 'description' && mask.attributeKeys.has('description')) return true;
+  if (field === 'description' && mask.fields.has('attributes')) return true;
+  const recordRedactions = ticketProjectionRedactions(redactedFields.filter((value) =>
+    !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes(?:\..*)?$/i.test(value.trim()) &&
+    !/^(?:(?:fields|values)\.)?tickets\.attributes(?:\..*)?$/i.test(value.trim()) &&
+    !/^(?:(?:fields|values)\.)?(?:ticket\.)?attributes\./i.test(value.trim()) &&
+    !/^(?:(?:fields|values)\.)?tickets\.attributes\./i.test(value.trim()),
+  ));
+  if (isRecordFieldHidden('ticket', field, recordRedactions)) return true;
   // These ticket-list labels are derived from foreign-key-backed shared fields.
   // Ask the shared projection policy so SQL and payload redaction follow the same
   // dependency graph as REST and other ticket readers.
@@ -167,8 +193,8 @@ export function ticketReadFieldHidden(redactedFields: readonly string[], field: 
     priority_color: ['priority_name', 'priority_id'],
     board_id: ['board_name'],
     board_name: ['board_id'],
-    description: ['attributes'],
-    attributes: ['description'],
+    description: [],
+    attributes: [],
   };
   return (related[field] ?? []).some((name) => mask.fields.has(name));
 }
@@ -184,13 +210,18 @@ export function redactTicketReadPayload<T extends Record<string, any>>(value: T,
   if (mask.dropResource) return {} as T;
   if (redactedFields.length === 0) return value;
   const result: Record<string, any> = { ...value };
+  if (result.attributes && typeof result.attributes === 'object' && mask.attributeKeys.size > 0) {
+    result.attributes = Object.fromEntries(Object.entries(result.attributes).filter(([key]) => !mask.attributeKeys.has(key.toLocaleLowerCase())));
+  }
   const effectiveFields = new Set(mask.fields);
   for (const field of Object.keys(FIELD_ALIASES)) {
     if (ticketReadFieldHidden(redactedFields, field)) effectiveFields.add(field);
   }
   for (const field of effectiveFields) {
     if (field === 'title') result.title = 'Restricted ticket';
-    else if (field === 'description' || field === 'attributes') {
+    else if (field === 'description') {
+      result.description = null;
+    } else if (field === 'attributes') {
       result.description = null;
       result.attributes = null;
     } else if (field === 'client_name') {

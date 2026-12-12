@@ -232,7 +232,7 @@
   {
     "id": "T025",
     "description": "DB integration: accessory checkout from a client stock location decrements on-hand with issue_out, partial check-in splits and returns stock with issue_in; consumable issue decrements and records a closed row; component install and removal move stock to and from an asset",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F052",
       "F053",

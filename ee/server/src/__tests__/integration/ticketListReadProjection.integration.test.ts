@@ -149,7 +149,7 @@ describe('ticket list and hydration SQL projection', () => {
         url: null,
         entered_by: null,
         title: 'SECRET TITLE 0',
-        attributes: null,
+        attributes: { description: 'SECRET DESCRIPTION 0' },
         client_name: null,
         category_name: null,
         ticket_location_name: 'SECRET LOCATION',

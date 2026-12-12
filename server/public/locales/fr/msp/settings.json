@@ -3210,7 +3210,8 @@
         "service_policy_settings": "Paramètres des politiques de service",
         "service_policy_alerts": "Alertes des politiques de service",
         "service_categories": "Catégories de service",
-        "document_folder_rules": "Règles des dossiers de documents"
+        "document_folder_rules": "Règles des dossiers de documents",
+        "knowledge_article_clients": "Restrictions de clients des articles de la base de connaissances"
       },
       "states": {
         "uploaded": "Téléversée",
