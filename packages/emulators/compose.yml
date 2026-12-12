@@ -16,10 +16,13 @@ services:
       - "4090:4090" # huntress (Huntress v1 API: account, organizations, agents, incident reports, escalations)
       - "4110:4110" # action1 (Action1 v3 API under /api/3.0)
       - "4120:4120" # yeastar (P-Series Open API + signed Webhook Event Push back to AlgaPSA)
+      - "4130:4130" # algapay (AlgaPay v1 sandbox API: onboarding, payment requests, deliveries, confirmations, events, snapshot)
       - "9500:9500" # control API + console
     environment:
       # Seeds (clients, users, meetings, calls) survive a container restart.
       ALGASIM_STATE_FILE: /var/lib/algasim/state.json
+      # Opt-in emulators not in the default catalog.
+      ALGASIM_OPT_IN: algapay
     volumes:
       - algasim-state:/var/lib/algasim
     healthcheck:

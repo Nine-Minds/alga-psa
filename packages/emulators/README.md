@@ -31,9 +31,15 @@ This starts every emulator on its default port and the console at
 | `action1` | `@alga-psa/emulator-action1` | 4110 | Action1 v3 API (`/api/3.0`): client-credentials token grant, organizations, managed endpoints with `from`/`limit` paging and the `fields=` gate on update and vulnerability counts, installed software, remote sessions, and the ETP-protected automation endpoint. Comes up with a seeded MSP fleet |
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
 | `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
+| `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
+
+`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
+only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
+sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+it. A slice that moves an emulator into the default set must update that pin.
 
 To run a subset, or your own set of emulator modules:
 
@@ -74,6 +80,7 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Level | `LEVELIO_API_BASE_URL=http://localhost:4080`, then save `algasim-level-key` as the Level API key. Webhooks and automations go outbound: register their target URL in the emulator (see [Level](#level)) |
 | Action1 | `ACTION1_API_BASE_URL=http://localhost:4110`, then connect with client id `algasim-action1-client` and secret `algasim-action1-secret` on any region. The variable is server-environment only; with it unset Alga reaches nothing but the five fixed https action1.com origins (see [Action1](#action1)) |
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
+| AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface

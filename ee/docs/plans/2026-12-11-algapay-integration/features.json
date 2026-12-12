@@ -1,0 +1,72 @@
+[
+  {
+    "id": "F001",
+    "description": "Define a typed versioned client, fixtures and deterministic sandbox simulator with revision, fault and time controls.",
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "Persist tenant-scoped connection, invoice ownership, attempt reservations, delivery intent, outbox, inbox and allocation identities with additive migrations.",
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "Provide resumable activation, capability and fee review, secret storage, connection health, restricted-state actions and revocation.",
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "description": "Support merchant default selection, immutable invoice routing, authorized installation transfer and restored-writer fencing.",
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "description": "Run outbound commands, bounded polling, durable replay, snapshot repair and observable reconciliation on hosted and appliance builds.",
+    "implemented": false
+  },
+  {
+    "id": "F006",
+    "description": "Combine profile and invoice preferences, capability and sharing consent into eligible publication at finalization with hosted links independent of the PSA origin.",
+    "implemented": false
+  },
+  {
+    "id": "F007",
+    "description": "Coordinate credit, cancellation, external payment, void and revision paths with authority, pending reservations, amendment, renewal and withdrawal.",
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "description": "Route immediate and batch invoice delivery with one owner per communication, existing rendering, local send acknowledgement and explicit delegated status.",
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "description": "Offer authorized hosted payment, saved-method and autopay controls in the client portal and billing profile without exposing payment credentials.",
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "Confirm each automatic attempt against the current balance and permission with a single-use reservation and exclusive provider ownership.",
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Apply payment allocations, pending state, corrections, fees and discrepancies using existing receivables and workflow semantics.",
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "Preserve Pro direct Stripe, manual payments and accounting synchronization without echo or competing charges. Preserve Essentials independence from EE.",
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Show invoice timeline, collection exceptions, payout detail, connection health, review queue and permissioned refund and withdrawal actions with audit history.",
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Document opt-in rollout, sandbox certification, outage recovery, installation replacement and safe drain on rollback.",
+    "implemented": false
+  }
+]
