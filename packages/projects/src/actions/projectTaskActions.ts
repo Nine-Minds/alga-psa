@@ -679,7 +679,8 @@ export const updateTaskWithChecklist = withAuth(async (
             }
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
             if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask);
-            else if (taskData.description !== undefined || taskData.description_rich_text !== undefined) {
+            // Commit pending uploads first, then authorize and associate every copied image.
+            if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
                 await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask);
             }
             const webhookChanges = buildProjectTaskWebhookChanges(
@@ -820,7 +821,7 @@ export const addTaskToPhase = withAuth(async (
             const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
 
             if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask);
-            else await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask);
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask);
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {

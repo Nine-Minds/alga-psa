@@ -133,6 +133,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'task_resources',
   'project_ticket_links',
   'project_task_comment_reactions',
+  'project_task_description_upload_sessions',
   'project_task_comments',
   'project_materials',
   'ticket_materials',

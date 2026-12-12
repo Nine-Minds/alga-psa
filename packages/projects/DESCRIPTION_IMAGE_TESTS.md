@@ -142,3 +142,19 @@ Linked-task entry points, copy writers and search privacy review (mc15)
 - The disposable `description-writer-review-mc15` container and its storage were
   removed. Browser clipboard/image-loading verification remains blocked by the
   missing authorized isolated runtime and authenticated state. No browser ran.
+
+Mixed-image saves and tenant erasure review (mc15)
+
+- Create/update transactions now commit pending uploads and then authorize and
+  associate copied images. PostgreSQL regressions cover mixed images, denied
+  sharing rollback, retry, reload, destination-only access, idempotent events,
+  and preservation after discard.
+- Description upload sessions are registered in the shared tenant deletion
+  manifest and the enterprise activity's golden order, with explicit inclusion
+  tests for both consumers.
+- 200 tests across 10 focused suites passed, including 76 PostgreSQL cases,
+  description/form/comment paste, shared upload sessions, and tenant manifests.
+  The disposable `description-mixed-review-mc15` PostgreSQL container and its
+  volume were removed. Database tests use mocked authorization and storage.
+- Browser clipboard/image-loading verification remains blocked by the missing
+  authorized isolated runtime. No browser was launched.

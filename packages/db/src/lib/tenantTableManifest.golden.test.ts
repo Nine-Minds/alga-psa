@@ -21,6 +21,10 @@ function parseActivityLiteral(): string[] {
 }
 
 describe('tenant table manifest golden order', () => {
+  it('includes description upload sessions in tenant erasure', () => {
+    expect(TENANT_TABLE_MANIFEST.find(entry => entry.table === 'project_task_description_upload_sessions')).toMatchObject({ deletion: 'ordered' });
+    expect(tenantDeletionOrder()).toContain('project_task_description_upload_sessions');
+  });
   it('shared manifest order matches shared entries in the activity literal', () => {
     const literal = parseActivityLiteral();
     const computed = computeTenantDeletionOrder();
@@ -31,10 +35,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 650 unique ordered names, including catalog price books, comment attachment drafts, and board notification rule escalations', () => {
+  it('has 651 unique ordered names, including catalog price books, comment attachment drafts, and board notification rule escalations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(650);
-    expect(new Set(order).size).toBe(650);
+    expect(order).toHaveLength(651);
+    expect(new Set(order).size).toBe(651);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');

@@ -9,6 +9,10 @@ import {
 import { TENANT_TABLE_MANIFEST } from '../tenantTableManifest';
 
 describe('Enterprise tenant lifecycle manifest', () => {
+  it('includes description upload sessions in the deletion activity order', () => {
+    expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toContain('project_task_description_upload_sessions');
+    expect(parseActivityLiteral()).toContain('project_task_description_upload_sessions');
+  });
   it('deletes service identities before users while preserving the shared order', () => {
     const sharedOrder = tenantDeletionOrder(SHARED_TENANT_TABLE_MANIFEST);
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
@@ -38,10 +42,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 651 unique ordered names, including catalog price books and board notification rule escalations', () => {
+  it('has 652 unique ordered names, including catalog price books and board notification rule escalations', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(651);
-    expect(new Set(order).size).toBe(651);
+    expect(order).toHaveLength(652);
+    expect(new Set(order).size).toBe(652);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');

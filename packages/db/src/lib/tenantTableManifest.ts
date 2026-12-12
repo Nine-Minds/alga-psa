@@ -520,6 +520,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'task_resources', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'task_id', table: 'project_tasks' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }] } },
   { table: 'project_ticket_links', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'project_id', table: 'projects' }], [{ column: 'ticket_id', table: 'tickets' }]] } },
   { table: 'project_task_comment_reactions', deletion: 'ordered' },
+  { table: 'project_task_description_upload_sessions', deletion: 'ordered' },
   { table: 'project_task_comments', deletion: 'ordered', export: { rank: 14 }, clientKeyed: { by: 'parent', chain: [{ column: 'task_id', table: 'project_tasks' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }] } },
   { table: 'project_materials', deletion: 'ordered', export: { rank: 15 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'ticket_materials', deletion: 'ordered', export: { rank: 6 }, clientKeyed: { by: 'column', column: 'client_id' } },

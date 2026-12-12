@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
   db: null as any, deleteFile: vi.fn(), failChecklist: false, lookupPhase: false,
   enforceParent: false, visibility: null as any, readableProject: null as string | null,
+  deniedUpdateDocument: null as string | null,
 }));
 vi.mock('@shared/workflow/runtime/actions/businessOperations/shared', async original => ({
   ...await original<any>(),
@@ -35,8 +36,9 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
   isResolverGovernedUser: async () => auth.governed,
   isDocumentAssociationCreateAllowed: async () => auth.denied !== 'document:associate',
 }));
-vi.mock('@shared/lib/documentAccess', () => ({ loadAuthorizedDocumentById: async (trx: any, tenant: string, user: any, id: string) => {
+vi.mock('@shared/lib/documentAccess', () => ({ loadAuthorizedDocumentById: async (trx: any, tenant: string, user: any, id: string, action: string) => {
   if (!auth.documentAllowed) return null;
+  if (action === 'update' && id === auth.deniedUpdateDocument) return null;
   if (!auth.enforceParent) return {};
   const document = await trx('documents').where({ tenant, document_id: id }).first();
   const { deniedTaskDocuments } = await import('@shared/lib/taskDocumentAuthorization');
@@ -168,6 +170,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
   });
   beforeEach(async () => {
+    auth.deniedUpdateDocument = null;
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.enforceParent = false; auth.readableProject = null; auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
@@ -222,6 +225,58 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(result).toMatchObject({ messageKey: 'projects:errors.permissions.descriptionImages' });
     expect(await db('project_tasks')).toHaveLength(0);
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+  });
+
+  it.each(['create', 'update'])('associates mixed copied and pending images atomically on %s, with authorized retry', async operation => {
+    const copiedId = randomUUID(); const copiedFile = randomUUID();
+    const sourceProject = randomUUID(); const sourcePhase = randomUUID(); const sourceTask = randomUUID();
+    await db('projects').insert({ tenant: auth.tenant, project_id: sourceProject });
+    await db('project_phases').insert({ tenant: auth.tenant, phase_id: sourcePhase, project_id: sourceProject });
+    const copiedBlock = { type: 'image', props: { url: `/api/documents/view/${copiedFile}`, caption: 'Copied' } };
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: sourceTask, phase_id: sourcePhase, ...serializeTaskDescriptions([copiedBlock]) });
+    await db('documents').insert({ tenant: auth.tenant, document_id: copiedId, file_id: copiedFile, created_by: auth.user.user_id, mime_type: 'image/png' });
+    await db('document_associations').insert({ tenant: auth.tenant, document_id: copiedId, entity_id: sourceTask, entity_type: 'project_task' });
+    if (operation === 'update') {
+      await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, description: 'Existing text' });
+      scope.taskId = taskId;
+    }
+    await upload();
+    const mixedBlocks = [...blocks, copiedBlock];
+    const data = { task_name: 'Mixed images', ...serializeTaskDescriptions(mixedBlocks) };
+    const submit = () => operation === 'create'
+      ? addTaskToPhase(phaseId, data, [], scope)
+      : updateTaskWithChecklist(taskId, data, scope);
+
+    // Reading the copied document is allowed; sharing it is independently denied.
+    auth.deniedUpdateDocument = copiedId;
+    expect(await submit()).toMatchObject({ permissionError: expect.any(String) });
+    expect(await db('document_associations')).toHaveLength(1);
+    expect(await db('project_tasks').where({ phase_id: phaseId })).toHaveLength(operation === 'update' ? 1 : 0);
+    if (operation === 'update') expect((await db('project_tasks').where({ task_id: taskId }).first()).description).toBe('Existing text');
+    expect(await db(DESCRIPTION_SESSIONS).first()).toMatchObject({ state: 'open', document_ids: [documentId] });
+    expect((await db('documents').where({ document_id: documentId }).first()).is_client_visible).toBe(false);
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    expect(publishEvent).not.toHaveBeenCalled();
+
+    auth.deniedUpdateDocument = null;
+    const saved = await submit() as any;
+    expect(saved.task_id).toBeTruthy();
+    expect((await db('document_associations').where({ entity_id: saved.task_id })).map(row => row.document_id).sort()).toEqual([documentId, copiedId].sort());
+    const reloaded = await db('project_tasks').where({ task_id: saved.task_id }).first();
+    expect(parseTaskRichTextContent(reloaded.description_rich_text)).toEqual(mixedBlocks);
+    expect(reloaded.description).toBe(data.description);
+    expect((await db('documents').where({ document_id: copiedId }).first()).is_client_visible).toBe(false);
+    // A reader with access only to the destination can load both images.
+    auth.readableProject = projectId;
+    expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, [
+      { document_id: documentId }, { document_id: copiedId },
+    ]))).toEqual(new Set());
+    await submit();
+    expect(await db('document_associations').where({ entity_id: saved.task_id })).toHaveLength(2);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'DOCUMENT_ASSOCIATED')).toHaveLength(2);
+    await discardTaskDescriptionImages(scope);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+    expect(await db('documents')).toHaveLength(2);
   });
 
 
