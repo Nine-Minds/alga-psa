@@ -85,6 +85,25 @@ describe('Schedule entry recurrence integration', () => {
   // ── getAll: virtual recurring instances ──────────────────────────────────
 
   describe('getAll() with recurring entries', () => {
+    it('keeps a final occurrence candidate when its duration overlaps the requested start', async () => {
+      const overlaps = await createRecurringEntry({
+        scheduled_start: new Date('2025-01-01T09:00:00Z'),
+        scheduled_end: new Date('2025-01-04T09:00:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-01-01T23:59:59.000Z' }),
+      });
+      const ended = await createRecurringEntry({
+        scheduled_start: new Date('2025-01-01T09:00:00Z'),
+        scheduled_end: new Date('2025-01-02T09:00:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-01-01T23:59:59.000Z' }),
+      });
+      const candidates = await ScheduleEntry.getCalendarCandidates(ctx.db, ctx.tenantId, {
+        start: new Date('2025-01-03T00:00:00Z'), end: new Date('2025-01-04T00:00:00Z'),
+        includeUnassignedAppointmentRequests: false, limit: 500,
+      });
+      expect(candidates.entries.map(entry => entry.entry_id)).toContain(overlaps.entry_id);
+      expect(candidates.entries.map(entry => entry.entry_id)).not.toContain(ended.entry_id);
+    });
+
     it('reads an old daily COUNT master in a recent month within the bounded recurrence path', async () => {
       await createRecurringEntry({
         scheduled_start: new Date('2018-01-01T09:00:00Z'),

@@ -60,6 +60,25 @@ it('filters technicians before expanding recurrence and reports incomplete outpu
   expect(state.requestedTechnicians).toContain('user-1');
 });
 
+it('projects a final January 1 occurrence into January 3 only while its duration overlaps', async () => {
+  const master = (entry_id: string, end: string) => ({
+    tenant: 'tenant-1', entry_id, title: 'Final occurrence', scheduled_start: new Date('2025-01-01T09:00:00Z'),
+    scheduled_end: new Date(end), is_recurring: true,
+    recurrence_pattern: { frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-01-01T23:59:59.000Z' },
+    assigned_user_ids: ['user-1'],
+  });
+  const reader = vi.spyOn(ScheduleEntry, 'getCalendarCandidates').mockResolvedValue({
+    entries: [master('overlapping-final', '2025-01-04T09:00:00Z'), master('ended-final', '2025-01-02T09:00:00Z')] as any,
+    hasMore: false,
+  });
+  try {
+    const page = await getScheduleActivityEntriesPageForUser('tenant-1', 'user-1', new Date('2025-01-03T00:00:00Z'), new Date('2025-01-04T00:00:00Z'));
+    expect(page.entries.map(entry => entry.original_entry_id)).toContain('overlapping-final');
+    expect(page.entries.map(entry => entry.original_entry_id)).not.toContain('ended-final');
+    expect(reader).toHaveBeenCalledWith(expect.anything(), 'tenant-1', expect.objectContaining({ start: new Date('2025-01-03T00:00:00Z') }));
+  } finally { reader.mockRestore(); }
+});
+
 it('retrieves 100 daily series across bounded Activities pages without losing or repeating occurrence identities', async () => {
   const rangeStart = new Date('2025-01-01T00:00:00Z'), rangeEnd = new Date('2025-02-01T00:00:00Z');
   const masters = Array.from({ length: 100 }, (_, index) => ({

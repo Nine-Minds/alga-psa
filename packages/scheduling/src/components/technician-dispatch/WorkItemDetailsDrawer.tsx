@@ -6,7 +6,7 @@ import { IProjectTask } from '@alga-psa/types';
 import { IScheduleEntry } from '@alga-psa/types';
 import { getWorkItemById } from '@alga-psa/scheduling/actions';
 import { getCurrentUser, getAllUsersBasic } from '@alga-psa/user-composition/actions';
-import { getScheduleEntries } from '@alga-psa/scheduling/actions';
+import { getScheduleEntryById } from '@alga-psa/scheduling/actions';
 import { getSchedulingInteractionById } from '../../actions/clientInteractionLookupActions';
 import { toast } from 'react-hot-toast';
 import {
@@ -133,17 +133,13 @@ export function WorkItemDetailsDrawer({
                         return null;
                     }
 
-                    // Get schedule entry data to get assigned users
-                    const start = new Date(adHocData.scheduled_start || new Date());
-                    const end = new Date(adHocData.scheduled_end || new Date());
-                    const scheduleResult = await getScheduleEntries(start, end);
-                    if (scheduleResult.success && scheduleResult.hasMore) {
-                        toast(t('details.toasts.scheduleResultsTruncated', { defaultValue: 'Schedule results are incomplete. Open the schedule to find this entry.' }), { icon: '⚠️' });
+                    // Resolve by the selected stored identity. The action
+                    // applies tenant, permission, and calendar visibility checks.
+                    const scheduleEntry = await getScheduleEntryById(adHocData.work_item_id);
+                    if (isReturnedActionError(scheduleEntry)) {
+                        toast.error(getErrorMessage(scheduleEntry));
+                        return null;
                     }
-                    const scheduleEntry = scheduleResult.success ? 
-                        scheduleResult.entries.find((e: IScheduleEntry) => e.entry_id === adHocData.work_item_id) : null;
-
-                    console.log('Schedule entry:', scheduleEntry);
                     
                     return (
                         <div className="h-full">

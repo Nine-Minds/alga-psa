@@ -140,7 +140,10 @@ const ScheduleEntry = {
         this.where(function () {
           this.where('is_recurring', true).whereNotNull('recurrence_pattern')
             .andWhere(function () {
-              this.whereRaw("(recurrence_pattern->>'endDate')::date >= ?", [options.start.toISOString().slice(0, 10)])
+              // endDate bounds the final occurrence's start. Keep a master
+              // eligible when that occurrence's stored duration overlaps the
+              // requested window (the projection uses strict end > start).
+              this.whereRaw("((((recurrence_pattern->>'endDate')::date + ((scheduled_start AT TIME ZONE 'UTC')::time)) + (scheduled_end - scheduled_start)) AT TIME ZONE 'UTC') > ?", [options.start])
                 .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
             });
         }).orWhere(function () {
