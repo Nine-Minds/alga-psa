@@ -388,6 +388,10 @@
       "audits": {
         "title": "Audit delle sedi",
         "detailTitle": "Audit della sede"
+      },
+      "licenses": {
+        "title": "Licenze",
+        "detailTitle": "Licenza"
       }
     },
     "chat": {

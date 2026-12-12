@@ -2748,5 +2748,142 @@
         "components": "Inga komponenter installerade i innehavda tillgångar."
       }
     }
+  },
+  "licenses": {
+    "title": "Licenser",
+    "mspInternal": "MSP-internal",
+    "loading": "Loading license...",
+    "backToList": "All licenses",
+    "search": "Search licenses",
+    "empty": "No licenses found.",
+    "noExpiry": "No expiry",
+    "yes": "Yes",
+    "no": "No",
+    "seatsUsedTitle": "{{used}} of {{total}} seats in use",
+    "filters": {
+      "client": "Client"
+    },
+    "columns": {
+      "name": "License",
+      "client": "Client",
+      "seats": "Seats",
+      "expires": "Expires",
+      "actions": "Actions"
+    },
+    "expiry": {
+      "expired": "Expired",
+      "expiringSoon": "Expiring soon"
+    },
+    "actions": {
+      "create": "Create License",
+      "edit": "Edit",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "checkOutSeat": "Check out seat",
+      "checkInSeat": "Check in"
+    },
+    "errors": {
+      "deleteFailed": "Failed to delete license.",
+      "loadFailed": "Unable to load licenses.",
+      "seatsLoadFailed": "Unable to load seat holders."
+    },
+    "delete": {
+      "title": "Delete license",
+      "message": "Delete \"{{name}}\"? This cannot be undone. Licenses with seats checked out cannot be deleted."
+    },
+    "toast": {
+      "created": "License created",
+      "updated": "License updated",
+      "deleted": "License deleted",
+      "seatCheckedOut": "Seat checked out",
+      "seatCheckedIn": "Seat checked in"
+    },
+    "form": {
+      "createTitle": "Create license",
+      "editTitle": "Edit license",
+      "create": "Create license",
+      "save": "Save changes",
+      "saving": "Saving...",
+      "name": "License name",
+      "client": "Client",
+      "clientPlaceholder": "MSP-internal (no client)",
+      "seats": "Seats",
+      "manufacturer": "Manufacturer",
+      "vendor": "Vendor",
+      "noVendor": "No vendor",
+      "licensedToName": "Licensed to (name)",
+      "licensedToEmail": "Licensed to (email)",
+      "purchaseDate": "Purchase date",
+      "orderNumber": "Order number",
+      "purchaseCost": "Purchase cost",
+      "currency": "Currency",
+      "expirationDate": "Expiration date",
+      "reassignable": "Seats can be reassigned (checked in)",
+      "notes": "Notes",
+      "productKey": "Product key",
+      "newProductKey": "Replace product key (leave blank to keep)",
+      "currentKey": "Current product key:",
+      "removeKey": "Remove the stored product key",
+      "errors": {
+        "nameRequired": "Enter a license name.",
+        "seatsInvalid": "Seats must be a whole number of at least 1.",
+        "saveFailed": "Failed to save license."
+      }
+    },
+    "productKey": {
+      "reveal": "Reveal",
+      "hide": "Hide",
+      "none": "No product key stored",
+      "revealFailed": "Unable to reveal the product key."
+    },
+    "fields": {
+      "seats": "Seats",
+      "expires": "Expires",
+      "reassignable": "Reassignable",
+      "purchaseCost": "Purchase cost",
+      "manufacturer": "Manufacturer",
+      "vendor": "Vendor",
+      "software": "Software",
+      "orderNumber": "Order number",
+      "purchaseDate": "Purchase date",
+      "licensedTo": "Licensed to",
+      "productKey": "Product key",
+      "notes": "Notes"
+    },
+    "seatTable": {
+      "title": "Seat holders",
+      "holder": "Holder",
+      "checkedOut": "Checked out",
+      "expectedCheckin": "Expected check-in",
+      "note": "Note",
+      "actions": "Actions",
+      "empty": "No seats are checked out.",
+      "consumedNote": "This license is not reassignable: a seat is consumed when it is checked out and cannot be checked in."
+    },
+    "checkOut": {
+      "title": "Check out seat",
+      "submit": "Check out seat",
+      "noSeatsTooltip": "All seats are checked out. Check a seat in first.",
+      "errors": {
+        "holderKind": "Seats can only be checked out to a contact, user or asset."
+      }
+    },
+    "checkIn": {
+      "title": "Check in seat",
+      "submit": "Check in seat",
+      "submitting": "Checking in...",
+      "summary": "Return a {{license}} seat.",
+      "summaryWithHolder": "Return the {{license}} seat held by {{holder}}.",
+      "noteLabel": "Note",
+      "notePlaceholder": "Optional return note",
+      "errors": {
+        "failed": "Failed to check in seat."
+      }
+    },
+    "assetCard": {
+      "title": "License seats",
+      "checkedOut": "Checked out {{date}}",
+      "expectedCheckin": "due {{date}}"
+    }
   }
 }

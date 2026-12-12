@@ -64,6 +64,7 @@ import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { AssetCheckoutsPanel } from './checkouts/AssetCheckoutsPanel';
+import { AssetLicenseSeatsCard } from './licenses/AssetLicenseSeatsCard';
 import { AssetHolderRow } from './checkouts/AssetHolderRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
 import { AssetGroupDrawer } from './groups/AssetGroupDrawer';
@@ -586,6 +587,8 @@ export function AssetBentoLayout({
           <div className="order-1 lg:order-2 lg:col-span-8 xl:col-span-6 space-y-4 min-w-0">
             <AssetTimeline id="asset-bento-timeline" asset={asset} />
             {assetCheckoutEnabled ? <AssetCheckoutsPanel assetId={asset.asset_id} /> : null}
+            {/* S19/F049: renders only when this asset holds a license seat; independent of the asset-checkout flag. */}
+            <AssetLicenseSeatsCard assetId={asset.asset_id} />
           </div>
 
           {/* Right rail — how it's doing */}

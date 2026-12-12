@@ -1,0 +1,24 @@
+import { MspLicenses } from '@alga-psa/msp-composition/assets';
+import type { Metadata } from 'next';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { getSession } from '@alga-psa/auth';
+import { redirect } from 'next/navigation';
+import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslation(undefined, 'metadata');
+
+  return {
+    title: t('msp.assets.licenses.title', { defaultValue: 'Licenses' }),
+  };
+}
+
+export default async function AssetLicensesPage() {
+  const boundary = await enforceServerProductRoute({ pathname: '/msp/assets/licenses', scope: 'msp' });
+  if (boundary) return boundary;
+  const session = await getSession();
+  if (!session?.user) redirect('/auth/msp/signin');
+  return <MspLicenses />;
+}
+
+export const dynamic = 'force-dynamic';

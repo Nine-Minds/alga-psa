@@ -1046,6 +1046,22 @@ export interface SoftwareLicenseSeat extends Checkout {
   checked_in_by_name?: string | null;
 }
 
+/** A license seat currently held by an asset (asset-detail "License seats" card). */
+export interface AssetHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  reassignable: boolean;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+}
+
+export interface AssetLicenseSeatsResult {
+  seats: AssetHeldLicenseSeat[];
+  /** True when the caller may check seats in (`license:update`). */
+  can_check_in: boolean;
+}
+
 export interface CreateSoftwareLicenseInput {
   name: string;
   client_id?: string | null;
