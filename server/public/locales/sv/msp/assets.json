@@ -1922,7 +1922,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} personer",
     "billingProfile": "Faktureringsprofil",
     "lastAudited": "Senast inventerad",
-    "importedFrom": "Importerad från"
+    "importedFrom": "Importerad från",
+    "owner": "Ägare",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fysisk plats",
+    "inCustody": "I förvar"
   },
   "assetTimeline": {
     "title": "Tidslinje",

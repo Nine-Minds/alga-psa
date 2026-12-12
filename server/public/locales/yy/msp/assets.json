@@ -1922,7 +1922,11 @@
     "sharedWorkspaceValue": "〖{{name}} · {{count}} ƥḗȯƥŀḗ ···········〗",
     "billingProfile": "〖Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ······〗",
     "lastAudited": "〖Ŀȧşŧ ȧŭḓīŧḗḓ ·····〗",
-    "importedFrom": "〖Īḿƥȯřŧḗḓ ƒřȯḿ ······〗"
+    "importedFrom": "〖Īḿƥȯřŧḗḓ ƒřȯḿ ······〗",
+    "owner": "〖Ȯẇƞḗř ··〗",
+    "ownerMsp": "〖ḾŞƤ ·〗",
+    "physicalLocation": "〖Ƥħẏşīƈȧŀ ŀȯƈȧŧīȯƞ ·······〗",
+    "inCustody": "〖Īƞ ƈŭşŧȯḓẏ ····〗"
   },
   "assetTimeline": {
     "title": "〖Ŧīḿḗŀīƞḗ ····〗",

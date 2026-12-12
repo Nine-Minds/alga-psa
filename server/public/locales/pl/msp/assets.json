@@ -1924,7 +1924,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} osób",
     "billingProfile": "Profil rozliczeniowy",
     "lastAudited": "Ostatni audyt",
-    "importedFrom": "Zaimportowano z"
+    "importedFrom": "Zaimportowano z",
+    "owner": "Właściciel",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Lokalizacja fizyczna",
+    "inCustody": "W przechowaniu"
   },
   "assetTimeline": {
     "title": "Oś czasu",

@@ -1922,7 +1922,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} persone",
     "billingProfile": "Profilo di fatturazione",
     "lastAudited": "Ultimo audit",
-    "importedFrom": "Importato da"
+    "importedFrom": "Importato da",
+    "owner": "Proprietario",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Posizione fisica",
+    "inCustody": "In custodia"
   },
   "assetTimeline": {
     "title": "Cronologia",

@@ -61,6 +61,7 @@ import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
+import { formatCustodyPlace } from '../lib/custodyDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
 import { AssetCheckoutsPanel } from './checkouts/AssetCheckoutsPanel';
@@ -179,6 +180,73 @@ export function AssetBentoLayout({
   // Reported by providers that collect vulnerability counts (Action1); the row
   // stays blank for the ones that don't, like the patch rows above it.
   const vulnerabilities = vulnerabilityCounts(ext?.system_info);
+
+  // FR-M M3 (F094): distinct Owner and Physical location values for the Identity tile when asset-checkout is on.
+  const isMspOwned = asset.owner ? asset.owner.kind === 'msp' : asset.ownership === 'msp';
+  const ownerClientId = asset.owner?.client_id ?? asset.client?.client_id ?? null;
+  const ownerName = (asset.owner?.name?.trim() || asset.client?.client_name?.trim() || null);
+  const ownerValue: React.ReactNode = isMspOwned
+    ? (
+      <span className="inline-flex items-center justify-end gap-1.5 min-w-0 max-w-full">
+        {ownerName ? <span className="truncate">{ownerName}</span> : null}
+        <BentoChip tone="info">{t('assetBento.ownerMsp', { defaultValue: 'MSP' })}</BentoChip>
+      </span>
+    )
+    : ownerName && ownerClientId
+      ? clientDrawer
+        ? (
+          <button
+            id="asset-bento-owner-client-link"
+            type="button"
+            onClick={() => void clientDrawer.openClientDrawer(ownerClientId)}
+            className="inline-flex items-center gap-1 hover:underline truncate max-w-full"
+          >
+            <Building2 className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{ownerName}</span>
+          </button>
+        )
+        : (
+          <Link
+            id="asset-bento-owner-client-link"
+            href={`/msp/clients/${ownerClientId}`}
+            className="inline-flex items-center gap-1 hover:underline truncate max-w-full"
+          >
+            <Building2 className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{ownerName}</span>
+          </Link>
+        )
+      : (ownerName ?? undefined);
+
+  const physicalLocationValue: React.ReactNode = (() => {
+    const loc = asset.physical_location;
+    if (loc?.source === 'custody') {
+      if (loc.custody_state === 'with_vendor') {
+        return (
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+            <span className="truncate">{t('custody.card.withVendor', { defaultValue: 'With vendor' })}</span>
+            <BentoChip tone="warning">{t('assetBento.inCustody', { defaultValue: 'In custody' })}</BentoChip>
+          </span>
+        );
+      }
+      const custodyPlace =
+        formatCustodyPlace(loc.stock_location_name, loc.bin)
+        ?? loc.label
+        ?? t('custody.state.in_office', { defaultValue: 'In office' });
+      return (
+        <span className="inline-flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+          <span className="truncate">{custodyPlace}</span>
+          <BentoChip tone="info">{t('assetBento.inCustody', { defaultValue: 'In custody' })}</BentoChip>
+        </span>
+      );
+    }
+    if (loc?.source === 'asset') {
+      return loc.label ?? loc.location_name ?? undefined;
+    }
+    if (loc === null) {
+      return undefined;
+    }
+    return asset.location || undefined;
+  })();
 
   const closeFooter = (
     <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
@@ -315,38 +383,52 @@ export function AssetBentoLayout({
                 <BentoLabelValue label={t('assetBento.tag', { defaultValue: 'Tag' })} value={asset.asset_tag} mono />
                 <BentoLabelValue label={t('assetBento.serial', { defaultValue: 'Serial' })} value={asset.serial_number} mono />
                 <BentoLabelValue label={t('assetBento.status', { defaultValue: 'Status' })} value={assetStatusLabel(t, asset.status, assetStatuses)} />
-                {/* FR-C6 / F018 / F088: render holder row when asset-checkout is on; preserve Assign UI when off. */}
+                {/* FR-C6 / F018 / F088 / F094: render Owner, Held by, and Physical location when asset-checkout is on; preserve Assign + Location UI when off. */}
                 {assetCheckoutEnabled ? (
-                  <AssetHolderRow
-                    assetId={asset.asset_id}
-                    clientId={asset.client_id}
-                    assetName={asset.name}
-                    assetTag={asset.asset_tag}
-                    currentStatus={asset.status}
-                    sharedWorkspace={asset.group?.kind === 'shared_workspace'
-                      ? {
-                          group_id: asset.group.group_id,
-                          name: asset.group.name,
-                          user_count: asset.group.user_count ?? 0,
-                        }
-                      : null}
-                  />
+                  <>
+                    <BentoLabelValue
+                      id="asset-bento-owner"
+                      label={t('assetBento.owner', { defaultValue: 'Owner' })}
+                      value={ownerValue}
+                    />
+                    <AssetHolderRow
+                      assetId={asset.asset_id}
+                      clientId={asset.client_id}
+                      assetName={asset.name}
+                      assetTag={asset.asset_tag}
+                      currentStatus={asset.status}
+                      sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                        ? {
+                            group_id: asset.group.group_id,
+                            name: asset.group.name,
+                            user_count: asset.group.user_count ?? 0,
+                          }
+                        : null}
+                    />
+                    <BentoLabelValue
+                      id="asset-bento-physical-location"
+                      label={t('assetBento.physicalLocation', { defaultValue: 'Physical location' })}
+                      value={physicalLocationValue}
+                    />
+                  </>
                 ) : (
-                  <AssetAssigneeRow
-                    assetId={asset.asset_id}
-                    clientId={asset.client_id}
-                    contactNameId={asset.contact_name_id ?? null}
-                    contactName={asset.contact_name ?? null}
-                    sharedWorkspace={asset.group?.kind === 'shared_workspace'
-                      ? {
-                          group_id: asset.group.group_id,
-                          name: asset.group.name,
-                          user_count: asset.group.user_count ?? 0,
-                        }
-                      : null}
-                  />
+                  <>
+                    <AssetAssigneeRow
+                      assetId={asset.asset_id}
+                      clientId={asset.client_id}
+                      contactNameId={asset.contact_name_id ?? null}
+                      contactName={asset.contact_name ?? null}
+                      sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                        ? {
+                            group_id: asset.group.group_id,
+                            name: asset.group.name,
+                            user_count: asset.group.user_count ?? 0,
+                          }
+                        : null}
+                    />
+                    <BentoLabelValue label={t('assetBento.location', { defaultValue: 'Location' })} value={asset.location} />
+                  </>
                 )}
-                <BentoLabelValue label={t('assetBento.location', { defaultValue: 'Location' })} value={asset.location} />
                 {/* FR-A1 rows are hidden when empty rather than showing a dash. */}
                 {asset.manufacturer ? (
                   <BentoLabelValue id="asset-bento-manufacturer" label={t('assetBento.manufacturer', { defaultValue: 'Manufacturer' })} value={asset.manufacturer} />
