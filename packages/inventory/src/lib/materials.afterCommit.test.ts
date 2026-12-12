@@ -142,6 +142,8 @@ describe('addMaterial post-commit effects', () => {
       createdBy: 'user-1',
       // No per-delivery override was given, so the product default applies downstream.
       assetOwnership: null,
+      // A ticket material (not a staging install) deploys through the checkout engine as a delivery (S44).
+      checkoutSource: 'delivery',
     });
     expect(root.rootProbeCount).toBe(1);
     expect(h.publishInventoryEvent).toHaveBeenCalledExactlyOnceWith('INVENTORY_STOCK_LOW', pendingStockLow);
