@@ -2693,8 +2693,8 @@
     },
     "internal": {
       "usersGroup": "Utilizadores do MSP",
-      "contactsGroup": "Contactos da empresa",
-      "placeholder": "Selecione um utilizador do MSP ou um contacto da empresa",
+      "contactsGroup": "Contatos da empresa",
+      "placeholder": "Selecione um usuário do MSP ou um contato da empresa",
       "search": "Pesquisar pessoas...",
       "empty": "Nenhuma pessoa interna encontrada"
     },
