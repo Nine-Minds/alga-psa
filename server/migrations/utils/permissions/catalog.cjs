@@ -102,6 +102,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'billing', action: 'update', msp: false, client: true, description: 'Update billing entries in client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin'] } },
 
   { resource: 'billing.recurring_service_periods', action: 'correct_history', msp: true, client: false, description: 'Correct the billed history of recurring service periods', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Manager'] } },
+  { resource: 'billing.recurring_service_periods', action: 'manage_future', msp: true, client: false, description: 'Skip or restore unbilled recurring service periods on Automatic Invoices and Billing > Service Periods', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Finance', 'msp:Manager'] } },
   { resource: 'billing.recurring_service_periods', action: 'regenerate', msp: true, client: false, description: 'Preview and repair recurring service periods on the Billing > Service Periods tab', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Manager'] } },
   { resource: 'billing.recurring_service_periods', action: 'view', msp: true, client: false, description: 'View recurring service periods on the Billing > Service Periods tab', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Manager'] } },
 
