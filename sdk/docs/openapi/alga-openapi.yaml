@@ -19189,6 +19189,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - project_material_id
         - project_id
@@ -21848,6 +21855,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - ticket_material_id
         - ticket_id
