@@ -74,7 +74,9 @@ async function ensureTerminalStatusHandlerRegistered(): Promise<void> {
   }
   terminalStatusHandlerLoad ??= (async () => {
     const result = await preloadEnterprisePaymentsModule();
-    if (!result.loaded) {
+    // `in` narrows the union under every tsconfig (non-strict consumers do not
+    // narrow on the boolean discriminant).
+    if ('error' in result) {
       logger.debug(
         '[billing/invoiceTerminalStatusHandlers] enterprise payments module not available; terminal-status handlers stay unregistered',
         { error: result.error }
