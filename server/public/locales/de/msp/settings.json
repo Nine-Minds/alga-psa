@@ -3314,7 +3314,7 @@
         "unknown": "Dieser Import konnte nicht vorbereitet werden."
       },
       "snipeIt": {
-        "instructions": "Verbinden Sie sich schreibgeschützt mit der Snipe-IT-API, um Unternehmen, Standorte, Benutzer, Kategorien, Hersteller, Modelle, Statusbezeichnungen, Lieferanten, Hardware mit benutzerdefinierten Feldern, offene Ausgaben und den Ausgabeverlauf abzurufen — oder laden Sie mit alga-migrate snipeit pull gespeicherte JSON-Dateien hoch.",
+        "instructions": "Verbinden Sie sich schreibgeschützt mit der Snipe-IT-API, um Unternehmen, Standorte, Benutzer, Kategorien, Hersteller, Modelle, Statusbezeichnungen, Lieferanten, Hardware mit benutzerdefinierten Feldern, offene Ausgaben, den Ausgabeverlauf, Lizenzen mit Plätzen, Zubehör, Verbrauchsmaterialien und Komponenten abzurufen — oder laden Sie mit alga-migrate snipeit pull gespeicherte JSON-Dateien hoch.",
         "modeLabel": "Importmethode",
         "modeApi": "Mit Snipe-IT-API verbinden (schreibgeschützt)",
         "modeFiles": "Abgerufene Snipe-IT-JSON-Dateien hochladen",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "API-Token",
         "tokenSecurityHint": "Wird einmalig für schreibgeschützte GET-Anfragen bei diesem Abruf verwendet. Wird niemals gespeichert, protokolliert oder im Migrationspaket abgelegt.",
         "accountHelp": "Behalten Sie bei erneuten Importen derselben Snipe-IT-Instanz denselben Schlüssel bei, damit abgeglichene Assets ihre Quellidentität behalten.",
-        "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen, Zubehör, Verbrauchsmaterialien und Komponenten werden separat importiert.",
+        "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen werden mit ihren Platzinhabern importiert; Zubehör, Verbrauchsmaterialien und Komponenten werden als Bestand in je einem Lagerort pro Snipe-IT-Standort importiert. Produktschlüssel werden nie abgerufen.",
         "pulling": "Abruf von Snipe-IT…",
         "connectSubmit": "Abrufen & Import starten"
       }

@@ -3314,7 +3314,7 @@
         "unknown": "Deze import kon niet worden voorbereid."
       },
       "snipeIt": {
-        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes en activiteitengeschiedenis op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
+        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes, activiteitengeschiedenis, licenties met plaatsen, accessoires, verbruiksartikelen en componenten op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
         "modeLabel": "Importmethode",
         "modeApi": "Verbinden met Snipe-IT API (alleen-lezen)",
         "modeFiles": "Opgehaalde Snipe-IT JSON-bestanden uploaden",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "API-token",
         "tokenSecurityHint": "Wordt eenmalig gebruikt voor alleen-lezen GET-verzoeken tijdens dit ophalen. Wordt nooit opgeslagen, gelogd of opgenomen in het migratiepakket.",
         "accountHelp": "Gebruik dezelfde sleutel bij herimports van deze Snipe-IT-instantie zodat gekoppelde assets hun bronidentiteit behouden.",
-        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties, accessoires, verbruiksartikelen en componenten worden afzonderlijk geïmporteerd.",
+        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
         "pulling": "Ophalen uit Snipe-IT…",
         "connectSubmit": "Ophalen en import starten"
       }

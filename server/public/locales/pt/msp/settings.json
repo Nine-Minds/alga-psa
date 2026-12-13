@@ -3314,7 +3314,7 @@
         "unknown": "Não foi possível preparar esta importação."
       },
       "snipeIt": {
-        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos e histórico de atividades — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
+        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos, histórico de atividades, licenças com assentos, acessórios, consumíveis e componentes — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
         "modeLabel": "Método de importação",
         "modeApi": "Conectar à API do Snipe-IT (somente leitura)",
         "modeFiles": "Enviar arquivos JSON do Snipe-IT baixados",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "Token de API",
         "tokenSecurityHint": "Usado uma única vez para requisições GET somente leitura durante esta coleta. Nunca é armazenado, registrado nem incluído no pacote de migração.",
         "accountHelp": "Mantenha a mesma chave ao reimportar desta instância do Snipe-IT para que os ativos correspondidos preservem sua identidade de origem.",
-        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. Licenças, acessórios, consumíveis e componentes são importados separadamente.",
+        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. As licenças são importadas com os titulares dos assentos; acessórios, consumíveis e componentes são importados como estoque em um local de estoque por local do Snipe-IT. As chaves de produto nunca são buscadas.",
         "pulling": "Buscando dados do Snipe-IT…",
         "connectSubmit": "Buscar e iniciar importação"
       }

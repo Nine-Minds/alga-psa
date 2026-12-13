@@ -3314,7 +3314,7 @@
         "unknown": "Non è stato possibile preparare questa importazione."
       },
       "snipeIt": {
-        "instructions": "Connettiti a Snipe-IT tramite API di sola lettura per estrarre aziende, sedi, utenti, categorie, produttori, modelli, etichette di stato, fornitori, hardware con campi personalizzati, assegnazioni aperte e cronologia attività — oppure carica i file JSON salvati con alga-migrate snipeit pull.",
+        "instructions": "Connettiti a Snipe-IT tramite API di sola lettura per estrarre aziende, sedi, utenti, categorie, produttori, modelli, etichette di stato, fornitori, hardware con campi personalizzati, assegnazioni aperte, cronologia attività, licenze con postazioni, accessori, consumabili e componenti — oppure carica i file JSON salvati con alga-migrate snipeit pull.",
         "modeLabel": "Metodo di importazione",
         "modeApi": "Connetti all'API Snipe-IT (sola lettura)",
         "modeFiles": "Carica file JSON Snipe-IT scaricati",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "Token API",
         "tokenSecurityHint": "Usato una sola volta per richieste GET di sola lettura durante questa estrazione. Mai salvato, registrato o incluso nel pacchetto di migrazione.",
         "accountHelp": "Mantieni la stessa chiave nelle reimportazioni da questa istanza Snipe-IT affinché gli asset associati conservino la loro identità di origine.",
-        "omissions": "L'hardware viene riconciliato con i dispositivi sincronizzati da RMM esistenti prima di scrivere dati. Licenze, accessori, consumabili e componenti vengono importati separatamente.",
+        "omissions": "L'hardware viene riconciliato con i dispositivi sincronizzati da RMM esistenti prima di scrivere dati. Le licenze vengono importate con gli assegnatari delle postazioni; accessori, consumabili e componenti vengono importati come scorte in un'ubicazione di magazzino per ogni sede Snipe-IT. I codici prodotto non vengono mai estratti.",
         "pulling": "Estrazione da Snipe-IT…",
         "connectSubmit": "Estrai e avvia importazione"
       }

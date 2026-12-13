@@ -3330,7 +3330,7 @@
         "unknown": "Nie udało się przygotować tego importu."
       },
       "snipeIt": {
-        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania oraz historię aktywności — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
+        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania, historię aktywności, licencje ze stanowiskami, akcesoria, materiały eksploatacyjne i komponenty — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
         "modeLabel": "Metoda importu",
         "modeApi": "Połącz z API Snipe-IT (tylko do odczytu)",
         "modeFiles": "Prześlij pobrane pliki JSON Snipe-IT",
@@ -3338,7 +3338,7 @@
         "apiTokenLabel": "Token API",
         "tokenSecurityHint": "Używany jednorazowo do żądań GET tylko do odczytu podczas tego pobierania. Nigdy nie jest zapisywany, logowany ani dołączany do pakietu migracji.",
         "accountHelp": "Zachowaj ten sam klucz przy ponownych importach z tej instancji Snipe-IT, aby dopasowane zasoby zachowały tożsamość źródłową.",
-        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje, akcesoria, materiały eksploatacyjne i komponenty są importowane osobno.",
+        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
         "pulling": "Pobieranie ze Snipe-IT…",
         "connectSubmit": "Pobierz i rozpocznij import"
       }

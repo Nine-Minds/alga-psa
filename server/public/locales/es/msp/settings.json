@@ -3314,7 +3314,7 @@
         "unknown": "No se pudo preparar esta importación."
       },
       "snipeIt": {
-        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas e historial de actividad — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
+        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas, historial de actividad, licencias con puestos, accesorios, consumibles y componentes — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
         "modeLabel": "Método de importación",
         "modeApi": "Conectar a la API de Snipe-IT (solo lectura)",
         "modeFiles": "Cargar archivos JSON de Snipe-IT descargados",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "Token de API",
         "tokenSecurityHint": "Se usa una sola vez para solicitudes GET de solo lectura durante esta extracción. Nunca se guarda, registra ni incluye en el paquete de migración.",
         "accountHelp": "Mantenga la misma clave al reimportar desde esta instancia de Snipe-IT para que los activos coincidentes conserven su identidad de origen.",
-        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias, accesorios, consumibles y componentes se importan por separado.",
+        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias se importan con los titulares de sus puestos; los accesorios, consumibles y componentes se importan como existencias en una ubicación de inventario por cada ubicación de Snipe-IT. Las claves de producto nunca se extraen.",
         "pulling": "Extrayendo desde Snipe-IT…",
         "connectSubmit": "Extraer e iniciar importación"
       }

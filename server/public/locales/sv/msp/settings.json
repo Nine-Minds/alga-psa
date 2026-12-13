@@ -3314,7 +3314,7 @@
         "unknown": "Den här importen kunde inte förberedas."
       },
       "snipeIt": {
-        "instructions": "Anslut till Snipe-IT via skrivskyddat API för att hämta företag, platser, användare, kategorier, tillverkare, modeller, statusetiketter, leverantörer, hårdvara med anpassade fält, öppna utlämningar och aktivitetshistorik — eller ladda upp JSON-filer sparade med alga-migrate snipeit pull.",
+        "instructions": "Anslut till Snipe-IT via skrivskyddat API för att hämta företag, platser, användare, kategorier, tillverkare, modeller, statusetiketter, leverantörer, hårdvara med anpassade fält, öppna utlämningar, aktivitetshistorik, licenser med platser, tillbehör, förbrukningsartiklar och komponenter — eller ladda upp JSON-filer sparade med alga-migrate snipeit pull.",
         "modeLabel": "Importmetod",
         "modeApi": "Anslut till Snipe-IT API (skrivskyddat)",
         "modeFiles": "Ladda upp hämtade Snipe-IT JSON-filer",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "API-token",
         "tokenSecurityHint": "Används en gång för skrivskyddade GET-förfrågningar under hämtningen. Lagras, loggas eller inkluderas aldrig i migreringspaketet.",
         "accountHelp": "Behåll samma nyckel vid återimporter från denna Snipe-IT-instans så att matchade tillgångar behåller sin källidentitet.",
-        "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser, tillbehör, förbrukningsartiklar och komponenter importeras separat.",
+        "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser importeras med sina platsinnehavare; tillbehör, förbrukningsartiklar och komponenter importeras som lager på en lagerplats per Snipe-IT-plats. Produktnycklar hämtas aldrig.",
         "pulling": "Hämtar från Snipe-IT…",
         "connectSubmit": "Hämta & starta import"
       }

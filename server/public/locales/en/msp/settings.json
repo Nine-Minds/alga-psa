@@ -3314,7 +3314,7 @@
         "unknown": "This import could not be prepared."
       },
       "snipeIt": {
-        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.",
+        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.",
         "modeLabel": "Import method",
         "modeApi": "Connect to Snipe-IT API (read-only)",
         "modeFiles": "Upload pulled Snipe-IT JSON files",
@@ -3322,7 +3322,7 @@
         "apiTokenLabel": "API token",
         "tokenSecurityHint": "Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.",
         "accountHelp": "Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.",
-        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.",
+        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.",
         "pulling": "Pulling from Snipe-IT…",
         "connectSubmit": "Pull & start import"
       }
