@@ -259,7 +259,9 @@ async function cleanupEphemeralFixtures(db: Knex, ctx: SeededContext): Promise<v
 }
 
 async function pickClientInAsyncPicker(page: Page, pickerId: string, clientId: string, clientName: string): Promise<void> {
-  await page.locator(`#${pickerId}-trigger`).click();
+  const trigger = page.locator(`#${pickerId}-trigger`);
+  await expect(trigger).toBeVisible({ timeout: 60_000 });
+  await trigger.click();
   const searchInput = page.locator('[cmdk-input]').last();
   await expect(searchInput).toBeVisible({ timeout: 20_000 });
   await searchInput.fill(clientName);
