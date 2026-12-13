@@ -1213,29 +1213,44 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
 
     return Array.from(billingCycleIds)[0] ?? null;
   };
-  const selectedSelectionGroups: RecurringSelectionGroup[] = [
-    ...selectedParentGroups.map((group) => ({
-      groupKey: group.parentSummary.parentSelectionKey,
-      selectorInputs: group.childExecutionRows.map((member) => member.selectorInput),
-      billingCycleId: resolveSelectionGroupBillingCycleId(group.childExecutionRows),
-    })),
-    ...selectedChildRows
-      .filter((member) => {
-        const parentGroup = readyParentGroups.find((group) =>
-          group.childExecutionRows.some((groupMember) => groupMember.executionIdentityKey === member.executionIdentityKey),
-        );
-        return !parentGroup || !selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey);
-      })
-      .map((member) => ({
-        groupKey: childSelectionKeyForMember(member),
-        selectorInputs: [member.selectorInput],
-        billingCycleId:
-          member.selectorInput.executionWindow.kind === 'client_cadence_window'
-            ? member.billingCycleId ?? null
-            : null,
-      })),
-  ].filter((group) => group.selectorInputs.length > 0)
-    .map((group) => ({ ...group, billingProfileId: selectedBillingProfiles[group.groupKey] }));
+  const buildSelectionGroups = (
+    memberFilter: (member: RecurringInvoiceParentGroup['childExecutionRows'][number]) => boolean,
+  ): RecurringSelectionGroup[] =>
+    [
+      ...selectedParentGroups.map((group) => {
+        const members = group.childExecutionRows.filter(memberFilter);
+        return {
+          groupKey: group.parentSummary.parentSelectionKey,
+          selectorInputs: members.map((member) => member.selectorInput),
+          billingCycleId: resolveSelectionGroupBillingCycleId(members),
+        };
+      }),
+      ...selectedChildRows
+        .filter((member) => {
+          if (!memberFilter(member)) {
+            return false;
+          }
+          const parentGroup = readyParentGroups.find((group) =>
+            group.childExecutionRows.some((groupMember) => groupMember.executionIdentityKey === member.executionIdentityKey),
+          );
+          return !parentGroup || !selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey);
+        })
+        .map((member) => ({
+          groupKey: childSelectionKeyForMember(member),
+          selectorInputs: [member.selectorInput],
+          billingCycleId:
+            member.selectorInput.executionWindow.kind === 'client_cadence_window'
+              ? member.billingCycleId ?? null
+              : null,
+        })),
+    ]
+      .filter((group) => group.selectorInputs.length > 0)
+      .map((group) => ({ ...group, billingProfileId: selectedBillingProfiles[group.groupKey] }));
+
+  const selectedSelectionGroups: RecurringSelectionGroup[] = buildSelectionGroups(() => true);
+  const generatableSelectionGroups: RecurringSelectionGroup[] = buildSelectionGroups(
+    (member) => member.canGenerate && !member.noBillableActivity,
+  );
 
   const isGroupFullySelected = (group: RecurringInvoiceParentGroup): boolean => {
     if (selectedTargets.has(group.parentSummary.parentSelectionKey)) {
@@ -1749,6 +1764,53 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       || (failure.billingCycleId && period.billingCycleId === failure.billingCycleId),
     );
 
+  const resolveFailureMembers = (
+    failure: {
+      billingCycleId?: string | null;
+      executionIdentityKey?: string;
+    },
+    submittedGroupedTargets: Array<{
+      groupKey: string;
+      selectorInputs: IRecurringDueSelectionInput[];
+      billingCycleId?: string | null;
+    }>,
+  ): RecurringInvoiceParentGroup['childExecutionRows'] => {
+    const matchedGroup = submittedGroupedTargets.find((target) =>
+      (failure.executionIdentityKey
+        && target.selectorInputs.some(
+          (selectorInput) => selectorInput.executionWindow.identityKey === failure.executionIdentityKey,
+        ))
+      || (failure.billingCycleId && target.billingCycleId === failure.billingCycleId),
+    );
+    if (matchedGroup) {
+      const groupIdentityKeys = new Set(
+        matchedGroup.selectorInputs.map((selectorInput) => selectorInput.executionWindow.identityKey),
+      );
+      const groupMembers = readyRows.filter(
+        (member) =>
+          groupIdentityKeys.has(member.executionIdentityKey)
+          || groupIdentityKeys.has(member.selectorInput.executionWindow.identityKey),
+      );
+      if (groupMembers.length > 0) {
+        return groupMembers;
+      }
+    }
+
+    const matchedPeriod = resolveFailurePeriod(failure);
+    if (!matchedPeriod) {
+      return [];
+    }
+    const parentGroup = readyParentGroups.find((group) =>
+      group.childExecutionRows.some(
+        (member) => member.executionIdentityKey === matchedPeriod.executionIdentityKey,
+      ),
+    );
+    if (parentGroup && selectedParentSelectionKeys.has(parentGroup.parentSummary.parentSelectionKey)) {
+      return parentGroup.childExecutionRows;
+    }
+    return [matchedPeriod];
+  };
+
   const buildSkipTargetFromMembers = (
     members: RecurringInvoiceParentGroup['childExecutionRows'],
     errorKeyToClear?: string,
@@ -1985,7 +2047,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
   };
 
   const handleGenerateInvoices = async () => {
-    const selectedExecutionPeriods = selectedExecutionRows.filter((period) => period.canGenerate);
+    const selectedExecutionPeriods = selectedExecutionRows.filter(
+      (period) => period.canGenerate && !period.noBillableActivity,
+    );
     if (selectedExecutionPeriods.length === 0) {
       return;
     }
@@ -2048,12 +2112,15 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         return;
       }
 
-      const groupedTargets = selectedSelectionGroups.map((group) => ({
+      const groupedTargets = generatableSelectionGroups.map((group) => ({
         groupKey: group.groupKey,
         selectorInputs: group.selectorInputs,
         billingProfileId: group.billingProfileId,
         billingCycleId: group.billingCycleId,
       }));
+      if (groupedTargets.length === 0) {
+        return;
+      }
       const runResult = await generateGroupedInvoicesAsRecurringBillingRun({
         groupedTargets,
       });
@@ -2071,9 +2138,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         const label = resolveRecurringFailureLabel(failure);
         newErrors[label] = localizeRecurringFailure(t, failure);
         if (failure.code === 'NO_BILLABLE_ACTIVITY') {
-          const matchedPeriod = resolveFailurePeriod(failure);
-          const skipTarget = matchedPeriod
-            ? buildSkipTargetFromMembers([matchedPeriod], label)
+          const matchedMembers = resolveFailureMembers(failure, groupedTargets);
+          const skipTarget = matchedMembers.length > 0
+            ? buildSkipTargetFromMembers(matchedMembers, label)
             : null;
           if (skipTarget) {
             nextSkipTargets[label] = skipTarget;
@@ -2158,8 +2225,11 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     try {
       const newErrors: { [key: string]: string } = {};
       const overageIds = new Set(Object.keys(overageByExecutionIdentityKey));
-      const selectedExecutionPeriods = readyRows.filter((period) =>
-        executionIdentityKeys.includes(period.executionIdentityKey),
+      const selectedExecutionPeriods = readyRows.filter(
+        (period) =>
+          executionIdentityKeys.includes(period.executionIdentityKey) &&
+          period.canGenerate &&
+          !period.noBillableActivity,
       );
       const toGenerate =
         decision === 'skip'
@@ -2204,9 +2274,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         const label = resolveRecurringFailureLabel(failure);
         newErrors[label] = localizeRecurringFailure(t, failure);
         if (failure.code === 'NO_BILLABLE_ACTIVITY') {
-          const matchedPeriod = resolveFailurePeriod(failure);
-          const skipTarget = matchedPeriod
-            ? buildSkipTargetFromMembers([matchedPeriod], label)
+          const matchedMembers = resolveFailureMembers(failure, groupedTargets);
+          const skipTarget = matchedMembers.length > 0
+            ? buildSkipTargetFromMembers(matchedMembers, label)
             : null;
           if (skipTarget) {
             nextSkipTargets[label] = skipTarget;
@@ -2376,14 +2446,18 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
         const firstFailure = runResult.failures[0];
         if (firstFailure.code === 'NO_BILLABLE_ACTIVITY') {
           setPreviewFailureCode('NO_BILLABLE_ACTIVITY');
-          const previewIdentityKeys = new Set(
-            previewState.previews.flatMap((preview) =>
-              preview.selectorInputs.map((selectorInput) => selectorInput.executionWindow.identityKey),
-            ),
-          );
-          const matchedMembers = readyRows.filter((member) =>
-            previewIdentityKeys.has(member.executionIdentityKey),
-          );
+          const matchedFromTargets = targets.length === 0
+            ? resolveFailureMembers(firstFailure, groupedTargets)
+            : [];
+          const matchedMembers = matchedFromTargets.length > 0
+            ? matchedFromTargets
+            : readyRows.filter((member) =>
+                previewState.previews.some((preview) =>
+                  preview.selectorInputs.some(
+                    (selectorInput) => selectorInput.executionWindow.identityKey === member.executionIdentityKey,
+                  ),
+                ),
+              );
           setPreviewFailureSkipTarget(buildSkipTargetFromMembers(matchedMembers, 'preview'));
         }
         setErrors({

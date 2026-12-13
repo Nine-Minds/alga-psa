@@ -469,4 +469,130 @@ describe('AutomaticInvoices empty recurring windows UI (T007)', () => {
       );
     });
   });
+
+  it('submits only the ready row when both a ready row and a noBillableActivity row are manually selected', async () => {
+    mocks.generateGroupedInvoicesAsRecurringBillingRun.mockResolvedValue({
+      runId: 'run-mixed-1',
+      selectionKey: 'sel-mixed-1',
+      retryKey: 'retry-mixed-1',
+      invoicesCreated: 1,
+      nothingToBillCount: 0,
+      failedCount: 0,
+      failures: [],
+    });
+
+    const onGenerateSuccess = vi.fn();
+    render(<AutomaticInvoices onGenerateSuccess={onGenerateSuccess} />);
+
+    const table = await screen.findByTestId('automatic-invoices-table');
+    const rows = within(table).getAllByTestId('automatic-invoices-table-row');
+    expect(rows).toHaveLength(2);
+
+    // Manually check BOTH the empty row and the ready row
+    fireEvent.click(within(rows[0]).getByRole('checkbox'));
+    fireEvent.click(within(rows[1]).getByRole('checkbox'));
+
+    const generateButton = await screen.findByRole('button', { name: /Generate Invoices \(1\)/i });
+    fireEvent.click(generateButton);
+
+    await waitFor(() => {
+      expect(mocks.generateGroupedInvoicesAsRecurringBillingRun).toHaveBeenCalledTimes(1);
+    });
+
+    // PO overage check ran only for the ready row, not the empty row
+    expect(mocks.getPurchaseOrderOverageForSelectionInput).toHaveBeenCalledTimes(1);
+    expect(mocks.getPurchaseOrderOverageForSelectionInput).toHaveBeenCalledWith(
+      readyCandidate.members[0].selectorInput,
+    );
+
+    const submitted = mocks.generateGroupedInvoicesAsRecurringBillingRun.mock.calls[0][0];
+    expect(submitted.groupedTargets).toHaveLength(1);
+    expect(submitted.groupedTargets[0].selectorInputs).toEqual([
+      readyCandidate.members[0].selectorInput,
+    ]);
+    expect(onGenerateSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips every member in a multi-member grouped target when generation fails with NO_BILLABLE_ACTIVITY', async () => {
+    const firstMemberCandidate = buildCandidate({
+      clientId: 'client-grouped',
+      clientName: 'Grouped Quiet Co',
+      lineId: 'line-grouped-a',
+      lineName: 'T&M Engineering',
+      recordId: '55555555-5555-4555-8555-555555555551',
+      chargeType: 'Hourly',
+      noBillableActivity: false,
+    });
+    const secondMemberCandidate = buildCandidate({
+      clientId: 'client-grouped',
+      clientName: 'Grouped Quiet Co',
+      lineId: 'line-grouped-b',
+      lineName: 'On-Call Support',
+      recordId: '55555555-5555-4555-8555-555555555552',
+      chargeType: 'Hourly',
+      noBillableActivity: false,
+    });
+    const multiMemberCandidate: IRecurringDueWorkInvoiceCandidate = {
+      ...firstMemberCandidate,
+      memberCount: 2,
+      members: [
+        firstMemberCandidate.members[0],
+        secondMemberCandidate.members[0],
+      ],
+    };
+
+    mocks.getAvailableRecurringDueWork.mockResolvedValue({
+      invoiceCandidates: [multiMemberCandidate],
+      materializationGaps: [],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    });
+    mocks.generateGroupedInvoicesAsRecurringBillingRun.mockResolvedValue({
+      runId: 'run-grouped-empty',
+      selectionKey: 'sel-grouped-empty',
+      retryKey: 'retry-grouped-empty',
+      invoicesCreated: 0,
+      nothingToBillCount: 1,
+      failedCount: 1,
+      failures: [
+        {
+          // Backend reports the grouped target's first selectorInput identityKey
+          executionIdentityKey: firstMemberCandidate.members[0].executionIdentityKey,
+          executionWindowKind: 'client_cadence_window',
+          billingCycleId: firstMemberCandidate.members[0].billingCycleId,
+          code: 'NO_BILLABLE_ACTIVITY',
+          params: { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+          errorMessage: 'No billable activity',
+        },
+      ],
+    });
+
+    render(<AutomaticInvoices onGenerateSuccess={vi.fn()} />);
+    const table = await screen.findByTestId('automatic-invoices-table');
+    const row = within(table).getAllByTestId('automatic-invoices-table-row')[0];
+
+    fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Generate Invoices \(2\)/i }));
+
+    const inlineSkipButton = await screen.findByRole('button', { name: 'Skip period' });
+    fireEvent.click(inlineSkipButton);
+
+    const skipDialog = await screen.findByRole('dialog', { name: 'Skip service period' });
+    expect(within(skipDialog).getByText('T&M Engineering, On-Call Support')).toBeInTheDocument();
+    fireEvent.click(within(skipDialog).getByRole('button', { name: 'Skip period' }));
+
+    await waitFor(() => {
+      expect(mocks.skipRecurringServicePeriod).toHaveBeenCalledTimes(2);
+    });
+    expect(mocks.skipRecurringServicePeriod).toHaveBeenNthCalledWith(
+      1,
+      '55555555-5555-4555-8555-555555555551',
+    );
+    expect(mocks.skipRecurringServicePeriod).toHaveBeenNthCalledWith(
+      2,
+      '55555555-5555-4555-8555-555555555552',
+    );
+  });
 });
