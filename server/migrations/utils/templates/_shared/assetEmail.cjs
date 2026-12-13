@@ -19,8 +19,8 @@
  *   overdue.days             Whole days past the expected check-in date
  */
 
-const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
-const { BADGE_BG, BRAND_DARK, BRAND_PRIMARY } = require('../../_shared/constants.cjs');
+const { wrapEmailLayout } = require('./emailLayout.cjs');
+const { BADGE_BG, BRAND_DARK, BRAND_PRIMARY } = require('./constants.cjs');
 
 /* eslint-disable max-len */
 const LABELS = {
@@ -29,7 +29,7 @@ const LABELS = {
   es: { greeting: 'Hola {{holder.name}}:', asset: 'Activo', tag: 'Etiqueta del activo', client: 'Cliente', at: { out: 'Entregado el', in: 'Devuelto el', request: 'Entregado el', reminder: 'Entregado el', overdue: 'Entregado el' }, expected: 'Devolución prevista', note: 'Nota', by: 'Gestionado por', overdueDays: 'Días de retraso', thanks: 'Gracias,', footer: 'Powered by AlgaPSA', details: 'Detalles:' },
   de: { greeting: 'Hallo {{holder.name}},', asset: 'Asset', tag: 'Asset-Tag', client: 'Kunde', at: { out: 'Ausgegeben am', in: 'Zurückgegeben am', request: 'Ausgegeben am', reminder: 'Ausgegeben am', overdue: 'Ausgegeben am' }, expected: 'Erwartete Rückgabe', note: 'Notiz', by: 'Bearbeitet von', overdueDays: 'Tage überfällig', thanks: 'Vielen Dank,', footer: 'Powered by AlgaPSA', details: 'Details:' },
   nl: { greeting: 'Hallo {{holder.name}},', asset: 'Asset', tag: 'Assettag', client: 'Klant', at: { out: 'Uitgegeven op', in: 'Teruggebracht op', request: 'Uitgegeven op', reminder: 'Uitgegeven op', overdue: 'Uitgegeven op' }, expected: 'Verwachte terugkeer', note: 'Opmerking', by: 'Afgehandeld door', overdueDays: 'Dagen te laat', thanks: 'Met vriendelijke groet,', footer: 'Powered by AlgaPSA', details: 'Details:' },
-  it: { greeting: 'Ciao {{holder.name}},', asset: 'Risorsa', tag: 'Tag della risorsa', client: 'Cliente', at: { out: 'Consegnato il', in: 'Restituito il', request: 'Consegnato il', reminder: 'Consegnato il', overdue: 'Consegnato il' }, expected: 'Restituzione prevista', note: 'Nota', by: 'Gestito da', overdueDays: 'Giorni di ritardo', thanks: 'Grazie,', footer: 'Powered by AlgaPSA', details: 'Dettagli:' },
+  it: { greeting: 'Ciao {{holder.name}},', asset: 'Asset', tag: "Tag dell'asset", client: 'Cliente', at: { out: 'Consegnato il', in: 'Restituito il', request: 'Consegnato il', reminder: 'Consegnato il', overdue: 'Consegnato il' }, expected: 'Restituzione prevista', note: 'Nota', by: 'Gestito da', overdueDays: 'Giorni di ritardo', thanks: 'Grazie,', footer: 'Powered by AlgaPSA', details: 'Dettagli:' },
   pl: { greeting: 'Dzień dobry, {{holder.name}},', asset: 'Zasób', tag: 'Tag zasobu', client: 'Klient', at: { out: 'Wydano', in: 'Zwrócono', request: 'Wydano', reminder: 'Wydano', overdue: 'Wydano' }, expected: 'Planowany zwrot', note: 'Notatka', by: 'Obsłużył(a)', overdueDays: 'Dni opóźnienia', thanks: 'Dziękujemy,', footer: 'Powered by AlgaPSA', details: 'Szczegóły:' },
   pt: { greeting: 'Olá {{holder.name}},', asset: 'Ativo', tag: 'Etiqueta do ativo', client: 'Cliente', at: { out: 'Entregue em', in: 'Devolvido em', request: 'Entregue em', reminder: 'Entregue em', overdue: 'Entregue em' }, expected: 'Devolução prevista', note: 'Nota', by: 'Tratado por', overdueDays: 'Dias de atraso', thanks: 'Obrigado,', footer: 'Powered by AlgaPSA', details: 'Detalhes:' },
   sv: { greeting: 'Hej {{holder.name}},', asset: 'Tillgång', tag: 'Tillgångsetikett', client: 'Kund', at: { out: 'Utlämnad', in: 'Återlämnad', request: 'Utlämnad', reminder: 'Utlämnad', overdue: 'Utlämnad' }, expected: 'Förväntad återlämning', note: 'Anteckning', by: 'Hanterad av', overdueDays: 'Dagar försenad', thanks: 'Med vänliga hälsningar,', footer: 'Drivs av AlgaPSA', details: 'Detaljer:' },

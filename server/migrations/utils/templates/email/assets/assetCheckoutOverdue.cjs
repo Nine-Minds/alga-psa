@@ -1,13 +1,13 @@
 /**
  * Source-of-truth: asset-checkout-overdue email template (Assets / Checkout Overdue).
- * Shared builder and context notes: ./_assetEmail.cjs
+ * Shared builder and context notes: ../../_shared/assetEmail.cjs
  *
  * Context: asset.name, asset.tag, client.name, holder.name, checkout.at (checked-out/in
  * time), checkout.expectedCheckin, checkout.note, checkout.byName, company.name; plus overdue.days (whole days overdue).
  * Every supported locale ships; the send path falls back to English.
  */
 
-const { buildAssetEmailTemplate } = require('./_assetEmail.cjs');
+const { buildAssetEmailTemplate } = require('../../_shared/assetEmail.cjs');
 
 const TEMPLATE_NAME = 'asset-checkout-overdue';
 const SUBTYPE_NAME = 'Checkout Overdue';

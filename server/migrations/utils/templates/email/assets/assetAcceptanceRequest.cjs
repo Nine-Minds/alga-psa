@@ -1,13 +1,13 @@
 /**
  * Source-of-truth: asset-acceptance-request email template (Assets / Acceptance Request).
- * Shared builder and context notes: ./_assetEmail.cjs
+ * Shared builder and context notes: ../../_shared/assetEmail.cjs
  *
  * Context: asset.name, asset.tag, client.name, holder.name, checkout.at (checked-out/in
  * time), checkout.expectedCheckin, checkout.note, checkout.byName, company.name; plus acceptance.url (acceptance link).
  * Every supported locale ships; the send path falls back to English.
  */
 
-const { buildAssetEmailTemplate } = require('./_assetEmail.cjs');
+const { buildAssetEmailTemplate } = require('../../_shared/assetEmail.cjs');
 
 const TEMPLATE_NAME = 'asset-acceptance-request';
 const SUBTYPE_NAME = 'Acceptance Request';
