@@ -8,7 +8,7 @@
       "F004"
     ],
     "description": "On migrated PostgreSQL connect two tenants to a simulated merchant. Resume pending verification, change a default, reject a cross-tenant write, rotate the installation and verify old writer and revoked connections cannot publish.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T002",

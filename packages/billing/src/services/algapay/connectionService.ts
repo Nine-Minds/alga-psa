@@ -13,6 +13,7 @@ import {
   type ConnectionCredentials,
   type ConnectionCurrent,
   type FeeSchedule,
+  type PaymentRequest,
   type RevokeConnectionRequest,
   type RevokeConnectionResponse,
 } from '@alga-psa/shared/lib/algapay';
@@ -21,6 +22,8 @@ import type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
   AlgapayConnectionStatus,
+  AlgapayInvoiceDelegationRow,
+  AlgapayMerchantMappingRow,
 } from '@alga-psa/db';
 import {
   createAlgaPayClient,
@@ -29,9 +32,29 @@ import {
   type AlgaPayServerConfig,
 } from './connectionConfig';
 import type { AlgaPayConnectionStore, AlgaPayConnectionTx, AlgapayConnectionPatch } from './connectionStore';
+import {
+  ALGAPAY_PROVIDER,
+  AlgaPayConnectionError,
+  algaPayCredentialsSecretName,
+  algaPayPollHandleSecretName,
+  isAlgaPayConnectionUsable,
+  type AlgaPayConnectionErrorCode,
+  type AlgaPaySecretStore,
+} from './types';
+
+export {
+  ALGAPAY_PROVIDER,
+  AlgaPayConnectionError,
+  algaPayCredentialsSecretName,
+  algaPayPollHandleSecretName,
+  isAlgaPayConnectionUsable,
+  type AlgaPayConnectionErrorCode,
+  type AlgaPaySecretStore,
+} from './types';
 
 /**
- * AlgaPay connection lifecycle (plan pl-9b55ce36, slice S3, CONTRACT §1–3).
+ * AlgaPay connection lifecycle, merchant routing and installation transfer
+ * (plan pl-9b55ce36, slices S3 + S4, CONTRACT §1–3).
  *
  * Secrets: the poll handle and the credentials live only in the installation secret store, under
  * tenant secrets keyed by connection id. They never reach a DB column, a log line, or a return value.
@@ -45,46 +68,17 @@ import type { AlgaPayConnectionStore, AlgaPayConnectionTx, AlgapayConnectionPatc
  * Dark: only the server actions in ../../actions/algapayConnectionActions.ts call this.
  */
 
-export interface AlgaPaySecretStore {
-  get(tenant: string, name: string): Promise<string | undefined>;
-  set(tenant: string, name: string, value: string): Promise<void>;
-  delete(tenant: string, name: string): Promise<void>;
-}
-
-export const algaPayPollHandleSecretName = (connectionId: string) => `algapay_poll_handle_${connectionId}`;
-export const algaPayCredentialsSecretName = (connectionId: string) => `algapay_credentials_${connectionId}`;
-
-export type AlgaPayConnectionErrorCode =
-  | 'not_found'
-  | 'no_credentials'
-  | 'credentials_rejected'
-  | 'invalid_state'
-  | 'identity_mismatch'
-  | 'not_connected'
-  | 'connection_unusable'
-  | 'remote_revoke_pending';
-
-export class AlgaPayConnectionError extends Error {
-  constructor(
-    readonly code: AlgaPayConnectionErrorCode,
-    message: string,
-    readonly connectionStatus?: AlgapayConnectionStatus,
-  ) {
-    super(message);
-    this.name = 'AlgaPayConnectionError';
-  }
-}
-
 export interface AlgaPayConnectionDeps {
   store: AlgaPayConnectionStore;
   secrets: AlgaPaySecretStore;
   config: AlgaPayServerConfig;
   clock?: () => Date;
   /** Override for tests (e.g. point at the simulator). */
-  clientFactory?: (accessToken?: string) => AlgaPayClient;
+  clientFactory?: (accessToken?: string, options?: { writerGeneration?: number }) => AlgaPayClient;
 }
 
 export type AlgaPayFlowState = 'awaiting_approval' | 'expired' | 'abandoned' | 'none';
+export type AlgaPayTransferState = 'awaiting_approval' | 'reconciliation_pending' | null;
 
 /** Everything a caller may learn about a connection. No secrets, handles, installation or merchant ids. */
 export interface AlgaPayConnectionView {
@@ -112,10 +106,39 @@ export interface AlgaPayConnectionView {
   revokedAt: string | null;
   /** Fees AlgaPay last advertised; null until approval completes. */
   feeSchedule: AlgaPayFeeScheduleView | null;
+  /** Last known writer generation synced from AlgaPay (null before approval completes). */
+  writerGeneration: number | null;
+  /** Active transfer stage if an installation transfer / writer rotation is in progress. */
+  transferState: AlgaPayTransferState;
+  /** True if this installation was fenced as a stale writer. */
+  writerFenced: boolean;
   /** Whether outbound attempts may run now (the guard's verdict). */
   usable: boolean;
   /** Restricted/offline/pending-requirements connections can run reauthorize. */
   canReauthorize: boolean;
+}
+
+export interface AlgaPayMerchantMappingView {
+  mappingId: string;
+  connectionId: string;
+  provider: string;
+  isDefault: boolean;
+  status: AlgapayMerchantMappingRow['status'];
+  writerGeneration: number;
+  merchantDisplayName: string | null;
+  merchantCountry: string | null;
+  supportedCurrencies: string[];
+  connectionStatus: AlgapayConnectionStatus;
+  usable: boolean;
+}
+
+export interface AlgaPayTransferReconciliationResult {
+  view: AlgaPayConnectionView;
+  writerGeneration: number;
+  snapshotId: string;
+  highWaterCursor: string;
+  highWaterSequence: number;
+  reconciledDelegationCount: number;
 }
 
 export interface AlgaPayFeeScheduleView {
@@ -133,6 +156,20 @@ export interface AlgaPayFeeScheduleView {
 export interface AlgaPayApproval {
   approvalUrl: string;
   expiresAt: string;
+}
+
+export interface InitiateAlgaPayTransferOptions {
+  reason?: 'transfer' | 'writer_rotation';
+  /** Optional target installation ID; defaults to the service's configured installationId. */
+  targetInstallationId?: string;
+}
+
+export interface ReconcileAlgaPayTransferOptions {
+  /**
+   * Optional resolver mapping a local delegation row to its remote `external_reference`.
+   * Defaults to matching either `delegation.invoice_id` or `delegation.delegation_id`.
+   */
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
 
 const TOKEN_SKEW_MS = 30_000;
@@ -218,14 +255,10 @@ const REAUTHORIZABLE: ReadonlySet<AlgapayConnectionStatus> = new Set([
   'offline',
 ]);
 
-/** The single rule for whether new outbound attempts may start. */
-export function isAlgaPayConnectionUsable(row: Pick<AlgapayConnectionRow, 'status' | 'revoked_at'> | null): boolean {
-  return !!row && row.status === 'ready' && !row.revoked_at;
-}
-
 /**
- * The one gate later slices call before any outbound attempt. Refuses unless the tenant's latest
- * connection is `ready` and not revoked.
+ * S3 connection-level usability check. Refuses unless the tenant's latest connection is `ready`
+ * and not revoked/fenced/transferring. Downstream outbound publishers should prefer the full
+ * S4 publish gate (`assertAlgaPayPublishAllowed` / `withAlgaPayPublishGate`).
  */
 export async function assertAlgaPayConnectionUsable(
   store: Pick<AlgaPayConnectionStore, 'latest'>,
@@ -280,6 +313,7 @@ export function mapConnectionCurrentToPatch(
     pending_requirements: [...current.pending_requirements],
     remote_status: current.status,
     remote_connection_id: current.connection_id,
+    writer_generation: current.writer_generation,
     terms: { ...current.active_terms_reference },
     degraded_reason: current.health.degraded_reason ?? null,
     fee_schedule: current.fee_schedule ? structuredClone(current.fee_schedule) : null,
@@ -337,8 +371,31 @@ export function toConnectionView(row: AlgapayConnectionRow): AlgaPayConnectionVi
     remoteRevokeDetail: caps.remote_revoke_pending?.detail ?? null,
     revokedAt: row.revoked_at ? new Date(row.revoked_at).toISOString() : null,
     feeSchedule: toFeeScheduleView(caps.fee_schedule),
+    writerGeneration: typeof caps.writer_generation === 'number' ? caps.writer_generation : null,
+    transferState: caps.transfer?.state ?? null,
+    writerFenced: !!caps.writer_fenced,
     usable: isAlgaPayConnectionUsable(row),
     canReauthorize: REAUTHORIZABLE.has(row.status),
+  };
+}
+
+export function toMerchantMappingView(
+  mapping: AlgapayMerchantMappingRow,
+  connection: AlgapayConnectionRow,
+): AlgaPayMerchantMappingView {
+  const merchant = connection.capabilities?.merchant ?? null;
+  return {
+    mappingId: mapping.mapping_id,
+    connectionId: mapping.connection_id,
+    provider: mapping.provider,
+    isDefault: mapping.is_default,
+    status: mapping.status,
+    writerGeneration: mapping.writer_generation,
+    merchantDisplayName: merchant?.display_name ?? null,
+    merchantCountry: merchant?.country ?? null,
+    supportedCurrencies: merchant ? [...merchant.supported_currencies] : [],
+    connectionStatus: connection.status,
+    usable: mapping.status === 'active' && isAlgaPayConnectionUsable(connection),
   };
 }
 
@@ -354,10 +411,14 @@ export class AlgaPayConnectionService {
     this.clock = deps.clock ?? (() => new Date());
   }
 
-  private client(accessToken?: string): AlgaPayClient {
+  private client(accessToken?: string, options?: { writerGeneration?: number }): AlgaPayClient {
     return this.deps.clientFactory
-      ? this.deps.clientFactory(accessToken)
-      : createAlgaPayClient(this.deps.config, { accessToken, clock: this.clock });
+      ? this.deps.clientFactory(accessToken, options)
+      : createAlgaPayClient(this.deps.config, {
+          accessToken,
+          writerGeneration: options?.writerGeneration,
+          clock: this.clock,
+        });
   }
 
   // ── Reads ────────────────────────────────────────────────────────────────
@@ -374,16 +435,105 @@ export class AlgaPayConnectionService {
     return assertAlgaPayConnectionUsable(this.deps.store, tenant);
   }
 
-  // ── Start / restart ──────────────────────────────────────────────────────
+  /** Lists all merchant mappings for the tenant (no secrets or raw merchant_ref). */
+  async listMerchantMappings(tenant: string): Promise<AlgaPayMerchantMappingView[]> {
+    const [mappings, connections] = await Promise.all([
+      this.deps.store.listMappings(tenant),
+      this.deps.store.listConnections(tenant),
+    ]);
+    const connById = new Map(connections.map((c) => [c.connection_id, c]));
+    return mappings.flatMap((mapping) => {
+      const conn = connById.get(mapping.connection_id);
+      return conn ? [toMerchantMappingView(mapping, conn)] : [];
+    });
+  }
+
+  /**
+   * Switches the tenant's active default merchant mapping. Affects future obligations only;
+   * existing `algapay_invoice_delegations` rows are never modified.
+   */
+  async setDefaultMerchant(tenant: string, mappingId: string): Promise<AlgaPayMerchantMappingView> {
+    return this.deps.store.transaction(tenant, async (tx) => {
+      const mapping = await tx.findMappingById(tenant, mappingId);
+      if (!mapping) {
+        throw new AlgaPayConnectionError('not_found', 'AlgaPay merchant mapping not found.');
+      }
+      if (mapping.status !== 'active') {
+        throw new AlgaPayConnectionError(
+          'mapping_not_active',
+          `Cannot set default merchant while mapping status is ${mapping.status}.`,
+        );
+      }
+      const connection = await tx.findById(tenant, mapping.connection_id);
+      if (!connection) {
+        throw new AlgaPayConnectionError('not_found', 'AlgaPay connection not found for merchant mapping.');
+      }
+      if (connection.capabilities?.remote_revoke_pending) {
+        throw new AlgaPayConnectionError(
+          'remote_revoke_pending',
+          'Cannot select a merchant whose connection has a pending remote revoke.',
+          connection.status,
+        );
+      }
+      if (connection.revoked_at || connection.status === 'disconnected') {
+        throw new AlgaPayConnectionError(
+          'connection_unusable',
+          'Cannot select a merchant on a disconnected or revoked connection.',
+          connection.status,
+        );
+      }
+      if (connection.capabilities?.writer_fenced) {
+        throw new AlgaPayConnectionError(
+          'stale_writer_generation',
+          'Cannot select a merchant on a fenced stale-writer connection.',
+          connection.status,
+        );
+      }
+      if (connection.installation_ref !== deriveInstallationRef(this.deps.config)) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          'Cannot select a merchant belonging to a different installation before authorized transfer.',
+          connection.status,
+        );
+      }
+      if (connection.capabilities?.transfer) {
+        throw new AlgaPayConnectionError(
+          'transfer_reconciliation_pending',
+          'Cannot select a merchant while an installation transfer is pending reconciliation.',
+          connection.status,
+        );
+      }
+      if (!isAlgaPayConnectionUsable(connection)) {
+        throw new AlgaPayConnectionError(
+          'connection_unusable',
+          `Cannot select a merchant on a ${connection.status} connection.`,
+          connection.status,
+        );
+      }
+
+      // Clear any previous default before activating the target so algapay_merchant_mappings_default_ux holds.
+      await tx.clearDefaultMappings(tenant, mapping.mapping_id);
+      const updated = mapping.is_default
+        ? mapping
+        : await tx.updateMapping(tenant, mapping.connection_id, mapping.mapping_id, { is_default: true });
+      return toMerchantMappingView(updated, connection);
+    });
+  }
+
+  // ── Start / restart / connect additional merchant ────────────────────────
 
   /**
    * Begins (or restarts) hosted onboarding. Reuses the tenant's row when it is still awaiting
-   * authorization (abandoned or expired flows simply get a new poll handle). A connection that already
-   * has a remote identity is resumed from local state and refreshed via GET current instead.
+   * authorization (abandoned or expired flows simply get a new poll handle). By default, a connection
+   * that already has a remote identity is resumed from local state and refreshed via GET current; pass
+   * `{ allowAdditional: true }` (or call `connectAdditionalMerchant`) to onboard a second merchant
+   * connection for the same tenant.
    */
   async start(
     tenant: string,
+    options?: { allowAdditional?: boolean },
   ): Promise<{ view: AlgaPayConnectionView; approval: AlgaPayApproval | null }> {
+    const allowAdditional = options?.allowAdditional === true;
     // An unconfirmed revoke must stay the tenant's latest row so it remains visible and retryable. Replay
     // it once; a new connection may start only after AlgaPay confirmed it (and cleanup finished).
     const before = await this.deps.store.latest(tenant);
@@ -399,7 +549,7 @@ export class AlgaPayConnectionService {
           existing.status,
         );
       }
-      if (existing && existing.status !== 'disconnected' && existing.status !== 'pending_authorization') {
+      if (!allowAdditional && existing && existing.status !== 'disconnected' && existing.status !== 'pending_authorization') {
         return existing;
       }
       const installationRef = deriveInstallationRef(this.deps.config);
@@ -433,17 +583,34 @@ export class AlgaPayConnectionService {
     return { view, approval: null };
   }
 
+  /** Onboards an additional merchant connection for a tenant that already has an active connection. */
+  async connectAdditionalMerchant(
+    tenant: string,
+  ): Promise<{ view: AlgaPayConnectionView; approval: AlgaPayApproval }> {
+    const result = await this.start(tenant, { allowAdditional: true });
+    if (!result.approval) {
+      throw new AlgaPayConnectionError(
+        'invalid_state',
+        'Expected a fresh onboarding approval URL when connecting an additional merchant.',
+        result.view.status,
+      );
+    }
+    return { view: result.view, approval: result.approval };
+  }
+
   private async beginFlow(
     tx: AlgaPayConnectionTx,
     tenant: string,
     row: AlgapayConnectionRow,
     call: () => Promise<{ poll_handle: string; approval_url: string; expires_at: string }>,
+    extraCapabilities?: Partial<AlgapayConnectionStateJson>,
   ): Promise<AlgaPayApproval> {
     const response = await call();
     await this.deps.secrets.set(tenant, algaPayPollHandleSecretName(row.connection_id), response.poll_handle);
     await tx.update(tenant, row.connection_id, {
       capabilities: {
         ...(row.capabilities ?? {}),
+        ...(extraCapabilities ?? {}),
         flow: { state: 'awaiting_approval', expires_at: response.expires_at },
       },
     });
@@ -455,6 +622,8 @@ export class AlgaPayConnectionService {
   /**
    * Polls the outbound exchange once. Pending leaves the row untouched. Approval is exchanged exactly
    * once: the poll handle is the only gate, and it is removed as soon as the exchange is applied.
+   * Also completes authorized transfer exchanges (rotating writer_generation while keeping mapping
+   * status = 'transferring' until `reconcileTransfer` succeeds).
    */
   async poll(tenant: string, connectionId?: string): Promise<AlgaPayConnectionView> {
     return this.deps.store.transaction(tenant, async (tx) => {
@@ -489,6 +658,44 @@ export class AlgaPayConnectionService {
 
       if (result.status === 'pending_approval') return toConnectionView(row);
 
+      const pendingTransfer = caps.transfer?.state === 'awaiting_approval' ? caps.transfer : null;
+      if (pendingTransfer) {
+        this.assertTransferIdentity(row, pendingTransfer.target_installation_ref, result.connection);
+        if (result.connection.writer_generation <= pendingTransfer.previous_writer_generation) {
+          throw new AlgaPayConnectionError(
+            'stale_writer_generation',
+            `Transfer exchange did not advance writer generation (previous ${pendingTransfer.previous_writer_generation}, received ${result.connection.writer_generation}).`,
+            row.status,
+          );
+        }
+        await this.deps.secrets.set(
+          tenant,
+          algaPayCredentialsSecretName(row.connection_id),
+          JSON.stringify(result.credentials),
+        );
+        const patch = mapConnectionCurrentToPatch(result.connection, caps);
+        patch.installation_ref = result.connection.installation_reference;
+        patch.capabilities = {
+          ...patch.capabilities,
+          flow: { state: 'none', expires_at: null },
+          writer_fenced: null,
+          transfer: {
+            ...pendingTransfer,
+            state: 'reconciliation_pending',
+            rotated_writer_generation: result.connection.writer_generation,
+            exchanged_at: this.clock().toISOString(),
+          },
+        };
+        const updated = await tx.update(tenant, row.connection_id, patch);
+        await this.syncMappingAfterExchange(tx, tenant, updated, result.connection, { keepTransferring: true });
+        await this.deps.secrets.delete(tenant, handleName);
+        if (updated.status === 'disconnected') {
+          await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
+          await this.cleanupAfterRemoteDisconnect(tenant, updated);
+        }
+        return toConnectionView(updated);
+      }
+
       this.assertIdentity(row, result.connection);
       await this.deps.secrets.set(
         tenant,
@@ -496,10 +703,14 @@ export class AlgaPayConnectionService {
         JSON.stringify(result.credentials),
       );
       const patch = mapConnectionCurrentToPatch(result.connection, caps);
-      patch.capabilities = { ...patch.capabilities, flow: { state: 'none', expires_at: null } };
+      patch.capabilities = { ...patch.capabilities, flow: { state: 'none', expires_at: null }, writer_fenced: null };
       const updated = await tx.update(tenant, row.connection_id, patch);
+      await this.syncMappingAfterExchange(tx, tenant, updated, result.connection, { keepTransferring: false });
       await this.deps.secrets.delete(tenant, handleName);
-      if (updated.status === 'disconnected') await this.cleanupAfterRemoteDisconnect(tenant, updated);
+      if (updated.status === 'disconnected') {
+        await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
+        await this.cleanupAfterRemoteDisconnect(tenant, updated);
+      }
       return toConnectionView(updated);
     });
   }
@@ -543,9 +754,58 @@ export class AlgaPayConnectionService {
       client.getCurrentConnection(),
     );
     this.assertIdentity(row, current);
+
+    const existingMapping = await tx.findMappingByMerchant(
+      tenant,
+      row.connection_id,
+      current.merchant.merchant_id,
+      ALGAPAY_PROVIDER,
+    );
+    const localGen = existingMapping?.writer_generation ?? row.capabilities?.writer_generation ?? null;
+    const transferActive = !!row.capabilities?.transfer;
+
+    // Detect out-of-band remote writer rotation: never silently adopt a newer writer generation
+    // on a plain refresh without an authorized transfer exchange + reconciliation.
+    if (
+      !transferActive &&
+      current.status !== 'revoked' &&
+      localGen !== null &&
+      current.writer_generation > localGen
+    ) {
+      const fenced = await tx.update(tenant, row.connection_id, {
+        status: 'offline',
+        health: 'degraded',
+        capabilities: {
+          ...(row.capabilities ?? {}),
+          degraded_reason: 'stale_writer_generation',
+          writer_fenced: {
+            reason: 'stale_writer_generation',
+            detected_at: this.clock().toISOString(),
+            local_writer_generation: localGen,
+          },
+        },
+      });
+      await tx.updateMappingsByConnection(tenant, row.connection_id, { status: 'retired', is_default: false });
+      return fenced;
+    }
+
     const patch = mapConnectionCurrentToPatch(current, row.capabilities ?? {});
+    if (row.capabilities?.writer_fenced && patch.status !== 'disconnected') {
+      patch.status = 'offline';
+      patch.health = 'degraded';
+      patch.capabilities = {
+        ...patch.capabilities,
+        degraded_reason: 'stale_writer_generation',
+        writer_fenced: row.capabilities.writer_fenced,
+      };
+    }
     const updated = await tx.update(tenant, row.connection_id, patch);
-    if (updated.status === 'disconnected') await this.cleanupAfterRemoteDisconnect(tenant, updated);
+    if (updated.status === 'disconnected') {
+      await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
+      await this.cleanupAfterRemoteDisconnect(tenant, updated);
+    } else if (!updated.capabilities?.writer_fenced) {
+      await this.syncMappingAfterRefresh(tx, tenant, updated, current);
+    }
     return updated;
   }
 
@@ -558,7 +818,97 @@ export class AlgaPayConnectionService {
     });
   }
 
-  // ── Reauthorize ──────────────────────────────────────────────────────────
+  // ── Merchant mapping synchronization helpers ─────────────────────────────
+
+  private async syncMappingAfterExchange(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    connection: AlgapayConnectionRow,
+    current: ConnectionCurrent,
+    options: { keepTransferring: boolean },
+  ): Promise<AlgapayMerchantMappingRow> {
+    const merchantRef = current.merchant.merchant_id;
+    const existing = await tx.findMappingByMerchant(tenant, connection.connection_id, merchantRef, ALGAPAY_PROVIDER);
+    const targetStatus: AlgapayMerchantMappingRow['status'] =
+      connection.status === 'disconnected'
+        ? 'retired'
+        : options.keepTransferring
+          ? 'transferring'
+          : 'active';
+
+    if (options.keepTransferring) {
+      // Keep every non-retired mapping on this connection fenced as `transferring` with the rotated generation.
+      const connMappings = await tx.listMappings(tenant, { connectionId: connection.connection_id });
+      for (const m of connMappings) {
+        if (m.status !== 'retired') {
+          await tx.updateMapping(tenant, connection.connection_id, m.mapping_id, {
+            writer_generation: current.writer_generation,
+            status: 'transferring',
+          });
+        }
+      }
+    }
+
+    if (existing) {
+      let isDefault = existing.is_default;
+      if (targetStatus === 'retired') {
+        isDefault = false;
+      } else if (targetStatus === 'active' && !isDefault) {
+        const activeDefault = await tx.findDefaultMapping(tenant);
+        if (!activeDefault) isDefault = true;
+      }
+      return tx.updateMapping(tenant, connection.connection_id, existing.mapping_id, {
+        writer_generation: current.writer_generation,
+        status: targetStatus,
+        is_default: isDefault,
+      });
+    }
+
+    const activeDefault = targetStatus === 'active' ? await tx.findDefaultMapping(tenant) : null;
+    return tx.insertMapping(tenant, {
+      connection_id: connection.connection_id,
+      merchant_ref: merchantRef,
+      provider: ALGAPAY_PROVIDER,
+      writer_generation: current.writer_generation,
+      status: targetStatus,
+      is_default: targetStatus === 'active' && !activeDefault,
+    });
+  }
+
+  private async syncMappingAfterRefresh(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    connection: AlgapayConnectionRow,
+    current: ConnectionCurrent,
+  ): Promise<void> {
+    const merchantRef = current.merchant.merchant_id;
+    const existing = await tx.findMappingByMerchant(tenant, connection.connection_id, merchantRef, ALGAPAY_PROVIDER);
+    const transferring = !!connection.capabilities?.transfer;
+    if (existing) {
+      if (existing.status === 'retired' || existing.status === 'transferring' || transferring) {
+        return;
+      }
+      if (existing.writer_generation !== current.writer_generation) {
+        await tx.updateMapping(tenant, connection.connection_id, existing.mapping_id, {
+          writer_generation: current.writer_generation,
+        });
+      }
+      return;
+    }
+
+    const status: AlgapayMerchantMappingRow['status'] = transferring ? 'transferring' : 'active';
+    const activeDefault = status === 'active' ? await tx.findDefaultMapping(tenant) : null;
+    await tx.insertMapping(tenant, {
+      connection_id: connection.connection_id,
+      merchant_ref: merchantRef,
+      provider: ALGAPAY_PROVIDER,
+      writer_generation: current.writer_generation,
+      status,
+      is_default: status === 'active' && !activeDefault,
+    });
+  }
+
+  // ── Reauthorize (S3 recovery) ────────────────────────────────────────────
 
   /** Allowed while restricted, offline or pending requirements. Returns a fresh approval URL. */
   async reauthorize(
@@ -591,12 +941,362 @@ export class AlgaPayConnectionService {
     }
   }
 
+  // ── Authorized Installation Transfer (S4) ────────────────────────────────
+
+  /**
+   * Step 1 of authorized installation transfer / writer rotation:
+   * - Rejects disconnected, pending_authorization, revoked, or remote_revoke_pending connections.
+   * - Immediately fences the connection's merchant mapping(s) into `status = 'transferring'`.
+   * - Requests reauthorization from AlgaPay with the target installation reference and stores the
+   *   single-use poll handle in the secret store.
+   */
+  async initiateTransfer(
+    tenant: string,
+    connectionId?: string,
+    options?: InitiateAlgaPayTransferOptions,
+  ): Promise<{ view: AlgaPayConnectionView; approval: AlgaPayApproval }> {
+    const reason = options?.reason ?? 'transfer';
+    const targetInstallationRef = options?.targetInstallationId
+      ? deriveInstallationRef({
+          installationId: options.targetInstallationId,
+          environment: this.deps.config.environment,
+        })
+      : deriveInstallationRef(this.deps.config);
+
+    try {
+      return await this.deps.store.transaction(tenant, async (tx) => {
+        const row = await this.load(tx, tenant, connectionId);
+        if (
+          row.status === 'disconnected' ||
+          row.status === 'pending_authorization' ||
+          row.revoked_at ||
+          row.capabilities?.remote_revoke_pending
+        ) {
+          throw new AlgaPayConnectionError(
+            'invalid_state',
+            `Cannot initiate transfer for a ${row.status} connection.`,
+            row.status,
+          );
+        }
+        if (row.capabilities?.transfer?.state === 'reconciliation_pending') {
+          throw new AlgaPayConnectionError(
+            'transfer_reconciliation_pending',
+            'A transfer exchange is already awaiting snapshot reconciliation; call reconcileTransfer first.',
+            row.status,
+          );
+        }
+
+        const connMappings = await tx.listMappings(tenant, { connectionId: row.connection_id });
+        const maxMappingGen = connMappings.reduce((max, m) => Math.max(max, m.writer_generation), 0);
+        const previousWriterGeneration = Math.max(
+          1,
+          maxMappingGen,
+          typeof row.capabilities?.writer_generation === 'number' ? row.capabilities.writer_generation : 1,
+        );
+
+        // Immediately fence active mappings into `transferring` so no outbound publish can proceed.
+        for (const m of connMappings) {
+          if (m.status !== 'retired' || row.capabilities?.writer_fenced) {
+            await tx.updateMapping(tenant, row.connection_id, m.mapping_id, { status: 'transferring' });
+          }
+        }
+
+        const transferMeta: NonNullable<AlgapayConnectionStateJson['transfer']> = {
+          state: 'awaiting_approval',
+          reason,
+          target_installation_ref: targetInstallationRef,
+          previous_writer_generation: previousWriterGeneration,
+          rotated_writer_generation: null,
+          started_at: this.clock().toISOString(),
+          exchanged_at: null,
+        };
+
+        const approval = await this.beginFlow(
+          tx,
+          tenant,
+          row,
+          () =>
+            this.withCredentials(row, this.persistedHolder(tenant, row.connection_id), (client) =>
+              client.reauthorizeConnection({ installation_reference: targetInstallationRef, reason }),
+            ),
+          { transfer: transferMeta },
+        );
+        const updated = await tx.findById(tenant, row.connection_id);
+        return { view: toConnectionView(updated ?? row), approval };
+      });
+    } catch (error) {
+      if (error instanceof AlgaPayConnectionError && error.code === 'credentials_rejected') {
+        await this.markOffline(tenant, connectionId);
+      }
+      throw error;
+    }
+  }
+
+  /** Step 2 of authorized transfer: exchanges the approved transfer poll handle and rotates credentials/generation. */
+  async completeTransferExchange(tenant: string, connectionId?: string): Promise<AlgaPayConnectionView> {
+    return this.poll(tenant, connectionId);
+  }
+
+  /**
+   * Step 3 of authorized installation transfer:
+   * Fetches the full consistent remote snapshot using the rotated credentials and new writer generation,
+   * reconciles local `algapay_invoice_delegations` (preserving immutable routing and rejecting mismatches),
+   * advances `algapay_event_cursors`, and atomically unblocks the mapping (`status = 'active'`) only after
+   * reconciliation succeeds. Any failure rolls back the transaction and leaves the new writer blocked.
+   */
+  async reconcileTransfer(
+    tenant: string,
+    connectionId?: string,
+    options?: ReconcileAlgaPayTransferOptions,
+  ): Promise<AlgaPayTransferReconciliationResult> {
+    return this.deps.store.transaction(tenant, async (tx) => {
+      const row = await this.load(tx, tenant, connectionId);
+      if (row.status === 'disconnected' || row.revoked_at || row.capabilities?.remote_revoke_pending) {
+        throw new AlgaPayConnectionError(
+          'invalid_state',
+          `Cannot reconcile transfer for a ${row.status} connection.`,
+          row.status,
+        );
+      }
+      const transfer = row.capabilities?.transfer;
+      if (!transfer || transfer.state !== 'reconciliation_pending') {
+        throw new AlgaPayConnectionError(
+          'invalid_state',
+          'Connection does not have a completed transfer exchange awaiting reconciliation.',
+          row.status,
+        );
+      }
+      const expectedInstallationRef = deriveInstallationRef(this.deps.config);
+      if (row.installation_ref !== expectedInstallationRef) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          'Transfer reconciliation must run on the target installation matching the rotated installation reference.',
+          row.status,
+        );
+      }
+      const targetGeneration = transfer.rotated_writer_generation ?? row.capabilities?.writer_generation ?? 0;
+      if (!Number.isInteger(targetGeneration) || targetGeneration <= transfer.previous_writer_generation) {
+        throw new AlgaPayConnectionError(
+          'stale_writer_generation',
+          `Cannot reconcile transfer without a strictly advanced writer generation (previous ${transfer.previous_writer_generation}, current ${targetGeneration}).`,
+          row.status,
+        );
+      }
+
+      const snapshot = await this.withCredentials(
+        row,
+        this.persistedHolder(tenant, row.connection_id),
+        (client) => client.fetchCompleteSnapshot(),
+        { writerGeneration: targetGeneration },
+      );
+
+      const mappings = await tx.listMappings(tenant, { connectionId: row.connection_id });
+      const mappingById = new Map(mappings.map((m) => [m.mapping_id, m]));
+      const delegations = await tx.listDelegationsByConnection(tenant, row.connection_id);
+
+      const reconciledCount = await this.reconcileDelegationsFromSnapshot(
+        tx,
+        tenant,
+        row.connection_id,
+        targetGeneration,
+        mappingById,
+        delegations,
+        snapshot.open_payment_requests,
+        options?.externalReferenceResolver,
+      );
+
+      await tx.upsertEventCursor(tenant, row.connection_id, {
+        cursor: snapshot.high_water_cursor,
+        last_sequence: snapshot.high_water_sequence,
+        last_polled_at: this.clock(),
+      });
+
+      // Atomically unblock transferring mappings -> active while preserving single-default uniqueness.
+      const transferringMappings = mappings.filter((m) => m.status === 'transferring');
+      const existingActiveDefault = await tx.findDefaultMapping(tenant);
+      let defaultAssigned = !!existingActiveDefault;
+
+      for (const mapping of transferringMappings) {
+        let shouldBeDefault = false;
+        if (!defaultAssigned && mapping.is_default) {
+          shouldBeDefault = true;
+          defaultAssigned = true;
+        }
+        await tx.updateMapping(tenant, row.connection_id, mapping.mapping_id, {
+          status: 'active',
+          writer_generation: targetGeneration,
+          is_default: shouldBeDefault,
+        });
+      }
+
+      if (!defaultAssigned && transferringMappings.length > 0) {
+        const first = transferringMappings[0];
+        await tx.updateMapping(tenant, row.connection_id, first.mapping_id, { is_default: true });
+      }
+
+      const updated = await tx.update(tenant, row.connection_id, {
+        last_sync_at: this.clock(),
+        capabilities: {
+          ...(row.capabilities ?? {}),
+          writer_generation: targetGeneration,
+          transfer: null,
+          writer_fenced: null,
+        },
+      });
+
+      return {
+        view: toConnectionView(updated),
+        writerGeneration: targetGeneration,
+        snapshotId: snapshot.snapshot_id,
+        highWaterCursor: snapshot.high_water_cursor,
+        highWaterSequence: snapshot.high_water_sequence,
+        reconciledDelegationCount: reconciledCount,
+      };
+    });
+  }
+
+  private async reconcileDelegationsFromSnapshot(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    connectionId: string,
+    targetGeneration: number,
+    mappingById: Map<string, AlgapayMerchantMappingRow>,
+    delegations: AlgapayInvoiceDelegationRow[],
+    openRequests: PaymentRequest[],
+    externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string,
+  ): Promise<number> {
+    const byRequestId = new Map<string, PaymentRequest>();
+    const byExternalRef = new Map<string, PaymentRequest>();
+    for (const req of openRequests) {
+      if (byRequestId.has(req.request_id)) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Snapshot contained duplicate payment request id "${req.request_id}".`,
+        );
+      }
+      if (byExternalRef.has(req.external_reference)) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Snapshot contained duplicate external_reference "${req.external_reference}".`,
+        );
+      }
+      byRequestId.set(req.request_id, req);
+      byExternalRef.set(req.external_reference, req);
+    }
+
+    // Build reverse ownership map of all local delegations' known external references so a remote
+    // request pinned to delegation A can never carry delegation B's external_reference.
+    const delegationRefs = new Map<string, Set<string>>();
+    const ownerByExternalRef = new Map<string, string>();
+    for (const d of delegations) {
+      const mapping = mappingById.get(d.mapping_id);
+      if (
+        !mapping ||
+        mapping.connection_id !== d.connection_id ||
+        mapping.merchant_ref !== d.merchant_ref ||
+        mapping.provider !== d.provider
+      ) {
+        throw new AlgaPayConnectionError(
+          'immutable_routing',
+          `Local delegation ${d.delegation_id} does not match its pinned merchant mapping on connection ${connectionId}.`,
+        );
+      }
+      const refs = new Set<string>(
+        externalReferenceResolver ? [externalReferenceResolver(d)] : [d.invoice_id, d.delegation_id],
+      );
+      delegationRefs.set(d.delegation_id, refs);
+      for (const ref of refs) {
+        ownerByExternalRef.set(ref, d.delegation_id);
+      }
+    }
+
+    const claimedRequestIds = new Set<string>();
+    let reconciled = 0;
+
+    for (const d of delegations) {
+      const expectedRefs = delegationRefs.get(d.delegation_id)!;
+      const byIdMatch = d.remote_request_id ? byRequestId.get(d.remote_request_id) : undefined;
+      let byRefMatch: PaymentRequest | undefined;
+      for (const ref of expectedRefs) {
+        const hit = byExternalRef.get(ref);
+        if (hit) {
+          if (byRefMatch && byRefMatch.request_id !== hit.request_id) {
+            throw new AlgaPayConnectionError(
+              'identity_mismatch',
+              `Snapshot contains conflicting payment requests for delegation ${d.delegation_id}.`,
+            );
+          }
+          byRefMatch = hit;
+        }
+      }
+
+      if (byIdMatch && byRefMatch && byIdMatch.request_id !== byRefMatch.request_id) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Delegation ${d.delegation_id} remote_request_id "${d.remote_request_id}" conflicts with snapshot request "${byRefMatch.request_id}" for external_reference "${byRefMatch.external_reference}".`,
+        );
+      }
+      if (!byIdMatch && byRefMatch && d.remote_request_id && d.remote_request_id !== byRefMatch.request_id) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Delegation ${d.delegation_id} expects remote_request_id "${d.remote_request_id}", but snapshot mapped external_reference "${byRefMatch.external_reference}" to "${byRefMatch.request_id}".`,
+        );
+      }
+
+      const matched = byIdMatch ?? byRefMatch;
+      if (!matched) continue;
+
+      if (byIdMatch) {
+        const refOwner = ownerByExternalRef.get(matched.external_reference);
+        if (refOwner && refOwner !== d.delegation_id) {
+          throw new AlgaPayConnectionError(
+            'identity_mismatch',
+            `Snapshot request "${matched.request_id}" has external_reference "${matched.external_reference}" owned by a different local delegation.`,
+          );
+        }
+        if (externalReferenceResolver && !expectedRefs.has(matched.external_reference)) {
+          throw new AlgaPayConnectionError(
+            'identity_mismatch',
+            `Snapshot request "${matched.request_id}" external_reference "${matched.external_reference}" does not match delegation ${d.delegation_id}.`,
+          );
+        }
+      }
+
+      if (claimedRequestIds.has(matched.request_id)) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Multiple local delegations matched snapshot request "${matched.request_id}".`,
+        );
+      }
+      claimedRequestIds.add(matched.request_id);
+
+      if (matched.revision < d.revision) {
+        throw new AlgaPayConnectionError(
+          'identity_mismatch',
+          `Snapshot request "${matched.request_id}" revision ${matched.revision} is behind local delegation revision ${d.revision}.`,
+        );
+      }
+
+      await tx.updateDelegationReconciliation(tenant, connectionId, d.delegation_id, {
+        remote_request_id: matched.request_id,
+        revision: matched.revision,
+        state: matched.state,
+        authority_expires_at: new Date(matched.collection.authority_until),
+        writer_generation: targetGeneration,
+      });
+      reconciled += 1;
+    }
+
+    return reconciled;
+  }
+
   // ── Revoke ───────────────────────────────────────────────────────────────
 
   /**
    * Two steps, each its own tenant-locked transaction.
    *
-   * 1. Local cut (immediate, atomic): status `disconnected`, health `revoked`, `revoked_at`, and
+   * 1. Local cut (immediate, atomic): status `disconnected`, health `revoked`, `revoked_at`,
+   *    mappings retired (`status = 'retired', is_default = false`, rows preserved), and
    *    `remote_revoke_pending` set with the revoke intent (one Idempotency-Key and the exact request body).
    *    The poll handle is deleted; the credentials are kept. The usability guards refuse a disconnected
    *    row from this moment on.
@@ -605,7 +1305,7 @@ export class AlgaPayConnectionService {
    *
    * If step 2 fails or the process dies between the steps the row stays disconnected and pending; calling
    * `revoke` again, `retryRemoteRevoke` or the retry action finishes it, replaying the same intent.
-   * No financial row is touched.
+   * No financial or mapping row is deleted.
    */
   async revoke(
     tenant: string,
@@ -652,8 +1352,14 @@ export class AlgaPayConnectionService {
         capabilities: {
           ...(row.capabilities ?? {}),
           flow: { state: 'none', expires_at: null },
+          transfer: null,
           remote_revoke_pending: pending,
         },
+      });
+      // Retire mappings atomically with the local cut while preserving all mapping, delegation & financial rows.
+      await tx.updateMappingsByConnection(tenant, row.connection_id, {
+        status: 'retired',
+        is_default: false,
       });
       // Only the poll handle goes now. The credentials stay until AlgaPay confirms the revoke.
       await this.deps.secrets.delete(tenant, algaPayPollHandleSecretName(row.connection_id));
@@ -815,6 +1521,28 @@ export class AlgaPayConnectionService {
     }
   }
 
+  private assertTransferIdentity(
+    row: AlgapayConnectionRow,
+    targetInstallationRef: string,
+    current: ConnectionCurrent,
+  ): void {
+    const expectedRemoteId = row.capabilities?.remote_connection_id;
+    if (expectedRemoteId && current.connection_id !== expectedRemoteId) {
+      throw new AlgaPayConnectionError(
+        'identity_mismatch',
+        'Transfer exchange returned a different remote connection id.',
+        row.status,
+      );
+    }
+    if (current.tenant_reference !== row.tenant_ref || current.installation_reference !== targetInstallationRef) {
+      throw new AlgaPayConnectionError(
+        'identity_mismatch',
+        'Transfer exchange does not match this tenant and target installation.',
+        row.status,
+      );
+    }
+  }
+
   /**
    * The remote side already reports the connection as revoked, so the credentials are no longer needed
    * unless a local revoke is still pending (unconfirmed, or confirmed with cleanup outstanding). Then they
@@ -842,6 +1570,7 @@ export class AlgaPayConnectionService {
     row: AlgapayConnectionRow,
     holder: CredentialsHolder,
     fn: (client: AlgaPayClient) => Promise<T>,
+    options?: { writerGeneration?: number },
   ): Promise<T> {
     if (row.status === 'disconnected' || row.revoked_at) {
       throw new AlgaPayConnectionError(
@@ -850,7 +1579,7 @@ export class AlgaPayConnectionService {
         row.status,
       );
     }
-    return this.runWithCredentials(holder, fn);
+    return this.runWithCredentials(holder, fn, options);
   }
 
   /**
@@ -876,6 +1605,7 @@ export class AlgaPayConnectionService {
   private async runWithCredentials<T>(
     holder: CredentialsHolder,
     fn: (client: AlgaPayClient) => Promise<T>,
+    options?: { writerGeneration?: number },
   ): Promise<T> {
     let credentials = await holder.get();
     if (!credentials) throw new AlgaPayConnectionError('no_credentials', 'AlgaPay credentials are not available.');
@@ -900,11 +1630,11 @@ export class AlgaPayConnectionService {
       credentials = await rotate();
     }
     try {
-      return await fn(this.client(credentials.access_token));
+      return await fn(this.client(credentials.access_token, options));
     } catch (error) {
       if (error instanceof AlgaPayAuthError && error.status === 401) {
         credentials = await rotate();
-        return fn(this.client(credentials.access_token));
+        return fn(this.client(credentials.access_token, options));
       }
       throw error;
     }

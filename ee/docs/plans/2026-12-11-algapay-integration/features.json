@@ -17,7 +17,7 @@
   {
     "id": "F004",
     "description": "Support merchant default selection, immutable invoice routing, authorized installation transfer and restored-writer fencing.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F005",

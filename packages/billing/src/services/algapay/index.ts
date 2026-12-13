@@ -1,3 +1,6 @@
+export * from './types';
 export * from './connectionConfig';
-export * from './connectionService';
 export * from './connectionStore';
+export * from './routing';
+export * from './publishGate';
+export * from './connectionService';
