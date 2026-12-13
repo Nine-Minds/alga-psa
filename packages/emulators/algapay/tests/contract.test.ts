@@ -1049,5 +1049,17 @@ describe('idempotent remote revoke', () => {
     const clean = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_anom' });
     expect(clean.connection).toMatchObject({ status: 'revoked', connection_id: seeded.connection.connection_id });
   });
-});
 
+  it('an Idempotency-Key alone never authorizes a replay; a revoked connection\'s token does', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    const first = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_auth' });
+    const anonymous = makeClient({ maxAttempts: 1 });
+    await expectRejects(anonymous.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_auth' }), AlgaPayAuthError);
+    const other = await seedDefaultConnection({ connection_id: 'conn_other_auth' });
+    const otherClient = makeClient({ accessToken: other.credentials.access_token, writerGeneration: 1 });
+    const res = await otherClient.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_auth' });
+    expect(res.connection.connection_id).toBe('conn_other_auth');
+    expect(res.connection.connection_id).not.toBe(first.connection.connection_id);
+  });
+});

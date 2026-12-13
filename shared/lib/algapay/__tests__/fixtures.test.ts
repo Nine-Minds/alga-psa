@@ -3,7 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ALGAPAY_V1_FIXTURES,
+  ConnectionCurrentSchema,
   CreatePaymentRequestRequestSchema,
+  FeeScheduleSchema,
+  RevokeConnectionResponseSchema,
   HostedUrlSchema,
   loadAlgaPayV1Fixtures,
 } from '../index';
@@ -24,6 +27,41 @@ function collectSourceFiles(dir: string): string[] {
 }
 
 describe('AlgaPay v1 frozen fixtures and schemas', () => {
+  it('fee_schedule follows the contract: example, explicit zeros, bounds, strictness, optional and nullable', () => {
+    const example = {
+      version: 'v1-demo-2', reference: 'fees_demo_2', currency: 'USD', effective_at: '2026-12-13T00:00:00Z',
+      card: { percentage_basis_points: 290, fixed_amount: 30 }, ach_debit: { flat_amount: 100 },
+      return_fee: 500, dispute_fee: 1500,
+    };
+    expect(FeeScheduleSchema.parse(example)).toEqual(example);
+    expect(FeeScheduleSchema.safeParse({ ...example, card: { percentage_basis_points: 0, fixed_amount: 0 }, ach_debit: { flat_amount: 0 }, return_fee: 0, dispute_fee: 0 }).success).toBe(true);
+    expect(FeeScheduleSchema.safeParse({ ...example, card: { percentage_basis_points: 10_000, fixed_amount: 0 } }).success).toBe(true);
+    for (const bad of [
+      { ...example, card: { percentage_basis_points: 10_001, fixed_amount: 30 } },
+      { ...example, card: { percentage_basis_points: 2.5, fixed_amount: 30 } },
+      { ...example, return_fee: -1 },
+      { ...example, dispute_fee: 1.5 },
+      { ...example, currency: 'usd' },
+      { ...example, version: '' },
+      { ...example, version: 'v'.repeat(65) },
+      { ...example, reference: 'r'.repeat(129) },
+      { ...example, effective_at: 'yesterday' },
+      { ...example, extra: 1 },
+    ]) expect(FeeScheduleSchema.safeParse(bad).success).toBe(false);
+    const cur = ALGAPAY_V1_FIXTURES.connections.currentResponse;
+    const { fee_schedule: _omit, ...omitted } = cur;
+    expect(ConnectionCurrentSchema.safeParse(omitted).success).toBe(true);
+    expect(ConnectionCurrentSchema.safeParse({ ...cur, fee_schedule: null }).success).toBe(true);
+    expect(ConnectionCurrentSchema.safeParse({ ...cur, fee_schedule: example }).success).toBe(true);
+  });
+
+  it('revoke response is {connection}, strict, and a missing revoked_at is schema-valid but unconfirmable', () => {
+    const r = ALGAPAY_V1_FIXTURES.connections.revokeResponse;
+    expect(RevokeConnectionResponseSchema.safeParse({ ...r, extra: 1 }).success).toBe(false);
+    expect(RevokeConnectionResponseSchema.safeParse({}).success).toBe(false);
+    expect(RevokeConnectionResponseSchema.safeParse({ connection: { ...r.connection, revoked_at: null } }).success).toBe(true);
+  });
+
   it('has a revoke confirmation, an already-revoked replay with the original revoked_at, and negative samples', () => {
     const c = ALGAPAY_V1_FIXTURES.connections;
     expect(c.revokeResponse.connection).toMatchObject({ status: 'revoked' });

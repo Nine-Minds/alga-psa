@@ -136,6 +136,8 @@ export interface AlgaPayApproval {
 
 const TOKEN_SKEW_MS = 30_000;
 const DEFAULT_REVOKE_REASON = 'Disconnected by merchant administrator';
+/** Transient failures after which the pending revoke is surfaced for authorized reconciliation. */
+export const MAX_TRANSIENT_REVOKE_ATTEMPTS = 8;
 const newRevokeIdempotencyKey = () => `idem_revoke_${randomUUID()}`;
 
 /** Errors raised while refreshing credentials; lets the revoke path tell a refresh failure from a revoke failure. */
@@ -191,11 +193,15 @@ export function checkRevokeConfirmation(
   row: Pick<AlgapayConnectionRow, 'tenant_ref' | 'installation_ref' | 'capabilities'>,
   environment: string,
   response: RevokeConnectionResponse,
+  targetConnectionId?: string,
 ): string | null {
   const c = response?.connection;
   if (!c || typeof c !== 'object') return 'malformed_response';
-  const expectedId = row.capabilities?.remote_connection_id;
+  const expectedId = targetConnectionId ?? row.capabilities?.remote_connection_id;
   if (!expectedId || c.connection_id !== expectedId) return 'connection_id_mismatch';
+  if (targetConnectionId && row.capabilities?.remote_connection_id && row.capabilities.remote_connection_id !== targetConnectionId) {
+    return 'connection_id_mismatch';
+  }
   if (c.environment !== environment) return 'environment_mismatch';
   if (c.tenant_reference !== row.tenant_ref || c.installation_reference !== row.installation_ref) {
     return 'identity_mismatch';
@@ -612,6 +618,7 @@ export class AlgaPayConnectionService {
           revoke_reason: reason,
           request,
           idempotency_key: newRevokeIdempotencyKey(),
+          target_connection_id: row.capabilities?.remote_connection_id ?? undefined,
         };
       } else if (row.capabilities?.remote_connection_id) {
         pending = {
@@ -621,6 +628,7 @@ export class AlgaPayConnectionService {
           revoke_reason: reason,
           request,
           idempotency_key: newRevokeIdempotencyKey(),
+          target_connection_id: row.capabilities.remote_connection_id,
         };
       }
       const updated = await tx.update(tenant, row.connection_id, {
@@ -667,7 +675,7 @@ export class AlgaPayConnectionService {
       const row = await this.load(tx, tenant, connectionId);
       const pending = row.capabilities?.remote_revoke_pending;
       if (row.status !== 'disconnected' || !pending || row.capabilities?.remote_revoke_confirmation) return;
-      if (pending.idempotency_key && pending.request) return;
+      if (pending.idempotency_key && pending.request && pending.target_connection_id) return;
       await tx.update(tenant, row.connection_id, {
         capabilities: {
           ...(row.capabilities ?? {}),
@@ -675,6 +683,7 @@ export class AlgaPayConnectionService {
             ...pending,
             request: pending.request ?? { reason: pending.revoke_reason ?? DEFAULT_REVOKE_REASON },
             idempotency_key: pending.idempotency_key ?? newRevokeIdempotencyKey(),
+            target_connection_id: pending.target_connection_id ?? row.capabilities?.remote_connection_id ?? undefined,
           },
         },
       });
@@ -692,13 +701,22 @@ export class AlgaPayConnectionService {
     if (row.capabilities?.remote_revoke_confirmation) return; // confirmed already: cleanup only
 
     const attemptedAt = this.clock().toISOString();
-    const record = (reason: string, detail: string | null) =>
-      tx.update(tenant, row.connection_id, {
+    const record = (reason: string, detail: string | null) => {
+      const attempts = (pending.attempts ?? 0) + (reason === 'remote_revoke_failed' ? 1 : 0);
+      const exhausted = reason === 'remote_revoke_failed' && attempts >= MAX_TRANSIENT_REVOKE_ATTEMPTS;
+      return tx.update(tenant, row.connection_id, {
         capabilities: {
           ...(row.capabilities ?? {}),
-          remote_revoke_pending: { ...pending, reason, detail, last_attempt_at: attemptedAt },
+          remote_revoke_pending: {
+            ...pending,
+            reason: exhausted ? 'needs_reconciliation' : reason,
+            detail: exhausted ? 'retries_exhausted' : detail,
+            last_attempt_at: attemptedAt,
+            attempts,
+          },
         },
       });
+    };
 
     // Missing credentials are not proof that an earlier attempt was confirmed.
     const stored = await this.deps.secrets.get(tenant, algaPayCredentialsSecretName(row.connection_id));
@@ -724,7 +742,7 @@ export class AlgaPayConnectionService {
       return;
     }
 
-    const mismatch = checkRevokeConfirmation(row, this.deps.config.environment, response);
+    const mismatch = checkRevokeConfirmation(row, this.deps.config.environment, response, pending.target_connection_id);
     if (mismatch) {
       await record('needs_reconciliation', mismatch);
       return;

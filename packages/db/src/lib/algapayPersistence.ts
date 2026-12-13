@@ -73,6 +73,10 @@ export interface AlgapayConnectionStateJson {
     idempotency_key?: string;
     detail?: string | null;
     last_attempt_at?: string | null;
+    /** Failed transient attempts so far; at the limit the revoke is surfaced for reconciliation. */
+    attempts?: number;
+    /** The remote connection this revoke targets, fixed at the local cut; a retry never aims elsewhere. */
+    target_connection_id?: string;
   } | null;
   /** Written once AlgaPay confirmed the revoke; survives clearing `remote_revoke_pending`. */
   remote_revoke_confirmation?: { remote_revoked_at: string; confirmed_at: string } | null;
