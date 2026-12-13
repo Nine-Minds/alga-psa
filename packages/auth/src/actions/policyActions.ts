@@ -327,18 +327,16 @@ const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp
 export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
-        // `user:read` sees every role. Otherwise a client-portal caller with `client:update`
-        // (a portal admin picking roles) sees only pure client roles; anyone else gets an empty list.
-        const canReadUsers = await hasPermission(user, 'user', 'read', trx);
-        if (!canReadUsers) {
-            const canPickClientRoles = isClientUserType(user.user_type)
-                && await hasPermission(user, 'client', 'update', trx);
-            if (!canPickClientRoles) return [];
-            return await tenantScopedTable(trx, 'roles', tenant)
-                .where(CLIENT_ONLY_ROLE_FILTER)
-                .select(...ROLE_LIST_COLUMNS);
-        }
-        return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+        // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
+        // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
+        // MSP callers: `user:read` sees every role, otherwise [].
+        const clientCaller = isClientUserType(user.user_type);
+        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
+            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
+        if (!canSeeRoles) return [];
+        const query = tenantScopedTable(trx, 'roles', tenant);
+        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
+        return await query.select(...ROLE_LIST_COLUMNS);
     });
     return omitManagedRoles(roles);
 });

@@ -330,6 +330,13 @@ describe('roleActions getRoles gate', () => {
     expect((await getRoles() as any[]).map((r) => r.role_id)).toEqual(['m', 'c', 'both']);
   });
 
+  it('returns only client-only roles to a portal caller who holds user:read (Admin/Finance shape)', async () => {
+    currentUserRef.value = { user_id: 'p', tenant: 'tenant-1', user_type: 'client' };
+    setRead(true, false);
+    const { getRoles } = await import('./roleActions');
+    expect((await getRoles() as any[]).map((r) => r.role_id)).toEqual(['c']);
+  });
+
   it('returns only client-only roles to a portal admin without user:read', async () => {
     currentUserRef.value = { user_id: 'p', tenant: 'tenant-1', user_type: 'client' };
     setRead(false, true);
