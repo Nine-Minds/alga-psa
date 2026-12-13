@@ -224,7 +224,7 @@
   {
     "id": "T024",
     "description": "Integration: license.expiration emits at lead time and expiration",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F050"
     ]

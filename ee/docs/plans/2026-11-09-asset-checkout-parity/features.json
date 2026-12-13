@@ -405,7 +405,7 @@
   {
     "id": "F050",
     "description": "Date-trigger source license.expiration fires at expiration and at the reminder lead time",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F5"
     ]
