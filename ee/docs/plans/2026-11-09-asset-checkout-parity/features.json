@@ -232,7 +232,7 @@
   },
   {
     "id": "F029",
-    "description": "Date-trigger source asset.checkin_due emits once per checkout at the reminder lead time, once on the due date, and once when the checkout is actually overdue and still open (the tenant-local midnight after a date-only due date, or a timed deadline itself), deduped via date_trigger_emissions; only the overdue emission feeds checkout.overdue",
+    "description": "Date-trigger source asset.checkin_due emits once per checkout at the due date and once at the reminder lead time, deduped via date_trigger_emissions",
     "implemented": true,
     "prdRefs": [
       "FR-C C3"

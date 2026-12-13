@@ -3,7 +3,8 @@ import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
 import { toTenantLocalDate } from '@alga-psa/event-bus/workflow/dateDomainEvents';
 import { NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
-import { checkoutDueDate, checkoutOverdueAt, normalizeCheckoutTimezone } from '@alga-psa/shared/models/assetCheckoutModel';
+import { checkoutDueDate, checkoutOverdueAt, resolveCheckoutTimezone } from '@alga-psa/shared/models/assetCheckoutModel';
+import { checkoutTimezoneLiteral } from '@alga-psa/shared/models/checkoutOverdue';
 import { buildAssetCheckinDuePayload } from '@alga-psa/workflow-streams';
 import type { DateOccurrence, DateTriggerScanContext, DateTriggerSource } from '../types';
 import { defineDateDomainEvent } from '../defineDateDomainEvent';
@@ -159,7 +160,10 @@ export const assetCheckinDueSource: DateTriggerSource = {
     },
   }),
   async findOccurrences(knex: Knex, tenant: string, fromDate: string, toDate: string, context?: DateTriggerScanContext) {
-    const tz = "COALESCE(ts.settings->>'timezone', 'UTC')";
+    // The tenant timezone, normalized exactly like the TypeScript rule (blank or unknown is UTC) so PostgreSQL never sees
+    // a value AT TIME ZONE rejects. The Run dialog's asset options (workflowPickerServerActions) resolve it the same way.
+    const timezone = await resolveCheckoutTimezone(knex, tenant);
+    const tz = checkoutTimezoneLiteral(timezone);
     const dueLocal = `(CASE WHEN (c.expected_checkin_at AT TIME ZONE 'UTC')::time = TIME '00:00:00' THEN (c.expected_checkin_at AT TIME ZONE 'UTC')::date ELSE (c.expected_checkin_at AT TIME ZONE ${tz})::date END)`;
     const lead = `(CASE WHEN s.tenant IS NULL THEN ?::int ELSE COALESCE(s.reminder_lead_days, 0) END)`;
     const rows = await tenantDb(knex, tenant).table('checkouts as c')
@@ -184,10 +188,9 @@ export const assetCheckinDueSource: DateTriggerSource = {
         this.on('hcl.client_id', '=', 'c.holder_id').andOn('hcl.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['client']));
       })
       .leftJoin('asset_checkout_settings as s', 's.tenant', 'c.tenant')
-      .leftJoin('tenant_settings as ts', 'ts.tenant', 'c.tenant')
       .select(
         'c.checkout_id', 'c.item_kind', 'c.item_id', 'c.client_id', 'c.holder_kind', 'c.holder_id', 'c.expected_checkin_at',
-        'a.asset_id', 'a.name as asset_name', 'cl.client_name', 's.tenant as settings_tenant', 's.reminder_lead_days', 'ts.settings',
+        'a.asset_id', 'a.name as asset_name', 'cl.client_name', 's.tenant as settings_tenant', 's.reminder_lead_days',
         knex.raw(`${HOLDER_NAME_SQL} as holder_name`),
       )
       .where('c.state', 'open')
@@ -213,7 +216,7 @@ export const assetCheckinDueSource: DateTriggerSource = {
       holder_name: r.holder_name ?? null,
       expected_checkin_at: r.expected_checkin_at,
       reminder_lead_days: r.settings_tenant ? r.reminder_lead_days : undefined,
-      timezone: normalizeCheckoutTimezone(typeof r.settings?.timezone === 'string' ? r.settings.timezone : null),
+      timezone,
     })).filter((occurrence) => isCheckinDueOccurrenceInScan(occurrence, fromDate, toDate, context));
   },
 };

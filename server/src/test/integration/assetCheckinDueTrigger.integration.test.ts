@@ -386,4 +386,24 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
     const scanned = await assetCheckinDueSource.findOccurrences(trx, tenantId, '2026-12-01', '2026-12-31');
     expect(scanned.filter((o) => o.payload.assetId === open.item_id && o.payload.phase === 'due').map((o) => o.occursOn)).toEqual(['2026-12-19']);
   }, HOOK_TIMEOUT);
+
+  it.each(['', 'Not/AZone'])('treats a stored tenant timezone of %j as UTC in the scan and the Run dialog options (no SQL error)', async (badTimezone) => {
+    picker.knex = trx;
+    picker.tenant = tenantId;
+    await setTenantTimezone(badTimezone);
+    const open = await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).first('item_id');
+    // A timed deadline: 23:30 UTC on the 18th is the 19th east of UTC, so only a UTC reading gives the 18th.
+    await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).update({ expected_checkin_at: '2026-12-18T23:30:00Z' });
+
+    const scanned = await assetCheckinDueSource.findOccurrences(trx, tenantId, '2026-12-01', '2026-12-31');
+    const mine = scanned.filter((o) => o.payload.assetId === open.item_id);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.filter((o) => o.payload.phase === 'due').map((o) => o.occursOn)).toEqual(['2026-12-18']);
+    expect(mine.every((o) => o.payload.dueDate === '2026-12-18')).toBe(true);
+
+    const options = (await listWorkflowAssetOptionsAction()).filter((o) => o.asset_id === open.item_id);
+    expect(options).toHaveLength(1);
+    expect(options[0].expected_checkin_at).toBe('2026-12-18');
+    // Everything runs in the per-test transaction, which beforeEach/afterEach roll back, so the tenant settings are restored.
+  }, HOOK_TIMEOUT);
 });

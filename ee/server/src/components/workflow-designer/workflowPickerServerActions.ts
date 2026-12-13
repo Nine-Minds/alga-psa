@@ -3,6 +3,8 @@
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { checkoutTimezoneLiteral } from '@alga-psa/shared/models/checkoutOverdue';
+import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
 import { normalizeClientContract } from '@shared/billingClients/clientContracts';
 import {
   orderTicketCommentsNewestFirst,
@@ -109,17 +111,17 @@ export const listWorkflowAssetOptionsAction = withAuth(async (user, { tenant }):
   // "Open" is the ledger's definition (state = 'open', checked_in_at null, expected date set; see
   // shared/models/checkoutOverdue.ts). The calendar date is the SQL twin of checkinDueDate in
   // packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue.ts: a UTC-midnight value is the date as entered,
-  // any other instant is projected onto the tenant-local date (tenant_settings timezone, else UTC), so the Run
-  // dialog agrees with the scan. Keep the two in step.
+  // any other instant is projected onto the tenant-local date (tenant_settings timezone, normalized by
+  // normalizeCheckoutTimezone: blank or unknown is UTC), so the Run dialog agrees with the scan. Keep the two in step.
+  const tenantTimezone = checkoutTimezoneLiteral(await resolveCheckoutTimezone(knex, tenant));
   const openCheckouts = db.table('checkouts as oc')
-    .leftJoin('tenant_settings as ots', 'ots.tenant', 'oc.tenant')
     .where('oc.item_kind', 'asset')
     .where('oc.state', 'open')
     .whereNull('oc.checked_in_at')
     .whereNotNull('oc.expected_checkin_at')
     .select('oc.tenant', 'oc.item_id')
     .select(knex.raw(
-      `MIN(CASE WHEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::time = TIME '00:00:00' THEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::date ELSE (oc.expected_checkin_at AT TIME ZONE COALESCE(ots.settings->>'timezone', 'UTC'))::date END)::text as expected_date`
+      `MIN(CASE WHEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::time = TIME '00:00:00' THEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::date ELSE (oc.expected_checkin_at AT TIME ZONE ${tenantTimezone})::date END)::text as expected_date`
     ))
     .groupBy('oc.tenant', 'oc.item_id')
     .as('open_co');

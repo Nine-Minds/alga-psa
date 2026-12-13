@@ -98,6 +98,7 @@ describe('asset.checkin_due occurrence rule', () => {
 
     const schema = (dateTriggerPayloadSchemas as Record<string, any>)[dateTriggerPayloadSchemaRefs['asset.checkin_due' as keyof typeof dateTriggerPayloadSchemaRefs] as string];
     expect(schema.safeParse({ ...timing, checkoutId: 'co-1' }).success).toBe(true);
-    expect(schema.safeParse({ ...timing, checkoutId: 'co-1', phase: 'overdue' }).success).toBe(false);
+    expect(schema.safeParse({ ...timing, checkoutId: 'co-1', phase: 'overdue' }).success).toBe(true);
+    expect(schema.safeParse({ ...timing, checkoutId: 'co-1', phase: 'late' }).success).toBe(false);
   });
 });
