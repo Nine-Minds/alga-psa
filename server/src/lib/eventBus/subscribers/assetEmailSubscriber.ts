@@ -127,7 +127,8 @@ export async function resolveReceiptRecipient(
     case 'location':
     case 'asset': {
       if (!notifyEffectiveHolder) return null;
-      // A location has no contact; an asset resolves through its holder chain.
+      // A location has no effective contact under PRD A5 (effective contact is defined through
+      // asset-holder chains only), so F043 sends nothing for it; an asset resolves through its chain.
       const effectiveContactId = holderKind === 'asset' ? await resolveEffectiveContact(db, tenantId, holderId) : null;
       return effectiveContactId ? contactRecipient(db, tenantId, effectiveContactId) : null;
     }

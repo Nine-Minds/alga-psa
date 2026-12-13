@@ -32,7 +32,7 @@ export interface CheckInDialogProps {
   holderSummary?: React.ReactNode;
   /**
    * Kind of the current holder. The receipt checkbox shows for contact and user holders, and for
-   * location/asset holders when the tenant notifies the effective holder. Omit to hide it.
+   * asset holders when the tenant notifies the effective holder (locations have no effective contact). Omit to hide it.
    */
   holderKind?: CheckoutHolderKind | null;
   onCheckedIn?: (result: CheckInResult) => void;
@@ -154,7 +154,7 @@ export function CheckInDialog({
     emailOnCheckin
     && (holderKind === 'contact'
       || holderKind === 'user'
-      || ((holderKind === 'location' || holderKind === 'asset') && notifyEffectiveHolder));
+      || (holderKind === 'asset' && notifyEffectiveHolder));
   // Same default as check-out: on for contact holders, opt-in for the rest.
   const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
 

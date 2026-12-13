@@ -331,13 +331,14 @@ export function CheckOutDialog({
   const formId = `${id}-form`;
 
   // Only the default asset flow sends receipts. A contact or user holder can receive mail directly;
-  // location/asset holders only through their effective contact, when the tenant allows that.
+  // an asset holder only through its effective contact (A5), when the tenant allows that.
+  // A location has no effective contact, so the subscriber never mails it: no checkbox.
   const canEmailHolder =
     !onConfirm
     && emailOnCheckout
     && (holderKind === 'contact'
       || holderKind === 'user'
-      || ((holderKind === 'location' || holderKind === 'asset') && notifyEffectiveHolder));
+      || (holderKind === 'asset' && notifyEffectiveHolder));
   // PRD: default on for contact holders only; every other eligible holder is opt-in.
   const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
 

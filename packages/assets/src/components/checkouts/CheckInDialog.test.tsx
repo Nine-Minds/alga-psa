@@ -273,7 +273,14 @@ describe('CheckInDialog (F020)', () => {
         view.unmount();
       }
 
+      // With notify_effective_holder on: a location still has no effective contact; an asset does.
       mockGetSettings.mockResolvedValue({ email_holders_on_checkin: true, notify_effective_holder: true });
+      const location = renderDialog('location');
+      await waitFor(() => expect(mockGetSettings).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+      location.unmount();
+
       renderDialog('asset');
       await waitFor(() => expect(checkbox()).not.toBeNull());
     });

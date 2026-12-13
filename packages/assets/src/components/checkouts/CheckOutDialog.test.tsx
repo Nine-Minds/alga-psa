@@ -801,7 +801,7 @@ describe('CheckOutDialog (F019)', () => {
       expect(checkbox()).toBeNull();
     });
 
-    it('is hidden for location, asset and client holders unless notify_effective_holder is on', async () => {
+    it('is hidden for location, asset and client holders unless notify_effective_holder is on, and never for location or client', async () => {
       settingsWith({});
       const { unmount } = render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
       await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
@@ -814,7 +814,13 @@ describe('CheckOutDialog (F019)', () => {
 
       settingsWith({ notify_effective_holder: true });
       render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalledTimes(2));
+      // A location has no effective contact, so no box even with the setting on.
       fireEvent.click(document.getElementById('asset-checkout-dialog-kind-location')!);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+      // An asset holder resolves to its effective contact, so the box shows.
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-asset')!);
       await waitFor(() => expect(checkbox()).not.toBeNull());
       fireEvent.click(document.getElementById('asset-checkout-dialog-kind-client')!);
       await new Promise((resolve) => setTimeout(resolve, 0));
