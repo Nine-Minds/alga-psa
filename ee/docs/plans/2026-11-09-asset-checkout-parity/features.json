@@ -609,7 +609,7 @@
   {
     "id": "F075",
     "description": "CSV asset import accepts holder columns (email, username or location name) and expected check-in and checks assets out on import",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I5"
     ]
@@ -617,7 +617,7 @@
   {
     "id": "F076",
     "description": "Asset CSV export includes holder kind, holder name and due date",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I6"
     ]
