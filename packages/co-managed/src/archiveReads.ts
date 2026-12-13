@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
-import { tenantDb, withTransaction } from '@alga-psa/db';
-import { hasCoManagedLocalPermission } from './localPermission';
-import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, assertCoManagedSessionUnexpired,
-  isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
+import { tenantDb } from '@alga-psa/db';
+import { withCoManagedReadContext } from './managementPolicy';
+import { authorizedArchiveManifests } from './archivePolicy';
+import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { coManagedArchiveFileSources, coManagedArchiveManifestHash, type CoManagedArchiveFileContent, type CoManagedArchiveManifest } from './archiveManifest';
 
 /**
@@ -38,11 +38,6 @@ export interface CoManagedArchiveHistory {
 const pageNumber = (value: number) => { if (!Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new CoManagedSharedWorkError(); return value; };
 const object = (value: any): Record<string, any> => typeof value === 'string' ? JSON.parse(value) : value ?? {};
 
-async function admitReader(trx: Knex.Transaction, actor: CoManagedSessionActor) {
-  await lockCoManagedSessionIdentity(trx, actor);
-  if (!await hasCoManagedLocalPermission(trx, actor, 'co_management', 'read', true)) throw new CoManagedSharedWorkError();
-}
-
 async function loadManifest(trx: Knex.Transaction, tenant: string, operationId: string) {
   const row = await tenantDb(trx, tenant).table('co_managed_archive_manifests').where('operation_id', operationId).first();
   if (!row) throw new CoManagedSharedWorkError();
@@ -51,14 +46,6 @@ async function loadManifest(trx: Knex.Transaction, tenant: string, operationId: 
   if (coManagedArchiveManifestHash({ tenant, customer_tenant: row.customer_tenant, relationship_id: row.relationship_id,
     operation_id: row.operation_id, cutoff_at: row.cutoff_at }, manifest) !== row.content_hash) throw new CoManagedSharedWorkError();
   return { row, manifest };
-}
-
-async function clientNameFor(trx: Knex.Transaction, tenant: string, customerTenant: string, relationshipId: string): Promise<string | null> {
-  const owner = tenantDb(trx, tenant);
-  const evidence = await owner.table('co_managed_participation_evidence').where({ customer_tenant: customerTenant, relationship_id: relationshipId }).first('client_id');
-  if (!evidence) return null;
-  const client = await owner.table('clients').where('client_id', evidence.client_id).first('client_name');
-  return client?.client_name ?? null;
 }
 
 const summarize = (row: any, manifest: CoManagedArchiveManifest, clientName: string | null): CoManagedArchiveSummary => ({
@@ -70,17 +57,14 @@ const summarize = (row: any, manifest: CoManagedArchiveManifest, clientName: str
 export async function listCoManagedArchives(db: Knex, inputActor: CoManagedSessionActor, inputPage = 0):
   Promise<{ items: CoManagedArchiveSummary[]; nextPage: number | null }> {
   const actor = snapshotCoManagedSessionActor(inputActor), page = pageNumber(inputPage);
-  return withTransaction(db, async trx => {
-    await admitReader(trx, actor);
-    const owner = tenantDb(trx, actor.tenant);
-    const rows = await owner.table('co_managed_archive_manifests').orderBy('sealed_at', 'desc').orderBy('operation_id')
+  return withCoManagedReadContext(db, actor, async context => {
+    const rows = await authorizedArchiveManifests(context).orderBy('q.sealed_at', 'desc').orderBy('q.operation_id')
       .offset(page * ARCHIVE_LIST_PAGE).limit(ARCHIVE_LIST_PAGE + 1);
     const items: CoManagedArchiveSummary[] = [];
     for (const row of rows.slice(0, ARCHIVE_LIST_PAGE)) {
-      const { manifest } = await loadManifest(trx, actor.tenant, row.operation_id);
-      items.push(summarize(row, manifest, await clientNameFor(trx, actor.tenant, row.customer_tenant, row.relationship_id)));
+      const { manifest } = await loadManifest(context.trx, actor.tenant, row.operation_id);
+      items.push(summarize(row, manifest, row.client_name ?? null));
     }
-    await assertCoManagedSessionUnexpired(trx, actor);
     return { items, nextPage: rows.length > ARCHIVE_LIST_PAGE ? page + 1 : null };
   });
 }
@@ -90,8 +74,10 @@ export async function getCoManagedArchiveHistory(db: Knex, inputActor: CoManaged
   Promise<CoManagedArchiveHistory> {
   const actor = snapshotCoManagedSessionActor(inputActor), page = pageNumber(inputPage);
   if (!isCoManagedUuid(operationId)) throw new CoManagedSharedWorkError();
-  return withTransaction(db, async trx => {
-    await admitReader(trx, actor);
+  return withCoManagedReadContext(db, actor, async context => {
+    const { trx } = context;
+    const authorized = await authorizedArchiveManifests(context).where('q.operation_id', operationId).first();
+    if (!authorized) throw new CoManagedSharedWorkError();
     const { row, manifest } = await loadManifest(trx, actor.tenant, operationId);
     const owner = tenantDb(trx, actor.tenant);
     const allowed = new Map(manifest.evidence);
@@ -131,8 +117,7 @@ export async function getCoManagedArchiveHistory(db: Knex, inputActor: CoManaged
     }
     for (const entry of entries) entry.resource = { ...entry.resource!, ...captions.get(entry.resource!.id)! };
     const files = page === 0 ? manifest.files.map(([archiveFileId, , size]) => ({ archiveFileId, fileName: null, size })) : [];
-    await assertCoManagedSessionUnexpired(trx, actor);
-    return { archive: summarize(row, manifest, await clientNameFor(trx, actor.tenant, row.customer_tenant, row.relationship_id)),
+    return { archive: summarize(row, manifest, authorized.client_name ?? null),
       entries, files,
       exclusions: (manifest.exclusions ?? []).map(([evidenceClass, reason, count]) => ({ evidenceClass, reason, count })),
       retentionFailures: manifest.retentionFailures ?? [],
@@ -151,15 +136,14 @@ export async function readCoManagedArchiveFile(db: Knex, inputActor: CoManagedSe
   if (!isCoManagedUuid(archiveFileId)) return null;
   const sources = coManagedArchiveFileSources().filter(source => source.open);
   if (sources.length === 0) return null;
-  const permitted = await withTransaction(db, async trx => {
-    try { await admitReader(trx, actor); } catch (error) { if (error instanceof CoManagedSharedWorkError) return false; throw error; }
-    const manifests = await tenantDb(trx, actor.tenant).table('co_managed_archive_manifests').select('operation_id');
+  const permitted = await withCoManagedReadContext(db, actor, async context => {
+    const manifests = await authorizedArchiveManifests(context).select('q.operation_id');
     for (const { operation_id } of manifests) {
-      const { manifest } = await loadManifest(trx, actor.tenant, operation_id).catch(() => ({ manifest: null }));
-      if (manifest?.files.some(([id]) => id === archiveFileId)) { await assertCoManagedSessionUnexpired(trx, actor); return true; }
+      const { manifest } = await loadManifest(context.trx, actor.tenant, operation_id).catch(() => ({ manifest: null }));
+      if (manifest?.files.some(([id]) => id === archiveFileId)) return true;
     }
     return false;
-  });
+  }).catch(error => { if (error instanceof CoManagedSharedWorkError) return false; throw error; });
   if (!permitted) return null;
   for (const source of sources) {
     const content = await source.open!(db, actor.tenant, archiveFileId);
