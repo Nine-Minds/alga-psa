@@ -536,6 +536,7 @@
         "contractEnd": "la data di fine del contratto",
         "warrantyEnd": "la data di fine garanzia dell’asset",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "checkinDue": "la data di restituzione prevista dell’asset",
         "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Data di fine del contratto",
       "dateSourceWarranty": "Fine garanzia dell’asset",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
+      "dateSourceCheckinDue": "Restituzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
       "before": "Prima",

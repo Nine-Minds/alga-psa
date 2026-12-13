@@ -14,6 +14,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   AssetCheckoutRecord,
   AssetCheckoutsResult,
+  Checkout,
   CheckoutAcceptanceState,
   CheckoutHolderKind,
   CheckoutItemKind,
@@ -24,6 +25,8 @@ import {
   AssetCheckoutError,
   checkIn,
   checkOut,
+  isCheckoutOverdue,
+  updateCheckoutExpectedCheckin,
   type CheckInOptions,
   type CheckInResult,
   type CheckOutOptions,
@@ -291,13 +294,10 @@ export const getAssetCheckouts = withAuth(async (
           }
         }
 
-        const expectedMs = expectedCheckinAt ? Date.parse(expectedCheckinAt) : Number.NaN;
-        const isOverdue =
-          state === 'open' &&
-          !checkedInAt &&
-          expectedCheckinAt !== null &&
-          Number.isFinite(expectedMs) &&
-          expectedMs < nowMs;
+        const isOverdue = isCheckoutOverdue(
+          { state, checked_in_at: checkedInAt, expected_checkin_at: expectedCheckinAt },
+          nowMs,
+        );
 
         return {
           checkout_id: String(row.checkout_id),
@@ -501,6 +501,66 @@ export const checkInAsset = withAuth(async (
 
       return checkIn(trx, tenant, row.checkout_id, {
         ...options,
+        actorUserId: user.user_id,
+      });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Edits the expected check-in date of an OPEN asset checkout (F028), from the holder row.
+ *
+ * Same authorization as check-out / check-in: coarse `asset:update`, then record-level `read` and `update`
+ * on the checked-out asset; a missing checkout or an unreadable asset fails closed with the same not-found
+ * error. A closed checkout is rejected (`checkout_not_open`). `expectedCheckinAt` is a calendar date
+ * (`YYYY-MM-DD`) or an ISO timestamp, stored like the check-out dialog's date. Moving the date re-arms the
+ * `asset.checkin_due` trigger: its dedupe keys include the expected date.
+ */
+export const updateAssetCheckoutExpectedCheckin = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  expectedCheckinAt: string
+): Promise<Checkout | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const normalizedDate = typeof expectedCheckinAt === 'string' ? expectedCheckinAt.trim() : '';
+      if (!normalizedDate || !Number.isFinite(new Date(normalizedDate).getTime())) {
+        throw new AssetCheckoutError('invalid_timestamp', 'A valid expected check-in date is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      // Throws "Asset not found" (unreadable) / "Permission denied" (outside update scope).
+      await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, row.item_id);
+
+      return updateCheckoutExpectedCheckin(trx, tenant, row.checkout_id, normalizedDate, {
         actorUserId: user.user_id,
       });
     });

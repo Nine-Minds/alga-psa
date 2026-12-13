@@ -171,6 +171,7 @@ import {
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
+  assetCheckinDueEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -553,6 +554,7 @@ const CORE_EVENT_TYPES = [
   'ASSET_CHECKED_IN',
   'CHECKOUT_ACCEPTED',
   'CHECKOUT_DECLINED',
+  'ASSET_CHECKIN_DUE',
   'FILE_UPLOADED',
   'MEDIA_PROCESSING_SUCCEEDED',
   'MEDIA_PROCESSING_FAILED',
@@ -1639,6 +1641,7 @@ export const CorePayloadSchemas = {
   ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
   CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
   CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
+  ASSET_CHECKIN_DUE: assetCheckinDueEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
   MEDIA_PROCESSING_SUCCEEDED: mediaProcessingSucceededEventPayloadSchema,
   MEDIA_PROCESSING_FAILED: mediaProcessingFailedEventPayloadSchema,
@@ -1816,6 +1819,7 @@ export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT
 export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
+export type AssetCheckinDueEvent = z.infer<typeof EventSchemas.ASSET_CHECKIN_DUE>;
 
 export type Event =
   {

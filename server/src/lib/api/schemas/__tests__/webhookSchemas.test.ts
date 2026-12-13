@@ -49,10 +49,14 @@ describe('webhookEventTypeSchema: client, contact and client_location events', (
     }
   });
 
-  it('rejects *.archived aliases, unregistered asset.* names, unimplemented checkout.* events, and retired names', () => {
+  it('accepts the registered checkout.overdue event', () => {
+    expect(webhookEventTypeSchema.safeParse('checkout.overdue').success).toBe(true);
+  });
+
+  it('rejects *.archived aliases, unregistered asset.* names, unimplemented checkout.* events (only checkout.overdue is registered), and retired names', () => {
     for (const name of [
       'client.archived', 'contact.archived', 'time.entry.created', 'invoice.created',
-      'asset.retired', 'asset.assigned', 'checkout.overdue', 'checkout.requested',
+      'asset.retired', 'asset.assigned', 'checkout.requested',
       'checkout.approved', 'checkout.rejected', 'checkout.accepted', 'checkout.declined',
       'system.backup.completed', 'workflow.execution.started', 'custom.event',
     ]) {
@@ -77,7 +81,8 @@ describe('legacy event types in webhook schemas', () => {
   it('create rejects an unknown/legacy event type and accepts registered asset events', () => {
     expect(eventTypeIssues(['invoice.created']).length).toBeGreaterThan(0);
     expect(eventTypeIssues(['asset.retired']).length).toBeGreaterThan(0);
-    expect(eventTypeIssues(['checkout.overdue']).length).toBeGreaterThan(0);
+    expect(eventTypeIssues(['checkout.requested']).length).toBeGreaterThan(0);
+    expect(eventTypeIssues(['checkout.overdue'])).toEqual([]);
     expect(eventTypeIssues(['ticket.created', 'custom.event']).length).toBeGreaterThan(0);
     expect(eventTypeIssues(['client.created', 'contact.deleted', 'client_location.updated', 'asset.created', 'asset.checked_out'])).toEqual([]);
   });

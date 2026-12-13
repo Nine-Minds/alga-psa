@@ -13,7 +13,7 @@ import type { WebhookEntity } from '../../../webhooks/eventRegistry';
 
 export type EntityWebhookEntity = Extract<
   WebhookEntity,
-  'client' | 'contact' | 'client_location' | 'quote' | 'asset'
+  'client' | 'contact' | 'client_location' | 'quote' | 'asset' | 'checkout'
 >;
 
 /** Internal domain-event payload (camelCase, as published on the bus). */
@@ -21,7 +21,7 @@ export type DomainEventPayload = Record<string, unknown> & { tenantId: string };
 
 interface EntityPayloadSpec {
   /** Snake-case key of the entity's own id in the webhook payload. */
-  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id' | 'asset_id';
+  idKey: 'client_id' | 'contact_id' | 'location_id' | 'quote_id' | 'asset_id' | 'checkout_id';
   /** Camel-case key holding that id on the domain event, per internal event. */
   idSource: (internalEvent: string) => string;
   /** Whether the payload carries the parent `client_id` (contact / client_location / quote / asset). */
@@ -69,6 +69,13 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'previousCheckoutId',
     ],
   },
+  // checkout.overdue (ASSET_CHECKIN_DUE, due phase). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
+  checkout: {
+    idKey: 'checkout_id',
+    idSource: () => 'checkoutId',
+    parentClient: true,
+    carriedFields: ['assetId', 'itemKind', 'itemId', 'holderKind', 'holderId', 'holderName', 'expectedCheckinAt'],
+  },
 };
 
 function nonEmptyString(value: unknown): string | null {
@@ -106,6 +113,11 @@ export function buildEntityWebhookPayload(
     && payload.itemKind !== undefined
     && payload.itemKind !== 'asset'
   ) {
+    return null;
+  }
+
+  // The reminder phase is not an overdue signal: only the due-date emission feeds checkout.overdue.
+  if (entity === 'checkout' && internalEvent === 'ASSET_CHECKIN_DUE' && payload.phase !== 'due') {
     return null;
   }
 

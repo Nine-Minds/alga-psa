@@ -536,6 +536,7 @@
         "contractEnd": "avtalets slutdatum",
         "warrantyEnd": "tillgångens slutdatum för garantin",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
+        "checkinDue": "tillgångens förväntade återlämningsdatum",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Avtalets slutdatum",
       "dateSourceWarranty": "Tillgångens garantislut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
+      "dateSourceCheckinDue": "Återlämning av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",
       "before": "Före",

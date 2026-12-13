@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import { openCheckoutOverdueSql } from '@alga-psa/shared/models/assetCheckoutModel';
 import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
 
 /**
@@ -521,8 +522,7 @@ export async function queryOverdueLoaners(db: Db, tenant: string): Promise<Overd
     .leftJoin('service_catalog as sc', function () {
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
-    .whereNotNull('ck.expected_checkin_at')
-    .andWhereRaw('ck.expected_checkin_at < now()')
+    .whereRaw(openCheckoutOverdueSql('ck'))
     .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',

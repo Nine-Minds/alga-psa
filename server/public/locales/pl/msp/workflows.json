@@ -536,6 +536,7 @@
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
         "maintenanceDue": "data terminu przeglądu zasobu",
+        "checkinDue": "oczekiwana data zwrotu zasobu",
         "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
+      "dateSourceCheckinDue": "Termin zwrotu zasobu",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
       "before": "Przed",

@@ -536,6 +536,7 @@
         "contractEnd": "⟦ŧħḗ ƈȯƞŧřȧƈŧ'ş ḗƞḓ ḓȧŧḗ⟧",
         "warrantyEnd": "⟦ŧħḗ ȧşşḗŧ'ş ẇȧřřȧƞŧẏ ḗƞḓ ḓȧŧḗ⟧",
         "maintenanceDue": "⟦ŧħḗ ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ ḓȧŧḗ⟧",
+        "checkinDue": "⟦ŧħḗ ȧşşḗŧ'ş ḗẋƥḗƈŧḗḓ ƈħḗƈķ-īƞ ḓȧŧḗ⟧",
         "ticketDueDate": "⟦ŧħḗ ŧīƈķḗŧ'ş ḓŭḗ ḓȧŧḗ⟧",
         "ticketStatusAge": "⟦ŧħḗ ḓȧẏ ŧħḗ ŧīƈķḗŧ řḗȧƈħḗş ŧħḗ ƞŭḿƀḗř ȯƒ ḓȧẏş īƞ şŧȧŧŭş⟧"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "⟦Ƈȯƞŧřȧƈŧ ḗƞḓ ḓȧŧḗ⟧",
       "dateSourceWarranty": "⟦Ȧşşḗŧ ẇȧřřȧƞŧẏ ḗƞḓ⟧",
       "dateSourceMaintenanceDue": "⟦Ȧşşḗŧ ḿȧīƞŧḗƞȧƞƈḗ ḓŭḗ⟧",
+      "dateSourceCheckinDue": "⟦Ȧşşḗŧ ƈħḗƈķ-īƞ ḓŭḗ⟧",
       "dateOffset": "⟦Ḓȧẏş⟧",
       "dateDirection": "⟦Ŧīḿīƞɠ⟧",
       "before": "⟦Ɓḗƒȯřḗ⟧",

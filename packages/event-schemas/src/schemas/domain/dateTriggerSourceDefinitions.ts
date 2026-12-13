@@ -102,6 +102,20 @@ export const dateTriggerSourceDefinitions = [
     catalogEventType: 'ASSET_MAINTENANCE_DUE',
   },
   {
+    id: 'asset.checkin_due',
+    labelKey: 'designer.form.dateSourceCheckinDue',
+    defaultLabel: 'Asset check-in due',
+    payloadSchemaRef: 'payload.AssetCheckinDue.v1',
+    mode: 'window',
+    // Two occurrences per open checkout: `reminder` (reminder_lead_days before) and `due`. The fire key
+    // includes occursOn, so changing the expected check-in date is a new occurrence and re-arms both.
+    recurrence: 'once',
+    hasParams: false,
+    usesOffset: true,
+    // Emits on the day itself: windowDays 0 keeps the domain-event scan to today's occurrences.
+    domainEvent: { eventType: 'ASSET_CHECKIN_DUE', windowDays: 0 },
+  },
+  {
     id: 'ticket.due_date',
     labelKey: 'designer.form.dateSourceTicketDueDate',
     defaultLabel: 'Ticket due date',

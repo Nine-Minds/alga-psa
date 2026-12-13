@@ -536,6 +536,7 @@
         "contractEnd": "a data de término do contrato",
         "warrantyEnd": "a data de término da garantia do ativo",
         "maintenanceDue": "a data de vencimento da manutenção do ativo",
+        "checkinDue": "a data prevista de devolução do ativo",
         "ticketDueDate": "a data de vencimento do ticket",
         "ticketStatusAge": "o dia em que o ticket atinge o número de dias no status"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Data de término do contrato",
       "dateSourceWarranty": "Fim da garantia do ativo",
       "dateSourceMaintenanceDue": "Manutenção do ativo vencida",
+      "dateSourceCheckinDue": "Devolução do ativo vencida",
       "dateOffset": "Dias",
       "dateDirection": "Momento",
       "before": "Antes",

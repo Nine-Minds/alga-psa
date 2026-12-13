@@ -2610,7 +2610,22 @@
     "holderRow": {
       "heldBy": "In bezit van",
       "available": "Beschikbaar",
-      "dueDate": "Vervalt {{date}}"
+      "dueDate": "Vervalt {{date}}",
+      "editDueDate": "Verwachte terugnamedatum bewerken",
+      "editDueDateShort": "Bewerken",
+      "setDueDate": "Vervaldatum instellen"
+    },
+    "editExpectedCheckin": {
+      "title": "Verwachte terugname bewerken",
+      "dateLabel": "Verwachte terugnamedatum",
+      "heldBy": "In bezit van:",
+      "submit": "Opslaan",
+      "submitting": "Opslaan...",
+      "success": "Verwachte terugnamedatum bijgewerkt",
+      "errors": {
+        "dateRequired": "Kies een verwachte terugnamedatum.",
+        "failed": "Bijwerken van de verwachte terugnamedatum is mislukt."
+      }
     },
     "checkOut": {
       "title": "Asset uitgeven",

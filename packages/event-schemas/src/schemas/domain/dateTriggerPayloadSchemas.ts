@@ -32,6 +32,22 @@ export const dateTriggerPayloadSchemas = {
     maintenanceType: z.string().optional(),
     dueDate: dateOnlySchema('Maintenance due date (YYYY-MM-DD)'),
   }).passthrough(),
+  // One occurrence per (open checkout, phase): `reminder` fires reminder_lead_days before the expected
+  // check-in date, `due` on it. `dueDate` is always the expected check-in date; `occursOn` is the day this phase fires.
+  'payload.AssetCheckinDue.v1': z.object({
+    ...common,
+    checkoutId: z.string(),
+    phase: z.enum(['reminder', 'due']),
+    assetId: assetId.optional(),
+    itemKind: z.string().optional(),
+    itemId: z.string().optional(),
+    assetName: z.string().optional(),
+    holderKind: z.string().optional(),
+    holderId: z.string().optional(),
+    holderName: z.string().optional(),
+    daysUntilDue: z.number().int().nonnegative().optional(),
+    dueDate: dateOnlySchema('Expected check-in date in the tenant timezone (YYYY-MM-DD)'),
+  }).passthrough(),
   // `ticket.due_date` carries everything a reminder step needs, like `ticket.status_age`. A recurring
   // schedule's occurrence is reported from its schedule before the generator creates the ticket (so an
   // early reminder does not depend on lead_days); then `ticketExists` is false and the ticket fields are

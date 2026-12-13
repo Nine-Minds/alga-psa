@@ -2610,7 +2610,22 @@
     "holderRow": {
       "heldBy": "In uso a",
       "available": "Disponibile",
-      "dueDate": "Scadenza {{date}}"
+      "dueDate": "Scadenza {{date}}",
+      "editDueDate": "Modifica la data di restituzione prevista",
+      "editDueDateShort": "Modifica",
+      "setDueDate": "Imposta scadenza"
+    },
+    "editExpectedCheckin": {
+      "title": "Modifica restituzione prevista",
+      "dateLabel": "Data di restituzione prevista",
+      "heldBy": "In possesso di:",
+      "submit": "Salva",
+      "submitting": "Salvataggio...",
+      "success": "Data di restituzione prevista aggiornata",
+      "errors": {
+        "dateRequired": "Scegli una data di restituzione prevista.",
+        "failed": "Impossibile aggiornare la data di restituzione prevista."
+      }
     },
     "checkOut": {
       "title": "Assegna asset in uscita",

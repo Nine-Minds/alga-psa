@@ -133,6 +133,16 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'asset.deleted', entity: 'asset', sourceEvents: ['ASSET_DELETED'], entityIdKeys: ['asset_id', 'client_id'] }),
   def({ name: 'asset.checked_out', entity: 'asset', sourceEvents: ['ASSET_CHECKED_OUT'], entityIdKeys: ['asset_id', 'client_id'] }),
   def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
+
+  // ---- checkout ----------------------------------------------------------
+  // ASSET_CHECKIN_DUE is emitted twice per checkout by the `asset.checkin_due` date source (a `reminder` phase and a
+  // `due` phase); webhookEntityPayload.ts delivers only the `due` phase, so checkout.overdue fires once, on the due date.
+  def({
+    name: 'checkout.overdue',
+    entity: 'checkout',
+    sourceEvents: ['ASSET_CHECKIN_DUE'],
+    entityIdKeys: ['checkout_id', 'asset_id', 'client_id'],
+  }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];

@@ -536,6 +536,7 @@
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",

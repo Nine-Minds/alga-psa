@@ -2610,7 +2610,22 @@
     "holderRow": {
       "heldBy": "Détenu par",
       "available": "Disponible",
-      "dueDate": "Échéance {{date}}"
+      "dueDate": "Échéance {{date}}",
+      "editDueDate": "Modifier la date de retour prévue",
+      "editDueDateShort": "Modifier",
+      "setDueDate": "Définir l’échéance"
+    },
+    "editExpectedCheckin": {
+      "title": "Modifier le retour prévu",
+      "dateLabel": "Date de retour prévue",
+      "heldBy": "Détenu par :",
+      "submit": "Enregistrer",
+      "submitting": "Enregistrement...",
+      "success": "Date de retour prévue mise à jour",
+      "errors": {
+        "dateRequired": "Choisissez une date de retour prévue.",
+        "failed": "Échec de la mise à jour de la date de retour prévue."
+      }
     },
     "checkOut": {
       "title": "Attribuer un actif",

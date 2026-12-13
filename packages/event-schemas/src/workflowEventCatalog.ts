@@ -52,6 +52,7 @@ export const WORKFLOW_EVENT_CATALOG = {
   APPOINTMENT_NO_SHOW: { schemaRef: 'payload.AppointmentNoShow.v1' },
   APPOINTMENT_RESCHEDULED: { schemaRef: 'payload.AppointmentRescheduled.v1' },
   ASSET_ASSIGNED: { schemaRef: 'payload.AssetAssigned.v1' },
+  ASSET_CHECKIN_DUE: { schemaRef: 'payload.AssetCheckinDueEvent.v1' },
   ASSET_CHECKED_IN: { schemaRef: 'payload.AssetCheckedIn.v1' },
   ASSET_CHECKED_OUT: { schemaRef: 'payload.AssetCheckedOut.v1' },
   ASSET_CREATED: { schemaRef: 'payload.AssetCreated.v1' },

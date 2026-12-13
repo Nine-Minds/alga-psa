@@ -536,6 +536,7 @@
         "contractEnd": "das Vertragsende",
         "warrantyEnd": "das Ende der Garantie des Assets",
         "maintenanceDue": "das Fälligkeitsdatum der Asset-Wartung",
+        "checkinDue": "das erwartete Rückgabedatum des Assets",
         "ticketDueDate": "das Fälligkeitsdatum des Tickets",
         "ticketStatusAge": "der Tag, an dem das Ticket die festgelegte Anzahl von Tagen im Status erreicht"
       }
@@ -800,6 +801,7 @@
       "dateSourceContractEnd": "Vertragsenddatum",
       "dateSourceWarranty": "Garantieende des Assets",
       "dateSourceMaintenanceDue": "Fällige Asset-Wartung",
+      "dateSourceCheckinDue": "Rückgabe des Assets fällig",
       "dateOffset": "Tage",
       "dateDirection": "Zeitpunkt",
       "before": "Vorher",

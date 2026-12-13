@@ -2618,7 +2618,22 @@
     "holderRow": {
       "heldBy": "U posiadacza",
       "available": "Dostępny",
-      "dueDate": "Termin {{date}}"
+      "dueDate": "Termin {{date}}",
+      "editDueDate": "Edytuj oczekiwaną datę zwrotu",
+      "editDueDateShort": "Edytuj",
+      "setDueDate": "Ustaw termin"
+    },
+    "editExpectedCheckin": {
+      "title": "Edytuj oczekiwany zwrot",
+      "dateLabel": "Oczekiwana data zwrotu",
+      "heldBy": "Posiadacz:",
+      "submit": "Zapisz",
+      "submitting": "Zapisywanie...",
+      "success": "Oczekiwana data zwrotu została zaktualizowana",
+      "errors": {
+        "dateRequired": "Wybierz oczekiwaną datę zwrotu.",
+        "failed": "Nie udało się zaktualizować oczekiwanej daty zwrotu."
+      }
     },
     "checkOut": {
       "title": "Wydaj zasób",

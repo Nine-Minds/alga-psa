@@ -632,6 +632,7 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
 | Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
+| Checkout | `checkout.overdue` |
 
 ### What Triggers Each Event
 
@@ -785,9 +786,17 @@ Use `event_filter.entity_ids` to match either the `asset_id` or its owning `clie
 
 Pre-existing webhook rows created before `asset.*` events entered the registry remain non-delivering for those legacy `asset.*` names until an admin explicitly re-saves the webhook's `event_types`.
 
+### Checkout Events
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `checkout.overdue` | An open checkout reaches its expected check-in date (tenant-local calendar date). Fires once per expected date; changing the expected check-in date on an open checkout re-arms it. | Hourly date-trigger scan |
+
+The payload carries `checkout_id` (always), `client_id`, `asset_id` (asset checkouts), `item_kind`, `item_id`, `holder_kind`, `holder_id`, and `expected_checkin_at`. Use `event_filter.entity_ids` to match the `checkout_id`, `asset_id`, or `client_id`. The reminder sent ahead of the due date (the tenant's reminder lead time) is not a webhook event.
+
 ## Shared Webhook Mechanics
 
-Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset).
+Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset, checkout).
 
 ### Event Filters
 

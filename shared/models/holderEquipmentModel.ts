@@ -11,6 +11,7 @@ import type {
   HolderHeldLicenseSeat,
 } from '@alga-psa/types';
 import { AssetCheckoutError } from './assetCheckoutModel';
+import { isCheckoutOverdue } from './checkoutOverdue';
 
 export const EQUIPMENT_HOLDER_KINDS: readonly EquipmentHolderKind[] = ['contact', 'user', 'location'];
 
@@ -123,10 +124,9 @@ function formatLocationAddress(row: {
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
+// Every row these queries read is an open, un-checked-in checkout (state = 'open', checked_in_at IS NULL).
 function isOpenCheckoutOverdue(expectedCheckinAt: string | null, nowMs: number): boolean {
-  if (!expectedCheckinAt) return false;
-  const expectedMs = Date.parse(expectedCheckinAt);
-  return Number.isFinite(expectedMs) && expectedMs < nowMs;
+  return isCheckoutOverdue({ state: 'open', checked_in_at: null, expected_checkin_at: expectedCheckinAt }, nowMs);
 }
 
 async function resolveHolderMetadata(

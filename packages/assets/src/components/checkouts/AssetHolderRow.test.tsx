@@ -56,6 +56,28 @@ vi.mock('./CheckInDialog', () => ({
     isOpen ? <div data-testid="mock-checkin-dialog" id={id} data-checkout-id={checkoutId} /> : null,
 }));
 
+vi.mock('./EditExpectedCheckinDialog', () => ({
+  EditExpectedCheckinDialog: ({
+    isOpen,
+    id,
+    checkoutId,
+    currentExpectedCheckinAt,
+  }: {
+    isOpen: boolean;
+    id?: string;
+    checkoutId: string;
+    currentExpectedCheckinAt?: string | null;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="mock-edit-expected-dialog"
+        id={id}
+        data-checkout-id={checkoutId}
+        data-current={currentExpectedCheckinAt ?? ''}
+      />
+    ) : null,
+}));
+
 const stableT = (key: string, options?: Record<string, unknown>) => {
   let text = String(options?.defaultValue ?? key);
   for (const [name, value] of Object.entries(options ?? {})) {
@@ -325,6 +347,41 @@ describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
     fireEvent.click(checkInBtn);
     const dialog = screen.getByTestId('mock-checkin-dialog');
     expect(dialog).toHaveAttribute('data-checkout-id', 'co-1');
+  });
+
+  it('offers an edit affordance on an open checkout that opens the edit dialog with the current date (F028)', () => {
+    renderRow({
+      openCheckoutOverride: makeCheckout({ expected_checkin_at: '2026-12-20T00:00:00.000Z' }),
+    });
+
+    const editBtn = document.getElementById('asset-edit-expected-checkin-button');
+    expect(editBtn).not.toBeNull();
+    expect(editBtn).toHaveAttribute('aria-label', 'Edit expected check-in date');
+    expect(screen.queryByTestId('mock-edit-expected-dialog')).toBeNull();
+
+    fireEvent.click(editBtn!);
+    const dialog = screen.getByTestId('mock-edit-expected-dialog');
+    expect(dialog).toHaveAttribute('data-checkout-id', 'co-1');
+    expect(dialog).toHaveAttribute('data-current', '2026-12-20T00:00:00.000Z');
+  });
+
+  it('offers "Set due date" when the open checkout has no expected check-in yet', () => {
+    renderRow({ openCheckoutOverride: makeCheckout({ expected_checkin_at: null }) });
+    expect(document.getElementById('asset-holder-expected-checkin')).toBeNull();
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toHaveTextContent('Set due date');
+  });
+
+  it('has no edit affordance when nothing is checked out or the surface is read-only', () => {
+    const readOnly = { closedActions: ['create', 'update', 'delete'], closedOperations: [], closedFields: [] };
+    const { unmount } = renderRow({ openCheckoutOverride: null });
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toBeNull();
+    unmount();
+    renderRow(
+      { openCheckoutOverride: makeCheckout({ expected_checkin_at: '2026-12-20T00:00:00.000Z' }) },
+      { access: readOnly }
+    );
+    expect(document.getElementById('asset-edit-expected-checkin-button')).toBeNull();
+    expect(screen.queryByTestId('mock-edit-expected-dialog')).toBeNull();
   });
 
   it.each([
