@@ -34,6 +34,7 @@ import type {
   ConfirmationResponse,
   ConnectionCredentials,
   ConnectionCurrent,
+  FeeSchedule,
   CreateConfirmationRequest,
   CreateConnectionRequest,
   CreateConnectionResponse,
@@ -84,6 +85,44 @@ export const DEFAULT_MERCHANT: MerchantSummary = {
   country: 'US',
   supported_currencies: ['USD'],
 };
+
+/**
+ * Single source for fees. The advertised `fee_schedule` and every charge (guest checkout, automatic
+ * confirmation, ACH return) read the connection's schedule, so they cannot drift.
+ * Defaults: card 2.9% + 30, ACH flat 250, return fee 1500. The dispute fee (1500, the same as the
+ * return fee) is advertised only: this emulator does not model disputes yet.
+ */
+export const DEFAULT_FEE_RATES = {
+  card_percentage_basis_points: 290,
+  card_fixed_amount: 30,
+  ach_flat_amount: 250,
+  return_fee: 1500,
+  dispute_fee: 1500,
+} as const;
+export type FeeRates = { -readonly [K in keyof typeof DEFAULT_FEE_RATES]: number };
+
+export function buildFeeSchedule(
+  rates: FeeRates,
+  meta: { version: string; reference: string; currency: string; effective_at: string },
+): FeeSchedule {
+  return {
+    version: meta.version,
+    reference: meta.reference,
+    currency: meta.currency,
+    effective_at: meta.effective_at,
+    card: { percentage_basis_points: rates.card_percentage_basis_points, fixed_amount: rates.card_fixed_amount },
+    ach_debit: { flat_amount: rates.ach_flat_amount },
+    return_fee: rates.return_fee,
+    dispute_fee: rates.dispute_fee,
+  };
+}
+
+/** Fee for one payment under a schedule, in minor units. */
+export function feeForPayment(schedule: FeeSchedule, method: PaymentMethodType, amount: number): number {
+  return method === 'ach_debit'
+    ? schedule.ach_debit.flat_amount
+    : Math.round((amount * schedule.card.percentage_basis_points) / 10_000) + schedule.card.fixed_amount;
+}
 
 export interface AlgaPayWireErrorInit {
   status: number;
@@ -225,6 +264,12 @@ export interface OperationFault {
   remaining: number;
 }
 
+/** Tampers with the 200 body of POST /connections/current/revoke after the revoke was applied (test hook). */
+export interface RevokeAnomalyFault {
+  kind: 'not_revoked' | 'wrong_connection_id' | 'wrong_environment' | 'malformed';
+  remaining: number;
+}
+
 export interface EventAnomalyFault {
   kind: 'gap' | 'reorder' | 'duplicate';
   remaining: number;
@@ -327,6 +372,7 @@ export interface AlgaPayEmulatorSnapshot {
   lostResponseFaults: LostResponseFault[];
   operationFaults: OperationFault[];
   eventAnomalyFaults: EventAnomalyFault[];
+  revokeAnomalyFaults?: RevokeAnomalyFault[];
 }
 
 export class AlgaPayEmulatorCore implements EmulatorCore {
@@ -343,6 +389,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
   lostResponseFaults: LostResponseFault[] = [];
   operationFaults: OperationFault[] = [];
   eventAnomalyFaults: EventAnomalyFault[] = [];
+  revokeAnomalyFaults: RevokeAnomalyFault[] = [];
 
   private readonly eventWaiters = new Map<string, Set<() => void>>();
 
@@ -378,6 +425,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.lostResponseFaults = [];
     this.operationFaults = [];
     this.eventAnomalyFaults = [];
+    this.revokeAnomalyFaults = [];
     for (const waiters of this.eventWaiters.values()) {
       for (const wake of waiters) wake();
     }
@@ -394,6 +442,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       lostResponseFaults: this.lostResponseFaults,
       operationFaults: this.operationFaults,
       eventAnomalyFaults: this.eventAnomalyFaults,
+      revokeAnomalyFaults: this.revokeAnomalyFaults,
     });
   }
 
@@ -422,6 +471,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.lostResponseFaults = structuredClone(state.lostResponseFaults ?? []);
     this.operationFaults = structuredClone(state.operationFaults ?? []);
     this.eventAnomalyFaults = structuredClone(state.eventAnomalyFaults ?? []);
+    this.revokeAnomalyFaults = structuredClone(state.revokeAnomalyFaults ?? []);
   }
 
   // ── Environment & Auth Helpers ───────────────────────────────────────────
@@ -893,6 +943,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       created_at: nowIso,
       updated_at: nowIso,
       revoked_at: null,
+      fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
     const scope = this.createEmptyScope(connection);
@@ -949,6 +1000,51 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     if (scope.connection.status !== 'revoked') {
       this.assertGrant(scope, 'connections:read');
     }
+    const current = structuredClone(scope.connection);
+    // The schedule is advertised only once verification has completed (absent before approval).
+    if (current.verification_state === 'unverified' || current.verification_state === 'pending') {
+      current.fee_schedule = null;
+    }
+    return current;
+  }
+
+  private defaultFeeSchedule(connectionId: string, currency: string, effectiveAt: string): FeeSchedule {
+    return buildFeeSchedule({ ...DEFAULT_FEE_RATES }, {
+      version: '1',
+      reference: `fees_${connectionId}_1`,
+      currency,
+      effective_at: effectiveAt,
+    });
+  }
+
+  private activeFeeSchedule(scope: ConnectionScopeData): FeeSchedule {
+    return (
+      scope.connection.fee_schedule ??
+      this.defaultFeeSchedule(scope.connection.connection_id, scope.connection.merchant.supported_currencies[0] ?? 'USD', scope.connection.created_at)
+    );
+  }
+
+  /** Control API: change the rates. The advertised schedule and all later charges use the new rates. */
+  setFeeSchedule(connectionId: string, changes: Partial<FeeRates>): ConnectionCurrent {
+    const scope = this.getScope(connectionId);
+    const schedule = this.activeFeeSchedule(scope);
+    const rates: FeeRates = {
+      card_percentage_basis_points: schedule.card.percentage_basis_points,
+      card_fixed_amount: schedule.card.fixed_amount,
+      ach_flat_amount: schedule.ach_debit.flat_amount,
+      return_fee: schedule.return_fee,
+      dispute_fee: schedule.dispute_fee,
+      ...changes,
+    };
+    const nextVersion = String(Number.parseInt(schedule.version, 10) + 1 || 2);
+    const nowIso = this.nowIso();
+    scope.connection.fee_schedule = buildFeeSchedule(rates, {
+      version: nextVersion,
+      reference: `fees_${connectionId}_${nextVersion}`,
+      currency: schedule.currency,
+      effective_at: nowIso,
+    });
+    scope.connection.updated_at = nowIso;
     return structuredClone(scope.connection);
   }
 
@@ -965,16 +1061,50 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const scope = this.getScope(auth.connectionId);
     const operation = 'POST /connections/current/revoke';
 
-    const existingIdem = idempotencyKey ? scope.idempotency[`${operation}::${idempotencyKey.trim()}`] : undefined;
-    if (!existingIdem) {
-      this.assertConnectionActive(scope);
+    // Idempotent: revoking an already-revoked connection (same key replay, or a new key with the same
+    // intent) returns 200 with the revoked connection and its ORIGINAL revoked_at. The credentials of a
+    // revoked connection authenticate for this endpoint and GET /connections/current only.
+    if (scope.connection.status !== 'revoked') {
       this.assertWriterGeneration(scope, auth);
       this.assertGrant(scope, 'connections:write');
     }
 
     return this.withIdempotency(scope, operation, idempotencyKey, input, 200, () => {
+      if (scope.connection.status === 'revoked') return { connection: structuredClone(scope.connection) };
       return { connection: this.applyRevocation(scope, input.reason) };
     });
+  }
+
+  /** Test hook: applies the next armed anomaly to a revoke response body (the stored replay is untouched). */
+  applyRevokeAnomaly(body: RevokeConnectionResponse): unknown {
+    const index = this.revokeAnomalyFaults.findIndex((fault) => fault.remaining > 0);
+    if (index === -1) return body;
+    const fault = this.revokeAnomalyFaults[index];
+    fault.remaining -= 1;
+    if (fault.remaining <= 0) this.revokeAnomalyFaults.splice(index, 1);
+    const tampered = structuredClone(body);
+    switch (fault.kind) {
+      case 'not_revoked':
+        tampered.connection.status = 'active';
+        tampered.connection.revoked_at = null;
+        return tampered;
+      case 'wrong_connection_id':
+        tampered.connection.connection_id = `${tampered.connection.connection_id}_other`;
+        return tampered;
+      case 'wrong_environment':
+        tampered.connection.environment = tampered.connection.environment === 'live' ? 'sandbox' : 'live';
+        return tampered;
+      case 'malformed':
+        return { connection: { connection_id: tampered.connection.connection_id } };
+    }
+  }
+
+  armRevokeAnomaly(fault: { kind: RevokeAnomalyFault['kind']; remaining?: number }): void {
+    this.revokeAnomalyFaults.push({ kind: fault.kind, remaining: fault.remaining ?? 1 });
+  }
+
+  disarmRevokeAnomalies(): void {
+    this.revokeAnomalyFaults = [];
   }
 
   revokeConnectionByControl(connectionId: string, reason = 'Revoked by merchant administrator'): ConnectionCurrent {
@@ -1113,6 +1243,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       created_at: nowIso,
       updated_at: nowIso,
       revoked_at: input.status === 'revoked' ? nowIso : null,
+      fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
     const scope = this.createEmptyScope(connection);
@@ -1867,7 +1998,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const paymentId = this.nextId('pay');
     const transactionId = this.nextId('txn');
     const allocationId = this.nextId('alloc');
-    const feeAmount = method === 'ach_debit' ? 250 : Math.round(amount * 0.029) + 30;
+    const feeAmount = feeForPayment(this.activeFeeSchedule(scope), method, amount);
 
     const payment: Payment = {
       payment_id: paymentId,
@@ -2302,7 +2433,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       const method: PaymentMethodType = req.allowed_methods.includes('ach_debit')
         ? 'ach_debit'
         : req.allowed_methods[0];
-      const feeAmount = method === 'ach_debit' ? 250 : Math.round(attempt.amount * 0.029) + 30;
+      const feeAmount = feeForPayment(this.activeFeeSchedule(scope), method, attempt.amount);
       const payment: Payment = {
         payment_id: paymentId,
         transaction_id: this.nextId('txn'),
@@ -2408,7 +2539,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const nowIso = this.nowIso();
     const returnCode = params.returnCode ?? 'R01';
     const returnReason = params.returnReason ?? 'Insufficient Funds';
-    const returnFee = params.returnFeeAmount ?? 1500;
+    const returnFee = params.returnFeeAmount ?? this.activeFeeSchedule(scope).return_fee;
     const returnTxnId = this.nextId('txn_ret');
     const returnAllocId = this.nextId('alloc_ret');
 

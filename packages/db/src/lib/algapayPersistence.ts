@@ -20,6 +20,80 @@ export type AlgapayConnectionStatus =
   | 'offline'
   | 'disconnected';
 
+/**
+ * Shape written into `algapay_connections.grants` by the connection lifecycle (slice S3).
+ * Non-secret remote state only. Kept in jsonb rather than new columns so the dark slice adds no schema.
+ */
+export interface AlgapayConnectionGrantsJson {
+  granted?: string[];
+  [key: string]: unknown;
+}
+
+/**
+ * Shape written into `algapay_connections.capabilities` (slice S3): enabled capabilities plus the remote
+ * merchant summary, verification state, pending requirements, terms and onboarding-flow bookkeeping.
+ * Never holds credentials or the poll handle; those live in the installation secret store.
+ */
+export interface AlgapayConnectionStateJson {
+  enabled?: Record<string, boolean>;
+  merchant?: {
+    merchant_id: string;
+    display_name: string;
+    country: string;
+    supported_currencies: string[];
+  } | null;
+  verification_state?: string | null;
+  pending_requirements?: string[];
+  remote_status?: string | null;
+  remote_connection_id?: string | null;
+  terms?: { terms_id: string; version: string; accepted_at: string } | null;
+  degraded_reason?: string | null;
+  /** Expiry of the current approval flow; the handle itself is a secret and is never stored here. */
+  flow?: { state: 'awaiting_approval' | 'expired' | 'abandoned' | 'none'; expires_at: string | null } | null;
+  /**
+   * Set at the local cut; cleared only after AlgaPay has confirmed the revoke (a 200 that names this
+   * connection as `revoked`) AND the credentials secret has been deleted. Until then the credentials
+   * secret exists and may be used only for the remote revoke.
+   *
+   * `reason` is the stage:
+   *  - 'awaiting_remote_revoke'  cut recorded, remote call not yet made
+   *  - 'remote_revoke_failed'    transient failure (network, 5xx, 429); a plain retry is expected to work
+   *  - 'needs_reconciliation'    unresolved or contradictory remote answer; `detail` says which. NOT a success
+   *  - 'cleanup_pending'         AlgaPay confirmed (see `remote_revoke_confirmation`); only deleting the
+   *                              credentials secret is outstanding. A retry makes no remote call.
+   * `request` and `idempotency_key` are the exact intent; every retry replays both unchanged.
+   * `revoke_reason` mirrors `request.reason` (rows cut by the first S3 code only have this).
+   * `detail` is a short machine code (never provider text or secrets).
+   */
+  remote_revoke_pending?: {
+    reason: string;
+    recorded_at: string;
+    revoke_reason?: string;
+    request?: { reason: string; initiator_reference?: string };
+    idempotency_key?: string;
+    detail?: string | null;
+    last_attempt_at?: string | null;
+    /** Failed transient attempts so far; at the limit the revoke is surfaced for reconciliation. */
+    attempts?: number;
+    /** The remote connection this revoke targets, fixed at the local cut; a retry never aims elsewhere. */
+    target_connection_id?: string;
+  } | null;
+  /** Written once AlgaPay confirmed the revoke; survives clearing `remote_revoke_pending`. */
+  remote_revoke_confirmation?: { remote_revoked_at: string; confirmed_at: string } | null;
+  /** Fee schedule last advertised by AlgaPay (contract v1). Absent until approval completes. */
+  fee_schedule?: {
+    version: string;
+    reference: string;
+    currency: string;
+    effective_at: string;
+    card: { percentage_basis_points: number; fixed_amount: number };
+    ach_debit: { flat_amount: number };
+    return_fee: number;
+    dispute_fee: number;
+  } | null;
+  [key: string]: unknown;
+}
+
 export interface AlgapayConnectionRow {
   tenant: string;
   connection_id: string;
@@ -28,8 +102,8 @@ export interface AlgapayConnectionRow {
   status: AlgapayConnectionStatus;
   health: string;
   terms_ref: string | null;
-  grants: Record<string, unknown>;
-  capabilities: Record<string, unknown>;
+  grants: AlgapayConnectionGrantsJson;
+  capabilities: AlgapayConnectionStateJson;
   last_sync_at: Date | null;
   revoked_at: Date | null;
   created_at: Date;

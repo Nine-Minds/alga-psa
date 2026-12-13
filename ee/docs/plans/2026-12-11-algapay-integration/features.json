@@ -12,7 +12,7 @@
   {
     "id": "F003",
     "description": "Provide resumable activation, capability and fee review, secret storage, connection health, restricted-state actions and revocation.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F004",
