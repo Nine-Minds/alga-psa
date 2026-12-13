@@ -17,6 +17,17 @@
 
 import { Knex } from 'knex';
 import { BaseService, ServiceContext, tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  createAssetReadContext,
+  filterAssetsAllowedForAction,
+  filterReadableAssets,
+  isAssetActionAllowed,
+  isAssetClientActionAllowed,
+  isAssetClientReadAllowed,
+  type AssetAuthUser,
+  type AssetAuthorizationInput,
+  type AssetReadAuthorizationContext,
+} from '@alga-psa/authorization/assetReadAuthorization';
 import type {
   AssetAuditItemRecord,
   AssetAuditItemResult,
@@ -63,6 +74,10 @@ function scoped(conn: Knex | Knex.Transaction, tenant: string, table: string): K
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
 }
 
+function isValidUserType(value: unknown): value is AssetAuthUser['user_type'] {
+  return value === 'internal' || value === 'client' || value === 'service';
+}
+
 export class AssetAuditService extends BaseService<any> {
   constructor() {
     super({
@@ -83,11 +98,14 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const expected: Array<{ asset_id: string }> = await this.scopeQuery(trx, context.tenant, {
+      const authCtx = await this.authContext(trx, context);
+      const expected: AssetAuthorizationInput[] = await this.scopeQuery(trx, context.tenant, {
         client_id: data.client_id,
         location_id: data.location_id ?? null,
         statuses: data.statuses ?? null,
-      }).select('asset_id');
+      }).select('asset_id', 'client_id');
+
+      await this.requireScopeUpdateAllowed(trx, context.tenant, authCtx, data.client_id, expected);
 
       const [audit] = await scoped(trx, context.tenant, 'asset_audits')
         .insert({
@@ -122,13 +140,19 @@ export class AssetAuditService extends BaseService<any> {
 
   /**
    * How many assets the audit would snapshot right now. Powers the start
-   * dialog's live expected count, counted off the same predicate `start` uses
-   * so the preview can never disagree with the snapshot.
+   * dialog's live expected count, counted off the same predicate and
+   * authorization checks `start` uses so the preview can never disagree with
+   * the snapshot or act as a count oracle.
    */
   async previewScope(scope: AssetAuditScope, context: ServiceContext): Promise<number> {
     const knex = await this.getDbForContext(context);
-    const row = await this.scopeQuery(knex, context.tenant, scope).count('* as count').first();
-    return Number((row as { count?: string } | undefined)?.count ?? 0);
+    const authCtx = await this.authContext(knex, context);
+    const expected: AssetAuthorizationInput[] = await this.scopeQuery(knex, context.tenant, scope).select(
+      'asset_id',
+      'client_id',
+    );
+    await this.requireScopeUpdateAllowed(knex, context.tenant, authCtx, scope.client_id, expected);
+    return expected.length;
   }
 
   /**
@@ -145,12 +169,13 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const audit = await this.requireInProgress(trx, context.tenant, auditId);
+      const authCtx = await this.authContext(trx, context);
+      const { audit } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
 
-      const asset = await scoped(trx, context.tenant, 'assets')
+      const asset = (await scoped(trx, context.tenant, 'assets')
         .where({ asset_id: data.asset_id })
-        .first('asset_id');
-      if (!asset) {
+        .first('asset_id', 'client_id')) as AssetAuthorizationInput | undefined;
+      if (!asset || !(await isAssetActionAllowed(trx, context.tenant, authCtx, asset, 'update'))) {
         throw new AssetAuditError('not_found', 'Asset not found');
       }
 
@@ -213,12 +238,20 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const audit = await this.requireInProgress(trx, context.tenant, auditId);
+      const authCtx = await this.authContext(trx, context);
+      const { audit } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
 
       const item = await scoped(trx, context.tenant, 'asset_audit_items')
         .where({ audit_id: auditId, asset_id: assetId })
         .first('result');
       if (!item) {
+        throw new AssetAuditError('not_found', 'Audit item not found');
+      }
+
+      const asset = (await scoped(trx, context.tenant, 'assets')
+        .where({ asset_id: assetId })
+        .first('asset_id', 'client_id')) as AssetAuthorizationInput | undefined;
+      if (!asset || !(await isAssetActionAllowed(trx, context.tenant, authCtx, asset, 'update'))) {
         throw new AssetAuditError('not_found', 'Audit item not found');
       }
 
@@ -246,7 +279,20 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const audit = await this.requireInProgress(trx, context.tenant, auditId);
+      const authCtx = await this.authContext(trx, context);
+      const { audit, itemAssets } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
+
+      if (itemAssets.length === 0) {
+        const clientAllowed = await isAssetClientActionAllowed(trx, context.tenant, authCtx, audit.client_id, 'update');
+        if (!clientAllowed) {
+          throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
+        }
+      } else {
+        const allowed = await filterAssetsAllowedForAction(trx, context.tenant, authCtx, itemAssets, 'update');
+        if (allowed.length !== itemAssets.length) {
+          throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
+        }
+      }
 
       await scoped(trx, context.tenant, 'asset_audit_items')
         .where({ audit_id: auditId, result: 'expected' })
@@ -316,7 +362,8 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const audit = await this.requireInProgress(trx, context.tenant, auditId);
+      const authCtx = await this.authContext(trx, context);
+      const { audit } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
 
       await scoped(trx, context.tenant, 'asset_audits')
         .where({ audit_id: auditId })
@@ -328,38 +375,134 @@ export class AssetAuditService extends BaseService<any> {
 
   async get(auditId: string, context: ServiceContext): Promise<AssetAuditWithItems> {
     const knex = await this.getDbForContext(context);
+    const authCtx = await this.authContext(knex, context);
+    const audit = await this.loadAudit(knex, context.tenant, auditId);
+    await this.requireReadableAudit(knex, context.tenant, authCtx, audit);
     return {
-      ...(await this.loadAudit(knex, context.tenant, auditId)),
+      ...audit,
       items: await this.loadItems(knex, context.tenant, auditId),
     };
   }
 
   /**
    * Audits newest first, narrowed by client, location, status and a started_at
-   * range. Mobile sends client only; the web list sends the rest. The same
-   * predicates are applied to the count query, so the pager agrees with the
-   * rows it pages over.
+   * range. Mobile sends client only; the web list sends the rest.
+   *
+   * Audits are filtered for record-level asset read visibility then paged in
+   * memory (the same trade-off as `listCustodyQueue`), so totals and pages
+   * always agree with the visible set. A large audit table will require a SQL
+   * predicate in a later slice.
    */
   async list(
     options: AssetAuditListFilters,
     context: ServiceContext,
   ): Promise<{ data: AssetAuditRecord[]; total: number }> {
     const knex = await this.getDbForContext(context);
+    const authCtx = await this.authContext(knex, context);
     const page = options.page && options.page > 0 ? options.page : 1;
     const limit = options.limit && options.limit > 0 ? Math.min(options.limit, 100) : 25;
 
-    const rowsQuery = this.applyListFilters(this.namedAuditQuery(knex, context.tenant), options, 'asset_audits.');
-    const countQuery = this.applyListFilters(scoped(knex, context.tenant, 'asset_audits'), options, '');
+    const candidates: AssetAuditRecord[] = await this.applyListFilters(
+      this.namedAuditQuery(knex, context.tenant),
+      options,
+      'asset_audits.',
+    ).orderBy('asset_audits.started_at', 'desc');
 
-    const [rows, countRow] = await Promise.all([
-      rowsQuery
-        .orderBy('asset_audits.started_at', 'desc')
-        .limit(limit)
-        .offset((page - 1) * limit),
-      countQuery.count('* as count').first(),
-    ]);
+    if (candidates.length === 0) {
+      return { data: [], total: 0 };
+    }
 
-    return { data: rows, total: Number((countRow as { count?: string })?.count ?? 0) };
+    const candidateAuditIds = candidates.map((audit) => audit.audit_id);
+    const itemRows: Array<{ audit_id: string; asset_id: string }> = await scoped(
+      knex,
+      context.tenant,
+      'asset_audit_items',
+    )
+      .whereIn('audit_id', candidateAuditIds)
+      .select('audit_id', 'asset_id');
+
+    const itemAssetIdsByAudit = new Map<string, string[]>();
+    const allAssetIds = new Set<string>();
+    for (const row of itemRows) {
+      let ids = itemAssetIdsByAudit.get(row.audit_id);
+      if (!ids) {
+        ids = [];
+        itemAssetIdsByAudit.set(row.audit_id, ids);
+      }
+      ids.push(row.asset_id);
+      allAssetIds.add(row.asset_id);
+    }
+
+    const assetById = new Map<string, AssetAuthorizationInput>();
+    if (allAssetIds.size > 0) {
+      const assetRows: AssetAuthorizationInput[] = await scoped(knex, context.tenant, 'assets')
+        .whereIn('asset_id', Array.from(allAssetIds))
+        .select('asset_id', 'client_id');
+      for (const row of assetRows) {
+        assetById.set(row.asset_id, { asset_id: row.asset_id, client_id: row.client_id ?? null });
+      }
+    }
+
+    const readableAssetIds = new Set(
+      assetById.size > 0
+        ? (await filterReadableAssets(knex, context.tenant, authCtx, Array.from(assetById.values()))).map(
+            (asset) => asset.asset_id,
+          )
+        : [],
+    );
+
+    const clientReadAllowed = new Map<string, boolean>();
+    const missingAssetReadable = new Map<string, boolean>();
+    const visible: AssetAuditRecord[] = [];
+
+    for (const audit of candidates) {
+      const itemAssetIds = itemAssetIdsByAudit.get(audit.audit_id);
+      if (!itemAssetIds || itemAssetIds.length === 0) {
+        let allowed = clientReadAllowed.get(audit.client_id);
+        if (allowed === undefined) {
+          allowed = await isAssetClientReadAllowed(knex, authCtx, audit.client_id);
+          clientReadAllowed.set(audit.client_id, allowed);
+        }
+        if (allowed) {
+          visible.push(audit);
+        }
+        continue;
+      }
+
+      let allReadable = true;
+      for (const assetId of itemAssetIds) {
+        if (assetById.has(assetId)) {
+          if (!readableAssetIds.has(assetId)) {
+            allReadable = false;
+            break;
+          }
+          continue;
+        }
+        // Defensively evaluate a deleted asset against the audit's client_id so
+        // missing rows never bypass client- or team-level read narrowing.
+        const fallbackKey = `${assetId}:${audit.client_id}`;
+        let fallbackAllowed = missingAssetReadable.get(fallbackKey);
+        if (fallbackAllowed === undefined) {
+          const allowed = await filterReadableAssets(knex, context.tenant, authCtx, [
+            { asset_id: assetId, client_id: audit.client_id },
+          ]);
+          fallbackAllowed = allowed.length === 1;
+          missingAssetReadable.set(fallbackKey, fallbackAllowed);
+        }
+        if (!fallbackAllowed) {
+          allReadable = false;
+          break;
+        }
+      }
+      if (allReadable) {
+        visible.push(audit);
+      }
+    }
+
+    return {
+      data: visible.slice((page - 1) * limit, page * limit),
+      total: visible.length,
+    };
   }
 
   /**
@@ -482,19 +625,156 @@ export class AssetAuditService extends BaseService<any> {
     return audit as AssetAuditRecord;
   }
 
+  /**
+   * Resolve one record-level asset authorization context per service call.
+   * Fails closed when `userId` is missing or the fallback `users` lookup finds
+   * no valid user row.
+   */
+  private async authContext(
+    conn: Knex | Knex.Transaction,
+    context: ServiceContext,
+  ): Promise<AssetReadAuthorizationContext> {
+    const contextUserId = typeof context.userId === 'string' ? context.userId.trim() : '';
+    if (!contextUserId) {
+      throw new AssetAuditError('permission_denied', 'Permission denied');
+    }
+
+    const rawUser = context.user as (Partial<AssetAuthUser> & { api_key_id?: string | null }) | undefined;
+    let authUser: AssetAuthUser;
+
+    if (rawUser && isValidUserType(rawUser.user_type)) {
+      const userId =
+        typeof rawUser.user_id === 'string' && rawUser.user_id.trim().length > 0
+          ? rawUser.user_id.trim()
+          : contextUserId;
+      const clientId = rawUser.clientId ?? rawUser.client_id ?? null;
+      authUser = {
+        user_id: userId,
+        user_type: rawUser.user_type,
+        clientId,
+        client_id: clientId,
+        apiKeyId: context.apiKeyId ?? rawUser.apiKeyId ?? rawUser.api_key_id ?? null,
+        ...(rawUser.role_ids !== undefined ? { role_ids: rawUser.role_ids } : {}),
+        ...(rawUser.roles !== undefined ? { roles: rawUser.roles } : {}),
+      };
+    } else {
+      const userRow = (await scoped(conn, context.tenant, 'users')
+        .where({ user_id: contextUserId })
+        .first('user_id', 'user_type', 'client_id')) as
+        | { user_id: string; user_type?: string | null; client_id?: string | null }
+        | undefined;
+      if (!userRow || !isValidUserType(userRow.user_type)) {
+        throw new AssetAuditError('permission_denied', 'Permission denied');
+      }
+      const clientId = rawUser?.clientId ?? rawUser?.client_id ?? userRow.client_id ?? null;
+      authUser = {
+        user_id: userRow.user_id,
+        user_type: userRow.user_type,
+        clientId,
+        client_id: clientId,
+        apiKeyId: context.apiKeyId ?? rawUser?.apiKeyId ?? rawUser?.api_key_id ?? null,
+        ...(rawUser?.role_ids !== undefined ? { role_ids: rawUser.role_ids } : {}),
+        ...(rawUser?.roles !== undefined ? { roles: rawUser.roles } : {}),
+      };
+    }
+
+    return createAssetReadContext(conn, context.tenant, authUser);
+  }
+
+  /**
+   * Resolve `{ asset_id, client_id }` for every item in an audit via a separate
+   * `whereIn` query on `assets` (never relying on a join, so unexpected items'
+   * true `client_id` stays accurate). Items referencing a deleted asset fall
+   * back defensively to `{ asset_id, client_id: audit.client_id }` so missing
+   * rows never skip authorization.
+   */
+  private async loadAuditItemAssets(
+    conn: Knex | Knex.Transaction,
+    tenant: string,
+    audit: Pick<AssetAuditRecord, 'audit_id' | 'client_id'>,
+  ): Promise<AssetAuthorizationInput[]> {
+    const itemRows: Array<{ asset_id: string }> = await scoped(conn, tenant, 'asset_audit_items')
+      .where({ audit_id: audit.audit_id })
+      .select('asset_id');
+    const uniqueIds = Array.from(new Set(itemRows.map((row) => row.asset_id)));
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+
+    const assetRows: AssetAuthorizationInput[] = await scoped(conn, tenant, 'assets')
+      .whereIn('asset_id', uniqueIds)
+      .select('asset_id', 'client_id');
+    const assetById = new Map(
+      assetRows.map((row) => [row.asset_id, { asset_id: row.asset_id, client_id: row.client_id ?? null }]),
+    );
+
+    return uniqueIds.map((assetId) => assetById.get(assetId) ?? { asset_id: assetId, client_id: audit.client_id });
+  }
+
+  /**
+   * An audit with items is readable iff every item asset is readable; a
+   * zero-item audit is readable iff `audit.client_id` is readable. Unreadable
+   * audits always throw `not_found` to avoid an existence or status oracle.
+   */
+  private async requireReadableAudit(
+    conn: Knex | Knex.Transaction,
+    tenant: string,
+    authCtx: AssetReadAuthorizationContext,
+    audit: Pick<AssetAuditRecord, 'audit_id' | 'client_id'>,
+  ): Promise<AssetAuthorizationInput[]> {
+    const itemAssets = await this.loadAuditItemAssets(conn, tenant, audit);
+    if (itemAssets.length === 0) {
+      const readable = await isAssetClientReadAllowed(conn, authCtx, audit.client_id);
+      if (!readable) {
+        throw new AssetAuditError('not_found', 'Audit not found');
+      }
+      return itemAssets;
+    }
+
+    const readable = await filterReadableAssets(conn, tenant, authCtx, itemAssets);
+    if (readable.length !== itemAssets.length) {
+      throw new AssetAuditError('not_found', 'Audit not found');
+    }
+    return itemAssets;
+  }
+
+  /** Require client-level and per-asset `update` authorization for a scope. */
+  private async requireScopeUpdateAllowed(
+    conn: Knex | Knex.Transaction,
+    tenant: string,
+    authCtx: AssetReadAuthorizationContext,
+    clientId: string,
+    assets: AssetAuthorizationInput[],
+  ): Promise<void> {
+    const clientAllowed = await isAssetClientActionAllowed(conn, tenant, authCtx, clientId, 'update');
+    if (!clientAllowed) {
+      throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update assets in this audit scope');
+    }
+    if (assets.length > 0) {
+      const allowed = await filterAssetsAllowedForAction(conn, tenant, authCtx, assets, 'update');
+      if (allowed.length !== assets.length) {
+        throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update assets in this audit scope');
+      }
+    }
+  }
+
   private async requireInProgress(
     conn: Knex | Knex.Transaction,
     tenant: string,
+    authCtx: AssetReadAuthorizationContext,
     auditId: string,
-  ): Promise<AssetAuditRecord> {
+  ): Promise<{ audit: AssetAuditRecord; itemAssets: AssetAuthorizationInput[] }> {
     const audit = await scoped(conn, tenant, 'asset_audits').where({ audit_id: auditId }).first('*');
     if (!audit) {
       throw new AssetAuditError('not_found', 'Audit not found');
     }
+    // Check read visibility before status so an unreadable closed audit never
+    // leaks its existence or status via a 409 Conflict.
+    const itemAssets = await this.requireReadableAudit(conn, tenant, authCtx, audit);
     if (audit.status !== 'in_progress') {
       throw new AssetAuditError('conflict', `Audit is ${audit.status}`);
     }
-    return audit;
+    return { audit, itemAssets };
   }
 
   /**

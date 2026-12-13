@@ -187,6 +187,10 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+vi.mock('@alga-psa/authorization/bundles/service', () => ({
+  resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+}));
+
 // The lifecycle lives in @alga-psa/assets (the v1 controller reaches it through
 // a thin error-mapping adapter), so the behaviour is asserted where it lives.
 import { AssetAuditService } from '@alga-psa/assets/lib/audits/service';
@@ -196,7 +200,12 @@ const OTHER_TENANT = 'tenant-2';
 const CLIENT = 'client-1';
 const LOCATION = 'loc-1';
 
-const context = { tenant: TENANT, userId: 'user-1', db: h.knex } as any;
+const context = {
+  tenant: TENANT,
+  userId: 'user-1',
+  user: { user_id: 'user-1', user_type: 'internal', roles: [] },
+  db: h.knex,
+} as any;
 
 function asset(asset_id: string, overrides: Row = {}): Row {
   return {

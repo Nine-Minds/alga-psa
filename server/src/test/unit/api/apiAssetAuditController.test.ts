@@ -242,6 +242,45 @@ describe('ApiAssetAuditController', () => {
     expect(status).toBe(404);
   });
 
+  it('maps a package permission_denied refusal to 403', async () => {
+    serviceState.throwOnMutation = new AssetAuditError(
+      'permission_denied',
+      'Permission denied: Cannot update assets in this audit scope',
+    );
+
+    let status = 0;
+    try {
+      await new ApiAssetAuditController().create(
+        request('/api/v1/asset-audits', {
+          method: 'POST',
+          body: { client_id: CLIENT, location_id: null, statuses: ['active'] },
+        }),
+      );
+    } catch (error) {
+      status = handleApiError(error).status;
+    }
+
+    expect(status).toBe(403);
+  });
+
+  it('forwards apiKeyId in serviceContext when present on the request context', async () => {
+    const req = new NextRequest('http://localhost/api/v1/asset-audits', { method: 'GET' });
+    setRequestContext(req, {
+      tenant: TENANT,
+      userId: 'user-1',
+      apiKeyId: 'key-123',
+      user: { user_id: 'user-1', tenant: TENANT, user_type: 'internal' },
+    } as never);
+
+    await new ApiAssetAuditController().list(req);
+
+    expect(serviceState.calls[0].args[1]).toMatchObject({
+      tenant: TENANT,
+      userId: 'user-1',
+      apiKeyId: 'key-123',
+    });
+  });
+
   it('lets a failure that is not an audit refusal through unchanged', async () => {
     serviceState.throwOnMutation = new Error('connection terminated');
 

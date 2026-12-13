@@ -64,7 +64,12 @@ export class ApiAssetAuditController {
   }
 
   private serviceContext(context: ApiContext) {
-    return { tenant: context.tenant, userId: context.userId, user: context.user ?? undefined } as never;
+    return {
+      tenant: context.tenant,
+      userId: context.userId,
+      user: context.user ?? undefined,
+      apiKeyId: context.apiKeyId,
+    } as never;
   }
 
   /** POST /api/v1/asset-audits */
