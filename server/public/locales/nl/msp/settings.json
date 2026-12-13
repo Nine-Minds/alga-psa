@@ -3290,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Bestaande producten die voorraadgevolgd worden met de Snipe-IT-rol: {{count}}. Hun voorraad op de gekoppelde locatie wordt op de Snipe-IT-hoeveelheid gezet.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",

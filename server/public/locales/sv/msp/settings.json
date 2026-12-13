@@ -3290,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Vissa produktbelopp saknar valuta och organisationen har ingen förvald faktureringsvaluta. Ange en i faktureringsinställningarna eller lägg till en valutakolumn.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Den konfigurerade förvalda kunden finns inte i den här organisationen.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkter som matchar ett befintligt SKU: {{count}}. De matchas och lämnas oförändrade, utan att skapas på nytt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Befintliga produkter som får lagerspårning med Snipe-IT-rollen: {{count}}. Deras lagersaldo på den matchade platsen sätts till Snipe-IT:s kvantitet.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rader i leverantörsprislistan utan befintlig eller förberedd produkt med matchande SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Platser som utelämnats eftersom adressrad, ort eller tvåbokstavig landskod saknas: {{count}}. Deras kunder, kontakter, ärenden och tillgångar importeras ändå.",

@@ -3290,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Einige Produktbeträge haben keine Währung und dieser Mandant hat keine Standardabrechnungswährung. Legen Sie eine in den Abrechnungseinstellungen fest oder fügen Sie eine Währungsspalte hinzu.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Der konfigurierte Standardkunde existiert in diesem Mandanten nicht.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkte mit vorhandener SKU: {{count}}. Sie werden zugeordnet und unverändert belassen, nicht neu erstellt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Vorhandene Produkte, die mit der Snipe-IT-Rolle bestandsgeführt werden: {{count}}. Ihr Bestand am zugeordneten Lagerort wird auf die Snipe-IT-Menge gesetzt.",
         "VENDOR_PRODUCT_UNRESOLVED": "Lieferantenpreislistenzeilen ohne vorhandenes oder bereitgestelltes Produkt mit passender SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Ohne Adresszeile, Ort oder zweistelligen Ländercode ausgelassene Standorte: {{count}}. Die zugehörigen Kunden, Kontakte, Tickets und Assets werden trotzdem importiert.",

@@ -3306,6 +3306,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Niektóre kwoty produktów nie mają waluty, a organizacja nie ma domyślnej waluty rozliczeniowej. Ustaw ją w ustawieniach rozliczeń lub dodaj kolumnę waluty.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Skonfigurowany domyślny klient nie istnieje w tej organizacji.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkty pasujące do istniejącego SKU: {{count}}. Zostaną powiązane i pozostawione bez zmian, bez ponownego tworzenia.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Istniejące produkty, które zostaną objęte śledzeniem stanów z rolą Snipe-IT: {{count}}. Ich stan w powiązanej lokalizacji zostanie ustawiony na ilość z Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Wiersze cennika dostawcy bez istniejącego lub przygotowanego produktu o pasującym SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",

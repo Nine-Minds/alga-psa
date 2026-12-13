@@ -3290,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Alguns valores de produtos não têm moeda e este tenant não tem uma moeda de faturamento padrão; defina uma nas configurações de faturamento ou adicione uma coluna de moeda.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "O cliente padrão configurado não existe neste tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produtos correspondentes a um SKU existente: {{count}}. Eles serão vinculados e mantidos sem alterações, sem nova criação.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Produtos existentes que passarão a ter estoque controlado com a função do Snipe-IT: {{count}}. O estoque deles no local vinculado é definido para a quantidade do Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Linhas da lista de preços do fornecedor sem produto existente ou preparado correspondente ao SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locais ignorados por não terem linha de endereço, cidade ou código de país de duas letras: {{count}}. Os clientes, contatos, tickets e ativos deles são importados mesmo assim.",

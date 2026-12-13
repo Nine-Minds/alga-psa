@@ -1234,8 +1234,9 @@ export async function produceSnipeItAmpFromDataset(
       companyId = idKey(loc?.company?.id ?? loc?.company_id);
       if (!companyId) {
         const inferred = inferredLocationCompanies.get(locId);
+        // No single-company fallback here: a location with neither its own nor an unambiguous
+        // inferred company is an MSP warehouse, even when the instance has only one company.
         if (inferred && inferred.size === 1) companyId = [...inferred][0];
-        else if (orgPkgIdByCompanyId.size === 1) companyId = [...orgPkgIdByCompanyId.keys()][0];
       }
       locPkgId = locationPkgIdById.get(locId) ?? null;
     } else {

@@ -31,6 +31,7 @@ import { isLicensedUserType } from '@alga-psa/types';
 import { checkOut, recordHistoricalCheckout } from '@alga-psa/shared/models/assetCheckoutModel';
 import { createLicenseService } from '@alga-psa/assets/lib/licenses';
 import { adjustStockCore } from '@alga-psa/inventory/lib/adjust';
+import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
@@ -2657,9 +2658,11 @@ function stockLevelIdentity(serviceId: string, locationId: string): string {
 /**
  * Opening on-hand stock of one product at one stock location. Marks the product stock-tracked
  * with the source role (accessory, consumable or component) so the checkout engine accepts it,
- * then books the quantity through the inventory adjustment core (a ledgered movement), so the
- * level and the movement history agree. A product that already has a different asset role is
- * refused rather than silently re-purposed.
+ * then SETS the level to the package quantity through the inventory adjustment core (a ledgered
+ * movement of target - current, none when equal), so the level and the movement history agree and
+ * existing stock is never added on top of. A level whose reserved/held stock exceeds the target is
+ * refused. A product that already has a different asset role is refused rather than silently
+ * re-purposed; an existing product whose settings change is reported as a result warning.
  */
 export class ProductStockMigrationApplier implements EntityApplier {
   readonly entityType = 'product_stock' as const;
@@ -2673,6 +2676,16 @@ export class ProductStockMigrationApplier implements EntityApplier {
     if (!locationId) throw new Error(`Stock location "${record.stock_location_package_record_id}" has not been applied.`);
 
     const db = tenantDb(trx, context.tenant);
+    const warnings: string[] = [];
+    // Only a product that already existed (matched, not created by this import) has settings worth reporting.
+    const stagedProduct = await db.table('migration_staged_records')
+      .where({
+        migration_job_id: context.migrationJobId,
+        entity_type: 'products',
+        package_record_id: record.product_package_record_id,
+      })
+      .first<{ planned_outcome: string | null }>('planned_outcome');
+    const productWasMatched = stagedProduct?.planned_outcome === 'matched';
     const settings = await db.table('product_inventory_settings')
       .where({ service_id: serviceId })
       .first<{ track_stock: boolean; is_serialized: boolean; asset_role: string | null }>('track_stock', 'is_serialized', 'asset_role');
@@ -2684,10 +2697,20 @@ export class ProductStockMigrationApplier implements EntityApplier {
       if (role !== 'none' && role !== record.stock_role) {
         throw new Error(`The matched product is already an inventory ${role}; it cannot also be a ${record.stock_role}.`);
       }
+      if (productWasMatched && (role === 'none' || !settings.track_stock)) {
+        warnings.push(
+          `Existing product inventory settings changed: asset role "${role}" and stock tracking ${settings.track_stock ? 'on' : 'off'} became role "${record.stock_role}" with stock tracking on.`,
+        );
+      }
       await db.table('product_inventory_settings')
         .where({ service_id: serviceId })
         .update({ track_stock: true, asset_role: record.stock_role, updated_at: trx.fn.now() });
     } else {
+      if (productWasMatched) {
+        warnings.push(
+          `Existing product had no inventory settings; it is now stock-tracked as a ${record.stock_role}.`,
+        );
+      }
       const product = await db.table('service_catalog')
         .where({ service_id: serviceId })
         .first<{ cost_currency: string | null }>('cost_currency');
@@ -2701,17 +2724,38 @@ export class ProductStockMigrationApplier implements EntityApplier {
       });
     }
 
-    const quantity = Math.max(0, Math.floor(Number(record.quantity_on_hand ?? 0)));
-    if (quantity > 0) {
+    // The opening balance SETS the level to the package's quantity_on_hand (Snipe-IT's remaining
+    // count plus what this import's checkouts, issues and installs will draw back out), so the
+    // level ends at Snipe-IT's remaining quantity whether or not the level already held stock.
+    const target = Math.max(0, Math.floor(Number(record.quantity_on_hand ?? 0)));
+    const level = await lockStockLevel(trx, context.tenant, serviceId, locationId);
+    const current = Number(level.quantity_on_hand ?? 0);
+    const committed = Number(level.reserved_quantity ?? 0) + Number(level.held_quantity ?? 0);
+    const delta = target - current;
+    if (delta !== 0) {
+      if (target < committed) {
+        throw new Error(
+          `Existing stock of ${current} at this location has ${committed} reserved or held; it cannot be set to Snipe-IT's ${target} without going negative. Resolve the reservations or the stock level and re-run.`,
+        );
+      }
       await adjustStockCore(trx, context.tenant, context.actorUserId, {
         service_id: serviceId,
         location_id: locationId,
-        delta: quantity,
-        reason: 'Opening stock imported from Snipe-IT',
+        delta,
+        reason: current === 0
+          ? 'Opening stock imported from Snipe-IT'
+          : `Opening stock set from Snipe-IT (was ${current})`,
       });
+      if (current > 0) {
+        warnings.push(`Existing stock of ${current} at this location was set to ${target} (Snipe-IT's quantity before checkouts).`);
+      }
     }
 
-    return { targetEntityType: this.targetEntityType, targetEntityId: stockLevelIdentity(serviceId, locationId) };
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: stockLevelIdentity(serviceId, locationId),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
   }
 }
 

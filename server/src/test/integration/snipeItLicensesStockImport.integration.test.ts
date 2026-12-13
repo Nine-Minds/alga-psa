@@ -38,6 +38,7 @@ import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationD
 import { loadMigrationPreflightRecords } from '../../lib/migrations/migrationPreflightService';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 import { MIGRATION_PHASE_ORDER } from '../../lib/migrations/types';
+import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 
 const HOOK_TIMEOUT = 180_000;
 const NAMESPACE = 't036';
@@ -490,6 +491,42 @@ function createRecordedSnipeItFetch(dataset: SnipeItFeedDataset): typeof fetch {
   }) as typeof fetch;
 }
 
+async function pullStageAndPrepareJobFor(
+  fixture: Fixture,
+  dataset: SnipeItFeedDataset,
+  label: string,
+  configuration?: MigrationJobConfiguration,
+) {
+  const packagePath = path.join(workDir, `snipeit-${label}-${uuidv4().slice(0, 8)}.amp`);
+  await pullAndProduceSnipeItAmp(
+    {
+      baseUrl: 'https://snipeit.t036.test',
+      apiToken: 'test-token-t036',
+      fetchImpl: createRecordedSnipeItFetch(dataset),
+    },
+    { outputPath: packagePath, namespace: NAMESPACE, defaultCurrency: 'EUR' },
+  );
+
+  const migrationJobId = uuidv4();
+  await tenantTable(fixture.tenantId, 'migration_jobs').insert({
+    tenant: fixture.tenantId,
+    migration_job_id: migrationJobId,
+    owner_user_id: fixture.ownerUserId,
+    source_file_name: 'Snipe-IT',
+    source_type: 'snipeit',
+    package_sha256: `sha-${label}`,
+    state: 'inspecting',
+  });
+  const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, packagePath);
+  expect(staging.rejected).toBe(false);
+  if (configuration) {
+    await tenantTable(fixture.tenantId, 'migration_jobs')
+      .where({ migration_job_id: migrationJobId })
+      .update({ configuration: JSON.stringify(configuration) });
+  }
+  return { migrationJobId, staging, packagePath };
+}
+
 describe('T036 — Snipe-IT licenses, accessories, consumables and components import', () => {
   beforeAll(async () => {
     wireLocalTestDbEnv();
@@ -517,36 +554,8 @@ describe('T036 — Snipe-IT licenses, accessories, consumables and components im
     const fixture = await createFixture();
     const dataset = recordedSnipeItInstance();
 
-    async function pullStageAndPrepareJob(label: string, configuration?: MigrationJobConfiguration) {
-      const packagePath = path.join(workDir, `snipeit-${label}-${uuidv4().slice(0, 8)}.amp`);
-      await pullAndProduceSnipeItAmp(
-        {
-          baseUrl: 'https://snipeit.t036.test',
-          apiToken: 'test-token-t036',
-          fetchImpl: createRecordedSnipeItFetch(dataset),
-        },
-        { outputPath: packagePath, namespace: NAMESPACE, defaultCurrency: 'EUR' },
-      );
-
-      const migrationJobId = uuidv4();
-      await tenantTable(fixture.tenantId, 'migration_jobs').insert({
-        tenant: fixture.tenantId,
-        migration_job_id: migrationJobId,
-        owner_user_id: fixture.ownerUserId,
-        source_file_name: 'Snipe-IT',
-        source_type: 'snipeit',
-        package_sha256: `sha-${label}`,
-        state: 'inspecting',
-      });
-      const staging = await new MigrationStager(db, fixture.tenantId).stage(migrationJobId, packagePath);
-      expect(staging.rejected).toBe(false);
-      if (configuration) {
-        await tenantTable(fixture.tenantId, 'migration_jobs')
-          .where({ migration_job_id: migrationJobId })
-          .update({ configuration: JSON.stringify(configuration) });
-      }
-      return { migrationJobId, staging, packagePath };
-    }
+    const pullStageAndPrepareJob = (label: string, configuration?: MigrationJobConfiguration) =>
+      pullStageAndPrepareJobFor(fixture, dataset, label, configuration);
 
     // ==================== RUN 1: preview ====================
     const configuration: MigrationJobConfiguration = {
@@ -805,5 +814,131 @@ describe('T036 — Snipe-IT licenses, accessories, consumables and components im
     expect(levelsAfterRun2.map((row: any) => Number(row.quantity_on_hand)).sort()).toEqual(
       levels.map((row: any) => Number(row.quantity_on_hand)).sort(),
     );
+  }, HOOK_TIMEOUT);
+
+  it('sets existing stock to Snipe-IT\'s quantity, reports the inventory-settings change, and writes nothing on re-run', async () => {
+    const fixture = await createFixture();
+    const dataset = recordedSnipeItInstance();
+    const configuration: MigrationJobConfiguration = {
+      assets: {
+        assetTypeMapping: { Laptop: 'workstation', Server: 'server' },
+        statusMapping: { 'Ready to Deploy': 'active', 'Bench Repair': 'maintenance' },
+      },
+      products: { serviceTypeId: fixture.serviceTypeId },
+    };
+
+    // An existing catalog product the Snipe-IT charger matches by SKU: no inventory role, one with
+    // role "none", and 5 on hand at the stock location the import matches (Acme HQ).
+    const existing = await db.transaction((trx) =>
+      createProductCore(trx, fixture.tenantId, {
+        service_name: 'Existing Charger',
+        custom_service_type_id: fixture.serviceTypeId,
+        sku: 'CHG-90',
+        cost_currency: 'EUR',
+        default_rate: 0,
+      }),
+    );
+    await tenantTable(fixture.tenantId, 'product_inventory_settings').insert({
+      tenant: fixture.tenantId,
+      service_id: existing.serviceId,
+      track_stock: false,
+      is_serialized: false,
+      asset_role: 'none',
+      cost_currency: 'EUR',
+    });
+    await tenantTable(fixture.tenantId, 'stock_levels').insert({
+      tenant: fixture.tenantId,
+      service_id: existing.serviceId,
+      location_id: fixture.existingStockLocationId,
+      quantity_on_hand: 5,
+      reserved_quantity: 0,
+      held_quantity: 0,
+    });
+
+    const { migrationJobId: job1 } = await pullStageAndPrepareJobFor(fixture, dataset, 'existing-stock', configuration);
+    const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(job1);
+    expect(preflight.state).toBe('ready');
+    expect(preflight.issues.filter((issue) => issue.severity === 'blocking')).toEqual([]);
+    // The preview names the product whose inventory settings will change.
+    expect(preflight.issues.find((issue) => issue.code === 'PRODUCT_INVENTORY_SETTINGS_CHANGE')).toMatchObject({
+      severity: 'warning',
+      entityType: 'product_stock',
+      recordCount: 1,
+    });
+
+    const apply1 = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(job1, fixture.ownerUserId);
+    expect(apply1.failed).toBe(0);
+
+    // The product matched (not duplicated); its settings now carry the Snipe-IT role.
+    const chargers = await tenantTable(fixture.tenantId, 'service_catalog').where({ sku: 'CHG-90' }).select('service_id');
+    expect(chargers).toEqual([{ service_id: existing.serviceId }]);
+    expect(
+      await tenantTable(fixture.tenantId, 'product_inventory_settings').where({ service_id: existing.serviceId }).first(),
+    ).toMatchObject({ asset_role: 'accessory', track_stock: true });
+
+    // 5 existing + 10 opening would be wrong: the level is set to 10, then the two checkouts draw it to 8.
+    const level = await tenantTable(fixture.tenantId, 'stock_levels')
+      .where({ service_id: existing.serviceId, location_id: fixture.existingStockLocationId })
+      .first();
+    expect(Number(level.quantity_on_hand)).toBe(8);
+
+    // The result reports both the settings change and the level reset.
+    const outcomes = await tenantTable(fixture.tenantId, 'migration_record_outcomes')
+      .where({ migration_job_id: job1, target_entity_type: 'product_stock' })
+      .select('warnings');
+    const warningText = JSON.stringify(outcomes.map((row: any) => row.warnings));
+    expect(warningText).toContain('inventory settings changed');
+    expect(warningText).toContain('Existing stock of 5');
+
+    const countsAfterRun1 = await snapshotRowCounts(fixture.tenantId);
+    const { migrationJobId: job2 } = await pullStageAndPrepareJobFor(fixture, dataset, 'existing-stock-rerun');
+    const preflight2 = await new MigrationPlanner(db, fixture.tenantId).preflight(job2);
+    for (const entityPlan of preflight2.plan) expect(entityPlan.toCreate, entityPlan.entityType).toBe(0);
+    const apply2 = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(job2, fixture.ownerUserId);
+    expect(apply2.created).toBe(0);
+    expect(apply2.failed).toBe(0);
+    expect(await snapshotRowCounts(fixture.tenantId)).toEqual(countsAfterRun1);
+    const levelAfterRerun = await tenantTable(fixture.tenantId, 'stock_levels')
+      .where({ service_id: existing.serviceId, location_id: fixture.existingStockLocationId })
+      .first();
+    expect(Number(levelAfterRerun.quantity_on_hand)).toBe(8);
+  }, HOOK_TIMEOUT);
+
+  it('lands a location with no company in an MSP warehouse (client_id NULL) even when Snipe-IT has a single company', async () => {
+    const fixture = await createFixture();
+    const dataset = recordedSnipeItInstance();
+    // One company only; the consumable's location (77) has no company and no inferred company.
+    const acme = { id: 10, name: 'Acme Corp' };
+    dataset.companies = [{ id: 10, name: 'Acme Corp', phone: '+1-555-0100' }];
+    dataset.locations = [dataset.locations[0]];
+    dataset.users = dataset.users.filter((user) => user.id !== 32);
+    dataset.hardware = dataset.hardware.filter((row) => row.id === 100);
+    dataset.licenses = (dataset.licenses ?? []).filter((row) => row.id !== 302);
+    dataset.license_seats = (dataset.license_seats ?? []).filter((row) => row.license_id !== 302);
+    dataset.components = [];
+    dataset.component_assets = [];
+    expect(acme.id).toBe(10);
+
+    const { migrationJobId } = await pullStageAndPrepareJobFor(fixture, dataset, 'single-company', {
+      assets: {
+        assetTypeMapping: { Laptop: 'workstation', Server: 'server' },
+        statusMapping: { 'Ready to Deploy': 'active', 'Bench Repair': 'maintenance' },
+      },
+      products: { serviceTypeId: fixture.serviceTypeId },
+    });
+    const preflight = await new MigrationPlanner(db, fixture.tenantId).preflight(migrationJobId);
+    expect(preflight.issues.filter((issue) => issue.severity === 'blocking')).toEqual([]);
+    const apply = await new MigrationDomainApplier(db, fixture.tenantId).applyJob(migrationJobId, fixture.ownerUserId);
+    expect(apply.failed).toBe(0);
+
+    const cage = await tenantTable(fixture.tenantId, 'stock_locations').where({ name: 'Supply Cage' }).first();
+    expect(cage).toBeDefined();
+    expect(cage.client_id).toBeNull();
+    expect(cage.location_type).toBe('warehouse');
+    const toner = await tenantTable(fixture.tenantId, 'service_catalog').where({ service_name: 'Toner Black' }).first();
+    const level = await tenantTable(fixture.tenantId, 'stock_levels')
+      .where({ service_id: toner.service_id, location_id: cage.location_id })
+      .first();
+    expect(Number(level.quantity_on_hand)).toBe(17);
   }, HOOK_TIMEOUT);
 });

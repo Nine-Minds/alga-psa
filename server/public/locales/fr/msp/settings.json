@@ -3290,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Certains montants de produits n’ont pas de devise et ce locataire n’a pas de devise de facturation par défaut ; définissez-en une dans les paramètres de facturation ou ajoutez une colonne de devise.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Le client par défaut configuré n’existe pas dans ce locataire.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produits correspondant à un SKU existant : {{count}}. Ils seront associés et conservés sans modification, sans nouvelle création.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Produits existants qui seront suivis en stock avec le rôle Snipe-IT : {{count}}. Leur stock à l'emplacement associé est fixé à la quantité Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Lignes du tarif fournisseur sans produit existant ou préparé correspondant à leur SKU : {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Enregistrements sans organisation ({{entity}}) : {{count}}. Configurez un client par défaut pour ces enregistrements.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Sites ignorés faute de ligne d’adresse, de ville ou de code pays à deux lettres : {{count}}. Leurs clients, contacts, tickets et actifs sont tout de même importés.",

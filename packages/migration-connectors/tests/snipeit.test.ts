@@ -1147,6 +1147,45 @@ describe('Snipe-IT connector part 2: licenses, accessories, consumables and comp
     }
   });
 
+  it('keeps a location with no company an MSP warehouse even when the instance has exactly one company', async () => {
+    const acme = { id: 10, name: 'Acme Corp' };
+    const dataset: SnipeItFeedDataset = {
+      companies: [{ id: 10, name: 'Acme Corp' }],
+      locations: [{ id: 77, name: 'Supply Cage', address: '1 Dock Rd', city: 'Austin', state: 'TX', zip: '78701', country: 'United States' }],
+      users: [],
+      categories: [],
+      manufacturers: [],
+      models: [],
+      statuslabels: [],
+      suppliers: [],
+      hardware: [],
+      activity: [],
+      accessories: [
+        { id: 400, name: 'USB-C Charger', location: { id: 77, name: 'Supply Cage' }, model_number: 'CHG-90', qty: 10, remaining_qty: 10 },
+      ],
+      consumables: [{ id: 500, name: 'Toner Black', location: { id: 77, name: 'Supply Cage' }, qty: 4, remaining: 4 }],
+    };
+    // Sanity: the company exists, but nothing ties the location to it.
+    expect(dataset.companies).toHaveLength(1);
+    expect(acme.id).toBe(10);
+    const outputPath = join(workDir, 'snipeit-single-company-warehouse.amp');
+    const { diagnostics } = await produceSnipeItAmpFromDataset(dataset, { outputPath, namespace: 'warehouse', defaultCurrency: 'EUR' });
+    expect(diagnostics.some((d) => d.code === 'SNIPEIT_STOCK_LOCATION_NO_CLIENT')).toBe(true);
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const stockLocations = reader.allRows('stock_locations');
+      expect(stockLocations).toHaveLength(1);
+      expect(stockLocations[0]).toMatchObject({
+        source_record_id: 'location:77',
+        organization_package_record_id: null,
+        location_package_record_id: null,
+      });
+    } finally {
+      reader.close();
+    }
+  });
+
   it('is deterministic across repeated pulls and still produces packages from dumps without part-2 feeds', async () => {
     const dataset = part2Dataset();
     const identifiers = async (name: string) => {
