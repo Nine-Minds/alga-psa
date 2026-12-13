@@ -16,8 +16,10 @@ import {
   algaPayPollHandleSecretName,
   assertAlgaPayPublishAllowed,
   assertDelegationRoutingImmutable,
+  createServerAlgaPayPublishGate,
   deriveInstallationRef,
   pinInvoiceDelegation,
+  pinInvoiceDelegationInTx,
   resolveExistingDelegationRoute,
   resolveNewInvoiceRoute,
   withAlgaPayPublishGate,
@@ -784,5 +786,16 @@ describe('S4 — Authorized installation transfer, reconciliation, and stale-wri
       },
     );
     expect(published.external_reference).toBe(newInvoice);
+  });
+
+  it('exports the canonical publish gate and routing surface from services/algapay/index.ts', () => {
+    expect(typeof assertAlgaPayPublishAllowed).toBe('function');
+    expect(typeof resolveNewInvoiceRoute).toBe('function');
+    expect(typeof resolveExistingDelegationRoute).toBe('function');
+    expect(typeof pinInvoiceDelegation).toBe('function');
+    expect(typeof pinInvoiceDelegationInTx).toBe('function');
+    expect(typeof AlgaPayPublishGate).toBe('function');
+    expect(typeof withAlgaPayPublishGate).toBe('function');
+    expect(typeof createServerAlgaPayPublishGate).toBe('function');
   });
 });

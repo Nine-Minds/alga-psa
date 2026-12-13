@@ -684,7 +684,10 @@ export class AlgaPayPublishGate {
         await this.deps.secrets.set(route.tenant, secretName, JSON.stringify(next));
         return next;
       } catch (error) {
-        if (error instanceof AlgaPayAuthError && error.code === 'connection_revoked') {
+        if (
+          error instanceof AlgaPayAuthError &&
+          (error.code === 'connection_revoked' || error.code === 'stale_writer_generation')
+        ) {
           throw error;
         }
         if (error instanceof AlgaPayAuthError || error instanceof AlgaPayConflictError) {
