@@ -178,13 +178,15 @@ function buildStagedRecordSummary(
       const isClosed = payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
       const stateLabel = isClosed ? 'History (closed)' : 'Open checkout';
       const checkedOutDate = asNonEmptyString(payload.checked_out_at)?.slice(0, 10) ?? null;
+      const checkedInDate = asNonEmptyString(payload.checked_in_at)?.slice(0, 10) ?? null;
       const dueDate = asNonEmptyString(payload.expected_checkin_at)?.slice(0, 10) ?? null;
       return {
         label: safeNonUuidLabel(holderName ? `${stateLabel} → ${holderName}` : stateLabel, fallback),
         subtitle: joinParts([
           holderKind,
           checkedOutDate ? `Out ${checkedOutDate}` : null,
-          dueDate ? `Due ${dueDate}` : null,
+          checkedInDate ? `In ${checkedInDate}` : null,
+          !isClosed && dueDate ? `Due ${dueDate}` : null,
         ]),
       };
     }
@@ -301,6 +303,7 @@ async function hydrateReferences(
   const vendorIds = idsFor('vendor');
   const documentIds = idsFor('document');
   const ticketIds = idsFor('ticket');
+  const checkoutIds = idsFor('checkout');
   const stagedAssetIds = [...requests.stagedAssetIds];
 
   const tasks: Array<Promise<void>> = [];
@@ -476,6 +479,158 @@ async function hydrateReferences(
           byEntityKey.set(`ticket:${row.ticket_id}`, {
             displayName: safeNonUuidLabel(row.title || row.ticket_number, 'Unnamed ticket'),
             subtitle: row.title ? asNonEmptyString(row.ticket_number) : null,
+          });
+        }
+      })()
+    );
+  }
+
+  if (checkoutIds.length > 0) {
+    tasks.push(
+      (async () => {
+        const rows = await db
+          .table<{
+            checkout_id: string;
+            item_kind: string;
+            item_id: string;
+            holder_kind: string;
+            holder_id: string;
+            checked_out_at: Date | string | null;
+            checked_in_at: Date | string | null;
+            expected_checkin_at: Date | string | null;
+            state: string | null;
+          }>('checkouts')
+          .whereIn('checkout_id', checkoutIds)
+          .select(
+            'checkout_id',
+            'item_kind',
+            'item_id',
+            'holder_kind',
+            'holder_id',
+            'checked_out_at',
+            'checked_in_at',
+            'expected_checkin_at',
+            'state'
+          );
+        if (rows.length === 0) return;
+
+        const refAssetIds = new Set<string>();
+        const refContactIds = new Set<string>();
+        const refUserIds = new Set<string>();
+        const refLocationIds = new Set<string>();
+        const refClientIds = new Set<string>();
+
+        for (const row of rows) {
+          if (row.item_kind === 'asset' && row.item_id) refAssetIds.add(row.item_id);
+          if (row.holder_id) {
+            if (row.holder_kind === 'contact') refContactIds.add(row.holder_id);
+            else if (row.holder_kind === 'user') refUserIds.add(row.holder_id);
+            else if (row.holder_kind === 'location') refLocationIds.add(row.holder_id);
+            else if (row.holder_kind === 'asset') refAssetIds.add(row.holder_id);
+            else if (row.holder_kind === 'client') refClientIds.add(row.holder_id);
+          }
+        }
+
+        const [refAssets, refContacts, refUsers, refLocations, refClients] = await Promise.all([
+          refAssetIds.size > 0
+            ? db
+                .table<{ asset_id: string; name: string | null; asset_tag: string | null }>('assets')
+                .whereIn('asset_id', [...refAssetIds])
+                .select('asset_id', 'name', 'asset_tag')
+            : Promise.resolve([]),
+          refContactIds.size > 0
+            ? db
+                .table<{ contact_name_id: string; full_name: string | null; email: string | null }>('contacts')
+                .whereIn('contact_name_id', [...refContactIds])
+                .select('contact_name_id', 'full_name', 'email')
+            : Promise.resolve([]),
+          refUserIds.size > 0
+            ? db
+                .table<{
+                  user_id: string;
+                  first_name: string | null;
+                  last_name: string | null;
+                  username: string | null;
+                  email: string | null;
+                }>('users')
+                .whereIn('user_id', [...refUserIds])
+                .select('user_id', 'first_name', 'last_name', 'username', 'email')
+            : Promise.resolve([]),
+          refLocationIds.size > 0
+            ? db
+                .table<{ location_id: string; location_name: string | null; address_line1: string | null }>(
+                  'client_locations'
+                )
+                .whereIn('location_id', [...refLocationIds])
+                .select('location_id', 'location_name', 'address_line1')
+            : Promise.resolve([]),
+          refClientIds.size > 0
+            ? db
+                .table<{ client_id: string; client_name: string | null }>('clients')
+                .whereIn('client_id', [...refClientIds])
+                .select('client_id', 'client_name')
+            : Promise.resolve([]),
+        ]);
+
+        const assetLabels = new Map<string, string>(
+          refAssets.map((a): [string, string] => [a.asset_id, safeNonUuidLabel(a.name || a.asset_tag, 'Asset')])
+        );
+        const contactLabels = new Map<string, string>(
+          refContacts.map((c): [string, string] => [c.contact_name_id, safeNonUuidLabel(c.full_name || c.email, 'Contact')])
+        );
+        const userLabels = new Map<string, string>(
+          refUsers.map((u): [string, string] => {
+            const fullName = [asNonEmptyString(u.first_name), asNonEmptyString(u.last_name)]
+              .filter(Boolean)
+              .join(' ');
+            return [u.user_id, safeNonUuidLabel(fullName || u.username || u.email, 'MSP User')];
+          })
+        );
+        const locationLabels = new Map<string, string>(
+          refLocations.map((l): [string, string] => [l.location_id, safeNonUuidLabel(l.location_name || l.address_line1, 'Location')])
+        );
+        const clientLabels = new Map<string, string>(
+          refClients.map((c): [string, string] => [c.client_id, safeNonUuidLabel(c.client_name, 'Client')])
+        );
+
+        const formatDateOnly = (value: Date | string | null | undefined): string | null => {
+          if (!value) return null;
+          if (value instanceof Date) {
+            return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : null;
+          }
+          const trimmed = asNonEmptyString(value);
+          return trimmed ? trimmed.slice(0, 10) : null;
+        };
+
+        for (const row of rows) {
+          const isClosed = row.state === 'closed' || row.checked_in_at != null;
+          const stateLabel = isClosed ? 'History (closed)' : 'Open checkout';
+          const holderName =
+            row.holder_kind === 'contact'
+              ? contactLabels.get(row.holder_id) ?? null
+              : row.holder_kind === 'user'
+                ? userLabels.get(row.holder_id) ?? null
+                : row.holder_kind === 'location'
+                  ? locationLabels.get(row.holder_id) ?? null
+                  : row.holder_kind === 'asset'
+                    ? assetLabels.get(row.holder_id) ?? null
+                    : row.holder_kind === 'client'
+                      ? clientLabels.get(row.holder_id) ?? null
+                      : null;
+          const itemLabel = row.item_kind === 'asset' ? assetLabels.get(row.item_id) ?? null : null;
+          const outDate = formatDateOnly(row.checked_out_at);
+          const inDate = formatDateOnly(row.checked_in_at);
+          const dueDate = formatDateOnly(row.expected_checkin_at);
+
+          byEntityKey.set(`checkout:${row.checkout_id}`, {
+            displayName: safeNonUuidLabel(holderName ? `${stateLabel} → ${holderName}` : stateLabel, stateLabel),
+            subtitle: joinParts([
+              itemLabel,
+              row.holder_kind,
+              outDate ? `Out ${outDate}` : null,
+              inDate ? `In ${inDate}` : null,
+              !isClosed && dueDate ? `Due ${dueDate}` : null,
+            ]),
           });
         }
       })()
