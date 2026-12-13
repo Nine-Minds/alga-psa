@@ -3239,7 +3239,10 @@
         "service_categories": "Service categories",
         "document_folder_rules": "Document folder rules",
         "knowledge_article_clients": "Knowledge base article client restrictions",
-        "checkouts": "Checkouts"
+        "checkouts": "Checkouts",
+        "licenses": "Licenses",
+        "stock_locations": "Stock locations",
+        "product_stock": "Product stock"
       },
       "states": {
         "uploaded": "Uploaded",

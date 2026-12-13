@@ -3239,7 +3239,10 @@
         "service_categories": "Catégories de service",
         "document_folder_rules": "Règles des dossiers de documents",
         "knowledge_article_clients": "Restrictions de clients des articles de la base de connaissances",
-        "checkouts": "Attributions"
+        "checkouts": "Attributions",
+        "licenses": "Licences",
+        "stock_locations": "Emplacements de stock",
+        "product_stock": "Stock de produits"
       },
       "states": {
         "uploaded": "Téléversée",

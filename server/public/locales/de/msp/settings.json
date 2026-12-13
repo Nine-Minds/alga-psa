@@ -3239,7 +3239,10 @@
         "service_categories": "Servicekategorien",
         "document_folder_rules": "Dokumentordnerregeln",
         "knowledge_article_clients": "Kundeneinschränkungen für Wissensdatenbank-Artikel",
-        "checkouts": "Ausgaben"
+        "checkouts": "Ausgaben",
+        "licenses": "Lizenzen",
+        "stock_locations": "Lagerorte",
+        "product_stock": "Produktbestand"
       },
       "states": {
         "uploaded": "Hochgeladen",

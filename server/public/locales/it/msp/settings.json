@@ -3239,7 +3239,10 @@
         "service_categories": "Categorie di servizio",
         "document_folder_rules": "Regole delle cartelle dei documenti",
         "knowledge_article_clients": "Restrizioni per cliente degli articoli della knowledge base",
-        "checkouts": "Assegnazioni"
+        "checkouts": "Assegnazioni",
+        "licenses": "Licenze",
+        "stock_locations": "Ubicazioni di magazzino",
+        "product_stock": "Scorte di prodotti"
       },
       "states": {
         "uploaded": "Caricato",

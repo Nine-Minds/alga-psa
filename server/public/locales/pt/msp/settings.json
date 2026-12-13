@@ -3239,7 +3239,10 @@
         "service_categories": "Categorias de serviço",
         "document_folder_rules": "Regras de pastas de documentos",
         "knowledge_article_clients": "Restrições de clientes dos artigos da base de conhecimento",
-        "checkouts": "Empréstimos"
+        "checkouts": "Empréstimos",
+        "licenses": "Licenças",
+        "stock_locations": "Locais de estoque",
+        "product_stock": "Estoque de produtos"
       },
       "states": {
         "uploaded": "Enviado",

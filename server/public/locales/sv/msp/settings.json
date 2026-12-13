@@ -3239,7 +3239,10 @@
         "service_categories": "Tjänstekategorier",
         "document_folder_rules": "Regler för dokumentmappar",
         "knowledge_article_clients": "Kundbegränsningar för kunskapsbasartiklar",
-        "checkouts": "Utlämningar"
+        "checkouts": "Utlämningar",
+        "licenses": "Licenser",
+        "stock_locations": "Lagerplatser",
+        "product_stock": "Produktlager"
       },
       "states": {
         "uploaded": "Uppladdad",

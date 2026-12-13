@@ -3255,7 +3255,10 @@
         "service_categories": "Kategorie usług",
         "document_folder_rules": "Reguły folderów dokumentów",
         "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy",
-        "checkouts": "Wydania"
+        "checkouts": "Wydania",
+        "licenses": "Licencje",
+        "stock_locations": "Lokalizacje magazynowe",
+        "product_stock": "Stany magazynowe produktów"
       },
       "states": {
         "uploaded": "Przesłano",

@@ -3239,7 +3239,10 @@
         "service_categories": "⟦Şḗřṽīƈḗ ƈȧŧḗɠȯřīḗş⟧",
         "document_folder_rules": "⟦Ḓȯƈŭḿḗƞŧ ƒȯŀḓḗř řŭŀḗş⟧",
         "knowledge_article_clients": "⟦Ķƞȯẇŀḗḓɠḗ ƀȧşḗ ȧřŧīƈŀḗ ƈŀīḗƞŧ řḗşŧřīƈŧīȯƞş⟧",
-        "checkouts": "⟦Ƈħḗƈķȯŭŧş⟧"
+        "checkouts": "⟦Ƈħḗƈķȯŭŧş⟧",
+        "licenses": "⟦Ŀīƈḗƞşḗş⟧",
+        "stock_locations": "⟦Şŧȯƈķ ŀȯƈȧŧīȯƞş⟧",
+        "product_stock": "⟦Ƥřȯḓŭƈŧ şŧȯƈķ⟧"
       },
       "states": {
         "uploaded": "⟦Ŭƥŀȯȧḓḗḓ⟧",

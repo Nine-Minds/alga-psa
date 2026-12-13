@@ -3239,7 +3239,10 @@
         "service_categories": "Servicecategorieën",
         "document_folder_rules": "Documentmapregels",
         "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen",
-        "checkouts": "Uitgiftes"
+        "checkouts": "Uitgiftes",
+        "licenses": "Licenties",
+        "stock_locations": "Voorraadlocaties",
+        "product_stock": "Productvoorraad"
       },
       "states": {
         "uploaded": "Geüpload",
