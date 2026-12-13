@@ -283,7 +283,12 @@ export const findTagsByEntityId = withAuth(async (user: IUserWithRoles, { tenant
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntity(trx, tenant, entityId, entityType as TaggedEntityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntity(
+        trx, tenant, entityId, entityType as TaggedEntityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
@@ -744,7 +749,12 @@ export const findTagsByEntityIds = withAuth(async (user: IUserWithRoles, { tenan
       if (!await hasPermissionAsync(user, 'tag', 'read', trx)) {
         return permissionError('Permission denied: Cannot read tags');
       }
-      const tagsWithDefinitions = await TagMapping.getByEntities(trx, tenant, entityIds, entityType);
+      // null for a subject nothing narrows; otherwise only mappings on records the caller may read.
+      const readScope = await resolveTagReadScope(trx, tenant, user);
+      const tagsWithDefinitions = await TagMapping.getByEntities(
+        trx, tenant, entityIds, entityType,
+        (q) => readScope?.applyToMappings(q, 'tm')
+      );
       return tagsWithDefinitions.map(tag => ({
         tag_id: tag.mapping_id,
         tenant,
