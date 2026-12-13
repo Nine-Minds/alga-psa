@@ -1,0 +1,101 @@
+{
+  "createOriginalRequest": {
+    "send_reference": "send_demo_orig_001",
+    "communication_type": "original",
+    "owner": "psa",
+    "locale": "en-US",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "note": "Dispatched by configured local SMTP sender"
+  },
+  "createOriginalResponse": {
+    "delivery_id": "deliv_sandbox_001",
+    "send_reference": "send_demo_orig_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "communication_type": "original",
+    "owner": "psa",
+    "status": "sent",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "updated_at": "2027-01-01T12:01:00Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  },
+  "createRevisionRequest": {
+    "send_reference": "send_demo_rev_002",
+    "communication_type": "revision",
+    "owner": "algapay",
+    "recipient_email": "ap@acme-clinic.example",
+    "locale": "en-US"
+  },
+  "createRevisionResponse": {
+    "delivery_id": "deliv_sandbox_002",
+    "send_reference": "send_demo_rev_002",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 2,
+    "communication_type": "revision",
+    "owner": "algapay",
+    "status": "sent",
+    "occurred_at": "2027-01-01T14:05:00Z",
+    "updated_at": "2027-01-01T14:05:00Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  },
+  "createReminderRequest": {
+    "send_reference": "send_demo_rem_003",
+    "communication_type": "reminder",
+    "owner": "algapay",
+    "recipient_email": "ap@acme-clinic.example",
+    "locale": "en-US"
+  },
+  "createReminderResponse": {
+    "delivery_id": "deliv_sandbox_003",
+    "send_reference": "send_demo_rem_003",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 2,
+    "communication_type": "reminder",
+    "owner": "algapay",
+    "status": "queued",
+    "occurred_at": "2027-01-10T12:00:00Z",
+    "updated_at": "2027-01-10T12:00:00Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  },
+  "createReceiptRequest": {
+    "send_reference": "send_demo_rcpt_004",
+    "communication_type": "receipt",
+    "owner": "algapay",
+    "recipient_email": "ap@acme-clinic.example",
+    "locale": "en-US"
+  },
+  "createReceiptResponse": {
+    "delivery_id": "deliv_sandbox_004",
+    "send_reference": "send_demo_rcpt_004",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 2,
+    "communication_type": "receipt",
+    "owner": "algapay",
+    "status": "delivered",
+    "occurred_at": "2027-01-12T15:00:00Z",
+    "updated_at": "2027-01-12T15:00:05Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  },
+  "getBySendReferenceResponse": {
+    "delivery_id": "deliv_sandbox_001",
+    "send_reference": "send_demo_orig_001",
+    "request_id": "pr_sandbox_demo_001",
+    "external_reference": "demo-invoice",
+    "revision": 1,
+    "communication_type": "original",
+    "owner": "psa",
+    "status": "sent",
+    "occurred_at": "2027-01-01T12:01:00Z",
+    "updated_at": "2027-01-01T12:01:00Z",
+    "bounce_reason": null,
+    "delay_reason": null
+  }
+}

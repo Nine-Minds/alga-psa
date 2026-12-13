@@ -30,7 +30,7 @@ const h = vi.hoisted(() => {
           ? [...state.assets]
           : name === 'checkouts'
             ? [...state.checkouts]
-            : [{ tenant: 'tenant-1', contact_name_id: 'contact-new', full_name: 'New Contact' }];
+            : [{ tenant: 'tenant-1', contact_name_id: 'contact-new', client_id: 'client-1', full_name: 'New Contact' }];
     const query: any = {
       where(filters: Row) {
         rows = rows.filter((row) => Object.entries(filters).every(([key, value]) => row[columnName(key)] === value));

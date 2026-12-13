@@ -27,8 +27,28 @@ vi.mock('../../actions/assetCheckoutActions', () => ({
 }));
 
 vi.mock('./CheckOutDialog', () => ({
-  CheckOutDialog: ({ isOpen, id }: { isOpen: boolean; id?: string }) =>
-    isOpen ? <div data-testid="mock-checkout-dialog" id={id} /> : null,
+  CheckOutDialog: ({
+    isOpen,
+    id,
+    transfer,
+    ownership,
+    clientName,
+  }: {
+    isOpen: boolean;
+    id?: string;
+    transfer?: boolean;
+    ownership?: 'client' | 'msp';
+    clientName?: string | null;
+  }) =>
+    isOpen ? (
+      <div
+        data-testid="mock-checkout-dialog"
+        id={id}
+        data-transfer={String(Boolean(transfer))}
+        data-ownership={ownership ?? 'client'}
+        data-client-name={clientName ?? ''}
+      />
+    ) : null,
 }));
 
 vi.mock('./CheckInDialog', () => ({
@@ -227,6 +247,68 @@ describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
     expect(chip.textContent).not.toContain(HOLDER_UUID);
   });
 
+  it('renders client holder chip opening client drawer when mounted, and Link fallback without drawer context', () => {
+    const openClientDrawer = vi.fn();
+    const { unmount } = renderRow(
+      {
+        openCheckoutOverride: makeCheckout({
+          holder_kind: 'client',
+          holder_name: 'Acme Lending Corp',
+          holder_client_id: HOLDER_UUID,
+        }),
+      },
+      { clientDrawer: { openClientDrawer } }
+    );
+
+    const buttonChip = document.getElementById('asset-holder-chip')!;
+    expect(buttonChip.tagName).toBe('BUTTON');
+    expect(buttonChip).toHaveAttribute('data-holder-kind', 'client');
+    expect(buttonChip.textContent).toContain('Acme Lending Corp');
+    expect(buttonChip.textContent).not.toContain(HOLDER_UUID);
+
+    fireEvent.click(buttonChip);
+    expect(openClientDrawer).toHaveBeenCalledWith(HOLDER_UUID);
+
+    unmount();
+
+    renderRow({
+      openCheckoutOverride: makeCheckout({
+        holder_kind: 'client',
+        holder_name: 'Acme Lending Corp',
+        holder_client_id: HOLDER_UUID,
+      }),
+    });
+
+    const linkChip = document.getElementById('asset-holder-chip')!;
+    expect(linkChip.tagName).toBe('A');
+    expect(linkChip).toHaveAttribute('data-holder-kind', 'client');
+    expect(linkChip).toHaveAttribute('href', `/msp/clients/${HOLDER_UUID}`);
+    expect(linkChip.textContent).toContain('Acme Lending Corp');
+    expect(linkChip.textContent).not.toContain(HOLDER_UUID);
+  });
+
+  it('renders Transfer button alongside Check in and opens CheckOutDialog with transfer={true} and ownership', () => {
+    renderRow({
+      ownership: 'msp',
+      clientName: 'Own MSP Co',
+      openCheckoutOverride: makeCheckout({
+        holder_kind: 'user',
+        holder_name: 'Alex Tech',
+        holder_client_id: null,
+      }),
+    });
+
+    const transferBtn = document.getElementById('asset-transfer-button');
+    expect(transferBtn).not.toBeNull();
+    expect(document.getElementById('asset-checkin-button')).not.toBeNull();
+
+    fireEvent.click(transferBtn!);
+    const dialog = screen.getByTestId('mock-checkout-dialog');
+    expect(dialog).toHaveAttribute('data-transfer', 'true');
+    expect(dialog).toHaveAttribute('data-ownership', 'msp');
+    expect(dialog).toHaveAttribute('data-client-name', 'Own MSP Co');
+  });
+
   it('renders expected check-in date, overdue badge, and Check in button opening CheckInDialog', () => {
     renderRow({
       openCheckoutOverride: makeCheckout({
@@ -290,6 +372,7 @@ describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
       </SWRConfig>
     );
     expect(document.getElementById('asset-holder-chip')).toBeInTheDocument();
+    expect(document.getElementById('asset-transfer-button')).toBeNull();
     expect(document.getElementById('asset-checkin-button')).toBeNull();
   });
 });

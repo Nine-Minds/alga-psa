@@ -651,7 +651,9 @@
       "locationsLoadFailed": "Kan locaties voor deze klant niet laden",
       "updateFailed": "Kan item niet updaten",
       "validation": "Corrigeer de gemarkeerde velden voordat u opslaat.",
-      "contactsLoadFailed": "Contacten voor deze klant konden niet worden geladen"
+      "contactsLoadFailed": "Contacten voor deze klant konden niet worden geladen",
+      "mspDefaultCompanyMissing": "Er is geen standaardbedrijf geconfigureerd voor uw organisatie. Stel een standaardbedrijf in via de instellingen voordat u een MSP-eigen asset opslaat.",
+      "mspDefaultCompanyLoadFailed": "Kan uw standaardbedrijf niet laden."
     },
     "actions": {
       "viewClient": "Klant bekijken",
@@ -729,7 +731,8 @@
       "noVendor": "Geen leverancier",
       "selectVendor": "Selecteer een leverancier",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Standaard van de klant"
+      "clientDefaultProfile": "Standaard van de klant",
+      "loadingOwnCompany": "Uw bedrijf laden…"
     },
     "statusOptions": {
       "active": "Actief",
@@ -767,7 +770,8 @@
     },
     "additionalFields": "Extra velden",
     "help": {
-      "assignedTo": "In het klantportaal zien personen met beperkte zichtbaarheid dit apparaat alleen als het aan hen of aan iemand die aan hen rapporteert is toegewezen."
+      "assignedTo": "In het klantportaal zien personen met beperkte zichtbaarheid dit apparaat alleen als het aan hen of aan iemand die aan hen rapporteert is toegewezen.",
+      "mspOwnedClient": "MSP-eigen assets behoren toe aan uw eigen bedrijf ({{companyName}})."
     },
     "ownership": {
       "client": "Eigendom van klant",
@@ -1922,7 +1926,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} personen",
     "billingProfile": "Factureringsprofiel",
     "lastAudited": "Laatst gecontroleerd",
-    "importedFrom": "Geïmporteerd uit"
+    "importedFrom": "Geïmporteerd uit",
+    "owner": "Eigenaar",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fysieke locatie",
+    "inCustody": "In bewaring"
   },
   "assetTimeline": {
     "title": "Tijdlijn",
@@ -2046,7 +2054,10 @@
       "removeDocuments": "Toestemming geweigerd: documenten kunnen niet van assets worden verwijderd",
       "readAssetStatuses": "Toegang geweigerd: assetstatussen kunnen niet worden gelezen",
       "manageAssetStatuses": "Toegang geweigerd: assetstatussen kunnen niet worden beheerd",
-      "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt"
+      "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt",
+      "readUsers": "Toegang geweigerd: kan gebruikers niet lezen",
+      "readContacts": "Toegang geweigerd: kan contactpersonen niet lezen",
+      "readClients": "Toegang geweigerd: kan klanten niet lezen"
     },
     "asset": {
       "tagAlreadyExists": "Deze assettag is al in gebruik of gereserveerd. Scan de tag om de bestaande asset te vinden of voer een andere tag in.",
@@ -2076,7 +2087,9 @@
       "contactUnavailable": "Het geselecteerde contact is niet beschikbaar voor deze klant.",
       "vendorUnavailable": "De geselecteerde leverancier is niet beschikbaar.",
       "workspaceMember": "Dit asset hoort bij een gedeelde werkplek en kan daarom niet aan één persoon worden toegewezen.",
-      "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant."
+      "billingProfileUnavailable": "Het geselecteerde factureringsprofiel is niet beschikbaar voor deze klant.",
+      "mspDefaultCompanyMissing": "Kan een MSP-eigen asset niet opslaan omdat deze tenant geen standaardbedrijf heeft geconfigureerd.",
+      "mspClientMismatch": "MSP-eigen assets moeten gekoppeld zijn aan het klantrecord van uw eigen bedrijf."
     },
     "assetGroup": {
       "not_found": "Assetgroep niet gevonden.",
@@ -2184,7 +2197,7 @@
     }
   },
   "contactAssets": {
-    "title": "Assets",
+    "title": "Uitrusting",
     "empty": "Er zijn geen assets aan dit contact toegewezen.",
     "sharedWorkspaces": "Gedeelde werkplekken",
     "memberCount_one": "{{count}} asset",
@@ -2401,7 +2414,9 @@
       "printLabel": "Assetlabel afdrukken",
       "openAsset": "Asset openen",
       "close": "Sluiten",
-      "inCustodyOption": "{{asset}} — In bewaring: {{location}}"
+      "inCustodyOption": "{{asset}} — In bewaring: {{location}}",
+      "transferPrompt": "U kunt dit asset naar de klant van dit ticket verplaatsen en ontvangen. De klant van het asset verandert en de wijziging wordt in de geschiedenis vastgelegd. U hebt toestemming nodig om het asset bij te werken.",
+      "transferConfirm": "Overdragen aan deze klant en ontvangen"
     },
     "photos": {
       "limit": "Maximaal 20 foto’s, samen 10 MB. Foto’s zijn verborgen voor klanten.",
@@ -2585,7 +2600,8 @@
     },
     "actions": {
       "checkOut": "Uitgeven",
-      "checkIn": "Innemen"
+      "checkIn": "Innemen",
+      "transfer": "Overdragen"
     },
     "badges": {
       "overdue": "Verlopen"
@@ -2614,12 +2630,20 @@
         "selectAsset": "Selecteer een asset",
         "searchAssets": "Zoek klantassets...",
         "expectedCheckin": "Optionele retourdatum",
-        "note": "Optionele uitgiftenotitie"
+        "note": "Optionele uitgiftenotitie",
+        "selectClient": "Selecteer een klant"
       },
       "errors": {
         "holderRequired": "Selecteer een ontvanger voordat u uitgeeft.",
         "failed": "Kan asset niet uitgeven."
-      }
+      },
+      "thisClient": "Deze klant",
+      "transferTitle": "Asset overdragen",
+      "transferToLabel": "Overdragen aan",
+      "transferSubmit": "Overdragen",
+      "transferring": "Overdragen...",
+      "transferSuccess": "Asset overgedragen",
+      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven."
     },
     "checkIn": {
       "title": "Asset innemen",
@@ -2654,6 +2678,219 @@
         "checkedIn": "Ingenomen",
         "details": "Details"
       }
+    }
+  },
+  "holderEquipment": {
+    "title": "Uitrusting",
+    "loading": "Uitrusting laden...",
+    "viaAsset": "Gehouden via {{asset}}",
+    "dueDate": "Vervaldatum {{date}}",
+    "expiresOn": "Verloopt op {{date}}",
+    "quantityBadge": "Aantal {{quantity}}",
+    "installedIn": "Geïnstalleerd in {{asset}}",
+    "actions": {
+      "printSheet": "Uitrustingsoverzicht afdrukken"
+    },
+    "badges": {
+      "overdue": "Te laat"
+    },
+    "sections": {
+      "assets": "Apparaten",
+      "licenseSeats": "Licentieplaatsen",
+      "accessories": "Accessoires",
+      "components": "Componenten"
+    },
+    "empty": {
+      "contact": "Deze contactpersoon heeft momenteel geen uitrusting in gebruik.",
+      "user": "Deze gebruiker heeft momenteel geen uitrusting in gebruik.",
+      "location": "Op deze locatie is momenteel geen uitrusting in gebruik."
+    },
+    "errors": {
+      "permissionDenied": "U hebt geen machtiging om uitrusting in gebruik te bekijken."
+    },
+    "sheet": {
+      "title": "Uitrusting in gebruik — {{name}}",
+      "fallbackTitle": "Uitrusting in gebruik",
+      "back": "Terug",
+      "previewCaption": "Afdrukbaar overzicht van uitrusting in gebruik",
+      "direct": "Rechtstreeks",
+      "holderKinds": {
+        "contact": "Contactpersoon",
+        "user": "MSP-gebruiker",
+        "location": "Klantlocatie"
+      },
+      "fields": {
+        "holderType": "Type houder",
+        "client": "Klant",
+        "email": "E-mailadres",
+        "address": "Adres",
+        "generatedAt": "Gegenereerd"
+      },
+      "sections": {
+        "components": "Componenten (geïnstalleerd in toegewezen apparaten)"
+      },
+      "columns": {
+        "assetName": "Naam",
+        "assetTag": "Apparaattag",
+        "type": "Soort",
+        "serialNumber": "Serienummer",
+        "status": "Toestand",
+        "checkedOut": "Uitgegeven",
+        "dueDate": "Retourdatum",
+        "notes": "Opmerkingen",
+        "licenseName": "Licentie",
+        "manufacturer": "Fabrikant",
+        "expiration": "Vervaldatum",
+        "heldVia": "Gehouden via",
+        "accessoryName": "Accessoire",
+        "quantity": "Aantal",
+        "originLocation": "Oorspronkelijke locatie",
+        "componentName": "Component",
+        "installedInAsset": "Geïnstalleerd in apparaat"
+      },
+      "empty": {
+        "assets": "Momenteel geen apparaten in gebruik.",
+        "licenseSeats": "Momenteel geen licentieplaatsen in gebruik.",
+        "accessories": "Momenteel geen accessoires in gebruik.",
+        "components": "Geen componenten geïnstalleerd in toegewezen apparaten."
+      }
+    }
+  },
+  "licenses": {
+    "title": "Licenties",
+    "mspInternal": "MSP-intern",
+    "loading": "Licentie laden...",
+    "backToList": "Alle licenties",
+    "search": "Licenties zoeken",
+    "empty": "Geen licenties gevonden.",
+    "noExpiry": "Geen vervaldatum",
+    "yes": "Ja",
+    "no": "Nee",
+    "seatsUsedTitle": "{{used}} van {{total}} plaatsen in gebruik",
+    "filters": {
+      "client": "Klant"
+    },
+    "columns": {
+      "name": "Licentie",
+      "client": "Klant",
+      "seats": "Plaatsen",
+      "expires": "Verloopt op",
+      "actions": "Acties"
+    },
+    "expiry": {
+      "expired": "Verlopen",
+      "expiringSoon": "Verloopt binnenkort"
+    },
+    "actions": {
+      "create": "Licentie maken",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "cancel": "Annuleren",
+      "checkOutSeat": "Plaats uitgeven",
+      "checkInSeat": "Innemen"
+    },
+    "errors": {
+      "deleteFailed": "Licentie verwijderen mislukt.",
+      "loadFailed": "Licenties kunnen niet worden geladen.",
+      "seatsLoadFailed": "Plaatshouders kunnen niet worden geladen."
+    },
+    "delete": {
+      "title": "Licentie verwijderen",
+      "message": "“{{name}}” verwijderen? Dit kan niet ongedaan worden gemaakt. Licenties met uitgegeven plaatsen kunnen niet worden verwijderd."
+    },
+    "toast": {
+      "created": "Licentie gemaakt",
+      "updated": "Licentie bijgewerkt",
+      "deleted": "Licentie verwijderd",
+      "seatCheckedOut": "Plaats uitgegeven",
+      "seatCheckedIn": "Plaats ingenomen"
+    },
+    "form": {
+      "createTitle": "Licentie maken",
+      "editTitle": "Licentie bewerken",
+      "create": "Licentie maken",
+      "save": "Wijzigingen opslaan",
+      "saving": "Opslaan...",
+      "name": "Licentienaam",
+      "client": "Klant",
+      "clientPlaceholder": "MSP-intern (geen klant)",
+      "seats": "Plaatsen",
+      "manufacturer": "Fabrikant",
+      "vendor": "Leverancier",
+      "noVendor": "Geen leverancier",
+      "licensedToName": "Gelicentieerd aan (naam)",
+      "licensedToEmail": "Gelicentieerd aan (e-mail)",
+      "purchaseDate": "Aankoopdatum",
+      "orderNumber": "Ordernummer",
+      "purchaseCost": "Aanschafkosten",
+      "currency": "Valuta",
+      "expirationDate": "Vervaldatum",
+      "reassignable": "Plaatsen kunnen opnieuw worden toegewezen (ingenomen)",
+      "notes": "Notities",
+      "productKey": "Productsleutel",
+      "newProductKey": "Productsleutel vervangen (leeg laten om te behouden)",
+      "currentKey": "Huidige productsleutel:",
+      "removeKey": "Opgeslagen productsleutel verwijderen",
+      "errors": {
+        "nameRequired": "Voer een licentienaam in.",
+        "seatsInvalid": "Het aantal plaatsen moet een geheel getal van minimaal 1 zijn.",
+        "saveFailed": "Licentie opslaan mislukt."
+      }
+    },
+    "productKey": {
+      "reveal": "Tonen",
+      "hide": "Verbergen",
+      "none": "Geen productsleutel opgeslagen",
+      "revealFailed": "Productsleutel kan niet worden getoond."
+    },
+    "fields": {
+      "seats": "Plaatsen",
+      "expires": "Verloopt op",
+      "reassignable": "Opnieuw toewijsbaar",
+      "purchaseCost": "Aanschafkosten",
+      "manufacturer": "Fabrikant",
+      "vendor": "Leverancier",
+      "software": "Software",
+      "orderNumber": "Ordernummer",
+      "purchaseDate": "Aankoopdatum",
+      "licensedTo": "Gelicentieerd aan",
+      "productKey": "Productsleutel",
+      "notes": "Notities"
+    },
+    "seatTable": {
+      "title": "Plaatshouders",
+      "holder": "Houder",
+      "checkedOut": "Uitgegeven",
+      "expectedCheckin": "Verwachte inname",
+      "note": "Notitie",
+      "actions": "Acties",
+      "empty": "Er zijn geen plaatsen uitgegeven.",
+      "consumedNote": "Deze licentie is niet opnieuw toewijsbaar: een plaats wordt verbruikt wanneer die wordt uitgegeven en kan niet worden ingenomen."
+    },
+    "checkOut": {
+      "title": "Plaats uitgeven",
+      "submit": "Plaats uitgeven",
+      "noSeatsTooltip": "Alle plaatsen zijn uitgegeven. Neem eerst een plaats in.",
+      "errors": {
+        "holderKind": "Plaatsen kunnen alleen worden uitgegeven aan een contactpersoon, gebruiker of asset."
+      }
+    },
+    "checkIn": {
+      "title": "Plaats innemen",
+      "submit": "Plaats innemen",
+      "submitting": "Bezig met innemen...",
+      "summary": "Een plaats van {{license}} terugnemen.",
+      "summaryWithHolder": "De plaats van {{license}} die {{holder}} heeft, innemen.",
+      "noteLabel": "Notitie",
+      "notePlaceholder": "Optionele retournotitie",
+      "errors": {
+        "failed": "Plaats innemen mislukt."
+      }
+    },
+    "assetCard": {
+      "title": "Licentieplaatsen",
+      "checkedOut": "Uitgegeven op {{date}}",
+      "expectedCheckin": "retour op {{date}}"
     }
   }
 }

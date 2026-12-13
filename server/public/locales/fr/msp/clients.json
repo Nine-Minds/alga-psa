@@ -1373,7 +1373,8 @@
         "unnamed": "Emplacement sans nom",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Équipement"
       },
       "dialog": {
         "addTitle": "Ajouter un nouvel emplacement",

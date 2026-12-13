@@ -1,5 +1,15 @@
-import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
-export { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from '../lib/assetValidationMessages';
+import {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
+export {
+  ASSET_CONTACT_UNAVAILABLE_MESSAGE,
+  ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+  ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+  ASSET_VENDOR_UNAVAILABLE_MESSAGE,
+} from '../lib/assetValidationMessages';
 import {
   actionError,
   actionErrorFromValidationIssue,
@@ -185,9 +195,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'checkin_request_forbidden') {
         return actionError('Only the user holding this checkout can request its check-in.');
       }
+      if (code === 'checkin_approver_required') {
+        return actionError('A check-in request is pending. A different user with checkout approval permission must complete it.');
+      }
+      if (code === 'strict_custody_disabled') {
+        return actionError('Check-in requests are only available when strict custody is on.');
+      }
       if (code === 'holder_not_found') {
         return actionError('Selected holder was not found. Please choose another holder.');
       }
+      return actionError(message);
+    }
+    if (error.name === 'LicenseServiceError' && typeof (error as { code?: unknown }).code === 'string') {
       return actionError(message);
     }
     if (message === 'Asset not found') {
@@ -234,6 +253,18 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
     }
     if (message === ASSET_VENDOR_UNAVAILABLE_MESSAGE) {
       return actionError('Selected vendor is not available.', 'msp/assets:errors.asset.vendorUnavailable');
+    }
+    if (message === ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE) {
+      return actionError(
+        ASSET_MSP_DEFAULT_COMPANY_MISSING_MESSAGE,
+        'msp/assets:errors.asset.mspDefaultCompanyMissing',
+      );
+    }
+    if (message === ASSET_MSP_CLIENT_MISMATCH_MESSAGE) {
+      return actionError(
+        ASSET_MSP_CLIENT_MISMATCH_MESSAGE,
+        'msp/assets:errors.asset.mspClientMismatch',
+      );
     }
     if (message === 'Selected billing profile is not available for this client') {
       return actionError(

@@ -28,6 +28,7 @@ import {
   AssetPatchingCell,
 } from '@alga-psa/assets/components/assetListCells';
 import { AssetDetailDrawerClient } from '@alga-psa/assets/components/AssetDetailDrawerClient';
+import { ClientStockPoolsSection } from '@alga-psa/inventory/components/ClientStockPoolsSection';
 import { useAssetStatusRegistry } from '@alga-psa/assets/components/shared/useAssetStatusOptions';
 import {
   ASSET_DRAWER_TABS,
@@ -495,6 +496,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
           />
         )}
       </div>
+
+      <ClientStockPoolsSection clientId={clientId} />
 
       <Dialog
         id="client-assets-group-drawer"

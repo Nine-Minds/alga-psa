@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Staged migration record not found.",
         "invalidConflictResolution": "Invalid conflict resolution.",
         "conflictResolutionState": "Conflict resolutions cannot change while the job is {{state}}.",
-        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}."
+        "fieldOverrideState": "Field overrides cannot change while the job is {{state}}.",
+        "snipeItFilesInvalid": "Select non-empty Snipe-IT JSON export files (including hardware.json).",
+        "snipeItFeedMissing": "Missing required Snipe-IT feed(s): {{files}}.",
+        "snipeItFeedDuplicate": "Duplicate Snipe-IT feeds: {{files}}. Select only one file per feed.",
+        "snipeItFeedUnknown": "Unrecognized Snipe-IT files: {{files}}. Use only the documented Snipe-IT JSON filenames.",
+        "snipeItUrlInvalid": "Enter a valid Snipe-IT http:// or https:// base URL without embedded credentials.",
+        "snipeItUrlUnsafe": "That Snipe-IT URL is not publicly reachable or attempted a redirect. Use the canonical public Snipe-IT URL.",
+        "snipeItTokenMissing": "Enter a Snipe-IT API token to pull data.",
+        "snipeItAuthFailed": "Snipe-IT rejected the API token. Verify the token and its read permissions.",
+        "snipeItRateLimited": "Snipe-IT rate-limited the pull request. Wait a moment and try again.",
+        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token."
       },
       "carried": {
         "title": "History retained",
@@ -2978,7 +2988,24 @@
         },
         "saved": "Configuration saved. Run preflight to validate it against the staged records.",
         "saving": "Saving…",
-        "save": "Save configuration"
+        "save": "Save configuration",
+        "assetStatusMapping": {
+          "title": "Asset status mapping",
+          "description": "Confirm how source status labels map to tenant asset statuses (pre-matched by label and kind).",
+          "empty": "No source status labels found.",
+          "kind": "Kind: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Supplier to vendor mapping",
+          "description": "Optionally map source suppliers to existing vendors. Leave blank to auto-match or create by supplier name.",
+          "empty": "No source suppliers found."
+        },
+        "checkouts": {
+          "title": "Checkouts (MSP staff holders)",
+          "userMappingTitle": "MSP staff user mapping",
+          "userMappingDescription": "Confirm which active MSP user holds each staff checkout (auto-matched by email when possible).",
+          "userMappingEmpty": "No MSP staff holders in staged checkouts."
+        }
       },
       "home": {
         "title": "Migrations",
@@ -3211,7 +3238,8 @@
         "service_policy_alerts": "Service policy alerts",
         "service_categories": "Service categories",
         "document_folder_rules": "Document folder rules",
-        "knowledge_article_clients": "Knowledge base article client restrictions"
+        "knowledge_article_clients": "Knowledge base article client restrictions",
+        "checkouts": "Checkouts"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3284,6 +3312,19 @@
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
         "unknown": "This import could not be prepared."
+      },
+      "snipeIt": {
+        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.",
+        "modeLabel": "Import method",
+        "modeApi": "Connect to Snipe-IT API (read-only)",
+        "modeFiles": "Upload pulled Snipe-IT JSON files",
+        "baseUrlLabel": "Snipe-IT base URL",
+        "apiTokenLabel": "API token",
+        "tokenSecurityHint": "Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.",
+        "accountHelp": "Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.",
+        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.",
+        "pulling": "Pulling from Snipe-IT…",
+        "connectSubmit": "Pull & start import"
       }
     },
     "jobDetails": {
@@ -5180,6 +5221,42 @@
       "noPrefixes": "No client prefixes yet.",
       "openMenu": "Open menu",
       "inactive": "Inactive"
+    },
+    "checkout": {
+      "title": "Checkout settings",
+      "description": "Configure default return periods, holder notifications, and the versioned acceptance agreement for asset checkouts.",
+      "loadFailed": "Could not load asset checkout settings.",
+      "saveFailed": "Could not save asset checkout settings.",
+      "saved": "Checkout settings saved",
+      "readOnly": "You can view checkout settings. Changing them requires permission to update system settings.",
+      "defaultPeriodLabel": "Default checkout period (days)",
+      "defaultPeriodPlaceholder": "Open-ended",
+      "defaultPeriodHelp": "Leave blank for open-ended checkouts with no default return date.",
+      "reminderLeadLabel": "Reminder lead time (days before due)",
+      "reminderLeadPlaceholder": "Disabled",
+      "reminderLeadHelp": "Send check-in reminders this many days before the due date. Leave blank to disable reminders.",
+      "defaultRequiresAcceptanceLabel": "Default \"Requires acceptance\"",
+      "defaultRequiresAcceptanceHelp": "When enabled, new checkouts default to requiring the holder to accept the agreement.",
+      "emailOnCheckoutLabel": "Email holders on checkout",
+      "emailOnCheckoutHelp": "Send a receipt email to contact and staff holders when an item is checked out.",
+      "emailOnCheckinLabel": "Email holders on check-in",
+      "emailOnCheckinHelp": "Send a receipt email to contact and staff holders when an item is checked back in.",
+      "notifyEffectiveHolderLabel": "Notify effective holder",
+      "notifyEffectiveHolderHelp": "Applies to asset- and location-held items: also notify the resolved effective contact when one exists.",
+      "agreementTextLabel": "Acceptance agreement text",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Updated {{date}}",
+      "agreementTextPlaceholder": "Enter the agreement wording shown to holders when acceptance is required...",
+      "agreementTextHelp": "Editing the agreement text increments its version. Each acceptance request records the exact version and wording shown.",
+      "validation": {
+        "defaultPeriodRange": "Default checkout period must be a whole number between 1 and 3650 days, or left blank.",
+        "reminderLeadRange": "Reminder lead time must be a whole number between 1 and 365 days, or left blank.",
+        "agreementTooLong": "Acceptance agreement text cannot exceed 50,000 characters."
+      },
+      "errors": {
+        "readDenied": "Permission denied: Cannot view asset checkout settings",
+        "updateDenied": "Permission denied: Cannot update asset checkout settings"
+      }
     }
   },
   "managedRole": {

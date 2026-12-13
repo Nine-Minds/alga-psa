@@ -1213,7 +1213,13 @@
         "reorderQuantity": "Ilość ponownego zamówienia",
         "kitPricingMode": "Tryb wyceny zestawu",
         "kitPricingSum": "Suma składników",
-        "kitPricingFixed": "Cena stała"
+        "kitPricingFixed": "Cena stała",
+        "assetRole": "Rola zasobu",
+        "assetRoleNone": "Brak",
+        "assetRoleAccessory": "Akcesorium",
+        "assetRoleConsumable": "Materiał eksploatacyjny",
+        "assetRoleComponent": "Komponent",
+        "assetRoleSerializedHint": "Wydania produktów z pul zapasów klienta są obsługiwane tylko dla produktów nienumerowanych seryjnie."
       },
       "barcode": {
         "label": "Kod kreskowy (UPC/EAN)"

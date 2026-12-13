@@ -104,7 +104,7 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - **Owner, holder, location:** the asset Identity tile shows three distinct rows: Owner (client, or the MSP), Held by (accountable holder), and Physical location (custody bin or stock location when in MSP custody, else the asset's location).
 - **Chain of custody:** one timeline on the asset merges checkouts, approvals, acceptance decisions, custody events, receiving, delivery and staging.
 - **Import preview:** the migration dry-run page lists records grouped as matched, new, skipped and conflict, with the match key and, for conflicts, the competing rows and field differences. Conflicts block apply until resolved (pick a target, create new, or skip).
-- **Tenant settings** (Assets settings tab): default "requires acceptance", acceptance agreement text (versioned), default checkout period in days, reminder lead time, whether to email holders on checkout and check-in, and strict custody (A11; stored at `tenant_settings.settings.assets.checkouts.strictCustody`, default off).
+- **Tenant settings** (Assets settings tab): default "requires acceptance", acceptance agreement text (versioned), default checkout period in days, reminder lead time, whether to email holders on checkout and check-in, and strict custody (A11; stored in `asset_checkout_settings.strict_custody`, default off, hidden until the S25 UI exists).
 
 ## Requirements
 
@@ -142,9 +142,10 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - A11. Separation of duties for MSP-owned items. A tenant setting, strict custody, is off by default.
   - Always: the approver must differ from the requester, approving or rejecting needs the approve permission, and nobody approves or marks accepted a checkout they hold.
   - Strict custody off: checking an MSP-owned item out to yourself opens it directly, and a holder may check in or transfer what they hold.
-  - Strict custody on: checking an MSP-owned item out to yourself records it as `requested`. A holder cannot check in or transfer a checkout they hold. Instead they record a check-in request on the open checkout (only the user holder may, and repeating it changes nothing). Another user then checks it in or transfers it.
-  - The engine reads the check-in requester from the checkout row, never from the caller, and clears it when the checkout closes. The holder can never complete their own request: a holder with approve permission is waived only when the row's requester is another user, and only the holder can record one.
-  - Recording a request publishes `CHECKOUT_CHECKIN_REQUESTED` (webhook `checkout.checkin_requested`). The Assets settings tab exposes the setting (S27), and the check-in request button and approver state are in S25.
+  - Strict custody on (two-person custody): checking an MSP-owned item out to yourself records it as `requested`. The holder can never check in or transfer their own checkout, including an Admin or anyone holding `asset_checkout:approve`; there is no holder waiver. Only the authenticated user holding an open checkout may request its check-in, and repeating the request changes nothing (one recorded request, one event). While a request is pending, closing the checkout by check-in or transfer (including edit-form reassignment and an approved transfer) needs a different authenticated actor who holds `asset_checkout:approve` and who also passes the normal asset update and client-scope checks. A non-approver with asset update permission is refused.
+  - With strict custody off, requesting a check-in fails and writes nothing.
+  - The engine reads the holder and the request (`checkin_requested_by`, `checkin_requested_at`) from the checkout row locked `FOR UPDATE` in the same transaction, takes the actor from the session, and verifies `asset_checkout:approve` against the actor's roles. No exported action or engine input lets a caller assert the approver, requester or actor. Both request fields clear in the same update that closes the checkout. A refused operation leaves no row change, stock movement, event or webhook.
+  - Recording a request publishes `CHECKOUT_CHECKIN_REQUESTED` (webhook `checkout.checkin_requested`). The setting is stored in `asset_checkout_settings.strict_custody` (S27 table, default `false`, no settings row reads as `false`) and is not shown on the S27 settings form; the check-in request button, approver state and the setting toggle arrive with S25.
 - A12. Internal custodians: contacts of the tenant's own client record (`tenant_companies.is_default`) are valid holders for MSP-owned items. They need no user account or license.
 
 #### FR-B Asset checkout UX
@@ -311,7 +312,7 @@ These gaps keep MSPs paying for and double-keying a second system, and they bloc
 - **Service requests:** new field type in `basicFormBuilder.ts` and a new destination in `mapping/destinations/`.
 - **Migration importer:** connector in `packages/migration-connectors` with spec additions in `packages/migration-spec` (assets gain `asset_tag`) and appliers in `server/src/lib/migrations/appliers/entityAppliers.ts`. Reconciliation lives in `MigrationPlanner.ts` (planned outcome per staged record, persisted on the staging row) and the appliers (enrich on matched).
 - **Webhooks:** entries in `server/src/lib/webhooks/eventRegistry.ts` (single source of truth for the REST enum, OpenAPI and subscribers).
-- **Checkout approval columns:** `checkouts.state`, `requested_by`, `approved_by`, `approved_at`, `rejection_note`, and the strict-custody check-in request `checkin_requested_by`, `checkin_requested_at` (cleared on close).
+- **Checkout approval columns:** `checkouts.state`, `requested_by`, `approved_by`, `approved_at`, `rejection_note`, and the strict-custody check-in request `checkin_requested_by`, `checkin_requested_at` (cleared on close). The strict-custody setting is `asset_checkout_settings.strict_custody boolean NOT NULL DEFAULT false` (migration `20261213000500_add_asset_checkout_settings_strict_custody.cjs`); it replaces the earlier `tenant_settings` JSON key.
 
 ## Security / Permissions
 

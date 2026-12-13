@@ -7,7 +7,8 @@
       "apiKeys": "API-Schlüssel",
       "notifications": "Benachrichtigungen",
       "calendar": "Kalender",
-      "keyboardShortcuts": "Tastenkürzel"
+      "keyboardShortcuts": "Tastenkürzel",
+      "equipment": "Ausstattung"
     },
     "basicInfo": {
       "title": "Grundlegende Informationen"

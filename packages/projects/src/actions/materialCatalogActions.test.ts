@@ -59,7 +59,7 @@ const input = {
 const billing = { rate: 200, billing_destination: 'next_project_invoice' as const };
 const operations = [
   { name: 'list', run: () => listProjectMaterials('project-a'), service: inventory.listMaterials, args: ['project', 'project-a'] },
-  { name: 'add', run: () => addProjectMaterial(input), service: inventory.addMaterial, args: [{ ...input, parent_type: 'project', parent_id: 'project-a' }, state.user.user_id] },
+  { name: 'add', run: () => addProjectMaterial(input), service: inventory.addMaterial, args: [{ ...input, parent_type: 'project', parent_id: 'project-a' }, state.user.user_id, { assetWarnings: [] }] },
   { name: 'update', run: () => updateProjectMaterial('material-a', billing), service: inventory.updateProjectMaterialBilling, args: ['material-a', billing] },
   { name: 'delete', run: () => deleteProjectMaterial('material-a'), service: inventory.deleteMaterial, args: ['project', 'material-a', state.user.user_id] },
 ];
@@ -113,6 +113,17 @@ describe('project material action boundaries', () => {
     expect(assertProjectReadAllowed).not.toHaveBeenCalled();
     expect(inventory.updateProjectMaterialBilling).not.toHaveBeenCalled();
     expect(inventory.deleteMaterial).not.toHaveBeenCalled();
+  });
+
+  it('returns delivered-asset warnings recorded by inventory alongside the added material', async () => {
+    vi.mocked(inventory.addMaterial).mockImplementationOnce((async (_db: unknown, _tenant: unknown, _input: unknown, _by: unknown, internal: { assetWarnings?: string[] }) => {
+      internal.assetWarnings?.push('An existing asset with serial S1 belongs to a different client.');
+      return { project_material_id: 'material-new' };
+    }) as any);
+    expect(await addProjectMaterial(input)).toEqual({
+      project_material_id: 'material-new',
+      warnings: ['An existing asset with serial S1 belongs to a different client.'],
+    });
   });
 
   it('returns the material data supplied by inventory for an authorized read', async () => {

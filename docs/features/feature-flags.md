@@ -253,14 +253,19 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
 
 **Affected Areas:**
 - **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
-  - Identity tile holder row (`AssetHolderRow` replacing `AssetAssigneeRow`) with holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+  - Identity tile **Owner**, **Held by**, and **Physical location** rows (replacing `AssetAssigneeRow` and the legacy `Location` row):
+    - **Owner** (`asset-bento-owner`): owning client link/drawer trigger, or MSP owner indicator for MSP-owned assets
+    - **Held by** (`AssetHolderRow`): holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+    - **Physical location** (`asset-bento-physical-location`): derived from an open MSP custody episode (stock location + bin, or With vendor) with an In custody indicator, falling back to the asset's location when not in custody
   - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
+- **MSP Portal (Settings → Assets `/msp/settings/assets`):**
+  - Checkout settings section (`AssetCheckoutSettings`) for configuring default checkout period, reminder lead time, acceptance default, holder email switches, effective-holder notification, and the versioned acceptance agreement
 
 **Behavior:**
-- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) unchanged and omits the Checkouts panel.
-- When enabled: The asset detail page renders `AssetHolderRow` (supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs) and the `AssetCheckoutsPanel` ledger view.
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) and legacy `Location` row unchanged, and omits the `Owner`, `Physical location`, and Checkouts panel surfaces; `/msp/settings/assets` omits the Checkout settings section.
+- When enabled: The asset detail page renders the three distinct Identity tile rows (`Owner`, `Held by` via `AssetHolderRow` supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs, and `Physical location`) plus the `AssetCheckoutsPanel` ledger view; `/msp/settings/assets` shows the Checkout settings section.
 - Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
-- Backend checkout tables, engine, and server actions remain active regardless of flag state.
+- Backend checkout tables (including `asset_checkout_settings`), engine, server actions, and derived asset API fields (`owner`, `holder`, and `physical_location` on `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `getAsset`, and `getAssetDetailBundle`) remain active regardless of flag state.
 
 ## Capabilities
 

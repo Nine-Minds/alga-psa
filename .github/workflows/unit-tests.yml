@@ -134,7 +134,7 @@ jobs:
             base="${{ github.event.before }}"
             if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
               git fetch --no-tags origin main
-              base="$(git rev-parse refs/remotes/origin/main^{commit})"
+              base="$(git rev-parse 'refs/remotes/origin/main^{commit}')"
             fi
             echo "NX_BASE=${base}" >> "$GITHUB_ENV"
             echo "NX_HEAD=${{ github.sha }}" >> "$GITHUB_ENV"
@@ -285,6 +285,7 @@ jobs:
         run: node scripts/run-server-unit-shard.mjs
         env:
           SERVER_UNIT_WORKERS: '4'
+          TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl'
           NODE_OPTIONS: '--max-old-space-size=8192'
           # This job has no database; *.db.test.* suites are DB-backed
           # integration tests (see the exclude block in server/vitest.config.ts).
@@ -325,9 +326,11 @@ jobs:
   server-unit-complete:
     name: Server unit execution complete
     needs: [server-unit]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Preserve the original 25 minutes for required work. The optional
+    # prediction, cache and upload steps below are capped at five in total.
+    timeout-minutes: 30
     env:
       SERVER_UNIT_JOB_RESULT: ${{ needs.server-unit.result }}
       SERVER_UNIT_SHARD_TOTAL: '4'
@@ -425,6 +428,51 @@ jobs:
           TEST_METRICS_DETAIL: '1'
           GOOGLE_SA_KEY: ${{ secrets.TEST_METRICS_GOOGLE_SA_KEY }}
           TEST_METRICS_SHEET_ID: ${{ vars.TEST_METRICS_SHEET_ID }}
+
+      # Shadow only. Use the installed compiler and already downloaded shard
+      # journals. Keep prediction, evaluation and cache outside readiness.
+      - name: Restore previous main test impact map
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ github.event.pull_request.base.sha || github.event.before }}
+          restore-keys: unit-impact-v1-
+      - name: Compare server unit selection strategies
+        id: impact
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Verify an older cache entry when main has advanced since the last
+          # completed run. Shallow history beyond this window gives a cold start.
+          if [[ "$IMPACT_BASE" =~ ^[0-9a-f]{40}$ && -f test-results/test-impact/state.json ]]; then
+            git fetch --quiet --no-tags --depth=32 origin "$IMPACT_BASE" || echo "::warning::Impact history unavailable"
+          fi
+          node scripts/test-impact.mjs --base "$IMPACT_BASE" --state test-results/test-impact/state.json --shards test-results/server-unit-shards
+      - name: Retain test impact predictions and comparison
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-impact-${{ github.run_attempt }}
+          path: |
+            test-results/test-impact/prediction.json
+            test-results/test-impact/observation.json
+          retention-days: 30
+      - name: Save observed runtime map for later predictions
+        if: ${{ !cancelled() && steps.impact.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ github.sha }}
 
   # DB-backed infrastructure tests run inside integration-tests.yml (sharing its
   # Postgres job): Tier-1 subset on PRs, full suite nightly — both non-blocking.

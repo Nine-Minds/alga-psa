@@ -47,7 +47,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       asset_types: zOpenApi.array(AssetType).optional().describe('Filter to these asset types. Repeat the param or pass a comma-separated list.'),
       statuses: zOpenApi.array(zOpenApi.string()).optional().describe('Filter to these asset statuses. Repeat the param or pass a comma-separated list.'),
       client_ids: zOpenApi.array(zOpenApi.string().guid()).optional().describe('Filter to these client UUIDs. Repeat the param or pass a comma-separated list.'),
-      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set. Repeat the param or pass a comma-separated list.'),
+      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.'),
     }),
   );
 
@@ -241,6 +241,42 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const CheckoutHolderKind = zOpenApi.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+  const AssetOwnerSummary = registry.registerSchema(
+    'AssetOwnerSummary',
+    zOpenApi.object({
+      kind: zOpenApi.enum(['client', 'msp']).describe('Whether the asset is owned by a client or by the MSP.'),
+      client_id: zOpenApi.string().guid().describe('Owning client UUID (the tenant default client when kind is msp).'),
+      name: zOpenApi.string().nullable().describe('Owning client or MSP company display name.'),
+    }).describe('Derived owner summary for the asset (FR-M M3).'),
+  );
+
+  const AssetHolderSummary = registry.registerSchema(
+    'AssetHolderSummary',
+    zOpenApi.object({
+      kind: CheckoutHolderKind.describe('Kind of accountable holder currently holding the asset.'),
+      id: zOpenApi.string().guid().describe('Holder UUID in the corresponding entity table.'),
+      name: zOpenApi.string().nullable().describe('Display name of the holder, or null when unavailable or unreadable.'),
+      client_id: zOpenApi.string().guid().nullable().describe('Client UUID associated with the holder when applicable.'),
+    }).describe('Derived accountable holder summary for the asset (FR-M M3).'),
+  );
+
+  const AssetPhysicalLocation = registry.registerSchema(
+    'AssetPhysicalLocation',
+    zOpenApi.object({
+      source: zOpenApi.enum(['custody', 'asset']).describe('Whether the physical location comes from an open MSP custody episode or the asset record.'),
+      custody_id: zOpenApi.string().guid().nullable().describe('Open asset_custody.custody_id when source is custody; otherwise null.'),
+      custody_state: zOpenApi.enum(['in_office', 'with_vendor']).nullable().describe('Current custody state when source is custody; otherwise null.'),
+      stock_location_id: zOpenApi.string().guid().nullable().describe('Custody stock_locations.location_id when in_office; otherwise null.'),
+      stock_location_name: zOpenApi.string().nullable().describe('Custody stock location name when in_office; otherwise null.'),
+      bin: zOpenApi.string().nullable().describe('Custody shelf/bin label when in_office; otherwise null.'),
+      location_id: zOpenApi.string().guid().nullable().describe('Asset client_locations.location_id when source is asset; otherwise null.'),
+      location_name: zOpenApi.string().nullable().describe('Resolved client location name or free-text location when source is asset; otherwise null.'),
+      label: zOpenApi.string().nullable().describe('Human-readable physical location label.'),
+    }).describe('Derived physical location for the asset: open custody stock location/bin (or with_vendor), else asset location (FR-M M3).'),
+  );
+
   const AssetResource = registry.registerSchema(
     'AssetResource',
     zOpenApi.object({
@@ -250,12 +286,18 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       asset_tag: zOpenApi.string().describe('Tenant-specific asset tag.'),
       name: zOpenApi.string().describe('Asset display name.'),
       status: zOpenApi.string().describe('Asset status.'),
+      ownership: zOpenApi.enum(['client', 'msp']).optional().describe('Asset ownership from assets.ownership (client or msp).'),
+      owner: AssetOwnerSummary.nullable().optional().describe('Derived asset owner (client or MSP), separate from holder and physical_location.'),
       location_id: zOpenApi.string().guid().nullable().optional().describe('Client_locations.location_id link, when set.'),
       location: zOpenApi.string().nullable().optional().describe('Asset location, when recorded.'),
+      physical_location: AssetPhysicalLocation.nullable().optional().describe('Derived physical location (open custody episode stock location/bin or with_vendor, otherwise asset location).'),
       serial_number: zOpenApi.string().nullable().optional().describe('Asset serial number, when recorded.'),
       purchase_date: zOpenApi.string().nullable().optional().describe('Asset purchase date from assets.purchase_date.'),
       warranty_end_date: zOpenApi.string().nullable().optional().describe('Warranty end date from assets.warranty_end_date.'),
       contact_name_id: zOpenApi.string().guid().nullable().optional().describe('The contact this asset is assigned to; drives portal contact-scoped visibility.'),
+      holder_kind: CheckoutHolderKind.nullable().optional().describe('Direct holder kind from assets.holder_kind.'),
+      holder_id: zOpenApi.string().guid().nullable().optional().describe('Direct holder UUID from assets.holder_id.'),
+      holder: AssetHolderSummary.nullable().optional().describe('Derived accountable holder summary across all five holder kinds.'),
       manufacturer: zOpenApi.string().nullable().optional().describe('Hardware make from assets.manufacturer.'),
       model: zOpenApi.string().nullable().optional().describe('Hardware model from assets.model.'),
       vendor_id: zOpenApi.string().guid().nullable().optional().describe('Supplier from assets.vendor_id (inventory vendors).'),
@@ -362,7 +404,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetExportJsonPayload = registry.registerSchema(
     'AssetExportJsonPayload',
     zOpenApi.object({
-      data: zOpenApi.array(AssetResource).describe('All asset rows returned by AssetService.list with default list options. Export filters are currently not applied.'),
+      data: zOpenApi.array(AssetResource).describe('Exported asset rows after authorization and redaction. Every row also carries holder_kind (contact, user, location, asset or client), holder_name (display name of the holder, never an id) and checkout_due_date (ISO timestamp of the open checkout expected check-in); all three are empty strings when the asset has no open checkout. The CSV export has the same three columns.'),
     }),
   );
 
@@ -1728,7 +1770,8 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     'OpenAssetCustodyRequest',
     zOpenApi
       .object({
-        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for; its client must match the asset.'),
+        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for. MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused (400 CLIENT_MISMATCH) unless transfer_to_ticket_client is true.'),
+        transfer_to_ticket_client: zOpenApi.boolean().optional().describe('Explicit opt-in with ticket_id: move a client-owned asset recorded on another client to the ticket client and receive it in one transaction. Requires asset update permission on the asset (403/PERMISSION_DENIED otherwise; nothing is changed).'),
         location_id: zOpenApi.string().guid().describe('Active stock location the item is shelved at.'),
         bin: zOpenApi.string().max(64).describe('Free-text bin or shelf label.'),
         purpose: zOpenApi.enum(['repair', 'warranty_evaluation', 'loaner_prep', 'staging']),
@@ -1776,7 +1819,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     request: { params: AssetIdParams, body: { schema: OpenCustodyRequest, description: 'Where the item is shelved and who acts next.', required: true } },
     responses: {
       201: { description: 'Custody episode opened.', schema: CustodyEnvelope },
-      400: { description: 'Validation failed (inactive location, client mismatch, invalid date).', schema: ApiErrorEnvelope },
+      400: { description: 'Validation failed (inactive location, client mismatch, invalid date). A transferable client mismatch carries details.assetId and details.transferable.', schema: ApiErrorEnvelope },
       401: { description: 'x-api-key is missing at middleware.', schema: MiddlewareUnauthorizedResponse },
       403: { description: 'Caller lacks asset update permission.', schema: ApiErrorEnvelope },
       404: { description: 'Asset not found or not readable.', schema: ApiErrorEnvelope },
