@@ -303,7 +303,8 @@
       "separate": "Osobno",
       "notYetDue": "Jeszcze nie wymagalne",
       "approval": "Zatwierdzenie",
-      "blocked": "Zablokowane"
+      "blocked": "Zablokowane",
+      "noBillableActivity": "Brak rozliczalnej aktywności"
     },
     "chargeTags": {
       "fixed": "FIX",
@@ -323,7 +324,8 @@
     },
     "amount": {
       "atGeneration": "Obliczane przy generowaniu",
-      "plusAtGeneration": "+ {{count}} przy generowaniu"
+      "plusAtGeneration": "+ {{count}} przy generowaniu",
+      "nothingToBill": "Nic do zafakturowania"
     },
     "window": {
       "open": "Otwarte",
@@ -364,6 +366,25 @@
     "billingProfile": {
       "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
       "automatic": "Użyj profilu przypisanego do wybranych prac"
+    },
+    "noBillableActivity": {
+      "detail": "W tym okresie nie ma zatwierdzonego czasu ani użycia."
+    },
+    "skip": {
+      "action": "Pomiń okres",
+      "confirming": "Pomijanie…",
+      "dialogTitle": "Pomiń okres usługi",
+      "dialogDescription": "Dla tego okresu nie zostanie utworzona faktura. Każdy zatwierdzony czas zarejestrowany później w tym okresie zostanie rozliczony na następnej fakturze.",
+      "labels": {
+        "client": "Klient",
+        "contractLine": "Pozycja umowy",
+        "period": "Okres usługi"
+      },
+      "confirmAction": "Pomiń okres",
+      "errors": {
+        "failed": "Nie udało się pominąć tego okresu usługi. Spróbuj ponownie.",
+        "hasBillableActivity": "Ten okres usługi zawiera teraz zatwierdzoną rozliczalną aktywność i nie może zostać pominięty. Odśwież i sprawdź okres przed fakturowaniem."
+      }
     }
   },
   "manualInvoices": {
@@ -451,7 +472,7 @@
       "USAGE_CALCULATION_ERROR": "Użycie dla {{services}} w okresie rozliczeniowym od {{periodStart}} do {{periodEnd}} zostało zarejestrowane, ale nie udało się go wycenić. Popraw ceny usługi (cena katalogowa w walucie umowy, stawka indywidualna lub progi stawek) i spróbuj ponownie. Nie rejestruj użycia zastępczego.",
       "RECURRING_PERIODS_NOT_MATERIALIZED": "Okresy usługi dla tego okna rozliczeniowego nie zostały jeszcze wygenerowane. Użyj opcji Napraw wszystko na stronie Faktury automatyczne lub wygeneruj je ponownie w Rozliczenia > Okresy usługi, a następnie ponów podgląd.",
       "NO_ACTIVE_CONTRACT_LINES": "Żadna pozycja umowy nie jest aktywna w tym okresie rozliczeniowym. Sprawdź daty rozpoczęcia i zakończenia umowy oraz to, czy umowa jest aktywna.",
-      "NOTHING_TO_BILL": "Nic nie jest gotowe do zafakturowania w tym oknie. Pozycje rozliczane z dołu można zafakturować dopiero po zakończeniu okresu usługi, więc sprawdź moment rozliczenia i daty.",
+      "NOTHING_TO_BILL": "Nie ma nic gotowego do zafakturowania w tym oknie. W tym okresie nie występują żadne opłaty do rozliczenia.",
       "FIXED_LINE_RATE_UNRESOLVED": "Pozycja umowy ze stałą opłatą {{lines}} nie ma stawki. Ustaw stawkę dla pozycji umowy (lub cenę jej usług w walucie umowy) i spróbuj ponownie.",
       "FIXED_LINE_NO_SERVICES": "Pozycja o stałej opłacie {{lines}} ma stawkę, ale brak usługi, na której można ją rozliczyć. Dodaj usługę do pozycji umowy i spróbuj ponownie.",
       "SOURCE_ALREADY_BILLED": "Niektóre wybrane pozycje nie są już rozliczalne (już rozliczone, niezatwierdzone lub usunięte). Odśwież i spróbuj ponownie.",
@@ -462,7 +483,8 @@
       "BILLING_PROFILE_NOT_FOUND": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta. Odśwież stronę i spróbuj ponownie.",
       "sessionExpired": "Sesja wygasła. Twoje zmiany nadal są tutaj, ale nie zostały zapisane. Zaloguj się ponownie w nowej karcie, a następnie ponów zapis.",
       "saveRefreshFailed": "Zmiany zostały zapisane, ale strona faktury nie odświeżyła się w pełni. Odśwież stronę, aby wyświetlić zapisaną fakturę.",
-      "BILLING_PROFILE_MISMATCH": "Wybrany profil rozliczeniowy spowodowałby pominięcie opłat. Liczba opłat: {{count}}. Wybierz profil rozliczeniowy przypisany do tych prac lub wybierz pozycje każdego profilu osobno."
+      "BILLING_PROFILE_MISMATCH": "Wybrany profil rozliczeniowy spowodowałby pominięcie opłat. Liczba opłat: {{count}}. Wybierz profil rozliczeniowy przypisany do tych prac lub wybierz pozycje każdego profilu osobno.",
+      "NO_BILLABLE_ACTIVITY": "W okresie usługi od {{periodStart}} do {{periodEnd}} nie ma zatwierdzonego rozliczalnego czasu ani użycia. Możesz pominąć ten okres bez wystawiania faktury; czas zatwierdzony później zostanie doliczony do kolejnej faktury."
     },
     "warnings": {
       "noBillingEmail": "Ten klient nie ma adresu e-mail do rozliczeń. Fakturę można wygenerować, ale nie będzie można jej wysłać e-mailem ani opłacić online, dopóki nie ustawisz kontaktu rozliczeniowego, adresu e-mail do rozliczeń klienta lub adresu e-mail w lokalizacji rozliczeniowej lub domyślnej."
@@ -698,14 +720,20 @@
       "repairMissing": "Napraw brakujące okresy serwisowe",
       "repairing": "Naprawa…",
       "previewRegeneration": "Podgląd regeneracji",
-      "previewing": "Podgląd…"
+      "previewing": "Podgląd…",
+      "skip": "Pomiń",
+      "skipping": "Pomijanie…",
+      "restore": "Przywróć",
+      "restoring": "Przywracanie…"
     },
     "errors": {
       "enterScheduleKey": "Wprowadź klucz harmonogramu, aby sprawdzić powtarzające się okresy świadczenia usług.",
       "loadFailed": "Nie udało się załadować powtarzających się okresów świadczenia usług.",
       "candidateRecordsArray": "Rekordy kandydatów JSON musi być tablicą.",
       "previewFailed": "Nie udało się wyświetlić podglądu cyklicznej regeneracji w okresie serwisowym.",
-      "repairFailed": "Nie udało się naprawić powtarzającej się materializacji okresu serwisowego."
+      "repairFailed": "Nie udało się naprawić powtarzającej się materializacji okresu serwisowego.",
+      "skipFailed": "Nie udało się pominąć tego okresu usługi.",
+      "restoreFailed": "Nie udało się przywrócić tego okresu usługi."
     },
     "labels": {
       "recurringObligation": "Obowiązek powtarzalny",
@@ -775,7 +803,8 @@
       "invoice_linkage_repair": "Naprawiony po korekcie powiązania faktury",
       "admin_correction": "Poprawione administracyjnie",
       "initial_materialization": "Wygenerowano na podstawie rytmu źródłowego",
-      "backfill_materialization": "Wygenerowane podczas uzupełniania"
+      "backfill_materialization": "Wygenerowane podczas uzupełniania",
+      "restore": "Przywrócono do rozliczenia przez dział rozliczeń"
     },
     "governanceActions": {
       "view": "pogląd",

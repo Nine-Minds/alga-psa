@@ -26,6 +26,7 @@ import {
   FIXED_LINE_NO_SERVICES_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
 } from './invoiceGeneration.constants';
 
@@ -38,15 +39,15 @@ export function unexpectedInvoiceFailureMessage(ref: string): string {
 }
 
 /**
- * Expected preview refusals the billing engine raises as bare sentences. Each
- * gets a stable code (the UI translates by it) and an English message that says
- * what to do next, used when the UI has no translation for the code.
+ * Legacy preview refusals still raised as plain sentences by materialization
+ * helpers. Empty-window refusals (`NO_BILLABLE_ACTIVITY`) now flow as typed
+ * `ManualInvoiceError` codes directly from `BillingEngine.emptyReason`.
  */
 export const EXPLAINED_PREVIEW_FAILURES: ReadonlyArray<{
   matches: (message: string) => boolean;
   code: Extract<
     HandledRecurringFailureCode,
-    'RECURRING_PERIODS_NOT_MATERIALIZED' | 'NO_ACTIVE_CONTRACT_LINES' | 'NOTHING_TO_BILL'
+    'RECURRING_PERIODS_NOT_MATERIALIZED' | 'NO_ACTIVE_CONTRACT_LINES'
   >;
   message: string;
   messageKey: string;
@@ -66,21 +67,14 @@ export const EXPLAINED_PREVIEW_FAILURES: ReadonlyArray<{
     message:
       'No contract line is active for this billing period. Check the contract start and end dates and that the contract is active.',
   },
-  {
-    matches: (message) => message === 'Nothing to bill',
-    code: 'NOTHING_TO_BILL',
-    messageKey: NOTHING_TO_BILL_MESSAGE_KEY,
-    message:
-      'Nothing is ready to invoice for this window. Contracts billed in arrears can only be invoiced after their service period ends, so check the billing timing and dates.',
-  },
 ];
 
 export function explainedPreviewFailureFromMessage(
   message: string,
 ): { message: string; code: HandledRecurringFailureCode; messageKey: string } | null {
-  // LEVERAGE: friction engine-failure-identity — the engine identifies these refusals only by
-  // their English sentence, so preview must string-match; typed errors from the engine would
-  // remove this table.
+  // LEVERAGE: friction engine-failure-identity — narrowed to the two remaining
+  // materialization/active-line string throw sites; NO_BILLABLE_ACTIVITY now
+  // travels as a typed code via IBillingResult.emptyReason -> ManualInvoiceError.
   const explained = EXPLAINED_PREVIEW_FAILURES.find((entry) => entry.matches(message));
   return explained
     ? { message: explained.message, code: explained.code, messageKey: explained.messageKey }
@@ -120,6 +114,14 @@ export function manualInvoiceErrorMessageKey(
       return FIXED_LINE_RATE_UNRESOLVED_MESSAGE_KEY;
     case 'FIXED_LINE_NO_SERVICES':
       return FIXED_LINE_NO_SERVICES_MESSAGE_KEY;
+    case 'NO_BILLABLE_ACTIVITY':
+      return NO_BILLABLE_ACTIVITY_MESSAGE_KEY;
+    case 'NOTHING_TO_BILL':
+      return NOTHING_TO_BILL_MESSAGE_KEY;
+    case 'NO_ACTIVE_CONTRACT_LINES':
+      return NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY;
+    case 'RECURRING_PERIODS_NOT_MATERIALIZED':
+      return RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY;
     default:
       return undefined;
   }

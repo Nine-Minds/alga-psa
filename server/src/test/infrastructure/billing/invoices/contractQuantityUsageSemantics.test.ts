@@ -3667,7 +3667,7 @@ describe('Contract quantity & usage semantics — period totals and recurring se
       expect(preview.success).toBe(false);
       if (preview.success) throw new Error('unreachable');
       expect(preview.code).not.toBe('USAGE_RECORDS_MISSING');
-      expect(preview.code).toBe('NOTHING_TO_BILL');
+      expect(preview.code).toBe('NO_BILLABLE_ACTIVITY');
     });
   });
 

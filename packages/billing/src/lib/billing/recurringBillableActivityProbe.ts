@@ -1,0 +1,699 @@
+import type { Knex } from 'knex';
+import { toISODate, toPlainDate } from '@alga-psa/core';
+import { commercialTimeEntrySql, isCommercialTimeEntry, type ISO8601String } from '@alga-psa/types';
+import {
+  ticketProjectAttributionJoin,
+  ticketProjectIdExpression,
+} from '@alga-psa/shared/billingClients/ticketProjectAttribution';
+import { lookbackCutoff, type ClaimedServiceWindow } from './lateHourlyTime';
+
+/**
+ * Shared billable-activity predicates and batched probe for recurring hourly
+ * and usage service windows.
+ *
+ * Both `BillingEngine` (hourly and usage loaders) and the due-work list / skip
+ * guard call into this module so "has billable activity" and "produces a charge"
+ * cannot drift apart.
+ */
+
+export const APPROVED_TIME_ENTRY_STATUS = 'APPROVED';
+export const RECORDED_USAGE_PERIOD_TOTAL_STATE = 'recorded';
+
+export interface HourlyBillableTimeEligibilityParams {
+  tenant: string;
+  clientId: string;
+  contractLineId: string;
+  configuredServiceIds: ReadonlyArray<string>;
+  uniquelyAssignableServiceIds: ReadonlyArray<string>;
+  fixedPriceProjectIds?: ReadonlyArray<string>;
+  pooledTimeExclusionServiceIds?: ReadonlyArray<string>;
+  contributed?: boolean;
+  contributedWorkItemTypes?: ReadonlyArray<string>;
+  contributedWorkAlias?: string;
+}
+
+export interface HourlyBillableTimeWindowParams {
+  contractLineId: string;
+  servicePeriodStartExclusive: ISO8601String;
+  servicePeriodEndExclusive: ISO8601String;
+  carriedWindows: ReadonlyArray<Pick<ClaimedServiceWindow, 'startInclusive' | 'endExclusive'>>;
+}
+
+export interface AdditiveUsageBillableFilterParams {
+  tenant: string;
+  clientId: string;
+  contractLineId: string;
+  additiveServiceIds: ReadonlyArray<string>;
+  uniquelyAssignableServiceIds: ReadonlyArray<string>;
+  servicePeriodStartExclusive: ISO8601String;
+  servicePeriodEndExclusive: ISO8601String;
+}
+
+export interface PeriodTotalUsageBillableFilterParams {
+  tenant: string;
+  clientId: string;
+  contractLineId: string;
+  periodTotalServiceIds: ReadonlyArray<string>;
+  servicePeriodStart: ISO8601String;
+  servicePeriodEnd: ISO8601String;
+}
+
+export interface HourlyTimeEligibilityFixtureRow {
+  invoiced: boolean;
+  billing_mode?: string | null;
+  billable_duration: number;
+  approval_status: string | null;
+  service_id: string | null;
+  contract_line_id: string | null;
+  work_item_type: 'ticket' | 'project_task' | string;
+  ticket_id?: string | null;
+  ticket_client_id?: string | null;
+  project_task_id?: string | null;
+  project_id?: string | null;
+  project_client_id?: string | null;
+  start_time: Date | string;
+  end_time: Date | string;
+}
+
+export interface BillableActivityProbeTarget {
+  /** Caller-defined key returned in the result map (e.g. executionIdentityKey or recordId). */
+  targetKey: string;
+  clientId: string;
+  contractLineId: string;
+  /** Whether to probe hourly time entries (including carried-forward windows). */
+  probeHourly: boolean;
+  /** Whether to probe additive usage_tracking and recorded usage_period_totals. */
+  probeUsage: boolean;
+  /** Inclusive start of the activity/service window (YYYY-MM-DD). */
+  servicePeriodStart: ISO8601String;
+  /** Exclusive end of the activity/service window (YYYY-MM-DD, half-open). */
+  servicePeriodEndExclusive: ISO8601String;
+}
+
+/**
+ * Applies the canonical eligibility predicates for hourly contract-line time
+ * entries onto a Knex query already joined to `tickets`, `project_tasks`,
+ * `project_phases`, and `projects`.
+ */
+export function applyHourlyBillableTimeEligibilityFilters(
+  query: Knex.QueryBuilder,
+  params: HourlyBillableTimeEligibilityParams,
+): Knex.QueryBuilder {
+  const {
+    tenant,
+    clientId,
+    contractLineId,
+    configuredServiceIds,
+    uniquelyAssignableServiceIds,
+    fixedPriceProjectIds,
+    pooledTimeExclusionServiceIds,
+    contributed,
+    contributedWorkItemTypes,
+    contributedWorkAlias,
+  } = params;
+
+  query
+    .where({ 'time_entries.tenant': tenant })
+    .where('time_entries.invoiced', false)
+    .whereRaw(commercialTimeEntrySql('time_entries'))
+    .whereIn('time_entries.service_id', [...configuredServiceIds])
+    .where('time_entries.billable_duration', '>', 0)
+    .where(function matchContractLineAssociation(this: Knex.QueryBuilder) {
+      this.where('time_entries.contract_line_id', contractLineId);
+      if (uniquelyAssignableServiceIds.length > 0) {
+        this.orWhere(function matchUniqueUnassignedService(this: Knex.QueryBuilder) {
+          this.whereNull('time_entries.contract_line_id').whereIn(
+            'time_entries.service_id',
+            [...uniquelyAssignableServiceIds],
+          );
+        });
+      }
+    })
+    .where(function matchWorkItemShape(this: Knex.QueryBuilder) {
+      this.where(function matchProjectTask(this: Knex.QueryBuilder) {
+        this.where('time_entries.work_item_type', '=', 'project_task').whereNotNull(
+          'project_tasks.task_id',
+        );
+      }).orWhere(function matchTicket(this: Knex.QueryBuilder) {
+        this.where('time_entries.work_item_type', '=', 'ticket').whereNotNull(
+          'tickets.ticket_id',
+        );
+      });
+      if (contributed && contributedWorkAlias && contributedWorkItemTypes?.length) {
+        this.orWhere(function matchContributedWork(this: Knex.QueryBuilder) {
+          this.whereIn('time_entries.work_item_type', [...contributedWorkItemTypes]).whereNotNull(
+            `${contributedWorkAlias}.entry_id`,
+          );
+        });
+      }
+    })
+    .where(function matchClient(this: Knex.QueryBuilder) {
+      this.where('projects.client_id', clientId).orWhere('tickets.client_id', clientId);
+      if (contributed && contributedWorkAlias) {
+        this.orWhere(`${contributedWorkAlias}.client_id`, clientId);
+      }
+    })
+    .where('time_entries.approval_status', APPROVED_TIME_ENTRY_STATUS);
+
+  if (pooledTimeExclusionServiceIds && pooledTimeExclusionServiceIds.length > 0) {
+    query.where(function excludePooledTime(this: Knex.QueryBuilder) {
+      this.whereNull('time_entries.contract_line_id').orWhereNotIn(
+        'time_entries.service_id',
+        [...pooledTimeExclusionServiceIds],
+      );
+    });
+  }
+
+  if (fixedPriceProjectIds && fixedPriceProjectIds.length > 0) {
+    query.where(function excludeFixedPriceProjects(this: Knex.QueryBuilder) {
+      this.whereNull('projects.project_id').orWhereNotIn(
+        'projects.project_id',
+        [...fixedPriceProjectIds],
+      );
+    });
+  }
+
+  return query;
+}
+
+/**
+ * Applies the canonical service-window and carried-forward window predicates
+ * for hourly contract-line time entries.
+ */
+export function applyHourlyBillableTimeWindowFilters(
+  query: Knex.QueryBuilder,
+  params: HourlyBillableTimeWindowParams,
+): Knex.QueryBuilder {
+  const {
+    contractLineId,
+    servicePeriodStartExclusive,
+    servicePeriodEndExclusive,
+    carriedWindows,
+  } = params;
+
+  return query.where(function matchWindowOrCarried(this: Knex.QueryBuilder) {
+    this.where(function matchCurrentWindow(this: Knex.QueryBuilder) {
+      this.where('time_entries.start_time', '>=', servicePeriodStartExclusive).where(
+        'time_entries.end_time',
+        '<',
+        servicePeriodEndExclusive,
+      );
+    });
+    for (const window of carriedWindows) {
+      // Carried time is only the line's own assigned time.
+      this.orWhere(function matchCarriedWindow(this: Knex.QueryBuilder) {
+        this.where('time_entries.contract_line_id', contractLineId)
+          .where('time_entries.start_time', '>=', window.startInclusive)
+          .where('time_entries.start_time', '<', window.endExclusive);
+      });
+    }
+  });
+}
+
+/**
+ * Applies the canonical eligibility predicates for additive `usage_tracking`
+ * rows on a contract line.
+ */
+export function applyAdditiveUsageBillableFilters(
+  query: Knex.QueryBuilder,
+  params: AdditiveUsageBillableFilterParams,
+): Knex.QueryBuilder {
+  const {
+    tenant,
+    clientId,
+    contractLineId,
+    additiveServiceIds,
+    uniquelyAssignableServiceIds,
+    servicePeriodStartExclusive,
+    servicePeriodEndExclusive,
+  } = params;
+
+  return query
+    .where({
+      'usage_tracking.client_id': clientId,
+      'usage_tracking.tenant': tenant,
+      'usage_tracking.invoiced': false,
+    })
+    .whereIn('usage_tracking.service_id', [...additiveServiceIds])
+    .where('usage_tracking.usage_date', '>=', servicePeriodStartExclusive)
+    .where('usage_tracking.usage_date', '<', servicePeriodEndExclusive)
+    .where(function matchUsageContractLine(this: Knex.QueryBuilder) {
+      this.where('usage_tracking.contract_line_id', contractLineId);
+      if (uniquelyAssignableServiceIds.length > 0) {
+        this.orWhere(function matchUniqueUnassignedUsage(this: Knex.QueryBuilder) {
+          this.whereNull('usage_tracking.contract_line_id').whereIn(
+            'usage_tracking.service_id',
+            [...uniquelyAssignableServiceIds],
+          );
+        });
+      }
+    });
+}
+
+/**
+ * Applies the canonical eligibility predicates for period-total
+ * `usage_period_totals` rows on a contract line.
+ */
+export function applyPeriodTotalUsageBillableFilters(
+  query: Knex.QueryBuilder,
+  params: PeriodTotalUsageBillableFilterParams,
+): Knex.QueryBuilder {
+  return query
+    .where({
+      'upt.tenant': params.tenant,
+      'upt.client_id': params.clientId,
+      'upt.client_contract_line_id': params.contractLineId,
+      'upt.lifecycle_state': RECORDED_USAGE_PERIOD_TOTAL_STATE,
+    })
+    .whereIn('upt.service_id', [...params.periodTotalServiceIds])
+    .where('upt.period_start', '=', params.servicePeriodStart)
+    .where('upt.period_end', '=', params.servicePeriodEnd);
+}
+
+function toTimestampMs(value: Date | string): number {
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  // Date-only ISO strings (YYYY-MM-DD) are interpreted at UTC midnight.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return Date.parse(`${value}T00:00:00.000Z`);
+  }
+  return Date.parse(value);
+}
+
+/**
+ * Pure predicate matching the exact SQL eligibility criteria applied by
+ * `applyHourlyBillableTimeEligibilityFilters` + `applyHourlyBillableTimeWindowFilters`.
+ */
+export function isHourlyTimeEntryEligibleForWindow(
+  entry: HourlyTimeEligibilityFixtureRow,
+  params: Omit<HourlyBillableTimeEligibilityParams, 'tenant'> & HourlyBillableTimeWindowParams,
+): boolean {
+  if (entry.invoiced) return false;
+  if (!isCommercialTimeEntry(entry)) return false;
+  if (!(Number(entry.billable_duration) > 0)) return false;
+  if (entry.approval_status !== APPROVED_TIME_ENTRY_STATUS) return false;
+  if (!entry.service_id || !params.configuredServiceIds.includes(entry.service_id)) return false;
+
+  const lineMatch =
+    entry.contract_line_id === params.contractLineId ||
+    (entry.contract_line_id == null &&
+      params.uniquelyAssignableServiceIds.includes(entry.service_id));
+  if (!lineMatch) return false;
+
+  const validWorkItem =
+    (entry.work_item_type === 'project_task' && Boolean(entry.project_task_id)) ||
+    (entry.work_item_type === 'ticket' && Boolean(entry.ticket_id));
+  if (!validWorkItem) return false;
+
+  const clientMatch =
+    entry.project_client_id === params.clientId || entry.ticket_client_id === params.clientId;
+  if (!clientMatch) return false;
+
+  if (
+    params.pooledTimeExclusionServiceIds?.length &&
+    entry.contract_line_id != null &&
+    params.pooledTimeExclusionServiceIds.includes(entry.service_id)
+  ) {
+    return false;
+  }
+
+  if (
+    params.fixedPriceProjectIds?.length &&
+    entry.project_id != null &&
+    params.fixedPriceProjectIds.includes(entry.project_id)
+  ) {
+    return false;
+  }
+
+  const startMs = toTimestampMs(entry.start_time);
+  const endMs = toTimestampMs(entry.end_time);
+  const periodStartMs = toTimestampMs(params.servicePeriodStartExclusive);
+  const periodEndMs = toTimestampMs(params.servicePeriodEndExclusive);
+
+  const inCurrentWindow = startMs >= periodStartMs && endMs < periodEndMs;
+  if (inCurrentWindow) return true;
+
+  if (entry.contract_line_id === params.contractLineId) {
+    for (const window of params.carriedWindows) {
+      const winStartMs = toTimestampMs(window.startInclusive);
+      const winEndMs = toTimestampMs(window.endExclusive);
+      if (startMs >= winStartMs && startMs < winEndMs) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function normalizeDateOnly(value: ISO8601String): ISO8601String {
+  return toISODate(toPlainDate(String(value).slice(0, 10)));
+}
+
+/**
+ * Probes a batch of `(contractLineId, serviceWindow)` pairs in a **single SQL
+ * query** to determine whether each target has any approved, uninvoiced,
+ * billable time (including carried-forward windows from billed or skipped
+ * periods within the lookback) or recorded usage.
+ *
+ * Returns a map of `targetKey -> hasBillableActivity`. When called against an
+ * in-memory unit-test Knex stub that does not execute raw SQL, returns an empty
+ * map so callers fall back safely without throwing.
+ */
+export async function probeRecurringBillableActivity(
+  knex: Knex,
+  tenant: string,
+  targets: ReadonlyArray<BillableActivityProbeTarget>,
+): Promise<Map<string, boolean>> {
+  const results = new Map<string, boolean>();
+  const activeTargets = targets.filter(
+    (target) => target.probeHourly || target.probeUsage,
+  );
+  if (activeTargets.length === 0) {
+    return results;
+  }
+
+  const payload = activeTargets.map((target) => {
+    const periodStart = normalizeDateOnly(target.servicePeriodStart);
+    const periodEndExclusive = normalizeDateOnly(target.servicePeriodEndExclusive);
+    const periodEndInclusive = toISODate(
+      toPlainDate(periodEndExclusive).subtract({ days: 1 }),
+    );
+    return {
+      target_key: target.targetKey,
+      client_id: target.clientId,
+      contract_line_id: target.contractLineId,
+      probe_hourly: target.probeHourly,
+      probe_usage: target.probeUsage,
+      period_start: periodStart,
+      period_end_exclusive: periodEndExclusive,
+      period_end_inclusive: periodEndInclusive,
+      lookback_cutoff: lookbackCutoff(periodEndExclusive),
+    };
+  });
+
+  const sql = `
+    WITH targets AS (
+      SELECT
+        t.target_key,
+        t.client_id::uuid AS client_id,
+        t.contract_line_id::uuid AS contract_line_id,
+        t.probe_hourly,
+        t.probe_usage,
+        t.period_start::date AS period_start,
+        t.period_end_exclusive::date AS period_end_exclusive,
+        t.period_end_inclusive::date AS period_end_inclusive,
+        t.lookback_cutoff::date AS lookback_cutoff
+      FROM jsonb_to_recordset(?::jsonb) AS t(
+        target_key text,
+        client_id text,
+        contract_line_id text,
+        probe_hourly boolean,
+        probe_usage boolean,
+        period_start text,
+        period_end_exclusive text,
+        period_end_inclusive text,
+        lookback_cutoff text
+      )
+    ),
+    hourly_line_services AS (
+      SELECT t.contract_line_id, clsc.service_id
+      FROM (SELECT DISTINCT contract_line_id FROM targets WHERE probe_hourly) t
+      JOIN contract_line_service_configuration clsc
+        ON clsc.tenant = ?
+       AND clsc.contract_line_id = t.contract_line_id
+       AND clsc.configuration_type = 'Hourly'
+      JOIN contract_line_services cls
+        ON cls.tenant = ?
+       AND cls.contract_line_id = clsc.contract_line_id
+       AND cls.service_id = clsc.service_id
+      UNION
+      SELECT t.contract_line_id, cls.service_id
+      FROM (SELECT DISTINCT contract_line_id FROM targets WHERE probe_hourly) t
+      JOIN contract_line_services cls
+        ON cls.tenant = ?
+       AND cls.contract_line_id = t.contract_line_id
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM contract_line_service_configuration clsc
+        WHERE clsc.tenant = ?
+          AND clsc.contract_line_id = t.contract_line_id
+          AND clsc.configuration_type = 'Hourly'
+      )
+    ),
+    usage_line_services AS (
+      SELECT
+        t.target_key,
+        t.contract_line_id,
+        clsc.service_id,
+        COALESCE(
+          (
+            SELECT umr.measurement_mode
+            FROM usage_measurement_revisions umr
+            WHERE umr.tenant = ?
+              AND umr.config_id = clsc.config_id
+              AND umr.effective_period_start <= t.period_start
+            ORDER BY umr.effective_period_start DESC
+            LIMIT 1
+          ),
+          clsu.measurement_mode,
+          'additive'
+        ) AS measurement_mode
+      FROM targets t
+      JOIN contract_line_service_configuration clsc
+        ON clsc.tenant = ?
+       AND clsc.contract_line_id = t.contract_line_id
+       AND clsc.configuration_type = 'Usage'
+      JOIN contract_line_services cls
+        ON cls.tenant = ?
+       AND cls.contract_line_id = clsc.contract_line_id
+       AND cls.service_id = clsc.service_id
+      LEFT JOIN contract_line_service_usage_config clsu
+        ON clsu.tenant = ?
+       AND clsu.config_id = clsc.config_id
+      WHERE t.probe_usage
+      UNION
+      SELECT
+        t.target_key,
+        t.contract_line_id,
+        cls.service_id,
+        'additive' AS measurement_mode
+      FROM targets t
+      JOIN contract_line_services cls
+        ON cls.tenant = ?
+       AND cls.contract_line_id = t.contract_line_id
+      WHERE t.probe_usage
+        AND NOT EXISTS (
+          SELECT 1
+          FROM contract_line_service_configuration clsc
+          WHERE clsc.tenant = ?
+            AND clsc.contract_line_id = t.contract_line_id
+            AND clsc.configuration_type = 'Usage'
+        )
+    ),
+    unique_line_services AS (
+      SELECT
+        t.target_key,
+        cls.service_id
+      FROM targets t
+      JOIN client_contracts cc
+        ON cc.tenant = ?
+       AND cc.client_id = t.client_id
+       AND cc.start_date < t.period_end_exclusive
+       AND (cc.end_date IS NULL OR cc.end_date >= t.period_start)
+      JOIN contracts c
+        ON c.tenant = ?
+       AND c.contract_id = cc.contract_id
+      JOIN contract_lines cl
+        ON cl.tenant = ?
+       AND cl.contract_id = c.contract_id
+      JOIN contract_line_services cls
+        ON cls.tenant = ?
+       AND cls.contract_line_id = cl.contract_line_id
+      GROUP BY t.target_key, t.contract_line_id, cls.service_id
+      HAVING COUNT(DISTINCT cl.contract_line_id) = 1
+         AND MIN(cl.contract_line_id::text) = t.contract_line_id::text
+    ),
+    carried_windows AS (
+      SELECT
+        t.target_key,
+        GREATEST(COALESCE(rsp.activity_window_start, rsp.service_period_start)::date, t.lookback_cutoff) AS win_start,
+        LEAST(COALESCE(rsp.activity_window_end, rsp.service_period_end)::date, t.period_start) AS win_end
+      FROM targets t
+      JOIN recurring_service_periods rsp
+        ON rsp.tenant = ?
+       AND rsp.obligation_id = t.contract_line_id
+      LEFT JOIN invoices i
+        ON i.tenant = ?
+       AND i.invoice_id = rsp.invoice_id
+      WHERE t.probe_hourly
+        AND rsp.lifecycle_state NOT IN ('superseded', 'archived')
+        AND (rsp.lifecycle_state = 'skipped' OR i.invoice_id IS NOT NULL)
+        AND GREATEST(COALESCE(rsp.activity_window_start, rsp.service_period_start)::date, t.lookback_cutoff)
+          < LEAST(COALESCE(rsp.activity_window_end, rsp.service_period_end)::date, t.period_start)
+    ),
+    fixed_price_projects AS (
+      SELECT DISTINCT pbc.project_id
+      FROM project_billing_configs pbc
+      JOIN projects p
+        ON p.tenant = ?
+       AND p.project_id = pbc.project_id
+      WHERE pbc.tenant = ?
+        AND pbc.billing_model = 'fixed_price'
+        AND p.client_id IN (SELECT client_id FROM targets WHERE probe_hourly)
+    )
+    SELECT
+      t.target_key,
+      (
+        (
+          t.probe_hourly AND EXISTS (
+            SELECT 1
+            FROM time_entries te
+            ${ticketProjectAttributionJoin('te')}
+            LEFT JOIN project_tasks pt
+              ON pt.tenant = ?
+             AND te.work_item_id = pt.task_id
+            LEFT JOIN project_phases pp
+              ON pp.tenant = ?
+             AND pt.phase_id = pp.phase_id
+            LEFT JOIN projects proj
+              ON proj.tenant = ?
+             AND ${ticketProjectIdExpression('pp')} = proj.project_id
+            LEFT JOIN tickets tk
+              ON tk.tenant = ?
+             AND te.work_item_id = tk.ticket_id
+            WHERE te.tenant = ?
+              AND te.invoiced = false
+              AND ${commercialTimeEntrySql('te')}
+              AND te.billable_duration > 0
+              AND te.approval_status = '${APPROVED_TIME_ENTRY_STATUS}'
+              AND EXISTS (
+                SELECT 1
+                FROM hourly_line_services hls
+                WHERE hls.contract_line_id = t.contract_line_id
+                  AND hls.service_id = te.service_id
+              )
+              AND (
+                te.contract_line_id = t.contract_line_id
+                OR (
+                  te.contract_line_id IS NULL
+                  AND EXISTS (
+                    SELECT 1
+                    FROM unique_line_services uls
+                    WHERE uls.target_key = t.target_key
+                      AND uls.service_id = te.service_id
+                  )
+                )
+              )
+              AND (
+                (te.work_item_type = 'project_task' AND pt.task_id IS NOT NULL)
+                OR (te.work_item_type = 'ticket' AND tk.ticket_id IS NOT NULL)
+              )
+              AND (proj.client_id = t.client_id OR tk.client_id = t.client_id)
+              AND (
+                proj.project_id IS NULL
+                OR proj.project_id NOT IN (SELECT project_id FROM fixed_price_projects)
+              )
+              AND (
+                (te.start_time >= t.period_start AND te.end_time < t.period_end_exclusive)
+                OR (
+                  te.contract_line_id = t.contract_line_id
+                  AND EXISTS (
+                    SELECT 1
+                    FROM carried_windows cw
+                    WHERE cw.target_key = t.target_key
+                      AND te.start_time >= cw.win_start
+                      AND te.start_time < cw.win_end
+                  )
+                )
+              )
+          )
+        )
+        OR
+        (
+          t.probe_usage AND (
+            EXISTS (
+              SELECT 1
+              FROM usage_tracking ut
+              WHERE ut.tenant = ?
+                AND ut.client_id = t.client_id
+                AND ut.invoiced = false
+                AND ut.usage_date >= t.period_start
+                AND ut.usage_date < t.period_end_exclusive
+                AND EXISTS (
+                  SELECT 1
+                  FROM usage_line_services uls
+                  WHERE uls.target_key = t.target_key
+                    AND uls.service_id = ut.service_id
+                    AND uls.measurement_mode <> 'period_total'
+                )
+                AND (
+                  ut.contract_line_id = t.contract_line_id
+                  OR (
+                    ut.contract_line_id IS NULL
+                    AND EXISTS (
+                      SELECT 1
+                      FROM unique_line_services uls
+                      WHERE uls.target_key = t.target_key
+                        AND uls.service_id = ut.service_id
+                    )
+                  )
+                )
+            )
+            OR EXISTS (
+              SELECT 1
+              FROM usage_period_totals upt
+              WHERE upt.tenant = ?
+                AND upt.client_id = t.client_id
+                AND upt.client_contract_line_id = t.contract_line_id
+                AND upt.lifecycle_state = '${RECORDED_USAGE_PERIOD_TOTAL_STATE}'
+                AND upt.period_start = t.period_start
+                AND upt.period_end = t.period_end_inclusive
+                AND EXISTS (
+                  SELECT 1
+                  FROM usage_line_services uls
+                  WHERE uls.target_key = t.target_key
+                    AND uls.service_id = upt.service_id
+                    AND uls.measurement_mode = 'period_total'
+                )
+            )
+          )
+        )
+      ) AS has_billable_activity
+    FROM targets t
+  `;
+
+  // Count the `?` placeholders in order:
+  // 1: jsonb_to_recordset payload
+  // 2..5: hourly_line_services (4 tenant params)
+  // 6..11: usage_line_services (6 tenant params)
+  // 12..15: unique_line_services (4 tenant params)
+  // 16..17: carried_windows (2 tenant params)
+  // 18..19: fixed_price_projects (2 tenant params)
+  // 20..24: time_entries EXISTS (5 tenant params)
+  // 25: usage_tracking EXISTS (1 tenant param)
+  // 26: usage_period_totals EXISTS (1 tenant param)
+  const bindings = [
+    JSON.stringify(payload),
+    tenant, tenant, tenant, tenant,
+    tenant, tenant, tenant, tenant, tenant, tenant,
+    tenant, tenant, tenant, tenant,
+    tenant, tenant,
+    tenant, tenant,
+    tenant, tenant, tenant, tenant, tenant,
+    tenant,
+    tenant,
+  ];
+
+  const rawResult = await knex.raw(sql, bindings);
+  const rows = (rawResult as { rows?: Array<{ target_key: string; has_billable_activity: boolean }> } | null)?.rows;
+  if (!Array.isArray(rows)) {
+    return results;
+  }
+
+  for (const row of rows) {
+    results.set(row.target_key, Boolean(row.has_billable_activity));
+  }
+  return results;
+}

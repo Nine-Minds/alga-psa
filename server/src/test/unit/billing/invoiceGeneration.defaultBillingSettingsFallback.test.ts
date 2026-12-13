@@ -495,14 +495,15 @@ describe('generateInvoiceForNormalizedSelectionInputs billing settings fallback 
       currency_code: 'USD',
     });
 
-    const suppressed = await generateInvoiceForNormalizedSelectionInputs({
-      user: mockUser,
-      tenant: 'tenant-1',
-      knex: mocks.knex,
-      normalizedSelectorInputs: buildSelection(),
-      bridgeMetadata: { billingCycleId: 'cycle-1' },
-    });
-    expect(suppressed).toBeNull();
+    await expect(
+      generateInvoiceForNormalizedSelectionInputs({
+        user: mockUser,
+        tenant: 'tenant-1',
+        knex: mocks.knex,
+        normalizedSelectorInputs: buildSelection(),
+        bridgeMetadata: { billingCycleId: 'cycle-1' },
+      }),
+    ).rejects.toMatchObject({ code: 'NO_BILLABLE_ACTIVITY' });
     expect(mocks.rowsByTable.invoices).toHaveLength(0);
     expect(mocks.finalizeInvoiceWithKnex).not.toHaveBeenCalled();
 

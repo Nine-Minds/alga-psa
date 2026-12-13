@@ -287,6 +287,10 @@ vi.mock('../../../../../packages/billing/src/actions/recurringApprovalBlockers',
   ),
 }));
 
+import {
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+} from '../../../../../packages/billing/src/actions/invoiceGeneration.constants';
+
 const { generateInvoiceForSelectionInputs } = await import(
   '../../../../../packages/billing/src/actions/invoiceGeneration'
 );
@@ -333,7 +337,10 @@ describe('invoice generation empty recurring selections', () => {
         },
       },
     );
-    expect(result).toBeNull();
+    expect(result).toMatchObject({
+      actionError: expect.stringContaining('2025-01-01 to 2025-01-31'),
+      messageKey: NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
+    });
     expect(mocks.getFullInvoiceById).not.toHaveBeenCalled();
   });
 });

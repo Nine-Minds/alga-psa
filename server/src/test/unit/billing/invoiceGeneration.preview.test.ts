@@ -1053,7 +1053,6 @@ describe('invoice preview recurring timing', () => {
       'NO_ACTIVE_CONTRACT_LINES',
       'No contract line is active for this billing period',
     ],
-    ['Nothing to bill', 'NOTHING_TO_BILL', 'Nothing is ready to invoice for this window'],
   ])('returns a stable code and actionable message when the engine refuses with "%s"', async (engineMessage, code, fallback) => {
     mocks.calculateBillingForExecutionWindow.mockRejectedValueOnce(new Error(engineMessage));
 
@@ -1074,6 +1073,41 @@ describe('invoice preview recurring timing', () => {
       executionIdentityKey: selectorInput.executionWindow.identityKey,
     });
     expect((result as { error: string }).error).not.toBe(engineMessage);
+  });
+
+  it('returns NO_BILLABLE_ACTIVITY with window dates and no arrears wording when the engine produces an empty window', async () => {
+    mocks.calculateBillingForExecutionWindow.mockResolvedValueOnce({
+      charges: [],
+      discounts: [],
+      adjustments: [],
+      totalAmount: 0,
+      finalAmount: 0,
+      currency_code: 'USD',
+      emptyReason: {
+        code: 'NO_BILLABLE_ACTIVITY',
+        periodStart: '2025-01-01',
+        periodEnd: '2025-01-31',
+      },
+    });
+
+    const selectorInput = buildContractCadenceDueSelectionInput({
+      clientId: 'client-1',
+      contractId: 'contract-1',
+      contractLineId: 'line-1',
+      windowStart: '2025-02-08',
+      windowEnd: '2025-03-08',
+    });
+
+    const result = await previewInvoiceForSelectionInput(selectorInput);
+
+    expect(result).toMatchObject({
+      success: false,
+      code: 'NO_BILLABLE_ACTIVITY',
+      params: { periodStart: '2025-01-01', periodEnd: '2025-01-31' },
+      error: expect.stringContaining('2025-01-01 to 2025-01-31'),
+      executionIdentityKey: selectorInput.executionWindow.identityKey,
+    });
+    expect((result as { error: string }).error.toLowerCase()).not.toContain('arrears');
   });
 
   it('T044: selector-input PO-overage action returns null when the preview spans no PO-governed client contract', async () => {

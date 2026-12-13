@@ -48,6 +48,7 @@ import {
   IRecurringServicePeriod,
   IRecurringServicePeriodRecord,
   IUsageServicePeriodStatus,
+  IBillingResultEmptyReason,
   FixedLineBlockerCode,
   BillingCycleType,
   DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES,
@@ -181,6 +182,12 @@ import {
 import { joinPriceBookCreatedCatalogItems } from "../catalog/publishedPriceBookRows";
 import { resolveContractLineBillingWindow } from "./contractLineWindow";
 import { findWindow, loadCarriedForwardWindows } from "./lateHourlyTime";
+import {
+  applyAdditiveUsageBillableFilters,
+  applyHourlyBillableTimeEligibilityFilters,
+  applyHourlyBillableTimeWindowFilters,
+  applyPeriodTotalUsageBillableFilters,
+} from "./recurringBillableActivityProbe";
 import {
   contractAdjustmentDateOnly,
   reconcileContractChangeAdjustmentsForInvoice,
@@ -1590,6 +1597,7 @@ export class BillingEngine {
           adjustments: [],
           finalAmount: 0,
           currency_code: await this.resolveFallbackCurrency(client),
+          emptyReason: { code: "ALREADY_INVOICED" },
         };
       }
 
@@ -1901,6 +1909,11 @@ export class BillingEngine {
           warnings: runWarnings,
           error:
             "No active contract lines found for this client in the selected billing period.",
+          emptyReason: {
+            code: "NO_ACTIVE_CONTRACT_LINES",
+            periodStart: billingPeriod.startDate,
+            periodEnd: billingPeriod.endDate,
+          },
         };
       }
 
@@ -2168,11 +2181,60 @@ export class BillingEngine {
             ]
           : [],
     );
+    let emptyReason: IBillingResultEmptyReason | undefined;
+    if (canonicalFinalCharges.charges.length === 0) {
+      if (fixedLineBlockers.length > 0) {
+        emptyReason = {
+          code: fixedLineBlockers[0].code,
+          message: fixedLineBlockers[0].message,
+        };
+      } else if (
+        usageServicePeriodStatuses.some(
+          (status) => status.status === "calculation_error",
+        )
+      ) {
+        emptyReason = { code: "USAGE_CALCULATION_ERROR" };
+      } else if (
+        usageServicePeriodStatuses.some(
+          (status) =>
+            status.status === "missing_usage" || status.status === "unreported",
+        )
+      ) {
+        emptyReason = { code: "USAGE_RECORDS_MISSING" };
+      } else if (usageServicePeriodStatuses.length === 0) {
+        const selectedTimings = Object.values(recurringTimingSelections).flatMap(
+          (streamMap) =>
+            Object.values(streamMap).filter(
+              (timing): timing is ResolvedRecurringChargeTiming => Boolean(timing),
+            ),
+        );
+        const periodStart =
+          selectedTimings.length > 0
+            ? selectedTimings
+                .map((timing) => timing.servicePeriodStart)
+                .sort()[0]
+            : billingPeriod.startDate;
+        const periodEnd =
+          selectedTimings.length > 0
+            ? selectedTimings
+                .map((timing) => timing.servicePeriodEnd)
+                .sort()
+                .slice(-1)[0]
+            : toISODate(toPlainDate(billingPeriod.endDate).subtract({ days: 1 }));
+        emptyReason = {
+          code: "NO_BILLABLE_ACTIVITY",
+          periodStart,
+          periodEnd,
+        };
+      }
+    }
+
     const usageStatusField = {
       ...(usageServicePeriodStatuses.length > 0
         ? { usageServicePeriodStatuses }
         : {}),
       ...(fixedLineBlockers.length > 0 ? { fixedLineBlockers } : {}),
+      ...(emptyReason ? { emptyReason } : {}),
     };
 
     return projectBillingContext
@@ -6144,109 +6206,32 @@ export class BillingEngine {
     const contributed = joinContributedTimeEntryWork(
       this.knex, client.tenant, query, contributors,
     );
-    query
-      .where({
-        "time_entries.tenant": client.tenant,
-      })
-      .where("time_entries.invoiced", false)
-      .whereRaw(commercialTimeEntrySql("time_entries"))
-      .whereIn("time_entries.service_id", configuredServiceIds)
-      .where("time_entries.billable_duration", ">", 0)
-      .where(function (this: Knex.QueryBuilder) {
-        // Either the time entry has the specific contract line ID (use contract_line_id for contract associations)
-        this.where(
-          "time_entries.contract_line_id",
-          clientContractLine.contract_line_id,
-        );
-        if (uniquelyAssignableServiceIds.length > 0) {
-          // Unassigned time is allocatable only when service-to-line matching is unique.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereNull("time_entries.contract_line_id").whereIn(
-              "time_entries.service_id",
-              uniquelyAssignableServiceIds,
-            );
-          });
-        }
-      })
-      .where(function (this: Knex.QueryBuilder) {
-        this.where(function (this: Knex.QueryBuilder) {
-          this.where(
-            "time_entries.work_item_type",
-            "=",
-            "project_task",
-          ).whereNotNull("project_tasks.task_id");
-        }).orWhere(function (this: Knex.QueryBuilder) {
-          this.where("time_entries.work_item_type", "=", "ticket").whereNotNull(
-            "tickets.ticket_id",
-          );
-        });
-        // L6a1/T0-2 seam stand-in: work owned by a serving contributor.
-        if (contributed) {
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereIn(
-              "time_entries.work_item_type",
-              contributors.flatMap((c) => [...c.workItemTypes]),
-            ).whereNotNull(`${CONTRIBUTED_WORK_ALIAS}.entry_id`);
-          });
-        }
-      })
-      .where(function (this: Knex.QueryBuilder) {
-        this.where("projects.client_id", clientId).orWhere(
-          "tickets.client_id",
-          clientId,
-        );
-        // L6a1/T0-2 seam stand-in
-        if (contributed) this.orWhere(`${CONTRIBUTED_WORK_ALIAS}.client_id`, clientId);
-      })
-      .where("time_entries.approval_status", "APPROVED");
-
-    if (pooledTimeExclusion && pooledTimeExclusion.serviceIds.length > 0) {
-      // Explicitly attributed pooled work is priced once by the pool's
-      // overage obligation. Unassigned rows have not drawn from that pool;
-      // retain their existing attribution path instead of hiding them.
-      // Which services a pool absorbs is decided by the shared resolver
-      // (chargeResolution), not here.
-      query.where(function (this: Knex.QueryBuilder) {
-        this.whereNull("time_entries.contract_line_id")
-          .orWhereNotIn("time_entries.service_id", pooledTimeExclusion.serviceIds);
-      });
-    }
-
-    if (projectTarget) {
-      query.where("projects.project_id", projectTarget.projectId);
-    } else {
-      query.where(function (this: Knex.QueryBuilder) {
-        this.where(function (this: Knex.QueryBuilder) {
-          this.where(
-            "time_entries.start_time",
-            ">=",
-            servicePeriodStartExclusive,
-          ).where("time_entries.end_time", "<", servicePeriodEndExclusive);
-        });
-        for (const window of carriedWindows) {
-          // Carried time is only the line's own assigned time.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.where(
-              "time_entries.contract_line_id",
-              clientContractLine.contract_line_id,
-            )
-              .where("time_entries.start_time", ">=", window.startInclusive)
-              .where("time_entries.start_time", "<", window.endExclusive);
-          });
-        }
-      });
-    }
-
     const fixedPriceProjectIds =
       projectBillingContext?.configs
         .filter((config) => config.billing_model === "fixed_price")
         .map((config) => config.project_id) ?? [];
-    if (fixedPriceProjectIds.length > 0) {
-      query.where(function (this: Knex.QueryBuilder) {
-        this.whereNull("projects.project_id").orWhereNotIn(
-          "projects.project_id",
-          fixedPriceProjectIds,
-        );
+
+    applyHourlyBillableTimeEligibilityFilters(query, {
+      tenant: client.tenant,
+      clientId,
+      contractLineId: clientContractLine.contract_line_id,
+      configuredServiceIds,
+      uniquelyAssignableServiceIds,
+      fixedPriceProjectIds,
+      pooledTimeExclusionServiceIds: pooledTimeExclusion?.serviceIds,
+      contributed,
+      contributedWorkItemTypes: contributors.flatMap((c) => [...c.workItemTypes]),
+      contributedWorkAlias: CONTRIBUTED_WORK_ALIAS,
+    });
+
+    if (projectTarget) {
+      query.where("projects.project_id", projectTarget.projectId);
+    } else {
+      applyHourlyBillableTimeWindowFilters(query, {
+        contractLineId: clientContractLine.contract_line_id,
+        servicePeriodStartExclusive,
+        servicePeriodEndExclusive,
+        carriedWindows,
       });
     }
 
@@ -6647,18 +6632,17 @@ export class BillingEngine {
         currency: contractCurrency,
         alias: "sp",
       });
-      const fetchedTotals = await totalQuery
-        .where({
-          "upt.tenant": this.tenant,
-          "upt.client_id": clientId,
-          "upt.client_contract_line_id":
-            clientContractLine.contract_line_id,
-          "upt.lifecycle_state": "recorded",
-        })
-        .whereIn("upt.service_id", periodTotalServiceIds)
-        .where("upt.period_start", "=", servicePeriodStart)
-        .where("upt.period_end", "=", servicePeriodEnd)
-        .select(
+      const fetchedTotals = await applyPeriodTotalUsageBillableFilters(
+        totalQuery,
+        {
+          tenant: this.tenant,
+          clientId,
+          contractLineId: clientContractLine.contract_line_id,
+          periodTotalServiceIds,
+          servicePeriodStart,
+          servicePeriodEnd,
+        },
+      ).select(
           "upt.*",
           "service_catalog.service_name",
           "service_catalog.default_rate",
@@ -6702,32 +6686,15 @@ export class BillingEngine {
       alias: "sp",
     });
 
-    usageRecordQuery
-      .where({
-        "usage_tracking.client_id": clientId,
-        "usage_tracking.tenant": this.tenant,
-        "usage_tracking.invoiced": false,
-      })
-      .whereIn("usage_tracking.service_id", additiveServiceIds)
-      .where("usage_tracking.usage_date", ">=", servicePeriodStartExclusive)
-      .where("usage_tracking.usage_date", "<", servicePeriodEndExclusive)
-      .where(function (this: Knex.QueryBuilder) {
-        // Either the usage record has the specific contract line ID (use contract_line_id for contract associations)
-        this.where(
-          "usage_tracking.contract_line_id",
-          clientContractLine.contract_line_id,
-        );
-        if (uniquelyAssignableServiceIds.length > 0) {
-          // Unassigned usage is allocatable only when service-to-line matching is unique.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereNull("usage_tracking.contract_line_id").whereIn(
-              "usage_tracking.service_id",
-              uniquelyAssignableServiceIds,
-            );
-          });
-        }
-      })
-      .select(
+    applyAdditiveUsageBillableFilters(usageRecordQuery, {
+      tenant: this.tenant,
+      clientId,
+      contractLineId: clientContractLine.contract_line_id,
+      additiveServiceIds,
+      uniquelyAssignableServiceIds,
+      servicePeriodStartExclusive,
+      servicePeriodEndExclusive,
+    }).select(
         "usage_tracking.*",
         "service_catalog.service_name",
         "service_catalog.default_rate",
