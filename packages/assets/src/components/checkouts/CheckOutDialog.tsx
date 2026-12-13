@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import { Building2, HardDrive, MapPin, User, UserCog, type LucideIcon } from 'lucide-react';
@@ -25,6 +25,7 @@ import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listAssets } from '../../actions/assetActions';
 import { checkOutAsset } from '../../actions/assetCheckoutActions';
+import { getAssetCheckoutSettings } from '../../actions/assetCheckoutSettingsActions';
 import { assetActionErrorMessage, isAssetActionError, unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import {
   getClientByIdForAssets,
@@ -143,6 +144,7 @@ export function CheckOutDialog({
   );
   const [selectedAssetLabel, setSelectedAssetLabel] = useState('');
   const [expectedCheckinDate, setExpectedCheckinDate] = useState<Date | undefined>(undefined);
+  const expectedCheckinTouchedRef = useRef(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -159,6 +161,7 @@ export function CheckOutDialog({
 
   useEffect(() => {
     if (!isOpen) return;
+    expectedCheckinTouchedRef.current = false;
     setHolderKind(initialKind);
     setHolderId(!isMspOwned && initialKind === 'client' ? clientId : '');
     setTargetClientId('');
@@ -196,6 +199,31 @@ export function CheckOutDialog({
   // For MSP-owned items, contacts/locations are scoped to the user-selected target client.
   // For client-owned items, contacts/locations are always scoped to the asset's owning client.
   const lookupClientId = isMspOwned ? targetClientId : clientId;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+
+    void getAssetCheckoutSettings()
+      .then((result) => {
+        if (!active || expectedCheckinTouchedRef.current) return;
+        if (!result || isAssetActionError(result)) return;
+        const defaultDays = result.default_checkout_period_days;
+        if (typeof defaultDays === 'number' && Number.isInteger(defaultDays) && defaultDays >= 1) {
+          const today = new Date();
+          setExpectedCheckinDate(
+            new Date(today.getFullYear(), today.getMonth(), today.getDate() + defaultDays),
+          );
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading asset checkout settings:', err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !lookupClientId) {
@@ -637,7 +665,10 @@ export function CheckOutDialog({
                   defaultValue: 'Expected check-in date',
                 })}
                 value={expectedCheckinDate}
-                onChange={setExpectedCheckinDate}
+                onChange={(nextDate) => {
+                  expectedCheckinTouchedRef.current = true;
+                  setExpectedCheckinDate(nextDate);
+                }}
                 clearable={true}
                 disabled={saving}
                 placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {

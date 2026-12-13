@@ -52,6 +52,8 @@
     "./extension-utils": "./dist/extension-utils/index.js",
     "./models/assetCheckoutModel": "./dist/models/assetCheckoutModel.js",
     "./models/assetCheckoutModel.js": "./dist/models/assetCheckoutModel.js",
+    "./models/assetCheckoutSettingsModel": "./dist/models/assetCheckoutSettingsModel.js",
+    "./models/assetCheckoutSettingsModel.js": "./dist/models/assetCheckoutSettingsModel.js",
     "./models/clientCreation": "./dist/models/clientCreation.js",
     "./models/clientCreation.js": "./dist/models/clientCreation.js",
     "./models/clientModel.js": "./dist/models/clientModel.js",

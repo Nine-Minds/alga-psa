@@ -126,7 +126,7 @@
   {
     "id": "F016",
     "description": "Tenant asset checkout settings: default checkout period, reminder lead time, default requires-acceptance, email holders on checkout/check-in, notify effective holder, and versioned agreement text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-C C1",
@@ -136,7 +136,7 @@
   {
     "id": "F017",
     "description": "Assets settings tab lets an admin edit the checkout settings",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes"
     ]

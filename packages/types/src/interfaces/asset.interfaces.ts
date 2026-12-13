@@ -926,6 +926,35 @@ export interface AssetCheckoutsResult {
   checkouts: AssetCheckoutRecord[];
 }
 
+// Tenant-level asset checkout settings (FR-C C1, FR-D D7, F016)
+export interface AssetCheckoutSettings {
+  tenant: string;
+  default_checkout_period_days: number | null;
+  reminder_lead_days: number | null;
+  default_requires_acceptance: boolean;
+  email_holders_on_checkout: boolean;
+  email_holders_on_checkin: boolean;
+  notify_effective_holder: boolean;
+  agreement_text: string;
+  agreement_version: number;
+  /** SHA-256 hash (`sha256:<hex>`) of the exact stored `agreement_text` for acceptance records. */
+  agreement_text_hash: string;
+  agreement_updated_at: string | null;
+  updated_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface UpdateAssetCheckoutSettingsInput {
+  default_checkout_period_days?: number | null;
+  reminder_lead_days?: number | null;
+  default_requires_acceptance?: boolean;
+  email_holders_on_checkout?: boolean;
+  email_holders_on_checkin?: boolean;
+  notify_effective_holder?: boolean;
+  agreement_text?: string;
+}
+
 // Holder equipment read model & printable equipment-held sheet (F060, F061)
 export type EquipmentHolderKind = 'contact' | 'user' | 'location';
 

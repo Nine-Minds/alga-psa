@@ -126,7 +126,7 @@
   {
     "id": "T014",
     "description": "Integration: settings defaults (checkout period, requires-acceptance) apply in the dialog and engine; settings tab saves them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F016",
       "F017",

@@ -16,6 +16,10 @@ import {
 } from '@alga-psa/types';
 import { lockStockLevel, recordStockMovement } from '../lib/inventory/stockMovements';
 import {
+  computeDefaultExpectedCheckinAt,
+  getAssetCheckoutSettings,
+} from './assetCheckoutSettingsModel';
+import {
   buildAssetAssignedPayload,
   buildAssetCheckedInPayload,
   buildAssetCheckedOutPayload,
@@ -1088,6 +1092,23 @@ async function resolveDefaultCompanyClientId(
   return row.client_id;
 }
 
+async function resolveExpectedCheckinAt(
+  trx: Knex.Transaction,
+  tenant: string,
+  now: string,
+  requested: string | Date | null | undefined,
+  normalizedExplicit: string | undefined,
+): Promise<string | null> {
+  if (requested === null) {
+    return null;
+  }
+  if (normalizedExplicit !== undefined) {
+    return normalizedExplicit;
+  }
+  const settings = await getAssetCheckoutSettings(trx, tenant);
+  return computeDefaultExpectedCheckinAt(now, settings.default_checkout_period_days);
+}
+
 async function checkOutProduct(
   trx: Knex.Transaction,
   tenant: string,
@@ -1098,7 +1119,8 @@ async function checkOutProduct(
     stockLocationId: string;
     source: CheckoutSource;
     now: string;
-    expectedCheckinAt: string | null;
+    requestedExpectedCheckinAt: string | Date | null | undefined;
+    normalizedExpectedCheckinAt: string | undefined;
     actorUserId: string | null;
     note: string | null;
   },
@@ -1198,6 +1220,15 @@ async function checkOutProduct(
   }
 
   const isConsumable = assetRole === 'consumable';
+  const expectedCheckinAt = isConsumable
+    ? null
+    : await resolveExpectedCheckinAt(
+        trx,
+        tenant,
+        params.now,
+        params.requestedExpectedCheckinAt,
+        params.normalizedExpectedCheckinAt,
+      );
 
   const [insertedRow] = await table(trx, tenant, 'checkouts')
     .insert({
@@ -1211,7 +1242,7 @@ async function checkOutProduct(
       origin_stock_location_id: stockLocation.location_id,
       checked_out_at: params.now,
       checked_out_by: params.actorUserId,
-      expected_checkin_at: isConsumable ? null : params.expectedCheckinAt,
+      expected_checkin_at: expectedCheckinAt,
       ...(isConsumable
         ? {
             checked_in_at: params.now,
@@ -1553,11 +1584,19 @@ async function checkOutLoanerProductUnit(
     borrowerClientId: string | null;
     source: CheckoutSource;
     now: string;
-    expectedCheckinAt: string | null;
+    requestedExpectedCheckinAt: string | Date | null | undefined;
+    normalizedExpectedCheckinAt: string | undefined;
     actorUserId: string | null;
     note: string | null;
   },
 ): Promise<CheckOutResult> {
+  const expectedCheckinAt = await resolveExpectedCheckinAt(
+    trx,
+    tenant,
+    params.now,
+    params.requestedExpectedCheckinAt,
+    params.normalizedExpectedCheckinAt,
+  );
   // Lock stock_units first (matching checkIn lock order: stock_units -> checkouts -> stock_levels).
   const unit = await table(trx, tenant, 'stock_units')
     .where({ unit_id: params.stockUnitId })
@@ -1624,7 +1663,7 @@ async function checkOutLoanerProductUnit(
       origin_stock_location_id: unit.location_id ?? null,
       checked_out_at: params.now,
       checked_out_by: params.actorUserId,
-      expected_checkin_at: params.expectedCheckinAt,
+      expected_checkin_at: expectedCheckinAt,
       checkout_note: params.note,
       source: params.source,
       state: 'open',
@@ -1647,7 +1686,7 @@ async function checkOutLoanerProductUnit(
     unitPatch: {
       status: 'on_loan',
       client_id: mirrorClientId,
-      loan_due_at: params.expectedCheckinAt,
+      loan_due_at: expectedCheckinAt,
       location_id: null,
     },
   });
@@ -1926,9 +1965,10 @@ export async function checkOut(
     ? normalizeTimestamp(options.checkedOutAt, 'checkedOutAt')
     : new Date().toISOString();
 
-  const expectedCheckinAt = options?.expectedCheckinAt != null
-    ? normalizeTimestamp(options.expectedCheckinAt, 'expectedCheckinAt')
-    : null;
+  const normalizedExpectedCheckinAt =
+    options?.expectedCheckinAt !== undefined && options.expectedCheckinAt !== null
+      ? normalizeTimestamp(options.expectedCheckinAt, 'expectedCheckinAt')
+      : undefined;
 
   const actorUserId = options?.actorUserId ?? null;
   const note = options?.note ?? null;
@@ -1962,7 +2002,8 @@ export async function checkOut(
             borrowerClientId,
             source,
             now,
-            expectedCheckinAt,
+            requestedExpectedCheckinAt: options?.expectedCheckinAt,
+            normalizedExpectedCheckinAt,
             actorUserId,
             note,
           },
@@ -1990,7 +2031,8 @@ export async function checkOut(
           stockLocationId,
           source,
           now,
-          expectedCheckinAt,
+          requestedExpectedCheckinAt: options?.expectedCheckinAt,
+          normalizedExpectedCheckinAt,
           actorUserId,
           note,
         },
@@ -2069,6 +2111,14 @@ export async function checkOut(
           `License "${license.license_id}" has no available seats (${usedSeats}/${totalSeats} in use)`,
         );
       }
+
+      const expectedCheckinAt = await resolveExpectedCheckinAt(
+        trx,
+        tenant,
+        now,
+        options?.expectedCheckinAt,
+        normalizedExpectedCheckinAt,
+      );
 
       const [insertedRow] = await table(trx, tenant, 'checkouts')
         .insert({
@@ -2233,6 +2283,14 @@ export async function checkOut(
         changed_at: now,
       });
     }
+
+    const expectedCheckinAt = await resolveExpectedCheckinAt(
+      trx,
+      tenant,
+      now,
+      options?.expectedCheckinAt,
+      normalizedExpectedCheckinAt,
+    );
 
     let insertedRow: any;
     try {
