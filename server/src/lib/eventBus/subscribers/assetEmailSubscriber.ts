@@ -47,6 +47,8 @@ interface AssetReceiptPayload {
 
 interface ReceiptRecipient {
   email: string;
+  /** The recipient's own display name (contacts only); used to greet an effective contact. */
+  name?: string;
   userId?: string;
   contactId?: string;
   clientId?: string;
@@ -91,10 +93,15 @@ async function contactRecipient(db: Knex, tenantId: string, contactId: string): 
   const contact = await tenantDb(db, tenantId)
     .table('contacts')
     .where({ contact_name_id: contactId })
-    .first('contact_name_id', 'email', 'client_id');
+    .first('contact_name_id', 'email', 'client_id', 'full_name');
   const email = typeof contact?.email === 'string' ? contact.email.trim() : '';
   if (!email) return null;
-  return { email, contactId: contact.contact_name_id, clientId: contact.client_id ?? undefined };
+  return {
+    email,
+    name: typeof contact.full_name === 'string' ? contact.full_name.trim() || undefined : undefined,
+    contactId: contact.contact_name_id,
+    clientId: contact.client_id ?? undefined,
+  };
 }
 
 /**
@@ -222,7 +229,8 @@ export async function handleAssetEmailEvent(event: BaseEvent): Promise<void> {
       context: {
         asset: { name: asset?.name ?? '', tag: asset?.asset_tag ?? '' },
         client: { name: client?.client_name ?? '' },
-        holder: { name: payload.holderName ?? '' },
+        // An asset holder's receipt goes to its effective contact, so greet that person, not the asset.
+        holder: { name: (payload.holderKind === 'asset' ? recipient.name : undefined) ?? payload.holderName ?? '' },
         checkout: {
           at: formatInstant(payload.checkedOutAt ?? payload.checkedInAt, locale, true),
           expectedCheckin: formatInstant(payload.expectedCheckinAt, locale, false),

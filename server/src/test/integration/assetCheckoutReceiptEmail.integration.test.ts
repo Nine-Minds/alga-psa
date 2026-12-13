@@ -287,6 +287,9 @@ describe('T019 / F038 / F039 / F043 — asset holder receipt emails', () => {
     await checkOutAndNotify(fx, laptop2, { kind: 'asset', id: dock }, { notifyHolder: true });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: fx.contactEmail, entityId: laptop2, contactId: fx.contactId });
+    // The effective contact is greeted by their own name, not the holding asset's.
+    expect(sent[0].rendered.html).toContain('Jane Doe');
+    expect(sent[0].rendered.html).not.toContain('Hello Dock');
 
     // Location holders have no contact, so they still get nothing.
     const room2 = await newAsset(fx, 'Projector 2');
