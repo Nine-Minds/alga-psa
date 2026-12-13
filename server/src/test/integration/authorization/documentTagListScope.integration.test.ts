@@ -61,7 +61,7 @@ import {
   getFolderTree,
   getFolders,
 } from '../../../../../packages/documents/src/actions/documentActions';
-import { findAllTagsByType, getAllTags } from '../../../../../packages/tags/src/actions/tagActions';
+import { findAllTagsByType, findTagsByEntityId, findTagsByEntityIds, getAllTags } from '../../../../../packages/tags/src/actions/tagActions';
 import { authorizeAndRedactDocuments, resolveDocumentReadScope } from '@shared/lib/documentAuthorization';
 
 const flatten = (nodes: any[]): string[] => nodes.flatMap((node) => [node.path, ...flatten(node.children ?? [])]);
@@ -287,6 +287,20 @@ describe('T014: document lists and tag lists cover only readable records', () =>
     it('no user: the behaviour is unchanged', async () => {
       ref.user = null;
       expect(await getAllTags()).toEqual([]);
+    });
+
+    it('findTagsByEntityIds / findTagsByEntityId return only mappings on records the subject may read', async () => {
+      actAs(ids.narrowed);
+      const narrowed = await findTagsByEntityIds([ids.ticketA, ids.ticketC], 'ticket') as any[];
+      expect(narrowed.map((t) => t.tagged_id)).not.toContain(ids.ticketC);
+      expect([...new Set(narrowed.map((t) => t.tagged_id))]).toEqual([ids.ticketA]);
+      expect(await findTagsByEntityId(ids.ticketC, 'ticket')).toEqual([]);
+      expect((await findTagsByEntityId(ids.ticketA, 'ticket') as any[]).length).toBeGreaterThan(0);
+
+      actAs(ids.control);
+      const all = await findTagsByEntityIds([ids.ticketA, ids.ticketC], 'ticket') as any[];
+      expect(new Set(all.map((t) => t.tagged_id))).toEqual(new Set([ids.ticketA, ids.ticketC]));
+      expect((await findTagsByEntityId(ids.ticketC, 'ticket') as any[]).length).toBeGreaterThan(0);
     });
   });
 
