@@ -85,8 +85,8 @@ export function evaluate(plans, { failed, retried, durations }) {
   return { failed, retried, results };
 }
 
-export function nextState({ revision, changed, prior }, { hits, inputs, failed }) {
+export function nextState({ revision, changed, prior }, { hits, inputs, durations, failed }) {
   const failures = [...prior?.failures ?? []];
   if (failed.length && changed?.length) failures.unshift({ revision, changed, failed });
-  return { version: 1, revision, hits, inputs, failures: failures.slice(0, 50) };
+  return { version: 1, revision, hits, inputs, durations, failures: failures.slice(0, 50) };
 }

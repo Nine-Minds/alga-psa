@@ -62,7 +62,9 @@ The job summary and the server-unit-impact artifact compare these strategies.
 The combined plan defaults to a soft budget of 20% of estimated fork time.
 Use `--fraction 0.4` to try 40%. Mandatory selections can exceed the budget.
 The budget and weights are experimental. The prediction uses committed historical
-durations and is written before the CLI reads candidate results or V8 observations.
+durations, then prior observed times for tests absent from that sample. A test
+missing both receives the sample median. The CLI writes predictions before it
+reads candidate results or V8 observations.
 
 ## File and directory discovery
 

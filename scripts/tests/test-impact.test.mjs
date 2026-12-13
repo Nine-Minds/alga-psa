@@ -164,3 +164,17 @@ test('worker tracing preserves async reads, drops untracked files and restores b
     files: ['server/src/amount.ts'], directories: ['server', 'server/src'],
   });
 });
+
+test('uses the previous observation for a reader missing from the committed timing sample', async t => {
+  const inputs = fixture(t);
+  const [known, reader] = inputs.tests;
+  delete inputs.durations[reader];
+  inputs.prior = nextState({ revision: inputs.base }, {
+    hits: {}, failed: [], durations: { [known]: 7, [reader]: 500 },
+    inputs: { [reader]: { files: inputs.changed, directories: [] } },
+  });
+  const { rows, plans } = await predict(inputs);
+  assert.equal(rows[0].ms, 10);
+  assert.equal(rows[1].ms, 500);
+  assert.deepEqual(plans.combined, [reader]);
+});

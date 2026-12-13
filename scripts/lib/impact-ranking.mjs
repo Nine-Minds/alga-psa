@@ -19,7 +19,7 @@ export function rankTests({ tests, changed, names, distances, directories = new 
       || reads.directories.some(dir => directories.has(dir)));
     const called = hits.some(([file, ...functions]) => functions.some(fn => names.get(file)?.has(fn)));
     const overlap = [...terms(test)].filter(term => vocabulary.has(term)).length;
-    const row = { test, ms: Math.max(1, durations[test] ?? median), changed: touched.has(test),
+    const row = { test, ms: Math.max(1, durations[test] ?? prior?.durations?.[test] ?? median), changed: touched.has(test),
       distance, input, loaded: hits.length > 0, called, previousFailure: previousFailures.has(test), overlap };
     for (const [file] of hits) {
       if (!consumers.has(file)) consumers.set(file, []);
