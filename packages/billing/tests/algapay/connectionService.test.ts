@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmulatorHost } from '../../../emulators/host/src/index';
 import algapay from '../../../emulators/algapay/src/index';
-import { AlgaPayClient, type ConnectionCredentials } from '@alga-psa/shared/lib/algapay';
+import { ALGAPAY_V1_FIXTURES, AlgaPayClient, AlgaPayNotFoundError, type ConnectionCredentials } from '@alga-psa/shared/lib/algapay';
 import {
   AlgaPayConnectionError,
   AlgaPayConnectionService,
   algaPayCredentialsSecretName,
   algaPayPollHandleSecretName,
   assertAlgaPayConnectionUsable,
+  checkRevokeConfirmation,
+  classifyRemoteRevokeFailure,
   mapConnectionCurrentToPatch,
   toConnectionView,
 } from '../../src/services/algapay/connectionService';
@@ -365,8 +367,9 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeUndefined();
     });
 
-    it('if deleting the credentials fails after the remote revoke, pending stays set and a retry finishes', async () => {
-      const s = build();
+    it('if deleting the credentials fails after confirmation, the confirmation stays persisted and a retry does cleanup only', async () => {
+      const calls: string[] = [];
+      const s = build({ fetch: async (input, init) => { if (String(input).includes('/revoke')) calls.push('revoke'); return fetch(input, init); } });
       await connect(s);
       const id = s.db.rows()[0].connection_id;
       const real = s.secrets.secrets;
@@ -375,22 +378,31 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
         if (failDelete && n === algaPayCredentialsSecretName(id)) throw new Error('secret store down');
         return real.delete(t, n);
       } };
-      await expect(s.service.revoke(TENANT_A)).rejects.toThrow('secret store down');
-      expect(s.db.rows()[0].capabilities.remote_revoke_pending).toBeTruthy(); // not cleared before the deletion
-      expect((await s.service.getStatus(TENANT_A, id))?.remoteRevokePending).toBe(true);
+      const view = await s.service.revoke(TENANT_A);
+      expect(calls).toEqual(['revoke']);
+      expect(view).toMatchObject({ remoteRevokePending: true, remoteRevokeReason: 'cleanup_pending', remoteRevokeDetail: 'credential_cleanup_failed' });
+      const caps = s.db.rows()[0].capabilities;
+      expect(caps.remote_revoke_confirmation?.remote_revoked_at).toBeTruthy();
+      expect(caps.remote_revoke_confirmation?.confirmed_at).toBeTruthy();
+      expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeDefined();
       failDelete = false;
-      // The remote side is already revoked now: the retry treats that as success and finishes cleanup.
-      const view = await s.service.retryRemoteRevoke(TENANT_A, id);
-      expect(view.remoteRevokePending).toBe(false);
+      const done = await s.service.retryRemoteRevoke(TENANT_A, id);
+      expect(calls).toEqual(['revoke']); // no second remote call
+      expect(done.remoteRevokePending).toBe(false);
       expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeUndefined();
+      expect(s.db.rows()[0].capabilities.remote_revoke_confirmation).toBeTruthy(); // record outlives the pending state
     });
 
-    it('pending cleared by an earlier attempt that already deleted the credentials: retry just clears the flag', async () => {
+    it('pending with the credentials missing and no confirmation is NOT cleared: it needs reconciliation', async () => {
       const { s } = flaky();
       await connect(s);
       await s.service.revoke(TENANT_A);
       await s.secrets.secrets.delete(TENANT_A, credName(s));
-      expect((await s.service.retryRemoteRevoke(TENANT_A)).remoteRevokePending).toBe(false);
+      const view = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(view).toMatchObject({ remoteRevokePending: true, remoteRevokeReason: 'needs_reconciliation', remoteRevokeDetail: 'credentials_missing' });
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending).toBeTruthy();
+      // And it stays that way on every retry.
+      expect((await s.service.retryRemoteRevoke(TENANT_A)).remoteRevokePending).toBe(true);
     });
 
     it('while disconnected the credentials cannot be used for refresh, status, reauthorize, poll or the guard', async () => {
@@ -422,15 +434,16 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       ).rejects.toMatchObject({ code: 'invalid_state' });
     });
 
-    it('treats "already revoked" (remote revoked first) as success', async () => {
+    it('remote revoked first: the idempotent revoke returns 200 with the original revoked_at, which confirms', async () => {
       const { s, heal } = flaky();
       await connect(s);
       const row = s.db.rows()[0];
       await s.service.revoke(TENANT_A);
-      await control('algapay/actions/revoke-connection', { connectionId: row.capabilities.remote_connection_id });
+      const out = await control('algapay/actions/revoke-connection', { connectionId: row.capabilities.remote_connection_id });
       heal();
       const view = await s.service.retryRemoteRevoke(TENANT_A);
       expect(view.remoteRevokePending).toBe(false);
+      expect(s.db.rows()[0].capabilities.remote_revoke_confirmation?.remote_revoked_at).toBe(out.connection.revoked_at);
       expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
     });
 
@@ -467,6 +480,182 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       const [a, b, c] = await Promise.all([1, 2, 3].map(() => s.service.retryRemoteRevoke(TENANT_A)));
       for (const v of [a, b, c]) expect(v.remoteRevokePending).toBe(false);
       expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+    });
+  });
+
+  describe('strict remote revoke confirmation', () => {
+    const credName = (s: ReturnType<typeof build>) => algaPayCredentialsSecretName(s.db.rows()[0].connection_id);
+    const pendingOf = (s: ReturnType<typeof build>) => s.db.rows()[0].capabilities.remote_revoke_pending;
+    const REVOKE = 'POST /connections/current/revoke';
+
+    /** Records every revoke request's key and body. */
+    function spied(extra?: (input: any, init: any) => Promise<Response> | null) {
+      const seen: Array<{ key: string | null; body: string }> = [];
+      const s = build({
+        fetch: async (input, init) => {
+          if (String(input).includes('/revoke')) {
+            seen.push({ key: new Headers(init?.headers).get('idempotency-key'), body: String(init?.body) });
+          }
+          const handled = String(input).includes('/revoke') ? await extra?.(input, init) : null;
+          return handled ?? fetch(input, init);
+        },
+      });
+      return { s, seen };
+    }
+
+    async function expectKeptPending(s: ReturnType<typeof build>, reason: string, detail: string) {
+      expect(s.db.rows()[0]).toMatchObject({ status: 'disconnected', health: 'revoked' });
+      expect(s.db.rows()[0].revoked_at).toBeTruthy();
+      expect(pendingOf(s)).toMatchObject({ reason, detail });
+      expect(s.db.rows()[0].capabilities.remote_revoke_confirmation ?? null).toBeNull();
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeDefined();
+      expect(await s.service.getStatus(TENANT_A)).toMatchObject({ remoteRevokePending: true, remoteRevokeReason: reason, remoteRevokeDetail: detail });
+    }
+
+    it('persists the intent (one key, exact body) at the local cut', async () => {
+      const { s, seen } = spied(async () => { throw new TypeError('down'); });
+      await connect(s);
+      await s.service.revoke(TENANT_A, undefined, 'Because', 'actor_opaque_1');
+      expect(pendingOf(s)).toMatchObject({
+        reason: 'remote_revoke_failed', detail: 'transport_failure',
+        request: { reason: 'Because', initiator_reference: 'actor_opaque_1' },
+      });
+      expect(pendingOf(s)?.idempotency_key).toMatch(/^idem_revoke_/);
+      // revoke() / retryRemoteRevoke() / the retry action all send the same key and body.
+      await s.service.retryRemoteRevoke(TENANT_A);
+      await s.service.revoke(TENANT_A);
+      expect(new Set(seen.map((r) => r.key)).size).toBe(1);
+      expect(new Set(seen.map((r) => r.body)).size).toBe(1);
+      expect(JSON.parse(seen[0].body)).toEqual({ reason: 'Because', initiator_reference: 'actor_opaque_1' });
+      expect(seen.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('lost response: the retry replays the same key and body, gets the ORIGINAL revoked_at, confirms and cleans up', async () => {
+      const { s, seen } = spied();
+      await connect(s);
+      await control('algapay/faults/lost-response/arm', { operation: REVOKE, mode: 'destroy' });
+      const first = await s.service.revoke(TENANT_A);
+      expect(first).toMatchObject({ remoteRevokePending: true, remoteRevokeReason: 'remote_revoke_failed' });
+      host.clock.advance('5m'); // a re-applied revoke would get a new timestamp (still inside the token lifetime)
+      const view = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(seen).toHaveLength(2);
+      expect(seen[1]).toEqual(seen[0]);
+      const confirmation = s.db.rows()[0].capabilities.remote_revoke_confirmation!;
+      expect(new Date(confirmation.remote_revoked_at).getTime()).toBeLessThan(host.clock.now().getTime() - 4 * 60_000);
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+    });
+
+    it('expired token and a 404 from refresh: not confirmed, credentials kept, reason recorded', async () => {
+      const s = build();
+      await connect(s);
+      host.clock.advance('2h');
+      await control('algapay/faults/operation-fault/arm', { operation: 'POST /connections/credentials/refresh', status: 404 });
+      const view = await s.service.revoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(true);
+      await expectKeptPending(s, 'needs_reconciliation', 'refresh_failed');
+    });
+
+    it.each([
+      ['404', { status: 404 }, 'remote_not_found'],
+      ['403 connection_revoked', { status: 403, code: 'connection_revoked' }, 'remote_refused_connection_revoked'],
+      ['409 connection_revoked', { status: 409, code: 'connection_revoked' }, 'remote_refused_connection_revoked'],
+    ])('a %s from the revoke call is not confirmation', async (_name, fault, detail) => {
+      const s = build();
+      await connect(s);
+      await control('algapay/faults/operation-fault/arm', { operation: REVOKE, ...fault });
+      const view = await s.service.revoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(true);
+      await expectKeptPending(s, 'needs_reconciliation', detail);
+    });
+
+    it.each([
+      ['wrong_connection_id', 'connection_id_mismatch'],
+      ['wrong_environment', 'environment_mismatch'],
+      ['not_revoked', 'not_revoked'],
+      ['malformed', 'malformed_response'],
+    ])('a 200 with anomaly %s is not confirmed; a clean replay with the same key then confirms', async (kind, detail) => {
+      const { s, seen } = spied();
+      await connect(s);
+      await control('algapay/faults/revoke-response-anomaly/arm', { kind });
+      const view = await s.service.revoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(true);
+      await expectKeptPending(s, 'needs_reconciliation', detail);
+      const done = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(done.remoteRevokePending).toBe(false);
+      expect(seen[1]).toEqual(seen[0]);
+    });
+
+    it('5xx and network failures are transient, not reconciliation', async () => {
+      const s = build();
+      await connect(s);
+      await control('algapay/faults/operation-fault/arm', { operation: REVOKE, status: 503 });
+      await s.service.revoke(TENANT_A);
+      await expectKeptPending(s, 'remote_revoke_failed', 'remote_unavailable');
+    });
+
+    it('the confirmation predicate (fixtures): only the revoked 200 for this connection confirms', () => {
+      const f = ALGAPAY_V1_FIXTURES.connections;
+      const row = {
+        tenant_ref: f.revokeResponse.connection.tenant_reference,
+        installation_ref: f.revokeResponse.connection.installation_reference,
+        capabilities: { remote_connection_id: f.revokeResponse.connection.connection_id },
+      } as any;
+      expect(checkRevokeConfirmation(row, 'sandbox', f.revokeResponse)).toBeNull();
+      expect(checkRevokeConfirmation(row, 'sandbox', f.revokeAlreadyRevokedResponse)).toBeNull();
+      expect(checkRevokeConfirmation(row, 'sandbox', f.revokeNotRevokedResponse)).toBe('not_revoked');
+      expect(checkRevokeConfirmation(row, 'sandbox', f.revokeMismatchedConnectionResponse)).toBe('connection_id_mismatch');
+      expect(checkRevokeConfirmation(row, 'live', f.revokeResponse)).toBe('environment_mismatch');
+      expect(checkRevokeConfirmation({ ...row, tenant_ref: 'other' }, 'sandbox', f.revokeResponse)).toBe('identity_mismatch');
+      expect(checkRevokeConfirmation({ ...row, installation_ref: 'other' }, 'sandbox', f.revokeResponse)).toBe('identity_mismatch');
+      expect(checkRevokeConfirmation({ ...row, capabilities: {} }, 'sandbox', f.revokeResponse)).toBe('connection_id_mismatch');
+      const noTime = { connection: { ...f.revokeResponse.connection, revoked_at: null } };
+      expect(checkRevokeConfirmation(row, 'sandbox', noTime)).toBe('invalid_revoked_at');
+      const badTime = { connection: { ...f.revokeResponse.connection, revoked_at: 'not a date' } };
+      expect(checkRevokeConfirmation(row, 'sandbox', badTime)).toBe('invalid_revoked_at');
+    });
+
+    it('a 404 is never classified as success', () => {
+      expect(classifyRemoteRevokeFailure(new AlgaPayNotFoundError({ status: 404, code: 'not_found', message: 'x' } as any))).toMatchObject({ reason: 'needs_reconciliation' });
+    });
+
+    it('a row cut by the old code (no stored key) gets a key persisted BEFORE the remote call, reused by later replays', async () => {
+      const { s, seen } = spied(async () => { throw new TypeError('down'); });
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      // Make it look like an old row: no key, no request, only the reason text.
+      await s.db.store.transaction(TENANT_A, (tx) => tx.update(TENANT_A, s.db.rows()[0].connection_id, {
+        capabilities: { ...s.db.rows()[0].capabilities, remote_revoke_pending: { reason: 'remote_revoke_failed', recorded_at: 'x', revoke_reason: 'Old reason' } },
+      }));
+      await s.service.retryRemoteRevoke(TENANT_A);
+      const key = pendingOf(s)?.idempotency_key;
+      expect(key).toMatch(/^idem_revoke_/);
+      expect(seen.at(-1)?.key).toBe(key);
+      expect(JSON.parse(seen.at(-1)!.body)).toEqual({ reason: 'Old reason' });
+      await s.service.retryRemoteRevoke(TENANT_A);
+      expect(seen.at(-1)?.key).toBe(key);
+    });
+
+    it('concurrent and double retries use one key and have no double effect', async () => {
+      const { s, seen } = spied(async (input, init) => {
+        if (String(input).includes('/revoke') && seen.length === 1) throw new TypeError('down');
+        return null as any;
+      });
+      await connect(s);
+      await s.service.revoke(TENANT_A); // first attempt fails
+      await Promise.all([1, 2, 3, 4].map(() => s.service.retryRemoteRevoke(TENANT_A)));
+      expect(new Set(seen.map((r) => r.key)).size).toBe(1);
+      expect(seen).toHaveLength(2); // one failed attempt, one confirmed; the rest saw it confirmed/cleared
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending ?? null).toBeNull();
+    });
+
+    it('a confirmed revoke makes no further remote calls', async () => {
+      const { s, seen } = spied();
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      await s.service.retryRemoteRevoke(TENANT_A);
+      await s.service.revoke(TENANT_A);
+      expect(seen).toHaveLength(1);
     });
   });
 
@@ -519,6 +708,18 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       const none = mapConnectionCurrentToPatch(baseCurrent, { fee_schedule: wireFees });
       expect(none.capabilities?.fee_schedule).toBeNull();
       expect(toConnectionView({ ...({} as any), capabilities: none.capabilities!, grants: {} }).feeSchedule).toBeNull();
+    });
+
+    it('is null (never 0) when the schedule is absent or null', () => {
+      for (const fee_schedule of [undefined, null]) {
+        const patch = mapConnectionCurrentToPatch({ ...baseCurrent, fee_schedule }, {});
+        expect(patch.capabilities?.fee_schedule).toBeNull();
+        const view = toConnectionView({ capabilities: patch.capabilities!, grants: {} } as any);
+        expect(view.feeSchedule).toBeNull();
+        expect(view.feeSchedule).not.toBe(0);
+      }
+      expect(toConnectionView({ capabilities: {}, grants: {} } as any).feeSchedule).toBeNull();
+      expect(toConnectionView({ capabilities: { fee_schedule: null }, grants: {} } as any).feeSchedule).toBeNull();
     });
 
     it('is null before approval and present after', async () => {

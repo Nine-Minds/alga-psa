@@ -944,3 +944,110 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     });
   });
 });
+
+describe('idempotent remote revoke', () => {
+  it('replaying with the same key, or revoking again with a new key, returns 200 with the original revoked_at', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    const first = await client.revokeConnection({ reason: 'Merchant disconnected' }, { idempotencyKey: 'idem_revoke_a' });
+    expect(first.connection.status).toBe('revoked');
+    expect(first.connection.revoked_at).toBeTruthy();
+
+    host.clock.advance?.(60_000);
+    const replay = await client.revokeConnection({ reason: 'Merchant disconnected' }, { idempotencyKey: 'idem_revoke_a' });
+    expect(replay.connection.revoked_at).toBe(first.connection.revoked_at);
+    const newKey = await client.revokeConnection({ reason: 'Merchant disconnected' }, { idempotencyKey: 'idem_revoke_b' });
+    expect(newKey.connection.status).toBe('revoked');
+    expect(newKey.connection.revoked_at).toBe(first.connection.revoked_at);
+    const differentReasonNewKey = await client.revokeConnection({ reason: 'Different text' }, { idempotencyKey: 'idem_revoke_c' });
+    expect(differentReasonNewKey.connection.revoked_at).toBe(first.connection.revoked_at);
+
+    const events = (await client.listEvents()).data.filter((e) => e.type === 'connection.revoked');
+    expect(events).toHaveLength(1);
+  });
+
+  it('the same key with a different body is an idempotency conflict', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    await client.revokeConnection({ reason: 'one' }, { idempotencyKey: 'idem_revoke_x' });
+    await expectRejects(
+      client.revokeConnection({ reason: 'two' }, { idempotencyKey: 'idem_revoke_x' }),
+      AlgaPayConflictError,
+      (err) => expect(err.code).toBe('idempotency_conflict'),
+    );
+  });
+
+  it('credentials of a revoked connection still authenticate for revoke and GET current, but every other write fails', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_revoke_1' });
+    expect((await client.getCurrentConnection()).status).toBe('revoked');
+    expect((await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_revoke_2' })).connection.status).toBe('revoked');
+    await expectRejects(
+      client.createPaymentRequest({
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        external_reference: 'inv-after-revoke-2',
+      }),
+      AlgaPayAuthError,
+      (err) => expect(err.code).toBe('connection_revoked'),
+    );
+  });
+
+  it('an out-of-band (control) revoke is then confirmed by a 200 on the API revoke', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    const out = await controlPost<{ connection: { revoked_at: string } }>('algapay/actions/revoke-connection', {
+      connectionId: seeded.connection.connection_id,
+    });
+    const res = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_revoke_oob' });
+    expect(res.connection.revoked_at).toBe(out.connection.revoked_at);
+  });
+
+  it('lost-response fault: the revoke is applied, the caller sees a failure, and a same-key replay returns the original answer', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1, maxAttempts: 1 });
+    await controlPost('algapay/faults/lost-response/arm', { operation: 'POST /connections/current/revoke', mode: 'destroy' });
+    await expectRejects(client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_lost' }), AlgaPayTransportError);
+    const replay = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_lost' });
+    expect(replay.connection.status).toBe('revoked');
+    expect(replay.connection.revoked_at).toBeTruthy();
+  });
+
+  it('refresh 404 fault surfaces as not found', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ maxAttempts: 1 });
+    await controlPost('algapay/faults/operation-fault/arm', { operation: 'POST /connections/credentials/refresh', status: 404 });
+    await expectRejects(client.refreshCredentials({ refresh_token: seeded.credentials.refresh_token }), AlgaPayNotFoundError);
+  });
+
+  it('refresh of a revoked connection is refused with connection_revoked', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+    await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_r' });
+    await expectRejects(
+      makeClient().refreshCredentials({ refresh_token: seeded.credentials.refresh_token }),
+      AlgaPayAuthError,
+      (err) => expect(err.code).toBe('connection_revoked'),
+    );
+  });
+
+  it('revoke-response-anomaly fault tampers with the 200 after applying the revoke; the stored replay stays correct', async () => {
+    const seeded = await seedDefaultConnection();
+    const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1, maxAttempts: 1 });
+
+    await controlPost('algapay/faults/revoke-response-anomaly/arm', { kind: 'not_revoked' });
+    const notRevoked = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_anom' });
+    expect(notRevoked.connection.status).toBe('active');
+
+    await controlPost('algapay/faults/revoke-response-anomaly/arm', { kind: 'wrong_connection_id' });
+    const wrongId = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_anom' });
+    expect(wrongId.connection.connection_id).not.toBe(seeded.connection.connection_id);
+
+    await controlPost('algapay/faults/revoke-response-anomaly/arm', { kind: 'malformed' });
+    await expectRejects(client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_anom' }), AlgaPayTransportError);
+
+    const clean = await client.revokeConnection({ reason: 'cut' }, { idempotencyKey: 'idem_anom' });
+    expect(clean.connection).toMatchObject({ status: 'revoked', connection_id: seeded.connection.connection_id });
+  });
+});
+

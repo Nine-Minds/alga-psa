@@ -97,7 +97,14 @@ export interface AlgaPayV1FixtureManifest {
     /** Additive: the same payload once a fee schedule is advertised. */
     currentWithFeeScheduleResponse: ConnectionCurrent;
     revokeRequest: RevokeConnectionRequest;
+    /** 200 that confirms a revoke (status revoked, revoked_at set, same connection id and environment). */
     revokeResponse: RevokeConnectionResponse;
+    /** Replay or repeat of an already-revoked connection: 200 carrying the ORIGINAL revoked_at. */
+    revokeAlreadyRevokedResponse: RevokeConnectionResponse;
+    /** Negative sample: a schema-valid 200 that is not a confirmation (status active). */
+    revokeNotRevokedResponse: RevokeConnectionResponse;
+    /** Negative sample: a schema-valid 200 for a different connection id. */
+    revokeMismatchedConnectionResponse: RevokeConnectionResponse;
     reauthorizeRequest: ReauthorizeConnectionRequest;
     reauthorizeResponse: CreateConnectionResponse;
   };
@@ -205,6 +212,11 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       currentWithFeeScheduleResponse: ConnectionCurrentSchema.parse(connectionsJson.currentWithFeeScheduleResponse),
       revokeRequest: RevokeConnectionRequestSchema.parse(connectionsJson.revokeRequest),
       revokeResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeResponse),
+      revokeAlreadyRevokedResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeAlreadyRevokedResponse),
+      revokeNotRevokedResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeNotRevokedResponse),
+      revokeMismatchedConnectionResponse: RevokeConnectionResponseSchema.parse(
+        connectionsJson.revokeMismatchedConnectionResponse,
+      ),
       reauthorizeRequest: ReauthorizeConnectionRequestSchema.parse(connectionsJson.reauthorizeRequest),
       reauthorizeResponse: CreateConnectionResponseSchema.parse(connectionsJson.reauthorizeResponse),
     },

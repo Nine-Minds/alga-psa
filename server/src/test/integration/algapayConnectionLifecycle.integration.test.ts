@@ -197,7 +197,10 @@ describeDb('AlgaPay connection lifecycle (database + simulator)', () => {
     let row = await db('algapay_connections').where({ tenant: tenantA, connection_id: a.connectionId }).first();
     expect(row).toMatchObject({ status: 'disconnected', health: 'revoked' });
     expect(row.revoked_at).toBeTruthy();
-    expect(row.capabilities.remote_revoke_pending).toMatchObject({ reason: 'remote_revoke_failed' });
+    expect(row.capabilities.remote_revoke_pending).toMatchObject({ reason: 'remote_revoke_failed', detail: 'transport_failure' });
+    const intent = row.capabilities.remote_revoke_pending;
+    expect(intent.idempotency_key).toMatch(/^idem_revoke_/);
+    expect(intent.request).toMatchObject({ reason: expect.any(String) });
     expect(secrets.data.has(credKey)).toBe(true);
     await expect(assertAlgaPayConnectionUsable(store, tenantA)).rejects.toMatchObject({ code: 'connection_unusable' });
 
@@ -210,6 +213,8 @@ describeDb('AlgaPay connection lifecycle (database + simulator)', () => {
     for (const r of results) expect(r.remoteRevokePending).toBe(false);
     row = await db('algapay_connections').where({ tenant: tenantA, connection_id: a.connectionId }).first();
     expect(row.capabilities.remote_revoke_pending ?? null).toBeNull();
+    // Confirmation outlives the pending state and carries the remote revoked_at.
+    expect(row.capabilities.remote_revoke_confirmation?.remote_revoked_at).toBeTruthy();
     expect(secrets.data.has(credKey)).toBe(false);
   }, 120_000);
 });

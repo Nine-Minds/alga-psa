@@ -151,7 +151,7 @@ export function wire(router: Router, core: AlgaPayEmulatorCore): void {
         req.body,
         headerStr(req, ALGAPAY_HEADERS.idempotencyKey),
       );
-      sendOrLoseResponse('POST /connections/current/revoke', res, result.status, result.body);
+      sendOrLoseResponse('POST /connections/current/revoke', res, result.status, core.applyRevokeAnomaly(result.body));
     }),
   );
 

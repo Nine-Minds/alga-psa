@@ -1,12 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import {
   AlgaPayAuthError,
+  AlgaPayConfigurationError,
   AlgaPayConflictError,
   AlgaPayCursorExpiredError,
+  AlgaPayError,
   AlgaPayNotFoundError,
+  AlgaPayRateLimitError,
+  AlgaPayServerError,
+  AlgaPayTransportError,
   type AlgaPayClient,
   type ConnectionCredentials,
   type ConnectionCurrent,
   type FeeSchedule,
+  type RevokeConnectionRequest,
+  type RevokeConnectionResponse,
 } from '@alga-psa/shared/lib/algapay';
 import type {
   AlgapayConnectionGrantsJson,
@@ -31,6 +39,9 @@ import type { AlgaPayConnectionStore, AlgaPayConnectionTx, AlgapayConnectionPatc
  * Credential lifetime: credentials are kept until AlgaPay has confirmed the revoke. Between the local cut
  * (row `disconnected`) and that confirmation (`capabilities.remote_revoke_pending` set) the only code path
  * that may read them is `withCredentialsForRemoteRevoke`; every other path refuses a disconnected row.
+ * Only a 200 for this connection with status `revoked` confirms (see `checkRevokeConfirmation`); a 404,
+ * `connection_revoked`, a refresh error or any contradictory answer never does. Order on success:
+ * confirmation persisted -> credentials secret deleted -> pending cleared.
  * Dark: only the server actions in ../../actions/algapayConnectionActions.ts call this.
  */
 
@@ -89,6 +100,14 @@ export interface AlgaPayConnectionView {
   degradedReason: string | null;
   flow: { state: AlgaPayFlowState; expiresAt: string | null };
   remoteRevokePending: boolean;
+  /**
+   * Stage of an unfinished remote revoke: 'awaiting_remote_revoke', 'remote_revoke_failed' (transient),
+   * 'needs_reconciliation' (unresolved or contradictory remote answer) or 'cleanup_pending' (confirmed;
+   * only credential cleanup is outstanding). Null when nothing is pending.
+   */
+  remoteRevokeReason: string | null;
+  /** Short machine code behind `remoteRevokeReason`, e.g. 'remote_not_found'. Never provider text. */
+  remoteRevokeDetail: string | null;
   revokedAt: string | null;
   /** Fees AlgaPay last advertised; null until approval completes. */
   feeSchedule: AlgaPayFeeScheduleView | null;
@@ -117,20 +136,75 @@ export interface AlgaPayApproval {
 
 const TOKEN_SKEW_MS = 30_000;
 const DEFAULT_REVOKE_REASON = 'Disconnected by merchant administrator';
+const newRevokeIdempotencyKey = () => `idem_revoke_${randomUUID()}`;
+
+/** Errors raised while refreshing credentials; lets the revoke path tell a refresh failure from a revoke failure. */
+const refreshErrors = new WeakSet<object>();
+
+type RevokeFailure = { reason: 'remote_revoke_failed' | 'needs_reconciliation'; detail: string };
 
 /**
- * The remote revoke must be idempotent, so a response that says the connection is already gone counts as
- * success: 404 (unknown connection) and a `connection_revoked` 403/409 (already revoked, which is what the
- * emulator and contract return for a second revoke or for credentials of a revoked connection). Any other
- * failure, including a plain 401/`credentials_rejected`, leaves the revoke pending for a retry.
+ * Sorts a failed remote revoke. Transient failures (network, timeout, 5xx, 429) are plain retries.
+ * Everything else, including 404 and `connection_revoked` (which are NOT proof the revoke happened) and
+ * any refresh error, is an unresolved remote answer that needs reconciliation. Never counts as success.
  */
-export function isAlgaPayAlreadyRevokedError(error: unknown): boolean {
-  if (error instanceof AlgaPayNotFoundError) return true;
-  return (
+export function classifyRemoteRevokeFailure(error: unknown): RevokeFailure {
+  const refresh = typeof error === 'object' && error !== null && refreshErrors.has(error);
+  if (error instanceof AlgaPayTransportError) {
+    const cause = (error as { cause?: unknown }).cause;
+    const malformed =
+      cause instanceof SyntaxError || (typeof cause === 'object' && cause !== null && 'issues' in cause);
+    if (malformed) return { reason: 'needs_reconciliation', detail: 'malformed_response' };
+    return { reason: 'remote_revoke_failed', detail: refresh ? 'refresh_unavailable' : 'transport_failure' };
+  }
+  if (error instanceof AlgaPayServerError || error instanceof AlgaPayRateLimitError) {
+    return { reason: 'remote_revoke_failed', detail: refresh ? 'refresh_unavailable' : 'remote_unavailable' };
+  }
+  if (error instanceof AlgaPayConfigurationError) {
+    return { reason: 'needs_reconciliation', detail: 'environment_mismatch' };
+  }
+  if (error instanceof AlgaPayConnectionError) {
+    if (error.code === 'no_credentials') return { reason: 'needs_reconciliation', detail: 'credentials_missing' };
+    if (error.code === 'credentials_rejected') return { reason: 'needs_reconciliation', detail: 'refresh_failed' };
+    return { reason: 'needs_reconciliation', detail: error.code };
+  }
+  if (refresh) return { reason: 'needs_reconciliation', detail: 'refresh_failed' };
+  if (error instanceof AlgaPayNotFoundError) return { reason: 'needs_reconciliation', detail: 'remote_not_found' };
+  if (
     (error instanceof AlgaPayAuthError || error instanceof AlgaPayConflictError) &&
     (error.code as string) === 'connection_revoked'
-  );
+  ) {
+    return { reason: 'needs_reconciliation', detail: 'remote_refused_connection_revoked' };
+  }
+  if (error instanceof AlgaPayConflictError) return { reason: 'needs_reconciliation', detail: 'remote_conflict' };
+  if (error instanceof AlgaPayError) return { reason: 'needs_reconciliation', detail: 'remote_rejected' };
+  return { reason: 'remote_revoke_failed', detail: 'unexpected_error' };
 }
+
+/**
+ * THE confirmation predicate. A revoke is confirmed only by a 200 that parsed as the revoke response,
+ * names our stored remote connection id, is in the configured environment, matches the tenant and
+ * installation references, has status `revoked` and a valid `revoked_at` (for an already-revoked
+ * connection the original one). Returns the failing detail code, or null when confirmed.
+ */
+export function checkRevokeConfirmation(
+  row: Pick<AlgapayConnectionRow, 'tenant_ref' | 'installation_ref' | 'capabilities'>,
+  environment: string,
+  response: RevokeConnectionResponse,
+): string | null {
+  const c = response?.connection;
+  if (!c || typeof c !== 'object') return 'malformed_response';
+  const expectedId = row.capabilities?.remote_connection_id;
+  if (!expectedId || c.connection_id !== expectedId) return 'connection_id_mismatch';
+  if (c.environment !== environment) return 'environment_mismatch';
+  if (c.tenant_reference !== row.tenant_ref || c.installation_reference !== row.installation_ref) {
+    return 'identity_mismatch';
+  }
+  if (c.status !== 'revoked') return 'not_revoked';
+  if (!c.revoked_at || Number.isNaN(Date.parse(c.revoked_at))) return 'invalid_revoked_at';
+  return null;
+}
+
 const REAUTHORIZABLE: ReadonlySet<AlgapayConnectionStatus> = new Set([
   'pending_requirements',
   'restricted',
@@ -252,6 +326,8 @@ export function toConnectionView(row: AlgapayConnectionRow): AlgaPayConnectionVi
     degradedReason: caps.degraded_reason ?? null,
     flow: { state: caps.flow?.state ?? 'none', expiresAt: caps.flow?.expires_at ?? null },
     remoteRevokePending: !!caps.remote_revoke_pending,
+    remoteRevokeReason: caps.remote_revoke_pending?.reason ?? null,
+    remoteRevokeDetail: caps.remote_revoke_pending?.detail ?? null,
     revokedAt: row.revoked_at ? new Date(row.revoked_at).toISOString() : null,
     feeSchedule: toFeeScheduleView(caps.fee_schedule),
     usable: isAlgaPayConnectionUsable(row),
@@ -501,20 +577,52 @@ export class AlgaPayConnectionService {
    * Two steps, each its own tenant-locked transaction.
    *
    * 1. Local cut (immediate, atomic): status `disconnected`, health `revoked`, `revoked_at`, and
-   *    `remote_revoke_pending` set. The poll handle is deleted; the credentials are kept. The usability
-   *    guards refuse a disconnected row from this moment on.
-   * 2. Remote revoke (`retryRemoteRevoke`): AlgaPay confirms, then the credentials are deleted, then the
-   *    pending flag is cleared.
+   *    `remote_revoke_pending` set with the revoke intent (one Idempotency-Key and the exact request body).
+   *    The poll handle is deleted; the credentials are kept. The usability guards refuse a disconnected
+   *    row from this moment on.
+   * 2. Remote revoke (`retryRemoteRevoke`): AlgaPay confirms with a 200, the confirmation is persisted, the
+   *    credentials are deleted, then the pending state is cleared.
    *
    * If step 2 fails or the process dies between the steps the row stays disconnected and pending; calling
-   * `revoke` again, `retryRemoteRevoke` or the retry action finishes it. No financial row is touched.
+   * `revoke` again, `retryRemoteRevoke` or the retry action finishes it, replaying the same intent.
+   * No financial row is touched.
    */
-  async revoke(tenant: string, connectionId?: string, reason = DEFAULT_REVOKE_REASON): Promise<AlgaPayConnectionView> {
+  async revoke(
+    tenant: string,
+    connectionId?: string,
+    reason = DEFAULT_REVOKE_REASON,
+    initiatorReference?: string,
+  ): Promise<AlgaPayConnectionView> {
     const cut = await this.deps.store.transaction(tenant, async (tx) => {
       const row = await this.load(tx, tenant, connectionId);
       if (row.status === 'disconnected') return row; // already cut; may still have a pending remote revoke
       const stored = await this.deps.secrets.get(tenant, algaPayCredentialsSecretName(row.connection_id));
       const recordedAt = this.clock().toISOString();
+      const request: RevokeConnectionRequest = {
+        reason,
+        ...(initiatorReference ? { initiator_reference: initiatorReference } : {}),
+      };
+      // Nothing to revoke remotely only if the row never had a remote identity. A connected row whose
+      // credentials are gone cannot be confirmed, so it is flagged for reconciliation instead.
+      let pending: NonNullable<AlgapayConnectionStateJson['remote_revoke_pending']> | null = null;
+      if (stored) {
+        pending = {
+          reason: 'awaiting_remote_revoke',
+          recorded_at: recordedAt,
+          revoke_reason: reason,
+          request,
+          idempotency_key: newRevokeIdempotencyKey(),
+        };
+      } else if (row.capabilities?.remote_connection_id) {
+        pending = {
+          reason: 'needs_reconciliation',
+          detail: 'credentials_missing',
+          recorded_at: recordedAt,
+          revoke_reason: reason,
+          request,
+          idempotency_key: newRevokeIdempotencyKey(),
+        };
+      }
       const updated = await tx.update(tenant, row.connection_id, {
         status: 'disconnected',
         health: 'revoked',
@@ -522,9 +630,7 @@ export class AlgaPayConnectionService {
         capabilities: {
           ...(row.capabilities ?? {}),
           flow: { state: 'none', expires_at: null },
-          remote_revoke_pending: stored
-            ? { reason: 'awaiting_remote_revoke', recorded_at: recordedAt, revoke_reason: reason }
-            : null,
+          remote_revoke_pending: pending,
         },
       });
       // Only the poll handle goes now. The credentials stay until AlgaPay confirms the revoke.
@@ -536,46 +642,131 @@ export class AlgaPayConnectionService {
 
   /**
    * Finishes (or retries) the remote revoke of a disconnected connection. Safe to call from the S5 poller:
-   * tenant scoped, idempotent, and serialized per tenant by the store's transaction lock (pg advisory
-   * lock), so concurrent callers run one after another and the second sees the cleared flag and does
-   * nothing. Does nothing unless the row is disconnected with `remote_revoke_pending` set.
+   * tenant scoped, idempotent, and serialized per tenant by the store's transaction lock. Does nothing
+   * unless the row is disconnected with `remote_revoke_pending` set. Three transactions, so each stage is
+   * durable before the next begins:
    *
-   * Order on success: AlgaPay confirms -> credentials deleted -> pending flag cleared. If the deletion
-   * throws, the transaction aborts with the flag still set, so a retry cleans up. If the flag is set but
-   * the credentials are already gone, an earlier attempt got as far as deleting them, which only happens
-   * after AlgaPay confirmed, so the retry just clears the flag.
+   * 1. intent: rows cut by the first S3 code have no stored key; one is generated and persisted before the
+   *    remote call so every later replay reuses it.
+   * 2. attempt: one `client.revokeConnection(request, { idempotencyKey })` with the STORED request and key.
+   *    Only a confirming 200 (`checkRevokeConfirmation`) is accepted, and it is persisted
+   *    (`remote_revoke_confirmation`, pending -> `cleanup_pending`). Every other outcome keeps the row
+   *    pending and records `remote_revoke_failed` (transient) or `needs_reconciliation` with a detail code.
+   *    Already confirmed: no remote call.
+   * 3. cleanup: after a persisted confirmation, delete the credentials secret, then clear pending. If the
+   *    delete throws, the row stays `cleanup_pending` and a retry repeats only this step.
    */
   async retryRemoteRevoke(tenant: string, connectionId?: string): Promise<AlgaPayConnectionView> {
-    return this.deps.store.transaction(tenant, async (tx) => {
+    await this.ensureRevokeIntent(tenant, connectionId);
+    await this.deps.store.transaction(tenant, (tx) => this.attemptRemoteRevoke(tx, tenant, connectionId));
+    return this.deps.store.transaction(tenant, (tx) => this.finishRevokeCleanup(tx, tenant, connectionId));
+  }
+
+  private async ensureRevokeIntent(tenant: string, connectionId?: string): Promise<void> {
+    await this.deps.store.transaction(tenant, async (tx) => {
       const row = await this.load(tx, tenant, connectionId);
       const pending = row.capabilities?.remote_revoke_pending;
-      if (row.status !== 'disconnected' || !pending) return toConnectionView(row);
-
-      const credentialsName = algaPayCredentialsSecretName(row.connection_id);
-      const stored = await this.deps.secrets.get(tenant, credentialsName);
-      if (stored) {
-        try {
-          await this.withCredentialsForRemoteRevoke(row, (client) =>
-            client.revokeConnection({ reason: pending.revoke_reason ?? DEFAULT_REVOKE_REASON }),
-          );
-        } catch (error) {
-          if (!isAlgaPayAlreadyRevokedError(error)) {
-            const updated = await tx.update(tenant, row.connection_id, {
-              capabilities: {
-                ...(row.capabilities ?? {}),
-                remote_revoke_pending: { ...pending, reason: 'remote_revoke_failed' },
-              },
-            });
-            return toConnectionView(updated);
-          }
-        }
-        await this.deps.secrets.delete(tenant, credentialsName);
-      }
-      const updated = await tx.update(tenant, row.connection_id, {
-        capabilities: { ...(row.capabilities ?? {}), remote_revoke_pending: null },
+      if (row.status !== 'disconnected' || !pending || row.capabilities?.remote_revoke_confirmation) return;
+      if (pending.idempotency_key && pending.request) return;
+      await tx.update(tenant, row.connection_id, {
+        capabilities: {
+          ...(row.capabilities ?? {}),
+          remote_revoke_pending: {
+            ...pending,
+            request: pending.request ?? { reason: pending.revoke_reason ?? DEFAULT_REVOKE_REASON },
+            idempotency_key: pending.idempotency_key ?? newRevokeIdempotencyKey(),
+          },
+        },
       });
-      return toConnectionView(updated);
     });
+  }
+
+  private async attemptRemoteRevoke(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    connectionId?: string,
+  ): Promise<void> {
+    const row = await this.load(tx, tenant, connectionId);
+    const pending = row.capabilities?.remote_revoke_pending;
+    if (row.status !== 'disconnected' || !pending) return;
+    if (row.capabilities?.remote_revoke_confirmation) return; // confirmed already: cleanup only
+
+    const attemptedAt = this.clock().toISOString();
+    const record = (reason: string, detail: string | null) =>
+      tx.update(tenant, row.connection_id, {
+        capabilities: {
+          ...(row.capabilities ?? {}),
+          remote_revoke_pending: { ...pending, reason, detail, last_attempt_at: attemptedAt },
+        },
+      });
+
+    // Missing credentials are not proof that an earlier attempt was confirmed.
+    const stored = await this.deps.secrets.get(tenant, algaPayCredentialsSecretName(row.connection_id));
+    if (!stored) {
+      await record('needs_reconciliation', 'credentials_missing');
+      return;
+    }
+    const request = pending.request;
+    const idempotencyKey = pending.idempotency_key;
+    if (!request || !idempotencyKey) {
+      await record('needs_reconciliation', 'revoke_intent_missing');
+      return;
+    }
+
+    let response: RevokeConnectionResponse;
+    try {
+      response = await this.withCredentialsForRemoteRevoke(row, (client) =>
+        client.revokeConnection(request, { idempotencyKey }),
+      );
+    } catch (error) {
+      const failure = classifyRemoteRevokeFailure(error);
+      await record(failure.reason, failure.detail);
+      return;
+    }
+
+    const mismatch = checkRevokeConfirmation(row, this.deps.config.environment, response);
+    if (mismatch) {
+      await record('needs_reconciliation', mismatch);
+      return;
+    }
+    await tx.update(tenant, row.connection_id, {
+      capabilities: {
+        ...(row.capabilities ?? {}),
+        remote_revoke_confirmation: {
+          remote_revoked_at: response.connection.revoked_at as string,
+          confirmed_at: attemptedAt,
+        },
+        remote_revoke_pending: { ...pending, reason: 'cleanup_pending', detail: null, last_attempt_at: attemptedAt },
+      },
+    });
+  }
+
+  private async finishRevokeCleanup(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    connectionId?: string,
+  ): Promise<AlgaPayConnectionView> {
+    const row = await this.load(tx, tenant, connectionId);
+    const pending = row.capabilities?.remote_revoke_pending;
+    if (row.status !== 'disconnected' || !pending || !row.capabilities?.remote_revoke_confirmation) {
+      return toConnectionView(row);
+    }
+    try {
+      await this.deps.secrets.delete(tenant, algaPayCredentialsSecretName(row.connection_id));
+    } catch {
+      // Confirmed; only cleanup is outstanding. Stay pending so the retry repeats just this step.
+      const stuck = await tx.update(tenant, row.connection_id, {
+        capabilities: {
+          ...(row.capabilities ?? {}),
+          remote_revoke_pending: { ...pending, reason: 'cleanup_pending', detail: 'credential_cleanup_failed' },
+        },
+      });
+      return toConnectionView(stuck);
+    }
+    const updated = await tx.update(tenant, row.connection_id, {
+      capabilities: { ...(row.capabilities ?? {}), remote_revoke_pending: null },
+    });
+    return toConnectionView(updated);
   }
 
   // ── Internals ────────────────────────────────────────────────────────────
@@ -594,7 +785,8 @@ export class AlgaPayConnectionService {
 
   /**
    * The remote side already reports the connection as revoked, so the credentials are no longer needed
-   * unless a local revoke is still waiting for confirmation, in which case they must be kept.
+   * unless a local revoke is still pending (unconfirmed, or confirmed with cleanup outstanding). Then they
+   * are kept and `retryRemoteRevoke` owns their deletion.
    */
   private async cleanupAfterRemoteDisconnect(tenant: string, row: AlgapayConnectionRow): Promise<void> {
     await this.deps.secrets.delete(tenant, algaPayPollHandleSecretName(row.connection_id));
@@ -626,7 +818,7 @@ export class AlgaPayConnectionService {
         row.status,
       );
     }
-    return this.runWithCredentials(holder, fn, false);
+    return this.runWithCredentials(holder, fn);
   }
 
   /**
@@ -640,19 +832,18 @@ export class AlgaPayConnectionService {
     if (row.status !== 'disconnected' || !row.capabilities?.remote_revoke_pending) {
       throw new AlgaPayConnectionError('invalid_state', 'No remote revoke is pending for this connection.', row.status);
     }
-    return this.runWithCredentials(this.persistedHolder(row.tenant, row.connection_id), fn, true);
+    return this.runWithCredentials(this.persistedHolder(row.tenant, row.connection_id), fn);
   }
 
   /**
    * Runs `fn` with an authenticated client. Refreshes proactively when the access token is expired and
    * reactively on a 401, saving the rotated tokens back before use. A rejected refresh token surfaces
-   * as `credentials_rejected`, except for the remote revoke, where an "already revoked" refusal is passed
-   * through so the caller can treat it as success.
+   * as `credentials_rejected`. Refresh errors are tagged so the revoke path can report them, but none of
+   * them is ever treated as success.
    */
   private async runWithCredentials<T>(
     holder: CredentialsHolder,
     fn: (client: AlgaPayClient) => Promise<T>,
-    forRemoteRevoke: boolean,
   ): Promise<T> {
     let credentials = await holder.get();
     if (!credentials) throw new AlgaPayConnectionError('no_credentials', 'AlgaPay credentials are not available.');
@@ -663,10 +854,12 @@ export class AlgaPayConnectionService {
         await holder.save(next);
         return next;
       } catch (error) {
-        if (forRemoteRevoke && isAlgaPayAlreadyRevokedError(error)) throw error;
         if (error instanceof AlgaPayAuthError || error instanceof AlgaPayConflictError) {
-          throw new AlgaPayConnectionError('credentials_rejected', 'AlgaPay rejected the stored credentials; reauthorization is required.');
+          const rejected = new AlgaPayConnectionError('credentials_rejected', 'AlgaPay rejected the stored credentials; reauthorization is required.');
+          refreshErrors.add(rejected);
+          throw rejected;
         }
+        if (typeof error === 'object' && error !== null) refreshErrors.add(error);
         throw error;
       }
     };

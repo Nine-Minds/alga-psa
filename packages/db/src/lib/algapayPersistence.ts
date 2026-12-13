@@ -51,12 +51,31 @@ export interface AlgapayConnectionStateJson {
   /** Expiry of the current approval flow; the handle itself is a secret and is never stored here. */
   flow?: { state: 'awaiting_approval' | 'expired' | 'abandoned' | 'none'; expires_at: string | null } | null;
   /**
-   * Set at the local cut and cleared only after AlgaPay confirms the revoke and the credentials are
-   * deleted. While set, the credentials secret still exists and may be used only for the remote revoke.
-   * `reason` is the latest state ('awaiting_remote_revoke' | 'remote_revoke_failed'); `revoke_reason` is the
-   * text sent to AlgaPay; `recorded_at` is when the local cut happened.
+   * Set at the local cut; cleared only after AlgaPay has confirmed the revoke (a 200 that names this
+   * connection as `revoked`) AND the credentials secret has been deleted. Until then the credentials
+   * secret exists and may be used only for the remote revoke.
+   *
+   * `reason` is the stage:
+   *  - 'awaiting_remote_revoke'  cut recorded, remote call not yet made
+   *  - 'remote_revoke_failed'    transient failure (network, 5xx, 429); a plain retry is expected to work
+   *  - 'needs_reconciliation'    unresolved or contradictory remote answer; `detail` says which. NOT a success
+   *  - 'cleanup_pending'         AlgaPay confirmed (see `remote_revoke_confirmation`); only deleting the
+   *                              credentials secret is outstanding. A retry makes no remote call.
+   * `request` and `idempotency_key` are the exact intent; every retry replays both unchanged.
+   * `revoke_reason` mirrors `request.reason` (rows cut by the first S3 code only have this).
+   * `detail` is a short machine code (never provider text or secrets).
    */
-  remote_revoke_pending?: { reason: string; recorded_at: string; revoke_reason?: string } | null;
+  remote_revoke_pending?: {
+    reason: string;
+    recorded_at: string;
+    revoke_reason?: string;
+    request?: { reason: string; initiator_reference?: string };
+    idempotency_key?: string;
+    detail?: string | null;
+    last_attempt_at?: string | null;
+  } | null;
+  /** Written once AlgaPay confirmed the revoke; survives clearing `remote_revoke_pending`. */
+  remote_revoke_confirmation?: { remote_revoked_at: string; confirmed_at: string } | null;
   /** Fee schedule last advertised by AlgaPay (contract v1). Absent until approval completes. */
   fee_schedule?: {
     version: string;

@@ -264,6 +264,12 @@ export interface OperationFault {
   remaining: number;
 }
 
+/** Tampers with the 200 body of POST /connections/current/revoke after the revoke was applied (test hook). */
+export interface RevokeAnomalyFault {
+  kind: 'not_revoked' | 'wrong_connection_id' | 'wrong_environment' | 'malformed';
+  remaining: number;
+}
+
 export interface EventAnomalyFault {
   kind: 'gap' | 'reorder' | 'duplicate';
   remaining: number;
@@ -366,6 +372,7 @@ export interface AlgaPayEmulatorSnapshot {
   lostResponseFaults: LostResponseFault[];
   operationFaults: OperationFault[];
   eventAnomalyFaults: EventAnomalyFault[];
+  revokeAnomalyFaults?: RevokeAnomalyFault[];
 }
 
 export class AlgaPayEmulatorCore implements EmulatorCore {
@@ -382,6 +389,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
   lostResponseFaults: LostResponseFault[] = [];
   operationFaults: OperationFault[] = [];
   eventAnomalyFaults: EventAnomalyFault[] = [];
+  revokeAnomalyFaults: RevokeAnomalyFault[] = [];
 
   private readonly eventWaiters = new Map<string, Set<() => void>>();
 
@@ -417,6 +425,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.lostResponseFaults = [];
     this.operationFaults = [];
     this.eventAnomalyFaults = [];
+    this.revokeAnomalyFaults = [];
     for (const waiters of this.eventWaiters.values()) {
       for (const wake of waiters) wake();
     }
@@ -433,6 +442,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       lostResponseFaults: this.lostResponseFaults,
       operationFaults: this.operationFaults,
       eventAnomalyFaults: this.eventAnomalyFaults,
+      revokeAnomalyFaults: this.revokeAnomalyFaults,
     });
   }
 
@@ -461,6 +471,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     this.lostResponseFaults = structuredClone(state.lostResponseFaults ?? []);
     this.operationFaults = structuredClone(state.operationFaults ?? []);
     this.eventAnomalyFaults = structuredClone(state.eventAnomalyFaults ?? []);
+    this.revokeAnomalyFaults = structuredClone(state.revokeAnomalyFaults ?? []);
   }
 
   // ── Environment & Auth Helpers ───────────────────────────────────────────
@@ -1050,16 +1061,50 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const scope = this.getScope(auth.connectionId);
     const operation = 'POST /connections/current/revoke';
 
-    const existingIdem = idempotencyKey ? scope.idempotency[`${operation}::${idempotencyKey.trim()}`] : undefined;
-    if (!existingIdem) {
-      this.assertConnectionActive(scope);
+    // Idempotent: revoking an already-revoked connection (same key replay, or a new key with the same
+    // intent) returns 200 with the revoked connection and its ORIGINAL revoked_at. The credentials of a
+    // revoked connection authenticate for this endpoint and GET /connections/current only.
+    if (scope.connection.status !== 'revoked') {
       this.assertWriterGeneration(scope, auth);
       this.assertGrant(scope, 'connections:write');
     }
 
     return this.withIdempotency(scope, operation, idempotencyKey, input, 200, () => {
+      if (scope.connection.status === 'revoked') return { connection: structuredClone(scope.connection) };
       return { connection: this.applyRevocation(scope, input.reason) };
     });
+  }
+
+  /** Test hook: applies the next armed anomaly to a revoke response body (the stored replay is untouched). */
+  applyRevokeAnomaly(body: RevokeConnectionResponse): unknown {
+    const index = this.revokeAnomalyFaults.findIndex((fault) => fault.remaining > 0);
+    if (index === -1) return body;
+    const fault = this.revokeAnomalyFaults[index];
+    fault.remaining -= 1;
+    if (fault.remaining <= 0) this.revokeAnomalyFaults.splice(index, 1);
+    const tampered = structuredClone(body);
+    switch (fault.kind) {
+      case 'not_revoked':
+        tampered.connection.status = 'active';
+        tampered.connection.revoked_at = null;
+        return tampered;
+      case 'wrong_connection_id':
+        tampered.connection.connection_id = `${tampered.connection.connection_id}_other`;
+        return tampered;
+      case 'wrong_environment':
+        tampered.connection.environment = tampered.connection.environment === 'live' ? 'sandbox' : 'live';
+        return tampered;
+      case 'malformed':
+        return { connection: { connection_id: tampered.connection.connection_id } };
+    }
+  }
+
+  armRevokeAnomaly(fault: { kind: RevokeAnomalyFault['kind']; remaining?: number }): void {
+    this.revokeAnomalyFaults.push({ kind: fault.kind, remaining: fault.remaining ?? 1 });
+  }
+
+  disarmRevokeAnomalies(): void {
+    this.revokeAnomalyFaults = [];
   }
 
   revokeConnectionByControl(connectionId: string, reason = 'Revoked by merchant administrator'): ConnectionCurrent {

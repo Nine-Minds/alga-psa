@@ -24,6 +24,17 @@ function collectSourceFiles(dir: string): string[] {
 }
 
 describe('AlgaPay v1 frozen fixtures and schemas', () => {
+  it('has a revoke confirmation, an already-revoked replay with the original revoked_at, and negative samples', () => {
+    const c = ALGAPAY_V1_FIXTURES.connections;
+    expect(c.revokeResponse.connection).toMatchObject({ status: 'revoked' });
+    expect(c.revokeResponse.connection.revoked_at).toBeTruthy();
+    expect(c.revokeAlreadyRevokedResponse.connection.revoked_at).toBe(c.revokeResponse.connection.revoked_at);
+    expect(c.revokeNotRevokedResponse.connection.status).toBe('active');
+    expect(c.revokeMismatchedConnectionResponse.connection.connection_id).not.toBe(
+      c.revokeResponse.connection.connection_id,
+    );
+  });
+
   it('validates every fixture file through strict Zod v4 schemas', () => {
     const manifest = loadAlgaPayV1Fixtures();
     expect(manifest).toEqual(ALGAPAY_V1_FIXTURES);

@@ -19,6 +19,7 @@ type EmitDeliveryFeedbackInput = Parameters<AlgaPayEmulatorCore['emitDeliveryFee
 type UnknownSchemaEventInput = Parameters<AlgaPayEmulatorCore['emitUnknownSchemaVersionEvent']>[0];
 type LostResponseInput = Parameters<AlgaPayEmulatorCore['armLostResponse']>[0];
 type OperationFaultInput = Parameters<AlgaPayEmulatorCore['armOperationFault']>[0];
+type RevokeAnomalyInput = Parameters<AlgaPayEmulatorCore['armRevokeAnomaly']>[0];
 type EventAnomalyInput = Parameters<AlgaPayEmulatorCore['armEventAnomaly']>[0];
 
 async function control<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -296,6 +297,17 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
   });
 
   reg.fault({
+    name: 'revoke-response-anomaly',
+    description: 'Apply the revoke, then answer POST /connections/current/revoke with 200 and a tampered body: not_revoked (status active), wrong_connection_id, wrong_environment, or malformed',
+    params: z.object({
+      kind: z.enum(['not_revoked', 'wrong_connection_id', 'wrong_environment', 'malformed']),
+      remaining: z.number().int().positive().default(1),
+    }),
+    arm: (input) => void core.armRevokeAnomaly(input as RevokeAnomalyInput),
+    disarm: () => core.disarmRevokeAnomalies(),
+  });
+
+  reg.fault({
     name: 'event-anomaly',
     description: 'Inject gap, reorder, or duplicate anomalies into GET /v1/events responses for N calls',
     params: z.object({
@@ -424,6 +436,7 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
       lostResponse: core.lostResponseFaults,
       operation: core.operationFaults,
       eventAnomaly: core.eventAnomalyFaults,
+      revokeAnomaly: core.revokeAnomalyFaults,
     }),
   });
 }
