@@ -642,7 +642,7 @@
   {
     "id": "F079",
     "description": "Snipe-IT connector pulls licenses and seats, accessories, consumables and components",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -666,7 +666,7 @@
   {
     "id": "F082",
     "description": "Snipe-IT licenses, accessories, consumables and components import into licenses and client stock locations with holders mapped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4"
     ]

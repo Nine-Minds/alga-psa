@@ -10,6 +10,7 @@ import {
   listConnectors,
   normalizeSnipeItApiBaseUrl,
   pullAndProduceSnipeItAmp,
+  produceSnipeItAmpFromDataset,
   pullSnipeItFeeds,
   snipeItConnector,
   type SnipeItFeedDataset,
@@ -197,6 +198,28 @@ function sampleDataset(): SnipeItFeedDataset {
 
 function createMockSnipeItFetch(dataset: SnipeItFeedDataset, calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }>): typeof fetch {
   const mapPathToRows = (pathname: string): unknown[] => {
+    // Part 2: top-level lists and per-parent child lists, as recorded from Snipe-IT.
+    const child = /\/api\/v1\/(licenses|accessories|consumables|components)\/([^/]+)\/(seats|checkedout|users|assets)$/.exec(pathname);
+    if (child) {
+      const [, parent, id] = child;
+      const rowsByParent: Record<string, { rows: Array<Record<string, unknown>>; key: string }> = {
+        licenses: { rows: (dataset.license_seats ?? []) as never, key: 'license_id' },
+        accessories: { rows: (dataset.accessory_checkouts ?? []) as never, key: 'accessory_id' },
+        consumables: { rows: (dataset.consumable_checkouts ?? []) as never, key: 'consumable_id' },
+        components: { rows: (dataset.component_assets ?? []) as never, key: 'component_id' },
+      };
+      // The recorded rows carry the parent key; a real API does not, so strip it to prove the puller stamps it.
+      return rowsByParent[parent].rows
+        .filter((row) => String(row[rowsByParent[parent].key]) === id)
+        .map((row) => {
+          const { [rowsByParent[parent].key]: _omitted, ...rest } = row;
+          return rest;
+        });
+    }
+    if (pathname.endsWith('/api/v1/licenses')) return dataset.licenses ?? [];
+    if (pathname.endsWith('/api/v1/accessories')) return dataset.accessories ?? [];
+    if (pathname.endsWith('/api/v1/consumables')) return dataset.consumables ?? [];
+    if (pathname.endsWith('/api/v1/components')) return dataset.components ?? [];
     if (pathname.endsWith('/api/v1/companies')) return dataset.companies;
     if (pathname.endsWith('/api/v1/locations')) return dataset.locations;
     if (pathname.endsWith('/api/v1/users')) return dataset.users;
@@ -239,7 +262,7 @@ describe('Snipe-IT read-only HTTP puller', () => {
     expect(() => normalizeSnipeItApiBaseUrl('https://user:pass@snipe.example.com')).toThrow(SnipeItPullError);
   });
 
-  it('pulls all 10 part-1 endpoints with pagination, Bearer auth, GET-only, and zero token leakage', async () => {
+  it('pulls all part-1 endpoints with pagination, Bearer auth, GET-only, and zero token leakage', async () => {
     const dataset = sampleDataset();
     const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
     const logs: string[] = [];
@@ -305,8 +328,9 @@ describe('Snipe-IT read-only HTTP puller', () => {
       fetchImpl: retryFetch,
       retryDelayMs: 1,
     });
-    expect(ok.feeds).toHaveLength(10);
-    expect(attempts).toBe(11);
+    expect(ok.feeds).toHaveLength(SNIPEIT_PULL_FEEDS.length);
+    // One retried 429, then the 14 top-level feeds; child feeds have no parents to follow.
+    expect(attempts).toBe(15);
   });
 });
 
@@ -883,5 +907,270 @@ describe('Snipe-IT AMP connector', () => {
       reader1.close();
       reader2.close();
     }
+  });
+});
+
+const PRODUCT_KEY_SECRET = 'AAAAA-BBBBB-CCCCC-DDDDD-EEEEE';
+
+/** Part-2 recorded fixture: licenses with seats, accessories, consumables and components. */
+function part2Dataset(): SnipeItFeedDataset {
+  const base = sampleDataset();
+  return {
+    ...base,
+    licenses: [
+      {
+        id: 300,
+        name: 'Office Suite &amp; Teams',
+        product_key: PRODUCT_KEY_SECRET,
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        manufacturer: { id: 1, name: 'Microsoft' },
+        supplier: { id: 80, name: 'CDW Corporation' },
+        seats: 4,
+        license_name: 'Acme IT',
+        license_email: 'it@acme.example',
+        purchase_date: { date: '2025-01-15' },
+        purchase_cost: '300.00',
+        order_number: 'PO-LIC-1',
+        expiration_date: { date: '2026-01-14' },
+        reassignable: true,
+        notes: 'Annual &amp; renewable',
+      },
+      { id: 301, name: 'Orphan Tool', seats: 1 },
+    ],
+    license_seats: [
+      { id: 3001, license_id: 300, assigned_user: { id: 30, name: 'Jane Doe', email: 'jane.doe@acme.example' }, last_checkout: { datetime: '2025-02-01 08:00:00' } },
+      { id: 3002, license_id: 300, assigned_asset: { id: 100, name: 'ACME-LAPTOP-01', type: 'asset' }, last_checkout: { datetime: '2025-02-02 08:00:00' } },
+      { id: 3003, license_id: 300, assigned_user: { id: 31, name: 'Alex Admin', email: 'alex@msp.example', username: 'aadmin' }, last_checkout: { datetime: '2025-02-03 08:00:00' } },
+      { id: 3004, license_id: 300 },
+      { id: 3005, license_id: 301, assigned_user: { id: 999, name: 'Gone User' } },
+    ],
+    accessories: [
+      {
+        id: 400,
+        name: 'USB-C Charger',
+        company: { id: 10, name: 'Acme &amp; Co.' },
+        category: { id: 40, name: 'Power' },
+        location: { id: 20, name: 'Acme HQ' },
+        model_number: 'CHG-90',
+        qty: 10,
+        remaining_qty: 8,
+        purchase_cost: '45.00',
+      },
+    ],
+    accessory_checkouts: [
+      { id: 4001, accessory_id: 400, assigned_to: { id: 30, name: 'Jane Doe', type: 'user' }, last_checkout: { datetime: '2025-03-05 10:00:00' }, note: 'Spare charger' },
+      { id: 4002, accessory_id: 400, assigned_to: { id: 20, name: 'Acme HQ', type: 'location' }, created_at: { datetime: '2025-03-06 10:00:00' } },
+    ],
+    consumables: [
+      { id: 500, name: 'Toner Black', location: { id: 77, name: 'Supply Cage' }, item_no: 'TN-BLK', qty: 20, remaining: 17, purchase_cost: '60.00' },
+    ],
+    consumable_checkouts: [
+      // Real consumable rows describe the user, not a nested holder.
+      { id: 5001, consumable_id: 500, username: 'jdoe', name: 'Jane Doe', created_at: { datetime: '2025-04-01 09:00:00' } },
+      { id: 5002, consumable_id: 500, assigned_to: { id: 30, name: 'Jane Doe', type: 'user' }, created_at: { datetime: '2025-04-02 09:00:00' }, qty: 2 },
+    ],
+    components: [
+      { id: 600, name: '16GB SODIMM', company: { id: 10, name: 'Acme &amp; Co.' }, qty: 5, remaining: 4, purchase_cost: '30.00' },
+    ],
+    component_assets: [
+      { id: 6001, component_id: 600, asset: { id: 100, name: 'ACME-LAPTOP-01' }, qty: 1, created_at: { datetime: '2025-05-01 09:00:00' }, note: 'Upgrade' },
+    ],
+  };
+}
+
+describe('Snipe-IT connector part 2: licenses, accessories, consumables and components', () => {
+  it('pulls parent-scoped child feeds with pagination, stamps parent ids, and never keeps product keys', async () => {
+    const dataset = part2Dataset();
+    const calls: Array<{ url: string; method: string; auth: string | null; redirect?: RequestRedirect }> = [];
+    const outDir = join(workDir, 'pulled-part2');
+    const logs: string[] = [];
+
+    const result = await pullSnipeItFeeds({
+      baseUrl: 'https://snipeit.example.test',
+      apiToken: SECRET_TOKEN,
+      outDir,
+      pageSize: 2,
+      fetchImpl: createMockSnipeItFetch(dataset, calls),
+      log: (line) => logs.push(line),
+    });
+
+    expect(result.feeds.map((f) => f.feed)).toEqual([...SNIPEIT_PULL_FEEDS]);
+    expect(SNIPEIT_PULL_FEEDS).toEqual(expect.arrayContaining(['licenses', 'license_seats', 'accessories', 'accessory_checkouts', 'consumables', 'consumable_checkouts', 'components', 'component_assets']));
+
+    // License 300 has 4 seats at page size 2 -> 2 pages; the 5th seat belongs to license 301.
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(expect.arrayContaining([
+      '/api/v1/licenses/300/seats',
+      '/api/v1/licenses/301/seats',
+      '/api/v1/accessories/400/checkedout',
+      '/api/v1/consumables/500/users',
+      '/api/v1/components/600/assets',
+    ]));
+    expect(calls.filter((c) => c.url.includes('/licenses/300/seats'))).toHaveLength(2);
+    expect(result.data.license_seats).toHaveLength(5);
+    expect(result.data.license_seats!.filter((seat) => String(seat.license_id) === '300')).toHaveLength(4);
+    expect(result.data.accessory_checkouts!.every((row) => String(row.accessory_id) === '400')).toBe(true);
+    expect(result.data.component_assets![0]).toMatchObject({ component_id: 600 });
+
+    for (const call of calls) {
+      expect(call.method).toBe('GET');
+      expect(call.auth).toBe(`Bearer ${SECRET_TOKEN}`);
+    }
+
+    // The product key is dropped at pull time: not in memory results, not on disk, not in logs.
+    expect(result.data.licenses![0]).not.toHaveProperty('product_key');
+    expect(result.data.licenses![0]).toMatchObject({ product_key_withheld: true });
+    for (const file of readdirSync(outDir)) {
+      const content = readFileSync(join(outDir, file), 'utf8');
+      expect(content).not.toContain(PRODUCT_KEY_SECRET);
+      expect(content).not.toContain(SECRET_TOKEN);
+    }
+    expect(logs.join('\n')).not.toContain(PRODUCT_KEY_SECRET);
+  });
+
+  it('maps licenses, seat holders, stock locations, product stock and stock checkouts into a valid package with dates preserved', async () => {
+    const dataset = part2Dataset();
+    const outputPath = join(workDir, 'snipeit-part2.amp');
+    const { produced } = await pullAndProduceSnipeItAmp(
+      {
+        baseUrl: 'https://snipeit.example.test',
+        apiToken: SECRET_TOKEN,
+        fetchImpl: createMockSnipeItFetch(dataset, []),
+      },
+      { outputPath, namespace: 'part2', defaultCurrency: 'EUR' },
+    );
+
+    const validation = validateAmpPackage(outputPath);
+    expect(validation.diagnostics).toEqual([]);
+    expect(validation.valid).toBe(true);
+    expect(produced.rowCounts).toMatchObject({ licenses: 2, stock_locations: 3, product_stock: 3, products: 3 });
+
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const licenses = reader.allRows('licenses');
+      const office = licenses.find((l) => l.source_record_id === '300')!;
+      expect(office).toMatchObject({
+        name: 'Office Suite & Teams',
+        organization_package_record_id: 'snipeit-org-10',
+        manufacturer: 'Microsoft',
+        vendor_name: 'CDW Corporation',
+        seats: 4,
+        licensed_to_email: 'it@acme.example',
+        purchase_date: '2025-01-15',
+        expiration_date: '2026-01-14',
+        purchase_cost_minor: 30000,
+        order_number: 'PO-LIC-1',
+        notes: 'Annual & renewable',
+        reassignable: 1,
+      });
+      // Snipe-IT lists every seat (free ones too); the orphan license has no company.
+      expect(licenses.find((l) => l.source_record_id === '301')).toMatchObject({ organization_package_record_id: null, seats: 1 });
+
+      // The product key is withheld everywhere and recorded as a secret exclusion.
+      const packageText = readFileSync(outputPath).toString('latin1');
+      expect(packageText).not.toContain(PRODUCT_KEY_SECRET);
+      expect(JSON.stringify(reader.allRows('licenses'))).not.toContain(PRODUCT_KEY_SECRET);
+      expect(reader.allRows('exclusions')).toEqual([
+        expect.objectContaining({ entity_type: 'licenses', entity_package_record_id: 'snipeit-license-300', reason: 'secret' }),
+      ]);
+
+      // One stock location per Snipe-IT location: Acme HQ is client-owned and linked to its AMP location;
+      // the company-less "Supply Cage" becomes an MSP-owned stock location.
+      const stockLocations = reader.allRows('stock_locations');
+      expect(stockLocations).toHaveLength(3);
+      // The component names no location, so it lands in a stock location owned by its company.
+      expect(stockLocations.find((l) => l.source_record_id === 'none:10')).toMatchObject({ organization_package_record_id: 'snipeit-org-10', location_package_record_id: null });
+      expect(stockLocations.find((l) => l.name === 'Acme HQ')).toMatchObject({
+        source_record_id: 'location:20',
+        organization_package_record_id: 'snipeit-org-10',
+        location_package_record_id: 'snipeit-loc-20',
+      });
+      expect(stockLocations.find((l) => l.name === 'Supply Cage')).toMatchObject({
+        source_record_id: 'location:77',
+        organization_package_record_id: null,
+        location_package_record_id: null,
+      });
+
+      // Products keep the SKU, and opening stock = Snipe-IT remaining + what the checkouts draw out.
+      const products = reader.allRows('products');
+      expect(products.map((p) => p.source_record_id).sort()).toEqual(['accessory:400', 'component:600', 'consumable:500']);
+      expect(products.find((p) => p.source_record_id === 'accessory:400')).toMatchObject({ sku: 'CHG-90', cost_minor: 4500 });
+      const stock = reader.allRows('product_stock');
+      expect(stock.find((r) => r.stock_role === 'accessory')).toMatchObject({ quantity_on_hand: 10 }); // 8 remaining + 2 out
+      expect(stock.find((r) => r.stock_role === 'consumable')).toMatchObject({ quantity_on_hand: 20 }); // 17 + 1 + 2 issued
+      expect(stock.find((r) => r.stock_role === 'component')).toMatchObject({ quantity_on_hand: 5 }); // 4 + 1 installed
+
+      const checkouts = reader.allRows('checkouts');
+      const seat = (seatId: string) => checkouts.find((c) => c.source_record_id === `seat:300:${seatId}`)!;
+      expect(seat('3001')).toMatchObject({ item_kind: 'license', item_package_record_id: 'snipeit-license-300', holder_kind: 'contact', holder_contact_package_record_id: 'snipeit-contact-30', checked_out_at: '2025-02-01T08:00:00Z', is_open: 1 });
+      expect(seat('3002')).toMatchObject({ holder_kind: 'asset', holder_asset_package_record_id: 'snipeit-asset-100' });
+      expect(seat('3003')).toMatchObject({ holder_kind: 'user', holder_user_email: 'alex@msp.example' });
+      expect(checkouts.find((c) => String(c.source_record_id).startsWith('seat:300:3004'))).toBeUndefined(); // free seat
+      expect(checkouts.find((c) => String(c.source_record_id).startsWith('seat:301'))).toBeUndefined();
+      expect(produced.diagnostics.some((d) => d.code === 'SNIPEIT_SEAT_HOLDER_UNRESOLVED')).toBe(true);
+
+      const accessoryOut = checkouts.find((c) => c.source_record_id === 'accessory:400:4001')!;
+      expect(accessoryOut).toMatchObject({
+        item_kind: 'product',
+        item_package_record_id: 'snipeit-accessory-400',
+        stock_location_package_record_id: 'snipeit-stockloc-location-20',
+        holder_kind: 'contact',
+        holder_contact_package_record_id: 'snipeit-contact-30',
+        quantity: 1,
+        checked_out_at: '2025-03-05T10:00:00Z',
+        checkout_note: 'Spare charger',
+        is_open: 1,
+        checked_in_at: null,
+      });
+      expect(checkouts.find((c) => c.source_record_id === 'accessory:400:4002')).toMatchObject({ holder_kind: 'location', holder_location_package_record_id: 'snipeit-loc-20' });
+
+      // Consumables are issued: closed at checkout time, holder resolved from username.
+      const issuedByName = checkouts.find((c) => c.source_record_id === 'consumable:500:5001')!;
+      expect(issuedByName).toMatchObject({ holder_kind: 'contact', holder_contact_package_record_id: 'snipeit-contact-30', is_open: 0, checked_in_at: '2025-04-01T09:00:00Z', checked_out_at: '2025-04-01T09:00:00Z' });
+      expect(checkouts.find((c) => c.source_record_id === 'consumable:500:5002')).toMatchObject({ quantity: 2, is_open: 0 });
+
+      // Components are installed into assets.
+      expect(checkouts.find((c) => c.source_record_id === 'component:600:6001')).toMatchObject({
+        item_kind: 'product',
+        holder_kind: 'asset',
+        holder_asset_package_record_id: 'snipeit-asset-100',
+        checked_out_at: '2025-05-01T09:00:00Z',
+        checkout_note: 'Upgrade',
+      });
+
+      // External identifiers exist for each new entity.
+      const ext = reader.allRows('external_identifiers');
+      for (const entity of ['licenses', 'stock_locations', 'products', 'product_stock'] as const) {
+        expect(ext.some((row) => row.entity_type === entity && row.namespace === 'snipeit:part2')).toBe(true);
+      }
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('is deterministic across repeated pulls and still produces packages from dumps without part-2 feeds', async () => {
+    const dataset = part2Dataset();
+    const identifiers = async (name: string) => {
+      const outputPath = join(workDir, name);
+      await pullAndProduceSnipeItAmp(
+        { baseUrl: 'https://snipeit.example.test', apiToken: SECRET_TOKEN, fetchImpl: createMockSnipeItFetch(dataset, []) },
+        { outputPath, namespace: 'part2', defaultCurrency: 'EUR' },
+      );
+      const reader = new AmpSqliteReader(outputPath);
+      try {
+        return reader.allRows('external_identifiers').map((row) => `${row.entity_type}:${row.value}`).sort();
+      } finally {
+        reader.close();
+      }
+    };
+    expect(await identifiers('part2-a.amp')).toEqual(await identifiers('part2-b.amp'));
+
+    // Datasets recorded before part 2 have none of the new keys.
+    const legacyOutput = join(workDir, 'part1-only.amp');
+    const legacy = sampleDataset();
+    delete (legacy as Partial<SnipeItFeedDataset>).licenses;
+    const { rowCounts } = await produceSnipeItAmpFromDataset(legacy, { outputPath: legacyOutput, namespace: 'legacy', defaultCurrency: 'EUR' });
+    expect(rowCounts.licenses).toBeUndefined();
+    expect(rowCounts.stock_locations).toBeUndefined();
+    expect(validateAmpPackage(legacyOutput).valid).toBe(true);
   });
 });
