@@ -306,7 +306,7 @@
   {
     "id": "F038",
     "description": "Migration seeds the Assets notification category, its subtypes, and checkout receipt, check-in receipt, acceptance request, check-in reminder and overdue email templates in every supported locale",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E3"
     ]
@@ -314,7 +314,7 @@
   {
     "id": "F039",
     "description": "Asset email subscriber sends checkout and check-in receipts to contact and user holders when enabled and requested",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -347,7 +347,7 @@
   {
     "id": "F043",
     "description": "Location and asset holders receive no email; effective-contact notification follows the notify-effective-holder setting",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E5"
     ]

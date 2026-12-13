@@ -3,14 +3,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import type { IClientLocation } from '@alga-psa/types';
+import type { CheckoutHolderKind, IClientLocation } from '@alga-psa/types';
 import type { CheckInResult } from '@alga-psa/shared/models/assetCheckoutModel';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkInAsset } from '../../actions/assetCheckoutActions';
+import { getAssetCheckoutSettings } from '../../actions/assetCheckoutSettingsActions';
 import { assetActionErrorMessage, isAssetActionError } from '../../actions/assetActionErrors';
 import { getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
@@ -28,6 +30,11 @@ export interface CheckInDialogProps {
   checkoutId: string;
   currentStatus?: string | null;
   holderSummary?: React.ReactNode;
+  /**
+   * Kind of the current holder. The receipt checkbox shows for contact and user holders, and for
+   * location/asset holders when the tenant notifies the effective holder. Omit to hide it.
+   */
+  holderKind?: CheckoutHolderKind | null;
   onCheckedIn?: (result: CheckInResult) => void;
 }
 
@@ -48,6 +55,7 @@ export function CheckInDialog({
   checkoutId,
   currentStatus,
   holderSummary,
+  holderKind,
   onCheckedIn,
 }: CheckInDialogProps) {
   const { t } = useTranslation('msp/assets');
@@ -61,12 +69,16 @@ export function CheckInDialog({
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const userTouchedStatusRef = useRef(false);
+  const [emailOnCheckin, setEmailOnCheckin] = useState(false);
+  const [notifyEffectiveHolder, setNotifyEffectiveHolder] = useState(false);
+  const [notifyHolderChoice, setNotifyHolderChoice] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     userTouchedStatusRef.current = false;
     setNote('');
     setLocationChoice(KEEP_CURRENT_LOCATION);
+    setNotifyHolderChoice(null);
     setErrorMessage(null);
     setStatus(resolveDefaultCheckInStatus(statuses, currentStatus));
   }, [isOpen, currentStatus]);
@@ -76,6 +88,23 @@ export function CheckInDialog({
     if (!isOpen || userTouchedStatusRef.current || statuses === null) return;
     setStatus(resolveDefaultCheckInStatus(statuses, currentStatus));
   }, [isOpen, statuses, currentStatus]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void getAssetCheckoutSettings()
+      .then((result) => {
+        if (!active || !result || isAssetActionError(result)) return;
+        setEmailOnCheckin(result.email_holders_on_checkin === true);
+        setNotifyEffectiveHolder(result.notify_effective_holder === true);
+      })
+      .catch((error) => {
+        console.error('Error loading asset checkout settings:', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !clientId) return;
@@ -121,6 +150,14 @@ export function CheckInDialog({
 
   const formId = `${id}-form`;
 
+  const canEmailHolder =
+    emailOnCheckin
+    && (holderKind === 'contact'
+      || holderKind === 'user'
+      || ((holderKind === 'location' || holderKind === 'asset') && notifyEffectiveHolder));
+  // Same default as check-out: on for contact holders, opt-in for the rest.
+  const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
@@ -135,6 +172,7 @@ export function CheckInDialog({
         note: trimmedNote,
         status: status || undefined,
         ...(locationId ? { locationId } : {}),
+        ...(notifyHolder ? { notifyHolder: true } : {}),
       });
 
       if (isAssetActionError(result)) {
@@ -255,6 +293,16 @@ export function CheckInDialog({
               rows={3}
             />
           </div>
+
+          {canEmailHolder ? (
+            <Checkbox
+              id={`${id}-email-holder`}
+              label={t('assetCheckouts.checkIn.emailHolderLabel', { defaultValue: 'Email the holder' })}
+              checked={notifyHolder}
+              onChange={(event) => setNotifyHolderChoice(event.target.checked)}
+              disabled={saving}
+            />
+          ) : null}
 
           {errorMessage ? (
             <div

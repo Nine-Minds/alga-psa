@@ -133,6 +133,7 @@ export const assetCheckedOutEventPayloadSchema = BaseDomainEventPayloadSchema.ex
   note: z.string().optional(),
   transfer: z.boolean().optional(),
   previousCheckoutId: uuidSchema('Previous Checkout ID').optional(),
+  notifyHolder: z.boolean().optional().describe('The dialog asked for a holder receipt email; missing means false'),
 }).describe('Payload for ASSET_CHECKED_OUT');
 
 export type AssetCheckedOutEventPayload = z.infer<typeof assetCheckedOutEventPayloadSchema>;
@@ -157,6 +158,7 @@ export const assetCheckedInEventPayloadSchema = BaseDomainEventPayloadSchema.ext
   previousStatus: z.string().min(1).optional(),
   locationId: clientLocationIdSchema.optional(),
   transfer: z.boolean().optional(),
+  notifyHolder: z.boolean().optional().describe('The dialog asked for a holder receipt email; missing means false'),
 }).describe('Payload for ASSET_CHECKED_IN');
 
 export type AssetCheckedInEventPayload = z.infer<typeof assetCheckedInEventPayloadSchema>;

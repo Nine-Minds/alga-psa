@@ -14,6 +14,7 @@ import type { CheckOutResult, CheckoutHolderRef } from '@alga-psa/shared/models/
 import { toCalendarDateString } from '@alga-psa/core';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -148,6 +149,10 @@ export function CheckOutDialog({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Tenant receipt settings (loaded with the checkout settings) and the technician's explicit choice.
+  const [emailOnCheckout, setEmailOnCheckout] = useState(false);
+  const [notifyEffectiveHolder, setNotifyEffectiveHolder] = useState(false);
+  const [notifyHolderChoice, setNotifyHolderChoice] = useState<boolean | null>(null);
 
   const [contacts, setContacts] = useState<IContact[]>([]);
   const [locations, setLocations] = useState<IClientLocation[]>([]);
@@ -168,6 +173,7 @@ export function CheckOutDialog({
     setSelectedAssetLabel('');
     setExpectedCheckinDate(undefined);
     setNote('');
+    setNotifyHolderChoice(null);
     setErrorMessage(null);
   }, [isOpen, initialKind, clientId, isMspOwned]);
 
@@ -208,6 +214,8 @@ export function CheckOutDialog({
       .then((result) => {
         if (!active || expectedCheckinTouchedRef.current) return;
         if (!result || isAssetActionError(result)) return;
+        setEmailOnCheckout(result.email_holders_on_checkout === true);
+        setNotifyEffectiveHolder(result.notify_effective_holder === true);
         const defaultDays = result.default_checkout_period_days;
         if (typeof defaultDays === 'number' && Number.isInteger(defaultDays) && defaultDays >= 1) {
           const today = new Date();
@@ -301,6 +309,7 @@ export function CheckOutDialog({
     setHolderId(!isMspOwned && nextKind === 'client' ? clientId : '');
     setTargetClientId('');
     setSelectedAssetLabel('');
+    setNotifyHolderChoice(null);
     setErrorMessage(null);
   };
 
@@ -320,6 +329,17 @@ export function CheckOutDialog({
   };
 
   const formId = `${id}-form`;
+
+  // Only the default asset flow sends receipts. A contact or user holder can receive mail directly;
+  // location/asset holders only through their effective contact, when the tenant allows that.
+  const canEmailHolder =
+    !onConfirm
+    && emailOnCheckout
+    && (holderKind === 'contact'
+      || holderKind === 'user'
+      || ((holderKind === 'location' || holderKind === 'asset') && notifyEffectiveHolder));
+  // PRD: default on for contact holders only; every other eligible holder is opt-in.
+  const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -359,6 +379,7 @@ export function CheckOutDialog({
         note: trimmedNote,
         source: 'manual',
         transfer,
+        ...(notifyHolder ? { notifyHolder: true } : {}),
       });
 
       if (isAssetActionError(result)) {
@@ -691,6 +712,16 @@ export function CheckOutDialog({
               rows={3}
             />
           </div>
+
+          {canEmailHolder ? (
+            <Checkbox
+              id={`${id}-email-holder`}
+              label={t('assetCheckouts.checkOut.emailHolderLabel', { defaultValue: 'Email the holder' })}
+              checked={notifyHolder}
+              onChange={(event) => setNotifyHolderChoice(event.target.checked)}
+              disabled={saving}
+            />
+          ) : null}
 
           {extraFields}
         </form>

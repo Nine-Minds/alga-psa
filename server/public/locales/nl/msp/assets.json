@@ -2640,7 +2640,8 @@
       "transferSubmit": "Overdragen",
       "transferring": "Overdragen...",
       "transferSuccess": "Asset overgedragen",
-      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven."
+      "clientOwnedClientHint": "Klanteigen assets kunnen alleen aan hun eigen klant worden uitgegeven.",
+      "emailHolderLabel": "De houder een e-mail sturen"
     },
     "checkIn": {
       "title": "Asset innemen",
@@ -2657,7 +2658,8 @@
       },
       "errors": {
         "failed": "Kan asset niet innemen."
-      }
+      },
+      "emailHolderLabel": "De houder een e-mail sturen"
     },
     "panel": {
       "title": "Uitgiften",

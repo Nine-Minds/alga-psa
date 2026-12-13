@@ -2640,7 +2640,8 @@
       "transferSubmit": "Übertragen",
       "transferring": "Wird übertragen...",
       "transferSuccess": "Asset übertragen",
-      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden."
+      "clientOwnedClientHint": "Kundeneigene Assets können nur an ihren eigenen Kunden ausgegeben werden.",
+      "emailHolderLabel": "Inhaber per E-Mail benachrichtigen"
     },
     "checkIn": {
       "title": "Asset zurücknehmen",
@@ -2657,7 +2658,8 @@
       },
       "errors": {
         "failed": "Asset konnte nicht zurückgenommen werden."
-      }
+      },
+      "emailHolderLabel": "Inhaber per E-Mail benachrichtigen"
     },
     "panel": {
       "title": "Ausgaben",

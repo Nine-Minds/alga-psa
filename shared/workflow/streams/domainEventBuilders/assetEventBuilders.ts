@@ -264,6 +264,7 @@ export function buildAssetCheckedOutPayload(params: {
   note?: string | null;
   transfer?: boolean | null;
   previousCheckoutId?: string | null;
+  notifyHolder?: boolean | null;
 }): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_OUT'> {
   const holderName = nonEmptyString(params.holderName);
   return builtWorkflowPayload('ASSET_CHECKED_OUT', {
@@ -284,6 +285,7 @@ export function buildAssetCheckedOutPayload(params: {
     ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
     ...(params.transfer != null ? { transfer: params.transfer } : {}),
     ...(params.previousCheckoutId ? { previousCheckoutId: params.previousCheckoutId } : {}),
+    ...(params.notifyHolder === true ? { notifyHolder: true } : {}),
   });
 }
 
@@ -307,6 +309,7 @@ export function buildAssetCheckedInPayload(params: {
   previousStatus?: string | null;
   locationId?: string | null;
   transfer?: boolean | null;
+  notifyHolder?: boolean | null;
 }): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_IN'> {
   const holderName = nonEmptyString(params.holderName);
   const status = nonEmptyString(params.status);
@@ -331,6 +334,7 @@ export function buildAssetCheckedInPayload(params: {
     ...(previousStatus ? { previousStatus } : {}),
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.transfer != null ? { transfer: params.transfer } : {}),
+    ...(params.notifyHolder === true ? { notifyHolder: true } : {}),
   });
 }
 
