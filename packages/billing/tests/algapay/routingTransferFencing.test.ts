@@ -620,4 +620,169 @@ describe('S4 — Authorized installation transfer, reconciliation, and stale-wri
       s.gate.assertAllowed({ tenant: TENANT_A, connectionId: connected.view.connectionId }),
     ).rejects.toMatchObject({ code: 'stale_writer_generation' });
   });
+
+  it('enforces merchantRef and provider expectations in the default-mapping resolution branch', async () => {
+    const s = build(CONFIG_OLD);
+    const connected = await connectMerchant(s, TENANT_A, {
+      merchant: { merchant_id: 'merch_default_alpha', display_name: 'Default Alpha' },
+    });
+
+    // Matching merchantRef + provider against tenant default succeeds.
+    const matched = await assertAlgaPayPublishAllowed(s.db.store, s.config, {
+      tenant: TENANT_A,
+      merchantRef: 'merch_default_alpha',
+      provider: ALGAPAY_PROVIDER,
+    });
+    expect(matched).toMatchObject({
+      connectionId: connected.view.connectionId,
+      mappingId: connected.mapping.mapping_id,
+      merchantRef: 'merch_default_alpha',
+      provider: ALGAPAY_PROVIDER,
+    });
+
+    // Mismatched merchantRef or provider on default resolution throws immutable_routing.
+    await expect(
+      assertAlgaPayPublishAllowed(s.db.store, s.config, {
+        tenant: TENANT_A,
+        merchantRef: 'merch_expected_other',
+      }),
+    ).rejects.toMatchObject({ code: 'immutable_routing' });
+
+    await expect(
+      assertAlgaPayPublishAllowed(s.db.store, s.config, {
+        tenant: TENANT_A,
+        provider: 'other_provider',
+      }),
+    ).rejects.toMatchObject({ code: 'immutable_routing' });
+
+    // pinInvoiceDelegation with mismatched route.merchantRef or route.provider rejects and inserts nothing.
+    const invoice1 = randomUUID();
+    await expect(
+      pinInvoiceDelegation(s.db.store, s.config, {
+        tenant: TENANT_A,
+        invoiceId: invoice1,
+        route: { merchantRef: 'merch_expected_other' },
+      }),
+    ).rejects.toMatchObject({ code: 'immutable_routing' });
+
+    await expect(
+      pinInvoiceDelegation(s.db.store, s.config, {
+        tenant: TENANT_A,
+        invoiceId: invoice1,
+        route: { provider: 'other_provider' },
+      }),
+    ).rejects.toMatchObject({ code: 'immutable_routing' });
+
+    expect(await s.db.store.findDelegationByInvoiceId(TENANT_A, invoice1)).toBeNull();
+  });
+
+  it('recovers from an interrupted cross-installation transfer exchange (409 approval_already_exchanged) and completes reconciliation', async () => {
+    const sOld = build(CONFIG_OLD);
+    const connected = await connectMerchant(sOld, TENANT_A, {
+      merchant: { merchant_id: 'merch_crash_rec', display_name: 'Crash Recovery MSP' },
+    });
+    const invoiceId = randomUUID();
+    const { delegation } = await pinInvoiceDelegation(sOld.db.store, sOld.config, {
+      tenant: TENANT_A,
+      invoiceId,
+    });
+    const remoteReq = await sOld.gate.execute(
+      { tenant: TENANT_A, delegationId: delegation.delegation_id },
+      ({ client }) => client.createPaymentRequest(samplePaymentRequest(invoiceId)),
+    );
+
+    // Initiate cross-installation transfer to CONFIG_NEW.
+    const sNew = build(CONFIG_NEW, { db: sOld.db, secrets: sOld.secrets });
+    await sNew.service.initiateTransfer(TENANT_A, connected.view.connectionId, { reason: 'transfer' });
+    const handleName = algaPayPollHandleSecretName(connected.view.connectionId);
+    const handle = (await sNew.secrets.secrets.get(TENANT_A, handleName))!;
+    await control('algapay/actions/approve-onboarding', { pollHandle: handle });
+
+    // Simulate a crash after remote exchangeConnection succeeded and rotated credentials were persisted,
+    // before the DB transaction committed (so DB still has pre-transfer installation_ref & awaiting_approval).
+    let crashOnce = true;
+    const baseStore = sNew.db.store;
+    const crashingStore: typeof baseStore = {
+      ...baseStore,
+      transaction: (tenant, fn) =>
+        baseStore.transaction(tenant, (tx) =>
+          fn({
+            ...tx,
+            update: async (t, id, patch) => {
+              if (crashOnce && patch.capabilities?.transfer?.state === 'reconciliation_pending') {
+                crashOnce = false;
+                throw new Error('simulated crash before DB commit');
+              }
+              return tx.update(t, id, patch);
+            },
+          }),
+        ),
+    };
+    const crashingService = new AlgaPayConnectionService({
+      config: CONFIG_NEW,
+      store: crashingStore,
+      secrets: sNew.secrets.secrets,
+      clock: now,
+      clientFactory: sNew.clientFactory,
+    });
+
+    await expect(crashingService.completeTransferExchange(TENANT_A, connected.view.connectionId)).rejects.toThrow(
+      'simulated crash before DB commit',
+    );
+
+    // DB rolled back: still pre-transfer installation_ref and transfer.state = 'awaiting_approval',
+    // while poll handle and rotated gen-2 credentials are both present in the secret store.
+    const rowAfterCrash = (await sNew.db.store.findById(TENANT_A, connected.view.connectionId))!;
+    expect(rowAfterCrash.installation_ref).toBe(deriveInstallationRef(CONFIG_OLD));
+    expect(rowAfterCrash.capabilities.transfer?.state).toBe('awaiting_approval');
+    expect(await sNew.secrets.secrets.get(TENANT_A, handleName)).toBe(handle);
+
+    // Retry completeTransferExchange / poll: simulator answers 409 approval_already_exchanged,
+    // service recovers via getCurrentConnection() + assertTransferIdentity(), advances transfer to
+    // reconciliation_pending with rotated_writer_generation=2, and keeps mapping `transferring`.
+    const recovered = await sNew.service.completeTransferExchange(TENANT_A, connected.view.connectionId);
+    expect(recovered.transferState).toBe('reconciliation_pending');
+    expect(recovered.writerGeneration).toBe(2);
+    expect(recovered.usable).toBe(false);
+    expect(await sNew.secrets.secrets.get(TENANT_A, handleName)).toBeUndefined();
+
+    const rowAfterRecovery = (await sNew.db.store.findById(TENANT_A, connected.view.connectionId))!;
+    expect(rowAfterRecovery.installation_ref).toBe(deriveInstallationRef(CONFIG_NEW));
+    expect(rowAfterRecovery.capabilities.transfer).toMatchObject({
+      state: 'reconciliation_pending',
+      rotated_writer_generation: 2,
+    });
+    expect(await sNew.db.store.findMappingById(TENANT_A, connected.mapping.mapping_id)).toMatchObject({
+      status: 'transferring',
+      writer_generation: 2,
+    });
+
+    // Still fenced before snapshot reconciliation.
+    await expect(
+      sNew.gate.assertAllowed({ tenant: TENANT_A, delegationId: delegation.delegation_id }),
+    ).rejects.toMatchObject({ code: 'transfer_reconciliation_pending' });
+
+    // Reconcile transfer via snapshot -> unblocks generation 2 and allows publishing.
+    const reconciled = await sNew.service.reconcileTransfer(TENANT_A, connected.view.connectionId);
+    expect(reconciled.writerGeneration).toBe(2);
+    expect(reconciled.reconciledDelegationCount).toBe(1);
+    expect(reconciled.view.transferState).toBeNull();
+    expect(reconciled.view.usable).toBe(true);
+
+    const updatedDel = await sNew.db.store.findDelegationById(TENANT_A, delegation.delegation_id);
+    expect(updatedDel).toMatchObject({
+      remote_request_id: remoteReq.request_id,
+      writer_generation: 2,
+    });
+
+    const newInvoice = randomUUID();
+    const published = await sNew.gate.execute(
+      { tenant: TENANT_A, connectionId: connected.view.connectionId },
+      ({ client, route }) => {
+        expect(route.writerGeneration).toBe(2);
+        return client.createPaymentRequest(samplePaymentRequest(newInvoice));
+      },
+    );
+    expect(published.external_reference).toBe(newInvoice);
+  });
 });

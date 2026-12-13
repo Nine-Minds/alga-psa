@@ -638,6 +638,8 @@ export class AlgaPayConnectionService {
         return this.endFlow(tx, tenant, row, 'expired');
       }
 
+      const pendingTransfer = caps.transfer?.state === 'awaiting_approval' ? caps.transfer : null;
+
       let result;
       try {
         result = await this.client().exchangeConnection({ poll_handle: handle });
@@ -647,10 +649,21 @@ export class AlgaPayConnectionService {
           if (error.code === 'onboarding_abandoned') return this.endFlow(tx, tenant, row, 'abandoned');
           if (error.code === 'approval_already_exchanged') {
             // A prior exchange succeeded but was not fully applied; credentials are already stored.
-            await this.deps.secrets.delete(tenant, handleName);
             const stored = await this.deps.secrets.get(tenant, algaPayCredentialsSecretName(row.connection_id));
             if (!stored) return this.endFlow(tx, tenant, row, 'abandoned');
-            return toConnectionView(await this.applyRemoteState(tx, tenant, row));
+            if (pendingTransfer) {
+              const current = await this.withCredentials(
+                row,
+                this.persistedHolder(tenant, row.connection_id),
+                (client) => client.getCurrentConnection(),
+              );
+              const updated = await this.applyTransferExchangeState(tx, tenant, row, pendingTransfer, current);
+              await this.deps.secrets.delete(tenant, handleName);
+              return toConnectionView(updated);
+            }
+            const updated = await this.applyRemoteState(tx, tenant, row);
+            await this.deps.secrets.delete(tenant, handleName);
+            return toConnectionView(updated);
           }
         }
         throw error;
@@ -658,7 +671,6 @@ export class AlgaPayConnectionService {
 
       if (result.status === 'pending_approval') return toConnectionView(row);
 
-      const pendingTransfer = caps.transfer?.state === 'awaiting_approval' ? caps.transfer : null;
       if (pendingTransfer) {
         this.assertTransferIdentity(row, pendingTransfer.target_installation_ref, result.connection);
         if (result.connection.writer_generation <= pendingTransfer.previous_writer_generation) {
@@ -673,26 +685,8 @@ export class AlgaPayConnectionService {
           algaPayCredentialsSecretName(row.connection_id),
           JSON.stringify(result.credentials),
         );
-        const patch = mapConnectionCurrentToPatch(result.connection, caps);
-        patch.installation_ref = result.connection.installation_reference;
-        patch.capabilities = {
-          ...patch.capabilities,
-          flow: { state: 'none', expires_at: null },
-          writer_fenced: null,
-          transfer: {
-            ...pendingTransfer,
-            state: 'reconciliation_pending',
-            rotated_writer_generation: result.connection.writer_generation,
-            exchanged_at: this.clock().toISOString(),
-          },
-        };
-        const updated = await tx.update(tenant, row.connection_id, patch);
-        await this.syncMappingAfterExchange(tx, tenant, updated, result.connection, { keepTransferring: true });
+        const updated = await this.applyTransferExchangeState(tx, tenant, row, pendingTransfer, result.connection);
         await this.deps.secrets.delete(tenant, handleName);
-        if (updated.status === 'disconnected') {
-          await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
-          await this.cleanupAfterRemoteDisconnect(tenant, updated);
-        }
         return toConnectionView(updated);
       }
 
@@ -713,6 +707,43 @@ export class AlgaPayConnectionService {
       }
       return toConnectionView(updated);
     });
+  }
+
+  private async applyTransferExchangeState(
+    tx: AlgaPayConnectionTx,
+    tenant: string,
+    row: AlgapayConnectionRow,
+    pendingTransfer: NonNullable<AlgapayConnectionStateJson['transfer']>,
+    current: ConnectionCurrent,
+  ): Promise<AlgapayConnectionRow> {
+    this.assertTransferIdentity(row, pendingTransfer.target_installation_ref, current);
+    if (current.writer_generation <= pendingTransfer.previous_writer_generation) {
+      throw new AlgaPayConnectionError(
+        'stale_writer_generation',
+        `Transfer exchange did not advance writer generation (previous ${pendingTransfer.previous_writer_generation}, received ${current.writer_generation}).`,
+        row.status,
+      );
+    }
+    const patch = mapConnectionCurrentToPatch(current, row.capabilities ?? {});
+    patch.installation_ref = current.installation_reference;
+    patch.capabilities = {
+      ...patch.capabilities,
+      flow: { state: 'none', expires_at: null },
+      writer_fenced: null,
+      transfer: {
+        ...pendingTransfer,
+        state: 'reconciliation_pending',
+        rotated_writer_generation: current.writer_generation,
+        exchanged_at: this.clock().toISOString(),
+      },
+    };
+    const updated = await tx.update(tenant, row.connection_id, patch);
+    await this.syncMappingAfterExchange(tx, tenant, updated, current, { keepTransferring: true });
+    if (updated.status === 'disconnected') {
+      await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
+      await this.cleanupAfterRemoteDisconnect(tenant, updated);
+    }
+    return updated;
   }
 
   private async endFlow(

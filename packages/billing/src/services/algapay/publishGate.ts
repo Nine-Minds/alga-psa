@@ -220,20 +220,6 @@ export async function assertAlgaPayPublishAllowed(
         { connectionId: input.connectionId, mappingId: input.mappingId },
       );
     }
-    if (input.merchantRef !== undefined && mapping.merchant_ref !== input.merchantRef) {
-      throw new AlgaPayPublishGateError(
-        'immutable_routing',
-        'Specified merchant_ref does not match the merchant mapping.',
-        { connectionId: mapping.connection_id, mappingId: mapping.mapping_id },
-      );
-    }
-    if (input.provider !== undefined && mapping.provider !== input.provider) {
-      throw new AlgaPayPublishGateError(
-        'immutable_routing',
-        'Specified provider does not match the merchant mapping.',
-        { connectionId: mapping.connection_id, mappingId: mapping.mapping_id },
-      );
-    }
     connection = await reads.findById(tenant, mapping.connection_id);
     if (!connection) {
       throw new AlgaPayPublishGateError('not_found', 'AlgaPay connection not found.', {
@@ -263,20 +249,6 @@ export async function assertAlgaPayPublishAllowed(
       connMappings.find((m) => m.status === 'active') ??
       connMappings.find((m) => m.status === 'transferring') ??
       connMappings[0];
-    if (input.merchantRef !== undefined && mapping.merchant_ref !== input.merchantRef) {
-      throw new AlgaPayPublishGateError(
-        'immutable_routing',
-        'Specified merchant_ref does not match the connection merchant mapping.',
-        { connectionId: connection.connection_id, mappingId: mapping.mapping_id },
-      );
-    }
-    if (input.provider !== undefined && mapping.provider !== input.provider) {
-      throw new AlgaPayPublishGateError(
-        'immutable_routing',
-        'Specified provider does not match the connection merchant mapping.',
-        { connectionId: connection.connection_id, mappingId: mapping.mapping_id },
-      );
-    }
   } else {
     // Resolve tenant's active default merchant mapping.
     mapping = await reads.findDefaultMapping(tenant);
@@ -326,6 +298,24 @@ export async function assertAlgaPayPublishAllowed(
         connectionId: mapping.connection_id,
         mappingId: mapping.mapping_id,
       });
+    }
+  }
+
+  // Enforce caller-supplied merchant_ref / provider expectations uniformly across all non-delegation branches.
+  if (!delegation) {
+    if (input.merchantRef !== undefined && mapping.merchant_ref !== input.merchantRef) {
+      throw new AlgaPayPublishGateError(
+        'immutable_routing',
+        'Specified merchant_ref does not match the resolved merchant mapping.',
+        { connectionId: connection.connection_id, mappingId: mapping.mapping_id },
+      );
+    }
+    if (input.provider !== undefined && mapping.provider !== input.provider) {
+      throw new AlgaPayPublishGateError(
+        'immutable_routing',
+        'Specified provider does not match the resolved merchant mapping.',
+        { connectionId: connection.connection_id, mappingId: mapping.mapping_id },
+      );
     }
   }
 
