@@ -2584,7 +2584,8 @@
       "user": "Usuario",
       "location": "Ubicación",
       "asset": "Activo",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Aceptación pendiente",
@@ -2611,7 +2612,8 @@
       "transfer": "Transferir"
     },
     "badges": {
-      "overdue": "Vencido"
+      "overdue": "Vencido",
+      "requested": "Solicitado"
     },
     "states": {
       "open": "Abierto"
@@ -2688,6 +2690,32 @@
         "checkedIn": "Devuelto",
         "details": "Detalles"
       }
+    },
+    "internal": {
+      "usersGroup": "Usuarios del MSP",
+      "contactsGroup": "Contactos de la empresa",
+      "placeholder": "Seleccione un usuario del MSP o un contacto de la empresa",
+      "search": "Buscar personas...",
+      "empty": "No se encontraron personas internas"
+    },
+    "requests": {
+      "pendingApproval": "Solicitado, pendiente de aprobación",
+      "requestedBy": "Solicitado por {{name}}",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "approveSuccess": "Salida aprobada",
+      "approveFailed": "No se pudo aprobar la salida.",
+      "rejectTitle": "Rechazar solicitud de salida",
+      "rejectNoteLabel": "Motivo del rechazo",
+      "rejectNoteRequired": "Indique un motivo para rechazar esta solicitud.",
+      "rejectConfirm": "Rechazar solicitud",
+      "rejectSuccess": "Solicitud rechazada",
+      "rejectFailed": "No se pudo rechazar la solicitud.",
+      "requestCheckin": "Solicitar devolución",
+      "checkinRequestSuccess": "Devolución solicitada",
+      "checkinRequestFailed": "No se pudo solicitar la devolución.",
+      "checkinPending": "Devolución solicitada, pendiente de un aprobador",
+      "checkinRequestedBy": "Devolución solicitada por {{name}}"
     }
   },
   "holderEquipment": {

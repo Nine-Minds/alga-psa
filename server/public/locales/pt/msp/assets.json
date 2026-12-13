@@ -2584,7 +2584,8 @@
       "user": "Usuário",
       "location": "Local",
       "asset": "Ativo",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Aceite pendente",
@@ -2611,7 +2612,8 @@
       "transfer": "Transferir"
     },
     "badges": {
-      "overdue": "Em atraso"
+      "overdue": "Em atraso",
+      "requested": "Solicitado"
     },
     "states": {
       "open": "Em aberto"
@@ -2688,6 +2690,32 @@
         "checkedIn": "Devolvido",
         "details": "Detalhes"
       }
+    },
+    "internal": {
+      "usersGroup": "Utilizadores do MSP",
+      "contactsGroup": "Contactos da empresa",
+      "placeholder": "Selecione um utilizador do MSP ou um contacto da empresa",
+      "search": "Pesquisar pessoas...",
+      "empty": "Nenhuma pessoa interna encontrada"
+    },
+    "requests": {
+      "pendingApproval": "Solicitado, a aguardar aprovação",
+      "requestedBy": "Solicitado por {{name}}",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "approveSuccess": "Saída aprovada",
+      "approveFailed": "Falha ao aprovar a saída.",
+      "rejectTitle": "Rejeitar pedido de saída",
+      "rejectNoteLabel": "Motivo da rejeição",
+      "rejectNoteRequired": "Indique um motivo para rejeitar este pedido.",
+      "rejectConfirm": "Rejeitar pedido",
+      "rejectSuccess": "Pedido rejeitado",
+      "rejectFailed": "Falha ao rejeitar o pedido.",
+      "requestCheckin": "Solicitar devolução",
+      "checkinRequestSuccess": "Devolução solicitada",
+      "checkinRequestFailed": "Falha ao solicitar a devolução.",
+      "checkinPending": "Devolução solicitada, a aguardar um aprovador",
+      "checkinRequestedBy": "Devolução solicitada por {{name}}"
     }
   },
   "holderEquipment": {

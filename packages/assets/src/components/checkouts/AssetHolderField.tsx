@@ -47,6 +47,7 @@ export function AssetHolderField({
         ownership={ownership}
         excludeAssetId={excludeAssetId}
         kindHeading={heading}
+        showInternal={ownership === 'msp'}
         valueLabel={valueLabel}
         valueClientId={valueClientId}
         disabled={disabled}

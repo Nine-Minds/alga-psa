@@ -390,7 +390,7 @@
   {
     "id": "T042",
     "description": "Playwright: technician requests an MSP laptop for themselves, a manager approves from the Requested badge; admin checks a laptop out to a contractor contact of the MSP's own company from the Internal group",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F092",
       "F093"

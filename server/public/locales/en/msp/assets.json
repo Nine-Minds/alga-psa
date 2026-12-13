@@ -2584,7 +2584,8 @@
       "user": "User",
       "location": "Location",
       "asset": "Asset",
-      "client": "Client"
+      "client": "Client",
+      "internal": "Internal"
     },
     "acceptance": {
       "pending": "Acceptance pending",
@@ -2611,7 +2612,8 @@
       "transfer": "Transfer"
     },
     "badges": {
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "requested": "Requested"
     },
     "states": {
       "open": "Open"
@@ -2688,6 +2690,32 @@
         "checkedIn": "Checked in",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP users",
+      "contactsGroup": "Company contacts",
+      "placeholder": "Select an MSP user or company contact",
+      "search": "Search people...",
+      "empty": "No internal people found"
+    },
+    "requests": {
+      "pendingApproval": "Requested, awaiting approval",
+      "requestedBy": "Requested by {{name}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveSuccess": "Checkout approved",
+      "approveFailed": "Failed to approve checkout.",
+      "rejectTitle": "Reject checkout request",
+      "rejectNoteLabel": "Reason for rejection",
+      "rejectNoteRequired": "Enter a reason for rejecting this request.",
+      "rejectConfirm": "Reject request",
+      "rejectSuccess": "Request rejected",
+      "rejectFailed": "Failed to reject request.",
+      "requestCheckin": "Request check-in",
+      "checkinRequestSuccess": "Check-in requested",
+      "checkinRequestFailed": "Failed to request check-in.",
+      "checkinPending": "Check-in requested, awaiting an approver",
+      "checkinRequestedBy": "Check-in requested by {{name}}"
     }
   },
   "holderEquipment": {
