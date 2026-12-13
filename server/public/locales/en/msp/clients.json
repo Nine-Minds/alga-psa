@@ -1777,7 +1777,8 @@
         "agent": "Agent",
         "patching": "Patching",
         "coverage": "Coverage",
-        "assignedTo": "Assigned to"
+        "assignedTo": "Assigned to",
+        "heldBy": "Held by"
       },
       "details": {
         "local": "Local",

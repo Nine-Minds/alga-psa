@@ -28,7 +28,7 @@ import {
   recordStockMovement,
   timestampPayload,
 } from '../lib';
-import { createAndLinkDeliveredAsset, PendingAssetLink } from '../lib/assetLink';
+import { createAndLinkDeliveredAsset, DeliveredAssetWarning, PendingAssetLink } from '../lib/assetLink';
 import { assertFulfillableSo } from '../lib/salesOrderState';
 
 async function requireSoPerm(user: any, action: 'create' | 'read' | 'update' | 'delete'): Promise<void> {
@@ -544,7 +544,7 @@ export const fulfillSalesOrderLine = withAuth(
         } catch (e) {
           console.warn('Asset creation failed after delivery succeeded:', e);
           core.warnings.push(
-            `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
+            e instanceof DeliveredAssetWarning ? e.message : `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
           );
         }
       }

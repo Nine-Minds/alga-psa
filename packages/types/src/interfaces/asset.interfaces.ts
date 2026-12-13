@@ -117,6 +117,10 @@ export interface Asset {
   holder_kind?: CheckoutHolderKind | null;
   /** Direct holder ID from the checkouts ledger. */
   holder_id?: string | null;
+  /** Resolved display name of the direct holder; read-only, joined on list reads. */
+  holder_name?: string | null;
+  /** Owning client of the direct holder (location chip links); read-only. */
+  holder_client_id?: string | null;
   /** Derived accountable holder summary; read-only. */
   holder?: AssetHolderSummary | null;
   /** Display name of the assigned contact; read-only, joined on read. */
@@ -990,6 +994,11 @@ export interface HolderHeldAsset {
   held_via_asset_id: string | null;
   /** Display name of the parent asset when transitively held. */
   held_via_asset_name: string | null;
+  /** Direct holder of this asset (S37 chip): the queried holder itself, or the parent asset when transitive. */
+  holder_kind?: CheckoutHolderKind;
+  holder_id?: string;
+  holder_name?: string | null;
+  holder_client_id?: string | null;
 }
 
 export interface HolderHeldLicenseSeat {

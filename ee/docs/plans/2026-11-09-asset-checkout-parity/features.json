@@ -193,7 +193,7 @@
   {
     "id": "F024",
     "description": "Full asset form and quick-add offer a holder field for all kinds that checks out through the engine",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B7"
     ]
@@ -201,7 +201,7 @@
   {
     "id": "F025",
     "description": "Asset drawer, client Assets tab and contact page render the holder chip for all holder kinds",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B8"
     ]
@@ -792,7 +792,7 @@
   {
     "id": "F097",
     "description": "Receiving, inventory delivery that creates assets, and project staging install reuse an existing asset matched by serial then tag before creating one",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M1"
     ]
@@ -800,7 +800,7 @@
   {
     "id": "F098",
     "description": "Deploying staged or delivered equipment checks the asset out through the engine with source staging or delivery, and custody intake leaves an open checkout unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M2"
     ]

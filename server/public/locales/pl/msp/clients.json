@@ -1810,7 +1810,8 @@
         "agent": "Agent",
         "patching": "Poprawki",
         "coverage": "Zakres",
-        "assignedTo": "Przypisano do"
+        "assignedTo": "Przypisano do",
+        "heldBy": "Posiadacz"
       },
       "details": {
         "local": "Lokalny",
