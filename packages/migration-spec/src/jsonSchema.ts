@@ -8,7 +8,7 @@ import {
   type AmpEntityType,
 } from './tables';
 import { AMP_LIMITS } from './limits';
-import { AMP_CHECKOUT_HOLDER_KINDS, AMP_CHECKOUT_ITEM_KINDS, AMP_EXCLUSION_REASONS } from './types';
+import { AMP_CHECKOUT_HOLDER_KINDS, AMP_CHECKOUT_ITEM_KINDS, AMP_EXCLUSION_REASONS, AMP_STOCK_ROLES } from './types';
 
 /**
  * JSON Schema (draft 2020-12) for value/semantic validation of package rows.
@@ -205,6 +205,35 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     checkout_note: BOUNDED_TEXT,
     checkin_note: BOUNDED_TEXT,
     is_open: FLAG,
+    stock_location_package_record_id: NULLABLE_OPAQUE_ID,
+  },
+  licenses: {
+    organization_package_record_id: NULLABLE_OPAQUE_ID,
+    name: REQUIRED_TEXT,
+    manufacturer: BOUNDED_TEXT,
+    vendor_name: BOUNDED_TEXT,
+    seats: { type: ['integer', 'null'], minimum: 1, maximum: 1_000_000 },
+    licensed_to_name: BOUNDED_TEXT,
+    licensed_to_email: BOUNDED_TEXT,
+    purchase_date: DATE_ONLY,
+    purchase_cost_minor: MINOR_UNITS,
+    purchase_cost_currency: CURRENCY_CODE,
+    order_number: BOUNDED_TEXT,
+    expiration_date: DATE_ONLY,
+    termination_date: DATE_ONLY,
+    notes: BOUNDED_TEXT,
+    reassignable: FLAG,
+  },
+  stock_locations: {
+    organization_package_record_id: NULLABLE_OPAQUE_ID,
+    location_package_record_id: NULLABLE_OPAQUE_ID,
+    name: REQUIRED_TEXT,
+  },
+  product_stock: {
+    product_package_record_id: OPAQUE_ID,
+    stock_location_package_record_id: OPAQUE_ID,
+    stock_role: { type: 'string', enum: [...AMP_STOCK_ROLES] },
+    quantity_on_hand: { type: 'integer', minimum: 0, maximum: 1_000_000_000 },
   },
 };
 

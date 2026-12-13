@@ -333,7 +333,7 @@
   {
     "id": "T036",
     "description": "Integration: Snipe-IT connector against a recorded API fixture (emulator) previews mappings and applies hardware, users, locations, statuses, licenses, stock and open checkouts with dates preserved",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F077",
       "F078",

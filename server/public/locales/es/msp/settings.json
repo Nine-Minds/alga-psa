@@ -3239,7 +3239,10 @@
         "service_categories": "Categorías de servicio",
         "document_folder_rules": "Reglas de carpetas de documentos",
         "knowledge_article_clients": "Restricciones de clientes de artículos de la base de conocimientos",
-        "checkouts": "Asignaciones"
+        "checkouts": "Asignaciones",
+        "licenses": "Licencias",
+        "stock_locations": "Ubicaciones de inventario",
+        "product_stock": "Existencias de productos"
       },
       "states": {
         "uploaded": "Cargado",
@@ -3287,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Algunos importes de productos no tienen moneda y este inquilino no tiene una moneda de facturación predeterminada; configure una en los ajustes de facturación o agregue una columna de moneda.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "El cliente predeterminado configurado no existe en este inquilino.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Productos que coinciden con un SKU existente: {{count}}. Se vincularán y se dejarán sin cambios, sin crearlos de nuevo.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Productos existentes que pasarán a controlar existencias con el rol de Snipe-IT: {{count}}. Sus existencias en la ubicación vinculada se ajustan a la cantidad de Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Filas de la lista de precios del proveedor sin un producto existente o preparado que coincida con su SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sin organización ({{entity}}): {{count}}. Configure un cliente predeterminado para ellos.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Ubicaciones omitidas por no tener línea de dirección, ciudad o código de país de dos letras: {{count}}. Sus clientes, contactos, tickets y activos se importan de todos modos.",
@@ -3314,7 +3318,7 @@
         "unknown": "No se pudo preparar esta importación."
       },
       "snipeIt": {
-        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas e historial de actividad — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
+        "instructions": "Conéctese a Snipe-IT mediante API de solo lectura para extraer empresas, ubicaciones, usuarios, categorías, fabricantes, modelos, etiquetas de estado, proveedores, hardware con campos personalizados, asignaciones abiertas, historial de actividad, licencias con puestos, accesorios, consumibles y componentes — o cargue archivos JSON guardados con alga-migrate snipeit pull.",
         "modeLabel": "Método de importación",
         "modeApi": "Conectar a la API de Snipe-IT (solo lectura)",
         "modeFiles": "Cargar archivos JSON de Snipe-IT descargados",
@@ -3322,7 +3326,7 @@
         "apiTokenLabel": "Token de API",
         "tokenSecurityHint": "Se usa una sola vez para solicitudes GET de solo lectura durante esta extracción. Nunca se guarda, registra ni incluye en el paquete de migración.",
         "accountHelp": "Mantenga la misma clave al reimportar desde esta instancia de Snipe-IT para que los activos coincidentes conserven su identidad de origen.",
-        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias, accesorios, consumibles y componentes se importan por separado.",
+        "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias se importan con los titulares de sus puestos; los accesorios, consumibles y componentes se importan como existencias en una ubicación de inventario por cada ubicación de Snipe-IT. Las claves de producto nunca se extraen.",
         "pulling": "Extrayendo desde Snipe-IT…",
         "connectSubmit": "Extraer e iniciar importación"
       }

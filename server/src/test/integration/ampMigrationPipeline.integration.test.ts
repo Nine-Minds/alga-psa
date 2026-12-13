@@ -499,6 +499,9 @@ function legacySampleRows(): AmpPackageRows {
   delete rows.catalog_prices;
   delete rows.vendor_products;
   delete rows.checkouts;
+  delete rows.licenses;
+  delete rows.stock_locations;
+  delete rows.product_stock;
   return rows;
 }
 
@@ -694,6 +697,9 @@ describe('AMP migration pipeline integration', () => {
       catalog_prices: 0,
       vendor_products: 0,
       checkouts: 0,
+      licenses: 0,
+      stock_locations: 0,
+      product_stock: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,

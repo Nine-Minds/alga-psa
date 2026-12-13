@@ -60,7 +60,7 @@ const ENTITY_TIMESTAMP_COLUMNS = [
   'expected_checkin_at',
   'checked_in_at',
 ];
-const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on'];
+const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
@@ -74,6 +74,9 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   catalog_prices: [],
   vendor_products: ['vendor_name'],
   checkouts: ['item_kind', 'item_package_record_id', 'holder_kind', 'checked_out_at'],
+  licenses: ['name'],
+  stock_locations: ['name'],
+  product_stock: ['product_package_record_id', 'stock_location_package_record_id', 'stock_role'],
 };
 
 /** Integer columns: value must be a safe integer within [min, max] (or null). */
@@ -88,8 +91,12 @@ const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
   is_preferred: { min: 0, max: 1 },
   is_internal: { min: 0, max: 1 },
   is_open: { min: 0, max: 1 },
+  seats: { min: 1, max: 1_000_000 },
+  purchase_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
+  quantity_on_hand: { min: 0, max: 1_000_000_000 },
+  reassignable: { min: 0, max: 1 },
 };
-const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency', 'currency'];
+const ENTITY_CURRENCY_COLUMNS = ['price_currency', 'cost_currency', 'currency', 'purchase_cost_currency'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function readHeader(path: string): string {
@@ -326,7 +333,10 @@ export function validateAmpPackage(
       if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       // LEFT JOINs use the disk-backed identity index even for untrusted files
       // whose producer omitted indexes. Order findings as the old row scan did.
-      const references = AMP_ENTITY_REFERENCES[table];
+      // An additive column absent from an older package carries no references.
+      const actualColumns = new Set(reader.columnNames(table));
+      const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
+      const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
@@ -351,7 +361,9 @@ export function validateAmpPackage(
     validateAuxiliaryTables(reader, presentTables, idsByTable, limits, diagnostics);
 
     for (const [table, reference] of Object.entries(AMP_POLYMORPHIC_REFERENCES)) for (const row of entityRows[table] ?? []) {
-      if (!reference.targetTables.includes(row[reference.typeColumn] as AmpEntityType) || !idsByTable[String(row[reference.typeColumn]) as AmpEntityType]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id) });
+      const rawType = String(row[reference.typeColumn]);
+      const targetTable = (reference.typeToTable?.[rawType] ?? rawType) as AmpEntityType;
+      if (!reference.targetTables.includes(targetTable) || !idsByTable[targetTable]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
     }
 
     for (const row of entityRows.conversation_threads ?? []) {
@@ -601,6 +613,15 @@ function validateEntityRow(
         table,
         recordId,
         field: 'item_kind',
+      });
+    }
+    if (itemKind === 'product' && !(typeof row.stock_location_package_record_id === 'string' && row.stock_location_package_record_id.length > 0)) {
+      diagnostics.push({
+        code: 'AMP_INVALID_VALUE',
+        message: 'A product checkout must name the stock location it draws from.',
+        table,
+        recordId,
+        field: 'stock_location_package_record_id',
       });
     }
     const holderKind = typeof row.holder_kind === 'string' ? row.holder_kind : '';

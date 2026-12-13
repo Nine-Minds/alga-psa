@@ -304,6 +304,8 @@ async function hydrateReferences(
   const documentIds = idsFor('document');
   const ticketIds = idsFor('ticket');
   const checkoutIds = idsFor('checkout');
+  const licenseIds = idsFor('license');
+  const stockLocationIds = idsFor('stock_location');
   const stagedAssetIds = [...requests.stagedAssetIds];
 
   const tasks: Array<Promise<void>> = [];
@@ -428,6 +430,40 @@ async function hydrateReferences(
           byEntityKey.set(`product:${row.service_id}`, {
             displayName: safeNonUuidLabel(row.service_name || row.sku, 'Unnamed product'),
             subtitle: joinParts([row.sku ? `SKU: ${row.sku}` : null, row.product_category]),
+          });
+        }
+      })()
+    );
+  }
+
+  if (licenseIds.length > 0) {
+    tasks.push(
+      (async () => {
+        const rows = await db
+          .table<{ license_id: string; name: string | null; manufacturer: string | null }>('software_licenses')
+          .whereIn('license_id', licenseIds)
+          .select('license_id', 'name', 'manufacturer');
+        for (const row of rows) {
+          byEntityKey.set(`license:${row.license_id}`, {
+            displayName: safeNonUuidLabel(row.name, 'Unnamed license'),
+            subtitle: row.manufacturer,
+          });
+        }
+      })()
+    );
+  }
+
+  if (stockLocationIds.length > 0) {
+    tasks.push(
+      (async () => {
+        const rows = await db
+          .table<{ location_id: string; name: string | null; location_type: string | null }>('stock_locations')
+          .whereIn('location_id', stockLocationIds)
+          .select('location_id', 'name', 'location_type');
+        for (const row of rows) {
+          byEntityKey.set(`stock_location:${row.location_id}`, {
+            displayName: safeNonUuidLabel(row.name, 'Unnamed stock location'),
+            subtitle: row.location_type,
           });
         }
       })()

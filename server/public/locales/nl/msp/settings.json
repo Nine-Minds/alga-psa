@@ -3239,7 +3239,10 @@
         "service_categories": "Servicecategorieën",
         "document_folder_rules": "Documentmapregels",
         "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen",
-        "checkouts": "Uitgiftes"
+        "checkouts": "Uitgiftes",
+        "licenses": "Licenties",
+        "stock_locations": "Voorraadlocaties",
+        "product_stock": "Productvoorraad"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3287,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Bestaande producten die voorraadgevolgd worden met de Snipe-IT-rol: {{count}}. Hun voorraad op de gekoppelde locatie wordt op de Snipe-IT-hoeveelheid gezet.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",
@@ -3314,7 +3318,7 @@
         "unknown": "Deze import kon niet worden voorbereid."
       },
       "snipeIt": {
-        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes en activiteitengeschiedenis op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
+        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes, activiteitengeschiedenis, licenties met plaatsen, accessoires, verbruiksartikelen en componenten op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
         "modeLabel": "Importmethode",
         "modeApi": "Verbinden met Snipe-IT API (alleen-lezen)",
         "modeFiles": "Opgehaalde Snipe-IT JSON-bestanden uploaden",
@@ -3322,7 +3326,7 @@
         "apiTokenLabel": "API-token",
         "tokenSecurityHint": "Wordt eenmalig gebruikt voor alleen-lezen GET-verzoeken tijdens dit ophalen. Wordt nooit opgeslagen, gelogd of opgenomen in het migratiepakket.",
         "accountHelp": "Gebruik dezelfde sleutel bij herimports van deze Snipe-IT-instantie zodat gekoppelde assets hun bronidentiteit behouden.",
-        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties, accessoires, verbruiksartikelen en componenten worden afzonderlijk geïmporteerd.",
+        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
         "pulling": "Ophalen uit Snipe-IT…",
         "connectSubmit": "Ophalen en import starten"
       }
