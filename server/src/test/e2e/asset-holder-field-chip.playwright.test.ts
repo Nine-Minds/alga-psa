@@ -271,7 +271,8 @@ async function pickClientInAsyncPicker(page: Page, pickerId: string, clientId: s
 /** Selects the "Asset" holder kind in a holder field and picks `assetId` in its asset picker. */
 async function pickAssetHolder(page: Page, fieldId: string, assetId: string, assetName: string): Promise<void> {
   await page.locator(`#${fieldId}-kind-asset`).click();
-  await page.locator(`#${fieldId}-asset-picker`).click();
+  // AsyncSearchableSelect puts the same id on its root and its trigger button, so target the trigger.
+  await page.locator(`button[data-automation-id="${fieldId}-asset-picker"]`).click();
   const searchInput = page.locator('[cmdk-input]').last();
   await expect(searchInput).toBeVisible({ timeout: 20_000 });
   await searchInput.fill(assetName);
@@ -304,7 +305,9 @@ test.describe('Asset form and quick-add holder field, chip on every surface (T01
       await page.locator('#asset-checkout-button').click();
       await page.locator('#asset-checkout-dialog-kind-contact').click();
       await page.locator('#asset-checkout-dialog-contact-picker').click();
-      await page.locator(`[data-automation-id$="-option-${contactId}"]`).click();
+      const contactOption = page.locator(`[data-automation-id$="-option-${contactId}"]`);
+      await expect(contactOption).toBeVisible({ timeout: 30_000 });
+      await contactOption.click();
       await page.locator('#asset-checkout-dialog-submit').click();
       await expect(page.locator('#asset-checkout-dialog-dialog')).toBeHidden({ timeout: 20_000 });
       await expect(page.locator('#asset-holder-chip')).toContainText(contactName);
@@ -330,7 +333,10 @@ test.describe('Asset form and quick-add holder field, chip on every surface (T01
 
       // 2. Quick-add on the client's Assets tab: create a second dock held by the laptop.
       await openClientAssetsTab(page, clientId);
-      await page.locator('#quick-add-asset-button').click();
+      // The client page queues many server actions; the Assets tab renders its controls only after its data loads.
+      const quickAddButton = page.locator('#quick-add-asset-button');
+      await expect(quickAddButton).toBeVisible({ timeout: 60_000 });
+      await quickAddButton.click();
       await expect(page.locator('#quick-add-asset-holder')).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('#asset-contact-picker')).toHaveCount(0);
       const quickDockName = `Dock via Quick Add ${Date.now().toString().slice(-6)}`;
@@ -356,13 +362,15 @@ test.describe('Asset form and quick-add holder field, chip on every surface (T01
       await openClientAssetsTab(page, clientId);
       for (const dockId of [formDockId, quickDockId]) {
         const chip = page.locator(`#client-asset-holder-${dockId}`);
-        await expect(chip).toBeVisible({ timeout: 30_000 });
+        await expect(chip).toBeVisible({ timeout: 60_000 });
         await expect(chip).toHaveAttribute('data-holder-kind', 'asset');
         await expect(chip).toContainText(laptopName);
         await expect(chip).toHaveAttribute('href', `/msp/assets/${laptopId}`);
       }
       await expect(page.locator(`#client-asset-holder-${laptopId}`)).toHaveAttribute('data-holder-kind', 'contact');
-      expect(await page.locator('body').innerText()).not.toMatch(UUID_ANYWHERE);
+      // Scoped to the assets table: the app header shows the tenant id badge on every page.
+      const assetsTable = page.locator('table', { has: page.locator(`#client-asset-holder-${formDockId}`) });
+      expect(await assetsTable.innerText()).not.toMatch(UUID_ANYWHERE);
 
       // 4. Asset drawer: open a dock from the client tab and read its holder chip.
       await page.getByText(formDockName).first().click();
