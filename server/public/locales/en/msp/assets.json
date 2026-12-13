@@ -2650,6 +2650,7 @@
       "transferring": "Transferring...",
       "transferSuccess": "Asset transferred",
       "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client.",
+      "emailHolderLabel": "Email the holder",
       "checkOutToOwnClient": "Check out to {{client}}"
     },
     "checkIn": {
@@ -2667,7 +2668,8 @@
       },
       "errors": {
         "failed": "Failed to check in asset."
-      }
+      },
+      "emailHolderLabel": "Email the holder"
     },
     "panel": {
       "title": "Checkouts",

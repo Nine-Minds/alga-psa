@@ -2650,6 +2650,7 @@
       "transferring": "Överför...",
       "transferSuccess": "Tillgång överförd",
       "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund.",
+      "emailHolderLabel": "Skicka e-post till innehavaren",
       "checkOutToOwnClient": "Lämna ut till {{client}}"
     },
     "checkIn": {
@@ -2667,7 +2668,8 @@
       },
       "errors": {
         "failed": "Det gick inte att återlämna tillgången."
-      }
+      },
+      "emailHolderLabel": "Skicka e-post till innehavaren"
     },
     "panel": {
       "title": "Utlämningar",

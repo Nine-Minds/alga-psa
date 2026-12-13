@@ -2650,6 +2650,7 @@
       "transferring": "Trasferimento in corso...",
       "transferSuccess": "Asset trasferito",
       "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente.",
+      "emailHolderLabel": "Invia un'e-mail al detentore",
       "checkOutToOwnClient": "Assegna a {{client}}"
     },
     "checkIn": {
@@ -2667,7 +2668,8 @@
       },
       "errors": {
         "failed": "Impossibile riconsegnare l’asset."
-      }
+      },
+      "emailHolderLabel": "Invia un'e-mail al detentore"
     },
     "panel": {
       "title": "Assegnazioni",

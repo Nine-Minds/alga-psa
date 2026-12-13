@@ -7,6 +7,7 @@ import type { CheckoutHolderKind } from '@alga-psa/types';
 import type { CheckOutResult, CheckoutHolderRef } from '@alga-psa/shared/models/assetCheckoutModel';
 import { toCalendarDateString } from '@alga-psa/core';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -116,6 +117,10 @@ export function CheckOutDialog({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Tenant receipt settings (loaded with the checkout settings) and the technician's explicit choice.
+  const [emailOnCheckout, setEmailOnCheckout] = useState(false);
+  const [notifyEffectiveHolder, setNotifyEffectiveHolder] = useState(false);
+  const [notifyHolderChoice, setNotifyHolderChoice] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,6 +129,7 @@ export function CheckOutDialog({
     setHolderId(!isMspOwned && initialKind === 'client' ? clientId : '');
     setExpectedCheckinDate(undefined);
     setNote('');
+    setNotifyHolderChoice(null);
     setErrorMessage(null);
   }, [isOpen, initialKind, clientId, isMspOwned]);
 
@@ -135,6 +141,8 @@ export function CheckOutDialog({
       .then((result) => {
         if (!active || expectedCheckinTouchedRef.current) return;
         if (!result || isAssetActionError(result)) return;
+        setEmailOnCheckout(result.email_holders_on_checkout === true);
+        setNotifyEffectiveHolder(result.notify_effective_holder === true);
         const defaultDays = result.default_checkout_period_days;
         if (typeof defaultDays === 'number' && Number.isInteger(defaultDays) && defaultDays >= 1) {
           const today = new Date();
@@ -158,6 +166,18 @@ export function CheckOutDialog({
   };
 
   const formId = `${id}-form`;
+
+  // Only the default asset flow sends receipts. A contact or user holder can receive mail directly;
+  // an asset holder only through its effective contact (A5), when the tenant allows that.
+  // A location has no effective contact, so the subscriber never mails it: no checkbox.
+  const canEmailHolder =
+    !onConfirm
+    && emailOnCheckout
+    && (holderKind === 'contact'
+      || holderKind === 'user'
+      || (holderKind === 'asset' && notifyEffectiveHolder));
+  // PRD: default on for contact holders only; every other eligible holder is opt-in.
+  const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -197,6 +217,7 @@ export function CheckOutDialog({
         note: trimmedNote,
         source: 'manual',
         transfer,
+        ...(notifyHolder ? { notifyHolder: true } : {}),
       });
 
       if (isAssetActionError(result)) {
@@ -309,6 +330,8 @@ export function CheckOutDialog({
             id={id}
             value={{ kind: holderKind, id: holderId }}
             onChange={(next) => {
+              // The tech's receipt choice belongs to a holder kind; picking a holder keeps it.
+              if (next.kind !== holderKind) setNotifyHolderChoice(null);
               setHolderKind(next.kind);
               setHolderId(next.id);
               setErrorMessage(null);
@@ -362,6 +385,16 @@ export function CheckOutDialog({
               rows={3}
             />
           </div>
+
+          {canEmailHolder ? (
+            <Checkbox
+              id={`${id}-email-holder`}
+              label={t('assetCheckouts.checkOut.emailHolderLabel', { defaultValue: 'Email the holder' })}
+              checked={notifyHolder}
+              onChange={(event) => setNotifyHolderChoice(event.target.checked)}
+              disabled={saving}
+            />
+          ) : null}
 
           {extraFields}
         </form>

@@ -176,7 +176,7 @@
   {
     "id": "T019",
     "description": "Integration: receipt emails go to contact and user holders only when tenant-enabled and requested, use tenant override templates when present, and are not sent to location/asset holders",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038",
       "F039",

@@ -2650,6 +2650,7 @@
       "transferring": "⟦Ŧřȧƞşƒḗřřīƞɠ...⟧",
       "transferSuccess": "⟦Ȧşşḗŧ ŧřȧƞşƒḗřřḗḓ⟧",
       "clientOwnedClientHint": "⟦Ƈŀīḗƞŧ-ȯẇƞḗḓ ȧşşḗŧş ƈȧƞ ȯƞŀẏ ƀḗ ƈħḗƈķḗḓ ȯŭŧ ŧȯ ŧħḗīř ȯẇƞ ƈŀīḗƞŧ.⟧",
+      "emailHolderLabel": "⟦Ḗḿȧīŀ ŧħḗ ħȯŀḓḗř⟧",
       "checkOutToOwnClient": "⟦Ƈħḗƈķ ȯŭŧ ŧȯ {{client}}⟧"
     },
     "checkIn": {
@@ -2667,7 +2668,8 @@
       },
       "errors": {
         "failed": "⟦Ƒȧīŀḗḓ ŧȯ ƈħḗƈķ īƞ ȧşşḗŧ.⟧"
-      }
+      },
+      "emailHolderLabel": "⟦Ḗḿȧīŀ ŧħḗ ħȯŀḓḗř⟧"
     },
     "panel": {
       "title": "⟦Ƈħḗƈķȯŭŧş⟧",

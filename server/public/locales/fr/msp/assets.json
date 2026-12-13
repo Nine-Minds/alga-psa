@@ -2650,6 +2650,7 @@
       "transferring": "Transfert en cours...",
       "transferSuccess": "Actif transféré",
       "clientOwnedClientHint": "Les actifs appartenant à un client ne peuvent être attribués qu’à leur propre client.",
+      "emailHolderLabel": "Envoyer un e-mail au détenteur",
       "checkOutToOwnClient": "Attribuer à {{client}}"
     },
     "checkIn": {
@@ -2667,7 +2668,8 @@
       },
       "errors": {
         "failed": "Impossible de restituer l’actif."
-      }
+      },
+      "emailHolderLabel": "Envoyer un e-mail au détenteur"
     },
     "panel": {
       "title": "Attributions",

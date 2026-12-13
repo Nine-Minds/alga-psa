@@ -193,6 +193,11 @@ export interface CheckOutOptions {
   stockUnitId?: string | null;
   /** Explicit borrowing client ID for loaner checkouts; verified against the resolved holder's client. */
   borrowerClientId?: string | null;
+  /**
+   * The dialog asked for a holder receipt email. Carried on the ASSET_CHECKED_OUT payload for
+   * asset checkouts only; missing means false, so API/RMM/import/bulk callers never send mail.
+   */
+  notifyHolder?: boolean;
 }
 
 export interface CheckOutResult {
@@ -216,6 +221,11 @@ export interface CheckInOptions {
   stockLocationId?: string | null;
   /** Serialized loaner `stock_units.unit_id` to return (`status='in_stock'`, clear client/due date) inside this transaction. */
   stockUnitId?: string | null;
+  /**
+   * The dialog asked for a holder receipt email. Carried on the ASSET_CHECKED_IN payload for
+   * asset check-ins only; missing means false.
+   */
+  notifyHolder?: boolean;
 }
 
 export interface CheckInResult {
@@ -2463,6 +2473,7 @@ export async function checkOut(
       checkedOutAt: checkout.checked_out_at,
       checkedOutByUserId: checkout.checked_out_by,
       note: checkout.checkout_note,
+      ...(options?.notifyHolder === true ? { notifyHolder: true } : {}),
       ...(previousCheckout
         ? { transfer: true, previousCheckoutId: previousCheckout.checkout_id }
         : {}),
@@ -2896,6 +2907,7 @@ export async function checkIn(
       status: targetStatus,
       previousStatus: asset.status,
       ...(nextLocationId ? { locationId: nextLocationId } : {}),
+      ...(options?.notifyHolder === true ? { notifyHolder: true } : {}),
     });
     const unassignedPayload = buildAssetUnassignedPayload({
       assetId: asset.asset_id,

@@ -196,6 +196,11 @@ function emailTemplateDefs() {
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/billing/prepaidBucketThresholdReached.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketCommentAddedClient.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketClosedClient.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckoutReceipt.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckinReceipt.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetAcceptanceRequest.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckinReminder.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckoutOverdue.cjs')).getTemplate());
   return defs;
 }
 

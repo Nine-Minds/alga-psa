@@ -2658,6 +2658,7 @@
       "transferring": "Przekazywanie...",
       "transferSuccess": "Zasób przekazany",
       "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi.",
+      "emailHolderLabel": "Wyślij e-mail do posiadacza",
       "checkOutToOwnClient": "Wydaj dla {{client}}"
     },
     "checkIn": {
@@ -2675,7 +2676,8 @@
       },
       "errors": {
         "failed": "Nie udało się przyjąć zwrotu zasobu."
-      }
+      },
+      "emailHolderLabel": "Wyślij e-mail do posiadacza"
     },
     "panel": {
       "title": "Wydania",

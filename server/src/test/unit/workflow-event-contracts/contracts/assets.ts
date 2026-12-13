@@ -311,6 +311,7 @@ export const assetContracts = {
             checkedOutAt: NOW,
             checkedOutByUserId: IDS.user,
             note: 'Issued laptop',
+            notifyHolder: true,
           }),
       },
       {
@@ -362,6 +363,7 @@ export const assetContracts = {
             status: 'in_stock',
             previousStatus: 'active',
             locationId: IDS.location,
+            notifyHolder: true,
           }),
       },
       {
