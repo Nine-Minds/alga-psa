@@ -1050,6 +1050,15 @@ spec:
           {{- end }}
           {{- end }}
 
+          # ----------- IP2LOCATION INTEGRATION ----------------
+          {{- if .Values.secrets.IP2LOCATION_API_KEY }}
+          - name: IP2LOCATION_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: "{{include "sebastian.fullname" .}}-secrets"
+                key: IP2LOCATION_API_KEY
+          {{- end }}
+
           # ----------- IPINFO INTEGRATION ----------------
           {{- if .Values.secrets.IPINFO_API_TOKEN }}
           - name: IPINFO_API_TOKEN
