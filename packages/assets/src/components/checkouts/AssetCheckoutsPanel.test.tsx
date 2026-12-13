@@ -319,3 +319,35 @@ describe('AssetCheckoutsPanel requested checkouts (S25 / F093)', () => {
     expect(document.getElementById('asset-checkout-row-co-req-approve-button')).toBeNull();
   });
 });
+
+describe('AssetCheckoutsPanel rejected requests (S25 / F093)', () => {
+  afterEach(cleanup);
+
+  it('labels a rejected request as Rejected with the approver and reason, not as a check-in', () => {
+    const rejected = makeRecord({
+      checkout_id: 'co-rej',
+      state: 'rejected',
+      holder_kind: 'user',
+      holder_id: 'req-user',
+      holder_name: 'Tess Tech',
+      requested_by: 'req-user',
+      requested_by_name: 'Tess Tech',
+      checked_in_at: '2026-12-13T12:00:00.000Z',
+      checked_in_by_name: 'Mara Manager',
+      rejection_note: 'No spare laptops this week',
+      expected_checkin_at: null,
+      is_overdue: false,
+      acceptance_state: 'not_required',
+    });
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}>
+        <AssetCheckoutsPanel assetId={ASSET_ID} checkoutsOverride={[rejected]} viewerOverride={null} />
+      </SWRConfig>
+    );
+    expect(document.getElementById('asset-checkout-row-rejected-badge-co-rej')).toHaveTextContent('Rejected');
+    expect(screen.getByText('by Mara Manager')).toBeInTheDocument();
+    expect(document.getElementById('asset-checkout-row-rejection-note-co-rej')).toHaveTextContent(
+      'Reason: No spare laptops this week'
+    );
+  });
+});

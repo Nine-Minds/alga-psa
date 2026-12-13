@@ -258,7 +258,7 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
     - **Held by** (`AssetHolderRow`): holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
     - **Physical location** (`asset-bento-physical-location`): derived from an open MSP custody episode (stock location + bin, or With vendor) with an In custody indicator, falling back to the asset's location when not in custody
   - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
-  - Requested checkouts (S25): a **Requested** badge on the Held by row and in the Checkouts panel, with **Approve** / **Reject** (Reject asks for a note) for an approver, and a "Requested, awaiting approval" state for the requester
+  - Requested checkouts (S25): a **Requested** badge on the Held by row and in the Checkouts panel, with **Approve** / **Reject** (Reject asks for a note) for an approver, and a "Requested, awaiting approval" state for the requester; a rejected request shows a **Rejected** badge with the approver and the reason in the Checkouts panel
   - Strict custody (S25, only when the tenant's `strict_custody` setting is on): **Request check-in** for the user holding a checkout, and "Check-in requested by X" with a **Check in** button for an approver
   - **Internal** holder group (S25) in the Check out dialog and the asset form / quick-add Held by field for MSP-owned assets: one picker for MSP users and contacts of the tenant's own company
   - **Email the holder** checkbox in the Check out and Check in dialogs (holder receipt emails; see Behavior)

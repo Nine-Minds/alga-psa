@@ -2613,7 +2613,8 @@
     },
     "badges": {
       "overdue": "Em atraso",
-      "requested": "Solicitado"
+      "requested": "Solicitado",
+      "rejected": "Rejeitada"
     },
     "states": {
       "open": "Em aberto"
@@ -2715,7 +2716,8 @@
       "checkinRequestSuccess": "Devolução solicitada",
       "checkinRequestFailed": "Falha ao solicitar a devolução.",
       "checkinPending": "Devolução solicitada, a aguardar um aprovador",
-      "checkinRequestedBy": "Devolução solicitada por {{name}}"
+      "checkinRequestedBy": "Devolução solicitada por {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
     }
   },
   "holderEquipment": {

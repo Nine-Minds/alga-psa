@@ -183,6 +183,20 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride
                         <Badge id={`asset-checkout-row-requested-badge-${row.checkout_id}`} variant="warning" size="sm">
                           {t('assetCheckouts.badges.requested', { defaultValue: 'Requested' })}
                         </Badge>
+                      ) : row.state === 'rejected' ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge id={`asset-checkout-row-rejected-badge-${row.checkout_id}`} variant="error" size="sm">
+                            {t('assetCheckouts.badges.rejected', { defaultValue: 'Rejected' })}
+                          </Badge>
+                          {row.checked_in_by_name ? (
+                            <div className="text-[11px] text-[rgb(var(--color-text-500))]">
+                              {t('assetCheckouts.panel.byActor', {
+                                defaultValue: 'by {{name}}',
+                                name: row.checked_in_by_name,
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
                       ) : isOpen ? (
                         <BentoChip tone="info">
                           {t('assetCheckouts.states.open', { defaultValue: 'Open' })}
@@ -213,6 +227,17 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride
                           </Badge>
                         ) : null}
                       </div>
+                      {row.state === 'rejected' && row.rejection_note ? (
+                        <div
+                          id={`asset-checkout-row-rejection-note-${row.checkout_id}`}
+                          className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]"
+                        >
+                          {t('assetCheckouts.requests.rejectionReason', {
+                            defaultValue: 'Reason: {{note}}',
+                            note: row.rejection_note,
+                          })}
+                        </div>
+                      ) : null}
                       {row.state === 'requested' ? (
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           {row.requested_by_name ? (

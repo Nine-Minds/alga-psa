@@ -2613,7 +2613,8 @@
     },
     "badges": {
       "overdue": "Förfallen",
-      "requested": "Begärd"
+      "requested": "Begärd",
+      "rejected": "Avvisad"
     },
     "states": {
       "open": "Öppen"
@@ -2715,7 +2716,8 @@
       "checkinRequestSuccess": "Återlämning begärd",
       "checkinRequestFailed": "Det gick inte att begära återlämning.",
       "checkinPending": "Återlämning begärd, väntar på en godkännare",
-      "checkinRequestedBy": "Återlämning begärd av {{name}}"
+      "checkinRequestedBy": "Återlämning begärd av {{name}}",
+      "rejectionReason": "Anledning: {{note}}"
     }
   },
   "holderEquipment": {

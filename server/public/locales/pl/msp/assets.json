@@ -2621,7 +2621,8 @@
     },
     "badges": {
       "overdue": "Po terminie",
-      "requested": "Zgłoszono wniosek"
+      "requested": "Zgłoszono wniosek",
+      "rejected": "Odrzucone"
     },
     "states": {
       "open": "Otwarte"
@@ -2723,7 +2724,8 @@
       "checkinRequestSuccess": "Zgłoszono prośbę o zwrot",
       "checkinRequestFailed": "Nie udało się zgłosić prośby o zwrot.",
       "checkinPending": "Prośba o zwrot zgłoszona, oczekuje na zatwierdzającego",
-      "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}"
+      "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}",
+      "rejectionReason": "Powód: {{note}}"
     }
   },
   "holderEquipment": {

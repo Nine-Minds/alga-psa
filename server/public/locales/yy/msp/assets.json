@@ -2613,7 +2613,8 @@
     },
     "badges": {
       "overdue": "〖Ȯṽḗřḓŭḗ ···〗",
-      "requested": "〖Řḗʠŭḗşŧḗḓ ····〗"
+      "requested": "〖Řḗʠŭḗşŧḗḓ ····〗",
+      "rejected": "〖Řḗĵḗƈŧḗḓ ····〗"
     },
     "states": {
       "open": "〖Ȯƥḗƞ ··〗"
@@ -2715,7 +2716,8 @@
       "checkinRequestSuccess": "〖Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ········〗",
       "checkinRequestFailed": "〖Ƒȧīŀḗḓ ŧȯ řḗʠŭḗşŧ ƈħḗƈķ-īƞ. ···········〗",
       "checkinPending": "〖Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ, ȧẇȧīŧīƞɠ ȧƞ ȧƥƥřȯṽḗř ················〗",
-      "checkinRequestedBy": "〖Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ƀẏ {{name}} ············〗"
+      "checkinRequestedBy": "〖Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ ƀẏ {{name}} ············〗",
+      "rejectionReason": "〖Řḗȧşȯƞ: {{note}} ·······〗"
     }
   },
   "holderEquipment": {

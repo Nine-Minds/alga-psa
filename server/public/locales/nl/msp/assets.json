@@ -2613,7 +2613,8 @@
     },
     "badges": {
       "overdue": "Verlopen",
-      "requested": "Aangevraagd"
+      "requested": "Aangevraagd",
+      "rejected": "Afgewezen"
     },
     "states": {
       "open": "Open"
@@ -2715,7 +2716,8 @@
       "checkinRequestSuccess": "Inname aangevraagd",
       "checkinRequestFailed": "Inname aanvragen mislukt.",
       "checkinPending": "Inname aangevraagd, wacht op een goedkeurder",
-      "checkinRequestedBy": "Inname aangevraagd door {{name}}"
+      "checkinRequestedBy": "Inname aangevraagd door {{name}}",
+      "rejectionReason": "Reden: {{note}}"
     }
   },
   "holderEquipment": {
