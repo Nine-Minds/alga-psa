@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendFileSync, writeFileSync, existsSync } from 'node:fs';
+import { traceInputs, trackedInputs } from './impact-inputs.mjs';
 import coverageV8 from '@vitest/coverage-v8';
 
 // The v8 provider with the untested-file crawl moved out of the shards and into
@@ -13,19 +14,21 @@ import coverageV8 from '@vitest/coverage-v8';
 // crawls the files no shard loaded exactly once, so the merged report is the
 // same map the stock provider produced.
 //
-// Used through coverage.provider = 'custom'; the fork-side hooks are the stock
-// ones re-exported. Node and worker both import this file, so it stays plain.
+// Used through coverage.provider = 'custom'; worker hooks delegate to V8.
 // Observe the unmerged V8 payload, before test identity is lost. Function
 // names are hints only (Vite transforms source offsets). Never interrupt
 // normal coverage collection if this optional journal cannot be written.
 function recordImpact(provider, server, output) {
-  const root = path.dirname(server);
+  const root = repository;
+  const filter = trackedInputs(root);
   const relative = file => path.relative(root, path.resolve(server, file)).split(path.sep).join('/');
   const sources = new Map();
   const original = provider.onAfterSuiteRun.bind(provider);
   writeFileSync(output, '');
   let enabled = true;
   provider.onAfterSuiteRun = meta => {
+    const inputs = meta.coverage?.impactInputs;
+    if (inputs) delete meta.coverage.impactInputs;
     const result = original(meta);
     if (enabled && meta.testFiles?.length === 1 && meta.coverage) {
       try {
@@ -37,6 +40,7 @@ function recordImpact(provider, server, output) {
             file = relative(fileURLToPath(entry.url));
             sources.set(entry.url, file);
           }
+          if (file === 'scripts/lib/vitest-coverage-provider.mjs' || file === 'scripts/lib/impact-inputs.mjs') continue;
           if (file === test || file.startsWith('../') || !/\.[cm]?[jt]sx?$/.test(file)) continue;
           const names = new Set();
           let executed = false;
@@ -47,7 +51,7 @@ function recordImpact(provider, server, output) {
           }
           if (executed) hits.push([file, ...names]);
         }
-        appendFileSync(output, JSON.stringify({ test, hits }) + '\n');
+        appendFileSync(output, JSON.stringify({ test, hits, inputs: inputs && filter(inputs, test) }) + '\n');
       } catch (error) {
         enabled = false;
         console.warn('Impact journal incomplete', error.message);
@@ -57,8 +61,35 @@ function recordImpact(provider, server, output) {
   };
 }
 
+const repository = fileURLToPath(new URL('../../', import.meta.url));
+// Vitest clears the module cache between worker setup and test execution.
+const inputSession = Symbol.for('alga.impact.inputSession');
+function flushInputs() {
+  const finish = process[inputSession];
+  delete process[inputSession];
+  try { return finish?.(); }
+  catch (error) { console.warn('Impact tracing unavailable', error.message); }
+}
+
 export default {
   ...coverageV8,
+  async startCoverage(options) {
+    await coverageV8.startCoverage(options);
+    if (process.env.TEST_IMPACT_JOURNAL && options.isolate !== false) {
+      try { process[inputSession] = traceInputs(repository); }
+      catch (error) { console.warn('Impact tracing unavailable', error.message); }
+    }
+  },
+  async takeCoverage(options) {
+    const inputs = flushInputs();
+    const coverage = await coverageV8.takeCoverage(options);
+    if (inputs) coverage.impactInputs = inputs;
+    return coverage;
+  },
+  async stopCoverage(options) {
+    flushInputs();
+    return coverageV8.stopCoverage(options);
+  },
   async getProvider() {
     const provider = await coverageV8.getProvider();
     const initialize = provider.initialize.bind(provider);
@@ -66,7 +97,13 @@ export default {
       initialize(ctx);
       if (ctx.config.mergeReports) return;
       if (process.env.TEST_IMPACT_JOURNAL) {
-        try { recordImpact(provider, ctx.config.root, path.resolve(ctx.config.root, process.env.TEST_IMPACT_JOURNAL)); }
+        try {
+          recordImpact(provider, ctx.config.root, path.resolve(ctx.config.root, process.env.TEST_IMPACT_JOURNAL));
+          // V8 normalizes the provider name to "v8". Keep the worker on
+          // this module too so its start/take hooks see the same suite.
+          provider.options.provider = 'custom';
+          provider.options.customProviderModule = fileURLToPath(import.meta.url);
+        }
         catch (error) { console.warn('Impact journal unavailable', error.message); }
       }
       // A shard measures what it loaded; its blob carries that map and nothing

@@ -8,7 +8,7 @@ const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 
 
 // Use the compiler's resolver over tracked files only. In particular, a
 // symlinked workspace or generated dist tree must not alter the prediction.
-export function importDistances(root, tests, changed) {
+export function buildImportGraph(root, tests) {
   const tracked = new Set(git(root, 'ls-files', '-z').split('\0').filter(Boolean).map(f => path.resolve(root, f)));
   const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, allowJs: true, resolveJsonModule: true, baseUrl: root };
   const paths = {};
@@ -41,22 +41,23 @@ export function importDistances(root, tests, changed) {
       pending.add(target);
     }
   }
-  const distance = new Map(changed.map(file => [path.resolve(root, file), 0]));
-  for (const [file, depth] of distance) {
-    for (const parent of parents.get(file) ?? []) {
-      if (!distance.has(parent)) distance.set(parent, depth + 1);
+  return changed => {
+    const distance = new Map(changed.map(file => [path.resolve(root, file), 0]));
+    for (const [file, depth] of distance) {
+      for (const parent of parents.get(file) ?? []) {
+        if (!distance.has(parent)) distance.set(parent, depth + 1);
+      }
     }
-  }
-  return new Map(tests.map(test => [test, distance.get(path.resolve(root, test))]));
+    return new Map(tests.map(test => [test, distance.get(path.resolve(root, test))]));
+  };
 }
 
 // V8 reports generated offsets. Match names within a source file instead of
 // pretending those offsets identify TypeScript lines. Unnamed/deleted code
 // still gets file-level signals.
 export function changedFunctions(root, base, changed) {
-  const names = new Map();
   const sources = changed.filter(file => code.test(file));
-  if (!sources.length) return names;
+  if (!sources.length) return new Map();
   const patch = git(root, 'diff', '--no-ext-diff', '--no-renames', '--no-color', '--unified=0', base, 'HEAD', '--', ...sources);
   const ranges = new Map();
   let file;
@@ -69,6 +70,11 @@ export function changedFunctions(root, base, changed) {
     const start = Number(hunk[1]);
     ranges.get(file).push([start, start + Number(hunk[2] ?? 1) - 1]);
   }
+  return functionsAtLines(root, ranges);
+}
+
+export function functionsAtLines(root, ranges) {
+  const names = new Map();
   for (const [file, lines] of ranges) {
     const source = ts.createSourceFile(file, readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
     const symbols = new Set();

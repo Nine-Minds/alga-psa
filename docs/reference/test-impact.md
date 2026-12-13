@@ -41,13 +41,21 @@ The job summary and the server-unit-impact artifact compare these strategies.
   TypeScript resolution and root/server aliases. Computed imports and Vitest-only
   aliases can escape this graph.
 - **runtime** selects prior tests with executed V8 code in changed files, including
-  module initialization. **union** combines those observations and static imports.
-- **combined** keeps changed tests, prior named function hits and tests that failed
+  module initialization.
+- **inputs** uses prior reads of tracked files and directory listings, including
+  recursive scans. **union** combines input, runtime and static import evidence.
+- **combined** keeps changed tests, input matches, prior named function hits and tests that failed
   alongside previously touched files. It ranks remaining candidates by import
   distance, file execution, name overlap and optional model scores, discounting
   expensive tests. Named function matches are approximate, especially for
   anonymous functions and duplicate names. History keeps the last 50 observed
   main runs with final assertion failures. These are associations, not causal labels.
+- **combinedWithoutInputs** repeats the same allocation without mandatory input
+  matches. Compare it with **combined** to measure the cost of broad scans.
+- **runtimeFloor** adds a requirement that each changed module with known runtime
+  consumers has at least one selected consumer. It reuses mandatory tests first,
+  then favors proximity in the import graph and lower worker cost. This can catch
+  changed constants without named function matches. It stays a separate experiment.
 - All plans include changed test files. Missing diffs and certain shared configuration
   changes select everything. Unknown dependencies can still produce empty selections.
 
@@ -55,6 +63,23 @@ The combined plan defaults to a soft budget of 20% of estimated fork time.
 Use `--fraction 0.4` to try 40%. Mandatory selections can exceed the budget.
 The budget and weights are experimental. The prediction uses committed historical
 durations and is written before the CLI reads candidate results or V8 observations.
+
+## File and directory discovery
+
+The existing isolated Vitest coverage workers observe Node file reads, read
+streams, and directory enumeration. The journal retains repository-relative
+paths in Git, never contents. A changed file matches a previous reader.
+Adding or removing a child matches a directory listing. Editing the contents
+of an existing child alone leaves its parent's listing unchanged. A file read
+in a child process, a direct file descriptor operation, an untracked generated
+artifact or a newly introduced dependency can escape observation.
+
+Existing caches remain usable. The first main run with tracing seeds the input
+map for subsequent runs. Broad contract tests can legitimately match thousands
+of files. Jev never scores these mandatory matches and receives no input map.
+
+See the [independent mutation experiment](../../tools/mutation/README.md#mutation-experiment-for-test-selection)
+for reproducible comparisons against deliberately changed behavior.
 
 ## Jev shadow comparison
 

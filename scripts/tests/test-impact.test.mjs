@@ -38,7 +38,7 @@ function fixture(t) {
   const revision = commit();
   const prior = { version: 1, revision: base, hits: { [two]: [[file, 'other']], [three]: [[file, 'tax']] },
     failures: [{ changed: [file], failed: [four] }] };
-  return { root, tests, base, revision, changed: [file], prior, fraction: 0.2,
+  return { root, tests, base, revision, commit, changed: [file], prior, fraction: 0.2,
     durations: Object.fromEntries(tests.map(test => [test, 10])) };
 }
 
@@ -105,4 +105,62 @@ test('incomplete observations do not become clean comparisons', t => {
   write('shard', { assigned: ['missing.test.ts'] });
   write('results', { testResults: [] });
   assert.throws(() => observe(root, revision, { tests: ['missing.test.ts'], shards: [root] }), /Incomplete test report/);
+});
+
+test('directory readers depend on membership, including new and removed subtrees, not leaf edits', async t => {
+  const inputs = fixture(t);
+  const { root, tests: [listing, parent, deleted] } = inputs;
+  inputs.prior.inputs = {
+    [listing]: { files: [], directories: ['server/src'] },
+    [parent]: { files: [], directories: ['server'] },
+    [deleted]: { files: ['server/src/amount.ts'], directories: [] },
+  };
+  assert.deepEqual((await predict(inputs)).plans.inputs, [deleted]);
+  const nested = 'server/src/child/entry.json';
+  mkdirSync(path.join(root, 'server/src/child'));
+  writeFileSync(path.join(root, nested), '{}');
+  inputs.commit();
+  assert.deepEqual((await predict({ ...inputs, changed: [nested] })).plans.inputs, [listing]);
+  rmSync(path.join(root, 'server/src/amount.ts'));
+  inputs.commit();
+  assert.deepEqual((await predict(inputs)).plans.inputs, [listing, deleted]);
+  rmSync(path.join(root, 'server/src'), { recursive: true });
+  inputs.commit();
+  assert.deepEqual((await predict(inputs)).plans.inputs, [listing, parent, deleted]);
+});
+
+test('runtime floor covers module-level changes even when the nearest consumer exceeds budget', async t => {
+  const inputs = fixture(t);
+  const [, direct, indirect] = inputs.tests;
+  inputs.prior.failures = [];
+  inputs.prior.hits[indirect] = [[inputs.changed[0], 'other']];
+  inputs.fraction = 0.01;
+  const { plans } = await predict(inputs);
+  assert.deepEqual(plans.combined, []);
+  assert.deepEqual(plans.runtimeFloor, [direct]);
+});
+
+test('worker tracing preserves async reads, drops untracked files and restores built-in methods', async t => {
+  const { root } = fixture(t);
+  const fs = await import('node:fs');
+  const { traceInputs, trackedInputs } = await import('../lib/impact-inputs.mjs');
+  const original = fs.readFile;
+  const untracked = path.join(root, 'private.json');
+  writeFileSync(untracked, '{}');
+  const stop = traceInputs(root);
+  let raw;
+  try {
+    assert.equal(await fs.promises.readFile(untracked, 'utf8'), '{}');
+    const source = await new Promise((resolve, reject) => fs.readFile(Buffer.from(path.join(root, 'server/src/amount.ts')),
+      'utf8', (error, data) => error ? reject(error) : resolve(data)));
+    assert.ok(source.length > 0);
+    fs.readdirSync(path.join(root, 'server'), { recursive: true });
+    assert.throws(() => fs.readFileSync(path.join(root, 'absent')), { code: 'ENOENT' });
+  } finally {
+    raw = stop();
+  }
+  assert.equal(fs.readFile, original);
+  assert.deepEqual(trackedInputs(root)(raw, 'test.ts'), {
+    files: ['server/src/amount.ts'], directories: ['server', 'server/src'],
+  });
 });
