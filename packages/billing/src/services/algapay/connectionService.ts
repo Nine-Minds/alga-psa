@@ -2,9 +2,11 @@ import {
   AlgaPayAuthError,
   AlgaPayConflictError,
   AlgaPayCursorExpiredError,
+  AlgaPayNotFoundError,
   type AlgaPayClient,
   type ConnectionCredentials,
   type ConnectionCurrent,
+  type FeeSchedule,
 } from '@alga-psa/shared/lib/algapay';
 import type {
   AlgapayConnectionGrantsJson,
@@ -25,6 +27,10 @@ import type { AlgaPayConnectionStore, AlgaPayConnectionTx, AlgapayConnectionPatc
  *
  * Secrets: the poll handle and the credentials live only in the installation secret store, under
  * tenant secrets keyed by connection id. They never reach a DB column, a log line, or a return value.
+ *
+ * Credential lifetime: credentials are kept until AlgaPay has confirmed the revoke. Between the local cut
+ * (row `disconnected`) and that confirmation (`capabilities.remote_revoke_pending` set) the only code path
+ * that may read them is `withCredentialsForRemoteRevoke`; every other path refuses a disconnected row.
  * Dark: only the server actions in ../../actions/algapayConnectionActions.ts call this.
  */
 
@@ -84,10 +90,24 @@ export interface AlgaPayConnectionView {
   flow: { state: AlgaPayFlowState; expiresAt: string | null };
   remoteRevokePending: boolean;
   revokedAt: string | null;
+  /** Fees AlgaPay last advertised; null until approval completes. */
+  feeSchedule: AlgaPayFeeScheduleView | null;
   /** Whether outbound attempts may run now (the guard's verdict). */
   usable: boolean;
   /** Restricted/offline/pending-requirements connections can run reauthorize. */
   canReauthorize: boolean;
+}
+
+export interface AlgaPayFeeScheduleView {
+  version: string;
+  reference: string;
+  currency: string;
+  effectiveAt: string;
+  /** Card fee = round(amount * percentageBasisPoints / 10000) + fixedAmount (minor units). */
+  card: { percentageBasisPoints: number; fixedAmount: number };
+  achDebit: { flatAmount: number };
+  returnFee: number;
+  disputeFee: number;
 }
 
 export interface AlgaPayApproval {
@@ -96,6 +116,21 @@ export interface AlgaPayApproval {
 }
 
 const TOKEN_SKEW_MS = 30_000;
+const DEFAULT_REVOKE_REASON = 'Disconnected by merchant administrator';
+
+/**
+ * The remote revoke must be idempotent, so a response that says the connection is already gone counts as
+ * success: 404 (unknown connection) and a `connection_revoked` 403/409 (already revoked, which is what the
+ * emulator and contract return for a second revoke or for credentials of a revoked connection). Any other
+ * failure, including a plain 401/`credentials_rejected`, leaves the revoke pending for a retry.
+ */
+export function isAlgaPayAlreadyRevokedError(error: unknown): boolean {
+  if (error instanceof AlgaPayNotFoundError) return true;
+  return (
+    (error instanceof AlgaPayAuthError || error instanceof AlgaPayConflictError) &&
+    (error.code as string) === 'connection_revoked'
+  );
+}
 const REAUTHORIZABLE: ReadonlySet<AlgapayConnectionStatus> = new Set([
   'pending_requirements',
   'restricted',
@@ -166,6 +201,7 @@ export function mapConnectionCurrentToPatch(
     remote_connection_id: current.connection_id,
     terms: { ...current.active_terms_reference },
     degraded_reason: current.health.degraded_reason ?? null,
+    fee_schedule: current.fee_schedule ? structuredClone(current.fee_schedule) : null,
   };
   const patch: AlgapayConnectionPatch = {
     status,
@@ -177,6 +213,20 @@ export function mapConnectionCurrentToPatch(
   };
   if (status === 'disconnected') patch.revoked_at = new Date(current.revoked_at ?? Date.now());
   return patch;
+}
+
+function toFeeScheduleView(fees: FeeSchedule | null | undefined): AlgaPayFeeScheduleView | null {
+  if (!fees) return null;
+  return {
+    version: fees.version,
+    reference: fees.reference,
+    currency: fees.currency,
+    effectiveAt: fees.effective_at,
+    card: { percentageBasisPoints: fees.card.percentage_basis_points, fixedAmount: fees.card.fixed_amount },
+    achDebit: { flatAmount: fees.ach_debit.flat_amount },
+    returnFee: fees.return_fee,
+    disputeFee: fees.dispute_fee,
+  };
 }
 
 export function toConnectionView(row: AlgapayConnectionRow): AlgaPayConnectionView {
@@ -203,6 +253,7 @@ export function toConnectionView(row: AlgapayConnectionRow): AlgaPayConnectionVi
     flow: { state: caps.flow?.state ?? 'none', expiresAt: caps.flow?.expires_at ?? null },
     remoteRevokePending: !!caps.remote_revoke_pending,
     revokedAt: row.revoked_at ? new Date(row.revoked_at).toISOString() : null,
+    feeSchedule: toFeeScheduleView(caps.fee_schedule),
     usable: isAlgaPayConnectionUsable(row),
     canReauthorize: REAUTHORIZABLE.has(row.status),
   };
@@ -352,7 +403,7 @@ export class AlgaPayConnectionService {
       patch.capabilities = { ...patch.capabilities, flow: { state: 'none', expires_at: null } };
       const updated = await tx.update(tenant, row.connection_id, patch);
       await this.deps.secrets.delete(tenant, handleName);
-      if (updated.status === 'disconnected') await this.deleteSecrets(tenant, row.connection_id);
+      if (updated.status === 'disconnected') await this.cleanupAfterRemoteDisconnect(tenant, updated);
       return toConnectionView(updated);
     });
   }
@@ -392,13 +443,13 @@ export class AlgaPayConnectionService {
     row: AlgapayConnectionRow,
   ): Promise<AlgapayConnectionRow> {
     if (row.status === 'disconnected') return row;
-    const current = await this.withCredentials(this.persistedHolder(tenant, row.connection_id), (client) =>
+    const current = await this.withCredentials(row, this.persistedHolder(tenant, row.connection_id), (client) =>
       client.getCurrentConnection(),
     );
     this.assertIdentity(row, current);
     const patch = mapConnectionCurrentToPatch(current, row.capabilities ?? {});
     const updated = await tx.update(tenant, row.connection_id, patch);
-    if (updated.status === 'disconnected') await this.deleteSecrets(tenant, row.connection_id);
+    if (updated.status === 'disconnected') await this.cleanupAfterRemoteDisconnect(tenant, updated);
     return updated;
   }
 
@@ -429,7 +480,7 @@ export class AlgaPayConnectionService {
           );
         }
         const approval = await this.beginFlow(tx, tenant, row, () =>
-          this.withCredentials(this.persistedHolder(tenant, row.connection_id), (client) =>
+          this.withCredentials(row, this.persistedHolder(tenant, row.connection_id), (client) =>
             client.reauthorizeConnection({ installation_reference: row.installation_ref, reason: 'recovery' }),
           ),
         );
@@ -447,16 +498,23 @@ export class AlgaPayConnectionService {
   // ── Revoke ───────────────────────────────────────────────────────────────
 
   /**
-   * Cuts local access first (status, revoked_at, secrets), then asks AlgaPay to revoke. If the remote
-   * call fails the local cut stands and `remote_revoke_pending` records that it still has to happen.
-   * No financial row is touched.
+   * Two steps, each its own tenant-locked transaction.
+   *
+   * 1. Local cut (immediate, atomic): status `disconnected`, health `revoked`, `revoked_at`, and
+   *    `remote_revoke_pending` set. The poll handle is deleted; the credentials are kept. The usability
+   *    guards refuse a disconnected row from this moment on.
+   * 2. Remote revoke (`retryRemoteRevoke`): AlgaPay confirms, then the credentials are deleted, then the
+   *    pending flag is cleared.
+   *
+   * If step 2 fails or the process dies between the steps the row stays disconnected and pending; calling
+   * `revoke` again, `retryRemoteRevoke` or the retry action finishes it. No financial row is touched.
    */
-  async revoke(tenant: string, connectionId?: string, reason = 'Disconnected by merchant administrator'): Promise<AlgaPayConnectionView> {
-    const { view, credentials } = await this.deps.store.transaction(tenant, async (tx) => {
+  async revoke(tenant: string, connectionId?: string, reason = DEFAULT_REVOKE_REASON): Promise<AlgaPayConnectionView> {
+    const cut = await this.deps.store.transaction(tenant, async (tx) => {
       const row = await this.load(tx, tenant, connectionId);
-      if (row.status === 'disconnected') return { view: toConnectionView(row), credentials: null };
+      if (row.status === 'disconnected') return row; // already cut; may still have a pending remote revoke
       const stored = await this.deps.secrets.get(tenant, algaPayCredentialsSecretName(row.connection_id));
-      const credentials = stored ? (JSON.parse(stored) as ConnectionCredentials) : null;
+      const recordedAt = this.clock().toISOString();
       const updated = await tx.update(tenant, row.connection_id, {
         status: 'disconnected',
         health: 'revoked',
@@ -464,37 +522,57 @@ export class AlgaPayConnectionService {
         capabilities: {
           ...(row.capabilities ?? {}),
           flow: { state: 'none', expires_at: null },
-          remote_revoke_pending: credentials ? { reason: 'in_progress', recorded_at: this.clock().toISOString() } : null,
-        },
-      });
-      await this.deleteSecrets(tenant, row.connection_id);
-      return { view: toConnectionView(updated), credentials };
-    });
-    if (!credentials) return view;
-
-    // Local access is already gone; the remote call uses the credentials held only in memory.
-    let current = credentials;
-    const holder: CredentialsHolder = {
-      get: async () => current,
-      save: async (next) => {
-        current = next;
-      },
-    };
-    let remoteError: unknown = null;
-    try {
-      await this.withCredentials(holder, (client) => client.revokeConnection({ reason }));
-    } catch (error) {
-      remoteError = error;
-    }
-    return this.deps.store.transaction(tenant, async (tx) => {
-      const row = await this.load(tx, tenant, view.connectionId);
-      const updated = await tx.update(tenant, row.connection_id, {
-        capabilities: {
-          ...(row.capabilities ?? {}),
-          remote_revoke_pending: remoteError
-            ? { reason: 'remote_revoke_failed', recorded_at: this.clock().toISOString() }
+          remote_revoke_pending: stored
+            ? { reason: 'awaiting_remote_revoke', recorded_at: recordedAt, revoke_reason: reason }
             : null,
         },
+      });
+      // Only the poll handle goes now. The credentials stay until AlgaPay confirms the revoke.
+      await this.deps.secrets.delete(tenant, algaPayPollHandleSecretName(row.connection_id));
+      return updated;
+    });
+    return this.retryRemoteRevoke(tenant, cut.connection_id);
+  }
+
+  /**
+   * Finishes (or retries) the remote revoke of a disconnected connection. Safe to call from the S5 poller:
+   * tenant scoped, idempotent, and serialized per tenant by the store's transaction lock (pg advisory
+   * lock), so concurrent callers run one after another and the second sees the cleared flag and does
+   * nothing. Does nothing unless the row is disconnected with `remote_revoke_pending` set.
+   *
+   * Order on success: AlgaPay confirms -> credentials deleted -> pending flag cleared. If the deletion
+   * throws, the transaction aborts with the flag still set, so a retry cleans up. If the flag is set but
+   * the credentials are already gone, an earlier attempt got as far as deleting them, which only happens
+   * after AlgaPay confirmed, so the retry just clears the flag.
+   */
+  async retryRemoteRevoke(tenant: string, connectionId?: string): Promise<AlgaPayConnectionView> {
+    return this.deps.store.transaction(tenant, async (tx) => {
+      const row = await this.load(tx, tenant, connectionId);
+      const pending = row.capabilities?.remote_revoke_pending;
+      if (row.status !== 'disconnected' || !pending) return toConnectionView(row);
+
+      const credentialsName = algaPayCredentialsSecretName(row.connection_id);
+      const stored = await this.deps.secrets.get(tenant, credentialsName);
+      if (stored) {
+        try {
+          await this.withCredentialsForRemoteRevoke(row, (client) =>
+            client.revokeConnection({ reason: pending.revoke_reason ?? DEFAULT_REVOKE_REASON }),
+          );
+        } catch (error) {
+          if (!isAlgaPayAlreadyRevokedError(error)) {
+            const updated = await tx.update(tenant, row.connection_id, {
+              capabilities: {
+                ...(row.capabilities ?? {}),
+                remote_revoke_pending: { ...pending, reason: 'remote_revoke_failed' },
+              },
+            });
+            return toConnectionView(updated);
+          }
+        }
+        await this.deps.secrets.delete(tenant, credentialsName);
+      }
+      const updated = await tx.update(tenant, row.connection_id, {
+        capabilities: { ...(row.capabilities ?? {}), remote_revoke_pending: null },
       });
       return toConnectionView(updated);
     });
@@ -514,9 +592,14 @@ export class AlgaPayConnectionService {
     }
   }
 
-  private async deleteSecrets(tenant: string, connectionId: string): Promise<void> {
-    await this.deps.secrets.delete(tenant, algaPayCredentialsSecretName(connectionId));
-    await this.deps.secrets.delete(tenant, algaPayPollHandleSecretName(connectionId));
+  /**
+   * The remote side already reports the connection as revoked, so the credentials are no longer needed
+   * unless a local revoke is still waiting for confirmation, in which case they must be kept.
+   */
+  private async cleanupAfterRemoteDisconnect(tenant: string, row: AlgapayConnectionRow): Promise<void> {
+    await this.deps.secrets.delete(tenant, algaPayPollHandleSecretName(row.connection_id));
+    if (row.capabilities?.remote_revoke_pending) return;
+    await this.deps.secrets.delete(tenant, algaPayCredentialsSecretName(row.connection_id));
   }
 
   private persistedHolder(tenant: string, connectionId: string): CredentialsHolder {
@@ -530,14 +613,46 @@ export class AlgaPayConnectionService {
     };
   }
 
+  /** General credential use. Refuses every disconnected or revoked row, whatever the secret store holds. */
+  private async withCredentials<T>(
+    row: AlgapayConnectionRow,
+    holder: CredentialsHolder,
+    fn: (client: AlgaPayClient) => Promise<T>,
+  ): Promise<T> {
+    if (row.status === 'disconnected' || row.revoked_at) {
+      throw new AlgaPayConnectionError(
+        'connection_unusable',
+        'AlgaPay connection is disconnected; its credentials may not be used.',
+        row.status,
+      );
+    }
+    return this.runWithCredentials(holder, fn, false);
+  }
+
+  /**
+   * The only way to use the credentials of a disconnected row, and only while its remote revoke is
+   * pending. `fn` is the remote revoke call.
+   */
+  private async withCredentialsForRemoteRevoke<T>(
+    row: AlgapayConnectionRow,
+    fn: (client: AlgaPayClient) => Promise<T>,
+  ): Promise<T> {
+    if (row.status !== 'disconnected' || !row.capabilities?.remote_revoke_pending) {
+      throw new AlgaPayConnectionError('invalid_state', 'No remote revoke is pending for this connection.', row.status);
+    }
+    return this.runWithCredentials(this.persistedHolder(row.tenant, row.connection_id), fn, true);
+  }
+
   /**
    * Runs `fn` with an authenticated client. Refreshes proactively when the access token is expired and
    * reactively on a 401, saving the rotated tokens back before use. A rejected refresh token surfaces
-   * as `credentials_rejected`.
+   * as `credentials_rejected`, except for the remote revoke, where an "already revoked" refusal is passed
+   * through so the caller can treat it as success.
    */
-  private async withCredentials<T>(
+  private async runWithCredentials<T>(
     holder: CredentialsHolder,
     fn: (client: AlgaPayClient) => Promise<T>,
+    forRemoteRevoke: boolean,
   ): Promise<T> {
     let credentials = await holder.get();
     if (!credentials) throw new AlgaPayConnectionError('no_credentials', 'AlgaPay credentials are not available.');
@@ -548,6 +663,7 @@ export class AlgaPayConnectionService {
         await holder.save(next);
         return next;
       } catch (error) {
+        if (forRemoteRevoke && isAlgaPayAlreadyRevokedError(error)) throw error;
         if (error instanceof AlgaPayAuthError || error instanceof AlgaPayConflictError) {
           throw new AlgaPayConnectionError('credentials_rejected', 'AlgaPay rejected the stored credentials; reauthorization is required.');
         }

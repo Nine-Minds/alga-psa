@@ -171,3 +171,25 @@ export const revokeAlgaPayConnectionAction = withAuth(
     }
   },
 );
+
+/**
+ * Retries the remote revoke of a disconnected connection whose revoke has not been confirmed yet. Needs
+ * no confirmation (the merchant already confirmed the disconnect) and does nothing when nothing is pending.
+ */
+export const retryAlgaPayRemoteRevokeAction = withAuth(
+  async (
+    user,
+    { tenant },
+    input?: { connectionId?: string },
+  ): Promise<AlgaPayConnectionView | AlgaPayConnectionActionError> => {
+    const denied = await gate(user, tenant);
+    if (denied) return denied;
+    const parsed = connectionIdInput.safeParse(input ?? {});
+    if (!parsed.success) return invalidInput();
+    try {
+      return await (await createServerAlgaPayConnectionService()).retryRemoteRevoke(tenant, parsed.data.connectionId);
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);

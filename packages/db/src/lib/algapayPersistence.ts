@@ -50,8 +50,24 @@ export interface AlgapayConnectionStateJson {
   degraded_reason?: string | null;
   /** Expiry of the current approval flow; the handle itself is a secret and is never stored here. */
   flow?: { state: 'awaiting_approval' | 'expired' | 'abandoned' | 'none'; expires_at: string | null } | null;
-  /** Set when local access was cut but the remote revoke call failed and still has to happen. */
-  remote_revoke_pending?: { reason: string; recorded_at: string } | null;
+  /**
+   * Set at the local cut and cleared only after AlgaPay confirms the revoke and the credentials are
+   * deleted. While set, the credentials secret still exists and may be used only for the remote revoke.
+   * `reason` is the latest state ('awaiting_remote_revoke' | 'remote_revoke_failed'); `revoke_reason` is the
+   * text sent to AlgaPay; `recorded_at` is when the local cut happened.
+   */
+  remote_revoke_pending?: { reason: string; recorded_at: string; revoke_reason?: string } | null;
+  /** Fee schedule last advertised by AlgaPay (contract v1). Absent until approval completes. */
+  fee_schedule?: {
+    version: string;
+    reference: string;
+    currency: string;
+    effective_at: string;
+    card: { percentage_basis_points: number; fixed_amount: number };
+    ach_debit: { flat_amount: number };
+    return_fee: number;
+    dispute_fee: number;
+  } | null;
   [key: string]: unknown;
 }
 

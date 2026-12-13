@@ -119,6 +119,29 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
   });
 
   reg.action({
+    name: 'set-fee-schedule',
+    description: 'Change the connection fee rates (minor units; card percentage in basis points). Applies to the advertised schedule and later charges',
+    params: z.object({
+      connectionId: z.string().min(1),
+      cardPercentageBasisPoints: z.number().int().min(0).max(10_000).optional(),
+      cardFixedAmount: z.number().int().min(0).optional(),
+      achFlatAmount: z.number().int().min(0).optional(),
+      returnFee: z.number().int().min(0).optional(),
+      disputeFee: z.number().int().min(0).optional(),
+    }),
+    run: ({ connectionId, cardPercentageBasisPoints, cardFixedAmount, achFlatAmount, returnFee, disputeFee }) =>
+      control(() => ({
+        connection: core.setFeeSchedule(connectionId, {
+          ...(cardPercentageBasisPoints !== undefined && { card_percentage_basis_points: cardPercentageBasisPoints }),
+          ...(cardFixedAmount !== undefined && { card_fixed_amount: cardFixedAmount }),
+          ...(achFlatAmount !== undefined && { ach_flat_amount: achFlatAmount }),
+          ...(returnFee !== undefined && { return_fee: returnFee }),
+          ...(disputeFee !== undefined && { dispute_fee: disputeFee }),
+        }),
+      })),
+  });
+
+  reg.action({
     name: 'rotate-writer-generation',
     description: 'Advance writer_generation for a connection so prior writer copies are fenced with 403',
     params: z.object({

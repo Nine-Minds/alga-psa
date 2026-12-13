@@ -14,6 +14,7 @@ const service = {
   refreshState: vi.fn(),
   reauthorize: vi.fn(),
   revoke: vi.fn(),
+  retryRemoteRevoke: vi.fn(),
 };
 const createService = vi.fn(async () => service);
 vi.mock('../../src/services/algapay/serverFactory', () => ({
@@ -27,6 +28,7 @@ import {
   pollAlgaPayConnectionAction,
   reauthorizeAlgaPayConnectionAction,
   refreshAlgaPayConnectionAction,
+  retryAlgaPayRemoteRevokeAction,
   revokeAlgaPayConnectionAction,
   startAlgaPayConnectionAction,
 } from '../../src/actions/algapayConnectionActions';
@@ -40,6 +42,7 @@ const calls: Array<[string, () => Promise<any>]> = [
   ['refresh', () => (refreshAlgaPayConnectionAction as any)({ connectionId: ID })],
   ['reauthorize', () => (reauthorizeAlgaPayConnectionAction as any)({ connectionId: ID })],
   ['revoke', () => (revokeAlgaPayConnectionAction as any)({ connectionId: ID, confirm: true })],
+  ['retryRemoteRevoke', () => (retryAlgaPayRemoteRevokeAction as any)({ connectionId: ID })],
 ];
 
 describe('algapayConnectionActions gating', () => {
@@ -49,7 +52,7 @@ describe('algapayConnectionActions gating', () => {
     (featureFlags.isEnabled as any).mockResolvedValue(true);
     const view = { connectionId: ID, status: 'ready' };
     service.start.mockResolvedValue({ view, approval: { approvalUrl: 'https://a.example/x', expiresAt: 'z' } });
-    for (const k of ['poll', 'getStatus', 'refreshState', 'revoke']) (service as any)[k].mockResolvedValue(view);
+    for (const k of ['poll', 'getStatus', 'refreshState', 'revoke', 'retryRemoteRevoke']) (service as any)[k].mockResolvedValue(view);
     service.reauthorize.mockResolvedValue({ view, approval: { approvalUrl: 'https://a.example/y', expiresAt: 'z' } });
   });
 
@@ -103,12 +106,20 @@ describe('algapayConnectionActions gating', () => {
       getAlgaPayConnectionStatusAction,
       refreshAlgaPayConnectionAction,
       reauthorizeAlgaPayConnectionAction,
+      retryAlgaPayRemoteRevokeAction,
     ]) {
       expect(await (action as any)({ connectionId: ID, ...extra })).toHaveProperty('actionError');
     }
     expect(await (startAlgaPayConnectionAction as any)({ ...extra })).toHaveProperty('actionError');
     expect(await (revokeAlgaPayConnectionAction as any)({ connectionId: ID, confirm: true, ...extra })).toHaveProperty('actionError');
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('retry takes tenant from the session and the connection id from the client only', async () => {
+    await (retryAlgaPayRemoteRevokeAction as any)({ connectionId: ID });
+    expect(service.retryRemoteRevoke).toHaveBeenCalledWith('tenant-test', ID);
+    await (retryAlgaPayRemoteRevokeAction as any)({});
+    expect(service.retryRemoteRevoke).toHaveBeenCalledWith('tenant-test', undefined);
   });
 
   it('revoke needs explicit confirmation', async () => {

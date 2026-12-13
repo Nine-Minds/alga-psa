@@ -881,4 +881,66 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
       expect(content, `Unexpected EE import in ${file}`).not.toMatch(forbidden);
     }
   });
+
+  describe('fee schedule (additive contract v1 field)', () => {
+    it('advertises the same rates it charges, and changed rates apply to schedule and later charges', async () => {
+      const seeded = await seedDefaultConnection();
+      const connId = seeded.connection.connection_id;
+      const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+      const pr = await client.createPaymentRequest({
+        ...ALGAPAY_V1_FIXTURES.paymentRequests.createSandboxInvoiceRequest,
+        collection: { mode: 'manual', authority_until: new Date(host.clock.now().getTime() + ALGAPAY_DEFAULT_AUTHORITY_MS).toISOString() },
+      });
+
+      const before = (await client.getCurrentConnection()).fee_schedule!;
+      expect(before).toMatchObject({
+        currency: 'USD',
+        card: { percentage_basis_points: 290, fixed_amount: 30 },
+        ach_debit: { flat_amount: 250 },
+        return_fee: 1500,
+        dispute_fee: 1500,
+      });
+
+      const card1 = await controlPost<{ payment: { fee_amount: number } }>('algapay/actions/start-guest-checkout', {
+        connectionId: connId, requestId: pr.request_id, method: 'card', amount: 100000,
+      });
+      expect(card1.payment.fee_amount).toBe(Math.round((100000 * before.card.percentage_basis_points) / 10_000) + before.card.fixed_amount);
+
+      await controlPost('algapay/actions/set-fee-schedule', {
+        connectionId: connId, cardPercentageBasisPoints: 100, cardFixedAmount: 10, achFlatAmount: 99, returnFee: 2000, disputeFee: 2500,
+      });
+      const after = (await client.getCurrentConnection()).fee_schedule!;
+      expect(after.version).not.toBe(before.version);
+      expect(after.reference).not.toBe(before.reference);
+      expect(after).toMatchObject({
+        card: { percentage_basis_points: 100, fixed_amount: 10 },
+        ach_debit: { flat_amount: 99 },
+        return_fee: 2000,
+        dispute_fee: 2500,
+      });
+
+      // A second checkout on the same request after the first is withdrawn from the active attempt slot.
+      await controlPost('algapay/actions/complete-collection-attempt', { connectionId: connId, attemptId: (card1 as any).attempt.attempt_id });
+      const ach = await controlPost<{ payment: { fee_amount: number } }>('algapay/actions/start-guest-checkout', {
+        connectionId: connId, requestId: pr.request_id, method: 'ach_debit', amount: 50000,
+      });
+      expect(ach.payment.fee_amount).toBe(99);
+    });
+
+    it('is absent while verification is pending and present once the merchant is verified', async () => {
+      const seeded = await seedDefaultConnection({ status: 'pending_verification', verification_state: 'pending' });
+      const client = makeClient({ accessToken: seeded.credentials.access_token, writerGeneration: 1 });
+      expect((await client.getCurrentConnection()).fee_schedule ?? null).toBeNull();
+
+      const verified = await seedDefaultConnection({ connection_id: 'conn_verified_fees' });
+      const verifiedClient = makeClient({ accessToken: verified.credentials.access_token, writerGeneration: 1 });
+      expect((await verifiedClient.getCurrentConnection()).fee_schedule).toMatchObject({ currency: 'USD' });
+    });
+
+    it('older payloads without a fee schedule still parse', () => {
+      const { currentResponse, currentWithFeeScheduleResponse } = ALGAPAY_V1_FIXTURES.connections;
+      expect(currentResponse.fee_schedule).toBeUndefined();
+      expect(currentWithFeeScheduleResponse.fee_schedule?.card.percentage_basis_points).toBe(290);
+    });
+  });
 });

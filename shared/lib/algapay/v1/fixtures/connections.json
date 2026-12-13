@@ -148,6 +148,74 @@
     "updated_at": "2027-01-01T12:10:00Z",
     "revoked_at": null
   },
+  "currentWithFeeScheduleResponse": {
+    "connection_id": "conn_sandbox_001",
+    "environment": "sandbox",
+    "installation_reference": "inst_sandbox_alpha_001",
+    "tenant_reference": "ten_opaque_9f8e7d6c",
+    "merchant": {
+      "merchant_id": "merch_sandbox_001",
+      "display_name": "Northstar Managed IT Sandbox",
+      "country": "US",
+      "supported_currencies": ["USD"]
+    },
+    "status": "active",
+    "verification_state": "verified",
+    "pending_requirements": [],
+    "grants": [
+      "connections:read",
+      "connections:write",
+      "customers:write",
+      "payment_requests:read",
+      "payment_requests:write",
+      "deliveries:read",
+      "deliveries:write",
+      "confirmations:write",
+      "events:read",
+      "snapshot:read",
+      "payments:read",
+      "payouts:read",
+      "refunds:write"
+    ],
+    "enabled_capabilities": {
+      "ach_debit": true,
+      "card": true,
+      "autopay": true,
+      "delegated_delivery": true,
+      "pdf_transfer": true,
+      "refunds": true
+    },
+    "active_terms_reference": {
+      "terms_id": "terms_algapay_v1",
+      "version": "2026-12-01",
+      "accepted_at": "2027-01-01T12:05:00Z"
+    },
+    "health": {
+      "status": "healthy",
+      "last_sync_at": "2027-01-01T12:10:00Z",
+      "degraded_reason": null
+    },
+    "writer_generation": 1,
+    "console_url": "https://sandbox.console.algapay.com/merchants/merch_sandbox_001",
+    "created_at": "2027-01-01T12:05:00Z",
+    "updated_at": "2027-01-01T12:10:00Z",
+    "revoked_at": null,
+    "fee_schedule": {
+      "version": "2026-12-01",
+      "reference": "fees_algapay_v1_usd",
+      "currency": "USD",
+      "effective_at": "2027-01-01T12:05:00Z",
+      "card": {
+        "percentage_basis_points": 290,
+        "fixed_amount": 30
+      },
+      "ach_debit": {
+        "flat_amount": 250
+      },
+      "return_fee": 1500,
+      "dispute_fee": 1500
+    }
+  },
   "revokeRequest": {
     "reason": "Administrator disconnected integration during migration",
     "initiator_reference": "actor_opaque_admin_01"

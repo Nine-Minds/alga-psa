@@ -34,6 +34,7 @@ import type {
   ConfirmationResponse,
   ConnectionCredentials,
   ConnectionCurrent,
+  FeeSchedule,
   CreateConfirmationRequest,
   CreateConnectionRequest,
   CreateConnectionResponse,
@@ -84,6 +85,44 @@ export const DEFAULT_MERCHANT: MerchantSummary = {
   country: 'US',
   supported_currencies: ['USD'],
 };
+
+/**
+ * Single source for fees. The advertised `fee_schedule` and every charge (guest checkout, automatic
+ * confirmation, ACH return) read the connection's schedule, so they cannot drift.
+ * Defaults: card 2.9% + 30, ACH flat 250, return fee 1500. The dispute fee (1500, the same as the
+ * return fee) is advertised only: this emulator does not model disputes yet.
+ */
+export const DEFAULT_FEE_RATES = {
+  card_percentage_basis_points: 290,
+  card_fixed_amount: 30,
+  ach_flat_amount: 250,
+  return_fee: 1500,
+  dispute_fee: 1500,
+} as const;
+export type FeeRates = { -readonly [K in keyof typeof DEFAULT_FEE_RATES]: number };
+
+export function buildFeeSchedule(
+  rates: FeeRates,
+  meta: { version: string; reference: string; currency: string; effective_at: string },
+): FeeSchedule {
+  return {
+    version: meta.version,
+    reference: meta.reference,
+    currency: meta.currency,
+    effective_at: meta.effective_at,
+    card: { percentage_basis_points: rates.card_percentage_basis_points, fixed_amount: rates.card_fixed_amount },
+    ach_debit: { flat_amount: rates.ach_flat_amount },
+    return_fee: rates.return_fee,
+    dispute_fee: rates.dispute_fee,
+  };
+}
+
+/** Fee for one payment under a schedule, in minor units. */
+export function feeForPayment(schedule: FeeSchedule, method: PaymentMethodType, amount: number): number {
+  return method === 'ach_debit'
+    ? schedule.ach_debit.flat_amount
+    : Math.round((amount * schedule.card.percentage_basis_points) / 10_000) + schedule.card.fixed_amount;
+}
 
 export interface AlgaPayWireErrorInit {
   status: number;
@@ -893,6 +932,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       created_at: nowIso,
       updated_at: nowIso,
       revoked_at: null,
+      fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
     const scope = this.createEmptyScope(connection);
@@ -949,6 +989,51 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     if (scope.connection.status !== 'revoked') {
       this.assertGrant(scope, 'connections:read');
     }
+    const current = structuredClone(scope.connection);
+    // The schedule is advertised only once verification has completed (absent before approval).
+    if (current.verification_state === 'unverified' || current.verification_state === 'pending') {
+      current.fee_schedule = null;
+    }
+    return current;
+  }
+
+  private defaultFeeSchedule(connectionId: string, currency: string, effectiveAt: string): FeeSchedule {
+    return buildFeeSchedule({ ...DEFAULT_FEE_RATES }, {
+      version: '1',
+      reference: `fees_${connectionId}_1`,
+      currency,
+      effective_at: effectiveAt,
+    });
+  }
+
+  private activeFeeSchedule(scope: ConnectionScopeData): FeeSchedule {
+    return (
+      scope.connection.fee_schedule ??
+      this.defaultFeeSchedule(scope.connection.connection_id, scope.connection.merchant.supported_currencies[0] ?? 'USD', scope.connection.created_at)
+    );
+  }
+
+  /** Control API: change the rates. The advertised schedule and all later charges use the new rates. */
+  setFeeSchedule(connectionId: string, changes: Partial<FeeRates>): ConnectionCurrent {
+    const scope = this.getScope(connectionId);
+    const schedule = this.activeFeeSchedule(scope);
+    const rates: FeeRates = {
+      card_percentage_basis_points: schedule.card.percentage_basis_points,
+      card_fixed_amount: schedule.card.fixed_amount,
+      ach_flat_amount: schedule.ach_debit.flat_amount,
+      return_fee: schedule.return_fee,
+      dispute_fee: schedule.dispute_fee,
+      ...changes,
+    };
+    const nextVersion = String(Number.parseInt(schedule.version, 10) + 1 || 2);
+    const nowIso = this.nowIso();
+    scope.connection.fee_schedule = buildFeeSchedule(rates, {
+      version: nextVersion,
+      reference: `fees_${connectionId}_${nextVersion}`,
+      currency: schedule.currency,
+      effective_at: nowIso,
+    });
+    scope.connection.updated_at = nowIso;
     return structuredClone(scope.connection);
   }
 
@@ -1113,6 +1198,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       created_at: nowIso,
       updated_at: nowIso,
       revoked_at: input.status === 'revoked' ? nowIso : null,
+      fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
     const scope = this.createEmptyScope(connection);
@@ -1867,7 +1953,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const paymentId = this.nextId('pay');
     const transactionId = this.nextId('txn');
     const allocationId = this.nextId('alloc');
-    const feeAmount = method === 'ach_debit' ? 250 : Math.round(amount * 0.029) + 30;
+    const feeAmount = feeForPayment(this.activeFeeSchedule(scope), method, amount);
 
     const payment: Payment = {
       payment_id: paymentId,
@@ -2302,7 +2388,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       const method: PaymentMethodType = req.allowed_methods.includes('ach_debit')
         ? 'ach_debit'
         : req.allowed_methods[0];
-      const feeAmount = method === 'ach_debit' ? 250 : Math.round(attempt.amount * 0.029) + 30;
+      const feeAmount = feeForPayment(this.activeFeeSchedule(scope), method, attempt.amount);
       const payment: Payment = {
         payment_id: paymentId,
         transaction_id: this.nextId('txn'),
@@ -2408,7 +2494,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const nowIso = this.nowIso();
     const returnCode = params.returnCode ?? 'R01';
     const returnReason = params.returnReason ?? 'Insufficient Funds';
-    const returnFee = params.returnFeeAmount ?? 1500;
+    const returnFee = params.returnFeeAmount ?? this.activeFeeSchedule(scope).return_fee;
     const returnTxnId = this.nextId('txn_ret');
     const returnAllocId = this.nextId('alloc_ret');
 

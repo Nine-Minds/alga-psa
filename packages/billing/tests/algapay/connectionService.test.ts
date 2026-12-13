@@ -9,6 +9,7 @@ import {
   algaPayPollHandleSecretName,
   assertAlgaPayConnectionUsable,
   mapConnectionCurrentToPatch,
+  toConnectionView,
 } from '../../src/services/algapay/connectionService';
 import { deriveTenantRef, type AlgaPayServerConfig } from '../../src/services/algapay/connectionConfig';
 import { createMemorySecrets, createMemoryStore } from './memoryStore';
@@ -278,20 +279,195 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     expect(s.db.rows()).toHaveLength(1); // row kept, never deleted
   });
 
-  it('a failed remote revoke still cuts local access and records the pending remote revoke', async () => {
-    const s = build({
-      fetch: async (input, init) => {
-        if (String(input).includes('/revoke')) throw new TypeError('network down');
-        return fetch(input, init);
-      },
+  describe('retryable remote revoke', () => {
+    const credName = (s: ReturnType<typeof build>) => algaPayCredentialsSecretName(s.db.rows()[0].connection_id);
+    /** Network failure on the revoke call only, until `heal()`. */
+    function flaky() {
+      let down = true;
+      const s = build({
+        fetch: async (input, init) => {
+          if (down && String(input).includes('/revoke')) throw new TypeError('network down');
+          return fetch(input, init);
+        },
+      });
+      return { s, heal: () => { down = false; } };
+    }
+
+    it('a failed remote revoke cuts local access, keeps the credentials and stays pending', async () => {
+      const { s } = flaky();
+      await connect(s);
+      const view = await s.service.revoke(TENANT_A);
+      expect(view.status).toBe('disconnected');
+      expect(view.remoteRevokePending).toBe(true);
+      expect(s.db.rows()[0]).toMatchObject({ status: 'disconnected', health: 'revoked' });
+      expect(s.db.rows()[0].revoked_at).toBeTruthy();
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeDefined();
+      expect(await s.secrets.secrets.get(TENANT_A, algaPayPollHandleSecretName(s.db.rows()[0].connection_id))).toBeUndefined();
+      await expect(assertAlgaPayConnectionUsable(s.db.store, TENANT_A)).rejects.toMatchObject({ code: 'connection_unusable' });
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending).toMatchObject({ reason: 'remote_revoke_failed' });
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending?.recorded_at).toBeTruthy();
     });
-    await connect(s);
-    const row = s.db.rows()[0];
-    const view = await s.service.revoke(TENANT_A);
-    expect(view.status).toBe('disconnected');
-    expect(view.remoteRevokePending).toBe(true);
-    expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(row.connection_id))).toBeUndefined();
-    await expect(assertAlgaPayConnectionUsable(s.db.store, TENANT_A)).rejects.toMatchObject({ code: 'connection_unusable' });
+
+    it('the remote revoke fails, then a retry succeeds: credentials removed, pending cleared', async () => {
+      const { s, heal } = flaky();
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      expect((await s.service.retryRemoteRevoke(TENANT_A)).remoteRevokePending).toBe(true); // still down
+      heal();
+      const view = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(view.status).toBe('disconnected');
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+      expect((await control('algapay/actions/revoke-connection', { connectionId: s.db.rows()[0].capabilities.remote_connection_id })).connection.status).toBe('revoked');
+    });
+
+    it('calling revoke again on a disconnected row with a pending remote revoke retries it', async () => {
+      const { s, heal } = flaky();
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      heal();
+      const view = await s.service.revoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+    });
+
+    it('a retry with nothing pending does nothing, and is idempotent', async () => {
+      const s = build();
+      await connect(s);
+      const before = s.db.rows()[0];
+      expect((await s.service.retryRemoteRevoke(TENANT_A)).status).toBe('ready'); // not disconnected: untouched
+      expect(s.db.rows()[0]).toEqual(before);
+      await s.service.revoke(TENANT_A);
+      const once = await s.service.retryRemoteRevoke(TENANT_A);
+      const twice = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(twice).toEqual(once);
+      expect(twice.remoteRevokePending).toBe(false);
+    });
+
+    it('a crash after the local cut (before the remote step) is finished by a retry', async () => {
+      const s = build();
+      await connect(s);
+      const id = s.db.rows()[0].connection_id;
+      const real = s.secrets.secrets;
+      // First read of the credentials (local cut) passes; the next one (start of the remote step) throws.
+      let reads = 0;
+      const crashing = { ...real, get: async (t: string, n: string) => {
+        if (n === algaPayCredentialsSecretName(id) && ++reads === 2) throw new Error('process aborted');
+        return real.get(t, n);
+      } };
+      (s.service as any).deps.secrets = crashing;
+      await expect(s.service.revoke(TENANT_A)).rejects.toThrow('process aborted');
+      expect(s.db.rows()[0]).toMatchObject({ status: 'disconnected', health: 'revoked' });
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending).toBeTruthy();
+      expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeDefined();
+      const view = await s.service.retryRemoteRevoke(TENANT_A, id);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeUndefined();
+    });
+
+    it('if deleting the credentials fails after the remote revoke, pending stays set and a retry finishes', async () => {
+      const s = build();
+      await connect(s);
+      const id = s.db.rows()[0].connection_id;
+      const real = s.secrets.secrets;
+      let failDelete = true;
+      (s.service as any).deps.secrets = { ...real, delete: async (t: string, n: string) => {
+        if (failDelete && n === algaPayCredentialsSecretName(id)) throw new Error('secret store down');
+        return real.delete(t, n);
+      } };
+      await expect(s.service.revoke(TENANT_A)).rejects.toThrow('secret store down');
+      expect(s.db.rows()[0].capabilities.remote_revoke_pending).toBeTruthy(); // not cleared before the deletion
+      expect((await s.service.getStatus(TENANT_A, id))?.remoteRevokePending).toBe(true);
+      failDelete = false;
+      // The remote side is already revoked now: the retry treats that as success and finishes cleanup.
+      const view = await s.service.retryRemoteRevoke(TENANT_A, id);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(await real.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeUndefined();
+    });
+
+    it('pending cleared by an earlier attempt that already deleted the credentials: retry just clears the flag', async () => {
+      const { s } = flaky();
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      await s.secrets.secrets.delete(TENANT_A, credName(s));
+      expect((await s.service.retryRemoteRevoke(TENANT_A)).remoteRevokePending).toBe(false);
+    });
+
+    it('while disconnected the credentials cannot be used for refresh, status, reauthorize, poll or the guard', async () => {
+      const { s } = flaky();
+      await connect(s);
+      const id = s.db.rows()[0].connection_id;
+      await s.service.revoke(TENANT_A);
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeDefined();
+      const requests: string[] = [];
+      const spy = build({ fetch: async (input, init) => { requests.push(String(input)); return fetch(input, init); } });
+      // Reuse the disconnected row and the stored credentials with a service that records every request.
+      (spy.service as any).deps.store = s.db.store;
+      (spy.service as any).deps.secrets = s.secrets.secrets;
+      const before = JSON.stringify(s.db.rows()[0].capabilities);
+      expect((await spy.service.refreshState(TENANT_A, id)).status).toBe('disconnected');
+      await expect(spy.service.reauthorize(TENANT_A, id)).rejects.toMatchObject({ code: 'invalid_state' });
+      expect((await spy.service.poll(TENANT_A, id)).status).toBe('disconnected');
+      expect((await spy.service.getStatus(TENANT_A, id))?.usable).toBe(false);
+      await expect(spy.service.assertUsable(TENANT_A)).rejects.toMatchObject({ code: 'connection_unusable' });
+      expect(requests).toEqual([]);
+      expect(JSON.stringify(s.db.rows()[0].capabilities)).toBe(before);
+      // The general credential path itself refuses a disconnected row, whatever the caller.
+      await expect(
+        (spy.service as any).withCredentials(s.db.rows()[0], (spy.service as any).persistedHolder(TENANT_A, id), async () => 'x'),
+      ).rejects.toMatchObject({ code: 'connection_unusable' });
+      // And the remote-revoke path refuses a row with nothing pending.
+      await expect(
+        (spy.service as any).withCredentialsForRemoteRevoke({ ...s.db.rows()[0], capabilities: {} }, async () => 'x'),
+      ).rejects.toMatchObject({ code: 'invalid_state' });
+    });
+
+    it('treats "already revoked" (remote revoked first) as success', async () => {
+      const { s, heal } = flaky();
+      await connect(s);
+      const row = s.db.rows()[0];
+      await s.service.revoke(TENANT_A);
+      await control('algapay/actions/revoke-connection', { connectionId: row.capabilities.remote_connection_id });
+      heal();
+      const view = await s.service.retryRemoteRevoke(TENANT_A);
+      expect(view.remoteRevokePending).toBe(false);
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+    });
+
+    it('keeps credentials when a refresh sees the remote disconnect while a revoke is pending', async () => {
+      const s = build();
+      await connect(s);
+      const id = s.db.rows()[0].connection_id;
+      // Simulate the status/poll cleanup path on a row that still has a pending remote revoke.
+      const row = { ...s.db.rows()[0], capabilities: { ...s.db.rows()[0].capabilities, remote_revoke_pending: { reason: 'x', recorded_at: 'y' } } };
+      await (s.service as any).cleanupAfterRemoteDisconnect(TENANT_A, row);
+      expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeDefined();
+      await (s.service as any).cleanupAfterRemoteDisconnect(TENANT_A, { ...row, capabilities: {} });
+      expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeUndefined();
+    });
+
+    it('tenant isolation: a retry from tenant B cannot touch tenant A row or secrets', async () => {
+      const { s, heal } = flaky();
+      await connect(s, TENANT_A);
+      const id = s.db.rows()[0].connection_id;
+      await s.service.revoke(TENANT_A);
+      heal();
+      await expect(s.service.retryRemoteRevoke(TENANT_B, id)).rejects.toMatchObject({ code: 'not_found' });
+      await expect(s.service.revoke(TENANT_B, id)).rejects.toMatchObject({ code: 'not_found' });
+      expect((await s.service.getStatus(TENANT_A, id))?.remoteRevokePending).toBe(true);
+      expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(id))).toBeDefined();
+      expect(await s.secrets.secrets.get(TENANT_B, algaPayCredentialsSecretName(id))).toBeUndefined();
+    });
+
+    it('concurrent retries complete once and agree', async () => {
+      const { s, heal } = flaky();
+      await connect(s);
+      await s.service.revoke(TENANT_A);
+      heal();
+      const [a, b, c] = await Promise.all([1, 2, 3].map(() => s.service.retryRemoteRevoke(TENANT_A)));
+      for (const v of [a, b, c]) expect(v.remoteRevokePending).toBe(false);
+      expect(await s.secrets.secrets.get(TENANT_A, credName(s))).toBeUndefined();
+    });
   });
 
   it('reconnecting after revoke starts a new row and keeps the revoked one', async () => {
@@ -312,6 +488,63 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     await expect(s.service.revoke(TENANT_B, idA)).rejects.toMatchObject({ code: 'not_found' });
     await expect(s.service.poll(TENANT_B, idA)).rejects.toMatchObject({ code: 'not_found' });
     expect((await s.service.getStatus(TENANT_A, idA))?.status).toBe('ready');
+  });
+
+  describe('fee schedule', () => {
+    const wireFees = {
+      version: '7', reference: 'fees_x_7', currency: 'USD', effective_at: '2026-12-01T00:00:00Z',
+      card: { percentage_basis_points: 250, fixed_amount: 25 }, ach_debit: { flat_amount: 200 },
+      return_fee: 1200, dispute_fee: 1800,
+    };
+    const baseCurrent = {
+      connection_id: 'c1', environment: 'sandbox', installation_reference: 'i', tenant_reference: 't',
+      merchant: { merchant_id: 'm1', display_name: 'Acme', country: 'US', supported_currencies: ['USD'] },
+      status: 'active', verification_state: 'verified', pending_requirements: [], grants: [],
+      enabled_capabilities: { ach_debit: true, card: true, autopay: false, delegated_delivery: false, pdf_transfer: false, refunds: false },
+      active_terms_reference: { terms_id: 'terms_1', version: '2026-01', accepted_at: '2026-01-01T00:00:00Z' },
+      health: { status: 'healthy', last_sync_at: '2026-12-01T00:00:00Z', degraded_reason: null },
+      writer_generation: 1, console_url: 'https://console.example/', created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z', revoked_at: null,
+    } as any;
+
+    it('maps the wire schedule into stored state and the view; absent maps to null', () => {
+      const patch = mapConnectionCurrentToPatch({ ...baseCurrent, fee_schedule: wireFees }, {});
+      expect(patch.capabilities?.fee_schedule).toEqual(wireFees);
+      const view = toConnectionView({ tenant: TENANT_A, connection_id: 'x', status: 'ready', health: 'healthy', grants: {}, capabilities: patch.capabilities!, revoked_at: null, last_sync_at: null } as any);
+      expect(view.feeSchedule).toEqual({
+        version: '7', reference: 'fees_x_7', currency: 'USD', effectiveAt: '2026-12-01T00:00:00Z',
+        card: { percentageBasisPoints: 250, fixedAmount: 25 }, achDebit: { flatAmount: 200 },
+        returnFee: 1200, disputeFee: 1800,
+      });
+      const none = mapConnectionCurrentToPatch(baseCurrent, { fee_schedule: wireFees });
+      expect(none.capabilities?.fee_schedule).toBeNull();
+      expect(toConnectionView({ ...({} as any), capabilities: none.capabilities!, grants: {} }).feeSchedule).toBeNull();
+    });
+
+    it('is null before approval and present after', async () => {
+      const s = build();
+      const started = await s.service.start(TENANT_A);
+      expect(started.view.feeSchedule).toBeNull();
+      expect((await s.service.poll(TENANT_A)).feeSchedule).toBeNull(); // still pending approval
+      await control('algapay/actions/approve-onboarding', { pollHandle: await handleOf(s, TENANT_A) });
+      const approved = await s.service.poll(TENANT_A);
+      expect(approved.feeSchedule).toMatchObject({
+        currency: 'USD', card: { percentageBasisPoints: 290, fixedAmount: 30 }, achDebit: { flatAmount: 250 },
+        returnFee: 1500, disputeFee: 1500,
+      });
+    });
+
+    it('the stored schedule refreshes after the emulator control API changes the rates', async () => {
+      const s = build();
+      const approved = await connect(s);
+      const remoteId = s.db.rows()[0].capabilities.remote_connection_id;
+      await control('algapay/actions/set-fee-schedule', { connectionId: remoteId, cardPercentageBasisPoints: 150, achFlatAmount: 125, disputeFee: 3000 });
+      expect((await s.service.getStatus(TENANT_A))?.feeSchedule?.version).toBe(approved.feeSchedule?.version); // local read: unchanged
+      const refreshed = await s.service.refreshState(TENANT_A);
+      expect(refreshed.feeSchedule).toMatchObject({ card: { percentageBasisPoints: 150, fixedAmount: 30 }, achDebit: { flatAmount: 125 }, disputeFee: 3000 });
+      expect(refreshed.feeSchedule?.version).not.toBe(approved.feeSchedule?.version);
+      expect(s.db.rows()[0].capabilities.fee_schedule?.dispute_fee).toBe(3000);
+    });
   });
 
   it('guard refuses when no connection exists', async () => {

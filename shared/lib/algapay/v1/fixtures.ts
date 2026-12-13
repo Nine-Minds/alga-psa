@@ -94,6 +94,8 @@ export interface AlgaPayV1FixtureManifest {
     refreshCredentialsRequest: RefreshCredentialsRequest;
     refreshCredentialsResponse: ConnectionCredentials;
     currentResponse: ConnectionCurrent;
+    /** Additive: the same payload once a fee schedule is advertised. */
+    currentWithFeeScheduleResponse: ConnectionCurrent;
     revokeRequest: RevokeConnectionRequest;
     revokeResponse: RevokeConnectionResponse;
     reauthorizeRequest: ReauthorizeConnectionRequest;
@@ -200,6 +202,7 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       refreshCredentialsRequest: RefreshCredentialsRequestSchema.parse(connectionsJson.refreshCredentialsRequest),
       refreshCredentialsResponse: ConnectionCredentialsSchema.parse(connectionsJson.refreshCredentialsResponse),
       currentResponse: ConnectionCurrentSchema.parse(connectionsJson.currentResponse),
+      currentWithFeeScheduleResponse: ConnectionCurrentSchema.parse(connectionsJson.currentWithFeeScheduleResponse),
       revokeRequest: RevokeConnectionRequestSchema.parse(connectionsJson.revokeRequest),
       revokeResponse: RevokeConnectionResponseSchema.parse(connectionsJson.revokeResponse),
       reauthorizeRequest: ReauthorizeConnectionRequestSchema.parse(connectionsJson.reauthorizeRequest),

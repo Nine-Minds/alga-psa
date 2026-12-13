@@ -168,4 +168,48 @@ describeDb('AlgaPay connection lifecycle (database + simulator)', () => {
     expect(again.approval).not.toBeNull();
     expect(await db('algapay_connections').where({ tenant: tenantA })).toHaveLength(2);
   }, 120_000);
+
+  it('keeps the credentials until the remote revoke succeeds; retries (even concurrently) finish it in the database', async () => {
+    const tenantA = await createTenant(db, `AlgaPay R ${randomUUID().slice(0, 6)}`);
+    const tenantB = await createTenant(db, `AlgaPay S ${randomUUID().slice(0, 6)}`);
+    const a = await connectTenant(tenantA);
+    const credKey = `${tenantA}/${algaPayCredentialsSecretName(a.connectionId)}`;
+
+    let down = true;
+    const flaky = new AlgaPayConnectionService({
+      store,
+      secrets: secrets.store,
+      config: { environment: 'sandbox', installationId: 'integration-install' },
+      clock: () => host.clock.now(),
+      clientFactory: (accessToken) =>
+        new AlgaPayClient({
+          environment: 'sandbox', baseUrl: apiBaseUrl, accessToken, clock: () => host.clock.now(),
+          fetch: async (input, init) => {
+            if (down && String(input).includes('/revoke')) throw new TypeError('network down');
+            return fetch(input, init);
+          },
+          sleep: async () => undefined, retry: { maxAttempts: 1, timeoutMs: 5000 },
+        }),
+    });
+
+    const view = await flaky.revoke(tenantA);
+    expect(view.remoteRevokePending).toBe(true);
+    let row = await db('algapay_connections').where({ tenant: tenantA, connection_id: a.connectionId }).first();
+    expect(row).toMatchObject({ status: 'disconnected', health: 'revoked' });
+    expect(row.revoked_at).toBeTruthy();
+    expect(row.capabilities.remote_revoke_pending).toMatchObject({ reason: 'remote_revoke_failed' });
+    expect(secrets.data.has(credKey)).toBe(true);
+    await expect(assertAlgaPayConnectionUsable(store, tenantA)).rejects.toMatchObject({ code: 'connection_unusable' });
+
+    // Another tenant cannot retry it.
+    await expect(flaky.retryRemoteRevoke(tenantB, a.connectionId)).rejects.toMatchObject({ code: 'not_found' });
+    expect(secrets.data.has(credKey)).toBe(true);
+
+    down = false;
+    const results = await Promise.all([1, 2, 3].map(() => flaky.retryRemoteRevoke(tenantA, a.connectionId)));
+    for (const r of results) expect(r.remoteRevokePending).toBe(false);
+    row = await db('algapay_connections').where({ tenant: tenantA, connection_id: a.connectionId }).first();
+    expect(row.capabilities.remote_revoke_pending ?? null).toBeNull();
+    expect(secrets.data.has(credKey)).toBe(false);
+  }, 120_000);
 });
