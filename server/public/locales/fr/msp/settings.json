@@ -2694,7 +2694,17 @@
         "stagedRecordNotFound": "Enregistrement de migration préparé introuvable.",
         "invalidConflictResolution": "Résolution de conflit non valide.",
         "conflictResolutionState": "Les résolutions de conflits ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
-        "fieldOverrideState": "Les priorités de champ ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}."
+        "fieldOverrideState": "Les priorités de champ ne peuvent pas être modifiées tant que la tâche est à l’état {{state}}.",
+        "snipeItFilesInvalid": "Sélectionnez des fichiers d'export JSON Snipe-IT non vides (y compris hardware.json).",
+        "snipeItFeedMissing": "Flux Snipe-IT requis manquants : {{files}}.",
+        "snipeItFeedDuplicate": "Flux Snipe-IT en double : {{files}}. Sélectionnez un seul fichier par flux.",
+        "snipeItFeedUnknown": "Fichiers Snipe-IT non reconnus : {{files}}. Utilisez uniquement les noms JSON Snipe-IT documentés.",
+        "snipeItUrlInvalid": "Saisissez une URL de base Snipe-IT http:// ou https:// valide sans identifiants intégrés.",
+        "snipeItUrlUnsafe": "Cette URL Snipe-IT n'est pas publiquement accessible ou a tenté une redirection. Utilisez l'URL publique canonique de Snipe-IT.",
+        "snipeItTokenMissing": "Saisissez un jeton API Snipe-IT pour récupérer les données.",
+        "snipeItAuthFailed": "Snipe-IT a rejeté le jeton API. Vérifiez le jeton et ses droits de lecture.",
+        "snipeItRateLimited": "Snipe-IT a limité la fréquence des requêtes. Patientez un instant puis réessayez.",
+        "snipeItPullFailed": "Impossible de récupérer les données depuis Snipe-IT. Vérifiez l'URL de base, la connectivité et le jeton API."
       },
       "carried": {
         "title": "Historique conservé",
@@ -2978,7 +2988,24 @@
         },
         "saved": "Configuration enregistrée. Exécutez la vérification préalable pour la valider par rapport aux enregistrements préparés.",
         "saving": "Enregistrement…",
-        "save": "Enregistrer la configuration"
+        "save": "Enregistrer la configuration",
+        "assetStatusMapping": {
+          "title": "Correspondance des statuts d'actifs",
+          "description": "Confirmez la correspondance entre les libellés de statut source et les statuts d'actifs du locataire (pré-appariés par libellé et type).",
+          "empty": "Aucun libellé de statut source trouvé.",
+          "kind": "Type : {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Correspondance des fournisseurs",
+          "description": "Associez éventuellement les fournisseurs source à des fournisseurs existants. Laissez vide pour apparier ou créer automatiquement par nom.",
+          "empty": "Aucun fournisseur source trouvé."
+        },
+        "checkouts": {
+          "title": "Attributions (personnel MSP)",
+          "userMappingTitle": "Correspondance des utilisateurs MSP",
+          "userMappingDescription": "Confirmez quel utilisateur MSP actif détient chaque attribution interne (appariement automatique par e-mail lorsque possible).",
+          "userMappingEmpty": "Aucun membre du personnel MSP dans les attributions préparées."
+        }
       },
       "home": {
         "title": "Migrations",
@@ -3210,7 +3237,9 @@
         "service_policy_settings": "Paramètres des politiques de service",
         "service_policy_alerts": "Alertes des politiques de service",
         "service_categories": "Catégories de service",
-        "document_folder_rules": "Règles des dossiers de documents"
+        "document_folder_rules": "Règles des dossiers de documents",
+        "knowledge_article_clients": "Restrictions de clients des articles de la base de connaissances",
+        "checkouts": "Attributions"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -3283,6 +3312,19 @@
         "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
         "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
         "unknown": "Cet import n’a pas pu être préparé."
+      },
+      "snipeIt": {
+        "instructions": "Connectez-vous à Snipe-IT via l'API en lecture seule pour récupérer les sociétés, sites, utilisateurs, catégories, fabricants, modèles, statuts, fournisseurs, matériels avec champs personnalisés, attributions ouvertes et historique d'activité — ou importez les fichiers JSON enregistrés avec alga-migrate snipeit pull.",
+        "modeLabel": "Méthode d'importation",
+        "modeApi": "Se connecter à l'API Snipe-IT (lecture seule)",
+        "modeFiles": "Téléverser des fichiers JSON Snipe-IT extraits",
+        "baseUrlLabel": "URL de base Snipe-IT",
+        "apiTokenLabel": "Jeton API",
+        "tokenSecurityHint": "Utilisé une seule fois pour des requêtes GET en lecture seule lors de cette extraction. Jamais stocké, journalisé ni inclus dans le paquet de migration.",
+        "accountHelp": "Conservez la même clé lors des réimportations depuis cette instance Snipe-IT afin que les actifs appariés gardent leur identité source.",
+        "omissions": "Le matériel est rapproché des appareils synchronisés par RMM existants avant toute écriture. Les licences, accessoires, consommables et composants sont importés séparément.",
+        "pulling": "Récupération depuis Snipe-IT…",
+        "connectSubmit": "Récupérer et lancer l'importation"
       }
     },
     "jobDetails": {

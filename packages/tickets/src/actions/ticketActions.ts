@@ -3066,6 +3066,21 @@ export const getScheduledHoursForTicket = withAuth(async (user, { tenant }, tick
         throw new Error('Permission denied: Cannot view ticket schedule');
       }
 
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
+
       // Query schedule entries for the ticket
       const tenantFacade = tenantDb(trx, tenant);
       const scheduleEntriesQuery = tenantFacade.table('schedule_entries as se')
@@ -3307,13 +3322,20 @@ export const getTicketAppointmentRequests = withAuth(async (
         throw new Error('Permission denied');
       }
 
-      await authorizeTicketRecordAccessConcealed({
-        trx,
-        tenant,
-        user: user as IUserWithRoles,
-        ticketId,
-        action: 'read',
-      });
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
 
       const tenantFacade = tenantDb(trx, tenant);
       const appointmentQuery = tenantFacade.table('appointment_requests as ar');

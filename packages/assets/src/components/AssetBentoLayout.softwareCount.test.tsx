@@ -38,6 +38,7 @@ vi.mock('./shared/useAssetStatusOptions', () => ({
 vi.mock('./AssetAssigneeRow', () => ({ AssetAssigneeRow: () => null }));
 vi.mock('./checkouts/AssetHolderRow', () => ({ AssetHolderRow: () => null }));
 vi.mock('./checkouts/AssetCheckoutsPanel', () => ({ AssetCheckoutsPanel: () => null }));
+vi.mock('./licenses/AssetLicenseSeatsCard', () => ({ AssetLicenseSeatsCard: () => null }));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
 vi.mock('./AssetTimeline', () => ({ AssetTimeline: () => null }));

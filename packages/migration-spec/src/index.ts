@@ -39,8 +39,16 @@ export {
   AMP_MANIFEST_SCHEMA,
   AMP_AUXILIARY_ROW_SCHEMAS,
 } from './jsonSchema';
-export { AMP_EXCLUSION_REASONS } from './types';
-export type { AmpExclusionReason } from './types';
+export {
+  AMP_EXCLUSION_REASONS,
+  AMP_CHECKOUT_ITEM_KINDS,
+  AMP_CHECKOUT_HOLDER_KINDS,
+} from './types';
+export type {
+  AmpExclusionReason,
+  AmpCheckoutItemKind,
+  AmpCheckoutHolderKind,
+} from './types';
 
 export type {
   AmpManifest,
@@ -55,6 +63,7 @@ export type {
   AmpServiceRecord,
   AmpCatalogPriceRecord,
   AmpVendorProductRecord,
+  AmpCheckoutRecord,
   AmpExternalIdentifierRecord,
   AmpCustomFieldValueRecord,
   AmpPackageDiagnosticRecord,

@@ -402,6 +402,10 @@
       "audits": {
         "title": "Auditorias de locais",
         "detailTitle": "Auditoria de local"
+      },
+      "licenses": {
+        "title": "Licenças",
+        "detailTitle": "Licença"
       }
     },
     "createContact": {

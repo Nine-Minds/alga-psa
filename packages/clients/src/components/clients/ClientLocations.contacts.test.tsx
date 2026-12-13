@@ -52,6 +52,7 @@ vi.mock('next/link', () => ({
 }));
 
 import ClientLocations from './ClientLocations';
+import { ClientCrossFeatureProvider } from '../../context/ClientCrossFeatureContext';
 
 const warehouse: any = {
   location_id: 'loc-warehouse',
@@ -120,5 +121,39 @@ describe('ClientLocations contact chip', () => {
       variant: 'destructive',
     })));
     expect(screen.getByText('Warehouse')).toBeInTheDocument();
+  });
+
+  it('expands location equipment via the cross-feature seam when enabled and hides it when showEquipment is false', async () => {
+    const renderLocationEquipment = vi.fn(({ locationId }: { locationId: string }) => (
+      <div data-testid={`location-eq-${locationId}`}>Held Display</div>
+    ));
+
+    const { rerender } = render(
+      <ClientCrossFeatureProvider value={{ renderLocationEquipment } as any}>
+        <ClientLocations clientId="acme" isEditing={false} />
+      </ClientCrossFeatureProvider>,
+    );
+
+    const toggle = await waitFor(() => {
+      const btn = document.getElementById('client-location-equipment-toggle-loc-warehouse');
+      expect(btn).toBeInTheDocument();
+      return btn!;
+    });
+    expect(screen.queryByTestId('location-eq-loc-warehouse')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('location-eq-loc-warehouse')).toHaveTextContent('Held Display');
+    expect(renderLocationEquipment).toHaveBeenCalledWith({
+      locationId: 'loc-warehouse',
+      locationName: 'Warehouse',
+      clientId: 'acme',
+    });
+
+    rerender(
+      <ClientCrossFeatureProvider value={{ renderLocationEquipment } as any}>
+        <ClientLocations clientId="acme" isEditing={false} showEquipment={false} />
+      </ClientCrossFeatureProvider>,
+    );
+    expect(document.getElementById('client-location-equipment-toggle-loc-warehouse')).toBeNull();
   });
 });

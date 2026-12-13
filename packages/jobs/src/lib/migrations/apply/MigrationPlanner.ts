@@ -7,11 +7,16 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
+import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
 import {
   computeReconciliationPlan,
   type ReconciliationPlanResult,
 } from '../reconciliation';
+import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from '../checkoutUserMapping';
 import {
   MIGRATION_PHASE_ORDER,
   migrationTargetPolicies,
@@ -74,6 +79,9 @@ export class MigrationPlanner {
     }
     if ((stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
+    }
+    if ((stagedCounts.checkouts ?? 0) > 0) {
+      issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
     }
     let serviceMatched = 0;
     if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
@@ -537,6 +545,49 @@ export class MigrationPlanner {
     if (mappingInvalid) issues.push({ severity: 'blocking', code: 'CONFIG_ASSET_FIELD_MAPPING_INVALID', message: 'Custom field mappings must target fields on a custom type that is mapped from at least one source type, without duplicate target keys.', entityType: 'assets' });
 
     const db = tenantDb(this.knex, this.tenant);
+
+    // Validate optional operator-supplied status and vendor mappings.
+    const statusMapping = assetConfig.statusMapping ?? {};
+    const mappedStatusSlugs = [...new Set(Object.values(statusMapping).filter(Boolean))];
+    if (mappedStatusSlugs.length > 0) {
+      const existingStatuses = await db
+        .table('asset_statuses')
+        .where({ is_active: true })
+        .whereIn('slug', mappedStatusSlugs)
+        .select<{ slug: string }[]>('slug');
+      const validSlugs = new Set(existingStatuses.map((s) => s.slug));
+      for (const slug of mappedStatusSlugs) {
+        if (!validSlugs.has(slug)) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_ASSET_STATUS_NOT_FOUND',
+            message: `Mapped asset status "${slug}" does not exist or is inactive in this tenant.`,
+            entityType: 'assets',
+          });
+        }
+      }
+    }
+
+    const vendorMapping = assetConfig.vendorMapping ?? {};
+    const mappedVendorIds = [...new Set(Object.values(vendorMapping).filter(Boolean))];
+    if (mappedVendorIds.length > 0) {
+      const existingVendors = await db
+        .table<{ vendor_id: string }>('vendors')
+        .whereIn('vendor_id', mappedVendorIds)
+        .select('vendor_id');
+      const validVendors = new Set(existingVendors.map((v) => v.vendor_id));
+      for (const vendorId of mappedVendorIds) {
+        if (!validVendors.has(vendorId)) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_ASSET_VENDOR_NOT_FOUND',
+            message: `Mapped vendor does not exist in this tenant.`,
+            entityType: 'assets',
+          });
+        }
+      }
+    }
+
     const failures = new Map<string, string>();
     const requiredMissing = new Set<string>();
     let lastPackageRecordId = '';
@@ -764,6 +815,94 @@ export class MigrationPlanner {
       }
     }
     return { issues, skuMatchedCount };
+  }
+
+  private async checkCheckoutConfiguration(
+    migrationJobId: string,
+    configuration: MigrationJobConfiguration
+  ): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    const db = tenantDb(this.knex, this.tenant);
+    const userMapping = configuration.checkouts?.userMapping ?? {};
+
+    const users = await db
+      .table<{
+        user_id: string;
+        email: string | null;
+        username: string | null;
+        user_type: string | null;
+        is_inactive: boolean | null;
+      }>('users')
+      .select('user_id', 'email', 'username', 'user_type', 'is_inactive');
+
+    const activeMspUsersById = new Map<string, { user_id: string }>();
+    const activeMspUsersByEmail = new Map<string, string>();
+    const activeMspUsersByUsername = new Map<string, string>();
+    for (const user of users) {
+      if (user.is_inactive !== false) continue;
+      if (!isLicensedUserType(user.user_type)) continue;
+      activeMspUsersById.set(user.user_id, { user_id: user.user_id });
+      const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+      if (email && !activeMspUsersByEmail.has(email)) activeMspUsersByEmail.set(email, user.user_id);
+      const username = typeof user.username === 'string' ? user.username.trim().toLowerCase() : '';
+      if (username && !activeMspUsersByUsername.has(username)) activeMspUsersByUsername.set(username, user.user_id);
+    }
+
+    for (const [sourceKey, targetUserId] of Object.entries(userMapping)) {
+      if (!targetUserId) continue;
+      if (!activeMspUsersById.has(targetUserId)) {
+        issues.push({
+          severity: 'blocking',
+          code: 'CONFIG_CHECKOUT_USER_INVALID',
+          message: `Mapped MSP user for "${sourceKey}" is missing, inactive, or not a licensed MSP user.`,
+          entityType: 'checkouts',
+        });
+      }
+    }
+
+    const openUserCheckouts = await db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
+      .whereRaw(`payload ->> 'holder_kind' = 'user'`)
+      .whereRaw(`COALESCE(payload ->> 'is_open', '1') <> '0'`)
+      .whereRaw(`payload ->> 'checked_in_at' IS NULL`)
+      .select<{ package_record_id: string; payload: unknown }[]>('package_record_id', 'payload');
+
+    const unresolvedIds: string[] = [];
+    for (const row of openUserCheckouts) {
+      const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
+      const identity = extractCheckoutUserHolderIdentity(payload);
+      const mapped = lookupMappedCheckoutUserId(userMapping, payload);
+      const resolved =
+        (mapped && activeMspUsersById.has(mapped) ? mapped : null) ||
+        (identity.emailLower ? activeMspUsersByEmail.get(identity.emailLower) ?? null : null) ||
+        (identity.extLower ? activeMspUsersByUsername.get(identity.extLower) ?? null : null);
+      if (!resolved) {
+        unresolvedIds.push(row.package_record_id);
+      }
+    }
+
+    if (unresolvedIds.length > 0) {
+      const blocked = await this.blockRecords(
+        migrationJobId,
+        'checkouts',
+        (query) => query.whereIn('package_record_id', unresolvedIds),
+        {
+          code: 'CHECKOUT_USER_UNMAPPED',
+          message: 'Open checkout holder is an MSP staff user that does not match an active licensed MSP user in this tenant; map the user in Configure.',
+        }
+      );
+      issues.push({
+        severity: 'blocking',
+        code: 'CHECKOUT_USER_UNMAPPED',
+        message: `${blocked.count} open checkout(s) reference an MSP staff user that could not be matched to an active licensed user.`,
+        entityType: 'checkouts',
+        recordCount: blocked.count,
+        sampleRecordIds: blocked.sample,
+      });
+    }
+
+    return issues;
   }
 
   private async checkOrphanPlacement(

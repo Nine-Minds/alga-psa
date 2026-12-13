@@ -20,7 +20,11 @@ import HuduLayoutCreateTypeButton from './HuduLayoutCreateTypeButton';
 // Import the pure constants/types from the client-safe shared module, not
 // './assetLayoutMap' (which imports huduIntegrationRepository -> @alga-psa/db
 // and would pull the server chain into this client component's bundle).
-import { ALGA_ASSET_TYPES, HUDU_LAYOUT_EXCLUDED } from '../../../../lib/integrations/hudu/assetLayoutMapShared';
+import {
+  ALGA_ASSET_TYPES,
+  HUDU_LAYOUT_CONTACTS,
+  HUDU_LAYOUT_EXCLUDED,
+} from '../../../../lib/integrations/hudu/assetLayoutMapShared';
 import type {
   HuduAssetLayoutTypeMap,
   HuduLayoutAssignment,
@@ -61,6 +65,8 @@ const HuduAssetLayoutMapManager: React.FC = () => {
         return t('integrations.hudu.layoutMap.types.printer', { defaultValue: 'Printer' });
       case HUDU_LAYOUT_EXCLUDED:
         return t('integrations.hudu.layoutMap.excludeOption', { defaultValue: "Don't import" });
+      case HUDU_LAYOUT_CONTACTS:
+        return t('integrations.hudu.layoutMap.contactsOption', { defaultValue: 'Import as contacts' });
       default:
         return t('integrations.hudu.layoutMap.types.unknown', { defaultValue: 'Unknown' });
     }
@@ -78,6 +84,9 @@ const HuduAssetLayoutMapManager: React.FC = () => {
           value: assignment as string,
           label: assetTypeLabel(assignment),
         }))),
+    // Phase 3: a People layout is owned by the contact sync, not the asset
+    // import — so "Import as contacts" sits alongside "Don't import".
+    { value: HUDU_LAYOUT_CONTACTS as string, label: assetTypeLabel(HUDU_LAYOUT_CONTACTS) },
     { value: HUDU_LAYOUT_EXCLUDED as string, label: assetTypeLabel(HUDU_LAYOUT_EXCLUDED) },
   ];
 

@@ -46,6 +46,97 @@ export interface UpsertHuduIntegrationInput {
 
 const TABLE = 'hudu_integrations';
 
+/**
+ * Top-level settings keys whose contents name records in ONE Hudu instance:
+ * the cached company list, the asset-layout → asset-type map (layout ids) and
+ * the last run's report. Pointing the connection at a DIFFERENT instance makes
+ * every id in them meaningless, so they are dropped. Everything else —
+ * directions, deactivation policy, field map, autoSync, password_access — is a
+ * preference about how to sync and survives.
+ *
+ * Inlined into SQL below rather than bound: knex expands an array binding into
+ * a comma list, which cannot feed `jsonb - text[]`. They are module constants,
+ * so there is no input to inject.
+ */
+export const HUDU_INSTANCE_SCOPED_SETTINGS_KEYS = [
+  'companies_cache',
+  'asset_layout_type_map',
+  'last_sync',
+] as const;
+
+const INSTANCE_SCOPED_KEYS_SQL = `ARRAY[${HUDU_INSTANCE_SCOPED_SETTINGS_KEYS.map((key) => `'${key}'`).join(', ')}]::text[]`;
+
+export interface ConnectHuduIntegrationInput {
+  baseUrl: string;
+  connectedAt: Date | string;
+  passwordAccess: boolean;
+  /**
+   * The base URL now names a different Hudu instance, so the instance-scoped
+   * settings above must not be reused for it.
+   */
+  resetInstanceScopedSettings: boolean;
+}
+
+/**
+ * Record a (re)connection without losing the tenant's sync configuration.
+ *
+ * `password_access` is MERGED into the settings jsonb in the SAME statement
+ * that writes the connection columns. Replacing the column (what this used to
+ * do) wiped contact_sync, kb_sync, the asset-layout map, autoSync and the last
+ * run report every time an admin rotated the API key; a read-then-write would
+ * race two concurrent connects and lose one of them.
+ */
+export async function connectHuduIntegration(
+  knex: Knex,
+  tenant: string,
+  input: ConnectHuduIntegrationInput
+): Promise<HuduIntegrationRecord> {
+  const passwordAccessPatch = `jsonb_build_object('password_access', ?::boolean)`;
+  // `jsonb_exists(...)` rather than the `?` operator: knex reads `?` in raw SQL
+  // as a binding placeholder.
+  const existing = `coalesce(${TABLE}.settings, '{}'::jsonb)`;
+  const kept = input.resetInstanceScopedSettings
+    ? `(
+        (${existing} - ${INSTANCE_SCOPED_KEYS_SQL})
+        || case
+             when jsonb_exists(${existing}, 'contact_sync')
+               then jsonb_build_object('contact_sync', (${existing} -> 'contact_sync') - 'layout_ids')
+             else '{}'::jsonb
+           end
+      )`
+    : existing;
+
+  const values: Record<string, unknown> = {
+    tenant,
+    base_url: input.baseUrl,
+    is_active: true,
+    connected_at: input.connectedAt,
+    settings: knex.raw(passwordAccessPatch, [input.passwordAccess]),
+  };
+  const merge: Record<string, unknown> = {
+    base_url: input.baseUrl,
+    is_active: true,
+    connected_at: input.connectedAt,
+    // A literal Date, not knex.fn.now(): now() in ON CONFLICT DO UPDATE SET is
+    // rejected as non-IMMUTABLE on this distributed Citus table.
+    updated_at: new Date(),
+    settings: knex.raw(`${kept} || ${passwordAccessPatch}`, [input.passwordAccess]),
+  };
+  if (input.resetInstanceScopedSettings) {
+    // The stored run report belonged to the old instance; so did its timestamps.
+    merge.last_synced_at = null;
+    merge.last_full_sync_at = null;
+  }
+
+  const rows = await tenantDb(knex, tenant).table<HuduIntegrationRecord>(TABLE)
+    .insert(values)
+    .onConflict(['tenant'])
+    .merge(merge)
+    .returning('*');
+
+  return rows[0] as HuduIntegrationRecord;
+}
+
 export async function getHuduIntegration(
   knex: Knex,
   tenant: string

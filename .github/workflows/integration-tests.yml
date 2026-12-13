@@ -48,7 +48,7 @@ jobs:
     name: Integration shard ${{ matrix.shard }}
     needs: [check-changes, images]
     # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
     # Chromium install below dies with "Playwright does not support chromium
@@ -296,7 +296,7 @@ jobs:
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -358,7 +358,7 @@ jobs:
   infrastructure-tests:
     name: Infrastructure shard ${{ matrix.shard }}
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -490,7 +490,7 @@ jobs:
   infrastructure-complete:
     name: Infrastructure execution complete
     needs: [check-changes, infrastructure-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -537,7 +537,7 @@ jobs:
   workspace-db-tests:
     name: Workspace database tests
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -660,7 +660,7 @@ jobs:
   workspace-db-complete:
     name: Workspace database execution complete
     needs: [check-changes, workspace-db-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

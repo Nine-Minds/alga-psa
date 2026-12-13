@@ -2,7 +2,7 @@
 
 import React, { useMemo, useCallback, type ReactNode } from 'react';
 import { ClientCrossFeatureProvider } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, ClientAuditsRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
+import type { ClientCrossFeatureCallbacks, QuickAddTicketRenderProps, SurveySummaryRenderProps, ClientAssetsRenderProps, ClientAuditsRenderProps, LocationEquipmentRenderProps, HourBlocksSectionRenderProps, ClientOpportunitiesRenderProps, ClientTicketsRenderProps, ClientRecurringTicketsRenderProps, ContactTicketsRenderProps, ContractWizardRenderProps, ContractQuickAddRenderProps, ClientBillingProfileSpendRenderProps, ClientUnresolvedChargeReviewRenderProps, ScheduleTeamsMeetingFromClientInput, RenderClientCoManagedIntegration } from '@alga-psa/clients/context/ClientCrossFeatureContext';
 import { ClientOpportunitiesTab } from '@alga-psa/opportunities/components';
 import type { ClientLifecycleStatus } from '@alga-psa/types';
 import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
@@ -24,6 +24,7 @@ import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/sc
 import { refreshMeetingRecordings } from '@alga-psa/scheduling/actions/onlineMeetingArtifactActions';
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
 import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
+import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
 import { MspAssetAudits } from '../assets/MspAssetAudits';
 import ClientAssets from './MspClientAssets';
 import MspClientTickets from './MspClientTickets';
@@ -72,6 +73,18 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
   // package cannot import @alga-psa/assets to ask for itself.
   const renderClientAudits = useCallback(
     (props: ClientAuditsRenderProps) => <MspAssetAudits clientId={props.clientId} />,
+    []
+  );
+
+  const renderLocationEquipment = useCallback(
+    (props: LocationEquipmentRenderProps) => (
+      <HolderEquipmentSection
+        holderKind="location"
+        holderId={props.locationId}
+        id={`client-location-equipment-${props.locationId}`}
+        variant="embedded"
+      />
+    ),
     []
   );
 
@@ -212,6 +225,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       renderSurveySummaryCard,
       renderClientAssets,
       renderClientAudits,
+      renderLocationEquipment,
       hasClientAuditsAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,
@@ -236,6 +250,7 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
       renderSurveySummaryCard,
       renderClientAssets,
       renderClientAudits,
+      renderLocationEquipment,
       hasClientAuditsAccess,
       getClientSoftwareSummary,
       renderHourBlocksSection,

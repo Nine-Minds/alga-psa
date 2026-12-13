@@ -8,7 +8,7 @@ import {
   type AmpEntityType,
 } from './tables';
 import { AMP_LIMITS } from './limits';
-import { AMP_EXCLUSION_REASONS } from './types';
+import { AMP_CHECKOUT_HOLDER_KINDS, AMP_CHECKOUT_ITEM_KINDS, AMP_EXCLUSION_REASONS } from './types';
 
 /**
  * JSON Schema (draft 2020-12) for value/semantic validation of package rows.
@@ -186,6 +186,25 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     cost_currency: CURRENCY_CODE,
     lead_time_days: { type: ['integer', 'null'], minimum: 0, maximum: 3650 },
     is_preferred: FLAG,
+  },
+  checkouts: {
+    item_kind: { type: 'string', enum: [...AMP_CHECKOUT_ITEM_KINDS] },
+    item_package_record_id: OPAQUE_ID,
+    holder_kind: { type: 'string', enum: [...AMP_CHECKOUT_HOLDER_KINDS] },
+    holder_contact_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_location_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_asset_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_organization_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_user_email: BOUNDED_TEXT,
+    holder_external_identifier: BOUNDED_TEXT,
+    holder_name: BOUNDED_TEXT,
+    quantity: { type: ['integer', 'null'], minimum: 1, maximum: 1_000_000 },
+    checked_out_at: { type: 'string', pattern: RFC3339_UTC.pattern },
+    expected_checkin_at: RFC3339_UTC,
+    checked_in_at: RFC3339_UTC,
+    checkout_note: BOUNDED_TEXT,
+    checkin_note: BOUNDED_TEXT,
+    is_open: FLAG,
   },
 };
 
