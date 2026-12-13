@@ -1,3 +1,5 @@
+import type { AssetOwnership } from './assetCustody.interfaces';
+
 // Asset interfaces
 export interface AssetHistory {
   tenant: string;
@@ -67,6 +69,34 @@ export interface AssetImportSource {
   imported_at?: string;
 }
 
+/** Derived owner summary for an asset (FR-M M3). */
+export interface AssetOwnerSummary {
+  kind: AssetOwnership;
+  client_id: string;
+  name: string | null;
+}
+
+/** Derived accountable holder summary for an asset (FR-M M3). */
+export interface AssetHolderSummary {
+  kind: CheckoutHolderKind;
+  id: string;
+  name: string | null;
+  client_id: string | null;
+}
+
+/** Derived physical location for an asset (open custody episode, else asset location; FR-M M3). */
+export interface AssetPhysicalLocation {
+  source: 'custody' | 'asset';
+  custody_id: string | null;
+  custody_state: 'in_office' | 'with_vendor' | null;
+  stock_location_id: string | null;
+  stock_location_name: string | null;
+  bin: string | null;
+  location_id: string | null;
+  location_name: string | null;
+  label: string | null;
+}
+
 export interface Asset {
   asset_id: string;
   /** Registry slug: a built-in or a custom tenant asset_type_registry type. */
@@ -77,7 +107,9 @@ export interface Asset {
   name: string;
   status: string;
   /** Who owns the device: the client (default) or the MSP. Custody intake only ever handles client-owned devices. */
-  ownership?: 'client' | 'msp';
+  ownership?: AssetOwnership;
+  /** Derived owner summary (client or MSP); read-only. */
+  owner?: AssetOwnerSummary | null;
   location_id?: string | null;
   /** The one contact this asset is assigned to (portal asset scope). */
   contact_name_id?: string | null;
@@ -89,8 +121,12 @@ export interface Asset {
   holder_name?: string | null;
   /** Owning client of the direct holder (location chip links); read-only. */
   holder_client_id?: string | null;
+  /** Derived accountable holder summary; read-only. */
+  holder?: AssetHolderSummary | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
+  /** Derived physical location (open custody stock location/bin or with_vendor, else asset location); read-only. */
+  physical_location?: AssetPhysicalLocation | null;
   /** The group this asset belongs to, when it has one; read-only. */
   group?: AssetGroupSummary | null;
   /** Import provenance from `migration_identity_mappings`; read-only. */
@@ -894,6 +930,35 @@ export interface AssetCheckoutsResult {
   checkouts: AssetCheckoutRecord[];
 }
 
+// Tenant-level asset checkout settings (FR-C C1, FR-D D7, F016)
+export interface AssetCheckoutSettings {
+  tenant: string;
+  default_checkout_period_days: number | null;
+  reminder_lead_days: number | null;
+  default_requires_acceptance: boolean;
+  email_holders_on_checkout: boolean;
+  email_holders_on_checkin: boolean;
+  notify_effective_holder: boolean;
+  agreement_text: string;
+  agreement_version: number;
+  /** SHA-256 hash (`sha256:<hex>`) of the exact stored `agreement_text` for acceptance records. */
+  agreement_text_hash: string;
+  agreement_updated_at: string | null;
+  updated_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface UpdateAssetCheckoutSettingsInput {
+  default_checkout_period_days?: number | null;
+  reminder_lead_days?: number | null;
+  default_requires_acceptance?: boolean;
+  email_holders_on_checkout?: boolean;
+  email_holders_on_checkin?: boolean;
+  notify_effective_holder?: boolean;
+  agreement_text?: string;
+}
+
 // Holder equipment read model & printable equipment-held sheet (F060, F061)
 export type EquipmentHolderKind = 'contact' | 'user' | 'location';
 
@@ -1053,6 +1118,22 @@ export interface SoftwareLicenseSeat extends Checkout {
   holder_email?: string | null;
   checked_out_by_name?: string | null;
   checked_in_by_name?: string | null;
+}
+
+/** A license seat currently held by an asset (asset-detail "License seats" card). */
+export interface AssetHeldLicenseSeat {
+  checkout_id: string;
+  license_id: string;
+  license_name: string;
+  reassignable: boolean;
+  checked_out_at: string;
+  expected_checkin_at: string | null;
+}
+
+export interface AssetLicenseSeatsResult {
+  seats: AssetHeldLicenseSeat[];
+  /** True when the caller may check seats in (`license:update`). */
+  can_check_in: boolean;
 }
 
 export interface CreateSoftwareLicenseInput {

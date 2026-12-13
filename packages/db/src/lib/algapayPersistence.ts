@@ -1,0 +1,211 @@
+import type { Knex } from 'knex';
+import { tenantDb, type TenantDb } from './tenantDb';
+
+/**
+ * AlgaPay local persistence (plan pl-9b55ce36, slice S2).
+ *
+ * Row types and tenant-scoped table accessors for the `algapay_*` tables. Dark: nothing in a route,
+ * action, job or UI calls these yet; later slices build the behaviour on top. Rows hold opaque
+ * references and non-secret metadata only — credentials live in the installation secret store.
+ *
+ * Every table is keyed by `tenant`; children of a connection also carry `connection_id`, and the
+ * database enforces `(tenant, connection_id, …)` composite foreign keys.
+ */
+
+export type AlgapayConnectionStatus =
+  | 'pending_authorization'
+  | 'pending_requirements'
+  | 'ready'
+  | 'restricted'
+  | 'offline'
+  | 'disconnected';
+
+export interface AlgapayConnectionRow {
+  tenant: string;
+  connection_id: string;
+  installation_ref: string;
+  tenant_ref: string;
+  status: AlgapayConnectionStatus;
+  health: string;
+  terms_ref: string | null;
+  grants: Record<string, unknown>;
+  capabilities: Record<string, unknown>;
+  last_sync_at: Date | null;
+  revoked_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayMerchantMappingRow {
+  tenant: string;
+  connection_id: string;
+  mapping_id: string;
+  merchant_ref: string;
+  provider: string;
+  is_default: boolean;
+  /** Rotates on installation transfer; stale writers are fenced by it. */
+  writer_generation: number;
+  status: 'active' | 'transferring' | 'retired';
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayInvoiceDelegationRow {
+  tenant: string;
+  connection_id: string;
+  delegation_id: string;
+  invoice_id: string;
+  mapping_id: string;
+  /** Pinned at delegation time. */
+  merchant_ref: string;
+  provider: string;
+  revision: number;
+  state: string;
+  remote_request_id: string | null;
+  authority_expires_at: Date | null;
+  writer_generation: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayCommandStatus = 'pending' | 'in_flight' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface AlgapayCommandOutboxRow {
+  tenant: string;
+  connection_id: string;
+  command_id: string;
+  delegation_id: string | null;
+  operation: string;
+  idempotency_key: string;
+  payload: Record<string, unknown>;
+  status: AlgapayCommandStatus;
+  attempt_count: number;
+  next_attempt_at: Date;
+  last_error_code: string | null;
+  completed_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayEventInboxRow {
+  tenant: string;
+  connection_id: string;
+  event_id: string;
+  /** Per-connection delivery order. */
+  sequence: string | number;
+  schema_version: number;
+  event_type: string;
+  external_reference: string | null;
+  request_id: string | null;
+  request_revision: number | null;
+  occurred_at: Date;
+  payload: Record<string, unknown>;
+  status: 'received' | 'applied' | 'quarantined' | 'ignored';
+  received_at: Date;
+  applied_at: Date | null;
+}
+
+export interface AlgapayEventCursorRow {
+  tenant: string;
+  connection_id: string;
+  cursor: string | null;
+  last_sequence: string | number;
+  last_polled_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayCommunicationKind = 'original' | 'revision' | 'reminder' | 'receipt';
+
+export interface AlgapayDeliveryRecordRow {
+  tenant: string;
+  connection_id: string;
+  delivery_id: string;
+  delegation_id: string;
+  /** 'original' | 'revision:<n>' | 'reminder:<n>' | 'receipt:<transaction id>' — one owner row each. */
+  communication_key: string;
+  communication_kind: AlgapayCommunicationKind;
+  owner: 'psa' | 'algapay';
+  send_reference: string;
+  resend_count: number;
+  status: string;
+  acknowledged_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayAttemptReservationRow {
+  tenant: string;
+  connection_id: string;
+  reservation_id: string;
+  delegation_id: string;
+  attempt_ref: string;
+  revision: number;
+  amount_minor: string | number;
+  currency_code: string;
+  status: 'reserved' | 'confirmed' | 'resolved' | 'released' | 'expired';
+  expires_at: Date;
+  resolved_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayTransactionIdentityRow {
+  tenant: string;
+  connection_id: string;
+  transaction_id: string;
+  delegation_id: string | null;
+  /** Corrections name the original transaction. */
+  original_transaction_id: string | null;
+  transaction_kind: string;
+  amount_minor: string | number;
+  currency_code: string;
+  first_event_id: string | null;
+  applied_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayAllocationIdentityRow {
+  tenant: string;
+  connection_id: string;
+  allocation_id: string;
+  transaction_id: string;
+  invoice_id: string;
+  amount_minor: string | number;
+  currency_code: string;
+  applied_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export const ALGAPAY_TABLES = {
+  connections: 'algapay_connections',
+  merchantMappings: 'algapay_merchant_mappings',
+  invoiceDelegations: 'algapay_invoice_delegations',
+  commandOutbox: 'algapay_command_outbox',
+  eventInbox: 'algapay_event_inbox',
+  eventCursors: 'algapay_event_cursors',
+  deliveryRecords: 'algapay_delivery_records',
+  attemptReservations: 'algapay_attempt_reservations',
+  transactionIdentities: 'algapay_transaction_identities',
+  allocationIdentities: 'algapay_allocation_identities',
+} as const;
+
+/** Tenant-scoped query builders for the AlgaPay tables. */
+export function algapayTables(conn: Knex | Knex.Transaction, tenant: string | null | undefined) {
+  const db: TenantDb = tenantDb(conn, tenant);
+  return {
+    tenant: db.tenant,
+    connections: () => db.table<AlgapayConnectionRow>(ALGAPAY_TABLES.connections),
+    merchantMappings: () => db.table<AlgapayMerchantMappingRow>(ALGAPAY_TABLES.merchantMappings),
+    invoiceDelegations: () => db.table<AlgapayInvoiceDelegationRow>(ALGAPAY_TABLES.invoiceDelegations),
+    commandOutbox: () => db.table<AlgapayCommandOutboxRow>(ALGAPAY_TABLES.commandOutbox),
+    eventInbox: () => db.table<AlgapayEventInboxRow>(ALGAPAY_TABLES.eventInbox),
+    eventCursors: () => db.table<AlgapayEventCursorRow>(ALGAPAY_TABLES.eventCursors),
+    deliveryRecords: () => db.table<AlgapayDeliveryRecordRow>(ALGAPAY_TABLES.deliveryRecords),
+    attemptReservations: () => db.table<AlgapayAttemptReservationRow>(ALGAPAY_TABLES.attemptReservations),
+    transactionIdentities: () => db.table<AlgapayTransactionIdentityRow>(ALGAPAY_TABLES.transactionIdentities),
+    allocationIdentities: () => db.table<AlgapayAllocationIdentityRow>(ALGAPAY_TABLES.allocationIdentities),
+  };
+}

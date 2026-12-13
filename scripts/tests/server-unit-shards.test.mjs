@@ -91,7 +91,8 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   const env = { ...process.env, CI: '1', GITHUB_SHA: revision, GITHUB_RUN_ID: '', GITHUB_RUN_ATTEMPT: '',
     GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feature/flakes', GITHUB_REF_NAME: '',
     SKIP_DB_TESTS: '1', DB_USER_ADMIN: '', DB_PASSWORD_ADMIN: '',
-    SERVER_UNIT_SHARD_TOTAL: '2', SERVER_UNIT_WORKERS: '2' };
+    SERVER_UNIT_SHARD_TOTAL: '2', SERVER_UNIT_WORKERS: '2',
+    TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl' };
   const node = (args, extra = {}, timeout = 60000) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout, env: { ...env, ...extra } });
   const shards = path.join(root, 'test-results/server-unit-shards');
   const readJson = file => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
@@ -109,6 +110,15 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     assert.deepEqual(shard.assigned, index === 1
       ? ['server/src/test/unit/creates.test.ts', 'server/src/test/unit/recovers.test.ts']
       : ['server/src/test/unit/deletes.test.ts', 'server/src/test/unit/updates.test.ts']);
+    const trace = readFileSync(path.join(root, 'test-results/server-coverage/impact.jsonl'), 'utf8')
+      .trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(trace.map(row => row.test).sort(), shard.assigned);
+    for (const { test, hits } of trace) {
+      assert.equal(hits.some(([file]) => file === 'server/src/untested.ts'), false);
+      if (!test.endsWith('recovers.test.ts')) {
+        assert.ok(hits.some(([file, ...names]) => file === 'server/src/lib.ts' && names.includes('double')));
+      }
+    }
     assert.ok(existsSync(path.join(root, 'test-results/server-coverage/blob.json')));
     // The shard's map holds what it loaded; the untested crawl and the report
     // belong to the merge below.
@@ -134,6 +144,21 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     if (index === 1) assert.deepEqual(JSON.parse(readFileSync(uploaded, 'utf8')), flaky);
     cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, `server-unit-shard-${index}`), { recursive: true });
   }
+  // The CLI must predict before ingesting these results. A first run can
+  // produce a baseline but cannot score itself with its own coverage.
+  const shadow = node([path.join(repository, 'scripts/test-impact.mjs'), '--shards', shards], { GITHUB_STEP_SUMMARY: '' });
+  assert.equal(shadow.status, 0, shadow.stdout + shadow.stderr);
+  const prediction = readJson('test-results/test-impact/prediction.json');
+  assert.equal(prediction.baseline, null);
+  assert.equal(prediction.plans.combined.length, 4);
+  const observation = readJson('test-results/test-impact/observation.json');
+  assert.deepEqual(observation.retried, ['server/src/test/unit/recovers.test.ts']);
+  assert.deepEqual(observation.failed, []);
+  assert.equal(observation.results.combined.detected, null);
+  assert.ok(observation.results.combined.totalMs > 0);
+  const state = readJson('test-results/test-impact/state.json');
+  assert.equal(state.revision, revision);
+  assert.equal(Object.keys(state.hits).length, 4);
   // The same retry-only pass on a push to main fails the shard's own execution
   // verification instead of warning (PRD.md:99, flaky-retry-policy.md).
   rmSync(path.join(root, 'test-results/flaky-marker'));
@@ -229,4 +254,25 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   restore();
   rmSync(path.join(shards, 'server-unit-shard-1/blob.json'));
   assert.ok(failures().some(message => message.includes('no blob report')));
+
+  // Break the function on a second commit. Both shards go red and their
+  // final failures must still be compared with the first commit's map.
+  writeFileSync(path.join(root, 'server/src/lib.ts'), 'export const double = (value: number) => value * 3;\n');
+  git('-c', 'user.name=Test fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-am', 'Introduce arithmetic regression');
+  const candidate = git('rev-parse', 'HEAD');
+  for (const index of [1, 2]) {
+    const result = node(['scripts/run-server-unit-shard.mjs'], { SERVER_UNIT_SHARD_INDEX: String(index), GITHUB_SHA: candidate });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, `server-unit-shard-${index}`), { recursive: true });
+  }
+  const comparison = node([path.join(repository, 'scripts/test-impact.mjs'), '--shards', shards,
+    '--state', 'test-results/test-impact/state.json', '--base', revision], { GITHUB_SHA: candidate, GITHUB_STEP_SUMMARY: '' });
+  assert.equal(comparison.status, 0, comparison.stdout + comparison.stderr);
+  const outcome = readJson('test-results/test-impact/observation.json');
+  assert.equal(outcome.baseline, revision);
+  assert.equal(outcome.revision, candidate);
+  assert.equal(outcome.failed.length, 3);
+  assert.equal(outcome.results.combined.detected, true);
+  assert.deepEqual(outcome.results.runtime.missed, []);
 });

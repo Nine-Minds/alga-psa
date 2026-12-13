@@ -126,7 +126,7 @@
   {
     "id": "F016",
     "description": "Tenant asset checkout settings: default checkout period, reminder lead time, default requires-acceptance, email holders on checkout/check-in, notify effective holder, and versioned agreement text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-C C1",
@@ -136,7 +136,7 @@
   {
     "id": "F017",
     "description": "Assets settings tab lets an admin edit the checkout settings",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes"
     ]
@@ -389,7 +389,7 @@
   {
     "id": "F048",
     "description": "Licenses list and detail screens with seats used/total, expiry, seat holder table and seat check out / check in",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F3"
     ]
@@ -397,7 +397,7 @@
   {
     "id": "F049",
     "description": "License seats show in holder Equipment sections and on assets holding seats",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F4"
     ]
@@ -609,7 +609,7 @@
   {
     "id": "F075",
     "description": "CSV asset import accepts holder columns (email, username or location name) and expected check-in and checks assets out on import",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I5"
     ]
@@ -617,7 +617,7 @@
   {
     "id": "F076",
     "description": "Asset CSV export includes holder kind, holder name and due date",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I6"
     ]
@@ -674,7 +674,7 @@
   {
     "id": "F083",
     "description": "Snipe-IT checkout activity history imports as closed ledger rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J5"
     ]
@@ -682,7 +682,7 @@
   {
     "id": "F084",
     "description": "Snipe-IT connector runs through migration preview/apply and is idempotent on re-run",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J6"
     ]
@@ -767,7 +767,7 @@
   {
     "id": "F094",
     "description": "Asset Identity tile and API show owner, accountable holder and derived physical location (open custody bin/stock location, else asset location) separately",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M3"
     ]
@@ -792,7 +792,7 @@
   {
     "id": "F097",
     "description": "Receiving, inventory delivery that creates assets, and project staging install reuse an existing asset matched by serial then tag before creating one",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M1"
     ]
@@ -800,7 +800,7 @@
   {
     "id": "F098",
     "description": "Deploying staged or delivered equipment checks the asset out through the engine with source staging or delivery, and custody intake leaves an open checkout unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M2"
     ]

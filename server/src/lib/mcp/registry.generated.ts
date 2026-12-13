@@ -5740,13 +5740,13 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "fields",
         "in": "query",
         "required": false,
-        "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list.",
+        "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.",
         "schema": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Restrict exported columns to this set. Repeat the param or pass a comma-separated list."
+          "description": "Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list."
         }
       }
     ],
@@ -6687,7 +6687,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "null"
           ],
           "format": "uuid",
-          "description": "Ticket the equipment was received for; its client must match the asset."
+          "description": "Ticket the equipment was received for. MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused (400 CLIENT_MISMATCH) unless transfer_to_ticket_client is true."
+        },
+        "transfer_to_ticket_client": {
+          "type": "boolean",
+          "description": "Explicit opt-in with ticket_id: move a client-owned asset recorded on another client to the ticket client and receive it in one transaction. Requires asset update permission on the asset (403/PERMISSION_DENIED otherwise; nothing is changed)."
         },
         "location_id": {
           "type": "string",

@@ -432,6 +432,12 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'webhook', action: 'test', msp: true, client: false, description: 'Send test deliveries and test webhook endpoints', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'webhook', action: 'trigger', msp: true, client: false, description: 'Manually trigger webhook events', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'webhook', action: 'update', msp: true, client: false, description: 'Modify webhook configuration', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  // AlgaPay (plan pl-9b55ce36, S2). Dark: nothing checks these yet. Connection management is an Admin
+  // surface; Finance may also refund and withdraw requests (money-moving actions, audited by the caller).
+  { resource: 'algapay', action: 'manage_connection', msp: true, client: false, description: 'Connect, reauthorize, transfer and disconnect AlgaPay online payments, and choose the default merchant', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'algapay', action: 'refund', msp: true, client: false, description: 'Refund AlgaPay online payments', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
+  { resource: 'algapay', action: 'withdraw', msp: true, client: false, description: 'Withdraw invoices from AlgaPay online collection', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
+
   { resource: 'webhook', action: 'verify', msp: true, client: false, description: 'Verify webhook signatures and endpoint ownership', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
   { resource: 'workflow', action: 'admin', msp: true, client: false, description: 'Administer workflows', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },

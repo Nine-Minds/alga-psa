@@ -116,6 +116,33 @@ const assetImportSourceSchema = z.object({
   imported_at: z.string().optional(),
 });
 
+const checkoutHolderKindSchema = z.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+const assetOwnerSummarySchema = z.object({
+  kind: z.enum(['client', 'msp']),
+  client_id: z.string().guid(),
+  name: z.string().nullable(),
+});
+
+const assetHolderSummarySchema = z.object({
+  kind: checkoutHolderKindSchema,
+  id: z.string().guid(),
+  name: z.string().nullable(),
+  client_id: z.string().guid().nullable(),
+});
+
+const assetPhysicalLocationSchema = z.object({
+  source: z.enum(['custody', 'asset']),
+  custody_id: z.string().guid().nullable(),
+  custody_state: z.enum(['in_office', 'with_vendor']).nullable(),
+  stock_location_id: z.string().guid().nullable(),
+  stock_location_name: z.string().nullable(),
+  bin: z.string().nullable(),
+  location_id: z.string().guid().nullable(),
+  location_name: z.string().nullable(),
+  label: z.string().nullable(),
+});
+
 export const assetSchema = z.object({
   asset_id: z.string().guid(),
   // Built-in slug or tenant asset_type_registry slug (custom types).
@@ -126,10 +153,15 @@ export const assetSchema = z.object({
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),
+  holder_kind: checkoutHolderKindSchema.nullable().optional(),
+  holder_id: z.string().guid().nullable().optional(),
+  holder: assetHolderSummarySchema.nullable().optional(),
   contact_name: z.string().nullable().optional(),
+  physical_location: assetPhysicalLocationSchema.nullable().optional(),
   // The group this asset belongs to, when it has one (FR-E12).
   group: assetGroupSummarySchema.nullable().optional(),
   // Import provenance from migration_identity_mappings (FR-K K7).

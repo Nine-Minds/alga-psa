@@ -126,7 +126,7 @@
   {
     "id": "T014",
     "description": "Integration: settings defaults (checkout period, requires-acceptance) apply in the dialog and engine; settings tab saves them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F016",
       "F017",
@@ -214,7 +214,7 @@
   {
     "id": "T023",
     "description": "Playwright: create a license, check seats out from the detail screen, see used/total and seat on the contact Equipment section",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F048",
       "F049",
@@ -324,7 +324,7 @@
   {
     "id": "T035",
     "description": "Integration: CSV import with holder email/location columns checks assets out; export includes holder and due columns",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F075",
       "F076"
@@ -346,7 +346,7 @@
   {
     "id": "T037",
     "description": "Integration: Snipe-IT history imports as closed ledger rows and a second apply creates no duplicates",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F083",
       "F084"
@@ -399,7 +399,7 @@
   {
     "id": "T043",
     "description": "Integration: physical location follows an open custody episode then reverts; custody intake leaves the checkout open; API returns owner, holder and physical location",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F094",
       "F098"
@@ -417,7 +417,7 @@
   {
     "id": "T045",
     "description": "DB integration: receiving, delivery and staging reuse an existing asset matched by serial then tag; deployment checks it out with source staging/delivery",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F097",
       "F098"

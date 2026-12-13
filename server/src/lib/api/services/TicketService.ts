@@ -1801,7 +1801,7 @@ export class TicketService extends BaseService<ITicket> {
     ticketId: string,
     data: CreateTicketMaterialData,
     context: ServiceContext,
-  ): Promise<ITicketMaterial> {
+  ): Promise<ITicketMaterial & { warnings?: string[] }> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
@@ -1809,6 +1809,9 @@ export class TicketService extends BaseService<ITicket> {
     // full parity with the MSP UI: stock consumption for tracked products, serialized
     // unit delivery + asset creation, and the negative-stock guard.
     let created: { ticket_material_id?: string };
+    // Asset-link refusals of a delivered serialized unit are recorded by an after-commit hook. addMaterial opens its
+    // own transaction on this bare knex and flushes the hooks before it resolves, so the array is complete below.
+    const assetWarnings: string[] = [];
     try {
       created = (await addMaterial(
         knex,
@@ -1828,6 +1831,7 @@ export class TicketService extends BaseService<ITicket> {
           asset_ownership: data.asset_ownership ?? null,
         },
         context.userId ?? null,
+        { assetWarnings },
       )) as { ticket_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
@@ -1860,7 +1864,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new Error('Created material could not be loaded');
     }
 
-    return material;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   }
 
   private async getDocumentById(documentId: string, context: ServiceContext): Promise<IDocument | null> {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
 import type { CheckoutHolderKind } from '@alga-psa/types';
@@ -13,6 +13,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkOutAsset } from '../../actions/assetCheckoutActions';
+import { getAssetCheckoutSettings } from '../../actions/assetCheckoutSettingsActions';
 import { assetActionErrorMessage, isAssetActionError } from '../../actions/assetActionErrors';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
 import { DEFAULT_CHECKOUT_HOLDER_KINDS } from './checkoutUiUtils';
@@ -111,18 +112,45 @@ export function CheckOutDialog({
   const [holderKind, setHolderKind] = useState<CheckoutHolderKind>(initialKind);
   const [holderId, setHolderId] = useState('');
   const [expectedCheckinDate, setExpectedCheckinDate] = useState<Date | undefined>(undefined);
+  const expectedCheckinTouchedRef = useRef(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    expectedCheckinTouchedRef.current = false;
     setHolderKind(initialKind);
     setHolderId(!isMspOwned && initialKind === 'client' ? clientId : '');
     setExpectedCheckinDate(undefined);
     setNote('');
     setErrorMessage(null);
   }, [isOpen, initialKind, clientId, isMspOwned]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+
+    void getAssetCheckoutSettings()
+      .then((result) => {
+        if (!active || expectedCheckinTouchedRef.current) return;
+        if (!result || isAssetActionError(result)) return;
+        const defaultDays = result.default_checkout_period_days;
+        if (typeof defaultDays === 'number' && Number.isInteger(defaultDays) && defaultDays >= 1) {
+          const today = new Date();
+          setExpectedCheckinDate(
+            new Date(today.getFullYear(), today.getMonth(), today.getDate() + defaultDays),
+          );
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading asset checkout settings:', err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   const handleClose = () => {
     if (saving) return;
@@ -308,7 +336,10 @@ export function CheckOutDialog({
                   defaultValue: 'Expected check-in date',
                 })}
                 value={expectedCheckinDate}
-                onChange={setExpectedCheckinDate}
+                onChange={(nextDate) => {
+                  expectedCheckinTouchedRef.current = true;
+                  setExpectedCheckinDate(nextDate);
+                }}
                 clearable={true}
                 disabled={saving}
                 placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
