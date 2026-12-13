@@ -6,23 +6,21 @@ import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
 import { getInvoiceAutopayContextsForTenant, chargeInvoiceWithAutopayNow, type InvoiceAutopayContext } from '../services/autopayBridge';
 
 export type { PaymentLinkErrorCode } from './paymentLinkError';
-
-function isEnterpriseBuild(): boolean {
-  return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-}
 
 async function loadEnterprisePayments(): Promise<{
   PaymentService: any;
   createStripePaymentProvider: any;
 } | null> {
   try {
-    const mod = await import('@enterprise/lib/payments');
+    const mod = await loadEnterprisePaymentsModule();
+    if (!mod) return null;
     return {
-      PaymentService: (mod as any).PaymentService,
-      createStripePaymentProvider: (mod as any).createStripePaymentProvider,
+      PaymentService: mod.PaymentService,
+      createStripePaymentProvider: mod.createStripePaymentProvider,
     };
   } catch (error) {
     if (isEnterpriseBuild()) {

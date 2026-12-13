@@ -1,0 +1,186 @@
+/**
+ * Who collects a given invoice: exactly one of `offline`, `direct`, `algapay`, `none`.
+ *
+ * Shared and CE-safe. NOT a 'use server' module (every export of one would be a
+ * public server action) and it never imports EE code: the direct provider is
+ * probed through ./enterprisePaymentsBridge. It never throws; every lookup that
+ * fails degrades to "no delegation / no provider".
+ *
+ * PRECEDENCE (first match wins)
+ *  1. Ineligible invoice (draft, paid, cancelled, credit note, nothing due,
+ *     not finalized) -> `none`. Skipped for `purpose: 'autopay'`, whose callers
+ *     own that gate (EE `shouldScheduleAutopay`).
+ *  2. A delegation row exists (`algapay_invoice_delegations`, unique per
+ *     tenant+invoice, so the owner is pinned):
+ *       a. an outstanding direct attempt (`invoice_autopay_attempts` in
+ *          `scheduled`/`processing`) or an active `invoice_payment_links`
+ *          session keeps the invoice `direct`; a delegation never overrides it;
+ *       b. otherwise `algapay`.
+ *  3. Check / bank-transfer snapshot -> `offline` (ignored for `purpose: 'autopay'`:
+ *     today's auto-pay is driven by enrollment alone).
+ *  4. EE build with an enabled, configured provider -> `direct`.
+ *  5. Anything else (CE, no provider, provider unconnected) -> `none`.
+ *
+ * With no delegation rows this equals the logic the call sites had before.
+ * Nothing in this slice creates delegation rows.
+ */
+
+import logger from '@alga-psa/core/logger';
+import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { getConnection, tenantDb, algapayTables } from '@alga-psa/db';
+import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
+
+export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
+
+export interface CollectionOwnerInvoiceFields {
+  invoice_id: string;
+  status?: string | null;
+  finalized_at?: unknown | null;
+  invoice_type?: string | null;
+  total_amount?: number | null;
+  credit_applied?: number | null;
+  payment_method?: string | null;
+}
+
+export interface InvoiceCollectionOwnerResolution {
+  owner: InvoiceCollectionOwner;
+  reason:
+    | 'not-eligible'
+    | 'pinned-direct'
+    | 'delegated'
+    | 'offline-method'
+    | 'direct-provider'
+    | 'direct-assumed'
+    | 'no-provider'
+    | 'provider-error';
+  /** The EE payment service, present only when the provider was probed and the owner is `direct`. */
+  paymentService?: any;
+  /** Set (owner `none`) when the EE payment service failed to initialise or probe. */
+  providerError?: unknown;
+}
+
+export interface CollectionOwnerDeps {
+  /** Does a delegation row exist for this invoice? */
+  hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** Is a direct attempt/session already outstanding for this invoice? */
+  hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** The EE payment service for the tenant, or null (CE / unavailable). May throw. */
+  getPaymentService(tenantId: string): Promise<any | null>;
+  isEnterpriseBuild(): boolean;
+}
+
+export interface ResolveInvoiceCollectionOwnerInput {
+  tenantId: string;
+  invoiceId: string;
+  /** Fields for the eligibility / offline decision. Omit when only the delegation guard matters. */
+  invoice?: CollectionOwnerInvoiceFields | null;
+  /**
+   * `checkout` (default): links and Checkout sessions.
+   * `autopay`: the saved-card scheduler; no eligibility, offline or provider probe.
+   */
+  purpose?: 'checkout' | 'autopay';
+  /**
+   * The caller will probe/create through the provider itself (e.g. the `/pay`
+   * route), so do not probe it here; resolves `direct` when nothing else claims
+   * the invoice.
+   */
+  skipProviderProbe?: boolean;
+  /** Optional connection (e.g. the finalize knex). Falls back to the shared connection. */
+  knex?: unknown;
+  deps?: Partial<CollectionOwnerDeps>;
+}
+
+function isEligible(invoice: CollectionOwnerInvoiceFields): boolean {
+  if (!invoice.finalized_at) return false;
+  const status = (invoice.status ?? '').toLowerCase();
+  if (status === 'draft' || status === 'paid' || status === 'cancelled') return false;
+  if (invoice.invoice_type === 'credit_note') return false;
+  const amountDue = Number(invoice.total_amount ?? 0) - Number(invoice.credit_applied ?? 0);
+  return Number.isFinite(amountDue) && amountDue > 0;
+}
+
+async function connectionFor(knex?: unknown): Promise<any> {
+  return typeof knex === 'function' ? knex : getConnection();
+}
+
+const defaultDeps: CollectionOwnerDeps = {
+  async hasDelegation(tenantId, invoiceId, knex) {
+    const conn = await connectionFor(knex);
+    const row = await algapayTables(conn, tenantId).invoiceDelegations().where({ invoice_id: invoiceId }).first('delegation_id');
+    return !!row;
+  },
+  async hasOutstandingDirect(tenantId, invoiceId, knex) {
+    const db = tenantDb(await connectionFor(knex), tenantId);
+    const attempt = await db.table('invoice_autopay_attempts')
+      .where({ invoice_id: invoiceId }).whereIn('status', ['scheduled', 'processing']).first('attempt_id');
+    if (attempt) return true;
+    const link = await db.table('invoice_payment_links')
+      .where({ invoice_id: invoiceId, status: 'active' }).first('link_id');
+    return !!link;
+  },
+  async getPaymentService(tenantId) {
+    // Same service the call sites used before: PaymentService.create via the EE bridge.
+    const mod = await loadEnterprisePaymentsModule();
+    if (!mod?.PaymentService) return null;
+    return mod.PaymentService.create(tenantId);
+  },
+  isEnterpriseBuild,
+};
+
+export async function resolveInvoiceCollectionOwner(
+  input: ResolveInvoiceCollectionOwnerInput,
+): Promise<InvoiceCollectionOwnerResolution> {
+  const { tenantId, invoiceId, invoice, knex } = input;
+  const purpose = input.purpose ?? 'checkout';
+  const deps: CollectionOwnerDeps = { ...defaultDeps, ...input.deps };
+  const autopay = purpose === 'autopay';
+
+  try {
+    if (!autopay && invoice && !isEligible(invoice)) return { owner: 'none', reason: 'not-eligible' };
+
+    let delegated = false;
+    try {
+      delegated = await deps.hasDelegation(tenantId, invoiceId, knex);
+    } catch (error) {
+      // Unreadable delegation state must not change today's behavior.
+      logger.warn('[billing/invoiceCollectionOwner] delegation lookup unavailable; treating as none', { tenantId, invoiceId, error });
+    }
+    if (delegated) {
+      let pinnedDirect = false;
+      try {
+        pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
+      } catch (error) {
+        logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
+      }
+      return pinnedDirect ? { owner: 'direct', reason: 'pinned-direct' } : { owner: 'algapay', reason: 'delegated' };
+    }
+
+    if (autopay) return { owner: deps.isEnterpriseBuild() ? 'direct' : 'none', reason: 'direct-assumed' };
+
+    if (isOfflinePaymentMethod(invoice?.payment_method)) return { owner: 'offline', reason: 'offline-method' };
+
+    if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
+
+    try {
+      const paymentService = await deps.getPaymentService(tenantId);
+      if (paymentService && (await paymentService.hasEnabledProvider())) {
+        return { owner: 'direct', reason: 'direct-provider', paymentService };
+      }
+      return { owner: 'none', reason: 'no-provider' };
+    } catch (error) {
+      return { owner: 'none', reason: 'provider-error', providerError: error };
+    }
+  } catch (error) {
+    logger.error('[billing/invoiceCollectionOwner] unexpected failure; resolving none', { tenantId, invoiceId, error });
+    return { owner: 'none', reason: 'provider-error', providerError: error };
+  }
+}
+
+/**
+ * The direct auto-pay scheduler may run only when no other collector owns the
+ * invoice. `none` is allowed: for `purpose: 'autopay'` it means "CE / no
+ * delegation", and the EE service itself decides whether anything is scheduled.
+ */
+export function ownerPermitsDirectAutopay(owner: InvoiceCollectionOwner): boolean {
+  return owner === 'direct' || owner === 'none';
+}

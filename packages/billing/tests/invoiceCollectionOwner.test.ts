@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+vi.mock('@alga-psa/db', () => ({ getConnection: vi.fn(), tenantDb: vi.fn(), algapayTables: vi.fn() }));
+
+import {
+  ownerPermitsDirectAutopay,
+  resolveInvoiceCollectionOwner,
+  type CollectionOwnerDeps,
+} from '../src/services/invoiceCollectionOwner';
+
+const base = {
+  invoice_id: 'inv-1',
+  status: 'sent',
+  finalized_at: '2026-09-01T00:00:00Z',
+  invoice_type: 'standard',
+  total_amount: 10_000,
+  credit_applied: 0,
+  payment_method: null as string | null,
+};
+
+function deps(overrides: Partial<CollectionOwnerDeps> = {}): Partial<CollectionOwnerDeps> {
+  return {
+    hasDelegation: vi.fn(async () => false),
+    hasOutstandingDirect: vi.fn(async () => false),
+    getPaymentService: vi.fn(async () => ({ hasEnabledProvider: vi.fn(async () => true) })),
+    isEnterpriseBuild: () => true,
+    ...overrides,
+  };
+}
+
+const resolve = (invoice: typeof base, d: Partial<CollectionOwnerDeps>, extra: object = {}) =>
+  resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', invoice, deps: d, ...extra });
+
+describe('resolveInvoiceCollectionOwner', () => {
+  it('direct Stripe: enabled provider, no delegation', async () => {
+    const r = await resolve(base, deps());
+    expect(r.owner).toBe('direct');
+    expect(r.paymentService).toBeDefined();
+  });
+
+  it.each(['check', 'bank_transfer'])('offline snapshot %s -> offline without probing the provider', async (payment_method) => {
+    const d = deps();
+    const r = await resolve({ ...base, payment_method }, d);
+    expect(r.owner).toBe('offline');
+    expect(d.getPaymentService).not.toHaveBeenCalled();
+  });
+
+  it('credit card and unset method stay eligible for direct', async () => {
+    expect((await resolve({ ...base, payment_method: 'credit_card' }, deps())).owner).toBe('direct');
+  });
+
+  it('unconnected install (no service, or provider disabled) -> none', async () => {
+    expect((await resolve(base, deps({ getPaymentService: async () => null }))).owner).toBe('none');
+    const disabled = deps({ getPaymentService: async () => ({ hasEnabledProvider: async () => false }) });
+    expect((await resolve(base, disabled)).owner).toBe('none');
+  });
+
+  it.each([
+    ['draft', { status: 'draft' }],
+    ['not finalized', { finalized_at: null }],
+    ['paid', { status: 'paid' }],
+    ['cancelled', { status: 'cancelled' }],
+    ['credit note', { invoice_type: 'credit_note' }],
+    ['zero balance', { credit_applied: 10_000 }],
+  ])('not eligible (%s) -> none', async (_n, patch) => {
+    const d = deps();
+    expect((await resolve({ ...base, ...patch }, d)).owner).toBe('none');
+    expect(d.getPaymentService).not.toHaveBeenCalled();
+  });
+
+  it('provider initialisation failure -> none with providerError, never throws', async () => {
+    const boom = new Error('init failed');
+    const r = await resolve(base, deps({ getPaymentService: async () => { throw boom; } }));
+    expect(r).toMatchObject({ owner: 'none', providerError: boom });
+  });
+
+  it('skipProviderProbe resolves direct without touching the provider', async () => {
+    const d = deps();
+    expect((await resolve(base, d, { skipProviderProbe: true })).owner).toBe('direct');
+    expect(d.getPaymentService).not.toHaveBeenCalled();
+  });
+
+  describe('algapay branch (stubbed delegation row)', () => {
+    it('a delegation row resolves algapay and never probes the direct provider', async () => {
+      const d = deps({ hasDelegation: async () => true });
+      const r = await resolve(base, d);
+      expect(r.owner).toBe('algapay');
+      expect(d.getPaymentService).not.toHaveBeenCalled();
+    });
+
+    it('delegation beats the offline snapshot', async () => {
+      const r = await resolve({ ...base, payment_method: 'check' }, deps({ hasDelegation: async () => true }));
+      expect(r.owner).toBe('algapay');
+    });
+
+    it('an outstanding direct attempt / active link session beats the delegation row', async () => {
+      const r = await resolve(base, deps({ hasDelegation: async () => true, hasOutstandingDirect: async () => true }));
+      expect(r).toMatchObject({ owner: 'direct', reason: 'pinned-direct' });
+    });
+
+    it('a failing delegation lookup degrades to today\'s behavior', async () => {
+      const r = await resolve(base, deps({ hasDelegation: async () => { throw new Error('no table'); } }));
+      expect(r.owner).toBe('direct');
+    });
+  });
+
+  describe('autopay purpose', () => {
+    it('ignores eligibility, offline method and provider probe', async () => {
+      const d = deps();
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay', deps: d });
+      expect(r.owner).toBe('direct');
+      expect(d.getPaymentService).not.toHaveBeenCalled();
+    });
+    it('is none in CE and algapay when delegated', async () => {
+      expect((await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ isEnterpriseBuild: () => false }) })).owner).toBe('none');
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't', invoiceId: 'i', purpose: 'autopay', deps: deps({ hasDelegation: async () => true }) });
+      expect(r.owner).toBe('algapay');
+      expect(ownerPermitsDirectAutopay(r.owner)).toBe(false);
+    });
+  });
+
+  it('ownerPermitsDirectAutopay only refuses offline/algapay', () => {
+    expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, true, false, false]);
+  });
+});

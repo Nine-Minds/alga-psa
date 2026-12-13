@@ -16,6 +16,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
+import { preloadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 
 export interface InvoiceTerminalStatusParams {
   knex: Knex;
@@ -72,12 +73,11 @@ async function ensureTerminalStatusHandlerRegistered(): Promise<void> {
     return;
   }
   terminalStatusHandlerLoad ??= (async () => {
-    try {
-      await import('@enterprise/lib/payments');
-    } catch (error) {
+    const result = await preloadEnterprisePaymentsModule();
+    if (!result.loaded) {
       logger.debug(
         '[billing/invoiceTerminalStatusHandlers] enterprise payments module not available; terminal-status handlers stay unregistered',
-        { error }
+        { error: result.error }
       );
     }
   })();
