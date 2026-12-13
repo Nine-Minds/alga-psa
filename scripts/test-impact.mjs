@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { readChangedFiles } from './lib/integration-selection.mjs';
 import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
 import { changedFunctions, importDistances } from './lib/impact-graph.mjs';
-import { rankTests, scoreWithJev, strategies } from './lib/impact-ranking.mjs';
+import { changeContext, rankTests, scoreWithJev, strategies } from './lib/impact-ranking.mjs';
 import { evaluate, nextState, observe, shardInventory } from './lib/impact-evidence.mjs';
 
 export function readBaseline(root, file, base, revision) {
@@ -30,13 +30,14 @@ export async function predict({ root, tests, durations, base, changed, prior, fr
   const names = fallback ? new Map() : changedFunctions(root, base, files);
   const distances = fallback ? new Map() : importDistances(root, tests, files);
   const rows = rankTests({ tests, changed: files, names, distances, prior, durations });
-  const models = client && !fallback ? await scoreWithJev(client, files, names, rows) : [];
+  const changes = fallback ? [] : changeContext(files, names);
+  const { models, usage } = client && !fallback ? await scoreWithJev(client, changes, rows) : { models: [] };
   const plans = strategies(rows, fraction, fallback);
   if (prior) {
     plans.runtime = rows.filter(row => fallback || row.changed || row.loaded).map(row => row.test);
     plans.union = rows.filter(row => fallback || row.changed || row.loaded || row.distance).map(row => row.test);
   }
-  return { fallback: fallback ?? null, baseline: prior?.revision ?? null, changed, fraction, models, plans, rows };
+  return { fallback: fallback ?? null, baseline: prior?.revision ?? null, changed, changes, fraction, models, usage, plans, rows };
 }
 
 function summarize(report) {
@@ -86,7 +87,7 @@ async function main() {
   if (inventory) {
     const observed = observe(root, revision, inventory);
     report.observation = evaluate(report.plans, observed);
-    save('observation', { revision, base, baseline: report.baseline, fallback: report.fallback, ...report.observation });
+    save('observation', { revision, base, durations: observed.durations, baseline: report.baseline, fallback: report.fallback, ...report.observation });
     save('state', nextState({ revision, changed, prior }, observed));
   }
   const summary = summarize(report);

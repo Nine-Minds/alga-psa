@@ -27,6 +27,9 @@ To reuse the resulting map on a **later** candidate, supply
 `--state test-results/test-impact/state.json`. The map must come from the base or an
 ancestor of the base, and never from the revision being predicted. Actions caches
 only main push observations and checks ancestry within the fetched history.
+The PR comparison and cache lookup use the tested merge commit's first parent
+when the second parent matches the PR head. This excludes unrelated changes
+that reached main since the PR event was created.
 A missing or unrelated map gives a cold start. The cache is disposable and
 concurrent main runs can lose recent failure history.
 
@@ -53,11 +56,38 @@ Use `--fraction 0.4` to try 40%. Mandatory selections can exceed the budget.
 The budget and weights are experimental. The prediction uses committed historical
 durations and is written before the CLI reads candidate results or V8 observations.
 
-The opt-in local `--jev` experiment requires TYPESAFE_API_KEY. It sends up to
-30 changed paths with function names and up to 100 candidate test paths to
-TypeSafe. Use it only with data approved for that service. It scores a shortlist
-of lexical and dependency matches. Its separate result is conditional on this
-shortlist. CI does not enable model calls.
+## Jev shadow comparison
+
+The separate **Jev test impact shadow** workflow runs after completed production
+regression runs on main and same-repository PRs, including failures. It uses
+default-branch code to read the prediction artifact. Only the scoring step has
+access to TYPESAFE_API_KEY. Forks are excluded. A model failure appears in that
+workflow and cannot block the original checks or change what they execute.
+
+Each eligible comparison sends TypeSafe up to 30 changed file paths with up to
+15 function identifiers each, plus up to 100 candidate test paths in batches
+of ten. It sends no source bodies, test results, or timings. The shortlist
+prioritizes candidates with only name overlap. Mandatory tests are exempt from
+scoring. Full-selection runs and empty shortlists make no model calls.
+
+Compare the four plans in the job summary and jev-impact artifact.
+
+- **combined** is the original model-free plan.
+- **shortlistControl** keeps the evidence-backed portion of combined and adds
+  every shortlisted test. It isolates the effect of limiting the candidate pool.
+- **jevFiltered** keeps that same evidence-backed portion and adds shortlisted
+  tests scoring at least 0.5. Compare it with shortlistControl to measure Jev's
+  incremental effect. The threshold is experimental.
+- **jevRanked** adds five times each relevance score to the original ranking
+  before applying the same worker time budget.
+
+The report stores model versions, scores, request count, tokens and elapsed time.
+After scoring, it reads the matching observation for failures and per-file worker
+times. Reports predating per-file observations are explicitly marked estimated.
+Replay a completed run with its numeric ID from the Actions workflow page or
+with `gh workflow run jev-impact.yml --ref main -f run_id=RUN_ID`. The named
+attempt must still have its impact artifact. The local CLI's optional `--jev`
+uses the same shortlist and requires TYPESAFE_API_KEY.
 
 ## Measuring the tradeoff
 
