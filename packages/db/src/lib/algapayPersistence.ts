@@ -20,6 +20,41 @@ export type AlgapayConnectionStatus =
   | 'offline'
   | 'disconnected';
 
+/**
+ * Shape written into `algapay_connections.grants` by the connection lifecycle (slice S3).
+ * Non-secret remote state only. Kept in jsonb rather than new columns so the dark slice adds no schema.
+ */
+export interface AlgapayConnectionGrantsJson {
+  granted?: string[];
+  [key: string]: unknown;
+}
+
+/**
+ * Shape written into `algapay_connections.capabilities` (slice S3): enabled capabilities plus the remote
+ * merchant summary, verification state, pending requirements, terms and onboarding-flow bookkeeping.
+ * Never holds credentials or the poll handle; those live in the installation secret store.
+ */
+export interface AlgapayConnectionStateJson {
+  enabled?: Record<string, boolean>;
+  merchant?: {
+    merchant_id: string;
+    display_name: string;
+    country: string;
+    supported_currencies: string[];
+  } | null;
+  verification_state?: string | null;
+  pending_requirements?: string[];
+  remote_status?: string | null;
+  remote_connection_id?: string | null;
+  terms?: { terms_id: string; version: string; accepted_at: string } | null;
+  degraded_reason?: string | null;
+  /** Expiry of the current approval flow; the handle itself is a secret and is never stored here. */
+  flow?: { state: 'awaiting_approval' | 'expired' | 'abandoned' | 'none'; expires_at: string | null } | null;
+  /** Set when local access was cut but the remote revoke call failed and still has to happen. */
+  remote_revoke_pending?: { reason: string; recorded_at: string } | null;
+  [key: string]: unknown;
+}
+
 export interface AlgapayConnectionRow {
   tenant: string;
   connection_id: string;
@@ -28,8 +63,8 @@ export interface AlgapayConnectionRow {
   status: AlgapayConnectionStatus;
   health: string;
   terms_ref: string | null;
-  grants: Record<string, unknown>;
-  capabilities: Record<string, unknown>;
+  grants: AlgapayConnectionGrantsJson;
+  capabilities: AlgapayConnectionStateJson;
   last_sync_at: Date | null;
   revoked_at: Date | null;
   created_at: Date;
