@@ -127,6 +127,22 @@ const defaultDeps: CollectionOwnerDeps = {
   isEnterpriseBuild,
 };
 
+async function probeDirectProvider(
+  deps: CollectionOwnerDeps,
+  tenantId: string,
+  reason: 'direct-provider' | 'pinned-direct',
+): Promise<InvoiceCollectionOwnerResolution> {
+  try {
+    const paymentService = await deps.getPaymentService(tenantId);
+    if (paymentService && (await paymentService.hasEnabledProvider())) {
+      return { owner: 'direct', reason, paymentService };
+    }
+    return { owner: 'none', reason: 'no-provider' };
+  } catch (error) {
+    return { owner: 'none', reason: 'provider-error', providerError: error };
+  }
+}
+
 export async function resolveInvoiceCollectionOwner(
   input: ResolveInvoiceCollectionOwnerInput,
 ): Promise<InvoiceCollectionOwnerResolution> {
@@ -152,7 +168,11 @@ export async function resolveInvoiceCollectionOwner(
       } catch (error) {
         logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
       }
-      return pinnedDirect ? { owner: 'direct', reason: 'pinned-direct' } : { owner: 'algapay', reason: 'delegated' };
+      if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
+      // Pinned to direct: callers that build links need the provider service,
+      // so probe it exactly as an undelegated direct invoice would be.
+      if (autopay || input.skipProviderProbe) return { owner: 'direct', reason: 'pinned-direct' };
+      return probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
 
     if (autopay) return { owner: deps.isEnterpriseBuild() ? 'direct' : 'none', reason: 'direct-assumed' };
@@ -161,15 +181,7 @@ export async function resolveInvoiceCollectionOwner(
 
     if (input.skipProviderProbe) return { owner: 'direct', reason: 'direct-assumed' };
 
-    try {
-      const paymentService = await deps.getPaymentService(tenantId);
-      if (paymentService && (await paymentService.hasEnabledProvider())) {
-        return { owner: 'direct', reason: 'direct-provider', paymentService };
-      }
-      return { owner: 'none', reason: 'no-provider' };
-    } catch (error) {
-      return { owner: 'none', reason: 'provider-error', providerError: error };
-    }
+    return probeDirectProvider(deps, tenantId, 'direct-provider');
   } catch (error) {
     logger.error('[billing/invoiceCollectionOwner] unexpected failure; resolving none', { tenantId, invoiceId, error });
     return { owner: 'none', reason: 'provider-error', providerError: error };

@@ -99,6 +99,24 @@ describe('resolveInvoiceCollectionOwner', () => {
     it('an outstanding direct attempt / active link session beats the delegation row', async () => {
       const r = await resolve(base, deps({ hasDelegation: async () => true, hasOutstandingDirect: async () => true }));
       expect(r).toMatchObject({ owner: 'direct', reason: 'pinned-direct' });
+      // Link builders (MSP copy link, invoice email) need the provider service.
+      expect(r.paymentService).toBeDefined();
+    });
+
+    it('pinned direct with the provider since disabled resolves none, never algapay', async () => {
+      const r = await resolve(base, deps({
+        hasDelegation: async () => true,
+        hasOutstandingDirect: async () => true,
+        getPaymentService: async () => ({ hasEnabledProvider: async () => false }),
+      }));
+      expect(r).toMatchObject({ owner: 'none', reason: 'no-provider' });
+    });
+
+    it('pinned direct with skipProviderProbe stays direct without probing', async () => {
+      const getPaymentService = vi.fn();
+      const r = await resolve(base, deps({ hasDelegation: async () => true, hasOutstandingDirect: async () => true, getPaymentService }), { skipProviderProbe: true });
+      expect(r).toMatchObject({ owner: 'direct', reason: 'pinned-direct' });
+      expect(getPaymentService).not.toHaveBeenCalled();
     });
 
     it('a failing delegation lookup degrades to today\'s behavior', async () => {
