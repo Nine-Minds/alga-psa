@@ -2418,7 +2418,9 @@
       "printLabel": "Drukuj etykietę zasobu",
       "openAsset": "Otwórz zasób",
       "close": "Zamknij",
-      "inCustodyOption": "{{asset}} — W przechowaniu: {{location}}"
+      "inCustodyOption": "{{asset}} — W przechowaniu: {{location}}",
+      "transferPrompt": "Możesz przenieść ten zasób do klienta tego zgłoszenia i go przyjąć. Klient zasobu zmieni się, a zmiana zostanie zapisana w jego historii. Wymagane jest uprawnienie do aktualizacji zasobu.",
+      "transferConfirm": "Przenieś do tego klienta i przyjmij"
     },
     "photos": {
       "limit": "Do 20 zdjęć, łącznie 10 MB. Zdjęcia są ukryte przed klientami.",

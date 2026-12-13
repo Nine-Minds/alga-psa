@@ -102,7 +102,7 @@ export class ApiAssetCustodyController {
 
   private fail(error: unknown): NextResponse {
     if (isCustodyError(error)) {
-      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase());
+      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase(), error.details);
     }
     if (error instanceof ZodError) {
       return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', error.issues);

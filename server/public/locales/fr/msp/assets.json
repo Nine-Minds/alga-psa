@@ -2414,7 +2414,9 @@
       "printLabel": "Imprimer l'étiquette d'actif",
       "openAsset": "Ouvrir l'actif",
       "close": "Fermer",
-      "inCustodyOption": "{{asset}} — En dépôt : {{location}}"
+      "inCustodyOption": "{{asset}} — En dépôt : {{location}}",
+      "transferPrompt": "Vous pouvez déplacer cet actif vers le client de ce ticket et le réceptionner. Le client de l'actif change et la modification est consignée dans son historique. Vous devez avoir l'autorisation de modifier l'actif.",
+      "transferConfirm": "Transférer à ce client et réceptionner"
     },
     "photos": {
       "limit": "Jusqu’à 20 photos, 10 Mo au total. Les photos sont masquées pour les clients.",

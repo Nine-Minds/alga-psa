@@ -6,6 +6,7 @@ import { createAssetInTransaction } from '../../actions/assetActions';
 import { CustodyError } from './errors';
 import { getAssetTypeBySlug } from '../assetTypeRegistry';
 import { openCustody } from './openCustody';
+import { reconcileAssetClientForTicket, type AssetClientAuthorizer } from './transferAsset';
 import { resolveAssetMatch } from '../assetMatchResolver';
 
 /**
@@ -14,8 +15,10 @@ import { resolveAssetMatch } from '../assetMatchResolver';
  * asset:update after resolving the existing or newly-created asset and before custody rows are written.
  *
  * Identity reuse (S44): `new_asset` first looks up an existing asset by serial then asset tag
- * (`resolveAssetMatch`). A single match is reused (it must belong to the ticket's client); several matches
- * raise a CustodyError naming the candidates. This path never calls checkOut/checkIn: receiving into MSP
+ * (`resolveAssetMatch`). A single match is reused (see the client rule below); several matches
+ * raise a CustodyError naming the candidates. MSP-owned assets are accepted whatever their client; a client-owned
+ * asset on another client is refused (`client_mismatch`, details.transferable) unless `transfer_to_ticket_client`
+ * is set, which moves it to the ticket's client after the asset:update check. This path never calls checkOut/checkIn: receiving into MSP
  * custody leaves any open checkout (the accountable holder) exactly as it is.
  *
  * NEVER writes stock, money or time. It writes assets (new item only), asset_associations,
@@ -67,7 +70,7 @@ export async function receiveEquipmentForTicket(
   tenant: string,
   actorUserId: string,
   input: ReceiveEquipmentInput,
-  authorizeAssetUpdate: (assetId: string) => Promise<void>
+  authorizeAssetUpdate: AssetClientAuthorizer
 ): Promise<ReceiveEquipmentResult> {
   const db = tenantDb(trx, tenant);
   const ticket = await db
@@ -108,19 +111,19 @@ export async function receiveEquipmentForTicket(
     const existing = await db
       .table('assets')
       .where({ asset_id: match.assetId })
-      .select('asset_id', 'asset_tag', 'name', 'client_id', 'asset_type')
+      .select('asset_id', 'asset_tag', 'name', 'client_id', 'ownership', 'asset_type')
       .first();
     if (!existing) throw new CustodyError('asset_not_found', 'Asset not found.');
-    if (existing.client_id !== ticket.client_id) {
-      throw new CustodyError(
-        'client_mismatch',
-        `An existing asset (${existing.name ?? existing.asset_id}) already has this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'} but belongs to a different client than this ticket.`,
-        { assetId: existing.asset_id }
-      );
-    }
+    const { transferred } = await reconcileAssetClientForTicket(trx, tenant, actorUserId, existing, ticket, {
+      transfer: input.transfer_to_ticket_client,
+      authorize: authorizeAssetUpdate,
+      message: `An existing asset (${existing.name ?? existing.asset_id}) already has this ${match.matchKey === 'serial' ? 'serial number' : 'asset tag'} but belongs to a different client than this ticket.`,
+    });
+    if (transferred) existing.client_id = ticket.client_id;
     assetId = existing.asset_id;
     reusedExistingAsset = true;
-    assetSummary = existing;
+    const { ownership: _ownership, ...summary } = existing;
+    assetSummary = summary;
   } else if (input.new_asset) {
     const n = input.new_asset;
     // New equipment participates in the tenant-wide sequence; a supplied
@@ -150,6 +153,20 @@ export async function receiveEquipmentForTicket(
       client_id: created.client_id,
       asset_type: created.asset_type,
     };
+  }
+
+  if (!match && input.asset_id) {
+    const existing = await db
+      .table('assets')
+      .where({ asset_id: input.asset_id })
+      .select('asset_id', 'client_id', 'ownership', 'name')
+      .first();
+    if (!existing) throw new CustodyError('asset_not_found', 'Asset not found.');
+    await reconcileAssetClientForTicket(trx, tenant, actorUserId, existing, ticket, {
+      transfer: input.transfer_to_ticket_client,
+      authorize: authorizeAssetUpdate,
+      message: `This asset (${existing.name ?? existing.asset_id}) belongs to a different client than this ticket.`,
+    });
   }
 
   // For a new asset this check runs after creation but before custody rows are written; denial rolls the

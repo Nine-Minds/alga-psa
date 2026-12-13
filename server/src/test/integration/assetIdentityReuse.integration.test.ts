@@ -51,6 +51,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 });
 
 let db: Knex;
+let receiveEquipmentInTransaction: typeof import('@alga-psa/assets/lib/custody/service').receiveEquipmentInTransaction;
+let hasPermissionMock: any;
 let receiveEquipmentForTicket: typeof import('@alga-psa/assets/lib/custody/receiveEquipment').receiveEquipmentForTicket;
 let createAssetInTransaction: typeof import('@alga-psa/assets/actions/assetActions').createAssetInTransaction;
 let createAndLinkDeliveredAsset: typeof import('@alga-psa/inventory/lib/assetLink').createAndLinkDeliveredAsset;
@@ -230,6 +232,8 @@ describe('T045 — receiving, delivery and staging reuse the asset that already 
     }
     ({ createAssetInTransaction } = await import('@alga-psa/assets/actions/assetActions'));
     ({ receiveEquipmentForTicket } = await import('@alga-psa/assets/lib/custody/receiveEquipment'));
+    ({ receiveEquipmentInTransaction } = await import('@alga-psa/assets/lib/custody/service'));
+    hasPermissionMock = (await import('@alga-psa/auth')).hasPermission;
     ({ createAndLinkDeliveredAsset, DeliveredAssetWarning, unwindDeliveredAsset } = await import('@alga-psa/inventory/lib/assetLink'));
     ({ checkOut } = await import('@alga-psa/shared/models/assetCheckoutModel'));
   }, HOOK_TIMEOUT);
@@ -287,6 +291,156 @@ describe('T045 — receiving, delivery and staging reuse the asset that already 
 
     await makeAsset(fx, { serial_number: 'SN-OTHER-CLIENT', client_id: fx.clientB });
     await expect(receive(fx, { serial_number: 'SN-OTHER-CLIENT' })).rejects.toMatchObject({ code: 'client_mismatch' });
+  }, HOOK_TIMEOUT);
+
+  // --- Captain's decision 2026-12-12: MSP-owned assets are accepted whatever their client; a client-owned asset on
+  // another client needs the explicit, permission-gated transfer. ---
+  const setOwnership = (fx: Fixture, assetId: string, ownership: string, clientId: string | null) =>
+    table(fx.tenantId, 'assets').where({ asset_id: assetId }).update({ ownership, client_id: clientId });
+  const receiveWith = (fx: Fixture, newAsset: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    db.transaction((trx) => receiveEquipmentForTicket(trx, fx.tenantId, fx.userId, { ...receiveInput(fx, newAsset), ...extra }, async () => undefined));
+  const receiveExistingWith = (fx: Fixture, assetId: string, extra: Record<string, unknown> = {}, authorize: (id: string) => Promise<void> = async () => undefined) =>
+    db.transaction((trx) => receiveEquipmentForTicket(trx, fx.tenantId, fx.userId, {
+      ...receiveInput(fx, {}), new_asset: undefined, asset_id: assetId, ...extra,
+    }, authorize));
+  const historyFor = (fx: Fixture, assetId: string) => table(fx.tenantId, 'asset_history').where({ asset_id: assetId });
+  const custodyFor = (fx: Fixture, assetId: string) => table(fx.tenantId, 'asset_custody').where({ asset_id: assetId });
+  const clientOf = async (fx: Fixture, assetId: string) => ((await table(fx.tenantId, 'assets').where({ asset_id: assetId }).first()) as any).client_id;
+
+  it('(a) an MSP-owned asset (created with no client, so on the tenant internal client), matched by serial, is reused', async () => {
+    const fx = await seedTenant();
+    // assets.client_id is NOT NULL: an MSP-owned asset created without a client lands on the tenant's internal client.
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-MSP-INTERNAL', ownership: 'msp', client_id: undefined });
+    const internalClientId = await clientOf(fx, existing.asset_id);
+    expect(internalClientId).not.toBe(fx.clientA);
+    const before = await assetCount(fx);
+    const result = await receive(fx, { serial_number: 'sn-msp-internal' });
+    expect(result.reusedExistingAsset).toBe(true);
+    expect(result.createdAsset).toBe(false);
+    expect(result.asset.asset_id).toBe(existing.asset_id);
+    expect(await assetCount(fx)).toBe(before);
+    // The asset stays on its client; the episode takes the ticket's client.
+    expect(await clientOf(fx, existing.asset_id)).toBe(internalClientId);
+    expect(await custodyFor(fx, existing.asset_id).whereNull('closed_at').first()).toMatchObject({ client_id: fx.clientA, ticket_id: fx.ticketA });
+  }, HOOK_TIMEOUT);
+
+  it('(b) an MSP-owned asset on another client, matched by serial, is reused and the asset stays where it is', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-MSP-B', client_id: fx.clientB });
+    await setOwnership(fx, existing.asset_id, 'msp', fx.clientB);
+    const before = await assetCount(fx);
+    const result = await receive(fx, { serial_number: 'SN-MSP-B' });
+    expect(result.reusedExistingAsset).toBe(true);
+    expect(await assetCount(fx)).toBe(before);
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+    expect(await custodyFor(fx, existing.asset_id).whereNull('closed_at').first()).toMatchObject({ client_id: fx.clientA });
+    expect(await historyFor(fx, existing.asset_id).where({ change_type: 'updated' })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('(b2) an MSP-owned asset on another client can also be received by id', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { client_id: fx.clientB });
+    await setOwnership(fx, existing.asset_id, 'msp', fx.clientB);
+    const result = await receiveExistingWith(fx, existing.asset_id);
+    expect(result.asset.asset_id).toBe(existing.asset_id);
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+  }, HOOK_TIMEOUT);
+
+  it('(c) a client-owned asset on another client is received with the transfer flag: it moves, history records it, custody opens, no duplicate', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-XFER', client_id: fx.clientB });
+    const before = await assetCount(fx);
+    // Without the flag the refusal says a transfer is possible and names the asset.
+    await expect(receive(fx, { serial_number: 'SN-XFER' })).rejects.toMatchObject({
+      code: 'client_mismatch', details: { assetId: existing.asset_id, transferable: true },
+    });
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+
+    const authorize = vi.fn(async () => undefined);
+    const result = await db.transaction((trx) => receiveEquipmentForTicket(
+      trx, fx.tenantId, fx.userId, { ...receiveInput(fx, { serial_number: 'SN-XFER' }), transfer_to_ticket_client: true }, authorize));
+    expect(result.reusedExistingAsset).toBe(true);
+    expect(result.asset).toMatchObject({ asset_id: existing.asset_id, client_id: fx.clientA });
+    expect(authorize).toHaveBeenCalledWith(existing.asset_id, { transfer: true });
+    expect(await assetCount(fx)).toBe(before);
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientA);
+    const transfer: any = await historyFor(fx, existing.asset_id).where({ change_type: 'updated' }).first();
+    const changes = typeof transfer.changes === 'string' ? JSON.parse(transfer.changes) : transfer.changes;
+    expect(changes).toMatchObject({ client_id: fx.clientA, previous_client_id: fx.clientB, transferred_for_ticket_id: fx.ticketA });
+    expect(transfer.changed_by).toBe(fx.userId);
+    expect(await custodyFor(fx, existing.asset_id).whereNull('closed_at').first()).toMatchObject({ client_id: fx.clientA, ticket_id: fx.ticketA });
+  }, HOOK_TIMEOUT);
+
+  it('(d) the transfer is refused with permission_denied and nothing is written when the actor lacks asset:update', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-NOPERM', client_id: fx.clientB });
+    const before = await assetCount(fx);
+    const historyBefore = (await historyFor(fx, existing.asset_id)).length;
+    const denied = async () => {
+      const { CustodyError } = await import('@alga-psa/assets/lib/custody/errors');
+      throw new CustodyError('permission_denied', 'Permission denied');
+    };
+    await expect(db.transaction((trx) => receiveEquipmentForTicket(
+      trx, fx.tenantId, fx.userId, { ...receiveInput(fx, { serial_number: 'SN-NOPERM' }), transfer_to_ticket_client: true }, denied)))
+      .rejects.toMatchObject({ code: 'permission_denied' });
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+    expect(await custodyFor(fx, existing.asset_id)).toHaveLength(0);
+    expect((await historyFor(fx, existing.asset_id)).length).toBe(historyBefore);
+    expect(await assetCount(fx)).toBe(before);
+  }, HOOK_TIMEOUT);
+
+  it('(d2) through the service, a user without asset:update gets permission_denied before any write', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { serial_number: 'SN-SVC-NOPERM', client_id: fx.clientB });
+    const historyBefore = (await historyFor(fx, existing.asset_id)).length;
+    hasPermissionMock.mockImplementation(async (_u: unknown, resource: string, action: string) => !(resource === 'asset' && action === 'update'));
+    try {
+      await expect(db.transaction((trx) => receiveEquipmentInTransaction(
+        trx, fx.tenantId, { user_id: fx.userId, user_type: 'internal' } as any,
+        { ...receiveInput(fx, { serial_number: 'SN-SVC-NOPERM' }), transfer_to_ticket_client: true })))
+        .rejects.toMatchObject({ code: 'permission_denied' });
+    } finally {
+      hasPermissionMock.mockImplementation(async () => true);
+    }
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+    expect(await custodyFor(fx, existing.asset_id)).toHaveLength(0);
+    expect((await historyFor(fx, existing.asset_id)).length).toBe(historyBefore);
+  }, HOOK_TIMEOUT);
+
+  it('(e) existing asset by id: refused with transferable details, then transferred with the flag; denial leaves it on its client', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { client_id: fx.clientB });
+    await expect(receiveExistingWith(fx, existing.asset_id)).rejects.toMatchObject({
+      code: 'client_mismatch', details: { assetId: existing.asset_id, transferable: true },
+    });
+    const denied = async () => {
+      const { CustodyError } = await import('@alga-psa/assets/lib/custody/errors');
+      throw new CustodyError('permission_denied', 'Permission denied');
+    };
+    await expect(receiveExistingWith(fx, existing.asset_id, { transfer_to_ticket_client: true }, denied)).rejects.toMatchObject({ code: 'permission_denied' });
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+    expect(await custodyFor(fx, existing.asset_id)).toHaveLength(0);
+
+    const before = await assetCount(fx);
+    const result = await receiveExistingWith(fx, existing.asset_id, { transfer_to_ticket_client: true });
+    expect(result.asset).toMatchObject({ asset_id: existing.asset_id, client_id: fx.clientA });
+    expect(await assetCount(fx)).toBe(before);
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientA);
+    expect(await custodyFor(fx, existing.asset_id).whereNull('closed_at').first()).toMatchObject({ client_id: fx.clientA });
+  }, HOOK_TIMEOUT);
+
+  it('(f) a failure after the transfer (open episode already exists) rolls the client move back', async () => {
+    const fx = await seedTenant();
+    const existing: any = await makeAsset(fx, { client_id: fx.clientB });
+    // An open episode on the asset makes openCustody fail after the move.
+    await table(fx.tenantId, 'asset_custody').insert({
+      tenant: fx.tenantId, asset_id: existing.asset_id, client_id: fx.clientB, state: 'in_office', purpose: 'repair',
+      holder_user_id: fx.userId, location_id: fx.stockLocationId, next_action_party: 'msp', accessories: '[]',
+      opened_at: new Date().toISOString(), opened_by: fx.userId,
+    } as any);
+    await expect(receiveExistingWith(fx, existing.asset_id, { transfer_to_ticket_client: true })).rejects.toMatchObject({ code: 'open_episode_exists' });
+    expect(await clientOf(fx, existing.asset_id)).toBe(fx.clientB);
+    expect(await historyFor(fx, existing.asset_id).where({ change_type: 'updated' })).toHaveLength(0);
   }, HOOK_TIMEOUT);
 
   it('receiving leaves a pre-existing open checkout exactly as it is', async () => {

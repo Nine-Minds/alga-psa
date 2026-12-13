@@ -2414,7 +2414,9 @@
       "printLabel": "Stampa etichetta asset",
       "openAsset": "Apri asset",
       "close": "Chiudi",
-      "inCustodyOption": "{{asset}} — In custodia: {{location}}"
+      "inCustodyOption": "{{asset}} — In custodia: {{location}}",
+      "transferPrompt": "Puoi spostare questo asset al cliente di questo ticket e riceverlo. Il cliente dell'asset cambia e la modifica viene registrata nella sua cronologia. Serve il permesso di aggiornare l'asset.",
+      "transferConfirm": "Trasferisci a questo cliente e ricevi"
     },
     "photos": {
       "limit": "Fino a 20 foto, 10 MB in totale. Le foto non sono visibili ai clienti.",

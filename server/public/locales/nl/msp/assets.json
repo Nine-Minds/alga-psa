@@ -2414,7 +2414,9 @@
       "printLabel": "Assetlabel afdrukken",
       "openAsset": "Asset openen",
       "close": "Sluiten",
-      "inCustodyOption": "{{asset}} — In bewaring: {{location}}"
+      "inCustodyOption": "{{asset}} — In bewaring: {{location}}",
+      "transferPrompt": "U kunt dit asset naar de klant van dit ticket verplaatsen en ontvangen. De klant van het asset verandert en de wijziging wordt in de geschiedenis vastgelegd. U hebt toestemming nodig om het asset bij te werken.",
+      "transferConfirm": "Overdragen aan deze klant en ontvangen"
     },
     "photos": {
       "limit": "Maximaal 20 foto’s, samen 10 MB. Foto’s zijn verborgen voor klanten.",
