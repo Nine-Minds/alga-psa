@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import useSWR from 'swr';
-import { LogIn, LogOut } from 'lucide-react';
+import { ArrowLeftRight, LogIn, LogOut } from 'lucide-react';
 import type { AssetCheckoutRecord } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -23,6 +23,8 @@ import {
 export interface AssetHolderRowProps {
   assetId: string;
   clientId: string;
+  clientName?: string | null;
+  ownership?: 'client' | 'msp';
   assetName?: string | null;
   assetTag?: string | null;
   currentStatus?: string | null;
@@ -41,6 +43,8 @@ export interface AssetHolderRowProps {
 export function AssetHolderRow({
   assetId,
   clientId,
+  clientName,
+  ownership = 'client',
   assetName,
   assetTag,
   currentStatus,
@@ -50,6 +54,7 @@ export function AssetHolderRow({
   const { t } = useTranslation('msp/assets');
   const { canUpdate } = useAssetSurfaceControls();
   const [checkOutOpen, setCheckOutOpen] = useState(false);
+  const [checkOutTransfer, setCheckOutTransfer] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
 
   const shouldFetch = Boolean(assetId) && !sharedWorkspace && openCheckoutOverride === undefined;
@@ -110,17 +115,33 @@ export function AssetHolderRow({
 
               {canUpdate ? (
                 openCheckout ? (
-                  <Button
-                    id="asset-checkin-button"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-6 px-2 text-xs flex-shrink-0"
-                    onClick={() => setCheckInOpen(true)}
-                  >
-                    <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
-                    {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
-                  </Button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button
+                      id="asset-transfer-button"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-xs flex-shrink-0"
+                      onClick={() => {
+                        setCheckOutTransfer(true);
+                        setCheckOutOpen(true);
+                      }}
+                    >
+                      <ArrowLeftRight className="h-3 w-3 mr-1" aria-hidden="true" />
+                      {t('assetCheckouts.actions.transfer', { defaultValue: 'Transfer' })}
+                    </Button>
+                    <Button
+                      id="asset-checkin-button"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-xs flex-shrink-0"
+                      onClick={() => setCheckInOpen(true)}
+                    >
+                      <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                      {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     id="asset-checkout-button"
@@ -128,7 +149,10 @@ export function AssetHolderRow({
                     variant="outline"
                     size="sm"
                     className="h-6 px-2 text-xs flex-shrink-0"
-                    onClick={() => setCheckOutOpen(true)}
+                    onClick={() => {
+                      setCheckOutTransfer(false);
+                      setCheckOutOpen(true);
+                    }}
                   >
                     <LogOut className="h-3 w-3 mr-1" aria-hidden="true" />
                     {t('assetCheckouts.actions.checkOut', { defaultValue: 'Check out' })}
@@ -179,6 +203,9 @@ export function AssetHolderRow({
           onClose={() => setCheckOutOpen(false)}
           assetId={assetId}
           clientId={clientId}
+          clientName={clientName}
+          ownership={ownership}
+          transfer={checkOutTransfer}
           itemSummary={itemSummary}
         />
       ) : null}

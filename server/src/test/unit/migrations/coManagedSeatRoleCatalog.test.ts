@@ -55,7 +55,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
 
   // Not one of the five closed categories, and not seat work either.
   credential: 'withheld', cycle_count: 'withheld', interaction: 'withheld', inventory: 'withheld', job: 'withheld',
-  list_view: 'withheld', recurring_ticket: 'withheld', reports: 'withheld', rmm: 'withheld',
+  license: 'withheld', list_view: 'withheld', recurring_ticket: 'withheld', reports: 'withheld', rmm: 'withheld',
   stock_location: 'withheld', stock_transfer: 'withheld', technician_dispatch: 'withheld',
   ticket_template: 'withheld', time_period: 'withheld', warranty: 'withheld',
 };

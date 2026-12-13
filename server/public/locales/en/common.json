@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
     "unreadCount_one": "{{count}} unread notification",

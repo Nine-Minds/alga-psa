@@ -473,6 +473,22 @@ const ASSET_ROW_SOURCE: RedactableRecordSource = {
     vendor_name: ids('vendor_id', 'vendors'),
     contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
     warranty_status: ids('warranty_end_date'),
+    owner: ids('ownership', 'client_id', 'client_name', 'clients', 'clients.client_name'),
+    holder: ids('holder_kind', 'holder_id', 'contact_name_id', 'contact_name', 'contacts', 'contacts.full_name'),
+    physical_location: ids(
+      'location_id',
+      'location',
+      'client_locations',
+      'client_locations.location_name',
+      'asset_custody',
+      'asset_custody.custody_id',
+      'asset_custody.state',
+      'asset_custody.location_id',
+      'asset_custody.bin',
+      'stock_locations',
+      'stock_locations.location_id',
+      'stock_locations.name',
+    ),
   },
 };
 
