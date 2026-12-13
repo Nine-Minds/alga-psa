@@ -26,6 +26,8 @@ export interface CheckinDueRow {
   client_name: string | null;
   holder_kind: string;
   holder_id: string;
+  /** Display name of the holder, resolved for every holder kind; null when the holder record is gone or nameless. */
+  holder_name?: string | null;
   expected_checkin_at: string | Date;
   /** `asset_checkout_settings.reminder_lead_days`; undefined when the tenant has no settings row. */
   reminder_lead_days: number | null | undefined;
@@ -56,6 +58,22 @@ export function checkinDueDate(instant: string | Date, timezone: string): string
 
 const addDays = (date: string, days: number): string => Temporal.PlainDate.from(date).add({ days }).toString();
 
+const trimmedOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim() : null;
+
+/**
+ * SQL twin of `resolveHolderDisplayName` (shared/models/assetCheckoutModel.ts), one batched expression over the
+ * holder joins in `findOccurrences`. Every branch is conditioned on `c.holder_kind`; blanks count as absent.
+ * User names follow `formatUserDisplayName`: "first last" when either is set, else the username.
+ */
+const HOLDER_NAME_SQL = `(CASE c.holder_kind
+  WHEN 'contact' THEN NULLIF(BTRIM(hc.full_name), '')
+  WHEN 'user' THEN COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', NULLIF(BTRIM(hu.first_name), ''), NULLIF(BTRIM(hu.last_name), ''))), ''), NULLIF(BTRIM(hu.username), ''))
+  WHEN 'location' THEN NULLIF(BTRIM(hl.location_name), '')
+  WHEN 'asset' THEN COALESCE(NULLIF(BTRIM(ha.name), ''), NULLIF(BTRIM(ha.asset_tag), ''))
+  WHEN 'client' THEN NULLIF(BTRIM(hcl.client_name), '')
+  ELSE NULL END)`;
+
 /** The reminder and due occurrences of one open checkout (reminder first); no filtering by scan window. */
 export function checkinDueOccurrencesFor(row: CheckinDueRow): DateOccurrence[] {
   const dueDate = checkinDueDate(row.expected_checkin_at, row.timezone);
@@ -70,6 +88,7 @@ export function checkinDueOccurrencesFor(row: CheckinDueRow): DateOccurrence[] {
     clientName: row.client_name ?? undefined,
     holderKind: row.holder_kind,
     holderId: row.holder_id,
+    ...(trimmedOrNull(row.holder_name) ? { holderName: trimmedOrNull(row.holder_name) } : {}),
     expectedCheckinAt,
     dueDate,
   };
@@ -101,6 +120,7 @@ export const assetCheckinDueSource: DateTriggerSource = {
         clientId: occurrence.clientId,
         holderKind: p.holderKind,
         holderId: p.holderId,
+        holderName: p.holderName,
         expectedCheckinAt: p.expectedCheckinAt,
         phase: p.phase,
         daysUntilDue: p.daysUntilDue,
@@ -116,11 +136,28 @@ export const assetCheckinDueSource: DateTriggerSource = {
         this.on('a.asset_id', '=', 'c.item_id').andOn('a.tenant', '=', 'c.tenant').andOn('c.item_kind', '=', knex.raw('?', ['asset']));
       })
       .leftJoin('clients as cl', function joinClient() { this.on('cl.client_id', '=', 'c.client_id').andOn('cl.tenant', '=', 'c.tenant'); })
+      // Holder display name: one LEFT JOIN per holder kind, each tenant-scoped and gated on c.holder_kind.
+      .leftJoin('contacts as hc', function joinHolderContact() {
+        this.on('hc.contact_name_id', '=', 'c.holder_id').andOn('hc.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['contact']));
+      })
+      .leftJoin('users as hu', function joinHolderUser() {
+        this.on('hu.user_id', '=', 'c.holder_id').andOn('hu.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['user']));
+      })
+      .leftJoin('client_locations as hl', function joinHolderLocation() {
+        this.on('hl.location_id', '=', 'c.holder_id').andOn('hl.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['location']));
+      })
+      .leftJoin('assets as ha', function joinHolderAsset() {
+        this.on('ha.asset_id', '=', 'c.holder_id').andOn('ha.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['asset']));
+      })
+      .leftJoin('clients as hcl', function joinHolderClient() {
+        this.on('hcl.client_id', '=', 'c.holder_id').andOn('hcl.tenant', '=', 'c.tenant').andOn('c.holder_kind', '=', knex.raw('?', ['client']));
+      })
       .leftJoin('asset_checkout_settings as s', 's.tenant', 'c.tenant')
       .leftJoin('tenant_settings as ts', 'ts.tenant', 'c.tenant')
       .select(
         'c.checkout_id', 'c.item_kind', 'c.item_id', 'c.client_id', 'c.holder_kind', 'c.holder_id', 'c.expected_checkin_at',
         'a.asset_id', 'a.name as asset_name', 'cl.client_name', 's.tenant as settings_tenant', 's.reminder_lead_days', 'ts.settings',
+        knex.raw(`${HOLDER_NAME_SQL} as holder_name`),
       )
       .where('c.state', 'open')
       .whereNull('c.checked_in_at')
@@ -141,6 +178,7 @@ export const assetCheckinDueSource: DateTriggerSource = {
       client_name: r.client_name ?? null,
       holder_kind: r.holder_kind,
       holder_id: r.holder_id,
+      holder_name: r.holder_name ?? null,
       expected_checkin_at: r.expected_checkin_at,
       reminder_lead_days: r.settings_tenant ? r.reminder_lead_days : undefined,
       timezone: typeof r.settings?.timezone === 'string' ? r.settings.timezone : 'UTC',

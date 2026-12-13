@@ -76,6 +76,15 @@ describe('checkinDueOccurrencesFor', () => {
     expect(reminder.occursOn).toBe('2025-12-29');
   });
 
+  it('carries the resolved holder name, asset name and client name, and omits a blank holder name', () => {
+    const [, due] = checkinDueOccurrencesFor(row({ holder_name: '  Pat Holder ' }));
+    expect(due.payload).toMatchObject({ holderName: 'Pat Holder', assetName: 'Laptop', clientName: 'Acme', holderKind: 'contact' });
+    for (const holder_name of [null, undefined, '   ']) {
+      const [, blank] = checkinDueOccurrencesFor(row({ holder_name }));
+      expect(blank.payload).not.toHaveProperty('holderName');
+    }
+  });
+
   it('omits asset fields for non-asset items (loaner products, licenses)', () => {
     const [due] = checkinDueOccurrencesFor(row({ item_kind: 'product', asset_id: null, asset_name: null, reminder_lead_days: 0 }));
     expect(due.payload).not.toHaveProperty('assetId');
@@ -98,5 +107,12 @@ describe('asset.checkin_due domain event', () => {
     expect(calls[1][2]).toMatchObject({ eventType: 'ASSET_CHECKIN_DUE', entityId: 'co-1', cycleKey: 'due:2026-12-20', occursOn: '2026-12-20' });
     expect(buildAssetCheckinDuePayload).toHaveBeenNthCalledWith(1, expect.objectContaining({ checkoutId: 'co-1', clientId: 'client-1', phase: 'reminder', daysUntilDue: 3, expectedCheckinAt: '2026-12-20T15:00:00.000Z', assetId: 'asset-1' }));
     expect(buildAssetCheckinDuePayload).toHaveBeenNthCalledWith(2, expect.objectContaining({ phase: 'due', daysUntilDue: 0 }));
+  });
+
+  it('passes the holder name through to the domain event payload builder', async () => {
+    vi.mocked(buildAssetCheckinDuePayload).mockClear();
+    const [, due] = checkinDueOccurrencesFor(row({ holder_name: 'Pat Holder' }));
+    await assetCheckinDueSource.domainEvent!.emitOnce({} as any, 'tenant-1', due, 0);
+    expect(buildAssetCheckinDuePayload).toHaveBeenCalledWith(expect.objectContaining({ holderName: 'Pat Holder' }));
   });
 });

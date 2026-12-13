@@ -35,6 +35,15 @@ describe('checkout.overdue payload (ASSET_CHECKIN_DUE)', () => {
     for (const key of Object.keys(data!)) expect(key === 'checkout_id' || selectable.has(key), key).toBe(true);
   });
 
+  it('omits holder_name when the event carries none, and delivers only picker-selectable keys', () => {
+    const { holderName: _h, ...noName } = base;
+    const data = buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', { ...noName, phase: 'due' });
+    expect(data).not.toHaveProperty('holder_name');
+    expect([...WEBHOOK_CHECKOUT_PAYLOAD_FIELDS].sort()).toEqual([
+      'asset_id', 'client_id', 'expected_checkin_at', 'holder_id', 'holder_kind', 'holder_name', 'item_id', 'item_kind',
+    ]);
+  });
+
   it('does not deliver the reminder phase', () => {
     expect(buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', { ...base, phase: 'reminder', daysUntilDue: 3 })).toBeNull();
     expect(buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', { ...base })).toBeNull();

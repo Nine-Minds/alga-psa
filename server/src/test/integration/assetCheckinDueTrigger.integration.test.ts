@@ -19,6 +19,7 @@ import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/handlers/dateTriggerScanHandler';
 import { assetCheckinDueSource } from '../../../../packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue';
 import { updateCheckoutExpectedCheckin } from '../../../../shared/models/assetCheckoutModel';
+import { buildEntityWebhookPayload } from '../../lib/eventBus/subscribers/webhook/webhookEntityPayload';
 import { loadHolderEquipment } from '../../../../shared/models/holderEquipmentModel';
 
 const mocks = vi.hoisted(() => ({ publish: vi.fn() }));
@@ -104,7 +105,56 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
       ['due', FIRST_DUE, `due:${FIRST_DUE}`],
     ]);
     expect(occurrences.filter((o) => o.entityId === closedCheckoutId)).toEqual([]);
+    // The names come from the source's own joins, not from a fixture.
+    for (const occurrence of forOpen) {
+      expect(occurrence.payload).toMatchObject({ holderName: 'Pat Holder', assetName: 'Open checkout laptop', clientName: 'Checkin due fixture' });
+    }
   });
+
+  it('resolves the holder display name for every holder kind in one findOccurrences call', async () => {
+    const open = await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).first('client_id', 'item_id');
+    const clientId = open.client_id as string;
+    const userId = randomUUID();
+    const locationId = randomUUID();
+    const holderAssetId = randomUUID();
+    await trx('users').insert({ tenant: tenantId, user_id: userId, username: `holder-${userId.slice(0, 8)}`, first_name: ' Ada ', last_name: 'Lovelace', email: `ada-${userId.slice(0, 8)}@example.invalid`, hashed_password: 'x', user_type: 'internal' });
+    await trx('client_locations').insert({ tenant: tenantId, location_id: locationId, client_id: clientId, location_name: 'Front desk', address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States' });
+    await insertTestAssets(trx, { tenant: tenantId, asset_id: holderAssetId, asset_tag: 'HOLDER-TAG', name: '  ', status: 'active', asset_type: 'workstation', client_id: clientId });
+    const mk = async (kind: string, holderId: string) => {
+      const id = randomUUID();
+      await trx('checkouts').insert({ tenant: tenantId, checkout_id: id, item_kind: 'product', item_id: randomUUID(), quantity: 1, holder_kind: kind, holder_id: holderId, client_id: clientId, source: 'manual', state: 'open', checked_out_at: '2026-12-01T09:00:00Z', expected_checkin_at: `${FIRST_DUE}T00:00:00Z` });
+      return id;
+    };
+    const ids = {
+      user: await mk('user', userId),
+      location: await mk('location', locationId),
+      asset: await mk('asset', holderAssetId),
+      client: await mk('client', clientId),
+      // A holder whose record is gone has no name (the event simply omits holderName).
+      gone: await mk('contact', randomUUID()),
+      // The id of a real contact must not resolve under a different holder kind.
+      wrongKind: await mk('location', open.item_id),
+    };
+    const occurrences = await assetCheckinDueSource.findOccurrences(trx, tenantId, FIRST_DUE, FIRST_DUE);
+    const nameOf = (id: string) => occurrences.find((o) => o.entityId === id && o.payload.phase === 'due')?.payload.holderName;
+    expect(nameOf(ids.user)).toBe('Ada Lovelace');
+    expect(nameOf(ids.location)).toBe('Front desk');
+    expect(nameOf(ids.asset)).toBe('HOLDER-TAG');
+    expect(nameOf(ids.client)).toBe('Checkin due fixture');
+    expect(nameOf(ids.gone)).toBeUndefined();
+    expect(nameOf(ids.wrongKind)).toBeUndefined();
+  }, HOOK_TIMEOUT);
+
+  it('carries the holder name from the source through the published event into the checkout.overdue payload (no injection)', async () => {
+    await scan('2026-12-17');
+    await scan(FIRST_DUE);
+    const due = emitted().find((e) => e.payload.phase === 'due');
+    expect(due?.payload.holderName).toBe('Pat Holder');
+    expect(emitted().find((e) => e.payload.phase === 'reminder')?.payload.holderName).toBe('Pat Holder');
+    const data = buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', due!.payload as any);
+    expect(data).toMatchObject({ checkout_id: checkoutId, holder_kind: 'contact', holder_name: 'Pat Holder', expected_checkin_at: `${FIRST_DUE}T00:00:00.000Z` });
+    expect(String(data?.holder_name).length).toBeGreaterThan(0);
+  }, HOOK_TIMEOUT);
 
   it('emits one reminder and one due, dedupes a rescan, and re-arms when the expected date changes', async () => {
     await scan('2026-12-16');
