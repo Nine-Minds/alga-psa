@@ -65,11 +65,15 @@ import {
 import {
   assertProjectMutationAllowed,
   assertProjectReadAllowed,
+  authorizeProjectsByIds,
   createProjectMutationAuthorizer,
   createProjectReadAuthorizer,
+  createProjectReadDecider,
 } from '../lib/projectReadAuthorization';
-import { createProjectReadDecider } from '../lib/projectReadAuthorization';
-import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { loadAuthorizedProjectTasks } from '../lib/projectTaskReadProjection';
+import { projectTaskRelatedReadMask } from '../lib/projectTaskRelatedRead';
+import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases } from '../lib/projectPhaseReadProjection';
+import { projectFamilyRow } from '../lib/projectFamilyProjection';
 import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWriteAllowedOnProject, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import {
@@ -531,7 +535,8 @@ type ProjectReadAccess = { redactedFields: string[]; governed: boolean };
 /**
  * Throws unless the caller may read the project; returns the fields that decision redacts for the project and so for
  * its phases and tasks (empty for everyone the kernel hides nothing from), and whether a built-in resolver governs the
- * caller. Read paths that return phase or task rows pass the fields through `projectFamilyRow(s)`.
+ * caller. Read paths that return phase or task rows load them masked through `loadAuthorizedProjectTasks` /
+ * `loadAuthorizedProjectPhase(s)` with these fields.
  */
 async function assertProjectReadAllowedById(
     trx: Knex.Transaction,
@@ -576,6 +581,95 @@ async function resolveProjectIdForTask(
         .first<{ project_id: string }>('pp.project_id');
 
     return row?.project_id ?? null;
+}
+
+async function projectAuthorizedTaskDependencies(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    dependencies: IProjectTaskDependency[],
+): Promise<IProjectTaskDependency[]> {
+    if (dependencies.length === 0) return [];
+    const endpointIds = Array.from(new Set(dependencies.flatMap((dependency) => [
+        dependency.predecessor_task_id, dependency.successor_task_id,
+    ])));
+    const projectByTaskId = new Map<string, string>();
+    for (const endpointId of endpointIds) {
+        const projectId = await resolveProjectIdForTask(trx, tenant, endpointId);
+        if (projectId) projectByTaskId.set(endpointId, projectId);
+    }
+
+    // One non-throwing batch decision: a denied or unreadable endpoint project contributes no edge, but
+    // must never abort the permitted project's response.
+    const decisions = await authorizeProjectsByIds(
+        trx, tenant, user, [...new Set(projectByTaskId.values())],
+    );
+    const redactionsByProject = new Map<string, string[]>();
+    for (const { project, allowed, redactedFields } of decisions) {
+        if (allowed && project.project_id) redactionsByProject.set(project.project_id, redactedFields);
+    }
+
+    const taskProjectionById = new Map<string, IProjectTask>();
+    for (const [projectId, redactedFields] of redactionsByProject) {
+        const taskIds = endpointIds.filter((id) => projectByTaskId.get(id) === projectId);
+        const tasks = await loadAuthorizedProjectTasks(trx, tenant, projectId, redactedFields, taskIds);
+        for (const task of tasks) taskProjectionById.set(task.task_id, task);
+    }
+
+    return dependencies.flatMap((dependency) => {
+        const predecessor = taskProjectionById.get(dependency.predecessor_task_id);
+        const successor = taskProjectionById.get(dependency.successor_task_id);
+        // A hidden task row must not remain observable through a dependency edge.
+        if (!predecessor || !successor) return [];
+        // Do not spread the dependency query row: board/list readers may have joined raw
+        // endpoint aliases onto it, bypassing the masked task projections below.
+        return [{
+            tenant: dependency.tenant,
+            dependency_id: dependency.dependency_id,
+            predecessor_task_id: dependency.predecessor_task_id,
+            successor_task_id: dependency.successor_task_id,
+            dependency_type: dependency.dependency_type,
+            lead_lag_days: dependency.lead_lag_days,
+            notes: dependency.notes,
+            created_at: dependency.created_at,
+            updated_at: dependency.updated_at,
+            predecessor_task_name: predecessor.task_name,
+            predecessor_wbs_code: predecessor.wbs_code,
+            predecessor_task_wbs_code: predecessor.wbs_code,
+            predecessor_task_type_key: predecessor.task_type_key,
+            successor_task_name: successor.task_name,
+            successor_wbs_code: successor.wbs_code,
+            successor_task_wbs_code: successor.wbs_code,
+            successor_task_type_key: successor.task_type_key,
+            predecessor_task: {
+                task_id: predecessor.task_id,
+                task_name: predecessor.task_name,
+                wbs_code: predecessor.wbs_code,
+                task_type_key: predecessor.task_type_key,
+            },
+            successor_task: {
+                task_id: successor.task_id,
+                task_name: successor.task_name,
+                wbs_code: successor.wbs_code,
+                task_type_key: successor.task_type_key,
+            },
+        }];
+    });
+}
+
+async function projectAuthorizedTaskDependencyMap(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    dependencyMap: Record<string, { predecessors: IProjectTaskDependency[]; successors: IProjectTaskDependency[] }>,
+) {
+    const all = Object.values(dependencyMap).flatMap(({ predecessors, successors }) => [...predecessors, ...successors]);
+    const projected = await projectAuthorizedTaskDependencies(trx, tenant, user, all);
+    const byId = new Map(projected.map((dependency) => [dependency.dependency_id, dependency]));
+    return Object.fromEntries(Object.entries(dependencyMap).map(([taskId, dependencies]) => [taskId, {
+        predecessors: dependencies.predecessors.flatMap((dependency) => byId.has(dependency.dependency_id) ? [byId.get(dependency.dependency_id)!] : []),
+        successors: dependencies.successors.flatMap((dependency) => byId.has(dependency.dependency_id) ? [byId.get(dependency.dependency_id)!] : []),
+    }]));
 }
 
 async function resolveProjectIdForChecklistItem(
@@ -1110,7 +1204,8 @@ export const getTaskChecklistItems = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            if (projectTaskRelatedReadMask(readDecision.redactedFields).checklistHidden) return [];
             return await ProjectTaskModel.getChecklistItems(trx, tenant, taskId);
         });
     } catch (error) {
@@ -1295,7 +1390,8 @@ export const getTaskTicketLinksAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            if (projectTaskRelatedReadMask(readDecision.redactedFields).ticketLinksHidden) return [];
             const links = await ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId);
             const allowedTicketIds = await filterAuthorizedTicketIds(
                 trx,
@@ -1385,35 +1481,31 @@ export const getTasksForPhase = withAuth(async (
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            const redactions = access.redactedFields;
-
-            // Get phase to get its WBS code
-            const phase = await tenantScopedTable(trx, 'project_phases', tenant)
-                .where({ phase_id: phaseId })
-                .first();
-
-            if (!phase) {
-                throw new Error('Phase not found');
-            }
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const relatedRead = projectTaskRelatedReadMask(readDecision.redactedFields);
 
             // Get all tasks for this phase
-            const tasks = await ProjectTaskModel.getTasksByPhase(trx, tenant, phaseId);
+            const tasks = (await loadAuthorizedProjectTasks(
+                trx, tenant, projectId, readDecision.redactedFields,
+            )).filter((task) => task.phase_id === phaseId);
 
             // Get all related data in parallel
             const taskIds = tasks.map(t => t.task_id);
             const [ticketLinksArray, taskResourcesArray, checklistItemsArray, tagsArray, predecessorsArray, successorsArray] = await Promise.all([
-                taskIds.length > 0 ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds) : [],
-                taskIds.length > 0 ? ProjectTaskModel.getTaskResourcesForTasks(trx, tenant, taskIds) : [],
-                taskIds.length > 0
+                taskIds.length > 0 && !relatedRead.ticketLinksHidden
+                    ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds)
+                    : [],
+                taskIds.length > 0 && !relatedRead.resourcesHidden
+                    ? ProjectTaskModel.getTaskResourcesForTasks(trx, tenant, taskIds)
+                    : [],
+                taskIds.length > 0 && !relatedRead.checklistHidden
                     ? tenantScopedTable(trx, 'task_checklist_items', tenant)
                         .whereIn('task_id', taskIds)
                         .orderBy('order_number')
                     : [],
-                taskIds.length > 0
+                taskIds.length > 0 && !relatedRead.tagsHidden
                     ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
-                : [],
+                    : [],
                 // Fetch dependencies where task is the successor (predecessors of task)
                 taskIds.length > 0
                     ? projectTaskDependencyTaskQuery(trx, tenant, 'predecessor_task_id')
@@ -1520,7 +1612,12 @@ export const getTasksForPhase = withAuth(async (
                 }
             }
 
-            return { tasks: projectFamilyRows('task', tasks, redactions), ticketLinks, taskResources, taskDependencies, checklistItems, taskTags };
+            return {
+                tasks,
+                ticketLinks, taskResources,
+                taskDependencies: await projectAuthorizedTaskDependencyMap(trx, tenant, user as IUserWithRoles, taskDependencies),
+                checklistItems, taskTags,
+            };
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -1941,7 +2038,8 @@ export const getTaskResourcesAction = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            if (projectTaskRelatedReadMask(readDecision.redactedFields).resourcesHidden) return [];
             return await ProjectTaskModel.getTaskResources(trx, tenant, taskId);
         });
     } catch (error) {
@@ -2527,13 +2625,16 @@ export const getTaskWithDetails = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            const redactions = access.redactedFields;
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const relatedRead = projectTaskRelatedReadMask(readDecision.redactedFields);
 
             // Example of proper tenant handling in JOINs:
             // Each JOIN includes an andOn clause to match tenants across tables,
             // ensuring data isolation between tenants even in complex queries
+            const [projectedTask] = await loadAuthorizedProjectTasks(
+                trx, tenant, projectId, readDecision.redactedFields, [taskId],
+            );
+            if (!projectedTask) throw new Error('Task not found');
             const taskQuery = tenantScopedTable(trx, 'project_tasks', tenant);
             const db = tenantDb(trx, tenant);
             db.tenantJoin(taskQuery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id', { type: 'left' });
@@ -2545,27 +2646,36 @@ export const getTaskWithDetails = withAuth(async (
                 { type: 'left' }
             );
             db.tenantJoin(taskQuery, 'users as assigned_user', 'project_tasks.assigned_to', 'assigned_user.user_id', { type: 'left' });
-            const task = await taskQuery
+            const taskDetails = await taskQuery
                 .where('project_tasks.task_id', taskId)
                 .select(
-                    'project_tasks.*',
-                    'project_phases.phase_name',
-                    'project_phases.project_id',
-                    'project_status_mappings.status_id',
-                    'assigned_user.first_name as assigned_to_first_name',
-                    'assigned_user.last_name as assigned_to_last_name'
+                    projectedTask.project_status_mapping_id === null
+                        ? trx.raw('NULL::text as status_id')
+                        : 'project_status_mappings.status_id',
+                    projectedTask.assigned_to === null
+                        ? trx.raw('NULL::text as assigned_to_first_name')
+                        : 'assigned_user.first_name as assigned_to_first_name',
+                    projectedTask.assigned_to === null
+                        ? trx.raw('NULL::text as assigned_to_last_name')
+                        : 'assigned_user.last_name as assigned_to_last_name',
                 )
                 .first();
 
-            if (!task) {
-                throw new Error('Task not found');
-            }
+            if (!taskDetails) throw new Error('Task not found');
+            const phase = projectedTask.phase_id
+                ? await loadAuthorizedProjectPhase(trx, tenant, projectedTask.phase_id, readDecision.redactedFields)
+                : null;
+            const task = {
+                ...projectedTask,
+                ...taskDetails,
+                ...(phase?.project_id === projectId ? { phase_name: phase.phase_name } : { phase_name: null }),
+            };
 
             // Get additional data needed for TaskEdit
             const [checklistItems, ticketLinks, resources] = await Promise.all([
-                ProjectTaskModel.getChecklistItems(trx, tenant, taskId),
-                ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId),
-                ProjectTaskModel.getTaskResources(trx, tenant, taskId)
+                relatedRead.checklistHidden ? [] : ProjectTaskModel.getChecklistItems(trx, tenant, taskId),
+                relatedRead.ticketLinksHidden ? [] : ProjectTaskModel.getTaskTicketLinks(trx, tenant, taskId),
+                relatedRead.resourcesHidden ? [] : ProjectTaskModel.getTaskResources(trx, tenant, taskId)
             ]);
 
             const allowedTicketIds = await filterAuthorizedTicketIds(
@@ -2577,7 +2687,7 @@ export const getTaskWithDetails = withAuth(async (
             const authorizedTicketLinks = ticketLinks.map((link) => applyTicketLinkRestriction(link, allowedTicketIds));
 
             return {
-                ...projectFamilyRow('task', task, redactions),
+                ...task,
                 checklist_items: checklistItems,
                 ticket_links: authorizedTicketLinks,
                 resources: resources
@@ -2917,9 +3027,18 @@ export const getTaskDependencies = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const [authorizedTask] = await loadAuthorizedProjectTasks(
+                trx, tenant, projectId, readDecision.redactedFields, [taskId],
+            );
+            if (!authorizedTask) return { predecessors: [], successors: [] };
 
-            return TaskDependencyModel.getTaskDependencies(trx, tenant, taskId);
+            const dependencies = await TaskDependencyModel.getTaskDependencies(trx, tenant, taskId);
+            const [predecessors, successors] = await Promise.all([
+                projectAuthorizedTaskDependencies(trx, tenant, user as IUserWithRoles, dependencies.predecessors),
+                projectAuthorizedTaskDependencies(trx, tenant, user as IUserWithRoles, dependencies.successors),
+            ]);
+            return { predecessors, successors };
         });
     });
 });
@@ -3036,15 +3155,10 @@ export const getTaskById = withAuth(async (
             if (!projectId) {
                 throw new Error('Project not found for task');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            const redactions = access.redactedFields;
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
 
-            const task = await tenantScopedTable(trx, 'project_tasks', tenant)
-                .where('project_tasks.task_id', taskId)
-                .first();
-
-            return task ? projectFamilyRow('task', task, redactions) : null;
+            const [task] = await loadAuthorizedProjectTasks(trx, tenant, projectId, readDecision.redactedFields, [taskId]);
+            return task ?? null;
         });
     } catch (error) {
         const expected = projectTaskActionErrorFrom(error);
@@ -3075,22 +3189,17 @@ export const getAllProjectTasksForListView = withAuth(async (
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'read', trx);
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            const redactions = access.redactedFields;
+            const readDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const relatedRead = projectTaskRelatedReadMask(readDecision.redactedFields);
 
         // 1. Get all phases for this project
-        const phases = await tenantScopedTable(trx, 'project_phases', tenant)
-            .where('project_id', projectId)
-            .orderBy('order_key');
+        const phases = await loadAuthorizedProjectPhases(trx, tenant, projectId, readDecision.redactedFields, 'order_key');
 
         const phaseIds = phases.map((p: { phase_id: string }) => p.phase_id);
 
         // 2. Get all tasks across all phases (base fields)
         const tasks = phaseIds.length > 0
-            ? await tenantScopedTable(trx, 'project_tasks', tenant)
-                .whereIn('phase_id', phaseIds)
-                .orderBy(['phase_id', 'order_key'])
+            ? await loadAuthorizedProjectTasks(trx, tenant, projectId, readDecision.redactedFields)
             : [];
 
         const taskIds = tasks.map((t: { task_id: string }) => t.task_id);
@@ -3101,18 +3210,18 @@ export const getAllProjectTasksForListView = withAuth(async (
 
         // 4. Parallel fetch related data (including dependencies)
         const [ticketLinksArray, taskResourcesArray, checklistItemsArray, tagsArray, predecessorDeps, successorDeps] = await Promise.all([
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.ticketLinksHidden
                 ? ProjectTaskModel.getTaskTicketLinksForTasks(trx, tenant, taskIds)
                 : [],
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.resourcesHidden
                 ? ProjectTaskModel.getTaskResourcesForTasks(trx, tenant, taskIds)
                 : [],
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.checklistHidden
                 ? tenantScopedTable(trx, 'task_checklist_items', tenant)
                     .whereIn('task_id', taskIds)
                     .orderBy('order_number')
                 : [],
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.tagsHidden
                 ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
                 : [],
             // Fetch dependencies where task is the successor (predecessors of task)
@@ -3200,7 +3309,12 @@ export const getAllProjectTasksForListView = withAuth(async (
             });
         }
 
-            return { phases: projectFamilyRows('phase', phases, redactions), tasks: projectFamilyRows('task', tasks, redactions), statuses, ticketLinks, taskResources, checklistItems, taskTags, taskDependencies };
+            return {
+                phases,
+                statuses, ticketLinks, taskResources, checklistItems, taskTags,
+                tasks,
+                taskDependencies: await projectAuthorizedTaskDependencyMap(trx, tenant, user as IUserWithRoles, taskDependencies),
+            };
         });
     });
 });
@@ -3337,9 +3451,8 @@ export const getProjectTaskData = withAuth(async (
 
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             await checkPermission(user, 'project', 'read', trx);
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            const access = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
-            const redactions = access.redactedFields;
+            const projectReadDecision = await assertProjectReadAllowedById(trx, tenant, user as IUserWithRoles, projectId);
+            const relatedRead = projectTaskRelatedReadMask(projectReadDecision.redactedFields);
 
         // 1. Get all tasks across all phases for this project
         const phases = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -3348,24 +3461,22 @@ export const getProjectTaskData = withAuth(async (
         const phaseIds = phases.map((p: { phase_id: string }) => p.phase_id);
 
         const tasks: IProjectTask[] = phaseIds.length > 0
-            ? await tenantScopedTable(trx, 'project_tasks', tenant)
-                .whereIn('phase_id', phaseIds)
-                .orderBy(['phase_id', 'order_key'])
+            ? await loadAuthorizedProjectTasks(trx, tenant, projectId, projectReadDecision.redactedFields)
             : [];
 
         const taskIds = tasks.map(t => t.task_id);
 
         // 2. Parallel fetch auxiliary data
         const [taskResourcesArray, checklistItemsArray, tagsArray, predecessorDeps, successorDeps] = await Promise.all([
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.resourcesHidden
                 ? ProjectTaskModel.getTaskResourcesForTasks(trx, tenant, taskIds)
                 : [],
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.checklistHidden
                 ? tenantScopedTable(trx, 'task_checklist_items', tenant)
                     .whereIn('task_id', taskIds)
                     .orderBy('order_number')
                 : [],
-            taskIds.length > 0
+            taskIds.length > 0 && !relatedRead.tagsHidden
                 ? findTagsByEntityIds(taskIds, 'project_task').catch(() => [])
                 : [],
             taskIds.length > 0
@@ -3433,7 +3544,13 @@ export const getProjectTaskData = withAuth(async (
             });
         }
 
-            return { tasks: projectFamilyRows('task', tasks, redactions), taskResources, taskTags, checklistItems, taskDependencies };
+            return {
+                tasks,
+                taskResources,
+                taskTags,
+                checklistItems,
+                taskDependencies: await projectAuthorizedTaskDependencyMap(trx, tenant, user as IUserWithRoles, taskDependencies),
+            };
         });
     });
 });

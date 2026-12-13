@@ -96,6 +96,7 @@ const READ_ALLOW_LIST = new Map([
   // Project-task priorities are a different family of rows (item_type 'project_task').
   ['packages/projects/src/actions/phaseTaskImportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
   ['packages/projects/src/actions/projectTaskExportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
+  ['packages/projects/src/lib/projectTaskReadProjection.ts', 'labels each project task’s own priority (item_type project_task) in the masked read projection; offers no list to choose from'],
   // Delete dialogs name the rows that block a deletion; nothing is offered as a choice.
   ['packages/core/src/config/deletion/index.ts', 'names the subcategories blocking a category delete; offers no list to choose from'],
   // One named row, read to label it or to price an SLA target.

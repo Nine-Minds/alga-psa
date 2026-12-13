@@ -8,7 +8,9 @@ const section = source.slice(source.indexOf('export const getAllProjectTasksForL
 describe('project task list data tenant-scoped query contract', () => {
   it('uses structural tenant scoping for task list/count/tag roots', () => {
     expect(section).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
-    expect(section).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");
+    // Task rows leave only through the masked, tenant-scoped task projection.
+    expect(section).toContain('await loadAuthorizedProjectTasks(trx, tenant, projectId, readDecision.redactedFields)');
+    expect(section).toContain("loadAuthorizedProjectPhases(trx, tenant, projectId, readDecision.redactedFields, 'order_key')");
     expect(section).toContain("tenantScopedTable(trx, 'task_checklist_items', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_task_dependencies as ptd', tenant)");
     expect(section).toContain("projectTaskDependencyTaskQuery(trx, tenant, 'predecessor_task_id')");

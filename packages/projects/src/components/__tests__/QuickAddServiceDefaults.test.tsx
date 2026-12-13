@@ -31,6 +31,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../actions/projectActions', () => ({
   addProjectPhase: (...args: unknown[]) => addProjectPhaseMock(...args),
   createProject: (...args: unknown[]) => createProjectMock(...args),
+  getAuthorizedProjectTagSuggestions: () => Promise.resolve([]),
   getProjectStatuses: () => Promise.resolve([
     { status_id: 'status-1', name: 'Open', is_closed: false },
   ]),

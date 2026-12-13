@@ -53,6 +53,7 @@ interface ProjectInfoProps {
   onStatusesChanged?: () => void;
   projectTags?: ITag[];
   allTagTexts?: string[];
+  availableProjectTags?: ITag[];
   onTagsChange?: (tags: ITag[]) => void;
   /** Hide project-level editing (assigned user, contact, edit drawer, tags). Defaults to the screen's setting. */
   freezeProjectEdit?: boolean;
@@ -70,6 +71,7 @@ export default function ProjectInfo({
   onStatusesChanged,
   projectTags = [],
   allTagTexts = [],
+  availableProjectTags,
   onTagsChange,
   freezeProjectEdit = false
 }: ProjectInfoProps) {
@@ -224,6 +226,7 @@ export default function ProjectInfo({
               entityId={project.project_id}
               entityType="project"
               initialTags={projectTags}
+              availableTags={availableProjectTags}
               onTagsChange={onTagsChange}
             />
           )}
