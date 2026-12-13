@@ -13,8 +13,12 @@
  *  2. A delegation row exists (`algapay_invoice_delegations`, unique per
  *     tenant+invoice, so the owner is pinned):
  *       a. an outstanding direct attempt (`invoice_autopay_attempts` in
- *          `scheduled`/`processing`) or an active `invoice_payment_links`
- *          session keeps the invoice `direct`; a delegation never overrides it;
+ *          `scheduled`/`processing`), an active `invoice_payment_links`
+ *          session, or an existing enabled direct auto-pay mandate
+ *          (`billing_profile_autopay.is_enabled` for the invoice's billing
+ *          profile, else the client's default profile) keeps the invoice
+ *          `direct`; a delegation never overrides it. The mandate lookup fails
+ *          soft to "no mandate" (the table is EE-only);
  *       b. otherwise `algapay`.
  *  3. Check / bank-transfer snapshot -> `offline` (ignored for `purpose: 'autopay'`:
  *     today's auto-pay is driven by enrollment alone).
@@ -64,6 +68,8 @@ export interface CollectionOwnerDeps {
   hasDelegation(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Is a direct attempt/session already outstanding for this invoice? */
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
+  hasDirectMandate(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** The EE payment service for the tenant, or null (CE / unavailable). May throw. */
   getPaymentService(tenantId: string): Promise<any | null>;
   isEnterpriseBuild(): boolean;
@@ -118,6 +124,28 @@ const defaultDeps: CollectionOwnerDeps = {
       .where({ invoice_id: invoiceId, status: 'active' }).first('link_id');
     return !!link;
   },
+  async hasDirectMandate(tenantId, invoiceId, knex) {
+    // Mirrors EE AutopayService.prepareInvoiceAutopay's profile lookup. Enrollment alone
+    // pins direct; chargeability is the EE scheduler's call. The table is EE-only, so any
+    // failure (e.g. relation does not exist on CE) means "no mandate".
+    try {
+      const db = tenantDb(await connectionFor(knex), tenantId);
+      const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first('billing_profile_id', 'client_id');
+      let profileId = invoice?.billing_profile_id ?? null;
+      if (!profileId && invoice?.client_id) {
+        const def = await db.table('client_billing_profiles')
+          .where({ client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+        profileId = def?.billing_profile_id ?? null;
+      }
+      if (!profileId) return false;
+      const mandate = await db.table('billing_profile_autopay')
+        .where({ billing_profile_id: profileId, is_enabled: true }).first('billing_profile_id');
+      return !!mandate;
+    } catch (error) {
+      logger.debug('[billing/invoiceCollectionOwner] mandate lookup unavailable; treating as none', { tenantId, invoiceId, error });
+      return false;
+    }
+  },
   async getPaymentService(tenantId) {
     // Same service the call sites used before: PaymentService.create via the EE bridge.
     const mod = await loadEnterprisePaymentsModule();
@@ -167,6 +195,13 @@ export async function resolveInvoiceCollectionOwner(
         pinnedDirect = await deps.hasOutstandingDirect(tenantId, invoiceId, knex);
       } catch (error) {
         logger.warn('[billing/invoiceCollectionOwner] direct-attempt lookup failed', { tenantId, invoiceId, error });
+      }
+      if (!pinnedDirect) {
+        try {
+          pinnedDirect = await deps.hasDirectMandate(tenantId, invoiceId, knex);
+        } catch (error) {
+          logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed', { tenantId, invoiceId, error });
+        }
       }
       if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
       // Pinned to direct: callers that build links need the provider service,

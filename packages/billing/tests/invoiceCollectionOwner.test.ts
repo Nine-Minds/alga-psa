@@ -1,9 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('@alga-psa/db', () => ({ getConnection: vi.fn(), tenantDb: vi.fn(), algapayTables: vi.fn() }));
+const dbMocks = vi.hoisted(() => ({
+  tenantDb: vi.fn(),
+  algapayTables: vi.fn(),
+  startInvoiceAutopay: vi.fn(async () => undefined),
+}));
+vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => ({})),
+  tenantDb: dbMocks.tenantDb,
+  algapayTables: dbMocks.algapayTables,
+}));
+vi.mock('@enterprise/lib/payments', () => ({
+  AutopayService: { startInvoiceAutopay: dbMocks.startInvoiceAutopay },
+  SavedPaymentMethodService: undefined,
+}));
 
 import {
   ownerPermitsDirectAutopay,
@@ -25,6 +38,7 @@ function deps(overrides: Partial<CollectionOwnerDeps> = {}): Partial<CollectionO
   return {
     hasDelegation: vi.fn(async () => false),
     hasOutstandingDirect: vi.fn(async () => false),
+    hasDirectMandate: vi.fn(async () => false),
     getPaymentService: vi.fn(async () => ({ hasEnabledProvider: vi.fn(async () => true) })),
     isEnterpriseBuild: () => true,
     ...overrides,
@@ -142,5 +156,100 @@ describe('resolveInvoiceCollectionOwner', () => {
 
   it('ownerPermitsDirectAutopay only refuses offline/algapay', () => {
     expect(['direct', 'none', 'offline', 'algapay'].map((o) => ownerPermitsDirectAutopay(o as any))).toEqual([true, true, false, false]);
+  });
+});
+
+describe('existing direct mandate pins a delegated invoice to direct', () => {
+  const delegated = (o: Partial<CollectionOwnerDeps> = {}) => deps({ hasDelegation: vi.fn(async () => true), ...o });
+
+  it('autopay purpose: mandate, no outstanding attempt -> direct/pinned-direct without probing', async () => {
+    const d = delegated({ hasDirectMandate: vi.fn(async () => true) });
+    const r = await resolve(base, d, { purpose: 'autopay' });
+    expect(r).toEqual({ owner: 'direct', reason: 'pinned-direct' });
+    expect(d.getPaymentService).not.toHaveBeenCalled();
+  });
+
+  it('checkout purpose: mandate -> direct/pinned-direct with the payment service', async () => {
+    const d = delegated({ hasDirectMandate: vi.fn(async () => true) });
+    const r = await resolve(base, d);
+    expect(r.owner).toBe('direct');
+    expect(r.reason).toBe('pinned-direct');
+    expect(r.paymentService).toBeDefined();
+  });
+
+  it('delegation, no mandate, no attempt -> algapay', async () => {
+    const r = await resolve(base, delegated());
+    expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+  });
+
+  it('non-delegated invoices never run the mandate lookup', async () => {
+    const d = deps();
+    await resolve(base, d);
+    expect(d.hasDirectMandate).not.toHaveBeenCalled();
+  });
+
+  it('a throwing injected mandate lookup degrades to algapay', async () => {
+    const d = delegated({ hasDirectMandate: vi.fn(async () => { throw new Error('boom'); }) });
+    expect((await resolve(base, d)).owner).toBe('algapay');
+  });
+
+  describe('default lookup (stubbed tenantDb)', () => {
+    function stubDb(rows: Record<string, any>, failOn?: string) {
+      dbMocks.tenantDb.mockImplementation(() => ({
+        table: (name: string) => ({
+          where: () => ({
+            first: async () => {
+              if (failOn === name) throw new Error(`relation "${name}" does not exist`);
+              return rows[name];
+            },
+          }),
+        }),
+      }));
+    }
+    beforeEach(() => {
+      dbMocks.tenantDb.mockReset();
+      dbMocks.algapayTables.mockReset();
+      dbMocks.algapayTables.mockImplementation(() => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }) }));
+      dbMocks.startInvoiceAutopay.mockClear();
+      process.env.EDITION = 'ee';
+    });
+
+    it('invoice profile with an enabled mandate -> direct', async () => {
+      stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' }, billing_profile_autopay: { billing_profile_id: 'bp1' } });
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(r).toEqual({ owner: 'direct', reason: 'pinned-direct' });
+    });
+
+    it('null invoice profile falls back to the client default profile', async () => {
+      stubDb({ invoices: { billing_profile_id: null, client_id: 'c1' }, client_billing_profiles: { billing_profile_id: 'bp9' }, billing_profile_autopay: { billing_profile_id: 'bp9' } });
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(r.owner).toBe('direct');
+    });
+
+    it('no profile at all -> algapay', async () => {
+      stubDb({ invoices: { billing_profile_id: null, client_id: 'c1' } });
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(r.owner).toBe('algapay');
+    });
+
+    it('missing billing_profile_autopay table (CE) -> algapay, never throws', async () => {
+      stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' } }, 'billing_profile_autopay');
+      const r = await resolveInvoiceCollectionOwner({ tenantId: 't1', invoiceId: 'inv-1', purpose: 'autopay' });
+      expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+    });
+
+    it('startInvoiceAutopay still reaches the EE scheduler for delegation + mandate', async () => {
+      stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' }, billing_profile_autopay: { billing_profile_id: 'bp1' } });
+      const { startInvoiceAutopay } = await import('../src/services/autopayBridge');
+      await startInvoiceAutopay({}, 't1', 'inv-1');
+      expect(dbMocks.startInvoiceAutopay).toHaveBeenCalledWith('t1', 'inv-1');
+    });
+
+    it('startInvoiceAutopay skips the EE scheduler for delegation without a mandate', async () => {
+      stubDb({ invoices: { billing_profile_id: 'bp1', client_id: 'c1' } });
+      const { startInvoiceAutopay } = await import('../src/services/autopayBridge');
+      await startInvoiceAutopay({}, 't1', 'inv-1');
+      expect(dbMocks.startInvoiceAutopay).not.toHaveBeenCalled();
+    });
   });
 });
