@@ -44,6 +44,7 @@ import {
 } from './workflowRunDialogUtils';
 import {
   buildRecordFill,
+  fillableRecord,
   collectChangedPayloadPaths,
   isPayloadPathEdited,
   listRecordFillTargets,
@@ -1412,7 +1413,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
       // Fields the pick promised to fill that this record has no value for, said next to the picker.
       const promised = listRecordFillTargets(source, pickedKey, siblings);
-      const available = buildRecordFill(record, pickedKey, siblings, {}, () => true, source.kindFields);
+      const available = buildRecordFill(fillableRecord(record, source), pickedKey, siblings, {}, () => true, source.kindFields);
       const missing = promised.filter((key) => available[key] === undefined);
       setRecordFillGaps((current) => ({
         ...current,
@@ -1427,7 +1428,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         if (currentValues[pickedKey] !== recordId) return prev;
         // Sample, template, and earlier record values may be replaced; values the user typed may not.
         const fill = buildRecordFill(
-          record,
+          fillableRecord(record, source),
           pickedKey,
           siblings,
           currentValues,

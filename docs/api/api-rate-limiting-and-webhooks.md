@@ -792,7 +792,7 @@ Pre-existing webhook rows created before `asset.*` events entered the registry r
 | --- | --- | --- |
 | `checkout.overdue` | An open checkout reaches its expected check-in date (tenant-local calendar date). Fires once per expected date; changing the expected check-in date on an open checkout re-arms it. | Hourly date-trigger scan |
 
-The payload carries `checkout_id` (always), `client_id`, `asset_id` (asset checkouts), `item_kind`, `item_id`, `holder_kind`, `holder_id`, and `expected_checkin_at`. Use `event_filter.entity_ids` to match the `checkout_id`, `asset_id`, or `client_id`. The reminder sent ahead of the due date (the tenant's reminder lead time) is not a webhook event.
+The payload carries `checkout_id` (always) plus `asset_id`, `client_id`, `item_kind`, `item_id`, `holder_kind`, `holder_id`, `holder_name` (the holder's display name), and `expected_checkin_at`. Use `event_filter.entity_ids` to match the `checkout_id`, `asset_id`, or `client_id`. The reminder sent ahead of the due date (the tenant's reminder lead time) is not a webhook event.
 
 ## Shared Webhook Mechanics
 

@@ -20,6 +20,8 @@ import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/
 import { assetCheckinDueSource } from '../../../../packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue';
 import { updateCheckoutExpectedCheckin } from '../../../../shared/models/assetCheckoutModel';
 import { buildEntityWebhookPayload } from '../../lib/eventBus/subscribers/webhook/webhookEntityPayload';
+import { listWorkflowAssetOptionsAction } from '@ee/components/workflow-designer/workflowPickerServerActions';
+import { DATE_TRIGGER_OCCURRENCE_RULES } from '../../../../shared/workflow/runtime/dateTriggerOccurrence';
 import { loadHolderEquipment } from '../../../../shared/models/holderEquipmentModel';
 
 const mocks = vi.hoisted(() => ({ publish: vi.fn() }));
@@ -31,6 +33,15 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishBuiltWorkflowPayload: vi.fn(async () => undefined),
   publishNonCatalogEventByName: vi.fn(async () => undefined),
   publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+
+const picker = vi.hoisted(() => ({ knex: undefined as any, tenant: '' }));
+vi.mock('@alga-psa/auth/withAuth', () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_type: 'internal', tenant: picker.tenant }, { tenant: picker.tenant }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...await importOriginal<any>(), createTenantKnex: async () => ({ knex: picker.knex, tenant: picker.tenant }),
 }));
 
 const HOOK_TIMEOUT = 180_000;
@@ -236,5 +247,29 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
     const occurrences = await assetCheckinDueSource.findOccurrences(trx, tenantId, '2026-11-01', '2027-03-31');
     expect(occurrences.filter((o) => o.entityId === lateId).map((o) => o.payload.phase)).toEqual(['reminder', 'due']);
     expect(occurrences.find((o) => o.entityId === lateId)?.payload).not.toHaveProperty('assetId');
+  }, HOOK_TIMEOUT);
+
+  it('gives the Run dialog asset picker the open checkout\'s expected date, matching the scan, and null once checked in', async () => {
+    picker.knex = trx;
+    picker.tenant = tenantId;
+    const open = await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).first('item_id', 'client_id', 'holder_id');
+    const optionFor = async (assetId: string) => (await listWorkflowAssetOptionsAction()).find((o) => o.asset_id === assetId);
+
+    expect((await optionFor(open.item_id))?.expected_checkin_at).toBe(FIRST_DUE);
+    const closed = await trx('checkouts').where({ tenant: tenantId, checkout_id: closedCheckoutId }).first('item_id');
+    expect((await optionFor(closed.item_id))?.expected_checkin_at).toBeNull();
+    const record = { expected_checkin_at: (await optionFor(open.item_id))?.expected_checkin_at };
+    expect(DATE_TRIGGER_OCCURRENCE_RULES['asset.checkin_due'].fromRecord(record, '2026-12-13')?.payload).toMatchObject({ dueDate: FIRST_DUE, phase: 'due' });
+
+    // (idx_checkouts_one_open_asset allows one open checkout per asset, so min() is only a safeguard.) A timestamp
+    // with a time is projected onto the tenant-local date (Pacific/Auckland here), the way the scan does.
+    await trx('tenant_settings').where({ tenant: tenantId }).update({ settings: trx.raw("COALESCE(settings, '{}'::jsonb) || '{\"timezone\":\"Pacific/Auckland\"}'::jsonb") });
+    await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).update({ expected_checkin_at: '2026-12-18T20:00:00Z' });
+    const options = (await listWorkflowAssetOptionsAction()).filter((o) => o.asset_id === open.item_id);
+    expect(options).toHaveLength(1);
+    // 2026-12-18T20:00Z is 2026-12-19 09:00 in Auckland (NZDT).
+    expect(options[0].expected_checkin_at).toBe('2026-12-19');
+    const scanned = await assetCheckinDueSource.findOccurrences(trx, tenantId, '2026-12-01', '2026-12-31');
+    expect(scanned.filter((o) => o.payload.assetId === open.item_id && o.payload.phase === 'due').map((o) => o.occursOn)).toEqual(['2026-12-19']);
   }, HOOK_TIMEOUT);
 });

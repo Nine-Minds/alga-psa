@@ -15,6 +15,10 @@ vi.mock('@alga-psa/tickets/actions/ticketActions', () => ({
 }));
 vi.mock('../WorkflowActionInputFixedPicker', () => ({ loadWorkflowContracts: vi.fn().mockResolvedValue([]) }));
 vi.mock('../workflowPickerServerActions', () => ({
+  listWorkflowAssetOptionsAction: vi.fn().mockResolvedValue([
+    { asset_id: 'asset-open', asset_name: 'Laptop', asset_tag: 'A-1', client_id: 'client-1', client_name: 'Acme', warranty_end_date: null, expected_checkin_at: '2026-12-16' },
+    { asset_id: 'asset-none', asset_name: 'Phone', asset_tag: 'A-2', client_id: 'client-1', client_name: 'Acme', warranty_end_date: null, expected_checkin_at: null },
+  ]),
   getWorkflowClientSummaryAction: vi.fn(),
   getWorkflowTicketReplySummaryAction: vi.fn().mockResolvedValue({
     comment_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
@@ -24,7 +28,8 @@ vi.mock('../workflowPickerServerActions', () => ({
 }));
 
 import { WORKFLOW_RUN_RECORD_SOURCES } from '../workflowRunRecordResolvers';
-import { buildRecordFill, listRecordFillTargets } from '../workflowRunRecordFill';
+import { DATE_TRIGGER_OCCURRENCE_RULES } from '@alga-psa/shared/workflow/runtime/dateTriggerOccurrence';
+import { buildRecordFill, fillableRecord, listRecordFillTargets } from '../workflowRunRecordFill';
 
 describe('Run dialog record fill from a ticket for message events', () => {
   // Shaped like the TICKET_CUSTOMER_REPLIED payload.
@@ -47,5 +52,32 @@ describe('Run dialog record fill from a ticket for message events', () => {
       receivedAt: '2026-10-02T09:30:00.000Z',
     });
     expect(listRecordFillTargets(source, 'ticketId', customerRepliedSiblings)).toEqual(['messageId', 'contactId', 'receivedAt']);
+  });
+});
+
+describe('Run dialog asset record for the Asset check-in due trigger', () => {
+  const rule = DATE_TRIGGER_OCCURRENCE_RULES['asset.checkin_due'];
+  const today = '2026-12-13';
+
+  it('gives fromRecord the open checkout\'s expected date', async () => {
+    const record = await WORKFLOW_RUN_RECORD_SOURCES.asset!.resolve('asset-open');
+    expect(record).toMatchObject({ expected_checkin_at: '2026-12-16' });
+    expect(rule.fromRecord(record!, today, {})).toEqual({
+      occursOn: '2026-12-16',
+      payload: { dueDate: '2026-12-16', phase: 'due', daysUntilDue: 0 },
+    });
+  });
+
+  it('never fires for an asset with no open checkout', async () => {
+    const record = await WORKFLOW_RUN_RECORD_SOURCES.asset!.resolve('asset-none');
+    expect(rule.fromRecord(record!, today, {})).toBeNull();
+  });
+
+  it('does not copy the date into the date-time expectedCheckinAt field or promise it', async () => {
+    const source = WORKFLOW_RUN_RECORD_SOURCES.asset!;
+    const record = await source.resolve('asset-open');
+    const siblings = [{ key: 'assetId', pickerKind: 'asset' }, { key: 'expectedCheckinAt' }];
+    expect(buildRecordFill(fillableRecord(record!, source), 'assetId', siblings, {}, () => true, source.kindFields)).toEqual({});
+    expect(listRecordFillTargets(source, 'assetId', siblings)).toEqual([]);
   });
 });

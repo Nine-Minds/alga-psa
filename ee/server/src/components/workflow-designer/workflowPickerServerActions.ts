@@ -89,6 +89,11 @@ export type WorkflowAssetOption = {
   client_name: string | null;
   /** What the Asset warranty end trigger fires on. */
   warranty_end_date: string | null;
+  /**
+   * Expected check-in calendar date (YYYY-MM-DD) of the asset's open asset checkout, the earliest if there are
+   * several; null when none is open. What the Asset check-in due trigger fires on.
+   */
+  expected_checkin_at: string | null;
 };
 
 /** Assets for the asset picker and the Run dialog's record fill (Asset warranty end trigger). */
@@ -100,8 +105,32 @@ export const listWorkflowAssetOptionsAction = withAuth(async (user, { tenant }):
   const db = tenantDb(knex, tenant);
   const query = db.table('assets as a');
   db.tenantJoin(query, 'clients as c', 'a.client_id', 'c.client_id', { type: 'left' });
+  // Open asset checkouts per asset, reduced to one row (earliest expected date) so asset rows never duplicate.
+  // "Open" is the ledger's definition (state = 'open', checked_in_at null, expected date set; see
+  // shared/models/checkoutOverdue.ts). The calendar date is the SQL twin of checkinDueDate in
+  // packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue.ts: a UTC-midnight value is the date as entered,
+  // any other instant is projected onto the tenant-local date (tenant_settings timezone, else UTC), so the Run
+  // dialog agrees with the scan. Keep the two in step.
+  const openCheckouts = db.table('checkouts as oc')
+    .leftJoin('tenant_settings as ots', 'ots.tenant', 'oc.tenant')
+    .where('oc.item_kind', 'asset')
+    .where('oc.state', 'open')
+    .whereNull('oc.checked_in_at')
+    .whereNotNull('oc.expected_checkin_at')
+    .select('oc.tenant', 'oc.item_id')
+    .select(knex.raw(
+      `MIN(CASE WHEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::time = TIME '00:00:00' THEN (oc.expected_checkin_at AT TIME ZONE 'UTC')::date ELSE (oc.expected_checkin_at AT TIME ZONE COALESCE(ots.settings->>'timezone', 'UTC'))::date END)::text as expected_date`
+    ))
+    .groupBy('oc.tenant', 'oc.item_id')
+    .as('open_co');
+  db.tenantJoinSubquery(query, openCheckouts, 'open_co.item_id', 'a.asset_id', {
+    type: 'left',
+    rootTenantColumn: 'a.tenant',
+    joinedTenantColumn: 'open_co.tenant',
+  });
   const rows = await query
-    .select('a.asset_id', 'a.name as asset_name', 'a.asset_tag', 'a.client_id', 'c.client_name', 'a.warranty_end_date')
+    .select('a.asset_id', 'a.name as asset_name', 'a.asset_tag', 'a.client_id', 'c.client_name', 'a.warranty_end_date',
+      'open_co.expected_date as expected_checkin_at')
     .orderBy('a.name', 'asc');
   return (rows as Array<Record<string, unknown>>).map((row) => ({
     asset_id: String(row.asset_id),
@@ -110,6 +139,7 @@ export const listWorkflowAssetOptionsAction = withAuth(async (user, { tenant }):
     client_id: (row.client_id as string | null) ?? null,
     client_name: (row.client_name as string | null) ?? null,
     warranty_end_date: toIsoDate(row.warranty_end_date),
+    expected_checkin_at: (row.expected_checkin_at as string | null) ?? null,
   }));
 });
 
