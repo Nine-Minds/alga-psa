@@ -41,7 +41,17 @@ import {
  * for the unseeded-tenant fallback (see `packages/assets/src/lib/assetStatusSchema.ts`).
  */
 
-export { isCheckoutOverdue, openCheckoutOverdueSql, type OverdueCheckoutFields } from './checkoutOverdue';
+export {
+  checkoutDueDate,
+  checkoutOverdueAt,
+  checkoutOverdueAtSql,
+  isCheckoutOverdue,
+  isDateOnlyExpectedCheckin,
+  normalizeCheckoutTimezone,
+  openCheckoutOverdueSql,
+  type OverdueCheckoutFields,
+} from './checkoutOverdue';
+export { resolveCheckoutTimezone } from './checkoutTimezone';
 
 export const CHECKOUT_ITEM_KINDS: readonly CheckoutItemKind[] = ['asset', 'license', 'product'];
 

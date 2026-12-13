@@ -69,7 +69,7 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'previousCheckoutId',
     ],
   },
-  // checkout.overdue (ASSET_CHECKIN_DUE, due phase). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
+  // checkout.overdue (ASSET_CHECKIN_DUE, overdue phase). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
   checkout: {
     idKey: 'checkout_id',
     idSource: () => 'checkoutId',
@@ -116,8 +116,9 @@ export function buildEntityWebhookPayload(
     return null;
   }
 
-  // The reminder phase is not an overdue signal: only the due-date emission feeds checkout.overdue.
-  if (entity === 'checkout' && internalEvent === 'ASSET_CHECKIN_DUE' && payload.phase !== 'due') {
+  // Neither the reminder nor the due-date emission is an overdue signal (a checkout is due for its whole due date):
+  // only the overdue phase, emitted once the checkout is actually overdue and still open, feeds checkout.overdue.
+  if (entity === 'checkout' && internalEvent === 'ASSET_CHECKIN_DUE' && payload.phase !== 'overdue') {
     return null;
   }
 

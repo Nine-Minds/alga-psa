@@ -170,7 +170,7 @@ export type WebhookAssetPayloadField = (typeof WEBHOOK_ASSET_PAYLOAD_FIELDS)[num
 /**
  * Selectable fields for `checkout.*` webhook payloads. `checkout_id` is always
  * included through ALWAYS_INCLUDED_KEYS_BY_ENTITY. The only checkout event is
- * `checkout.overdue` (ASSET_CHECKIN_DUE, due phase), so this list is exactly what
+ * `checkout.overdue` (ASSET_CHECKIN_DUE, overdue phase), so this list is exactly what
  * that event delivers (see `checkout` in webhookEntityPayload.ts); asset-lifecycle
  * and commercial fields are not offered because nothing fills them.
  */

@@ -135,8 +135,9 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
 
   // ---- checkout ----------------------------------------------------------
-  // ASSET_CHECKIN_DUE is emitted twice per checkout by the `asset.checkin_due` date source (a `reminder` phase and a
-  // `due` phase); webhookEntityPayload.ts delivers only the `due` phase, so checkout.overdue fires once, on the due date.
+  // ASSET_CHECKIN_DUE is emitted per checkout by the `asset.checkin_due` date source in `reminder`, `due` and `overdue`
+  // phases; webhookEntityPayload.ts delivers only the `overdue` phase, so checkout.overdue fires once, when the checkout
+  // is actually overdue and still open (not on its due date).
   def({
     name: 'checkout.overdue',
     entity: 'checkout',

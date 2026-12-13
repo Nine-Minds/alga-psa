@@ -135,7 +135,7 @@
   },
   {
     "id": "T015",
-    "description": "Integration: asset.checkin_due emits once at lead time and once at due date for a checkout, not again on rescan, re-arms after the expected date changes, and loaner checkouts appear overdue",
+    "description": "Integration: asset.checkin_due emits once at lead time, once on the due date and once when overdue for a checkout, not again on rescan, re-arms after the expected date changes; a date-only checkout due today is not overdue until the next tenant-local midnight (UTC, west and east of UTC) in the read model, SQL and trigger; timed deadlines are overdue at their time; an on-time return never fires checkout.overdue; loaner checkouts appear overdue",
     "implemented": true,
     "featureIds": [
       "F028",

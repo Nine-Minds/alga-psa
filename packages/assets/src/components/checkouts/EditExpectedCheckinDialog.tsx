@@ -11,7 +11,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { updateAssetCheckoutExpectedCheckin } from '../../actions/assetCheckoutActions';
 import { assetActionErrorMessage, isAssetActionError } from '../../actions/assetActionErrors';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
-import { calendarDateToLocalDate } from '../../lib/calendarDate';
+import { expectedCheckinToLocalDate } from './checkoutUiUtils';
 
 export interface EditExpectedCheckinDialogProps {
   id?: string;
@@ -45,7 +45,7 @@ export function EditExpectedCheckinDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    setDate(calendarDateToLocalDate(currentExpectedCheckinAt));
+    setDate(expectedCheckinToLocalDate(currentExpectedCheckinAt));
     setErrorMessage(null);
   }, [isOpen, currentExpectedCheckinAt]);
 

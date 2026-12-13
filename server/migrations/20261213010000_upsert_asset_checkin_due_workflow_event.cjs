@@ -2,7 +2,8 @@
 
 /**
  * Registers ASSET_CHECKIN_DUE in system_event_catalog (plan 2026-11-09-asset-checkout-parity, S28 / F029).
- * Emitted by the asset.checkin_due date source (reminder and due phases) and the source of the checkout.overdue webhook.
+ * Emitted by the asset.checkin_due date source (reminder, due and overdue phases); its overdue phase is the source of
+ * the checkout.overdue webhook.
  * Mirrors WORKFLOW_EVENT_CATALOG in packages/event-schemas/src/workflowEventCatalog.ts; the integration-lane parity test
  * (server/src/test/infrastructure/workflowEventCatalogParity.test.ts) keeps the two in step.
  * Idempotent upsert keyed on event_type; no new constraints.
@@ -12,7 +13,7 @@ const EVENTS = [
   [
     'ASSET_CHECKIN_DUE',
     'Asset Check-in Due',
-    'An open checkout reached its reminder lead time or its expected check-in date (phase reminder or due). Published by the daily date-trigger scan, once per checkout, phase and expected date.',
+    'An open checkout reached its reminder lead time, its expected check-in date, or became overdue (phase reminder, due or overdue). Published by the hourly date-trigger scan, once per checkout, phase and expected check-in.',
     'Assets',
     'payload.AssetCheckinDueEvent.v1',
   ],

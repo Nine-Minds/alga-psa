@@ -107,8 +107,9 @@ export const dateTriggerSourceDefinitions = [
     defaultLabel: 'Asset check-in due',
     payloadSchemaRef: 'payload.AssetCheckinDue.v1',
     mode: 'window',
-    // Two occurrences per open checkout: `reminder` (reminder_lead_days before) and `due`. The fire key
-    // includes occursOn, so changing the expected check-in date is a new occurrence and re-arms both.
+    // Up to three occurrences per open checkout: `reminder` (reminder_lead_days before), `due` (the due date) and
+    // `overdue` (once actually overdue: the day after a date-only due date). The fire key includes occursOn, so
+    // changing the expected check-in date is a new occurrence and re-arms them.
     recurrence: 'once',
     hasParams: false,
     usesOffset: true,

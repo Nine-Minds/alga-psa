@@ -3,11 +3,14 @@
  *
  * Real DB, real scan handler, real `asset.checkin_due` source and ledger. Only the event publisher is mocked,
  * so the assertions are on what the hourly date-trigger scan would publish.
- *  - an open checkout with an expected date and reminder_lead_days = N gives exactly one reminder emission and one
- *    due emission, each on its own day;
+ *  - an open checkout with an expected date and reminder_lead_days = N gives exactly one reminder emission, one
+ *    due emission (on the due date) and one overdue emission (once it is actually overdue), each on its own day;
  *  - a rescan emits nothing new (date_trigger_emissions is unchanged);
- *  - moving the expected date (updateCheckoutExpectedCheckin, what the holder-row action calls) re-arms both phases;
- *  - a checked-in checkout emits nothing;
+ *  - moving the expected date (updateCheckoutExpectedCheckin, what the holder-row action calls) re-arms every phase;
+ *  - a checked-in checkout emits nothing, and one returned on its due date never fires checkout.overdue;
+ *  - a date-only checkout is due through the whole tenant-local day and overdue from the next local midnight (UTC,
+ *    west and east of UTC), in the read model, the SQL twin and the trigger alike; a timed deadline is overdue at
+ *    its time;
  *  - a loaner (product checkout) past its due date reads back is_overdue: true from the holder read model, and a
  *    future-dated one reads false, both from the one shared derivation.
  */
@@ -18,7 +21,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/handlers/dateTriggerScanHandler';
 import { assetCheckinDueSource } from '../../../../packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue';
-import { updateCheckoutExpectedCheckin } from '../../../../shared/models/assetCheckoutModel';
+import { openCheckoutOverdueSql, updateCheckoutExpectedCheckin } from '../../../../shared/models/assetCheckoutModel';
 import { buildEntityWebhookPayload } from '../../lib/eventBus/subscribers/webhook/webhookEntityPayload';
 import { listWorkflowAssetOptionsAction } from '@ee/components/workflow-designer/workflowPickerServerActions';
 import { DATE_TRIGGER_OCCURRENCE_RULES } from '../../../../shared/workflow/runtime/dateTriggerOccurrence';
@@ -56,10 +59,19 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
   let checkoutId: string;
   let closedCheckoutId: string;
 
-  const scan = async (day: string) => {
-    const handler = createDateTriggerScanHandler(undefined, () => new Date(`${day}T12:00:00.000Z`), async () => 'UTC', async () => ({ knex: trx }));
+  const scan = async (day: string) => scanAt(`${day}T12:00:00.000Z`);
+  // The hourly scan at an exact instant, in the tenant timezone (which must match tenant_settings, as in production).
+  const scanAt = async (iso: string, timezone = 'UTC') => {
+    const handler = createDateTriggerScanHandler(undefined, () => new Date(iso), async () => timezone, async () => ({ knex: trx }));
     await handler({ tenantId });
   };
+  const setTenantTimezone = async (timezone: string) => {
+    await trx('tenant_settings').where({ tenant: tenantId }).update({ settings: trx.raw("COALESCE(settings, '{}'::jsonb) || jsonb_build_object('timezone', ?::text)", [timezone]) });
+  };
+  const phasesEmitted = () => emitted().map((e) => e.payload.phase);
+  const overdueWebhooks = () => emitted()
+    .map((e) => buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', e.payload as any))
+    .filter(Boolean);
   const emitted = () => mocks.publish.mock.calls
     .map(([event]) => event as { eventType: string; payload: Record<string, any> })
     .filter((event) => event.eventType === 'ASSET_CHECKIN_DUE' && event.payload.checkoutId === checkoutId);
@@ -114,6 +126,8 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
     expect(forOpen.map((o) => [o.payload.phase, o.occursOn, o.cycleKey])).toEqual([
       ['reminder', '2026-12-17', `reminder:${FIRST_DUE}`],
       ['due', FIRST_DUE, `due:${FIRST_DUE}`],
+      // A date-only checkout is overdue from the next (tenant-local) midnight, so its overdue occurrence is the next day.
+      ['overdue', '2026-12-21', `overdue:${FIRST_DUE}T00:00:00.000Z`],
     ]);
     expect(occurrences.filter((o) => o.entityId === closedCheckoutId)).toEqual([]);
     // The names come from the source's own joins, not from a fixture.
@@ -159,15 +173,17 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
   it('carries the holder name from the source through the published event into the checkout.overdue payload (no injection)', async () => {
     await scan('2026-12-17');
     await scan(FIRST_DUE);
-    const due = emitted().find((e) => e.payload.phase === 'due');
-    expect(due?.payload.holderName).toBe('Pat Holder');
+    await scan('2026-12-21');
+    const overdue = emitted().find((e) => e.payload.phase === 'overdue');
+    expect(overdue?.payload.holderName).toBe('Pat Holder');
     expect(emitted().find((e) => e.payload.phase === 'reminder')?.payload.holderName).toBe('Pat Holder');
-    const data = buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', due!.payload as any);
+    expect(emitted().find((e) => e.payload.phase === 'due')?.payload.holderName).toBe('Pat Holder');
+    const data = buildEntityWebhookPayload('checkout', 'ASSET_CHECKIN_DUE', 'checkout.overdue', overdue!.payload as any);
     expect(data).toMatchObject({ checkout_id: checkoutId, holder_kind: 'contact', holder_name: 'Pat Holder', expected_checkin_at: `${FIRST_DUE}T00:00:00.000Z` });
     expect(String(data?.holder_name).length).toBeGreaterThan(0);
   }, HOOK_TIMEOUT);
 
-  it('emits one reminder and one due, dedupes a rescan, and re-arms when the expected date changes', async () => {
+  it('emits one reminder, one due and one overdue, dedupes a rescan, and re-arms when the expected date changes', async () => {
     await scan('2026-12-16');
     expect(emitted()).toHaveLength(0);
 
@@ -181,38 +197,136 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
     expect(emitted()).toHaveLength(1);
 
     await scan(FIRST_DUE);
-    expect(emitted().map((e) => e.payload.phase)).toEqual(['reminder', 'due']);
+    expect(phasesEmitted()).toEqual(['reminder', 'due']);
     await scan(FIRST_DUE);
     expect(emitted()).toHaveLength(2);
-    expect(await ledger()).toHaveLength(2);
+    // Due today is not overdue: nothing for checkout.overdue yet.
+    expect(overdueWebhooks()).toHaveLength(0);
+
+    await scan('2026-12-21');
+    expect(phasesEmitted()).toEqual(['reminder', 'due', 'overdue']);
+    await scan('2026-12-21');
+    await scan('2026-12-22');
+    expect(emitted()).toHaveLength(3);
+    expect(await ledger()).toHaveLength(3);
+    expect(overdueWebhooks()).toHaveLength(1);
     // The checked-in checkout never emits, whichever day is scanned.
     expect(mocks.publish.mock.calls.some(([event]) => (event as any).payload?.checkoutId === closedCheckoutId)).toBe(false);
     for (const event of emitted()) {
       expect(event.payload).toMatchObject({ checkoutId, itemKind: 'asset', holderKind: 'contact', expectedCheckinAt: `${FIRST_DUE}T00:00:00.000Z` });
     }
 
-    // Moving the date is a new occurrence for both phases; the old date stays quiet.
+    // Moving the date is a new occurrence for every phase; the old date stays quiet.
     await updateCheckoutExpectedCheckin(trx, tenantId, checkoutId, SECOND_DUE);
     await scan(FIRST_DUE);
-    expect(emitted()).toHaveLength(2);
+    await scan('2026-12-21');
+    expect(emitted()).toHaveLength(3);
 
     await scan('2026-12-24');
-    expect(emitted().map((e) => e.payload.phase)).toEqual(['reminder', 'due', 'reminder']);
+    expect(phasesEmitted()).toEqual(['reminder', 'due', 'overdue', 'reminder']);
     await scan(SECOND_DUE);
-    expect(emitted().map((e) => e.payload.phase)).toEqual(['reminder', 'due', 'reminder', 'due']);
-    expect(emitted()[3].payload.expectedCheckinAt).toBe(`${SECOND_DUE}T00:00:00.000Z`);
+    expect(phasesEmitted()).toEqual(['reminder', 'due', 'overdue', 'reminder', 'due']);
+    await scan('2026-12-28');
+    expect(phasesEmitted()).toEqual(['reminder', 'due', 'overdue', 'reminder', 'due', 'overdue']);
+    expect(emitted()[5].payload.expectedCheckinAt).toBe(`${SECOND_DUE}T00:00:00.000Z`);
     await scan('2026-12-24');
     await scan(SECOND_DUE);
-    expect(emitted()).toHaveLength(4);
+    await scan('2026-12-28');
+    expect(emitted()).toHaveLength(6);
+    expect(overdueWebhooks()).toHaveLength(2);
 
     const rows = await ledger();
-    expect(rows).toHaveLength(4);
-    expect(new Set(rows.map((r: any) => r.dedupe_key)).size).toBe(4);
+    expect(rows).toHaveLength(6);
+    expect(new Set(rows.map((r: any) => r.dedupe_key)).size).toBe(6);
+  }, HOOK_TIMEOUT);
+
+  it('captain regression: a date-only checkout due today is due all day and overdue from the next local midnight (read model, SQL and webhook)', async () => {
+    const open = await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).first('holder_id');
+    const isOverdueAt = async (iso: string) => {
+      const result = await loadHolderEquipment(trx, tenantId, 'contact', open.holder_id, { now: new Date(iso) });
+      return result.assets.find((row) => row.checkout_id === checkoutId)?.is_overdue;
+    };
+    const sqlOverdueAt = async (iso: string, timezone: string) => Boolean(await trx('checkouts as ck')
+      .where({ 'ck.tenant': tenantId, 'ck.checkout_id': checkoutId })
+      .whereRaw(openCheckoutOverdueSql('ck', timezone, '?::timestamptz'), [iso])
+      .first('ck.checkout_id'));
+    const cases: Array<{ timezone: string; times: Array<[string, boolean]> }> = [
+      // [instant, overdue?] around the due date 2026-12-20.
+      { timezone: 'UTC', times: [['2026-12-19T12:00:00.000Z', false], ['2026-12-20T00:00:00.000Z', false], ['2026-12-20T23:59:59.999Z', false], ['2026-12-21T00:00:00.000Z', true], ['2026-12-22T12:00:00.000Z', true]] },
+      // Los Angeles (UTC-8): UTC midnight of the 21st is still the afternoon of the 20th there.
+      { timezone: 'America/Los_Angeles', times: [['2026-12-21T00:00:00.000Z', false], ['2026-12-21T07:59:59.999Z', false], ['2026-12-21T08:00:00.000Z', true]] },
+      // Auckland (UTC+13): local midnight starting the 21st is 11:00Z on the 20th.
+      { timezone: 'Pacific/Auckland', times: [['2026-12-19T11:00:00.000Z', false], ['2026-12-20T10:59:59.999Z', false], ['2026-12-20T11:00:00.000Z', true]] },
+    ];
+    for (const { timezone, times } of cases) {
+      await setTenantTimezone(timezone);
+      for (const [iso, overdue] of times) {
+        expect(await isOverdueAt(iso), `read model ${timezone} ${iso}`).toBe(overdue);
+        expect(await sqlOverdueAt(iso, timezone), `SQL ${timezone} ${iso}`).toBe(overdue);
+      }
+    }
+
+    // The trigger, west of UTC: the due phase fires on the local due date; overdue only after local midnight.
+    await setTenantTimezone('America/Los_Angeles');
+    await scanAt('2026-12-20T16:05:00.000Z', 'America/Los_Angeles'); // 08:05 on the 20th
+    await scanAt('2026-12-21T05:05:00.000Z', 'America/Los_Angeles'); // 21:05 on the 20th (already the 21st in UTC)
+    expect(phasesEmitted()).toEqual(['due']);
+    await scanAt('2026-12-21T08:05:00.000Z', 'America/Los_Angeles'); // 00:05 on the 21st
+    expect(phasesEmitted()).toEqual(['due', 'overdue']);
+    expect((await ledger()).map((r: any) => String(r.dedupe_key))).toEqual([
+      `event:ASSET_CHECKIN_DUE:${checkoutId}:due:${FIRST_DUE}`,
+      `event:ASSET_CHECKIN_DUE:${checkoutId}:overdue:${FIRST_DUE}T00:00:00.000Z`,
+    ]);
+    const overdueDay = await trx('date_trigger_emissions').where({ tenant: tenantId, entity_id: checkoutId })
+      .whereLike('dedupe_key', '%:overdue:%').first(trx.raw("to_char(occurs_on, 'YYYY-MM-DD') as day"));
+    expect(overdueDay?.day).toBe('2026-12-21');
+    expect(overdueWebhooks()).toEqual([expect.objectContaining({ checkout_id: checkoutId, expected_checkin_at: `${FIRST_DUE}T00:00:00.000Z` })]);
+  }, HOOK_TIMEOUT);
+
+  it('east of UTC the overdue emission fires at local midnight, before UTC midnight', async () => {
+    await setTenantTimezone('Pacific/Auckland');
+    await scanAt('2026-12-20T10:05:00.000Z', 'Pacific/Auckland'); // 23:05 on the 20th
+    expect(phasesEmitted()).toEqual(['due']);
+    await scanAt('2026-12-20T11:05:00.000Z', 'Pacific/Auckland'); // 00:05 on the 21st
+    expect(phasesEmitted()).toEqual(['due', 'overdue']);
+    expect(overdueWebhooks()).toHaveLength(1);
+  }, HOOK_TIMEOUT);
+
+  it('honors an explicit timed deadline, including one after the last scan of the day', async () => {
+    await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).update({ expected_checkin_at: `${FIRST_DUE}T15:30:00Z` });
+    await scanAt(`${FIRST_DUE}T15:05:00.000Z`);
+    expect(phasesEmitted()).toEqual(['due']);
+    const open = await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).first('holder_id');
+    const overdueAt = async (iso: string) => (await loadHolderEquipment(trx, tenantId, 'contact', open.holder_id, { now: new Date(iso) }))
+      .assets.find((row) => row.checkout_id === checkoutId)?.is_overdue;
+    expect(await overdueAt(`${FIRST_DUE}T15:29:59.999Z`)).toBe(false);
+    expect(await overdueAt(`${FIRST_DUE}T15:30:00.000Z`)).toBe(true);
+    await scanAt(`${FIRST_DUE}T16:05:00.000Z`);
+    expect(phasesEmitted()).toEqual(['due', 'overdue']);
+    expect(emitted()[1].payload.expectedCheckinAt).toBe(`${FIRST_DUE}T15:30:00.000Z`);
+
+    // A deadline at 23:30 falls after the 23:05 scan; the first scan of the next day still fires it, once.
+    await updateCheckoutExpectedCheckin(trx, tenantId, checkoutId, `${SECOND_DUE}T23:30:00Z`);
+    await scanAt(`${SECOND_DUE}T23:05:00.000Z`);
+    expect(phasesEmitted()).toEqual(['due', 'overdue', 'due']);
+    await scanAt('2026-12-28T00:05:00.000Z');
+    await scanAt('2026-12-28T01:05:00.000Z');
+    expect(phasesEmitted()).toEqual(['due', 'overdue', 'due', 'overdue']);
+    expect(overdueWebhooks()).toHaveLength(2);
+  }, HOOK_TIMEOUT);
+
+  it('never fires checkout.overdue for a checkout returned on its due date', async () => {
+    await scan(FIRST_DUE);
+    expect(phasesEmitted()).toEqual(['due']);
+    await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).update({ state: 'closed', checked_in_at: `${FIRST_DUE}T17:00:00Z` });
+    for (const iso of ['2026-12-21T00:05:00.000Z', '2026-12-21T12:00:00.000Z', '2026-12-22T00:05:00.000Z']) await scanAt(iso);
+    expect(phasesEmitted()).toEqual(['due']);
+    expect(overdueWebhooks()).toHaveLength(0);
   }, HOOK_TIMEOUT);
 
   it('emits nothing for a checkout checked in before its date', async () => {
     await trx('checkouts').where({ tenant: tenantId, checkout_id: checkoutId }).update({ state: 'closed', checked_in_at: '2026-12-15T09:00:00Z' });
-    for (const day of ['2026-12-17', FIRST_DUE]) await scan(day);
+    for (const day of ['2026-12-17', FIRST_DUE, '2026-12-21']) await scan(day);
     expect(emitted()).toHaveLength(0);
     expect(await ledger()).toHaveLength(0);
   }, HOOK_TIMEOUT);
@@ -245,7 +359,7 @@ describe('asset.checkin_due trigger and overdue read model (T015)', () => {
 
     // Loaners are open checkouts too, so the trigger lists them (the late one is in the past, so it does not emit today).
     const occurrences = await assetCheckinDueSource.findOccurrences(trx, tenantId, '2026-11-01', '2027-03-31');
-    expect(occurrences.filter((o) => o.entityId === lateId).map((o) => o.payload.phase)).toEqual(['reminder', 'due']);
+    expect(occurrences.filter((o) => o.entityId === lateId).map((o) => o.payload.phase)).toEqual(['reminder', 'due', 'overdue']);
     expect(occurrences.find((o) => o.entityId === lateId)?.payload).not.toHaveProperty('assetId');
   }, HOOK_TIMEOUT);
 

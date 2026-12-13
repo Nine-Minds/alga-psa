@@ -32,12 +32,13 @@ export const dateTriggerPayloadSchemas = {
     maintenanceType: z.string().optional(),
     dueDate: dateOnlySchema('Maintenance due date (YYYY-MM-DD)'),
   }).passthrough(),
-  // One occurrence per (open checkout, phase): `reminder` fires reminder_lead_days before the expected
-  // check-in date, `due` on it. `dueDate` is always the expected check-in date; `occursOn` is the day this phase fires.
+  // One occurrence per (open checkout, phase): `reminder` fires reminder_lead_days before the expected check-in
+  // date, `due` on it, `overdue` once the checkout is actually overdue (the tenant-local day after a date-only due date,
+  // or after a timed deadline). `dueDate` is always the expected check-in date; `occursOn` is the day this phase fires.
   'payload.AssetCheckinDue.v1': z.object({
     ...common,
     checkoutId: z.string(),
-    phase: z.enum(['reminder', 'due']),
+    phase: z.enum(['reminder', 'due', 'overdue']),
     assetId: assetId.optional(),
     itemKind: z.string().optional(),
     itemId: z.string().optional(),

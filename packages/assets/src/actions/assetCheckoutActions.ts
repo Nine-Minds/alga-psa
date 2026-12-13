@@ -26,6 +26,7 @@ import {
   checkIn,
   checkOut,
   isCheckoutOverdue,
+  resolveCheckoutTimezone,
   updateCheckoutExpectedCheckin,
   type CheckInOptions,
   type CheckInResult,
@@ -250,6 +251,7 @@ export const getAssetCheckouts = withAuth(async (
       );
 
       const nowMs = Date.now();
+      const timezone = await resolveCheckoutTimezone(trx, tenant);
       const checkouts: AssetCheckoutRecord[] = rows.map((row) => {
         const holderKind = row.holder_kind as CheckoutHolderKind;
         const holderId = String(row.holder_id ?? '');
@@ -297,6 +299,7 @@ export const getAssetCheckouts = withAuth(async (
         const isOverdue = isCheckoutOverdue(
           { state, checked_in_at: checkedInAt, expected_checkin_at: expectedCheckinAt },
           nowMs,
+          timezone,
         );
 
         return {

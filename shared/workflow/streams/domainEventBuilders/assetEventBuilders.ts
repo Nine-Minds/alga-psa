@@ -419,7 +419,7 @@ export function buildAssetCheckinDuePayload(params: {
   holderId: string;
   holderName?: string | null;
   expectedCheckinAt: Date | string;
-  phase: 'reminder' | 'due';
+  phase: 'reminder' | 'due' | 'overdue';
   daysUntilDue: number;
 }): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKIN_DUE'> {
   const holderName = nonEmptyString(params.holderName);

@@ -1,6 +1,11 @@
 import { Knex } from 'knex';
 import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
-import { openCheckoutOverdueSql } from '@alga-psa/shared/models/assetCheckoutModel';
+import {
+  checkoutOverdueAt,
+  isDateOnlyExpectedCheckin,
+  openCheckoutOverdueSql,
+  resolveCheckoutTimezone,
+} from '@alga-psa/shared/models/assetCheckoutModel';
 import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
 
 /**
@@ -502,7 +507,19 @@ export interface OverdueLoanerRow {
   overdue_days: number;
 }
 
-export async function queryOverdueLoaners(db: Db, tenant: string): Promise<OverdueLoanerRow[]> {
+/**
+ * Whole days a loaner is late. A date-only due date counts calendar days (1 on the first overdue day); a timed
+ * deadline counts full 24-hour periods past it.
+ */
+function overdueDays(dueAt: string | Date, timezone: string, now: Date): number {
+  const overdueAt = checkoutOverdueAt(dueAt, timezone);
+  if (!overdueAt) return 0;
+  const elapsed = Math.floor((now.getTime() - overdueAt.getTime()) / 86_400_000);
+  return Math.max(0, elapsed + (isDateOnlyExpectedCheckin(dueAt) ? 1 : 0));
+}
+
+export async function queryOverdueLoaners(db: Db, tenant: string, now: Date = new Date()): Promise<OverdueLoanerRow[]> {
+  const timezone = await resolveCheckoutTimezone(db, tenant);
   const rows: any[] = await joinOpenLoanerCheckout(
     db('stock_units as su')
       .where({ 'su.tenant': tenant, 'su.status': 'on_loan' }),
@@ -522,7 +539,7 @@ export async function queryOverdueLoaners(db: Db, tenant: string): Promise<Overd
     .leftJoin('service_catalog as sc', function () {
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
-    .whereRaw(openCheckoutOverdueSql('ck'))
+    .whereRaw(openCheckoutOverdueSql('ck', timezone, '?::timestamptz'), [now.toISOString()])
     .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',
@@ -549,7 +566,7 @@ export async function queryOverdueLoaners(db: Db, tenant: string): Promise<Overd
     serial_number: r.serial_number ?? null,
     unit_cost: r.unit_cost != null ? Number(r.unit_cost) : null,
     due_at: new Date(r.due_at).toISOString(),
-    overdue_days: Math.max(0, Math.floor((Date.now() - new Date(r.due_at).getTime()) / 86_400_000)),
+    overdue_days: overdueDays(r.due_at, timezone, now),
   }));
 }
 

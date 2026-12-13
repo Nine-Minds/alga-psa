@@ -200,12 +200,13 @@ export const checkoutDeclinedEventPayloadSchema = BaseDomainEventPayloadSchema.e
 
 export type CheckoutDeclinedEventPayload = z.infer<typeof checkoutDeclinedEventPayloadSchema>;
 
-export const ASSET_CHECKIN_DUE_PHASES = ['reminder', 'due'] as const;
+export const ASSET_CHECKIN_DUE_PHASES = ['reminder', 'due', 'overdue'] as const;
 
 /**
- * Emitted by the `asset.checkin_due` date source (daily scan, once per phase per expected date):
- * `reminder` on the tenant-local date `reminder_lead_days` before the expected check-in, `due` on the date itself.
- * Only the `due` phase feeds the `checkout.overdue` webhook.
+ * Emitted by the `asset.checkin_due` date source (hourly scan, once per phase per expected check-in):
+ * `reminder` on the tenant-local date `reminder_lead_days` before the due date, `due` on the due date (the checkout is
+ * not overdue yet), `overdue` once it is actually overdue and still open (the tenant-local midnight after a date-only
+ * due date, or a timed deadline itself). Only the `overdue` phase feeds the `checkout.overdue` webhook.
  */
 export const assetCheckinDueEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   checkoutId: checkoutIdSchema,

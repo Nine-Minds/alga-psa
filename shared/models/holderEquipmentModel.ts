@@ -12,6 +12,7 @@ import type {
 } from '@alga-psa/types';
 import { AssetCheckoutError } from './assetCheckoutModel';
 import { isCheckoutOverdue } from './checkoutOverdue';
+import { resolveCheckoutTimezone } from './checkoutTimezone';
 
 export const EQUIPMENT_HOLDER_KINDS: readonly EquipmentHolderKind[] = ['contact', 'user', 'location'];
 
@@ -34,6 +35,8 @@ export interface LoadHolderEquipmentOptions {
   filterReadableAssets?: <T extends HolderAssetCandidate>(assets: readonly T[]) => Promise<T[]>;
   /** Reference clock for `is_overdue` and `generated_at` (defaults to `new Date()`). */
   now?: Date;
+  /** Tenant timezone for `is_overdue` (defaults to the tenant's configured timezone, else UTC). */
+  timezone?: string;
 }
 
 function trimOrNull(value: unknown): string | null {
@@ -125,8 +128,8 @@ function formatLocationAddress(row: {
 }
 
 // Every row these queries read is an open, un-checked-in checkout (state = 'open', checked_in_at IS NULL).
-function isOpenCheckoutOverdue(expectedCheckinAt: string | null, nowMs: number): boolean {
-  return isCheckoutOverdue({ state: 'open', checked_in_at: null, expected_checkin_at: expectedCheckinAt }, nowMs);
+function isOpenCheckoutOverdue(expectedCheckinAt: string | null, nowMs: number, timezone: string): boolean {
+  return isCheckoutOverdue({ state: 'open', checked_in_at: null, expected_checkin_at: expectedCheckinAt }, nowMs, timezone);
 }
 
 async function resolveHolderMetadata(
@@ -312,6 +315,7 @@ export async function loadHolderEquipment(
   const generatedAt = now.toISOString();
   const filterAssets = options?.filterReadableAssets;
   const db = tenantDb(trx, tenant);
+  const timezone = options?.timezone ?? await resolveCheckoutTimezone(trx, tenant);
 
   const holder = await resolveHolderMetadata(trx, tenant, holderKind, normalizedHolderId, generatedAt);
 
@@ -396,7 +400,7 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
         held_via_asset_id: isTransitive ? row.holder_id : null,
         held_via_asset_name: isTransitive ? (parentInfo?.name ?? null) : null,
@@ -494,7 +498,7 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
         held_via_asset_id: isViaAsset ? row.holder_id : null,
         held_via_asset_name: isViaAsset ? (parentAsset?.name ?? null) : null,
@@ -568,7 +572,7 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
       };
     })

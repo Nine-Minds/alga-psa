@@ -3,18 +3,24 @@ import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
 import { toTenantLocalDate } from '@alga-psa/event-bus/workflow/dateDomainEvents';
 import { NEW_TENANT_ASSET_CHECKOUT_SETTINGS_DEFAULTS } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
+import { checkoutDueDate, checkoutOverdueAt, normalizeCheckoutTimezone } from '@alga-psa/shared/models/assetCheckoutModel';
 import { buildAssetCheckinDuePayload } from '@alga-psa/workflow-streams';
-import type { DateOccurrence, DateTriggerSource } from '../types';
+import type { DateOccurrence, DateTriggerScanContext, DateTriggerSource } from '../types';
 import { defineDateDomainEvent } from '../defineDateDomainEvent';
 
 // Fires for every open checkout (assets, licenses, products and loaners alike) that has an expected check-in:
-//  - `due`: on the tenant-local calendar date of `expected_checkin_at`;
-//  - `reminder`: `asset_checkout_settings.reminder_lead_days` earlier. A null/0 lead time (reminders off) skips it;
-//    a tenant with no settings row gets the new-tenant default, which is what the settings screen shows for it.
-// Both phases key on the expected date, so editing it is a new occurrence for both (re-arm), while an unchanged date
-// never fires twice. The domain event is only emitted on the day itself (windowDays 0), so a date moved into the
-// past before its day fires nothing. Overdue-ness itself is NOT derived here (see shared/models/checkoutOverdue.ts).
-// Only the `due` phase feeds the `checkout.overdue` webhook (server/src/lib/webhooks/eventRegistry.ts).
+//  - `reminder`: `asset_checkout_settings.reminder_lead_days` before the due date. A null/0 lead time (reminders off)
+//    skips it; a tenant with no settings row gets the new-tenant default, which is what the settings screen shows.
+//  - `due`: on the due date (see `checkoutDueDate`). The checkout is NOT overdue yet: a date-only checkout is due for
+//    that whole tenant-local day.
+//  - `overdue`: once the checkout is actually overdue (`checkoutOverdueAt`: the tenant-local midnight after a date-only
+//    due date, or the timed deadline itself) and still open. With a scan clock (`context.now`) it is held back until
+//    that instant, and it is also picked up on the day after its date, so a deadline after the day's last hourly scan
+//    still fires once. Only this phase feeds the `checkout.overdue` webhook (server/src/lib/webhooks/eventRegistry.ts).
+// reminder/due key on the due date and overdue on the exact expected instant, so editing the expected check-in is a
+// new occurrence for every phase (re-arm), while an unchanged value never fires twice. Domain events are emitted for
+// today's occurrences only (windowDays 0), so a date moved further into the past fires nothing.
+// The overdue derivation itself lives in shared/models/checkoutOverdue.ts.
 
 export interface CheckinDueRow {
   checkout_id: string;
@@ -42,18 +48,14 @@ export function resolveReminderLeadDays(configured: number | null | undefined): 
 }
 
 /**
- * The calendar date a checkout is due. The check-out dialog and the REST API store a bare date (`2026-12-31`) as
- * UTC midnight, so an instant at exactly 00:00:00.000Z is that calendar date as entered, not an instant to shift into
- * the tenant's timezone (west of UTC it would land on the previous day, a day before the date the user sees). Any
- * other instant (e.g. a loaner's `loan_due_at` with a time) is projected onto the tenant-local date.
- * The `dueLocal` expression in `findOccurrences` is the SQL twin: keep them in step.
+ * The calendar date a checkout is due: a date-only value (stored as UTC midnight) is that date as entered, a timed one
+ * is projected onto the tenant-local date. `checkoutDueDate` (shared/models/checkoutOverdue.ts) is the definition;
+ * the `dueLocal` expression in `findOccurrences` is its SQL twin.
  */
 export function checkinDueDate(instant: string | Date, timezone: string): string {
-  const value = instant instanceof Date ? instant : new Date(instant);
-  if (value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0 && value.getUTCMilliseconds() === 0) {
-    return value.toISOString().slice(0, 10);
-  }
-  return toTenantLocalDate(value, timezone);
+  const dueDate = checkoutDueDate(instant, timezone);
+  if (!dueDate) throw new Error(`Invalid expected check-in instant: ${String(instant)}`);
+  return dueDate;
 }
 
 const addDays = (date: string, days: number): string => Temporal.PlainDate.from(date).add({ days }).toString();
@@ -74,10 +76,17 @@ const HOLDER_NAME_SQL = `(CASE c.holder_kind
   WHEN 'client' THEN NULLIF(BTRIM(hcl.client_name), '')
   ELSE NULL END)`;
 
-/** The reminder and due occurrences of one open checkout (reminder first); no filtering by scan window. */
+export type CheckinDuePhase = 'reminder' | 'due' | 'overdue';
+
+/**
+ * The reminder, due and overdue occurrences of one open checkout, in that order; no filtering by scan window or clock.
+ * The overdue occurrence is dated on the tenant-local day the checkout becomes overdue.
+ */
 export function checkinDueOccurrencesFor(row: CheckinDueRow): DateOccurrence[] {
   const dueDate = checkinDueDate(row.expected_checkin_at, row.timezone);
   const expectedCheckinAt = new Date(row.expected_checkin_at).toISOString();
+  const overdueAt = checkoutOverdueAt(row.expected_checkin_at, row.timezone)!;
+  const overdueOn = toTenantLocalDate(overdueAt, row.timezone);
   const lead = resolveReminderLeadDays(row.reminder_lead_days);
   const base = {
     checkoutId: row.checkout_id,
@@ -92,17 +101,39 @@ export function checkinDueOccurrencesFor(row: CheckinDueRow): DateOccurrence[] {
     expectedCheckinAt,
     dueDate,
   };
-  const occurrence = (phase: 'reminder' | 'due', occursOn: string, daysUntilDue: number): DateOccurrence => ({
+  const occurrence = (phase: CheckinDuePhase, occursOn: string, daysUntilDue: number, cycle: string): DateOccurrence => ({
     entityId: row.checkout_id,
     clientId: row.client_id,
     occursOn,
-    cycleKey: `${phase}:${dueDate}`,
-    payload: { ...base, phase, daysUntilDue, occursOn },
+    cycleKey: `${phase}:${cycle}`,
+    payload: { ...base, phase, daysUntilDue, occursOn, ...(phase === 'overdue' ? { overdueAt: overdueAt.toISOString() } : {}) },
   });
   return [
-    ...(lead > 0 ? [occurrence('reminder', addDays(dueDate, -lead), lead)] : []),
-    occurrence('due', dueDate, 0),
+    ...(lead > 0 ? [occurrence('reminder', addDays(dueDate, -lead), lead, dueDate)] : []),
+    occurrence('due', dueDate, 0, dueDate),
+    occurrence('overdue', overdueOn, 0, expectedCheckinAt),
   ];
+}
+
+/**
+ * Whether an occurrence belongs in a scan over `fromDate..toDate`. reminder/due: their date is in the window.
+ * overdue: its date is in the window or the day before it (catch-up), and with a scan clock it is held back while the
+ * checkout is not yet overdue (it still fires on a later scan the same day). An overdue occurrence dated after the
+ * scan's today (a workflow trigger set to fire N days before it) is not held back.
+ */
+export function isCheckinDueOccurrenceInScan(
+  occurrence: DateOccurrence,
+  fromDate: string,
+  toDate: string,
+  context?: Pick<DateTriggerScanContext, 'today' | 'now'>,
+): boolean {
+  const payload = occurrence.payload as { phase?: CheckinDuePhase; overdueAt?: string };
+  if (payload.phase !== 'overdue') return occurrence.occursOn >= fromDate && occurrence.occursOn <= toDate;
+  if (occurrence.occursOn < addDays(fromDate, -1) || occurrence.occursOn > toDate) return false;
+  if (context?.now && occurrence.occursOn <= (context.today ?? toDate) && payload.overdueAt) {
+    return context.now.getTime() >= Date.parse(payload.overdueAt);
+  }
+  return true;
 }
 
 export const assetCheckinDueSource: DateTriggerSource = {
@@ -127,7 +158,7 @@ export const assetCheckinDueSource: DateTriggerSource = {
       });
     },
   }),
-  async findOccurrences(knex: Knex, tenant: string, fromDate: string, toDate: string) {
+  async findOccurrences(knex: Knex, tenant: string, fromDate: string, toDate: string, context?: DateTriggerScanContext) {
     const tz = "COALESCE(ts.settings->>'timezone', 'UTC')";
     const dueLocal = `(CASE WHEN (c.expected_checkin_at AT TIME ZONE 'UTC')::time = TIME '00:00:00' THEN (c.expected_checkin_at AT TIME ZONE 'UTC')::date ELSE (c.expected_checkin_at AT TIME ZONE ${tz})::date END)`;
     const lead = `(CASE WHEN s.tenant IS NULL THEN ?::int ELSE COALESCE(s.reminder_lead_days, 0) END)`;
@@ -162,9 +193,10 @@ export const assetCheckinDueSource: DateTriggerSource = {
       .where('c.state', 'open')
       .whereNull('c.checked_in_at')
       .whereNotNull('c.expected_checkin_at')
-      // Superset of the two phase dates (the due date, or the due date minus the lead time, inside the window);
-      // the exact per-occurrence filter runs below on the same tenant-local dates.
-      .whereRaw(`((${dueLocal} BETWEEN ?::date AND ?::date) OR (${lead} > 0 AND ${dueLocal} - ${lead} BETWEEN ?::date AND ?::date))`, [
+      // Superset of the three phase dates: the due date, the due date minus the lead time, or the overdue date (the due
+      // date or the day after it) inside the window or the overdue catch-up day before it. The exact per-occurrence
+      // filter runs below on the same tenant-local dates.
+      .whereRaw(`((${dueLocal} BETWEEN ?::date - 2 AND ?::date) OR (${lead} > 0 AND ${dueLocal} - ${lead} BETWEEN ?::date AND ?::date))`, [
         fromDate, toDate, CHECKIN_DUE_DEFAULT_LEAD_DAYS ?? 0, CHECKIN_DUE_DEFAULT_LEAD_DAYS ?? 0, fromDate, toDate,
       ])
       .orderBy('c.checkout_id', 'asc');
@@ -181,7 +213,7 @@ export const assetCheckinDueSource: DateTriggerSource = {
       holder_name: r.holder_name ?? null,
       expected_checkin_at: r.expected_checkin_at,
       reminder_lead_days: r.settings_tenant ? r.reminder_lead_days : undefined,
-      timezone: typeof r.settings?.timezone === 'string' ? r.settings.timezone : 'UTC',
-    })).filter((occurrence) => occurrence.occursOn >= fromDate && occurrence.occursOn <= toDate);
+      timezone: normalizeCheckoutTimezone(typeof r.settings?.timezone === 'string' ? r.settings.timezone : null),
+    })).filter((occurrence) => isCheckinDueOccurrenceInScan(occurrence, fromDate, toDate, context));
   },
 };

@@ -302,6 +302,25 @@ export const assetContracts = {
             daysUntilDue: 0,
           }),
       },
+      {
+        // the overdue phase (the source of checkout.overdue), with a timed deadline
+        site: `${CHECKIN_DUE_SOURCE}#assetCheckinDueSource`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckinDuePayload({
+            checkoutId: IDS.asset,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            holderName: 'Pat Holder',
+            expectedCheckinAt: '2026-08-05T15:30:00.000Z',
+            phase: 'overdue',
+            daysUntilDue: 0,
+          }),
+      },
     ],
   },
   ASSET_CUSTODY_CHANGED: {
