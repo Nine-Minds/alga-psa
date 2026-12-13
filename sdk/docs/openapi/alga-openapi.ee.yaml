@@ -4626,8 +4626,16 @@ components:
             - string
             - "null"
           format: uuid
-          description: Ticket the equipment was received for; its client must match the
-            asset.
+          description: Ticket the equipment was received for. MSP-owned assets are
+            accepted whatever their client; a client-owned asset on another
+            client is refused (400 CLIENT_MISMATCH) unless
+            transfer_to_ticket_client is true.
+        transfer_to_ticket_client:
+          type: boolean
+          description: "Explicit opt-in with ticket_id: move a client-owned asset recorded
+            on another client to the ticket client and receive it in one
+            transaction. Requires asset update permission on the asset
+            (403/PERMISSION_DENIED otherwise; nothing is changed)."
         location_id:
           type: string
           format: uuid
@@ -19195,6 +19203,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - project_material_id
         - project_id
@@ -21854,6 +21869,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - ticket_material_id
         - ticket_id
@@ -38982,8 +39004,9 @@ paths:
                 $ref: "#/components/schemas/AssetCustodyEnvelope"
         "400":
           description: "Validation failed (inactive location, client mismatch, invalid
-            date). ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key
-            that cannot act as another user."
+            date). A transferable client mismatch carries details.assetId and
+            details.transferable. ACT_AS_NOT_SUPPORTED: the act-as header was
+            sent with a key that cannot act as another user."
           content:
             application/json:
               schema:

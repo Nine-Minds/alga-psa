@@ -2414,7 +2414,9 @@
       "printLabel": "Imprimir etiqueta del activo",
       "openAsset": "Abrir activo",
       "close": "Cerrar",
-      "inCustodyOption": "{{asset}} — En custodia: {{location}}"
+      "inCustodyOption": "{{asset}} — En custodia: {{location}}",
+      "transferPrompt": "Puede mover este activo al cliente de este ticket y recibirlo. El cliente del activo cambia y el cambio queda registrado en su historial. Necesita permiso para actualizar el activo.",
+      "transferConfirm": "Transferir a este cliente y recibir"
     },
     "photos": {
       "limit": "Hasta 20 fotos, 10 MB en total. Las fotos no son visibles para los clientes.",

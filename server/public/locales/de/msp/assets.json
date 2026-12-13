@@ -2414,7 +2414,9 @@
       "printLabel": "Asset-Etikett drucken",
       "openAsset": "Asset öffnen",
       "close": "Schließen",
-      "inCustodyOption": "{{asset}} — In Verwahrung: {{location}}"
+      "inCustodyOption": "{{asset}} — In Verwahrung: {{location}}",
+      "transferPrompt": "Sie können dieses Asset zum Client dieses Tickets verschieben und annehmen. Der Client des Assets ändert sich und die Änderung wird in seinem Verlauf protokolliert. Sie benötigen die Berechtigung, das Asset zu aktualisieren.",
+      "transferConfirm": "Zu diesem Client übertragen und annehmen"
     },
     "photos": {
       "limit": "Bis zu 20 Fotos, insgesamt 10 MB. Fotos sind für Kunden nicht sichtbar.",

@@ -1770,7 +1770,8 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     'OpenAssetCustodyRequest',
     zOpenApi
       .object({
-        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for; its client must match the asset.'),
+        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for. MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused (400 CLIENT_MISMATCH) unless transfer_to_ticket_client is true.'),
+        transfer_to_ticket_client: zOpenApi.boolean().optional().describe('Explicit opt-in with ticket_id: move a client-owned asset recorded on another client to the ticket client and receive it in one transaction. Requires asset update permission on the asset (403/PERMISSION_DENIED otherwise; nothing is changed).'),
         location_id: zOpenApi.string().guid().describe('Active stock location the item is shelved at.'),
         bin: zOpenApi.string().max(64).describe('Free-text bin or shelf label.'),
         purpose: zOpenApi.enum(['repair', 'warranty_evaluation', 'loaner_prep', 'staging']),
@@ -1818,7 +1819,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     request: { params: AssetIdParams, body: { schema: OpenCustodyRequest, description: 'Where the item is shelved and who acts next.', required: true } },
     responses: {
       201: { description: 'Custody episode opened.', schema: CustodyEnvelope },
-      400: { description: 'Validation failed (inactive location, client mismatch, invalid date).', schema: ApiErrorEnvelope },
+      400: { description: 'Validation failed (inactive location, client mismatch, invalid date). A transferable client mismatch carries details.assetId and details.transferable.', schema: ApiErrorEnvelope },
       401: { description: 'x-api-key is missing at middleware.', schema: MiddlewareUnauthorizedResponse },
       403: { description: 'Caller lacks asset update permission.', schema: ApiErrorEnvelope },
       404: { description: 'Asset not found or not readable.', schema: ApiErrorEnvelope },

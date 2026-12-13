@@ -2414,7 +2414,9 @@
       "printLabel": "Skriv ut tillgångsetikett",
       "openAsset": "Öppna tillgång",
       "close": "Stäng",
-      "inCustodyOption": "{{asset}} — I förvar: {{location}}"
+      "inCustodyOption": "{{asset}} — I förvar: {{location}}",
+      "transferPrompt": "Du kan flytta den här tillgången till ärendets kund och ta emot den. Tillgångens kund ändras och ändringen loggas i dess historik. Du behöver behörighet att uppdatera tillgången.",
+      "transferConfirm": "Överför till den här kunden och ta emot"
     },
     "photos": {
       "limit": "Upp till 20 foton, totalt 10 MB. Foton är dolda för kunder.",

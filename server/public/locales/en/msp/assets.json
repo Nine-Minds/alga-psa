@@ -2414,7 +2414,9 @@
       "printLabel": "Print asset label",
       "openAsset": "Open asset",
       "close": "Close",
-      "inCustodyOption": "{{asset}} — In custody: {{location}}"
+      "inCustodyOption": "{{asset}} — In custody: {{location}}",
+      "transferPrompt": "You can move this asset to this ticket's client and receive it. The asset's client changes and the change is recorded in its history. You need permission to update the asset.",
+      "transferConfirm": "Transfer to this client and receive"
     },
     "photos": {
       "limit": "Up to 20 photos, 10 MB total. Photos are hidden from clients.",

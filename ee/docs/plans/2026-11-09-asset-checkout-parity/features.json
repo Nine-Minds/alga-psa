@@ -792,7 +792,7 @@
   {
     "id": "F097",
     "description": "Receiving, inventory delivery that creates assets, and project staging install reuse an existing asset matched by serial then tag before creating one",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M1"
     ]
@@ -800,7 +800,7 @@
   {
     "id": "F098",
     "description": "Deploying staged or delivered equipment checks the asset out through the engine with source staging or delivery, and custody intake leaves an open checkout unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M2"
     ]
