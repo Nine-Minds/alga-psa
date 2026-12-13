@@ -21,6 +21,10 @@ import AssetForm from './AssetForm';
 
 const mockGetAsset = vi.fn();
 const mockUpdateAsset = vi.fn();
+const mockCreateAsset = vi.hoisted(() => vi.fn());
+const mockRouterPush = vi.hoisted(() => vi.fn());
+const mockToastError = vi.hoisted(() => vi.fn());
+const mockToastSuccess = vi.hoisted(() => vi.fn());
 const mockGetAssetTypes = vi.fn();
 const mockGetVendors = vi.fn();
 const mockRouterBack = vi.fn();
@@ -48,7 +52,7 @@ vi.mock('./checkouts/AssetHolderField', () => ({
 }));
 
 vi.mock('../actions/assetActions', () => ({
-  createAsset: vi.fn(),
+  createAsset: (...args: unknown[]) => mockCreateAsset(...args),
   getAsset: (...args: unknown[]) => mockGetAsset(...args),
   updateAsset: (...args: unknown[]) => mockUpdateAsset(...args),
 }));
@@ -78,7 +82,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: mockRouterBack }),
+  useRouter: () => ({ push: mockRouterPush, refresh: vi.fn(), back: mockRouterBack }),
 }));
 
 vi.mock('next/link', () => ({
@@ -87,7 +91,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('react-hot-toast', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: (...args: unknown[]) => mockToastSuccess(...args), error: (...args: unknown[]) => mockToastError(...args) },
 }));
 
 vi.mock('@radix-ui/themes', () => ({
@@ -331,5 +335,57 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
     await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalled());
     expect(await screen.findByText(/Asset saved, but the holder was not changed/)).toBeTruthy();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  describe('create mode', () => {
+    const CREATED_ID = 'c0000000-0000-4000-8000-00000000000c';
+
+    beforeEach(() => {
+      mockCreateAsset.mockResolvedValue({ ...asset, asset_id: CREATED_ID, asset_tag: 'ASSET-0007', name: 'New Dock' });
+    });
+
+    async function createWithHolder(onSaved: () => void) {
+      render(<AssetForm createMode onSaved={onSaved} />);
+      const name = await screen.findByLabelText('name');
+      fireEvent.change(name, { target: { name: 'name', value: 'New Dock' } });
+      fireEvent.click(document.getElementById('pick-asset-holder')!);
+      submit();
+      await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
+    }
+
+    it('flag on: creates the asset without contact_name_id, then checks it out to the chosen holder', async () => {
+      mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
+      const onSaved = vi.fn();
+      await createWithHolder(onSaved);
+      expect(mockCreateAsset.mock.calls[0][0]).not.toHaveProperty('contact_name_id');
+      await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalledTimes(1));
+      expect(mockCheckOutAsset).toHaveBeenCalledWith(
+        CREATED_ID,
+        { kind: 'asset', id: 'dock-asset-id' },
+        { source: 'manual', transfer: false },
+      );
+      expect(mockGetAssetCheckouts).not.toHaveBeenCalled();
+      expect(mockToastError).not.toHaveBeenCalled();
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets/${CREATED_ID}`));
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it('flag on, engine refuses the checkout: keeps the created asset, shows holderSaveFailedCreate, still opens the asset', async () => {
+      mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
+      mockCheckOutAsset.mockResolvedValue({ actionError: 'Asset holder must belong to the same client' });
+      const onSaved = vi.fn();
+      await createWithHolder(onSaved);
+      await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1));
+      expect(String(mockToastError.mock.calls[0][0])).toBe(
+        'Asset ASSET-0007 was created, but it could not be checked out: Asset holder must belong to the same client',
+      );
+      // The asset is kept: it is created exactly once, never deleted or re-created, and the user lands on it.
+      expect(mockCreateAsset).toHaveBeenCalledTimes(1);
+      expect(mockToastSuccess).toHaveBeenCalledWith('Asset ASSET-0007 created');
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets/${CREATED_ID}`));
+      expect(onSaved).toHaveBeenCalledTimes(1);
+      expect(mockCheckInAsset).not.toHaveBeenCalled();
+    });
   });
 });
