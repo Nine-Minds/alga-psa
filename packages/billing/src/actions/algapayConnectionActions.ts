@@ -53,6 +53,7 @@ function failure(error: unknown): AlgaPayConnectionActionError {
       identity_mismatch: 'The AlgaPay connection does not match this installation.',
       not_connected: 'AlgaPay is not connected.',
       connection_unusable: error.message,
+      remote_revoke_pending: error.message,
     };
     return actionError(messages[error.code] ?? 'The AlgaPay action failed.', `${KEY}.${error.code}`);
   }

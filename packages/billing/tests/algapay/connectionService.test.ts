@@ -778,6 +778,44 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
     expect(s.db.rows().filter((r) => r.status === 'disconnected')).toHaveLength(1);
   });
 
+  it('reconnecting while a revoke is unconfirmed replays it first and refuses if it stays pending; the pending row stays visible', async () => {
+    const s = build();
+    await connect(s);
+    const REVOKE = 'POST /connections/current/revoke';
+    // One 503 for the revoke itself, one for the replay that start() makes before refusing.
+    await control('algapay/faults/operation-fault/arm', { operation: REVOKE, status: 503, remaining: 2 });
+    await s.service.revoke(TENANT_A);
+    const pendingId = s.db.rows()[0].connection_id;
+
+    await expect(s.service.start(TENANT_A)).rejects.toMatchObject({ code: 'remote_revoke_pending' });
+    expect(s.db.rows()).toHaveLength(1);
+    expect(s.db.rows()[0].capabilities.remote_revoke_pending).toMatchObject({ reason: 'remote_revoke_failed', attempts: 2 });
+    expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(pendingId))).toBeDefined();
+    expect(await s.service.getStatus(TENANT_A)).toMatchObject({ connectionId: pendingId, remoteRevokePending: true });
+
+    // AlgaPay is back: start() replays the stored intent, which confirms, then starts a new connection.
+    const again = await s.service.start(TENANT_A);
+    expect(again.approval).not.toBeNull();
+    expect(s.db.rows()).toHaveLength(2);
+    const old = s.db.rows().find((r) => r.connection_id === pendingId)!;
+    expect(old.capabilities.remote_revoke_pending ?? null).toBeNull();
+    expect(old.capabilities.remote_revoke_confirmation?.remote_revoked_at).toBeTruthy();
+    expect(await s.secrets.secrets.get(TENANT_A, algaPayCredentialsSecretName(pendingId))).toBeUndefined();
+  });
+
+  it('reconnecting is refused while a revoke needs reconciliation; a retry with no id still reaches the pending row', async () => {
+    const s = build();
+    await connect(s);
+    const REVOKE = 'POST /connections/current/revoke';
+    await control('algapay/faults/operation-fault/arm', { operation: REVOKE, status: 404, remaining: 2 });
+    await s.service.revoke(TENANT_A);
+    await expect(s.service.start(TENANT_A)).rejects.toMatchObject({ code: 'remote_revoke_pending' });
+    expect(s.db.rows()).toHaveLength(1);
+    const view = await s.service.retryRemoteRevoke(TENANT_A);
+    expect(view.remoteRevokePending).toBe(false);
+    expect(s.db.rows()[0].capabilities.remote_revoke_confirmation).toBeTruthy();
+  });
+
   it('keeps tenants apart: another tenant cannot read or change a connection', async () => {
     const s = build();
     await connect(s, TENANT_A);

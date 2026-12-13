@@ -61,7 +61,8 @@ export type AlgaPayConnectionErrorCode =
   | 'invalid_state'
   | 'identity_mismatch'
   | 'not_connected'
-  | 'connection_unusable';
+  | 'connection_unusable'
+  | 'remote_revoke_pending';
 
 export class AlgaPayConnectionError extends Error {
   constructor(
@@ -383,8 +384,21 @@ export class AlgaPayConnectionService {
   async start(
     tenant: string,
   ): Promise<{ view: AlgaPayConnectionView; approval: AlgaPayApproval | null }> {
+    // An unconfirmed revoke must stay the tenant's latest row so it remains visible and retryable. Replay
+    // it once; a new connection may start only after AlgaPay confirmed it (and cleanup finished).
+    const before = await this.deps.store.latest(tenant);
+    if (before?.status === 'disconnected' && before.capabilities?.remote_revoke_pending) {
+      await this.retryRemoteRevoke(tenant, before.connection_id);
+    }
     const resumed = await this.deps.store.transaction(tenant, async (tx) => {
       const existing = await tx.findLatest(tenant);
+      if (existing?.status === 'disconnected' && existing.capabilities?.remote_revoke_pending) {
+        throw new AlgaPayConnectionError(
+          'remote_revoke_pending',
+          'The previous AlgaPay connection has not been confirmed as revoked yet; retry or reconcile it before reconnecting.',
+          existing.status,
+        );
+      }
       if (existing && existing.status !== 'disconnected' && existing.status !== 'pending_authorization') {
         return existing;
       }
