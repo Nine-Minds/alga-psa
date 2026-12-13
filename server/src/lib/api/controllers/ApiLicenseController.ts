@@ -104,6 +104,7 @@ const CHECKOUT_ERROR_MAP: Record<AssetCheckoutErrorCode, { status: number; code:
   serialized_product_not_supported: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_quantity: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_stock_location: { status: 400, code: 'VALIDATION_ERROR' },
+  invalid_timestamp: { status: 400, code: 'VALIDATION_ERROR' },
 };
 
 export interface ApiLicenseControllerOptions {
