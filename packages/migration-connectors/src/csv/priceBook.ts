@@ -1,6 +1,7 @@
 import { AMP_PRICE_ERROR_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
-import type { CsvConversionDiagnostic, EntityRowsInput } from './engine';
+import type { CsvConversionDiagnostic, EntityRowsInput, StreamingEntityRowsInput } from './engine';
 import { isPriceBookTarget, priceColumnCurrency } from './mapping';
+import type { StreamingSheet } from './parse';
 import { normalizeCurrencyCode, parseMoneyToMinorUnits } from './values';
 
 /**
@@ -18,6 +19,8 @@ import { normalizeCurrencyCode, parseMoneyToMinorUnits } from './values';
 
 export interface PriceBookExpandOptions {
   label: string;
+  /** Original data-row offset when expanding a bounded slice. */
+  sourceRowOffset?: number;
   /** Job currency (or the tenant default); used for a blank currency cell. Explicit, never an assumption marker. */
   defaultCurrency?: string;
   /** Receives warnings carrying original row numbers. */
@@ -95,7 +98,7 @@ export function expandPriceBookSheet(
   const prices = newStream();
 
   sheet.rows.forEach((row, index) => {
-    const n = index + 1;
+    const n = (options.sourceRowOffset ?? 0) + index + 1;
     const cell = (target: string): string | undefined => {
       for (const header of targetHeaders.get(target) ?? []) {
         const value = row[header];
@@ -285,4 +288,52 @@ export function expandPriceBookSheet(
     // Prices never assume a currency: it is explicit per cell, so no default is passed.
     ...toInput('catalog_prices', label, prices, undefined, priceExtensions),
   ];
+}
+
+/**
+ * Discover synthetic headers once, then replay the source for each entity.
+ * Only one source row and its expanded price cells live in memory. Replaying
+ * preserves the collecting adapter's entity/row order and sparse header union,
+ * including diagnostic source-row numbering. Identities are indexed on disk by
+ * appendEntityRows, shared with every other CSV producer.
+ */
+export async function* streamPriceBookInputs(
+  sheet: StreamingSheet,
+  mapping: Record<string, string>,
+  options: PriceBookExpandOptions,
+): AsyncGenerator<StreamingEntityRowsInput> {
+  // Validate the mapping even for an empty file.
+  expandPriceBookSheet({ headers: sheet.headers, rows: [] }, mapping, options);
+  const templates = new Map<EntityRowsInput['entityType'], EntityRowsInput>();
+  let offset = 0;
+  for await (const row of sheet.rows) {
+    const inputs = expandPriceBookSheet({ headers: sheet.headers, rows: [row] }, mapping, {
+      ...options, sourceRowOffset: offset++,
+    });
+    for (const input of inputs) {
+      const template = templates.get(input.entityType);
+      if (!template) templates.set(input.entityType, { ...input, rows: [] });
+      else {
+        for (const header of input.headers) {
+          if (!template.headers.includes(header)) template.headers.push(header);
+        }
+        Object.assign(template.mapping, input.mapping);
+      }
+    }
+  }
+  for (const entityType of ['products', 'services', 'catalog_prices'] as const) {
+    const template = templates.get(entityType);
+    if (!template) continue;
+    yield { ...template, rows: { async *[Symbol.asyncIterator]() {
+      let sourceRowOffset = 0;
+      for await (const row of sheet.rows) {
+        const inputs = expandPriceBookSheet({ headers: sheet.headers, rows: [row] }, mapping, {
+          ...options, diagnostics: undefined, sourceRowOffset: sourceRowOffset++,
+        });
+        for (const input of inputs) {
+          if (input.entityType === entityType) yield* input.rows;
+        }
+      }
+    } } };
+  }
 }

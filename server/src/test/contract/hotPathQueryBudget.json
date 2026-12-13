@@ -15,12 +15,12 @@
     },
     {
       "name": "ticket.list",
-      "statements": 14,
+      "statements": 17,
       "locks": 0
     },
     {
       "name": "ticket.open",
-      "statements": 28,
+      "statements": 30,
       "locks": 0
     },
     {
@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 504,
+    "statements": 509,
     "locks": 19
   },
   "denylist": [
@@ -119,12 +119,12 @@
         "steps": [
           {
             "name": "ticket.list",
-            "statements": 14,
+            "statements": 17,
             "locks": 0
           },
           {
             "name": "ticket.open",
-            "statements": 28,
+            "statements": 30,
             "locks": 0
           },
           {

@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
+    "toastOpen": "Öffnen",
     "unreadDot": "Ungelesene Benachrichtigungen",
     "reconnecting": "Verbindung wird wiederhergestellt...",
     "unreadCount_one": "{{count}} ungelesene Benachrichtigung",
@@ -1952,7 +1953,10 @@
     "teamsCall": "In Microsoft Teams anrufen",
     "threecxCall": "Über 3CX anrufen",
     "threecxDialing": "Wählvorgang von Ihrer 3CX-Nebenstelle",
-    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "yeastarCall": "Über Yeastar anrufen",
+    "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen"
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",

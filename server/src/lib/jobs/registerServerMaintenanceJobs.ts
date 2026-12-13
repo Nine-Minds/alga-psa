@@ -9,6 +9,7 @@ import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
+import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
 import { lowStockNotificationHandler } from './handlers/lowStockNotificationHandler';
 import { opportunityDisciplineHandler } from './handlers/opportunityDisciplineHandler';
 import { opportunityGeneratorsHandler } from './handlers/opportunityGeneratorsHandler';
@@ -86,6 +87,11 @@ export function registerServerMaintenanceJobs(): void {
       const { knex } = await createTenantKnex(tenant);
       await expireUploadSessions(knex, tenant);
     },
+  });
+  // Sweeps every tenant in one statement; returns immediately outside Enterprise.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.cleanupAiSessionKeys, {
+    scope: 'system',
+    run: () => cleanupAiSessionKeysHandler(),
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.lowStockNotification, {
     scope: 'tenant',

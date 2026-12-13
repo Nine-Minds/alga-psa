@@ -333,6 +333,84 @@ afterAll(async () => {
 }, HOOK_TIMEOUT);
 
 describe('MigrationPlanner reconciliation (S7 / T046)', () => {
+  it('preserves reconciliation and asset-tag conflicts across bounded payload pages', async () => {
+    const fixture = await createFixture('pages');
+    await tenantTable(fixture.tenantId, 'clients').insert({
+      tenant: fixture.tenantId, client_id: uuidv4(), client_name: 'ACME CORP',
+    });
+    const rows: AmpPackageRows = {
+      organizations: Array.from({ length: 1001 }, (_, index) => ({
+        package_record_id: `org-${String(index).padStart(4, '0')}`,
+        source_record_id: `org-${index}`, external_identifier_namespace: NS,
+        name: index === 0 || index === 1000 ? 'Acme Corp' : index === 500 ? 'Beta LLC' : `New org ${index}`,
+        website: 'https://example.com',
+      })),
+      assets: Array.from({ length: 501 }, (_, index) => ({
+        package_record_id: `asset-${String(index).padStart(4, '0')}`,
+        source_record_id: `asset-${index}`, external_identifier_namespace: NS,
+        name: `New asset ${index}`, asset_type_name: 'Workstation',
+        asset_tag: index === 0 || index === 500 ? 'PAGE-TAG' : `PAGE-${index}`,
+      })),
+    };
+    const jobId = await stageAndConfigure(fixture, rows, {
+      defaultClientId: fixture.clientAId, assets: { assetTypeMapping: { Workstation: 'workstation' } },
+    });
+    await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: jobId, package_record_id: 'org-0501' })
+      .update({ conflict_resolution: JSON.stringify({ action: 'skip' }) });
+
+    const payloadReads: Array<{ sql: string; bindings: unknown[] }> = [];
+    const onQuery = (query: { sql: string; bindings?: unknown[] }) => {
+      if (/^select \* from "migration_staged_records"/.test(query.sql)) {
+        payloadReads.push({ sql: query.sql, bindings: query.bindings ?? [] });
+      }
+    };
+    db.on('query', onQuery);
+    let plan;
+    try {
+      plan = await new MigrationPlanner(db, fixture.tenantId).preflight(jobId);
+    } finally {
+      db.off('query', onQuery);
+    }
+    expect(payloadReads.length).toBeGreaterThan(4);
+    for (const query of payloadReads) {
+      expect(query.sql).toMatch(/limit \$\d+$/);
+      expect(Number(query.bindings.at(-1))).toBeLessThanOrEqual(500);
+      expect(query.bindings).toContain(fixture.tenantId);
+      expect(query.bindings).toContain(jobId);
+    }
+    expect(plan.plan.find(row => row.entityType === 'organizations')).toMatchObject({
+      stagedCount: 1001, toCreate: 997, matched: 1, toSkipIdentityMapped: 1, conflicts: 2, blocked: 2,
+    });
+    expect(plan.plan.find(row => row.entityType === 'assets')).toMatchObject({
+      stagedCount: 501, toCreate: 499, matched: 0, conflicts: 2, blocked: 2,
+    });
+    expect(plan.issues.find(issue => issue.code === 'ASSET_TAG_CONFLICT')).toMatchObject({
+      recordCount: 2, sampleRecordIds: ['asset-0000', 'asset-0500'],
+    });
+    const matched = await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: jobId, entity_type: 'organizations', package_record_id: 'org-0500' })
+      .first('planned_field_differences');
+    expect(matched.planned_field_differences).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'url' })])
+    );
+
+    await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: jobId, entity_type: 'organizations', planned_outcome: 'conflict' })
+      .update({ conflict_resolution: JSON.stringify({ action: 'skip' }) });
+    await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: jobId, package_record_id: 'asset-0000' })
+      .update({ conflict_resolution: JSON.stringify({ action: 'create_new' }) });
+    const rerun = await new MigrationPlanner(db, fixture.tenantId).preflight(jobId);
+    expect(rerun.state).toBe('ready');
+    expect(rerun.plan.find(row => row.entityType === 'assets')).toMatchObject({
+      toCreate: 501, conflicts: 0, blocked: 0,
+    });
+    expect(rerun.plan.find(row => row.entityType === 'organizations')).toMatchObject({
+      toCreate: 997, matched: 1, toSkipIdentityMapped: 3, conflicts: 0, blocked: 0,
+    });
+  });
+
   it('reconciles staged assets across identity mapping, serial, all 5 MAC sources, asset tag, hostname/name, conflicts, and new', async () => {
     const fixture = await createFixture();
     const serviceTypeId = await seedProductCatalogSetup(fixture);

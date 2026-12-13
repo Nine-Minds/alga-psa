@@ -85,6 +85,7 @@ const ASSET_FIND_MAX_CANDIDATE_SCAN = 5_000;
  */
 const ASSET_FIND_MAX_SCAN_PAGE = 500;
 
+// See also tickets.find_linked_entities (the ticket -> linked assets/entities direction).
 export function registerAssetActions(): void {
   registerAssetMaintenanceActions();
   const registry = getActionRegistryV2();

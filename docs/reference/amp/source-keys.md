@@ -28,7 +28,8 @@ planned outcome, persisted on `migration_staged_records.planned_outcome`:
 - No ledger entry, and more than one existing record matches on the first key
   that matches anything → **`conflict`**. The candidates are kept in
   `planned_conflict_candidates`, and preflight raises the blocking issue
-  `RECONCILIATION_CONFLICT`.
+  `RECONCILIATION_CONFLICT` until an operator resolves it (see
+  [Resolving conflicts](#resolving-conflicts)).
 - Otherwise → **`new`**: the record is created and the ledger entry is written
   in the same transaction as the creation.
 
@@ -62,9 +63,38 @@ Enrichment of a matched record (`reconciliationEnrichment.ts`):
 A supplied `asset_tag` (or legacy `tag`) is kept verbatim instead of drawing a
 new tag from the tenant sequence. A tag already claimed by another asset in
 `asset_tag_claims`, or repeated within the same batch, becomes a conflict and
-raises the blocking issue `ASSET_TAG_CONFLICT`. Conflicts are resolved by
-fixing the source data or the tenant data and re-running preflight; there is
-no interactive resolution yet.
+raises the blocking issue `ASSET_TAG_CONFLICT`. Conflicts can be resolved by
+fixing the source data or the tenant data and re-running preflight, or
+interactively in the preflight screen.
+
+### Resolving conflicts
+
+Preflight's **Reconciliation preview** lists every staged record by planned
+outcome (`matched`, `new`, `skipped`, `conflict`, `blocked`) with its match key,
+target display names (never raw UUIDs), and per-field differences
+(`migrationPreflightService.ts`). An operator resolves each conflict, and the
+choice is stored on `migration_staged_records.conflict_resolution` (jsonb):
+
+- `match` (**Use target**) with a `targetEntityType` / `targetEntityId` chosen
+  from the candidates: the record becomes `matched` against that row. If the
+  target row no longer exists when reconciliation runs again, including the
+  re-check at apply time, the record falls back to `conflict` so apply never
+  runs against a missing row. Matching an asset other than the owner of a
+  colliding supplied tag still surfaces the tag collision.
+- `create_new` (**Create new**): the record becomes `new`. A colliding
+  `asset_tag` is replaced by a fresh tag from the tenant sequence, and a
+  colliding product SKU is omitted; both add an outcome warning. `create_new`
+  rows are excluded from later intra-batch and external tag-conflict checks.
+- `skip` (**Skip**): the record becomes `skipped` and is not applied.
+
+On `matched` records the operator can also tick **Importer wins** per field.
+This writes `importer_wins_fields`, so the package value overwrites a
+fill-empty or RMM-owned field that enrichment would otherwise keep.
+Importer-owned fields, and fields that are empty on the existing record, need no
+override. Resolutions and overrides survive re-preflight. They cannot be changed
+while the job is applying. `executeMigrationJob` refuses to queue
+`migration_apply` while any conflict is unresolved, and the **Run migration**
+button stays disabled.
 
 Consequences producers can rely on:
 

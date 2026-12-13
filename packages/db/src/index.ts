@@ -162,7 +162,7 @@ export { isTenantSuspended, suspendTenant, resumeTenant } from './lib/tenantSusp
 export type { TenantSuspensionReason } from './lib/tenantSuspension';
 
 // User with Roles utilities (session-independent)
-export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRoles';
+export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRolesCore';
 
 // DB models (tenant-scoped data access patterns)
 export * from './models/index';
@@ -290,3 +290,6 @@ export {
   type ProjectTaskCommentEvent,
   type TicketCommentEvent,
 } from './lib/commentEventRegistry';
+
+// Generic acceptance engine (signed-link decisions); consumers arrive in S31/S33.
+export * from './services/acceptance/acceptanceEngine';

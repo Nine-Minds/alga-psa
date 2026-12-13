@@ -32,9 +32,8 @@ export async function reconcileMigrationRunnerFailure(knex: Knex, tenant: string
  * the operator watches a spinner that resolves never.
  *
  * Two states need this, for the same reason and with the same window:
- * `converting`, and `inspecting` — the hand-off to staging, where a lost
- * delivery can never be re-staged because the trusted validation result
- * travelled in the job payload. Both stamp `updated_at` while an attempt is
+ * `converting` and `inspecting` are both owned by native preparation. A retry
+ * can reclaim either stale state and restage under the staging advisory lock. Both stamp `updated_at` while an attempt is
  * alive, so an unstamped row older than {@link PREPARE_ABANDONED_MS} belongs to
  * nobody and becomes a failed job with a reason.
  *

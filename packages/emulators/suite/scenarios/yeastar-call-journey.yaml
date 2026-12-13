@@ -1,0 +1,66 @@
+name: yeastar-call-journey
+description: >-
+  The Yeastar P-Series walk, end to end against a running AlgaPSA: an API
+  application the Open API accepts, two extensions whose emails match internal
+  users, and a recorded inbound call. Enable Yeastar in Settings → Integrations
+  → Telephony with Base URL http://localhost:4120, Client ID algasim-yeastar
+  and Client Secret algasim-yeastar-secret (the app needs
+  YEASTAR_EMULATOR_MODE=true to accept a plain-HTTP PBX), press Test — the
+  extension map fills — then fill the `yeastar/configure` step below in with
+  your own app base URL, tenant slug and the card's signing secret.
+  Pressing the PBX Test button here marks the webhook verified; the 30011 pair
+  raises and clears the incoming-call card for Ada, and the 30012 journals the
+  call as a Call interaction whose recording is downloaded from this emulator.
+steps:
+  - reset: yeastar
+  - seed: yeastar/pbx-app
+    params: { clientId: algasim-yeastar, clientSecret: algasim-yeastar-secret }
+  - seed: yeastar/extension
+    params: { number: '1000', email: ada@msp.test, callerIdName: Ada Byron }
+  - seed: yeastar/extension
+    params: { number: '1001', email: dorothy@msp.test, callerIdName: Dorothy Gale }
+  - seed: yeastar/recording
+    params: { file: 20261205140321-1000-call.wav, callId: call-1700 }
+  # Replace all three with your own values before running the push steps: your
+  # app's base URL, and the tenant slug plus signing secret the Yeastar card
+  # shows (the webhook URL's last-but-one segment, and the secret you pasted
+  # into it). Left as placeholders the pushes fail to resolve, which is
+  # deliberate — nothing is posted at a host you did not name.
+  - action: yeastar/configure
+    params:
+      baseUrl: http://replace-with-your-app-base-url
+      tenantSlug: replace-with-tenant-slug
+      signingSecret: replace-with-card-signing-secret
+  - action: yeastar/send-test-event
+  # The ring-time card: ALERT raises it on Ada's extension, BYE clears it.
+  - action: yeastar/send-call-state
+    params: { callId: call-1700, extension: '1000', memberStatus: ALERT, callerNumber: '+15551234567', callerName: Dorothy Gale }
+  - advance: 20s
+  - action: yeastar/send-call-state
+    params: { callId: call-1700, extension: '1000', memberStatus: ANSWER, callerNumber: '+15551234567' }
+  - advance: 3m
+  - action: yeastar/send-call-state
+    params: { callId: call-1700, extension: '1000', memberStatus: BYE, callerNumber: '+15551234567' }
+  # Call End Details: the journal entry plus the recording the artifact sweep
+  # downloads from this emulator.
+  - action: yeastar/send-call-end
+    params:
+      callId: call-1700
+      type: inbound
+      status: ANSWERED
+      callFrom: '+15551234567'
+      callTo: '1000'
+      callDuration: 210
+      talkDuration: 180
+      recording: 20261205140321-1000-call.wav
+  # An outbound call from the same extension, for the click-to-call path: dial
+  # from a ticket in the app first, then push its Call End within the two-hour
+  # intent window to see the call land on that ticket.
+  - action: yeastar/send-call-end
+    params:
+      type: outbound
+      status: ANSWERED
+      callFrom: '1000'
+      callTo: '+15551234567'
+      callDuration: 95
+      talkDuration: 80

@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Reorder Quantity",
         "kitPricingMode": "Kit Pricing Mode",
         "kitPricingSum": "Sum of components",
-        "kitPricingFixed": "Fixed price"
+        "kitPricingFixed": "Fixed price",
+        "assetRole": "Asset role",
+        "assetRoleNone": "None",
+        "assetRoleAccessory": "Accessory",
+        "assetRoleConsumable": "Consumable",
+        "assetRoleComponent": "Component",
+        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products."
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"

@@ -11,9 +11,9 @@
  *
  * Stages:
  *   generate         write the synthetic export
- *   convert-inline   connector conversion on the main thread (what a web request does today)
+ *   convert-inline   current streaming connector on the main thread (legacy stage name)
  *   convert-worker   the same conversion inside a worker_thread with resourceLimits
- *   convert-stream   streaming conversion (reported unavailable until it exists)
+ *   convert-stream   streaming conversion through the production connector
  *   validate         validateAmpPackage over the produced package
  *   stage-read       the package-reading half of MigrationStager (no database writes)
  *
@@ -268,7 +268,7 @@ async function convertInWorker(inputDir: string, outputPath: string, memoryMb: n
   // what runs in the Temporal worker and in a CE pg-boss host.
   const workerPath = fileURLToPath(new URL('../worker/conversionWorker.mjs', import.meta.url));
   const loader = new URL('../worker/registerSourceLoader.mjs', import.meta.url).href;
-  const message = await new Promise<{ ok: boolean; result?: { validation?: { rowCounts?: Record<string, number> } }; failure?: { code: string; message: string } }>((resolve, reject) => {
+  const message = await new Promise<{ ok: boolean; result?: { processMemory?: { peakSampledHeapBytes: number }; validation?: { rowCounts?: Record<string, number> } }; failure?: { code: string; message: string } }>((resolve, reject) => {
     const worker = new Worker(workerPath, {
       workerData: { task: { kind: 'connector', connector: 'connectwise-psa-csv', inputDir, outputPath, namespace: NAMESPACE } },
       execArgv: ['--import', loader],
@@ -284,27 +284,19 @@ async function convertInWorker(inputDir: string, outputPath: string, memoryMb: n
   });
   if (!message.ok) throw new Error(`${message.failure?.code}: ${message.failure?.message}`);
   const rows = Object.values(message.result?.validation?.rowCounts ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
-  return `ok (worker, ceiling ${memoryMb} MB, ${rows} rows)`;
+  return `ok (worker, ceiling ${memoryMb} MB, ${rows} rows, peak sampled thread heap ${megabytes(message.result?.processMemory?.peakSampledHeapBytes ?? 0)} MB)`;
 }
 
 async function convertStreaming(inputDir: string, outputPath: string): Promise<string> {
-  const connectors = (await import('../src/csv/index')) as Record<string, unknown>;
-  const streaming = connectors.convertSpreadsheetsStreaming;
-  if (typeof streaming !== 'function') {
-    return 'unavailable: streaming conversion is not implemented yet (commit group C08)';
-  }
-  await (streaming as (input: { inputDir: string; outputPath: string; namespace: string }) => Promise<unknown>)({
-    inputDir,
-    outputPath,
-    namespace: NAMESPACE,
-  });
-  return 'ok (streaming)';
+  // The production connector now streams, so convert-inline is an alias for
+  // this stage. For the whole-file baseline, run the pre-C08 revision separately.
+  return convertInline(inputDir, outputPath);
 }
 
 function validatePackage(packagePath: string): string {
   const validation = validateAmpPackage(packagePath);
   const rows = Object.values(validation.rowCounts).reduce((sum, count) => sum + (count ?? 0), 0);
-  return `${validation.valid ? 'ok' : 'invalid'} (${rows} rows, ${validation.diagnostics.length} diagnostic(s))`;
+  return `${validation.valid ? 'ok' : 'invalid'} (${rows} rows, ${validation.diagnosticCount} diagnostic(s))`;
 }
 
 /**

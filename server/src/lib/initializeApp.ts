@@ -102,6 +102,19 @@ export async function initializeApp() {
       logger.error('Failed to register the board lifecycle:', error);
     }
 
+    // Accounting auto-export for vendor bills: inventory opens the bill, billing queues the export,
+    // and inventory cannot import billing (billing already depends on it).
+    try {
+      const { registerVendorBillAutoExporter } = await import('@alga-psa/inventory/lib/vendorBillAutoExport');
+      registerVendorBillAutoExporter(async (knex, tenant, billId) => {
+        const { enqueueVendorBillAutoExport } = await import('@alga-psa/billing/runtime');
+        await enqueueVendorBillAutoExport(knex, tenant, billId);
+      });
+      logger.info('Vendor bill auto-export registered');
+    } catch (error) {
+      logger.error('Failed to register vendor bill auto-export:', error);
+    }
+
     // Admin notifications for quarantined inbound email. The quarantine row is
     // persisted by the shared code regardless; this hook only notifies.
     try {

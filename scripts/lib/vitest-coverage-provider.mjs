@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appendFileSync, writeFileSync, existsSync } from 'node:fs';
 import coverageV8 from '@vitest/coverage-v8';
 
 // The v8 provider with the untested-file crawl moved out of the shards and into
@@ -13,6 +15,48 @@ import coverageV8 from '@vitest/coverage-v8';
 //
 // Used through coverage.provider = 'custom'; the fork-side hooks are the stock
 // ones re-exported. Node and worker both import this file, so it stays plain.
+// Observe the unmerged V8 payload, before test identity is lost. Function
+// names are hints only (Vite transforms source offsets). Never interrupt
+// normal coverage collection if this optional journal cannot be written.
+function recordImpact(provider, server, output) {
+  const root = path.dirname(server);
+  const relative = file => path.relative(root, path.resolve(server, file)).split(path.sep).join('/');
+  const sources = new Map();
+  const original = provider.onAfterSuiteRun.bind(provider);
+  writeFileSync(output, '');
+  let enabled = true;
+  provider.onAfterSuiteRun = meta => {
+    const result = original(meta);
+    if (enabled && meta.testFiles?.length === 1 && meta.coverage) {
+      try {
+        const test = relative(meta.testFiles[0]);
+        const hits = [];
+        for (const entry of meta.coverage.result) {
+          let file = sources.get(entry.url);
+          if (!file) {
+            file = relative(fileURLToPath(entry.url));
+            sources.set(entry.url, file);
+          }
+          if (file === test || file.startsWith('../') || !/\.[cm]?[jt]sx?$/.test(file)) continue;
+          const names = new Set();
+          let executed = false;
+          for (const fn of entry.functions) {
+            if (!(fn.ranges[0]?.count > 0)) continue;
+            executed = true;
+            if (/^[a-zA-Z_$][\w$]{0,100}$/.test(fn.functionName)) names.add(fn.functionName);
+          }
+          if (executed) hits.push([file, ...names]);
+        }
+        appendFileSync(output, JSON.stringify({ test, hits }) + '\n');
+      } catch (error) {
+        enabled = false;
+        console.warn('Impact journal incomplete', error.message);
+      }
+    }
+    return result;
+  };
+}
+
 export default {
   ...coverageV8,
   async getProvider() {
@@ -21,6 +65,10 @@ export default {
     provider.initialize = (ctx) => {
       initialize(ctx);
       if (ctx.config.mergeReports) return;
+      if (process.env.TEST_IMPACT_JOURNAL) {
+        try { recordImpact(provider, ctx.config.root, path.resolve(ctx.config.root, process.env.TEST_IMPACT_JOURNAL)); }
+        catch (error) { console.warn('Impact journal unavailable', error.message); }
+      }
       // A shard measures what it loaded; its blob carries that map and nothing
       // else, so it renders no report of its own either.
       provider.getUntestedFiles = async () => [];

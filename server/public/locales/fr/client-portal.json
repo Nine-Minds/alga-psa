@@ -714,7 +714,9 @@
       "cropFromWide": "Découper depuis le logo large",
       "recropSuccess": "Symbole mis à jour.",
       "recropError": "Impossible de mettre à jour le symbole.",
-      "fileNameLabel": "Fichier stocké"
+      "fileNameLabel": "Fichier stocké",
+      "changeLogo": "Modifier le logo",
+      "changeAvatar": "Modifier l’avatar"
     },
     "validation": {
       "clientNameRequired": "Le nom de l'entreprise est obligatoire",
@@ -914,6 +916,7 @@
     "bellUnreadAria": "Notifications ({{unread}} non lues)",
     "unreadDot": "Notifications non lues",
     "reconnecting": "Reconnexion...",
+    "toastOpen": "Ouvrir",
     "markAsRead": "Marquer comme lu",
     "markAllAsRead": "Tout marquer comme lu",
     "noNotifications": "Aucune nouvelle notification",

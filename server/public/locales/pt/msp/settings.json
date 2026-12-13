@@ -2659,7 +2659,6 @@
         "notAmpPackage": "Esse arquivo não é um pacote AMP. Envie um arquivo .amp.",
         "unsupportedAmpFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
         "tooLarge": "Os pacotes de migração devem ter no máximo {{megabytes}} MB.",
-        "conversionTooLarge": "Os arquivos que precisam ser convertidos não podem passar de {{megabytes}} MB no total. Divida esta exportação em importações menores e envie uma após a outra.",
         "packageRejected": "O pacote foi rejeitado e nenhum registro foi preparado. Corrija estes problemas no pacote de origem e envie-o novamente:",
         "sizeMismatch": "O upload não foi concluído. Tente novamente.",
         "noRecognizedHeaders": "Nenhuma das colunas dessa planilha foi reconhecida. Verifique a linha de cabeçalho e tente novamente.",
@@ -2695,7 +2694,17 @@
         "stagedRecordNotFound": "Registro preparado para migração não encontrado.",
         "invalidConflictResolution": "Resolução de conflito inválida.",
         "conflictResolutionState": "As resoluções de conflito não podem ser alteradas enquanto a tarefa estiver no estado {{state}}.",
-        "fieldOverrideState": "As substituições de campo não podem ser alteradas enquanto a tarefa estiver no estado {{state}}."
+        "fieldOverrideState": "As substituições de campo não podem ser alteradas enquanto a tarefa estiver no estado {{state}}.",
+        "snipeItFilesInvalid": "Selecione arquivos de exportação JSON do Snipe-IT não vazios (incluindo hardware.json).",
+        "snipeItFeedMissing": "Feeds obrigatórios do Snipe-IT ausentes: {{files}}.",
+        "snipeItFeedDuplicate": "Feeds duplicados do Snipe-IT: {{files}}. Selecione apenas um arquivo por feed.",
+        "snipeItFeedUnknown": "Arquivos do Snipe-IT não reconhecidos: {{files}}. Use apenas os nomes JSON documentados do Snipe-IT.",
+        "snipeItUrlInvalid": "Informe uma URL base http:// ou https:// válida do Snipe-IT sem credenciais incorporadas.",
+        "snipeItUrlUnsafe": "Essa URL do Snipe-IT não é publicamente acessível ou tentou um redirecionamento. Use a URL pública canônica do Snipe-IT.",
+        "snipeItTokenMissing": "Informe um token de API do Snipe-IT para buscar os dados.",
+        "snipeItAuthFailed": "O Snipe-IT rejeitou o token de API. Verifique o token e suas permissões de leitura.",
+        "snipeItRateLimited": "O Snipe-IT limitou a taxa de requisições. Aguarde um momento e tente novamente.",
+        "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -2979,7 +2988,24 @@
         },
         "saved": "Configuração salva. Execute a verificação prévia para validá-la em relação aos registros preparados.",
         "saving": "Salvando…",
-        "save": "Salvar configuração"
+        "save": "Salvar configuração",
+        "assetStatusMapping": {
+          "title": "Mapeamento de status de ativos",
+          "description": "Confirme como os rótulos de status de origem são mapeados para os status de ativos do tenant (pré-associados por rótulo e tipo).",
+          "empty": "Nenhum rótulo de status de origem encontrado.",
+          "kind": "Tipo: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Mapeamento de fornecedores",
+          "description": "Opcionalmente mapeie fornecedores de origem para fornecedores existentes. Deixe em branco para associar ou criar automaticamente pelo nome.",
+          "empty": "Nenhum fornecedor de origem encontrado."
+        },
+        "checkouts": {
+          "title": "Empréstimos (equipe MSP)",
+          "userMappingTitle": "Mapeamento de usuários MSP",
+          "userMappingDescription": "Confirme qual usuário MSP ativo detém cada empréstimo da equipe (associado automaticamente por e-mail quando possível).",
+          "userMappingEmpty": "Nenhum membro da equipe MSP nos empréstimos preparados."
+        }
       },
       "home": {
         "title": "Migrações",
@@ -3006,7 +3032,6 @@
         "title": "Enviar pacote de migração",
         "fileLabel": "Pacote ou planilha",
         "fileHint": "AMP (.amp) ou CSV/XLSX, até {{megabytes}} MB por arquivo. As planilhas e as exportações de origem são convertidas em segundo plano; nada é importado até executar a migração.",
-        "convertHint": "Os arquivos que precisam ser convertidos — planilhas e exportações do ConnectWise ou do MSP Manager — não podem passar de {{megabytes}} MB no total. Um pacote .amp já pronto não tem esse limite.",
         "entityLabel": "Os registros da planilha representam",
         "uploading": "Enviando…",
         "submit": "Enviar",
@@ -3212,7 +3237,9 @@
         "service_policy_settings": "Configurações de políticas de serviço",
         "service_policy_alerts": "Alertas de políticas de serviço",
         "service_categories": "Categorias de serviço",
-        "document_folder_rules": "Regras de pastas de documentos"
+        "document_folder_rules": "Regras de pastas de documentos",
+        "knowledge_article_clients": "Restrições de clientes dos artigos da base de conhecimento",
+        "checkouts": "Empréstimos"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3262,7 +3289,7 @@
         "PRODUCT_SKU_MATCHES_EXISTING": "Produtos correspondentes a um SKU existente: {{count}}. Eles serão vinculados e mantidos sem alterações, sem nova criação.",
         "VENDOR_PRODUCT_UNRESOLVED": "Linhas da lista de preços do fornecedor sem produto existente ou preparado correspondente ao SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Registros de locais sem os campos de endereço obrigatórios: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locais ignorados por não terem linha de endereço, cidade ou código de país de duas letras: {{count}}. Os clientes, contatos, tickets e ativos deles são importados mesmo assim.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de ativos sem campos personalizados obrigatórios: {{count}}. Preencha esses campos ao editar os ativos.",
         "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros com conflitos de reconciliação ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
@@ -3285,6 +3312,19 @@
         "checksumMismatch": "O pacote armazenado foi alterado depois de ser validado, por isso nada foi preparado. Envie-o novamente.",
         "stagingFailed": "Não foi possível preparar o pacote validado. Tente novamente.",
         "unknown": "Não foi possível preparar esta importação."
+      },
+      "snipeIt": {
+        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos e histórico de atividades — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
+        "modeLabel": "Método de importação",
+        "modeApi": "Conectar à API do Snipe-IT (somente leitura)",
+        "modeFiles": "Enviar arquivos JSON do Snipe-IT baixados",
+        "baseUrlLabel": "URL base do Snipe-IT",
+        "apiTokenLabel": "Token de API",
+        "tokenSecurityHint": "Usado uma única vez para requisições GET somente leitura durante esta coleta. Nunca é armazenado, registrado nem incluído no pacote de migração.",
+        "accountHelp": "Mantenha a mesma chave ao reimportar desta instância do Snipe-IT para que os ativos correspondidos preservem sua identidade de origem.",
+        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. Licenças, acessórios, consumíveis e componentes são importados separadamente.",
+        "pulling": "Buscando dados do Snipe-IT…",
+        "connectSubmit": "Buscar e iniciar importação"
       }
     },
     "jobDetails": {

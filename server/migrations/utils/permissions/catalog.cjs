@@ -204,6 +204,11 @@ const ACTIVE_PERMISSIONS = [
 
   { resource: 'job', action: 'delete', msp: true, client: false, description: 'Clear job monitoring history', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
+  { resource: 'license', action: 'create', msp: true, client: false, description: 'Create software licenses and store product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
+  { resource: 'license', action: 'delete', msp: true, client: false, description: 'Delete software licenses and their stored product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'license', action: 'read', msp: true, client: false, description: 'View software licenses, seat availability, and seat holders, without revealing product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
+  { resource: 'license', action: 'update', msp: true, client: false, description: 'Edit software licenses, reveal or change product keys, and check license seats out or in', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
+
   // Named list views. Owners always manage their own views; these gate
   // publishing to everyone and administering other users' shared views.
   { resource: 'list_view', action: 'manage', msp: true, client: false, description: "Edit or delete other users' shared list views", products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },

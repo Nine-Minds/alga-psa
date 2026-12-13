@@ -14,9 +14,9 @@ export type {
   SpreadsheetInspection,
 } from './convert';
 export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
-export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput } from './engine';
-export { parseSpreadsheet, parseXlsxSheets } from './parse';
-export type { ParsedSheet, ParsedWorksheet } from './parse';
+export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
+export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets } from './parse';
+export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
   inferPriceBookMapping,

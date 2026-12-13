@@ -16,7 +16,7 @@ import { isServiceCatalogPricingError, ServiceCatalogPricingError, todayCalendar
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
+import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 import {
   logMigrationUploadFailure,
   migrationUploadErrorCode,
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     !/^\d+$/.test(declaredSizeHeader) ||
     !Number.isSafeInteger(declaredSize) ||
     declaredSize <= 0 ||
-    declaredSize > MAX_CONVERTIBLE_SOURCE_BYTES ||
+    declaredSize > MAX_PRICE_BOOK_UPLOAD_BYTES ||
     !/\.(csv|xlsx)$/i.test(name)
   ) {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     transform(chunk, _encoding, callback) {
       bytes += chunk.length;
       sourceDigest.update(chunk);
-      callback(bytes > MAX_CONVERTIBLE_SOURCE_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk);
+      callback(bytes > MAX_PRICE_BOOK_UPLOAD_BYTES ? new Error('AMP_LIMIT_EXCEEDED') : null, chunk);
     },
   });
 

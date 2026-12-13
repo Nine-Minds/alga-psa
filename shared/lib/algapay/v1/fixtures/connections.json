@@ -1,0 +1,208 @@
+{
+  "createRequest": {
+    "installation_reference": "inst_sandbox_alpha_001",
+    "tenant_reference": "ten_opaque_9f8e7d6c"
+  },
+  "createResponse": {
+    "onboarding_id": "onb_01jalgapay0001",
+    "poll_handle": "poll_01jalgapay0001_singleuse",
+    "approval_url": "https://sandbox.console.algapay.com/approve/onb_tok_01jalgapay0001",
+    "expires_at": "2027-01-01T12:30:00Z",
+    "status": "pending_approval",
+    "environment": "sandbox"
+  },
+  "exchangePendingRequest": {
+    "poll_handle": "poll_01jalgapay0001_singleuse"
+  },
+  "exchangePendingResponse": {
+    "status": "pending_approval",
+    "onboarding_id": "onb_01jalgapay0001",
+    "poll_handle": "poll_01jalgapay0001_singleuse",
+    "expires_at": "2027-01-01T12:30:00Z",
+    "environment": "sandbox"
+  },
+  "exchangeApprovedRequest": {
+    "poll_handle": "poll_01jalgapay0001_singleuse"
+  },
+  "exchangeApprovedResponse": {
+    "status": "approved",
+    "connection": {
+      "connection_id": "conn_sandbox_001",
+      "environment": "sandbox",
+      "installation_reference": "inst_sandbox_alpha_001",
+      "tenant_reference": "ten_opaque_9f8e7d6c",
+      "merchant": {
+        "merchant_id": "merch_sandbox_001",
+        "display_name": "Northstar Managed IT Sandbox",
+        "country": "US",
+        "supported_currencies": ["USD"]
+      },
+      "status": "active",
+      "verification_state": "verified",
+      "pending_requirements": [],
+      "grants": [
+        "connections:read",
+        "connections:write",
+        "customers:write",
+        "payment_requests:read",
+        "payment_requests:write",
+        "deliveries:read",
+        "deliveries:write",
+        "confirmations:write",
+        "events:read",
+        "snapshot:read",
+        "payments:read",
+        "payouts:read",
+        "refunds:write"
+      ],
+      "enabled_capabilities": {
+        "ach_debit": true,
+        "card": true,
+        "autopay": true,
+        "delegated_delivery": true,
+        "pdf_transfer": true,
+        "refunds": true
+      },
+      "active_terms_reference": {
+        "terms_id": "terms_algapay_v1",
+        "version": "2026-12-01",
+        "accepted_at": "2027-01-01T12:05:00Z"
+      },
+      "health": {
+        "status": "healthy",
+        "last_sync_at": "2027-01-01T12:05:00Z",
+        "degraded_reason": null
+      },
+      "writer_generation": 1,
+      "console_url": "https://sandbox.console.algapay.com/merchants/merch_sandbox_001",
+      "created_at": "2027-01-01T12:05:00Z",
+      "updated_at": "2027-01-01T12:05:00Z",
+      "revoked_at": null
+    },
+    "credentials": {
+      "access_token": "ap_sandbox_tok_0001_fixture",
+      "refresh_token": "ap_rt_sandbox_0001_fixture",
+      "token_type": "Bearer",
+      "expires_at": "2027-01-01T13:05:00Z"
+    }
+  },
+  "refreshCredentialsRequest": {
+    "refresh_token": "ap_rt_sandbox_0001_fixture"
+  },
+  "refreshCredentialsResponse": {
+    "access_token": "ap_sandbox_tok_0002_fixture",
+    "refresh_token": "ap_rt_sandbox_0002_fixture",
+    "token_type": "Bearer",
+    "expires_at": "2027-01-01T14:05:00Z"
+  },
+  "currentResponse": {
+    "connection_id": "conn_sandbox_001",
+    "environment": "sandbox",
+    "installation_reference": "inst_sandbox_alpha_001",
+    "tenant_reference": "ten_opaque_9f8e7d6c",
+    "merchant": {
+      "merchant_id": "merch_sandbox_001",
+      "display_name": "Northstar Managed IT Sandbox",
+      "country": "US",
+      "supported_currencies": ["USD"]
+    },
+    "status": "active",
+    "verification_state": "verified",
+    "pending_requirements": [],
+    "grants": [
+      "connections:read",
+      "connections:write",
+      "customers:write",
+      "payment_requests:read",
+      "payment_requests:write",
+      "deliveries:read",
+      "deliveries:write",
+      "confirmations:write",
+      "events:read",
+      "snapshot:read",
+      "payments:read",
+      "payouts:read",
+      "refunds:write"
+    ],
+    "enabled_capabilities": {
+      "ach_debit": true,
+      "card": true,
+      "autopay": true,
+      "delegated_delivery": true,
+      "pdf_transfer": true,
+      "refunds": true
+    },
+    "active_terms_reference": {
+      "terms_id": "terms_algapay_v1",
+      "version": "2026-12-01",
+      "accepted_at": "2027-01-01T12:05:00Z"
+    },
+    "health": {
+      "status": "healthy",
+      "last_sync_at": "2027-01-01T12:10:00Z",
+      "degraded_reason": null
+    },
+    "writer_generation": 1,
+    "console_url": "https://sandbox.console.algapay.com/merchants/merch_sandbox_001",
+    "created_at": "2027-01-01T12:05:00Z",
+    "updated_at": "2027-01-01T12:10:00Z",
+    "revoked_at": null
+  },
+  "revokeRequest": {
+    "reason": "Administrator disconnected integration during migration",
+    "initiator_reference": "actor_opaque_admin_01"
+  },
+  "revokeResponse": {
+    "connection": {
+      "connection_id": "conn_sandbox_001",
+      "environment": "sandbox",
+      "installation_reference": "inst_sandbox_alpha_001",
+      "tenant_reference": "ten_opaque_9f8e7d6c",
+      "merchant": {
+        "merchant_id": "merch_sandbox_001",
+        "display_name": "Northstar Managed IT Sandbox",
+        "country": "US",
+        "supported_currencies": ["USD"]
+      },
+      "status": "revoked",
+      "verification_state": "verified",
+      "pending_requirements": [],
+      "grants": [],
+      "enabled_capabilities": {
+        "ach_debit": false,
+        "card": false,
+        "autopay": false,
+        "delegated_delivery": false,
+        "pdf_transfer": false,
+        "refunds": false
+      },
+      "active_terms_reference": {
+        "terms_id": "terms_algapay_v1",
+        "version": "2026-12-01",
+        "accepted_at": "2027-01-01T12:05:00Z"
+      },
+      "health": {
+        "status": "revoked",
+        "last_sync_at": "2027-01-01T12:10:00Z",
+        "degraded_reason": "Connection revoked by merchant administrator"
+      },
+      "writer_generation": 1,
+      "console_url": "https://sandbox.console.algapay.com/merchants/merch_sandbox_001",
+      "created_at": "2027-01-01T12:05:00Z",
+      "updated_at": "2027-01-01T12:20:00Z",
+      "revoked_at": "2027-01-01T12:20:00Z"
+    }
+  },
+  "reauthorizeRequest": {
+    "installation_reference": "inst_sandbox_beta_002",
+    "reason": "transfer"
+  },
+  "reauthorizeResponse": {
+    "onboarding_id": "onb_01jalgapay0002",
+    "poll_handle": "poll_01jalgapay0002_reauth",
+    "approval_url": "https://sandbox.console.algapay.com/approve/onb_tok_01jalgapay0002",
+    "expires_at": "2027-01-01T13:00:00Z",
+    "status": "pending_approval",
+    "environment": "sandbox"
+  }
+}

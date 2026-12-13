@@ -718,7 +718,9 @@
       "cropFromWide": "Wycinij z szerokiego logo",
       "recropSuccess": "Znak zaktualizowany.",
       "recropError": "Nie udało się zaktualizować znaku.",
-      "fileNameLabel": "Zapisany plik"
+      "fileNameLabel": "Zapisany plik",
+      "changeLogo": "Zmień logo",
+      "changeAvatar": "Zmień awatar"
     },
     "validation": {
       "clientNameRequired": "Nazwa klienta jest wymagana",
@@ -918,6 +920,7 @@
     "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
     "unreadDot": "Nieprzeczytane powiadomienia",
     "reconnecting": "Ponowne łączenie...",
+    "toastOpen": "Otwórz",
     "markAsRead": "Oznacz jako przeczytane",
     "markAllAsRead": "Oznacz wszystkie jako przeczytane",
     "noNotifications": "Brak nowych powiadomień",

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { compareExecutionEvidence, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { reconcileTestShards } from './lib/test-sharding.mjs';
 import { readShardDurations } from './lib/server-unit-durations.mjs';
-import { isIntegrationTest, isWorkspaceDbTest, repositoryTestFiles } from './lib/test-discovery.mjs';
+import { isIntegrationTest, isPostgresIntegrationTest, isWorkspaceDbTest, repositoryTestFiles } from './lib/test-discovery.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 import { readChangedFiles, selectIntegration } from './lib/integration-selection.mjs';
 
@@ -57,7 +57,8 @@ try {
     }
     result = reconcileTestShards({ shards, suite: 'integration', revision: source.revision, mode: 'selected', total,
       jobResult: process.env.INTEGRATION_JOB_RESULT || 'missing', weights: readShardDurations(root, 'integration')?.durationsMs ?? null });
-    const candidates = repositoryTestFiles(root).filter(isIntegrationTest);
+    const candidates = repositoryTestFiles(root).filter(file => isIntegrationTest(file) && isPostgresIntegrationTest(file)
+      && (file.startsWith('server/src/test/integration/') || file.startsWith('ee/temporal-workflows/src/__tests__/integration/')));
     const manifest = JSON.parse(readFileSync(path.join(root, 'server/src/test/integration/tier1.manifest.json'), 'utf8'));
     const floor = manifest.paths.map(file => path.relative(root, path.resolve(root, 'server', file)).split(path.sep).join('/'));
     let required = candidates;

@@ -162,11 +162,15 @@ import {
 } from './domain/integrationEventSchemas';
 import {
   assetAssignedEventPayloadSchema,
+  assetCheckedInEventPayloadSchema,
+  assetCheckedOutEventPayloadSchema,
   assetCreatedEventPayloadSchema,
   assetCustodyChangedEventPayloadSchema,
   assetUnassignedEventPayloadSchema,
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
+  checkoutAcceptedEventPayloadSchema,
+  checkoutDeclinedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -545,6 +549,10 @@ const CORE_EVENT_TYPES = [
   'ASSET_UNASSIGNED',
   'ASSET_WARRANTY_EXPIRING',
   'ASSET_CUSTODY_CHANGED',
+  'ASSET_CHECKED_OUT',
+  'ASSET_CHECKED_IN',
+  'CHECKOUT_ACCEPTED',
+  'CHECKOUT_DECLINED',
   'FILE_UPLOADED',
   'MEDIA_PROCESSING_SUCCEEDED',
   'MEDIA_PROCESSING_FAILED',
@@ -899,6 +907,7 @@ export const ClientContractEventPayloadSchema = BasePayloadSchema.extend({
 
 export const AssetDeletedPayloadSchema = BasePayloadSchema.extend({
   assetId: z.string().guid(),
+  clientId: z.string().guid().optional(),
   userId: z.string().guid().optional(),
   timestamp: z.string().datetime().optional(),
 });
@@ -1626,6 +1635,10 @@ export const CorePayloadSchemas = {
   ASSET_UNASSIGNED: assetUnassignedEventPayloadSchema,
   ASSET_WARRANTY_EXPIRING: assetWarrantyExpiringEventPayloadSchema,
   ASSET_CUSTODY_CHANGED: assetCustodyChangedEventPayloadSchema,
+  ASSET_CHECKED_OUT: assetCheckedOutEventPayloadSchema,
+  ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
+  CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
+  CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
   MEDIA_PROCESSING_SUCCEEDED: mediaProcessingSucceededEventPayloadSchema,
   MEDIA_PROCESSING_FAILED: mediaProcessingFailedEventPayloadSchema,
@@ -1799,6 +1812,10 @@ export type InventoryTransferReceivedEvent = z.infer<typeof EventSchemas.INVENTO
 export type InventoryCountSubmittedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_SUBMITTED>;
 export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_COUNT_APPROVED>;
 export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
+export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT>;
+export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
+export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
+export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 
 export type Event =
   {

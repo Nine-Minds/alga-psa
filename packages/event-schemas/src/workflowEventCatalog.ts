@@ -28,6 +28,7 @@
  *   20261016100000_seed_client_location_workflow_events
  *   20261028020100_seed_quote_lifecycle_workflow_events
  *   20261207070035_seed_service_request_submitted_workflow_event
+ *   20261210213931_upsert_asset_checkout_workflow_events
  *
  * Adding a catalogued event: add the row here, add the seed migration, add the
  * schema to `workflowEventPayloadSchemas`, and add an entry to the emitter
@@ -51,12 +52,16 @@ export const WORKFLOW_EVENT_CATALOG = {
   APPOINTMENT_NO_SHOW: { schemaRef: 'payload.AppointmentNoShow.v1' },
   APPOINTMENT_RESCHEDULED: { schemaRef: 'payload.AppointmentRescheduled.v1' },
   ASSET_ASSIGNED: { schemaRef: 'payload.AssetAssigned.v1' },
+  ASSET_CHECKED_IN: { schemaRef: 'payload.AssetCheckedIn.v1' },
+  ASSET_CHECKED_OUT: { schemaRef: 'payload.AssetCheckedOut.v1' },
   ASSET_CREATED: { schemaRef: 'payload.AssetCreated.v1' },
   ASSET_CUSTODY_CHANGED: { schemaRef: 'payload.AssetCustodyChanged.v1' },
   ASSET_UNASSIGNED: { schemaRef: 'payload.AssetUnassigned.v1' },
   ASSET_UPDATED: { schemaRef: 'payload.AssetUpdated.v1' },
   ASSET_WARRANTY_EXPIRING: { schemaRef: 'payload.AssetWarrantyExpiring.v1' },
   CAPACITY_THRESHOLD_REACHED: { schemaRef: 'payload.CapacityThresholdReached.v1' },
+  CHECKOUT_ACCEPTED: { schemaRef: 'payload.CheckoutAccepted.v1' },
+  CHECKOUT_DECLINED: { schemaRef: 'payload.CheckoutDeclined.v1' },
   CLIENT_ARCHIVED: { schemaRef: 'payload.ClientArchived.v1' },
   CLIENT_CREATED: { schemaRef: 'payload.ClientCreated.v1' },
   QUOTE_SENT: { schemaRef: 'payload.QuoteSent.v1' },

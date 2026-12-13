@@ -361,7 +361,8 @@
       "retry": "Ponów"
     },
     "audits": "Audyty",
-    "submitServiceRequest": "Prześlij zgłoszenie usługi"
+    "submitServiceRequest": "Prześlij zgłoszenie usługi",
+    "editDetails": "Edytuj szczegóły"
   },
   "clientCommandCenter": {
     "cards": {
@@ -503,6 +504,7 @@
     "record": {
       "accountManager": "Opiekun klienta",
       "additionalInfo": "Dodatkowe informacje",
+      "clientName": "Nazwa klienta",
       "clientSince": "Klient od",
       "defaultContact": "Kontakt domyślny",
       "edit": "Edytuj",
@@ -1431,7 +1433,8 @@
         "contactCount_few": "{{count}} kontakty",
         "contactCount_many": "{{count}} kontaktów",
         "contactCount_other": "{{count}} kontaktów",
-        "contactPrimary": "Główny"
+        "contactPrimary": "Główny",
+        "equipment": "Sprzęt"
       },
       "dialog": {
         "addTitle": "Dodaj nową lokalizację",

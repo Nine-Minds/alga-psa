@@ -248,6 +248,23 @@ Controls discovery of the Contract Simulator while it is being rolled out.
 - Simulator routes, APIs, server actions, and all other entry points remain unchanged. This
   flag controls only the Contract Details tab and is not an authorization boundary.
 
+### 14. `asset-checkout`
+Controls the asset checkout and check-in UI rollout across MSP and client-portal asset surfaces.
+
+**Affected Areas:**
+- **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
+  - Identity tile **Owner**, **Held by**, and **Physical location** rows (replacing `AssetAssigneeRow` and the legacy `Location` row):
+    - **Owner** (`asset-bento-owner`): owning client link/drawer trigger, or MSP owner indicator for MSP-owned assets
+    - **Held by** (`AssetHolderRow`): holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+    - **Physical location** (`asset-bento-physical-location`): derived from an open MSP custody episode (stock location + bin, or With vendor) with an In custody indicator, falling back to the asset's location when not in custody
+  - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
+
+**Behavior:**
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) and legacy `Location` row unchanged, and omits the `Owner`, `Physical location`, and Checkouts panel surfaces.
+- When enabled: The asset detail page renders the three distinct Identity tile rows (`Owner`, `Held by` via `AssetHolderRow` supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs, and `Physical location`) plus the `AssetCheckoutsPanel` ledger view.
+- Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
+- Backend checkout tables, engine, server actions, and derived asset API fields (`owner`, `holder`, and `physical_location` on `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `getAsset`, and `getAssetDetailBundle`) remain active regardless of flag state.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed` and
@@ -302,9 +319,9 @@ trial deadline and the base-subscription access end.
   separately survive a re-declaration. Remove one explicitly with
   `registerCapabilityEligibility(key, null)` / `registerCapabilityParticipation(key, null)`.
 
-**Server-bootstrapped values.** The root layout passes `capability:<key>` (served) and
-`capability:<key>:admit` (admitted) to `PostHogProvider initialFeatureFlags`, and
-`useCapability` reads only those. No release flag is bootstrapped today. `useFeatureFlag`
+**Server-bootstrapped values.** The root layout passes `capability:<key>` (served),
+`capability:<key>:admit` (admitted), and evaluated rollout flags such as `asset-checkout` to
+`PostHogProvider initialFeatureFlags`. `useCapability` reads only the capability keys. `useFeatureFlag`
 treats a bootstrapped flag as decided: it does not re-evaluate it in posthog-js, which
 identifies the person (`anonymous_<tenant>_<user>`, no group) and could answer a group, person
 or percentage rule differently. A gate that declares a flag again should therefore be targeted

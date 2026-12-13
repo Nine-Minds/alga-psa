@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Bestelhoeveelheid",
         "kitPricingMode": "Kitprijsmodus",
         "kitPricingSum": "Som van componenten",
-        "kitPricingFixed": "Vaste prijs"
+        "kitPricingFixed": "Vaste prijs",
+        "assetRole": "Assetrol",
+        "assetRoleNone": "Geen",
+        "assetRoleAccessory": "Accessoire",
+        "assetRoleConsumable": "Verbruiksartikel",
+        "assetRoleComponent": "Onderdeel",
+        "assetRoleSerializedHint": "Productuitgiftes vanuit reservevoorraadpools van klanten worden alleen ondersteund voor niet-geserialiseerde producten."
       },
       "barcode": {
         "label": "Streepjescode (UPC/EAN)"

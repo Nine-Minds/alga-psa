@@ -331,7 +331,8 @@
       "retry": "Erneut versuchen"
     },
     "audits": "Inventuren",
-    "submitServiceRequest": "Serviceanfrage einreichen"
+    "submitServiceRequest": "Serviceanfrage einreichen",
+    "editDetails": "Details bearbeiten"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Kundenbetreuer",
       "additionalInfo": "Zusatzinformationen",
+      "clientName": "Kundenname",
       "clientSince": "Kunde seit",
       "defaultContact": "Standardkontakt",
       "edit": "Bearbeiten",
@@ -1398,7 +1400,8 @@
         "unnamed": "Unbenannter Standort",
         "contactCount_one": "1 Kontakt",
         "contactCount_other": "{{count}} Kontakte",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Ausstattung"
       },
       "dialog": {
         "addTitle": "Neuen Standort hinzufügen",
