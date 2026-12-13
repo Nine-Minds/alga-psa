@@ -221,7 +221,13 @@ export const searchServiceCatalogForPicker = withAuth(async (
   user,
   { tenant },
   options: CatalogPickerSearchOptions = {}
-): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
+): Promise<{ items: CatalogPickerItem[]; totalCount: number } | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
+  // Cost is internal: only callers who can edit the catalog may see it.
+  const canViewCost = await hasPermission(user, 'service', 'update');
+
   const { knex: db } = await createTenantKnex();
 
   const page = options.page ?? 1;
@@ -289,8 +295,12 @@ export const searchServiceCatalogForPicker = withAuth(async (
       .limit(limit)
       .offset(offset);
 
+    const maskedRows = canViewCost
+      ? rows
+      : rows.map((row) => ({ ...row, cost: null, cost_currency: null }));
+
     if (!options.currency_code || rows.length === 0) {
-      return { items: rows, totalCount };
+      return { items: maskedRows, totalCount };
     }
 
     // Pricebook rows are effective-dated, while the catalog contains all
@@ -316,7 +326,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
     ]);
     const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
     const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
-    const items = rows.map((item) => {
+    const items = maskedRows.map((item) => {
       const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
         { rate: number | string; is_retired?: boolean | null } | undefined;
       const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
