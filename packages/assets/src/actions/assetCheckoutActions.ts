@@ -136,7 +136,7 @@ export const getAssetCheckouts = withAuth(async (
       const db = tenantDb(trx, tenant);
       const viewer: AssetCheckoutViewer = {
         user_id: user.user_id,
-        can_approve: await hasPermission(user, 'asset_checkout', 'approve'),
+        can_approve: await hasPermission(user, 'asset_checkout', 'approve', trx),
         strict_custody: await isStrictCustodyEnabled(trx, tenant),
       };
       const rows = await db
