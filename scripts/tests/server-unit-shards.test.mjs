@@ -38,12 +38,14 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   // project names the producing run used and silently reports zero tests when
   // the replaying config has none of them.
   writeFileSync(path.join(root, 'server/vitest.config.ts'), [
+    "import path from 'node:path';",
     "import { globSync } from 'tinyglobby';",
     "import { environmentProjects, partitionByEnvironment } from '../scripts/lib/jsdom-test-globs.mjs';",
     "const include = ['src/test/unit/**/*.test.ts'];",
     "const exclude = ['**/node_modules/**'];",
     "const files = globSync(include, { dot: true, cwd: __dirname, ignore: exclude, expandDirectories: false });",
-    `export default { test: { ...${JSON.stringify({
+    // Like the server config, allow jsdom to load the provider outside server/.
+    `export default { server: { fs: { allow: [path.resolve(__dirname, '..')] } }, test: { ...${JSON.stringify({
       globals: true, environment: 'node', pool: 'forks',
       fileParallelism: false, isolate: true,
       coverage: { provider: 'v8', enabled: false, reporter: ['text-summary'], include: ['src/**/*.ts'] },
@@ -56,7 +58,17 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":true}');
   for (const [index, behavior] of ['creates', 'updates', 'deletes'].entries()) {
     writeFileSync(path.join(root, `server/src/test/unit/${behavior}.test.ts`),
-      (index === 0 ? "import { readFileSync } from 'node:fs'; import { readdir } from 'node:fs/promises'; test('reads policy', async () => { expect(JSON.parse(readFileSync(new URL('../../../policy.json', import.meta.url), 'utf8')).allowed).toBe(true); expect(await readdir('src')).toContain('lib.ts'); });\n" : '') +
+      (index === 0 ? [
+        '// @vitest-environment jsdom',
+        "import { readFileSync } from 'node:fs';",
+        "import { readdir } from 'node:fs/promises';",
+        "test('reads policy in a DOM worker', async () => {",
+        "  expect(document.body).toBeDefined();",
+        "  expect(JSON.parse(readFileSync('policy.json', 'utf8')).allowed).toBe(true);",
+        "  expect(await readdir('src')).toContain('lib.ts');",
+        '});',
+        '',
+      ].join('\n') : '') +
       `import { double } from '../../lib';\ntest('${behavior} an item', () => expect(double(${index})).toBe(${index * 2}));\n`);
   }
   // Committed main-run durations balance the shards; these weigh the four files

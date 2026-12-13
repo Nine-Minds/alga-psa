@@ -61,7 +61,9 @@ function recordImpact(provider, server, output) {
   };
 }
 
-const repository = fileURLToPath(new URL('../../', import.meta.url));
+// Vite rewrites new URL(relative, import.meta.url) to an HTTP asset URL
+// in jsdom. Both the coordinator and worker need a filesystem path.
+const repository = path.resolve(import.meta.dirname, '../..');
 // Vitest clears the module cache between worker setup and test execution.
 const inputSession = Symbol.for('alga.impact.inputSession');
 function flushInputs() {
