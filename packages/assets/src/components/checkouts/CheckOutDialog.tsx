@@ -227,15 +227,23 @@ export function CheckOutDialog({
         return;
       }
 
-      toast.success(
-        transfer
-          ? t('assetCheckouts.checkOut.transferSuccess', {
-              defaultValue: 'Asset transferred',
-            })
-          : t('assetCheckouts.checkOut.success', {
-              defaultValue: 'Asset checked out',
-            })
-      );
+      if (result.checkout.state === 'requested') {
+        toast.success(
+          t('assetCheckouts.checkOut.requested', {
+            defaultValue: 'Checkout requested — awaiting approval',
+          })
+        );
+      } else {
+        toast.success(
+          transfer
+            ? t('assetCheckouts.checkOut.transferSuccess', {
+                defaultValue: 'Asset transferred',
+              })
+            : t('assetCheckouts.checkOut.success', {
+                defaultValue: 'Asset checked out',
+              })
+        );
+      }
       void mutate(matchAssetCacheKeys([assetId]));
       onCheckedOut?.(result);
       onClose();

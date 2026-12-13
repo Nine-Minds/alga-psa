@@ -2629,6 +2629,7 @@
       "submit": "Assegna in uscita",
       "submitting": "Assegnazione in corso...",
       "success": "Asset assegnato in uscita",
+      "requested": "Assegnazione richiesta – in attesa di approvazione",
       "emptyAssets": "Nessun altro asset disponibile per questo cliente",
       "placeholders": {
         "selectUser": "Seleziona un utente",

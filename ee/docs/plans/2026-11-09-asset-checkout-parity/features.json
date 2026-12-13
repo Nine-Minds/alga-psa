@@ -725,15 +725,15 @@
   {
     "id": "F089",
     "description": "Checkouts can start as requested: nothing is held and no stock moves until approved; approve opens it, reject closes it with a note; approver must differ from requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A10"
     ]
   },
   {
     "id": "F090",
-    "description": "Separation of duties: a checkout of an MSP-owned item to the acting user is recorded as requested; nobody can approve, mark-accepted or check in on behalf of a checkout they hold",
-    "implemented": false,
+    "description": "Two-person custody with a strict-custody tenant setting (default off, stored in asset_checkout_settings.strict_custody, hidden until S25). Always: nobody approves or marks accepted a checkout they hold, the approver differs from the requester, reject records its note. Off: a self check-out of an MSP-owned item opens, the holder may check in or transfer it, and requestCheckin fails with no side effects. On: a self check-out is recorded as requested; the holder (Admin and approvers included) can never check in or transfer their own checkout; only the user holder of an open checkout may request check-in (idempotent, one CHECKOUT_CHECKIN_REQUESTED event); while a request is pending, check-in, transfer, edit-form reassignment and approved transfer need a different authenticated actor holding asset_checkout:approve (verified in the engine against the actor's roles) who also passes asset update and client scope; holder and request are read from the FOR UPDATE row, never from caller input; both request fields clear in the closing update; a refusal leaves no row, stock, event or webhook side effect; applies to asset, license seat and product",
+    "implemented": true,
     "prdRefs": [
       "FR-A A11"
     ]
@@ -741,7 +741,7 @@
   {
     "id": "F091",
     "description": "asset_checkout:approve permission (MSP only) is added to default roles and required to approve or reject requested checkouts",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]

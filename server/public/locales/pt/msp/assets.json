@@ -2629,6 +2629,7 @@
       "submit": "Entregar",
       "submitting": "Entregando...",
       "success": "Ativo entregue",
+      "requested": "Entrega solicitada – aguardando aprovação",
       "emptyAssets": "Nenhum outro ativo disponível para este cliente",
       "placeholders": {
         "selectUser": "Selecione um usuário",

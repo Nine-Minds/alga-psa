@@ -2629,6 +2629,7 @@
       "submit": "Lämna ut",
       "submitting": "Lämnar ut...",
       "success": "Tillgång utlämnad",
+      "requested": "Utlämning begärd – väntar på godkännande",
       "emptyAssets": "Inga andra tillgångar tillgängliga för den här kunden",
       "placeholders": {
         "selectUser": "Välj en användare",

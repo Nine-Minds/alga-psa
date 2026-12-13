@@ -2629,6 +2629,7 @@
       "submit": "Attribuer",
       "submitting": "Attribution...",
       "success": "Actif attribué",
+      "requested": "Attribution demandée – en attente d’approbation",
       "emptyAssets": "Aucun autre actif disponible pour ce client",
       "placeholders": {
         "selectUser": "Sélectionner un utilisateur",

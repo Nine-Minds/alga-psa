@@ -2629,6 +2629,7 @@
       "submit": "Ausgeben",
       "submitting": "Wird ausgegeben...",
       "success": "Asset ausgegeben",
+      "requested": "Ausgabe angefragt – wartet auf Genehmigung",
       "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
       "placeholders": {
         "selectUser": "Benutzer auswählen",
