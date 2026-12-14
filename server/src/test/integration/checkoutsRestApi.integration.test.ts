@@ -1,0 +1,366 @@
+/**
+ * Plan 2026-11-09-asset-checkout-parity — S35 Checkouts over REST (F070, F071, T033).
+ *
+ * Real DB, real route handlers and API keys. Covers:
+ *  - POST /api/v1/checkouts (asset to contact), PATCH due date into the past, GET ?status=overdue, the
+ *    `asset.checkin_due` dedupe keys re-arming with the date, POST /checkin, then the item_kind / holder_kind /
+ *    client_id filters;
+ *  - requested (strict-custody self-checkout) behaviour on check-in and in the list;
+ *  - per-row authorization of the list across item kinds, and 403 / 404 gates;
+ *  - GET /api/v1/assets/{id}/assignments: same keys and values as the legacy asset_assignments rows, served from the
+ *    ledger, excluding requested/rejected checkouts.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import type { Knex } from 'knex';
+import { NextRequest } from 'next/server';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { tenantDb } from '@alga-psa/db';
+import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/handlers/dateTriggerScanHandler';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+
+const mocks = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn().mockResolvedValue(undefined),
+  publishWorkflowEvent: mocks.publish,
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+  publishStoredWorkflowEvent: vi.fn(async () => undefined),
+  publishBuiltWorkflowPayload: vi.fn(async () => undefined),
+  publishNonCatalogEventByName: vi.fn(async () => undefined),
+  publishUnregisteredEventType: vi.fn(async () => undefined),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+const HOOK_TIMEOUT = 180_000;
+const columns: Record<string, Record<string, unknown>> = {};
+const cleanupTenants = new Set<string>();
+
+let db: Knex;
+let checkoutsRoute: typeof import('../../app/api/v1/checkouts/route');
+let checkoutDetailRoute: typeof import('../../app/api/v1/checkouts/[id]/route');
+let checkinRoute: typeof import('../../app/api/v1/checkouts/[id]/checkin/route');
+let assignmentsRoute: typeof import('../../app/api/v1/assets/[id]/assignments/route');
+let assetCheckinDueSource: typeof import('../../../../packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue').assetCheckinDueSource;
+
+const has = (name: string, column: string) => Object.prototype.hasOwnProperty.call(columns[name] ?? {}, column);
+const table = (tenant: string, name: string) => tenantDb(db, tenant).table(name);
+const unscoped = (name: string) => tenantDb(db, '__checkouts_rest_fixture__').unscoped(name, 'checkouts REST integration fixture');
+
+type Fixture = {
+  tenantId: string;
+  adminKey: string;
+  adminUserId: string;
+  readerKey: string;
+  noPermKey: string;
+  clientId: string;
+  otherClientId: string;
+  mspClientId: string;
+  contactId: string;
+  assetId: string;
+  otherAssetId: string;
+  mspAssetId: string;
+  licenseId: string;
+};
+
+async function insertUserAndKey(tenantId: string, slug: string) {
+  const userId = randomUUID();
+  await table(tenantId, 'users').insert({
+    tenant: tenantId, user_id: userId, username: `co-${slug}-${tenantId.slice(0, 8)}`, hashed_password: 'not-used',
+    first_name: slug, last_name: 'Tester',
+    ...(has('users', 'email') ? { email: `co-${slug}-${tenantId.slice(0, 8)}@example.com` } : {}),
+    ...(has('users', 'user_type') ? { user_type: 'internal' } : {}),
+    ...(has('users', 'is_inactive') ? { is_inactive: false } : {}),
+  });
+  const apiKey = `co-key-${slug}-${randomUUID()}`;
+  await table(tenantId, 'api_keys').insert({
+    tenant: tenantId, api_key_id: randomUUID(), user_id: userId,
+    api_key: createHash('sha256').update(apiKey).digest('hex'), description: `checkouts REST (${slug})`, active: true,
+    ...(has('api_keys', 'usage_count') ? { usage_count: 0 } : {}),
+  });
+  return { userId, apiKey };
+}
+
+async function grant(tenantId: string, userId: string, roleName: string, perms: Array<[string, string]>) {
+  const roleId = randomUUID();
+  await table(tenantId, 'roles').insert({
+    tenant: tenantId, role_id: roleId, role_name: roleName, description: roleName,
+    ...(has('roles', 'msp') ? { msp: true } : {}), ...(has('roles', 'client') ? { client: false } : {}),
+  });
+  await table(tenantId, 'user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
+  for (const [resource, action] of perms) {
+    let perm = await table(tenantId, 'permissions').where({ resource, action, msp: true, client: false }).first('permission_id');
+    if (!perm) {
+      perm = { permission_id: randomUUID() };
+      await table(tenantId, 'permissions').insert({ tenant: tenantId, permission_id: perm.permission_id, resource, action, msp: true, client: false });
+    }
+    await table(tenantId, 'role_permissions').insert({ tenant: tenantId, role_id: roleId, permission_id: perm.permission_id });
+  }
+}
+
+async function seed(label: string): Promise<Fixture> {
+  const tenantId = randomUUID();
+  cleanupTenants.add(tenantId);
+  await unscoped('tenants').insert({
+    tenant: tenantId,
+    ...(has('tenants', 'company_name') ? { company_name: `Checkouts REST ${label}` } : { client_name: `Checkouts REST ${label}` }),
+    email: `co-rest-${tenantId.slice(0, 8)}@example.com`,
+    ...(has('tenants', 'product_code') ? { product_code: 'psa' } : {}),
+  });
+  const admin = await insertUserAndKey(tenantId, 'admin');
+  const reader = await insertUserAndKey(tenantId, 'reader');
+  const noPerm = await insertUserAndKey(tenantId, 'noperm');
+  await grant(tenantId, admin.userId, 'Checkout Admin', [
+    ['asset', 'read'], ['asset', 'update'], ['ticket', 'read'], ['license', 'read'], ['license', 'update'], ['inventory', 'read'], ['inventory', 'update'],
+  ]);
+  await grant(tenantId, reader.userId, 'Asset Reader', [['asset', 'read']]);
+  await grant(tenantId, noPerm.userId, 'Nothing', []);
+
+  const [mspClientId, clientId, otherClientId] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const [id, name] of [[mspClientId, 'MSP Own'], [clientId, 'Acme'], [otherClientId, 'Globex']] as const) {
+    await table(tenantId, 'clients').insert({ tenant: tenantId, client_id: id, client_name: name });
+  }
+  await table(tenantId, 'tenant_companies').insert({ tenant: tenantId, client_id: mspClientId, is_default: true });
+
+  const contactId = randomUUID();
+  await table(tenantId, 'contacts').insert({
+    tenant: tenantId, contact_name_id: contactId, client_id: clientId, full_name: 'Jane Doe',
+    email: `jane.${tenantId.slice(0, 6)}@example.com`, ...(has('contacts', 'contact_kind') ? { contact_kind: 'person' } : {}),
+  });
+
+  const [assetId, otherAssetId, mspAssetId] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const [id, client, name, ownership] of [
+    [assetId, clientId, 'Acme Laptop', 'client'],
+    [otherAssetId, otherClientId, 'Globex Laptop', 'client'],
+    [mspAssetId, mspClientId, 'MSP Loaner', 'msp'],
+  ] as const) {
+    await table(tenantId, 'assets').insert({
+      tenant: tenantId, asset_id: id, asset_type: 'unknown', client_id: client, ownership,
+      asset_tag: `CO-${id.slice(0, 8)}`, name, status: 'active',
+    });
+  }
+  const licenseId = randomUUID();
+  await table(tenantId, 'software_licenses').insert({ tenant: tenantId, license_id: licenseId, name: 'Office', seats: 5, client_id: clientId });
+  return { tenantId, adminKey: admin.apiKey, adminUserId: admin.userId, readerKey: reader.apiKey, noPermKey: noPerm.apiKey, clientId, otherClientId, mspClientId, contactId, assetId, otherAssetId, mspAssetId, licenseId };
+}
+
+async function cleanupTenant(tenant: string) {
+  for (const name of [
+    'date_trigger_emissions', 'checkouts', 'asset_assignments', 'asset_history', 'software_licenses', 'assets', 'contacts',
+    'asset_checkout_settings', 'tenant_companies', 'clients', 'api_keys', 'user_roles', 'role_permissions', 'permissions', 'roles', 'users',
+  ]) {
+    await table(tenant, name).del().catch(() => undefined);
+  }
+  await unscoped('tenants').where({ tenant }).del().catch(() => undefined);
+}
+
+function req(fx: Fixture, key: string, urlPath: string, init: { method?: string; body?: unknown } = {}) {
+  return new NextRequest(`http://localhost${urlPath}`, {
+    method: init.method ?? 'GET',
+    headers: { 'x-api-key': key, 'x-tenant-id': fx.tenantId, ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}) },
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  });
+}
+
+describe('checkout ledger REST API (F070, F071, T033)', () => {
+  let fx: Fixture;
+  let other: Fixture;
+
+  const call = async (handler: (r: NextRequest, c: any) => Promise<Response>, r: NextRequest, id?: string) => {
+    const res = await handler(r, { params: Promise.resolve(id ? { id } : {}) });
+    return { status: res.status, body: await res.json() };
+  };
+  const list = (query: string, key = fx.adminKey) => call(checkoutsRoute.GET as any, req(fx, key, `/api/v1/checkouts${query}`));
+  const emissionKeys = async (checkoutId: string) =>
+    (await table(fx.tenantId, 'date_trigger_emissions').where({ entity_id: checkoutId }).select('dedupe_key')).map((r: any) => String(r.dedupe_key)).sort();
+  const scan = async (day: string) => {
+    const handler = createDateTriggerScanHandler(undefined, () => new Date(`${day}T12:00:00.000Z`), async () => 'UTC', async () => ({ knex: db }));
+    await handler({ tenantId: fx.tenantId });
+  };
+
+  beforeAll(async () => {
+    wireLocalTestDbEnv();
+    process.env.APP_ENV = process.env.APP_ENV || 'test';
+    db = await createTestDbConnection({ runSeeds: false });
+    for (const name of ['tenants', 'users', 'clients', 'contacts', 'roles', 'user_roles', 'permissions', 'role_permissions', 'api_keys']) {
+      columns[name] = await unscoped(name).columnInfo();
+    }
+    checkoutsRoute = await import('../../app/api/v1/checkouts/route');
+    checkoutDetailRoute = await import('../../app/api/v1/checkouts/[id]/route');
+    checkinRoute = await import('../../app/api/v1/checkouts/[id]/checkin/route');
+    assignmentsRoute = await import('../../app/api/v1/assets/[id]/assignments/route');
+    ({ assetCheckinDueSource } = await import('../../../../packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue'));
+    mocks.publish.mockResolvedValue(undefined);
+    fx = await seed('Alpha');
+    other = await seed('Beta');
+  }, HOOK_TIMEOUT);
+
+  afterAll(async () => {
+    for (const tenant of cleanupTenants) await cleanupTenant(tenant);
+    await db?.destroy().catch(() => undefined);
+  }, HOOK_TIMEOUT);
+
+  it('checks out, re-dates into the past (overdue + trigger re-arm), checks in, and filters the ledger', async () => {
+    const created = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST',
+      body: { item_kind: 'asset', item_id: fx.assetId, holder_kind: 'contact', holder_id: fx.contactId, expected_checkin_at: '2099-01-01', note: 'first' },
+    }));
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ item_kind: 'asset', state: 'open', source: 'api', is_overdue: false, client_id: fx.clientId, checkout_note: 'first' });
+    const checkoutId = created.body.data.checkout_id as string;
+
+    expect((await list('?status=overdue')).body.data.map((r: any) => r.checkout_id)).not.toContain(checkoutId);
+
+    // PATCH validation: at least one field; unknown/malformed rejected.
+    expect((await call(checkoutDetailRoute.PATCH as any, req(fx, fx.adminKey, `/api/v1/checkouts/${checkoutId}`, { method: 'PATCH', body: {} }), checkoutId)).status).toBe(400);
+    expect((await call(checkoutDetailRoute.PATCH as any, req(fx, fx.adminKey, `/api/v1/checkouts/${checkoutId}`, { method: 'PATCH', body: { expected_checkin_at: 'soon' } }), checkoutId)).status).toBe(400);
+
+    const patch = (body: unknown) => call(checkoutDetailRoute.PATCH as any, req(fx, fx.adminKey, `/api/v1/checkouts/${checkoutId}`, { method: 'PATCH', body }), checkoutId);
+    const first = await patch({ expected_checkin_at: '2020-01-02', note: 'edited' });
+    expect(first.status).toBe(200);
+    expect(first.body.data).toMatchObject({ is_overdue: true, checkout_note: 'edited', expected_checkin_at: '2020-01-02T00:00:00.000Z' });
+
+    const overdue = await list('?status=overdue');
+    expect(overdue.body.data.map((r: any) => r.checkout_id)).toContain(checkoutId);
+    expect(overdue.body.data.find((r: any) => r.checkout_id === checkoutId).is_overdue).toBe(true);
+
+    await scan('2020-01-02');
+    await scan('2020-01-03');
+    const firstKeys = await emissionKeys(checkoutId);
+    expect(firstKeys.some((k) => k.includes('2020-01-02'))).toBe(true);
+
+    // A note-only edit does not touch the date or the trigger ledger.
+    expect((await patch({ note: 'again' })).body.data.expected_checkin_at).toBe('2020-01-02T00:00:00.000Z');
+
+    await patch({ expected_checkin_at: '2020-01-10' });
+    await scan('2020-01-10');
+    const secondKeys = await emissionKeys(checkoutId);
+    expect(secondKeys.some((k) => k.includes('2020-01-10'))).toBe(true);
+    expect(secondKeys.length).toBeGreaterThan(firstKeys.length);
+    const occurrences = await assetCheckinDueSource.findOccurrences(db, fx.tenantId, '2020-01-01', '2020-01-31');
+    expect(occurrences.filter((o) => o.entityId === checkoutId).map((o) => o.cycleKey)).toContain('due:2020-01-10');
+
+    const closed = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${checkoutId}/checkin`, { method: 'POST', body: { note: 'back' } }), checkoutId);
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ state: 'closed', checkin_note: 'back', is_overdue: false });
+    expect((await list('?status=overdue')).body.data.map((r: any) => r.checkout_id)).not.toContain(checkoutId);
+
+    // A closed checkout can be neither checked in again nor edited.
+    const again = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${checkoutId}/checkin`, { method: 'POST', body: {} }), checkoutId);
+    expect(again.status).toBe(409);
+    expect(again.body.error.details.reason).toBe('checkout_not_open');
+    expect((await patch({ note: 'late' })).status).toBe(409);
+
+    const ids = (r: { body: any }) => r.body.data.map((row: any) => row.checkout_id);
+    expect(ids(await list(`?item_kind=asset&holder_kind=contact&client_id=${fx.clientId}`))).toContain(checkoutId);
+    expect(ids(await list('?status=closed'))).toContain(checkoutId);
+    expect(ids(await list('?status=open'))).not.toContain(checkoutId);
+    expect(ids(await list('?holder_kind=user'))).not.toContain(checkoutId);
+    expect(ids(await list(`?client_id=${fx.otherClientId}`))).not.toContain(checkoutId);
+    expect(ids(await list('?item_kind=license'))).not.toContain(checkoutId);
+    expect(ids(await list(`?item_id=${fx.assetId}&holder_id=${fx.contactId}&acceptance=not_required&from=2000-01-01&to=2099-12-31`))).toContain(checkoutId);
+    expect(ids(await list('?to=2000-01-01'))).not.toContain(checkoutId);
+    const paged = await list('?limit=1&page=1');
+    expect(paged.body.data).toHaveLength(1);
+    expect((await list('?limit=101')).status).toBe(400);
+  }, HOOK_TIMEOUT);
+
+  it('records a strict-custody self-checkout of an MSP item as requested; check-in is 409; list shows it as requested', async () => {
+    await table(fx.tenantId, 'asset_checkout_settings').insert({ tenant: fx.tenantId, strict_custody: true })
+      .onConflict('tenant').merge({ strict_custody: true });
+    const created = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST', body: { item_kind: 'asset', item_id: fx.mspAssetId, holder_kind: 'user', holder_id: fx.adminUserId },
+    }));
+    expect(created.status).toBe(201);
+    expect(created.body.data.state).toBe('requested');
+    const id = created.body.data.checkout_id as string;
+
+    const checkin = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${id}/checkin`, { method: 'POST', body: {} }), id);
+    expect(checkin.status).toBe(409);
+    expect(checkin.body.error.details.reason).toBe('checkout_not_open');
+
+    expect((await list('?status=requested')).body.data.map((r: any) => r.checkout_id)).toContain(id);
+    expect((await list('?status=open')).body.data.map((r: any) => r.checkout_id)).not.toContain(id);
+    // A requested checkout was never an assignment.
+    const assignments = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${fx.mspAssetId}/assignments`), fx.mspAssetId);
+    expect(assignments.body.data).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('authorizes by item kind and omits rows the caller cannot read', async () => {
+    const lic = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST', body: { item_kind: 'license', item_id: fx.licenseId, holder_kind: 'contact', holder_id: fx.contactId },
+    }));
+    expect(lic.status).toBe(201);
+    const licenseCheckoutId = lic.body.data.checkout_id as string;
+
+    // asset:read only: sees asset rows, not license rows, and cannot write.
+    const reader = await list('', fx.readerKey);
+    expect(reader.status).toBe(200);
+    expect(reader.body.data.map((r: any) => r.checkout_id)).not.toContain(licenseCheckoutId);
+    expect(reader.body.data.every((r: any) => r.item_kind === 'asset')).toBe(true);
+    expect(reader.body.pagination.total).toBe(reader.body.data.length);
+    expect((await list('', fx.adminKey)).body.data.map((r: any) => r.checkout_id)).toContain(licenseCheckoutId);
+
+    const denied = await call(checkoutsRoute.POST as any, req(fx, fx.readerKey, '/api/v1/checkouts', {
+      method: 'POST', body: { item_kind: 'asset', item_id: fx.assetId, holder_kind: 'contact', holder_id: fx.contactId },
+    }));
+    expect(denied.status).toBe(403);
+    // By-id mutations fail closed as 404 for a caller without update permission on that item kind.
+    expect((await list('', fx.noPermKey)).status).toBe(403);
+
+    // Cross-tenant: another tenant's admin can neither list nor touch this checkout.
+    const crossList = await call(checkoutsRoute.GET as any, req(other, other.adminKey, '/api/v1/checkouts'));
+    expect(crossList.body.data.map((r: any) => r.checkout_id)).not.toContain(licenseCheckoutId);
+    const crossCheckin = await call(checkinRoute.POST as any, req(other, other.adminKey, `/api/v1/checkouts/${licenseCheckoutId}/checkin`, { method: 'POST', body: {} }), licenseCheckoutId);
+    expect(crossCheckin.status).toBe(404);
+
+    const holderNotFound = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST', body: { item_kind: 'asset', item_id: fx.otherAssetId, holder_kind: 'contact', holder_id: randomUUID() },
+    }));
+    expect(holderNotFound.status).toBe(404);
+    const missing = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${randomUUID()}/checkin`, { method: 'POST', body: {} }), randomUUID());
+    expect(missing.status).toBe(404);
+  }, HOOK_TIMEOUT);
+
+  it('GET /assets/{id}/assignments is served from the ledger with the legacy keys and values', async () => {
+    const assetId = fx.otherAssetId;
+    const contactId = randomUUID();
+    await table(fx.tenantId, 'contacts').insert({
+      tenant: fx.tenantId, contact_name_id: contactId, client_id: fx.otherClientId, full_name: 'Gus Globex',
+      email: `gus.${fx.tenantId.slice(0, 6)}@example.com`, ...(has('contacts', 'contact_kind') ? { contact_kind: 'person' } : {}),
+    });
+    const [closedId, openId] = [randomUUID(), randomUUID()];
+    const legacy = [
+      { assignment_id: closedId, assigned_at: '2026-01-01T09:00:00.000Z', assigned_by_user_id: fx.adminUserId, unassigned_at: '2026-02-01T09:00:00.000Z', unassigned_by_user_id: fx.adminUserId, source: 'manual', note: 'first stint' },
+      { assignment_id: openId, assigned_at: '2026-03-01T09:00:00.000Z', assigned_by_user_id: fx.adminUserId, unassigned_at: null, unassigned_by_user_id: null, source: 'rmm', note: null },
+    ];
+    for (const row of legacy) {
+      await table(fx.tenantId, 'asset_assignments').insert({ tenant: fx.tenantId, asset_id: assetId, contact_name_id: contactId, ...row });
+      // What the S1 backfill produces: checkout_id = assignment_id.
+      await table(fx.tenantId, 'checkouts').insert({
+        tenant: fx.tenantId, checkout_id: row.assignment_id, item_kind: 'asset', item_id: assetId, quantity: 1, holder_kind: 'contact', holder_id: contactId,
+        client_id: fx.otherClientId, checked_out_at: row.assigned_at, checked_out_by: row.assigned_by_user_id, checked_in_at: row.unassigned_at,
+        checked_in_by: row.unassigned_by_user_id, checkout_note: row.note, source: row.source, state: row.unassigned_at ? 'closed' : 'open',
+      });
+    }
+    // A rejected request on the same asset and contact is not an assignment.
+    await table(fx.tenantId, 'checkouts').insert({
+      tenant: fx.tenantId, checkout_id: randomUUID(), item_kind: 'asset', item_id: assetId, quantity: 1, holder_kind: 'contact', holder_id: contactId,
+      client_id: fx.otherClientId, checked_out_at: '2026-04-01T09:00:00.000Z', source: 'request', state: 'rejected', checked_in_at: '2026-04-01T09:00:00.000Z',
+    });
+
+    const res = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${assetId}/assignments`), assetId);
+    expect(res.status).toBe(200);
+    const legacyRows = await table(fx.tenantId, 'asset_assignments as aa').where({ 'aa.asset_id': assetId })
+      .leftJoin('contacts', function () { this.on('contacts.contact_name_id', 'aa.contact_name_id').andOn('contacts.tenant', 'aa.tenant'); })
+      .select('aa.assignment_id', 'aa.asset_id', 'aa.contact_name_id', 'aa.assigned_at', 'aa.assigned_by_user_id', 'aa.unassigned_at',
+        'aa.unassigned_by_user_id', 'aa.source', 'aa.note', 'contacts.full_name as contact_name')
+      .orderBy('aa.assigned_at', 'desc');
+    const normalize = (row: any) => JSON.parse(JSON.stringify(row));
+    expect(res.body.data).toHaveLength(2);
+    expect(res.body.data.map(normalize)).toEqual(legacyRows.map(normalize));
+    expect(Object.keys(res.body.data[0]).sort()).toEqual([
+      'asset_id', 'assigned_at', 'assigned_by_user_id', 'assignment_id', 'contact_name', 'contact_name_id', 'note', 'source', 'unassigned_at', 'unassigned_by_user_id',
+    ]);
+    expect(res.body.data[0].contact_name).toBe('Gus Globex');
+  }, HOOK_TIMEOUT);
+});

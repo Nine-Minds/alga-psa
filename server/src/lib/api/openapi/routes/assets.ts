@@ -1709,7 +1709,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/{id}/assignments',
     summary: 'List asset assignment history',
     description:
-      'Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.',
+      'Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the checkout_id (equal to the legacy assignment_id for backfilled rows). An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: AssetIdParams },

@@ -7510,7 +7510,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/{id}/assignments",
     "displayName": "List asset assignment history",
     "summary": "List asset assignment history",
-    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
+    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the checkout_id (equal to the legacy assignment_id for backfilled rows). An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
     "tags": [
       "Assets"
     ],
@@ -13280,6 +13280,475 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "data": {
           "$ref": "#/components/schemas/SoftwareLicenseSeat"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_checkouts",
+    "method": "get",
+    "path": "/api/v1/checkouts",
+    "displayName": "List the checkout ledger",
+    "summary": "List the checkout ledger",
+    "description": "Returns paginated ledger rows, newest first, each with a derived is_overdue. Rows are authorized one by one: asset rows pass the record-level asset read decision, license rows need license:read, product rows need inventory:read and client scope. Rows the caller cannot read are omitted and not counted.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "Page number. Defaults to 1.",
+        "schema": {
+          "type": "string",
+          "description": "Page number. Defaults to 1."
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 through 100. Defaults to 25.",
+        "schema": {
+          "type": "string",
+          "description": "Page size, 1 through 100. Defaults to 25."
+        }
+      },
+      {
+        "name": "item_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        }
+      },
+      {
+        "name": "holder_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ]
+        }
+      },
+      {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Owning client of the item (never the borrower).",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Owning client of the item (never the borrower)."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "holder_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "open",
+            "overdue",
+            "closed",
+            "requested"
+          ],
+          "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted."
+        }
+      },
+      {
+        "name": "acceptance",
+        "in": "query",
+        "required": false,
+        "description": "Holder acceptance state.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "pending",
+            "accepted",
+            "declined"
+          ],
+          "description": "Holder acceptance state."
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp.",
+        "schema": {
+          "type": "string",
+          "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp."
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive.",
+        "schema": {
+          "type": "string",
+          "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Checkout"
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "totalPages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "limit",
+            "total",
+            "totalPages"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data",
+        "pagination"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts",
+    "method": "post",
+    "path": "/api/v1/checkouts",
+    "displayName": "Check out an item",
+    "summary": "Check out an item",
+    "description": "Checks out an asset, license seat or product to a holder through the checkout engine with source api. A user checking an MSP-owned item out to themselves under strict custody is recorded as state requested (holds nothing until approved); this is returned as a normal 201, not an error. Requires asset:update + record-level update (assets), license:update (licenses) or inventory:update (products).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "item_kind": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        },
+        "item_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "assets.asset_id, software_licenses.license_id or the product service_id."
+        },
+        "holder_kind": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ],
+          "description": "Licenses allow contact, user, asset. Components allow asset only."
+        },
+        "holder_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only (defaults to 1); assets and licenses are always 1."
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Required for products: the source stock location."
+        },
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date (stored as UTC midnight, due for that whole tenant-local day) or ISO 8601 timestamp."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "item_kind",
+        "item_id",
+        "holder_kind",
+        "holder_id"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts_id_checkin",
+    "method": "post",
+    "path": "/api/v1/checkouts/{id}/checkin",
+    "displayName": "Check in a checkout",
+    "summary": "Check in a checkout",
+    "description": "Closes an open checkout. A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Return location for accessory and component product check-ins."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only: units to return; fewer than checked out splits the row."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/Checkout"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "remaining_checkout": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Checkout"
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The still-open row after a partial product return; null otherwise."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "remaining_checkout"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_checkouts_id",
+    "method": "patch",
+    "path": "/api/v1/checkouts/{id}",
+    "displayName": "Edit a checkout",
+    "summary": "Edit a checkout",
+    "description": "Edits the expected check-in date and/or the note of an open checkout; at least one is required (400 otherwise). Changing the date re-arms the asset.checkin_due trigger because its dedupe keys include the date.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date or ISO 8601 timestamp; null clears it. Changing it re-arms the asset.checkin_due trigger."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Replaces checkout_note; a blank value clears it."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
         }
       },
       "required": [

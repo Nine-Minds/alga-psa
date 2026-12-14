@@ -3610,6 +3610,45 @@ export async function updateCheckoutExpectedCheckin(
 }
 
 /**
+ * Updates `checkouts.checkout_note` on an OPEN checkout (S35 / F070). Tenant-scoped, locks the row
+ * `FOR UPDATE`, and touches nothing else: no stock, asset or history writes. Pass `trx` to run it in the
+ * same transaction as `updateCheckoutExpectedCheckin`. A blank note clears it.
+ */
+export async function updateCheckoutNote(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkout: CheckoutRef,
+  note: string | null,
+): Promise<Checkout> {
+  const checkoutId = resolveCheckoutId(checkout);
+  if (!checkoutId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const normalizedNote = typeof note === 'string' && note.trim().length > 0 ? note.trim() : null;
+
+  return withTransaction(conn, async (trx) => {
+    const checkoutRow = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .forUpdate()
+      .first();
+
+    if (!checkoutRow) {
+      throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+    }
+    if (checkoutRow.state !== 'open' || checkoutRow.checked_in_at != null) {
+      throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+    }
+
+    const [updatedRow] = await table(trx, tenant, 'checkouts')
+      .where({ checkout_id: checkoutId })
+      .update({ checkout_note: normalizedNote })
+      .returning('*');
+
+    return mapCheckoutRow(updatedRow);
+  });
+}
+
+/**
  * Resolves an on-loan `stock_units` row to its open `checkouts` ledger row using the
  * S23 3-step precedence rule:
  *   1. Latest `stock_movements` (`movement_type = 'loan_out'`, `source_doc_id IS NOT NULL`)
