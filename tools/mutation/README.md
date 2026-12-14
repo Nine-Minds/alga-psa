@@ -39,6 +39,19 @@ results. It uses no Jev credentials and adds no push or pull request check.
    assuming the same tests would fail in isolation. No historical failures or
    model votes are used in the experiment.
 
+The baseline in UTC includes billing, authorization, dates, durations,
+inventory order transitions, scheduling capacity, project task webhook changes
+and notification priority. New York and Tokyo repeat the date mutations with
+all reference tests. Each zone gets its own clean trace, timings and independent
+Stryker run. Extra zones are confined to date-sensitive modules.
+
+`zones.json` summarizes distinct edits across zones. The join uses the file,
+source span, operator and replacement because Stryker renumbers mutations when
+scope changes. An edit counts once if any zone kills it. Selection earns credit
+only if it includes a killing file in the same zone. Costs stay per zone.
+Review the UTC files at the artifact root and the other runs under
+`America-New_York/` and `Asia-Tokyo/`.
+
 Review `reports/mutation/impact/summary.md` for detection and cost per plan and
 misses by module. In `selection.json`, look up a missed ID in `details` to compare
 the plans with the files that caught it. Match that ID in `mutation.json` for
@@ -48,8 +61,8 @@ for 30 days.
 Only completed kills enter the detection denominator. Survivors are candidates
 for test improvements or equivalent changes. Both kills and survivors contribute
 to the worker-time estimate. Timeouts, uncovered mutants and errors are separate
-outcomes. Repeated changes to a single function are correlated. Six focused
-suites give an initial comparison, not an estimate for all production changes.
+outcomes. Repeated changes to a single function are correlated. These focused
+suites provide a comparison within their scope.
 Use real failing revisions to assess transfer to the server suite.
 
 To change the experiment, edit the module and suite lists together. Add any
