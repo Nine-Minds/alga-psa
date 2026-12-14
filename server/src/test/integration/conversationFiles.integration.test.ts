@@ -42,7 +42,7 @@ const adapter = { canRead: async (_t: unknown, a: { userId: string }, id: string
 beforeAll(async () => {
   try {
     // Standard integration bootstrap: recreates TEST_DB_NAME and runs every migration
-    // (including 20261109120000_create_conversation_files.cjs). Direct Postgres, not pgbouncer.
+    // (including 20261214120000_create_conversation_files.cjs). Direct Postgres, not pgbouncer.
     db = await createTestDbConnection({ runSeeds: false });
     const cols = await db('tenants').columnInfo();
     expect(await db.schema.hasTable('conversation_files')).toBe(true);

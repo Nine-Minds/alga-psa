@@ -1,5 +1,5 @@
 /** Conversation file limits. Client-safe: no node or server imports. The DB CHECKs in
- * 20261109120000_create_conversation_files.cjs enforce the same bounds. */
+ * 20261214120000_create_conversation_files.cjs enforce the same bounds. */
 export const CONVERSATION_FILE_MAX_BYTES = 26_214_400; // 25 MiB, per file
 export const CONVERSATION_FILE_MAX_COUNT = 20; // files per publication
 export const CONVERSATION_FILE_NAME_MAX_LENGTH = 255;
