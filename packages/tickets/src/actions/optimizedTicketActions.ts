@@ -56,6 +56,9 @@ import {
 import { Knex } from 'knex';
 import { safeRevalidatePath as revalidatePath } from '../lib/safeRevalidate';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { projectTicketClientOption } from '../lib/ticketClientOptions';
 import { z } from 'zod';
 import { validateData } from '@alga-psa/validation';
 import { publishWorkflowEvent, publishStoredWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -2440,7 +2443,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         throw new Error('Permission denied: Cannot view ticket options');
       }
 
-      // Fetch all options in parallel
+      // Client picker rows are a separate, minimal projection. They must pass
+      // both the coarse permission and per-record read policy before any
+      // client-associated metadata is loaded.
       const scopedDb = tenantDb(trx, tenant);
       const ticketTagMappingsQuery = scopedDb.table('tag_mappings as tm')
         .select(trx.raw('1'))
@@ -2477,9 +2482,25 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         .orderBy('display_order', 'asc')
         .orderBy('category_name', 'asc'),
       
-      tenantScopedTable(trx, 'clients as c', tenant)
-        .select('c.*')
-        .orderBy('c.client_name', 'asc'),
+        (async () => {
+          if (!await hasPermission(user, 'client', 'read', trx)) return [];
+          const rows = await tenantScopedTable(trx, 'clients as c', tenant)
+            .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive')
+            .orderBy('c.client_name', 'asc');
+          const decideClientRead = await createClientAccessDecider(trx, tenant, user as IUserWithRoles);
+          const decisions = await Promise.all(rows.map((row: any) => decideClientRead(row)));
+          return rows.flatMap((row: any, index: number) => {
+            const decision = decisions[index];
+            if (!decision?.allowed || isClientQuickViewFieldHidden(decision.redactedFields, 'client_id')) return [];
+            return [{
+              client_id: row.client_id,
+              client_name: isClientQuickViewFieldHidden(decision.redactedFields, 'client_name') ? null : row.client_name,
+              client_type: isClientQuickViewFieldHidden(decision.redactedFields, 'client_type') ? null : row.client_type,
+              is_inactive: isClientQuickViewFieldHidden(decision.redactedFields, 'is_inactive') ? null : row.is_inactive,
+              redactedFields: decision.redactedFields,
+            }];
+          });
+        })(),
 
       tenantScopedTable(trx, 'users', tenant)
         .orderBy('first_name', 'asc'),
@@ -2555,24 +2576,28 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       }));
 
       // --- Add Logo URL Processing ---
-      const clientsData = clients as IClient[];
+      const clientsData = clients as Array<Pick<IClient, 'client_id' | 'client_name' | 'client_type' | 'is_inactive'> & { redactedFields: string[] }>;
 
       // Process clients to add logoUrl using batch loading
-      const clientIds = clientsData.map((c: IClient) => c.client_id);
-      const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-    
-      const clientChipTags = await loadDisplayTagsForEntities(trx, tenant, displayAudienceForUser(user), [
-        { taggedType: 'client', ids: clientIds },
-      ]);
-      const clientsWithLogos = clientsData.map((clientData: IClient) => {
-        const logoUrl = logoUrlsMap.get(clientData.client_id) || null;
-        return {
-          ...clientData,
-          properties: clientData.properties || {},
+      const logoEligibleIds = clientsData.filter((client) => !isClientQuickViewFieldHidden(client.redactedFields, 'logoUrl')).map((client) => client.client_id);
+      const logoUrlsMap = logoEligibleIds.length ? await getClientLogoUrlsBatch(logoEligibleIds, tenant) : new Map();
+      const tagEligibleIds = clientsData.filter((client) => !isClientQuickViewFieldHidden(client.redactedFields, 'client_name')).map((client) => client.client_id);
+      const clientChipTags = tagEligibleIds.length ? await loadDisplayTagsForEntities(trx, tenant, displayAudienceForUser(user), [
+        { taggedType: 'client', ids: tagEligibleIds },
+      ]) : new Map();
+      const clientsWithLogos = clientsData.map((clientData) => {
+        const logoUrl = isClientQuickViewFieldHidden(clientData.redactedFields, 'logoUrl') ? null : logoUrlsMap.get(clientData.client_id) || null;
+        return projectTicketClientOption({
+          allowed: true,
+          redactedFields: clientData.redactedFields,
+          client_id: clientData.client_id,
+          client_name: clientData.client_name ?? '',
+          client_type: clientData.client_type,
+          is_inactive: clientData.is_inactive,
           logoUrl,
-          displayTags: clientChipTags.get(displayTagKey('client', clientData.client_id)) ?? [],
-        };
-      });
+          displayTags: isClientQuickViewFieldHidden(clientData.redactedFields, 'client_name') ? [] : clientChipTags.get(displayTagKey('client', clientData.client_id)) ?? [],
+        })!;
+      }).filter((client): client is IClient => client !== null);
       // --- End Logo URL Processing ---
 
       // Use tenant categories directly (includes ITIL ones if copied)

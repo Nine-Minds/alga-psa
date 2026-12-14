@@ -265,7 +265,7 @@ export function ClientDetailsTabContent({
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <fieldset disabled={editedClient.quickViewAccess?.canUpdate === false} className="space-y-6 min-w-0">
+        <fieldset disabled={editedClient.quickViewAccess?.canUpdate !== true} className="space-y-6 min-w-0">
           <TextDetailItem
             label={t('clientDetails.clientName', { defaultValue: 'Client name' })}
             value={editedClient.client_name}
@@ -718,7 +718,7 @@ export function ClientDetailsTabContent({
         <Button
           id="save-client-changes-btn"
           onClick={onSave}
-          disabled={isSaving || editedClient.quickViewAccess?.canUpdate === false}
+          disabled={isSaving || editedClient.quickViewAccess?.canUpdate !== true}
         >
           {isSaving
             ? t('common.actions.saving', { defaultValue: 'Saving...' })

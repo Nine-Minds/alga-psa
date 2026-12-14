@@ -124,7 +124,10 @@ describe('ClientQuickView project drawer workflows', () => {
   beforeEach(() => {
     cleanup();
     actions.loadClient.mockReset();
-    actions.updateClient.mockReset().mockImplementation(async (_id: string, patch: any, _projectId?: string) => ({ client_id: _id, ...patch }));
+    actions.loadClient.mockResolvedValue({ client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: {}, tax_id_number: null,
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
+    actions.updateClient.mockReset().mockImplementation(async (_id: string, patch: any, _projectId?: string) => ({ client_id: _id, ...patch,
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } }));
     actions.loadClientQuickView.mockReset().mockImplementation((clientId: string, sourceProjectId?: string) => actions.loadClient(clientId, sourceProjectId));
     actions.updateClientQuickView.mockReset().mockImplementation((clientId: string, patch: any, sourceProjectId?: string) => actions.updateClient(clientId, patch, sourceProjectId));
     actions.loadClientQuickViewLocations.mockReset().mockResolvedValue([{
@@ -139,9 +142,13 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.entraCanManage = false;
   });
 
-  it('renders the full client quick view and keeps editing, location management, and ticket creation wired', async () => {
-    const client = { client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: {}, tax_id_number: null } as any;
+  it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {
+    const client = { client_id: 'client-1', client_name: 'Untrusted picker value', properties: { notes: 'picker secret' } } as any;
     renderQuickView(client);
+
+    await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-1', 'project-1'));
+    expect(screen.getByTestId('client-data').textContent).toContain('Acme');
+    expect(screen.getByTestId('client-data').textContent).not.toContain('picker secret');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
@@ -161,12 +168,27 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(screen.getByRole('button', { name: 'Ticket form' })).toBeTruthy();
   });
 
+  it('keeps controls readonly when server-derived quick view capabilities deny writes', async () => {
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', properties: {},
+      quickViewAccess: { redactedFields: [], canUpdate: false, canDelete: false, canManageLocations: false, canCreateTicket: false } } as any);
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView />);
+    await screen.findByText('Acme');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage locations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
+    expect(actions.updateClient).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Add Location' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ticket form' })).toBeNull();
+  });
+
   it('keeps a redacted field out of the patch and uses the masked mutation response', async () => {
     actions.updateClient.mockResolvedValueOnce({
       client_id: 'client-1', client_name: 'Changed name', properties: {}, tax_id_number: null,
     });
     renderQuickView({ client_id: 'client-1', client_name: 'Acme', properties: {}, tax_id_number: null } as any);
 
+    await screen.findByTestId('client-data');
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
     await waitFor(() => expect(actions.updateClient).toHaveBeenCalled());
@@ -189,6 +211,7 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.updateClient.mockRejectedValueOnce(new Error('Permission denied: Cannot read project client'));
     renderQuickView({ client_id: 'client-1', client_name: 'Acme', properties: {} } as any);
 
+    await screen.findByTestId('client-data');
     fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
     const alert = await screen.findByRole('alert');
@@ -201,12 +224,15 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.entraFeatureEnabled = true;
     actions.entraCanManage = true;
     actions.startEntraSync.mockResolvedValue({ success: true, data: { workflowId: 'run-1' } });
-    actions.loadClient.mockRejectedValue(new Error('Permission denied: Cannot read project client'));
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', properties: {}, entra_tenant_id: 'entra-tenant-1',
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ status: 'completed' }) })));
     renderQuickView({
       client_id: 'client-1', client_name: 'Acme', properties: {}, entra_tenant_id: 'entra-tenant-1', tax_id_number: null,
     } as any);
 
+    await screen.findByRole('button', { name: 'Sync Entra Now' });
+    actions.loadClient.mockRejectedValueOnce(new Error('Permission denied: Cannot read project client'));
     fireEvent.click(screen.getByRole('button', { name: 'Sync Entra Now' }));
     await waitFor(() => expect(actions.startEntraSync).toHaveBeenCalled());
     await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-1', 'project-1'), { timeout: 6000 });

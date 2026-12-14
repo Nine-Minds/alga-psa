@@ -127,11 +127,13 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     mutateClientQuickViewLocation,
   } = useClientCrossFeature();
   const resolvedClientId = clientId ?? initialClient?.client_id;
-  const [client, setClient] = useState<IClientWithLocation | IClient | null>(initialClient ?? null);
-  const savedClientRef = useRef<IClient | null>(initialClient ?? null);
-  const [editedClient, setEditedClient] = useState<IClient | null>(initialClient ?? null);
+  // A caller supplied picker row is never client detail. Always hydrate by ID
+  // through the server-authorized quick-view action before rendering controls.
+  const [client, setClient] = useState<IClientWithLocation | IClient | null>(null);
+  const savedClientRef = useRef<IClient | null>(null);
+  const [editedClient, setEditedClient] = useState<IClient | null>(null);
   const access = editedClient?.quickViewAccess;
-  const [loading, setLoading] = useState(!initialClient);
+  const [loading, setLoading] = useState(Boolean(resolvedClientId));
   const [error, setError] = useState<string | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
@@ -199,16 +201,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   );
 
   useEffect(() => {
-    if (initialClient) {
-      setClient(initialClient);
-      savedClientRef.current = initialClient;
-      setEditedClient(initialClient);
-      setLoading(false);
-    }
-  }, [initialClient]);
-
-  useEffect(() => {
-    if (!resolvedClientId || initialClient) return;
+    if (!resolvedClientId) return;
 
     let cancelled = false;
     const fetchClient = async () => {
@@ -243,7 +236,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [resolvedClientId, initialClient, loadClientQuickView, sourceProjectId, t]);
+  }, [resolvedClientId, loadClientQuickView, sourceProjectId, t]);
 
   useEffect(() => {
     const fetchAllUsers = async () => {
@@ -607,7 +600,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
 
   const handleSave = useCallback(async () => {
     if (isSavingRef.current || !client?.client_id || !editedClientRef.current
-      || editedClientRef.current.quickViewAccess?.canUpdate === false) return;
+      || editedClientRef.current.quickViewAccess?.canUpdate !== true) return;
     setHasAttemptedSubmit(true);
 
     const clientName = editedClientRef.current.client_name?.trim() || '';
@@ -887,9 +880,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   }, [editedClient?.client_id, localizeClientDeleteValidation, t]);
 
   const handleDeleteClient = useCallback(() => {
+    if (editedClient?.quickViewAccess?.canDelete !== true) return;
     setIsDeleteDialogOpen(true);
     void runDeleteValidation();
-  }, [runDeleteValidation]);
+  }, [editedClient?.quickViewAccess?.canDelete, runDeleteValidation]);
 
   const confirmDelete = useCallback(async () => {
     if (!editedClient?.client_id) return;
@@ -1045,7 +1039,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     <ReflectionContainer id={id} label={t('clientDetails.title', { defaultValue: 'Client Details' })}>
       <div className="flex items-center space-x-5 mb-4 pt-2">
         <div className="flex items-center space-x-3">
-          <fieldset disabled={access?.canUpdate === false}><EntityImageUpload
+          <fieldset disabled={access?.canUpdate !== true}><EntityImageUpload
             entityType="client"
             entityId={editedClient.client_id}
             entityName={editedClient.client_name}
@@ -1120,7 +1114,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </div>
             )}
             <PrintButton id={`${id}-print-button`} variant="outline" size="sm" />
-            {access?.canDelete !== false && <Button
+            {access?.canDelete === true && <Button
               id={`${id}-delete-client-button`}
               onClick={handleDeleteClient}
               variant="destructive"
@@ -1177,9 +1171,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 onAddClientNameAlias={handleAddClientNameAlias}
                 onRemoveClientNameAlias={handleRemoveClientNameAlias}
                 onTagsChange={setTags}
-                onManageLocations={() => { if (access?.canManageLocations !== false) setIsLocationsDialogOpen(true); }}
+                onManageLocations={() => { if (access?.canManageLocations === true) setIsLocationsDialogOpen(true); }}
                 onSave={handleSave}
-                onAddTicket={() => { if (access?.canCreateTicket !== false) setIsQuickAddTicketOpen(true); }}
+                onAddTicket={() => { if (access?.canCreateTicket === true) setIsQuickAddTicketOpen(true); }}
                 renderSurveySummaryCard={renderSurveySummaryCard}
               />
             ),
@@ -1187,7 +1181,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           defaultTab="details"
         />
 
-        {access?.canCreateTicket !== false && isQuickAddTicketOpen && <ForceModalContext value={true}>{renderQuickAddTicket({
+        {access?.canCreateTicket === true && isQuickAddTicketOpen && <ForceModalContext value={true}>{renderQuickAddTicket({
           id: `${id}-quick-add-ticket`,
           open: isQuickAddTicketOpen,
           onOpenChange: setIsQuickAddTicketOpen,
@@ -1199,7 +1193,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         })}</ForceModalContext>}
 
         <Dialog
-          isOpen={isLocationsDialogOpen && access?.canManageLocations !== false}
+          isOpen={isLocationsDialogOpen && access?.canManageLocations === true}
           onClose={() => {
             setIsLocationsDialogOpen(false);
             setLocationsRefreshKey((prev) => prev + 1);
