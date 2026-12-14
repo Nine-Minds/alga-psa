@@ -2,7 +2,8 @@
 
 `alga-migrate` validates and converts local package files. The `pull` command
 also downloads a source system's feeds, through read-only API requests or a
-read-only database session. It never connects to an *Alga* database and cannot
+read-only database session, and the `snipeit pull` command does the same for
+Snipe-IT's REST API. Neither connects to an *Alga* database, and neither can
 mutate an Alga tenant.
 
 ```text
@@ -13,6 +14,7 @@ alga-migrate package check <package.amp>   Validate and summarize
 alga-migrate package sample <out.amp>      Write the canonical sample package
 alga-migrate pull <source> <out-dir>       Download a source system's feeds
 alga-migrate mspmanager pull <out-dir>     Alias for "pull mspmanager-odata"
+alga-migrate snipeit pull <out-dir>        Download Snipe-IT API feeds
 ```
 
 ## Exit codes
@@ -159,3 +161,24 @@ alternative security schemes. All eight feed GETs declare `$top` values of
 10, 20 and 30; a pull asks for the largest, 30. The schema publishes no
 request-rate limit or retry policy. Requests run sequentially, one feed at a
 time.
+
+## snipeit pull
+
+Downloads the Snipe-IT REST API v1 feeds the `snipeit` connector reads
+(`companies`, `locations`, `users`, `categories`, `manufacturers`, `models`,
+`statuslabels`, `suppliers`, `hardware`, `activity`) into `<out-dir>`, one
+`<feed>.json` per feed. Upload the files under **Settings → Migrations →
+Upload package → Snipe-IT → Upload pulled Snipe-IT JSON files**.
+
+| Option | Meaning |
+| --- | --- |
+| `--base-url <url>` | Snipe-IT instance URL (required, e.g. `https://snipeit.example.com`) |
+| `--page-size <n>` | Records per request: 1..500 (default 500) |
+
+The API token comes from `SNIPEIT_API_TOKEN` or a masked prompt. It is never
+written to disk, to the dump directory, or to any output. Every request is a
+read-only `GET`.
+
+```bash
+SNIPEIT_API_TOKEN=… npx alga-migrate snipeit pull ./snipeit-dump --base-url https://snipeit.example.com
+```
