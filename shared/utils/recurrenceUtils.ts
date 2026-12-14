@@ -770,6 +770,15 @@ export function generateOccurrences(
       );
     }
 
+    // Typed exceptions are used for exact occurrence edits and imported EXDATE
+    // values. The bounded calendar path must honor them just like the legacy
+    // date-only exception list above.
+    if (pattern.occurrenceExceptions?.length) {
+      const { dayOf } = scheduleCalendar(entry);
+      filteredOccurrences = filteredOccurrences.filter((date) =>
+        !compileExceptionMatcher(pattern)(date, dayOf(date))
+      );
+    }
     return filteredOccurrences;
   } catch (error) {
     if (error instanceof RecurrenceOccurrenceLimitError) throw error;

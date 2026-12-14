@@ -93,11 +93,15 @@ function normalizeOverlayPreference(value: unknown): ScheduleOverlayPreference {
 
 interface ScheduleCalendarProps {
   headerActionsSlot?: HTMLElement | null;
+  /** `?entryId=` deep link: open this entry (or one occurrence of it) on its date. */
+  deepLink?: ScheduleEntryDeepLink | null;
+  /** Called once the deep link has been acted on, so the page does not replay it. */
+  onDeepLinkHandled?: () => void;
   entrySelection?: ScheduleEntryUrlSelection | null;
   onEntrySelectionChange?: (selection: ScheduleEntryUrlSelection | null) => void;
 }
 
-const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, entrySelection = null, onEntrySelectionChange }): React.ReactElement | null => {
+const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, deepLink = null, onDeepLinkHandled, entrySelection = null, onEntrySelectionChange }): React.ReactElement | null => {
   const { t } = useTranslation('msp/schedule');
   const { formatDate } = useFormatters();
   const {

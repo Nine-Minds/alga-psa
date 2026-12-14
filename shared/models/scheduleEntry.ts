@@ -23,7 +23,102 @@ import type {
 } from '@alga-psa/types';
 import { v4 as uuidv4, validate as isUuid } from 'uuid';
 import { toCalendarDateString } from '@alga-psa/core';
-import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
+import { resolveScheduleWeekStarts } from '../utils/scheduleWeekStart';
+import {
+  addScheduleOccurrenceException, generateOccurrences, hasRemainingScheduleOccurrence,
+  partitionScheduleExceptions, remainingScheduleOccurrenceCount, rescheduleScheduleExceptions, rescheduleScheduleSeries,
+  type ScheduleRecurrenceEntry,
+} from '../utils/recurrenceUtils';
+import { MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange, type RecurrenceWorkBudget } from '../utils/recurrenceUtils';
+
+export class ScheduleOccurrenceChangedError extends Error {
+  constructor() {
+    super('The selected occurrence is no longer on the schedule. Refresh the schedule and try again.');
+    this.name = 'ScheduleOccurrenceChangedError';
+  }
+}
+
+function assertScheduleOccurrence(entry: IScheduleEntry, pattern: IRecurrencePattern, start?: Date): void {
+  if (!start || pattern.weekStartsOn == null) return;
+  const cadence = { ...pattern, exceptions: undefined, occurrenceExceptions: undefined };
+  if (!generateOccurrences({ ...entry, recurrence_pattern: cadence }, start, start, { includeMaster: true }).length) {
+    throw new ScheduleOccurrenceChangedError();
+  }
+}
+
+interface ScheduleDeliveryRange {
+  /** Inclusive UTC epoch milliseconds. Null covers times before the first boundary. */
+  startsAt: number | null;
+  entryId: string;
+}
+
+export interface ScheduleOccurrenceIdentity {
+  entry_id: string;
+  recurrence_series_id?: string | null;
+  recurrence_occurrence_start?: Date | string | null;
+  recurrence_delivery_ranges?: ScheduleDeliveryRange[] | null;
+}
+
+/**
+ * Resolve the delivery identity for a recurring slot or an unchanged Single extract.
+ * Split ranges distinguish segments at the same start. The ledger also keys on
+ * the start itself, so moving an existing segment keeps its ranges.
+ */
+export function getScheduleOccurrenceDeliveryEntryId(entry: ScheduleOccurrenceIdentity, start: Date): string {
+  const timestamp = start.getTime();
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  for (let index = ranges.length - 1; index >= 0; index--) {
+    const { startsAt, entryId } = ranges[index];
+    if (startsAt === null || startsAt <= timestamp) return entryId;
+  }
+  const originalSlot = entry.recurrence_occurrence_start;
+  if (originalSlot != null && new Date(originalSlot).getTime() !== timestamp) return entry.entry_id;
+  return entry.recurrence_series_id ?? entry.entry_id;
+}
+
+/** Materialize the fallback identity and any extracted slot before replacing a master. */
+function materializeScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity): ScheduleDeliveryRange[] {
+  const ranges = entry.recurrence_delivery_ranges ?? [];
+  const firstBoundary = ranges[0]?.startsAt;
+  if (firstBoundary === null) return ranges;
+
+  const originalSlot = entry.recurrence_occurrence_start;
+  const inheritedId = entry.recurrence_series_id;
+  const defaultId = originalSlot == null ? inheritedId ?? entry.entry_id : entry.entry_id;
+  const prefix: ScheduleDeliveryRange[] = [{ startsAt: null, entryId: defaultId }];
+
+  if (originalSlot != null && inheritedId) {
+    const startsAt = new Date(originalSlot).getTime();
+    if (startsAt < (firstBoundary ?? Infinity)) {
+      // Occurrence starts use integer milliseconds, so the inherited key covers one start.
+      prefix.push({ startsAt, entryId: inheritedId });
+      if (startsAt + 1 !== firstBoundary) {
+        prefix.push({ startsAt: startsAt + 1, entryId: defaultId });
+      }
+    }
+  }
+  return [...prefix, ...ranges];
+}
+
+function splitScheduleDeliveryRanges(entry: ScheduleOccurrenceIdentity, start: Date, newStart: Date) {
+  const startsAt = start.getTime();
+  const ranges = materializeScheduleDeliveryRanges(entry);
+  // A moved segment gets its own identity. The original keeps its entire map,
+  // including keys it will need if its recurrence later extends past the split.
+  if (newStart.getTime() !== startsAt) return { before: ranges, after: null };
+
+  // For an unchanged split, the continuation takes over keys from the split onward.
+  return {
+    before: [
+      ...ranges.filter((range) => range.startsAt === null || range.startsAt < startsAt),
+      { startsAt, entryId: uuidv4() },
+    ],
+    after: [
+      { startsAt, entryId: getScheduleOccurrenceDeliveryEntryId(entry, start) },
+      ...ranges.filter((range) => range.startsAt !== null && range.startsAt > startsAt),
+    ],
+  };
+}
 
 /** All-day dates use UTC-midnight boundaries and an exclusive end date. */
 export function validateAllDayInterval(entry: Pick<IScheduleEntry, 'is_all_day' | 'scheduled_start' | 'scheduled_end'>): void {
@@ -452,7 +547,7 @@ const ScheduleEntry = {
           new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
         const virtualEntries = occurrences.map(
           (occurrence): IScheduleEntry => ({
-            ...master,
+            ...entry,
             entry_id: `${entry.entry_id}_${occurrence.getTime()}`,
             scheduled_start: occurrence,
             scheduled_end: new Date(occurrence.getTime() + duration),

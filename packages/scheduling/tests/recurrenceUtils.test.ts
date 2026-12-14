@@ -71,6 +71,22 @@ describe('applyTimeToDate', () => {
 });
 
 describe('generateOccurrences', () => {
+  it('omits an exact typed EXDATE occurrence while preserving adjacent daily slots', () => {
+    const first = new Date('2027-01-04T03:00:00.000Z');
+    const skipped = new Date('2027-01-05T03:00:00.000Z');
+    const entry = {
+      scheduled_start: first,
+      recurrence_pattern: makePattern({
+        startDate: first,
+        frequency: 'daily',
+        count: 2,
+        occurrenceExceptions: [{ kind: 'instant', value: skipped.toISOString() }],
+      }),
+    } as any;
+
+    expect(generateOccurrences(entry, first, skipped, { includeMaster: true })).toEqual([first]);
+  });
+
   describe('without recurrence pattern', () => {
     it('should return the entry scheduled_start when no recurrence_pattern', () => {
       const entry = makeEntry({ recurrence_pattern: undefined });
