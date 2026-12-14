@@ -14,6 +14,7 @@
   },
   "errors": {
     "taskImport": {
+      "unexpected": "Die Aufgabe konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
       "rowFailed": "Aufgabe „{{taskName}}“ konnte nicht erstellt werden (Zeile {{row}}): {{error}}",
       "taskFailed": "Aufgabe „{{taskName}}“ konnte nicht erstellt werden: {{error}}",
       "imageUnavailable": "Ein Bild in der Beschreibung ist nicht mehr verfügbar"

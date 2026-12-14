@@ -14,6 +14,7 @@
   },
   "errors": {
     "taskImport": {
+      "unexpected": "No se pudo crear la tarea. Inténtelo de nuevo.",
       "rowFailed": "No se pudo crear la tarea «{{taskName}}» (fila {{row}}): {{error}}",
       "taskFailed": "No se pudo crear la tarea «{{taskName}}»: {{error}}",
       "imageUnavailable": "Una imagen de la descripción ya no está disponible"

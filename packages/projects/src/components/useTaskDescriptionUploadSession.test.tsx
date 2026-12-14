@@ -185,3 +185,36 @@ describe('pasting after a committed save needs recovery', () => {
     expect(h.onDiscard).toHaveBeenCalledOnce();
   });
 });
+
+
+describe('task deletion upload coordination', () => {
+  it('drains a late upload, cleans while the parent exists, and skips unmount cleanup after deletion', async () => {
+    const h = setup({ taskId: 'task-1' });
+    let finish!: (value: unknown) => void;
+    h.upload.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    let pending!: Promise<unknown>;
+    await act(async () => { pending = h.result.current.uploadFile(image()).catch(error => error); });
+    let deletion!: Promise<boolean>;
+    act(() => { deletion = h.result.current.prepareForTaskDeletion(); });
+    expect(h.discard).not.toHaveBeenCalled();
+    await act(async () => { finish({ success: true, document }); await pending; expect(await deletion).toBe(true); });
+    expect(h.discard).toHaveBeenCalledOnce();
+    expect(h.onDiscard).not.toHaveBeenCalled();
+    await act(async () => { await expect(h.result.current.uploadFile(image())).rejects.toThrow('deletion'); });
+    h.unmount();
+    await act(async () => {});
+    expect(h.discard).toHaveBeenCalledOnce();
+  });
+
+  it('retains cleanup failures for deletion retry without closing or reuploading', async () => {
+    const h = setup({ taskId: 'task-1' });
+    await act(async () => { await h.result.current.uploadFile(image()); });
+    h.discard.mockResolvedValueOnce({ deletedDocumentIds: [], failures: [{ documentId: document.document_id, reason: 'offline' }] });
+    await act(async () => { expect(await h.result.current.prepareForTaskDeletion()).toBe(false); });
+    expect(h.onDiscard).not.toHaveBeenCalled();
+    expect(h.result.current.draftClipboardImages).toHaveLength(1);
+    await act(async () => { expect(await h.result.current.prepareForTaskDeletion()).toBe(true); });
+    expect(h.discard).toHaveBeenCalledTimes(2);
+    expect(h.upload).toHaveBeenCalledOnce();
+  });
+});

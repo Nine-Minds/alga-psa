@@ -447,3 +447,22 @@ describe('CSV description image error localization', () => {
     }
   });
 });
+
+
+describe('CSV model error localization', () => {
+  it.each(locales)('translates expected failures and hides unexpected exceptions in %s', async locale => {
+    imageState.locale = locale;
+    for (const failure of ['Phase not found', 'Task not found', 'private database exception']) {
+      addTaskMock.mockRejectedValue(new Error(failure));
+      const phases = await groupRowsIntoPhases([row({ task_name: 'Screenshot' })], {}, {}, {});
+      phases[0].tasks[0].csvRowNumber = 7;
+      const result = await importPhasesAndTasks('project-1', phases);
+      const translations = messages(locale).errors;
+      const reason = failure.endsWith('not found') ? translations.task.referenceMissing : translations.taskImport.unexpected;
+      expect(result.errors).toEqual([
+        translations.taskImport.rowFailed.replace('{{taskName}}', 'Screenshot').replace('{{row}}', '7').replace('{{error}}', reason),
+      ]);
+      expect(result.errors[0]).not.toContain(failure);
+    }
+  });
+});

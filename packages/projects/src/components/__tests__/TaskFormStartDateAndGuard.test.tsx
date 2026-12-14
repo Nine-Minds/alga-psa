@@ -74,7 +74,8 @@ vi.mock('@alga-psa/ui/editor', () => ({
     return <textarea readOnly placeholder={placeholder} value={text} data-upload-enabled={Boolean(uploadFile)}
       onPaste={async event => {
         if (!uploadFile) return;
-        const url = await uploadFile(event.clipboardData.files[0]);
+        const url = await uploadFile(event.clipboardData.files[0]).catch(() => undefined);
+        if (!url) return;
         liveEditorBlocks = [...(liveEditorBlocks ?? initialContent), { type: 'image', props: { url } }];
         onContentChange?.(liveEditorBlocks);
       }} />;
@@ -397,6 +398,38 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(action).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[0][1].taskId).toBe(mode === 'create' ? undefined : 'task-1');
     expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the task until pending images finish and cleanup succeeds, then retries deletion errors', async () => {
+    let finish!: (value: unknown) => void;
+    const upload = vi.fn(() => new Promise<any>(resolve => { finish = resolve; }));
+    const discard = vi.fn()
+      .mockResolvedValueOnce({ deletedDocumentIds: [], failures: [{ documentId: 'new-image', reason: 'offline' }] })
+      .mockResolvedValue({ deletedDocumentIds: ['new-image'], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, discard, status: vi.fn() } };
+    vi.mocked(projectTaskActions.deleteTask).mockResolvedValueOnce({ permissionError: 'Denied' } as any).mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    const h = renderForm({ onClose, inDrawer: false });
+    await waitFor(() => expect(screen.getByPlaceholderText('Add task description...').getAttribute('data-upload-enabled')).toBe('true'));
+    const editor = screen.getByPlaceholderText('Add task description...');
+    fireEvent.paste(editor, { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    expect(projectTaskActions.deleteTask).not.toHaveBeenCalled();
+    act(() => { finish({ success: true, document: { document_id: 'new-image', file_id: 'new-file', mime_type: 'image/png' } }); });
+    await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+    expect(projectTaskActions.deleteTask).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    await waitFor(() => expect(projectTaskActions.deleteTask).toHaveBeenCalledOnce());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(discard.mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(projectTaskActions.deleteTask).mock.invocationCallOrder[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    h.unmount();
+    await act(async () => {});
+    expect(discard).toHaveBeenCalledTimes(2);
   });
 
   it('passes pasted blocks to ticket creation and allows keeping the ticket on task discard', async () => {

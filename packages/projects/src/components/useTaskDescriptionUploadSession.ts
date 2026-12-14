@@ -17,6 +17,7 @@ export function useTaskDescriptionUploadSession(
   // Keep the editor identity stable while rotating server sessions after a
   // committed save. Old sessions still own unused uploads until cleanup succeeds.
   const drafts = useRef<Array<{ scope: TaskDescriptionUploadScope; attempted: boolean; pending: number }>>([{ scope, attempted: false, pending: 0 }]);
+  const deletingTask = useRef(false);
   const committed = useRef<string | null>(null);
   const preparation = useRef(Promise.resolve());
   const discardSessions = async () => {
@@ -26,6 +27,7 @@ export function useTaskDescriptionUploadSession(
       const cleanup = await descriptionUploads.discard(draft.scope);
       result.deletedDocumentIds.push(...cleanup.deletedDocumentIds);
       result.failures.push(...cleanup.failures);
+      if (deletingTask.current && !cleanup.failures.length) draft.attempted = false;
     }
     return result;
   };
@@ -40,6 +42,7 @@ export function useTaskDescriptionUploadSession(
     strictDraftLifecycle: true,
     uploadsRestricted: !descriptionUploads || !editable,
     uploadDocumentAction: descriptionUploads ? async (formData, params) => {
+      if (deletingTask.current) throw new Error('Task deletion is in progress');
       // Serialize preparation so simultaneous pastes share the same new session.
       let draft = drafts.current[drafts.current.length - 1];
       const ready = preparation.current.then(async () => {
@@ -80,6 +83,12 @@ export function useTaskDescriptionUploadSession(
     ...session,
     isBusy: session.isUploading || session.isDeletingDraftImages || isReconciling,
     hasPendingWork: () => session.hasPendingWork() || reconciling.current,
+    prepareForTaskDeletion: async () => {
+      // Drain late uploads and finish authorized cleanup while the task still exists.
+      // Keep the editor closed to new pastes until deletion succeeds or is retried.
+      deletingTask.current = true;
+      return await session.discardWithoutClosing() === true;
+    },
     recordSavedTask: (savedTaskId: string) => { committed.current = savedTaskId; },
     saveArgs: (): [] | [TaskDescriptionUploadScope] => {
       const draft = drafts.current[drafts.current.length - 1];

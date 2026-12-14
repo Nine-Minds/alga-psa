@@ -318,7 +318,7 @@ export function useRichTextUploadSession({
     onDiscard();
   }, [componentLabel, draftClipboardImages.length, onDiscard, resetDraftTracking, scope]);
 
-  const deleteTrackedDraftClipboardImages = useCallback(async () => {
+  const deleteTrackedDraftClipboardImages = useCallback(async (closeEditor = true) => {
     if (session.cancelling) return;
     if (commentAttachments || strictDraftLifecycle) {
       session.cancelling = true;
@@ -335,8 +335,8 @@ export function useRichTextUploadSession({
       setIsDeletingDraftImages(false);
       setShowDraftCancelDialog(false);
       resetDraftTracking();
-      onDiscard();
-      return;
+      if (closeEditor) onDiscard();
+      return true;
     }
 
     setIsDeletingDraftImages(true);
@@ -378,7 +378,8 @@ export function useRichTextUploadSession({
 
       setShowDraftCancelDialog(false);
       resetDraftTracking();
-      onDiscard();
+      if (closeEditor) onDiscard();
+      return true;
     } catch (error) {
       console.error(`[${componentLabel}] Failed deleting draft clipboard images:`, error);
       toastApi.error(translate('messages.pastedImagesDeleteFailed', {
@@ -411,7 +412,7 @@ export function useRichTextUploadSession({
     hasPendingWork: () => session.pending.size > 0 || session.cancelling,
     isDeletingDraftImages,
     keepDraftClipboardImages,
-    requestDiscard: commentAttachments || strictDraftLifecycle ? deleteTrackedDraftClipboardImages : requestDiscard,
+    requestDiscard: commentAttachments || strictDraftLifecycle ? async () => { await deleteTrackedDraftClipboardImages(); } : requestDiscard,
     resetDraftTracking,
     reconcileDraftUploads,
     showDraftCancelDialog,
@@ -420,6 +421,7 @@ export function useRichTextUploadSession({
     // editor prop; restricted comment editors receive undefined so the editor
     // offers no attachment UI at all.
     uploadFile: (uploadsRestricted ? undefined : uploadFile) as typeof uploadFile,
-    deleteTrackedDraftClipboardImages,
+    deleteTrackedDraftClipboardImages: async () => { await deleteTrackedDraftClipboardImages(); },
+    discardWithoutClosing: () => deleteTrackedDraftClipboardImages(false),
   };
 }

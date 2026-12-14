@@ -14,6 +14,7 @@
   },
   "errors": {
     "taskImport": {
+      "unexpected": "Impossibile creare l’attività. Riprova.",
       "rowFailed": "Impossibile creare l’attività «{{taskName}}» (riga {{row}}): {{error}}",
       "taskFailed": "Impossibile creare l’attività «{{taskName}}»: {{error}}",
       "imageUnavailable": "Un’immagine della descrizione non è più disponibile"

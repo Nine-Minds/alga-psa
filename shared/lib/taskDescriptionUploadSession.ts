@@ -269,21 +269,47 @@ export async function associateCreatedTicketDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, ticketId: string,
   content: TaskDescriptionContent,
 ) {
+  return transferDescriptionImages(trx, tenant, user, ticketId, content, 'ticket');
+}
+
+/** Called inside an authorized comment save; existing comment drafts keep their own lifecycle. */
+export async function associateTaskCommentDescriptionImages(
+  trx: Knex.Transaction, tenant: string, user: IUser, taskId: string, note: string,
+) {
+  return transferDescriptionImages(trx, tenant, user, taskId, note, 'project_task', true);
+}
+
+async function transferDescriptionImages(
+  trx: Knex.Transaction, tenant: string, user: IUser, entityId: string,
+  content: TaskDescriptionContent, entityType: 'ticket' | 'project_task', pendingOnly = false,
+) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
+  const db = tenantDb(trx, tenant);
+  const findDocuments = () => db.table('documents')
+    .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));
+  const candidates = await findDocuments().select('document_id', 'file_id');
+  if (ids.some(id => !candidates.some(doc => doc.document_id === id || doc.file_id === id))) {
+    throw new Error('Permission denied: Description image is no longer available');
+  }
+  const sessions = candidates.length ? await db.table(DESCRIPTION_SESSIONS).where(builder => {
+    for (const doc of candidates) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]);
+  }).orderBy('session_id').select('*') : [];
+  // Ordinary saved/comment-draft images continue through the comment upload path.
+  if (pendingOnly && !sessions.length) {
+    // Discard may have completed between the candidate and ownership queries.
+    const remaining = await findDocuments().select('document_id', 'file_id');
+    if (ids.some(id => !remaining.some(doc => doc.document_id === id || doc.file_id === id))) {
+      throw new Error('Permission denied: Description image is no longer available');
+    }
+    return;
+  }
   if (user.tenant !== tenant ||
       !await hasPermission(user, 'document', 'read', trx) ||
       !await hasPermission(user, 'document', 'update', trx) ||
       !await isDocumentAssociationCreateAllowed(trx, {
-        tenant, user, targets: [{ entityType: 'ticket', entityId: ticketId }],
+        tenant, user, targets: [{ entityType, entityId }],
       })) throw new Error('Permission denied: Cannot share description images');
-  const db = tenantDb(trx, tenant);
-  const findDocuments = () => db.table('documents')
-    .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));
-  const candidates = await findDocuments().select('document_id');
-  const sessions = candidates.length ? await db.table(DESCRIPTION_SESSIONS).where(builder => {
-    for (const doc of candidates) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]);
-  }).orderBy('session_id').select('*') : [];
   for (const session of sessions) {
     try {
       const locked = await lockTaskDescriptionSession(trx, tenant, user, {
@@ -291,7 +317,7 @@ export async function associateCreatedTicketDescriptionImages(
       });
       if (locked.state === 'discarded') throw new Error('Permission denied: Description images were discarded');
     } catch (error) {
-      // The ticket action localizes image-sharing denials, including source
+      // Action callers localize image-sharing denials, including source
       // project/task access failures from the session authorizer.
       if (error instanceof Error && error.message.includes('Permission denied')) {
         throw new Error('Permission denied: Cannot share description images');
@@ -306,6 +332,7 @@ export async function associateCreatedTicketDescriptionImages(
   for (const doc of documents) {
     const owner = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
+    if (pendingOnly && !owner) continue;
     if ((owner && (!sessions.some(session => session.session_id === owner.session_id) ||
         owner.created_by !== user.user_id || owner.state === 'discarded' || doc.created_by !== user.user_id)) ||
         !doc.mime_type?.startsWith('image/') ||
@@ -313,9 +340,9 @@ export async function associateCreatedTicketDescriptionImages(
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot share this description image');
     }
-    await associateDescriptionImage(trx, tenant, user, doc.document_id, ticketId, Boolean(owner), 'ticket');
+    await associateDescriptionImage(trx, tenant, user, doc.document_id, entityId, Boolean(owner), entityType);
     if (owner) {
-      // The ticket now owns this image. Cancel may discard the other uploads,
+      // The saved destination now owns this image. Cancel may discard the other uploads,
       // while a later task save can associate this same durable document.
       await db.table(DESCRIPTION_SESSIONS).where({ session_id: owner.session_id }).update({
         document_ids: JSON.stringify(owner.document_ids.filter((id: string) => id !== doc.document_id)),

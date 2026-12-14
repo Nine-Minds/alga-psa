@@ -10,6 +10,7 @@
  * Errors with the messages the action-layer mapper already understands.
  */
 
+import { associateTaskCommentDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import { getEntityImageUrlsBatch } from '@alga-psa/formatting/avatarUtils';
@@ -102,6 +103,9 @@ async function promoteProjectTaskCommentDrafts(
 ): Promise<void> {
   const fileIds = [...new Set(Array.from(note.matchAll(COMMENT_UPLOAD_ID), match => match[1].toLowerCase()))];
   if (!fileIds.length) return;
+  const actor = await tenantScopedTable(trx, 'users', tenant).where({ user_id: actorId }).first();
+  if (!actor) throw new Error('Only internal users can comment on tasks');
+  await associateTaskCommentDescriptionImages(trx, tenant, actor, taskId, note);
   const rows = await tenantScopedTable(trx, 'comment_attachment_drafts', tenant)
     .where({ entity_type: 'project_task' }).whereIn('file_id', fileIds)
     .orderBy('draft_id').forUpdate();

@@ -205,6 +205,7 @@ export default function TaskForm({
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(phase.phase_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const [isFinalizingDelete, setIsFinalizingDelete] = useState(false);
   const [isFinalizingCancel, setIsFinalizingCancel] = useState(false);
   const descriptionUploads = useTaskDescriptionUploadSession(
     phase.phase_id, task?.task_id, currentUserId,
@@ -767,7 +768,7 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task || isFinalizingCancel || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    if (!task || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -990,7 +991,7 @@ export default function TaskForm({
 
   const performSubmit = async () => {
     // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
-    if (screen.readOnly || isFinalizingCancel || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    if (screen.readOnly || isFinalizingCancel || isFinalizingDelete || submittingRef.current || descriptionUploads.hasPendingWork()) return;
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -1606,10 +1607,13 @@ export default function TaskForm({
   };
 
   const handleDeleteConfirm = async () => {
-    if (!task?.task_id) return;
+    if (!task?.task_id || submittingRef.current) return;
 
+    submittingRef.current = true;
+    setIsFinalizingDelete(true);
     setIsSubmitting(true);
     try {
+      if (!await descriptionUploads.prepareForTaskDeletion()) return;
       const result = await deleteTask(task.task_id);
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
@@ -1622,11 +1626,13 @@ export default function TaskForm({
       handleError(error, taskFormT('deleteFailed', 'Failed to delete task'));
     } finally {
       setIsSubmitting(false);
-      setShowDeleteConfirm(false);
+      submittingRef.current = false;
     }
   };
 
   const handleDeleteDismiss = () => {
+    if (submittingRef.current) return;
+    if (isFinalizingDelete) { void finishCancel(); return; }
     setShowDeleteConfirm(false);
   };
 
@@ -2066,7 +2072,7 @@ export default function TaskForm({
               editorRef={blockNoteEditorRef}
               searchMentions={searchUsersForMentions}
               uploadFile={descriptionUploads.uploadFile}
-              editable={!isSubmitting && !descriptionUploads.isBusy}
+              editable={!isSubmitting && !isFinalizingDelete && !descriptionUploads.isBusy}
               placeholder={taskFormT('descriptionPlaceholder', 'Add task description...')}
             />
           </div>)}
@@ -2825,6 +2831,7 @@ export default function TaskForm({
         isOpen={showDeleteConfirm}
         onClose={handleDeleteDismiss}
         onConfirm={handleDeleteConfirm}
+        isConfirming={isSubmitting || descriptionUploads.isDeletingDraftImages}
         title={taskFormT('deletingTitle', 'Delete Task')}
         message={taskFormT('deleteMessage', 'Are you sure you want to delete task "{{taskName}}"? This action cannot be undone.', {
           taskName,

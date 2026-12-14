@@ -14,6 +14,7 @@
   },
   "errors": {
     "taskImport": {
+      "unexpected": "The task could not be created. Please try again.",
       "rowFailed": "Failed to create task \"{{taskName}}\" (row {{row}}): {{error}}",
       "taskFailed": "Failed to create task \"{{taskName}}\": {{error}}",
       "imageUnavailable": "A description image is no longer available"
