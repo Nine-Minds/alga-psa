@@ -69,9 +69,16 @@ vi.mock('@alga-psa/billing/models/contractLineFixedConfig', () => ({
   default: class ContractLineFixedConfig {},
 }));
 
-vi.mock('@alga-psa/billing/services', () => ({
-  ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
-}));
+vi.mock('@alga-psa/billing/services', async () => {
+  const { ContractTemplateLineNotFoundError, ContractTemplateLineValidationError } = await import(
+    '@alga-psa/billing/repositories/contractTemplateLineRepository'
+  );
+  return {
+    ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+    ContractTemplateLineNotFoundError,
+    ContractTemplateLineValidationError,
+  };
+});
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishEvent: (...args: any[]) => publishEvent(...args),

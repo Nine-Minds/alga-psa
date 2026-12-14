@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { isUnitOfMeasureCode } from '@alga-psa/core/unitOfMeasure';
 import { INVOICE_FIELD_POLICY } from './invoiceFieldPolicy';
 import type { InvoiceCreateField, InvoiceFieldRule, InvoiceUpdateField } from './invoiceFieldPolicy';
 import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
@@ -69,6 +70,8 @@ const baseInvoiceItemSchema = z.object({
   contract_line_id: uuidSchema.optional(),
   description: z.string().min(1).max(500),
   quantity: z.number().min(0),
+  unit_code: z.string().refine(isUnitOfMeasureCode, 'Unknown unit of measure code').nullable().optional(),
+  unit_label: z.string().trim().min(1).max(128).nullable().optional(),
   unit_price: monetaryAmountSchema,
   total_price: monetaryAmountSchema,
   tax_amount: monetaryAmountSchema,

@@ -15,6 +15,7 @@ const getDetailedContractLinesMock = vi.hoisted(() => vi.fn());
 const getContractAssignmentsMock = vi.hoisted(() => vi.fn());
 const getTemplateLineServicesMock = vi.hoisted(() => vi.fn());
 const updateContractLineRateMock = vi.hoisted(() => vi.fn());
+const updateContractLineMock = vi.hoisted(() => vi.fn());
 const updateContractMock = vi.hoisted(() => vi.fn());
 const realDialog = vi.hoisted(() => ({ Component: null as null | React.ComponentType<any> }));
 const route = vi.hoisted(() => ({ contractId: 'template-1' }));
@@ -35,6 +36,10 @@ vi.mock('@alga-psa/billing/actions/contractActions', () => ({
   getContractAssignments: async (...args: unknown[]) => getContractAssignmentsMock(...args),
   updateContract: async (...args: unknown[]) => updateContractMock(...args),
   updateContractLineRate: async (...args: unknown[]) => updateContractLineRateMock(...args),
+}));
+
+vi.mock('@alga-psa/billing/actions/contractLineAction', () => ({
+  updateContractLine: async (...args: unknown[]) => updateContractLineMock(...args),
 }));
 
 vi.mock('@alga-psa/billing/actions/contractLineServiceActions', () => ({
@@ -91,7 +96,7 @@ const SERVICE_ID = 'service-seat-1';
 // whatever the tenant default currency is.
 const EUR = (amount: string) => new RegExp(`€\\s*${amount}|${amount}\\s*€`);
 
-function primeTemplate(opts: { unitRate: number | null; lineRate?: number | null; currency?: string }) {
+function primeTemplate(opts: { unitRate: number | null; lineRate?: number | null; currency?: string; enableProration?: boolean }) {
   getContractByIdMock.mockResolvedValue({
     tenant: 'tenant-1',
     contract_id: 'template-1',
@@ -120,6 +125,7 @@ function primeTemplate(opts: { unitRate: number | null; lineRate?: number | null
       billing_frequency: 'monthly',
       billing_timing: 'arrears',
       rate: opts.lineRate ?? null,
+      enable_proration: opts.enableProration ?? false,
     },
   ]);
   getContractAssignmentsMock.mockResolvedValue([]);
@@ -335,5 +341,38 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
 
     expect(await screen.findByRole('button', { name: 'Manage Services' })).toBeInTheDocument();
     expect(screen.queryByText(/Fixed Fee Rate:/)).not.toBeInTheDocument();
+  });
+
+  it('displays enable_proration on Fixed template lines and saves proration toggle through ContractLineEditDialog', async () => {
+    primeTemplate({ unitRate: 25000, lineRate: 10000, enableProration: false });
+    updateContractLineRateMock.mockResolvedValue({});
+    updateContractLineMock.mockResolvedValue({ contract_line_id: 'line-1', enable_proration: true });
+
+    renderDetail();
+
+    // Template Composition shows proration status
+    const compositionProration = await screen.findByTestId('template-composition-line-proration-line-1');
+    expect(compositionProration).toHaveTextContent('Partial-period adjustment: Disabled');
+
+    // Manage Services also shows proration status and allows editing it
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    const managerProration = await screen.findByTestId('template-line-proration-line-1');
+    expect(managerProration).toHaveTextContent('Partial-period adjustment: Disabled');
+
+    fireEvent.click(document.getElementById('edit-rate-line-1') as HTMLElement);
+    await vi.waitFor(() => expect(document.getElementById('contract-line-enable-proration')).not.toBeNull());
+    const prorationSwitch = document.getElementById('contract-line-enable-proration') as HTMLElement;
+    expect(prorationSwitch).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(prorationSwitch);
+    expect(prorationSwitch).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await vi.waitFor(() => expect(updateContractLineMock).toHaveBeenCalled());
+    expect(updateContractLineMock).toHaveBeenCalledWith('line-1', {
+      invoice_line_subtitle: null,
+      enable_proration: true,
+    });
   });
 });
