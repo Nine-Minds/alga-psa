@@ -397,6 +397,18 @@ describe('S41 — requesting equipment through a service request', () => {
     await approveCheckout(db, tenant, checkout.checkout_id, { actorUserId: approverUserId });
     expect((await checkoutsFor(productId))[0].state).toBe('open');
     expect(await stockOnHand()).toBe(4);
+
+    // A re-run of the same submission files nothing more.
+    expect((await applyMapping(result.submissionId)).results[0]).toMatchObject({ status: 'skipped_no_change' });
+    expect(await checkoutsFor(productId)).toHaveLength(1);
+
+    // A second request for another unit is its own request, while the first is still held.
+    const again = await submit(`product:${productId}`);
+    expect((await applyMapping(again.submissionId)).results[0]).toMatchObject({ status: 'applied' });
+    const requests = await checkoutsFor(productId);
+    expect(requests.map((row) => row.state).sort()).toEqual(['open', 'requested']);
+    await applyMapping(again.submissionId);
+    expect(await checkoutsFor(productId)).toHaveLength(2);
   });
 
   describe('the destination re-validates when the mapping runs', () => {

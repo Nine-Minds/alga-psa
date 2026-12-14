@@ -45,14 +45,23 @@ const TARGET_FIELD: MappingTargetField = {
   requiredPermission: CHECKOUT_PERMISSION,
 };
 
-/** An open or requested request-source checkout of this item already held by this contact. */
+/** The checkout note that ties a request-source checkout to the submission that filed it. */
+const requestNote = (submissionId: string) => `Service request ${submissionId}`;
+
+/**
+ * The outstanding request-source checkout that makes applying this answer a no-op.
+ * An asset can be held only once, so any open or requested one of it for this contact counts.
+ * Products are counted stock: a contact may ask again for another unit, so only a re-run of
+ * the same submission is a duplicate.
+ */
 async function findExistingRequest(
   knex: MappingResolveContext['knex'],
   tenant: string,
   ref: { kind: string; id: string },
   contactId: string,
+  submissionId: string,
 ) {
-  return tenantDb(knex, tenant)
+  const query = tenantDb(knex, tenant)
     .table('checkouts')
     .where({
       item_kind: ref.kind,
@@ -62,8 +71,11 @@ async function findExistingRequest(
       source: 'request',
     })
     .whereIn('state', ['requested', 'open'])
-    .whereNull('checked_in_at')
-    .first('checkout_id', 'state');
+    .whereNull('checked_in_at');
+  if (ref.kind === 'product') {
+    query.andWhere('checkout_note', requestNote(submissionId));
+  }
+  return query.first('checkout_id', 'state');
 }
 
 const fail = (
@@ -139,7 +151,7 @@ export const equipmentCheckoutDestinationProvider: MappingDestinationProvider = 
     const afterValue = targetDisplay;
 
     // A re-run of the mapping must not file the same request twice.
-    const existing = await findExistingRequest(knex, tenant, ref, contactId);
+    const existing = await findExistingRequest(knex, tenant, ref, contactId, submission.submissionId);
     if (existing) {
       return {
         status: 'skipped_no_change',
@@ -172,7 +184,7 @@ export const equipmentCheckoutDestinationProvider: MappingDestinationProvider = 
         source: 'request',
         quantity: 1,
         stockLocationId,
-        note: `Service request ${submission.submissionId}`,
+        note: requestNote(submission.submissionId),
       },
     );
 
