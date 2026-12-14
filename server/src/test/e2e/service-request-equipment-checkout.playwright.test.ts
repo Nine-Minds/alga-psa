@@ -23,9 +23,10 @@
  * Against an already-running server (`PLAYWRIGHT_SKIP_WEB_SERVER=true BASE_URL=... NEXTAUTH_URL=...`),
  * start that server with the same two variables.
  *
- * NOT EXECUTED when it was written: it needs the running app server, which the S41 work order did
- * not allow starting. Selectors for the portal select and the MSP submission list were written from
- * the source and need a first real run to confirm.
+ * Each test creates its own tenant, and FEATURE_FLAG_TENANTS__ASSET_CHECKOUT has no wildcard and is
+ * authoritative when set, so the server under test must run with DISABLE_FEATURE_FLAGS=true and without
+ * that targeting variable. Against such a server the run also needs the server's NEXTAUTH_URL and
+ * NEXTAUTH_SECRET (the session cookie is minted here) and DB_* pointing at the server's database.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { tenantDb } from '@alga-psa/db';
@@ -53,8 +54,9 @@ const MSP_PERMISSIONS: Permission[] = [
   { resource: 'client', action: 'read' },
   { resource: 'contact', action: 'read' },
   { resource: 'ticket', action: 'read' },
-  { resource: 'service_request', action: 'read' },
-  { resource: 'service_request', action: 'update' },
+  // The service-request editor, its submissions and Apply mapping are gated by the `service` resource.
+  { resource: 'service', action: 'read' },
+  { resource: 'service', action: 'update' },
   { resource: 'inventory', action: 'read' },
   { resource: 'inventory', action: 'update' },
 ];
@@ -239,12 +241,9 @@ test.describe('Contacts request equipment through a service request (T030)', () 
       // 4. The MSP applies the answer mapping from the submission's detail.
       await signInAs(page, db, admin.tenant, admin.adminUser);
       await page.goto(`${getBaseUrl()}/msp/service-requests/${definitionId}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-      await page.getByText('Request equipment').first().waitFor({ timeout: 30_000 });
+      // Open the submission from the editor's Submissions list; its detail hosts the answer-mapping panel.
+      await page.locator(`#service-request-submission-detail-${submission.submission_id}`).click({ timeout: 30_000 });
       const applyButton = page.locator(`#service-request-submission-mapping-apply-${submission.submission_id}`);
-      if (!(await applyButton.isVisible().catch(() => false))) {
-        // Open the submission from the editor's submissions list.
-        await page.getByText(submission.submission_id.slice(0, 8), { exact: false }).first().click({ timeout: 20_000 }).catch(() => undefined);
-      }
       await expect(applyButton).toBeVisible({ timeout: 30_000 });
       await applyButton.click();
 
@@ -367,10 +366,8 @@ test.describe('Contacts request equipment through a service request (T030)', () 
       // The MSP applies the mapping: a requested product checkout, no stock moved yet.
       await signInAs(page, db, admin.tenant, admin.adminUser);
       await page.goto(`${getBaseUrl()}/msp/service-requests/${definitionId}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      await page.locator(`#service-request-submission-detail-${submission.submission_id}`).click({ timeout: 30_000 });
       const applyButton = page.locator(`#service-request-submission-mapping-apply-${submission.submission_id}`);
-      if (!(await applyButton.isVisible().catch(() => false))) {
-        await page.getByText(submission.submission_id.slice(0, 8), { exact: false }).first().click({ timeout: 20_000 }).catch(() => undefined);
-      }
       await expect(applyButton).toBeVisible({ timeout: 30_000 });
       await applyButton.click();
       await expect
