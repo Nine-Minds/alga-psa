@@ -45,6 +45,9 @@ export interface SharedWorkSchedulingProvider {
     id?: string; occurrenceStart?: string; start?: string; end?: string; userId?: string; afterEntryId?: string;
     calendar?: { start: string; end: string; technicianIds?: string[]; calendarIds?: string[]; afterEntryId?: string };
   }): Promise<Hit<{ entries: any[]; hasMore: boolean; nextCursor: string | null }>>;
+  canReadScheduleReminder(db: Knex.Transaction, tenant: string, userId: string,
+    source: Pick<IScheduleEntry, 'entry_id' | 'work_item_type' | 'work_item_id'>
+  ): Promise<Hit<{ allowed: boolean }>>;
   commandSchedule(db: Knex, tenant: string, input: ScheduleCommandInput, identify: SharedWorkIdentify,
     publish: ScheduleEventPublisher): Promise<Hit<{ entry: any | null }>>;
   readAppointmentRequests(db: Knex, tenant: string, identify: SharedWorkIdentify,

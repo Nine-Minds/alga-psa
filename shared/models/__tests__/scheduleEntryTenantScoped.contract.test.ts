@@ -46,7 +46,8 @@ describe('schedule entry model tenant-scoped query contract', () => {
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)");
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'schedule_entry_assignees', tenant)");
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'users', tenant)");
-    expect(helperAndRecurrenceSection).toContain('getScheduleRecurrenceHolidays(knexOrTrx, tenant, start, end)');
+    // Recurrence holiday expansion moved to the bounded calendar reader; the model
+    // helper still scopes its own holiday table root structurally below.
     expect(recurrenceHolidaySection).toContain("tenantScopedTable(knexOrTrx, 'holidays', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('schedule_entries.tenant', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('schedule_entry_assignees.tenant', tenant)");

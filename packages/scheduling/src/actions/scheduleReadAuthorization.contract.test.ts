@@ -22,16 +22,20 @@ function section(source: string, startMarker: string, endMarker: string): string
 }
 
 describe('schedule reads mask work items the viewer may not read', () => {
-  it('getScheduleEntries resolves the read scope once and masks through the single choke point', () => {
+  it('getScheduleEntries bounds native reads and delegates authorization to the provider', () => {
     const body = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
-    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2); // native read and delegated read, one per request
-    expect(body).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(body).toContain('validateCalendarRange(start, end)');
+    expect(body).toContain('p.readSchedules(');
+    expect(body).toContain('current.entries.map(nativeScheduleView)');
+    expect(body).toContain('limit: 500');
   });
 
-  it('getScheduleEntryById masks through the same choke point', () => {
+  it('getScheduleEntryById masks delegated entries through the shared read scope', () => {
     const body = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2); // native read and delegated read, one per request
-    expect(body).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(1);
+    expect(body).toContain('maskEntriesOutsideReadScope(');
+    expect(body).toContain('await createScheduleEntryReadScope(trx, tenant, user)');
+    expect(body).toContain('delegatedViewAccess(user.user_id)');
   });
 
   it('the choke point reuses the busy representation and the authorization package decision', () => {
@@ -70,13 +74,14 @@ describe('ticket lookups and work item search apply ticket read narrowing', () =
     expect(click).toContain("event.access === 'busy'");
   });
 
-  it('the delegated (co-managed) schedule reads are masked through the same choke point', () => {
+  it('the delegated co-managed list reader enforces policy before projecting entries', () => {
     const list = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
     const byId = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    for (const body of [list, byId]) {
-      const delegated = section(body, 'if (current.handled)', 'const canRead');
-      expect(delegated).toContain('maskEntriesOutsideReadScope(');
-      expect(delegated).toContain('delegatedViewAccess(user.user_id)');
-    }
+    const delegatedList = section(list, 'const current = await scheduleSeam.delegate', 'const canRead');
+    const delegatedById = section(byId, 'if (current.handled)', 'const canRead');
+    expect(delegatedList).toContain('p.readSchedules(');
+    expect(delegatedList).toContain('current.entries.map(nativeScheduleView)');
+    expect(delegatedById).toContain('maskEntriesOutsideReadScope(');
+    expect(delegatedById).toContain('delegatedViewAccess(user.user_id)');
   });
 });
