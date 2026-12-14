@@ -6,6 +6,7 @@ import TaskForm from '../TaskForm';
 import { ProjectDataSourceProvider } from '../../context/ProjectDataSourceContext';
 import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
 import * as projectTaskActions from '../../actions/projectTaskActions';
+import * as tagActions from '@alga-psa/tags/actions';
 import type { IProjectPhase, ProjectStatus } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TicketIntegrationProvider, type TicketIntegrationContextType } from '../../context/TicketIntegrationContext';
@@ -38,6 +39,8 @@ let lastTaskTicketLinksProps: any = null;
 let lastTaskDocumentsProps: any = null;
 let liveEditorBlocks: any[] | undefined;
 let descriptionSource = nativeProjectDataSource;
+let pendingDependencies: any[] = [];
+let lastTagPickerProps: any = null;
 
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
@@ -85,9 +88,20 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 
 vi.mock('@alga-psa/tags/components', () => ({
-  QuickAddTagPicker: () => null,
+  QuickAddTagPicker: (props: any) => { lastTagPickerProps = props; return null; },
   TagManager: () => null,
 }));
+
+vi.mock('../TaskDependencies', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react');
+  return { TaskDependencies: forwardRef((_props, ref) => {
+    useImperativeHandle(ref, () => ({
+      hasPendingChanges: () => false,
+      getPendingDependencies: () => pendingDependencies,
+    }));
+    return <div data-testid="task-dependencies" />;
+  }) };
+});
 
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   __esModule: true,
@@ -110,7 +124,8 @@ vi.mock('@alga-psa/teams/actions', () => ({
 vi.mock('@alga-psa/tags/actions', () => ({
   findTagsByEntityId: vi.fn().mockResolvedValue([]),
   createTagsForEntity: vi.fn().mockResolvedValue([]),
-  isTagActionError: () => false,
+  deleteTag: vi.fn(),
+  isTagActionError: (value: any) => Boolean(value?.permissionError || value?.actionError),
 }));
 
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -145,6 +160,7 @@ vi.mock('../../actions/projectTaskActions', () => ({
   duplicateTaskToPhase: vi.fn(),
   getTaskDependencies: vi.fn(),
   addTaskDependency: vi.fn(),
+  removeTaskDependency: vi.fn(),
   getEffectiveTaskService: vi.fn().mockResolvedValue({ inherited: null }),
   getTaskTypes: (...args: unknown[]) => getTaskTypesMock(...args)
 }));
@@ -257,6 +273,13 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
   let mockCtx: TicketIntegrationContextType;
 
   beforeEach(() => {
+    pendingDependencies = [];
+    lastTagPickerProps = null;
+    vi.mocked(tagActions.findTagsByEntityId).mockReset().mockResolvedValue([]);
+    vi.mocked(tagActions.createTagsForEntity).mockReset().mockResolvedValue([]);
+    vi.mocked(tagActions.deleteTag).mockReset();
+    vi.mocked(projectTaskActions.addTaskDependency).mockReset();
+    vi.mocked(projectTaskActions.removeTaskDependency).mockReset();
     liveEditorBlocks = undefined;
     descriptionSource = nativeProjectDataSource;
     mockCtx = createMockTicketIntegration();
@@ -712,6 +735,126 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(projectTaskActions.getTaskTicketLinksAction).toHaveBeenCalledWith('task-1');
     if (change === 'remove') expect(projectTaskActions.deleteTaskTicketLinkAction).toHaveBeenCalledWith('persisted-link');
     else expect(projectTaskActions.setTicketLinkBillingAction).toHaveBeenLastCalledWith('persisted-link', false);
+  });
+
+  it.each([
+    ['remove', 'blocks'],
+    ['replace', 'blocked_by'],
+    ['replace', 'related_to'],
+    ['lost dependency add', 'blocks'],
+    ['lost dependency add', 'blocked_by'],
+    ['lost dependency add', 'related_to'],
+    ['lost tag add', 'blocks'],
+    ['partial tag add', 'blocks'],
+    ['lost removal', 'blocked_by'],
+    ['denied removal', 'blocks'],
+    ['denied read', 'blocks'],
+  ])('reconciles persisted dependencies and tags on create retry: %s (%s)', async (change, dependencyType) => {
+    getProjectDetailsMock.mockResolvedValue({ tasks: [{ ...existingTask, task_id: 'target-1' }] });
+    let savedDependencies: any[] = [];
+    let savedTags: any[] = [];
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    if (!['lost dependency add', 'lost tag add', 'partial tag add'].includes(change)) {
+      discard.mockRejectedValueOnce(new Error('Image reconciliation response lost'));
+    }
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    descriptionSource = { ...nativeProjectDataSource,
+      tasks: { ...nativeProjectDataSource.tasks, get: vi.fn().mockResolvedValue(existingTask) },
+      descriptionUploads: { upload: vi.fn().mockResolvedValue({ success: true, document: { document_id: 'image', file_id: 'file', mime_type: 'image/png' } }), status, discard },
+    };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementation(async () => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return existingTask as any;
+    });
+    vi.mocked(projectTaskActions.getTaskDependencies).mockImplementation(async () => ({
+      predecessors: savedDependencies.filter(dep => dep.successor_task_id === 'task-1'),
+      successors: savedDependencies.filter(dep => dep.predecessor_task_id === 'task-1'),
+    }));
+    vi.mocked(projectTaskActions.addTaskDependency).mockImplementation(async (from, to, type) => {
+      const dependency = {
+        dependency_id: `saved-${to}-${type}`,
+        predecessor_task_id: type === 'blocked_by' ? to : from,
+        successor_task_id: type === 'blocked_by' ? from : to,
+        dependency_type: type === 'blocked_by' ? 'blocks' : type,
+      };
+      if (savedDependencies.some(dep => dep.dependency_id === dependency.dependency_id)) throw new Error('This dependency already exists.');
+      savedDependencies.push(dependency);
+      if (change === 'lost dependency add') throw new Error('Dependency response lost after commit');
+      return dependency as any;
+    });
+    vi.mocked(projectTaskActions.removeTaskDependency).mockImplementation(async id => {
+      savedDependencies = savedDependencies.filter(dep => dep.dependency_id !== id);
+      if (change === 'lost removal') throw new Error('Dependency removal response lost');
+    });
+    vi.mocked(tagActions.findTagsByEntityId).mockImplementation(async () => [...savedTags]);
+    vi.mocked(tagActions.createTagsForEntity).mockImplementation(async (id, type, tags) => {
+      const added = tags.map(tag => ({ ...tag, tag_id: `saved-${tag.tag_text}`, tagged_id: id, tagged_type: type }));
+      if (added.some(tag => savedTags.some(saved => saved.tag_id === tag.tag_id))) throw new Error('Duplicate tag mapping');
+      savedTags.push(...added);
+      if (change === 'lost tag add') throw new Error('Tag response lost after commit');
+      // The batch helper can omit a committed tag after an individual action fails.
+      if (change === 'partial tag add') return [];
+      return added;
+    });
+    vi.mocked(tagActions.deleteTag).mockImplementation(async id => {
+      savedTags = savedTags.filter(tag => tag.tag_id !== id);
+      if (change === 'lost removal') throw new Error('Tag removal response lost');
+    });
+    pendingDependencies = [{ targetTaskId: 'target-1', dependencyType }];
+    const onClose = vi.fn();
+    const onSubmit = vi.fn();
+    const { container } = renderForm({ mode: 'create', task: undefined, onClose, onSubmit });
+    await screen.findByTestId('task-dependencies');
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Task with collections' } });
+    act(() => lastTagPickerProps.onPendingTagsChange([{ tag_text: 'Original', isNew: true }]));
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    submit(container);
+    await waitFor(() => expect(tagActions.createTagsForEntity).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(savedDependencies).toHaveLength(1);
+    expect(savedTags).toHaveLength(1);
+
+    const replacing = change === 'replace';
+    const retaining = ['lost dependency add', 'lost tag add', 'partial tag add'].includes(change);
+    if (!retaining) {
+      // Keep the target but change direction/type, exercising normalization too.
+      pendingDependencies = replacing ? [{ targetTaskId: 'target-1', dependencyType: 'blocks' }] : [];
+      act(() => lastTagPickerProps.onPendingTagsChange(replacing ? [{ tag_text: 'Replacement', isNew: true }] : []));
+    }
+    if (change === 'denied removal') {
+      vi.mocked(projectTaskActions.removeTaskDependency).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(tagActions.deleteTag).mockResolvedValueOnce({ permissionError: 'Denied' });
+    }
+    if (change === 'denied read') {
+      vi.mocked(projectTaskActions.getTaskDependencies).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(tagActions.findTagsByEntityId).mockResolvedValueOnce({ permissionError: 'Denied' });
+    }
+    if (['lost removal', 'denied removal', 'denied read'].includes(change)) {
+      submit(container);
+      await waitFor(() => expect(tagActions.findTagsByEntityId).toHaveBeenCalledOnce());
+      await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    }
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
+    expect(descriptionSource.descriptionUploads!.upload).toHaveBeenCalledOnce();
+    expect(projectTaskActions.getTaskDependencies).toHaveBeenCalledWith('task-1');
+    expect(tagActions.findTagsByEntityId).toHaveBeenCalledWith('task-1', 'project_task');
+    expect(savedTags.map(tag => tag.tag_text)).toEqual(retaining ? ['Original'] : replacing ? ['Replacement'] : []);
+    expect(savedDependencies).toHaveLength(retaining || replacing ? 1 : 0);
+    if (replacing) expect(savedDependencies[0]).toMatchObject({ predecessor_task_id: 'task-1', successor_task_id: 'target-1', dependency_type: 'blocks' });
+    expect(projectTaskActions.addTaskDependency).toHaveBeenCalledTimes(replacing ? 2 : 1);
+    expect(tagActions.createTagsForEntity).toHaveBeenCalledTimes(replacing ? 2 : 1);
+    expect(tagActions.deleteTag).toHaveBeenCalledTimes(retaining ? 0 : change === 'denied removal' ? 2 : 1);
+    expect(projectTaskActions.removeTaskDependency).toHaveBeenCalledTimes(retaining ? 0 : change === 'denied removal' ? 2 : 1);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ tags: savedTags }));
+    expect(projectTaskActions.updateTaskWithChecklist).toHaveBeenLastCalledWith('task-1', expect.objectContaining({
+      description_rich_text: expect.stringContaining('/api/documents/view/file'),
+    }), expect.any(Object));
   });
 
   it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {

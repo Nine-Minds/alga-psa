@@ -31,10 +31,11 @@ import {
   duplicateTaskToPhase,
   getTaskDependencies,
   addTaskDependency,
+  removeTaskDependency,
   getEffectiveTaskService
 } from '../actions/projectTaskActions';
 import { getCurrentUser, getUserAvatarUrlsBatchAction, searchUsersForMentions } from '@alga-psa/user-composition/actions';
-import { findTagsByEntityId, createTagsForEntity, isTagActionError } from '@alga-psa/tags/actions';
+import { findTagsByEntityId, createTagsForEntity, deleteTag, isTagActionError } from '@alga-psa/tags/actions';
 import { QuickAddTagPicker, TagManager } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -1245,12 +1246,27 @@ export default function TaskForm({
               setPendingDocuments([]);
             }
 
-            // Save pending dependencies
-            // Always pass new task as predecessor — addTaskDependency handles the swap for 'blocked_by'
+            // Reconcile against persisted dependencies on retry, including adds
+            // or removals whose responses were lost after committing.
             if (dependenciesRef.current) {
               const pendingDeps = dependenciesRef.current.getPendingDependencies();
+              const savedDeps = recoveredTask ? await getTaskDependencies(createdTaskId) : { predecessors: [], successors: [] };
+              if (isReturnedActionError(savedDeps)) throw new Error(getErrorMessage(savedDeps));
+              const persistedDeps = [...savedDeps.predecessors, ...savedDeps.successors];
+              const matchesDependency = (saved: IProjectTaskDependency, pending: typeof pendingDeps[number]) =>
+                saved.predecessor_task_id === (pending.dependencyType === 'blocked_by' ? pending.targetTaskId : createdTaskId)
+                && saved.successor_task_id === (pending.dependencyType === 'blocked_by' ? createdTaskId : pending.targetTaskId)
+                && saved.dependency_type === (pending.dependencyType === 'blocked_by' ? 'blocks' : pending.dependencyType);
+              for (const saved of persistedDeps) {
+                if (!pendingDeps.some(dep => matchesDependency(saved, dep))) {
+                  const removalResult = await removeTaskDependency(saved.dependency_id);
+                  if (isReturnedActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
               for (const dep of pendingDeps) {
-                const dependencyResult = await finishCreateWork(`dependency:${dep.targetTaskId}:${dep.dependencyType}`, () => addTaskDependency(createdTaskId, dep.targetTaskId, dep.dependencyType, 0, undefined));
+                if (persistedDeps.some(saved => matchesDependency(saved, dep))) continue;
+                // The action normalizes 'blocked_by' by swapping the tasks.
+                const dependencyResult = await addTaskDependency(createdTaskId, dep.targetTaskId, dep.dependencyType, 0, undefined);
                 if (isReturnedActionError(dependencyResult)) {
                   throw new Error(getErrorMessage(dependencyResult));
                 }
@@ -1261,13 +1277,25 @@ export default function TaskForm({
             linkingFailed = true;
           }
 
-          // Create tags for the new task (always attempt, even if linking failed)
+          // Reconcile tags even when another linking step failed. Read mappings
+          // on retry instead of trusting cached additions or their responses.
           let createdTags: typeof resultTask.tags = [];
-          if (pendingTags.length > 0) {
+          if (pendingTags.length > 0 || recoveredTask) {
             try {
-              createdTags = await finishCreateWork(`tags:${JSON.stringify(pendingTags)}`, () => createTagsForEntity(createdTaskId, 'project_task', pendingTags));
+              const savedTags = recoveredTask ? await findTagsByEntityId(createdTaskId, 'project_task') : [];
+              if (isTagActionError(savedTags)) throw new Error(getErrorMessage(savedTags));
+              for (const saved of savedTags) {
+                if (!pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text)) {
+                  const removalResult = await deleteTag(saved.tag_id);
+                  if (isTagActionError(removalResult)) throw new Error(getErrorMessage(removalResult));
+                }
+              }
+              const retainedTags = savedTags.filter(saved => pendingTags.some(tag => tag.tag_text.trim() === saved.tag_text));
+              const missingTags = pendingTags.filter(tag => !retainedTags.some(saved => saved.tag_text === tag.tag_text.trim()));
+              createdTags = [...retainedTags, ...(missingTags.length > 0
+                ? await createTagsForEntity(createdTaskId, 'project_task', missingTags)
+                : [])];
               if (createdTags.length < pendingTags.length) {
-                completedCreateWork.current.delete(`tags:${JSON.stringify(pendingTags)}`);
                 linkingFailed = true;
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
                   count: pendingTags.length - createdTags.length,
