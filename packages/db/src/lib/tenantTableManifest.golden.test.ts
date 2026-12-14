@@ -40,11 +40,12 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 667 unique ordered names, including catalog price books, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, saved source connections and conversation file tables', () => {
+  it('has 668 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, saved source connections and conversation file tables', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(667);
-    expect(new Set(order).size).toBe(667);
+    expect(order).toHaveLength(668);
+    expect(new Set(order).size).toBe(668);
     expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');

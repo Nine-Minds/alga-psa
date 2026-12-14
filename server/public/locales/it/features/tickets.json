@@ -2433,7 +2433,9 @@
       "projectTasks": "Attività di progetto",
       "timeAndBilling": "Tempo e fatturazione",
       "useContactLocation": "Usa la sede del contatto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactPhone": "Telefono del contatto",
+      "clientPhone": "Telefono del cliente"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",

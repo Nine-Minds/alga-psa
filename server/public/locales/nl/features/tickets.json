@@ -2433,7 +2433,9 @@
       "useContactLocation": "Locatie van contactpersoon gebruiken",
       "remote": "Op afstand",
       "acrossEntries_few": "over {{count}} registraties",
-      "acrossEntries_many": "over {{count}} registraties"
+      "acrossEntries_many": "over {{count}} registraties",
+      "contactPhone": "Telefoon contactpersoon",
+      "clientPhone": "Telefoon klant"
     },
     "timeline": {
       "subtitle": "Reacties, tijd en systeemwijzigingen op één plek",
