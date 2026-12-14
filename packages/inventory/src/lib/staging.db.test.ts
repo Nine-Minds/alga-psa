@@ -1,3 +1,4 @@
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 /**
  * C6 project staging engine against the isolated migrated test DB. Every case runs in a transaction that
  * is always rolled back, except the concurrency case, which commits its own fixture and removes it.
@@ -468,6 +469,19 @@ describe('T004 SO fulfillment never poaches a project claim', () => {
 });
 
 describe('T005 install, undo and delete', () => {
+  it('does not publish a low-stock signal from an install rolled back with its outer test transaction', async () => {
+    const other = await makeLocation('Reserve warehouse');
+    const svc = await makeProduct({ onHand: 1 });
+    await trx()('product_inventory_settings').where({ tenant: TENANT, service_id: svc }).update({ reorder_point: 5 });
+    await recordStockMovement(trx(), TENANT, { movement_type: 'receipt', service_id: svc, quantity: 6, to_location_id: other, unit_cost: 500 });
+    const { projectId } = await makeProject();
+    const [line] = await reserve(projectId, svc, 4, { location_id: other });
+    await stageLines(db(), TENANT, [line.staging_line_id], USER);
+    const [result] = await installLines(db(), TENANT, [line.staging_line_id], USER);
+    expect(result.ok).toBe(true);
+    expect(testState.inventoryEvents).toHaveLength(0);
+  });
+
   it('low-stock signal after install names the claimed-from location, not the product default', async () => {
     const other = await withCommittedFixture(async () => {
       const other = await makeLocation('Reserve warehouse');
@@ -514,6 +528,17 @@ describe('T005 install, undo and delete', () => {
     const [again] = await installLines(db(), TENANT, [line.staging_line_id], USER);
     expect(again.ok).toBe(false);
     expect(await count('stock_movements', { service_id: svc, movement_type: 'consume' })).toBe(1);
+  });
+
+  it('serialized: delivers within the transaction but defers its asset link past this rolled-back test', async () => {
+    const svc = await makeProduct({ onHand: 2, serialized: true, createsAsset: true });
+    const { projectId } = await makeProject();
+    const [line] = await reserve(projectId, svc, 1);
+    const [result] = await installLines(db(), TENANT, [line.staging_line_id], USER);
+    expect(result.ok).toBe(true);
+    const unit = await trx()('stock_units').where({ tenant: TENANT, unit_id: line.unit_id }).first();
+    expect(unit).toMatchObject({ status: 'delivered', client_id: CLIENT, allocated_staging_line_id: null, location_id: null, asset_id: null });
+    expect(testState.assetLinks).toHaveLength(0);
   });
 
   it('serialized: delivers the claimed unit to the client and hands the asset link over after the material', async () => {
@@ -619,10 +644,10 @@ describe('T007 reserve, stage and pack are not consumption', () => {
 describe('T008 client-provided items', () => {
   it('never create stock units, movements or levels, and never become billable; another client’s asset is refused', async () => {
     const { projectId } = await makeProject();
-    const [asset] = await trx()('assets').insert({ tenant: TENANT, asset_tag: `CL-${randomUUID().slice(0, 6)}`, name: 'Client NAS', status: 'active', client_id: CLIENT, asset_type: 'unknown' }).returning('asset_id');
+    const [asset] = await insertTestAssets(trx(), { tenant: TENANT, asset_tag: `CL-${randomUUID().slice(0, 6)}`, name: 'Client NAS', status: 'active', client_id: CLIENT, asset_type: 'unknown' });
     const otherClient = randomUUID();
     await trx()('clients').insert({ tenant: TENANT, client_id: otherClient, client_name: 'Other client', billing_cycle: 'monthly' });
-    const [foreign] = await trx()('assets').insert({ tenant: TENANT, asset_tag: `OT-${randomUUID().slice(0, 6)}`, name: 'Not theirs', status: 'active', client_id: otherClient, asset_type: 'unknown' }).returning('asset_id');
+    const [foreign] = await insertTestAssets(trx(), { tenant: TENANT, asset_tag: `OT-${randomUUID().slice(0, 6)}`, name: 'Not theirs', status: 'active', client_id: otherClient, asset_type: 'unknown' });
 
     const before = { units: await count('stock_units'), moves: await count('stock_movements'), levels: await count('stock_levels'), materials: await count('project_materials') };
     await stagingRefusal(() => addClientLines(db(), TENANT, { project_id: projectId, items: [{ kind: 'client_asset', asset_id: foreign.asset_id }] }, USER), 'wrong_client');

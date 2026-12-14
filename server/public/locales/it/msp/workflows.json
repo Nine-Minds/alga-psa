@@ -535,7 +535,9 @@
         "renewal": "la data di decisione sul rinnovo del contratto",
         "contractEnd": "la data di fine del contratto",
         "warrantyEnd": "la data di fine garanzia dell’asset",
+        "licenseExpiration": "la data di scadenza della licenza (o la sua data di promemoria)",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
     }
@@ -740,6 +742,7 @@
       "pauseTitle": "Attivo: i nuovi eventi avviano esecuzioni. Fai clic per metterlo in pausa.",
       "pausedBadge": "In pausa",
       "activeBadge": "Attivo",
+      "autoPausedTitle": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}). Fai clic per attivarlo.",
       "runPausedReason": "In pausa: riprendi il workflow per eseguirlo.",
       "pauseTitleDate": "Attivo: le esecuzioni partono nelle date osservate da questo workflow. Fai clic per metterlo in pausa.",
       "resumeTitleDate": "In pausa: le date osservate non avviano esecuzioni. Fai clic per attivarlo.",
@@ -797,6 +800,7 @@
       "dateSourceRenewal": "Data di decisione sul rinnovo del contratto",
       "dateSourceContractEnd": "Data di fine del contratto",
       "dateSourceWarranty": "Fine garanzia dell’asset",
+      "dateSourceLicenseExpiration": "Scadenza della licenza",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
@@ -820,6 +824,7 @@
       "tenantTimezoneOption": "Fuso orario del tenant (predefinito)",
       "searchTimezones": "Cerca fusi orari",
       "inputDataEventPending": "Scegli l’evento qui sopra; i tuoi passaggi leggeranno i dati inviati da quell’evento.",
+      "dateSourceTicketDueDate": "Scadenza del ticket",
       "dateSourceTicketStatusAge": "Ticket nello stato da N giorni",
       "statusAgeStatus": "Stato",
       "statusAgeStatusPlaceholder": "Seleziona uno stato",
@@ -1098,6 +1103,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1285,6 +1294,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1313,6 +1326,10 @@
           "label": "CRM",
           "description": "Azioni CRM"
         },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
+        },
         "transform": {
           "label": "Trasforma",
           "description": "Azioni di trasformazione"
@@ -1328,6 +1345,10 @@
         "maintenance": {
           "label": "Manutenzione",
           "description": "Trova manutenzioni, collega ticket, completa o salta occorrenze e sospendi o riprendi piani."
+        },
+        "tags": {
+          "label": "Tag",
+          "description": "Aggiungi o rimuovi tag su ticket, clienti, contatti e altri record con tag."
         }
       },
       "noMatches": {
@@ -1393,6 +1414,7 @@
       "autoPauseFailureRate": "Pausa automatica sul tasso di errore",
       "failureRateThreshold": "Soglia del tasso di errore",
       "minRunsBeforeAutoPause": "Esecuzioni minime prima della pausa automatica",
+      "autoPausedNotice": "In pausa automatica dopo il {{rate}}% di errori ({{failed}} esecuzioni su {{finished}}).",
       "resizeHint": "Trascina per ridimensionare. Fai doppio clic per allargare o restringere."
     },
     "trigger": {
@@ -1576,7 +1598,6 @@
         "not_contains_ci": "non contiene senza distinzione tra maiuscole e minuscole",
         "starts_with": "inizia con",
         "ends_with": "termina con",
-        "not_contains": "non contiene",
         "not_starts_with": "non inizia con",
         "not_ends_with": "non termina con",
         "is_empty": "è vuoto",

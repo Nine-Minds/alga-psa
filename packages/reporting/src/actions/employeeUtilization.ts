@@ -6,8 +6,11 @@
  */
 
 import { scheduledHoursForRange, type WorkScheduleDay } from '@alga-psa/core/workSchedule';
+import type { ReportRosterScope } from '../catalog/reportCatalog';
+import type { ReportDateRange } from './reportRange';
 
-export type UtilizationRangeDays = 7 | 30 | 90;
+/** Inclusive day count of the reported window: a preset, or a custom span. */
+export type UtilizationRangeDays = number;
 
 /**
  * Where a user's capacity came from, so the UI can explain a denominator
@@ -17,6 +20,13 @@ export type CapacitySource = 'schedule' | 'weekly' | null;
 
 export interface EmployeeUtilizationReport {
   rangeDays: UtilizationRangeDays;
+  /** The custom window that was asked for, or null for a rolling preset. */
+  range: ReportDateRange | null;
+  /**
+   * Whose rows the table holds: everyone, the people the caller manages, or the caller alone. The hub
+   * labels the report accordingly rather than letting a narrowed utilization table read as the team's.
+   */
+  rosterScope: ReportRosterScope;
   summary: {
     activeUsers: number;
     usersWithoutCapacity: number;
@@ -97,6 +107,8 @@ export function buildEmployeeUtilizationReport(
   rows: EmployeeUtilizationInputRow[],
   rangeDays: UtilizationRangeDays,
   rangeEndDate: string,
+  range: ReportDateRange | null = null,
+  rosterScope: ReportRosterScope = 'all',
 ): EmployeeUtilizationReport {
   const byUser = rows.map((row) => {
     const workedHours = minutesToHours(row.workedMinutes);
@@ -136,6 +148,8 @@ export function buildEmployeeUtilizationReport(
 
   return {
     rangeDays,
+    range,
+    rosterScope,
     summary: {
       activeUsers: byUser.length,
       usersWithoutCapacity: byUser.length - withCapacity.length,

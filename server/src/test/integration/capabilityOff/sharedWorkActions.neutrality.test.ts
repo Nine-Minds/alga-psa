@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * A2/A3 neutrality at the action level. The real exported actions run with their collaborators
  * mocked at the process boundary; the real seams and capability evaluator decide the route.
  *
- * - psa path (Kansas flag-off, Emerald flag-on-no-entitlement, FORCE off): the spy provider is
+ * - psa path (Kansas unregistered, Emerald registered-but-empty, FORCE off): the spy provider is
  *   never called, the knex stand-in is never used by the dispatcher, and the native body runs.
  * - served path: the spy provider is called, and the native body does not run.
  */
@@ -69,7 +69,7 @@ import {
   generateTeamsMeetingForApprovedRequest,
 } from '../../../../../packages/scheduling/src/actions/appointmentRequestManagementActions';
 import {
-  addInteraction, getInteractionsPage, updateInteraction, deleteInteraction,
+  addInteraction, getInteractionsPage, getInteractionsForEntity, getRecentInteractions, updateInteraction, deleteInteraction,
 } from '../../../../../packages/clients/src/actions/interactionActions';
 import { getOnlineMeetingForInteraction } from '../../../../../packages/clients/src/actions/onlineMeetingActions';
 
@@ -97,6 +97,9 @@ const cases: Case[] = [
   { name: 'generateTeamsMeetingForApprovedRequest', verb: 'generateAppointmentMeeting', nativeSignals: ['hasPermission'], run: () => (generateTeamsMeetingForApprovedRequest as any)(UUID) },
   { name: 'addInteraction', verb: 'createInteraction', nativeSignals: ['withTransaction'], run: () => (addInteraction as any)(interactionData) },
   { name: 'getInteractionsPage', verb: 'readInteractions', nativeSignals: ['withTransaction'], run: () => (getInteractionsPage as any)({}) },
+  // The client read scope belongs to the native read: no authorization query runs ahead of its transaction.
+  { name: 'getInteractionsForEntity', verb: 'readInteractions', nativeSignals: ['withTransaction'], run: () => (getInteractionsForEntity as any)(UUID, 'client') },
+  { name: 'getRecentInteractions', verb: 'readInteractions', nativeSignals: ['withTransaction'], run: () => (getRecentInteractions as any)({}) },
   { name: 'updateInteraction', verb: 'updateInteraction', nativeSignals: ['withTransaction'], run: () => (updateInteraction as any)(UUID, { title: 'x' }) },
   { name: 'deleteInteraction', verb: 'deleteInteraction', nativeSignals: ['withTransaction'], run: () => (deleteInteraction as any)(UUID) },
   { name: 'getOnlineMeetingForInteraction', verb: 'readInteractionMeeting', nativeSignals: ['OnlineMeetingModel.getByInteractionId'], run: () => (getOnlineMeetingForInteraction as any)(UUID) },
@@ -118,8 +121,8 @@ const reachedNative = (signals: string[]) => signals.every(s => native.reached.m
 const swallow = async (run: () => Promise<unknown>) => { try { await run(); } catch { /* the native body may throw once it is reached */ } };
 
 describe.each([
-  ['Kansas (flag off, nothing participates)', () => undefined],
-  ['Emerald (flag on, no entitlement)', () => registerCapabilityParticipation('co-managed', async () => new Set<string>())],
+  ['Kansas (no resolver, nothing participates)', () => undefined],
+  ['Emerald (resolver registered, nobody participates)', () => registerCapabilityParticipation('co-managed', async () => new Set<string>())],
   ['participating tenant with FORCE_CAPABILITIES=co-managed:off', () => {
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds));
     process.env.FORCE_CAPABILITIES = 'co-managed:off'; clearCapabilityCache();
@@ -140,5 +143,16 @@ describe('participating tenant', () => {
     await swallow(run);
     expect(spies[verb]).toHaveBeenCalledTimes(1);
     expect(native.reached).not.toHaveBeenCalled();
+  });
+});
+
+describe('participating tenant, delegated schedule entries', () => {
+  it('getScheduleEntries still masks a non-empty delegated result through the viewer read scope', async () => {
+    registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds));
+    spies.readSchedules.mockResolvedValueOnce({ ...hit, entries: [hit.entry] });
+    await swallow(() => (getScheduleEntries as any)(start, end));
+    expect(spies.readSchedules).toHaveBeenCalledTimes(1);
+    // The masking pass opens its transaction; the native permission and calendar checks never run.
+    expect(native.reached.mock.calls.map(([name]) => name)).toEqual(['withTransaction']);
   });
 });

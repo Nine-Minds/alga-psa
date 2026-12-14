@@ -17,7 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DataTableSkeleton from '@alga-psa/ui/components/skeletons/DataTableSkeleton';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -248,11 +248,12 @@ export function CannedResponsesPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full max-w-sm">
-          <Input
+          <SearchInput
             id="canned-responses-search"
-            type="search"
+            className="w-full"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
+            onClear={() => setSearchText('')}
             placeholder={t('cannedResponses.list.searchPlaceholder', 'Search name, category or text…')}
             aria-label={t('cannedResponses.list.searchLabel', 'Search canned responses')}
           />

@@ -1,4 +1,4 @@
-import type { Knex } from 'knex';
+import type { SurveyQuerySource } from './surveyScope';
 
 import {
   type SurveyDashboardData,
@@ -9,7 +9,7 @@ import {
 import SurveyAnalyticsService from './SurveyAnalyticsService';
 
 async function getDashboardData(
-  knex: Knex,
+  knex: SurveyQuerySource,
   tenantId: string,
   filters?: SurveyDashboardFilters
 ): Promise<SurveyDashboardData> {
@@ -31,7 +31,7 @@ async function getDashboardData(
 }
 
 async function getClientSummary(
-  knex: Knex,
+  knex: SurveyQuerySource,
   tenantId: string,
   clientId: string
 ): Promise<SurveyClientSatisfactionSummary | null> {
@@ -39,7 +39,7 @@ async function getClientSummary(
 }
 
 async function getTicketSummary(
-  knex: Knex,
+  knex: SurveyQuerySource,
   tenantId: string,
   ticketId: string
 ): Promise<SurveyTicketSatisfactionSummary | null> {

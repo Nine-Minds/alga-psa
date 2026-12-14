@@ -64,7 +64,12 @@ function getCachedOrFetch(params: {
   }
 
   // Create new request and cache it
-  const promise = searchServiceCatalogForPicker(params);
+  // Denied/failed searches degrade to an empty list instead of crashing the picker.
+  const promise = searchServiceCatalogForPicker(params).then((result) =>
+    isActionMessageError(result) || isActionPermissionError(result)
+      ? { items: [], totalCount: 0 }
+      : result
+  );
   requestCache.set(cacheKey, { promise, timestamp: now });
 
   // Clean up old cache entries periodically

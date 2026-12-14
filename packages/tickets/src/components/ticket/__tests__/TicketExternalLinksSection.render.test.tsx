@@ -103,6 +103,24 @@ describe('TicketExternalLinksSection behaviour', () => {
     expect(anchor).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('shows the link title as the main text, with the system and reference beneath, and a safe link-out', () => {
+    render(
+      <TicketExternalLinksSection
+        id="ticket-external-links"
+        ticketId="t1"
+        initialLinks={[link({
+          system: 'hudu', external_id: '123', realm: null, relationship: 'reference', actor: null,
+          title: 'Patching runbook', url: 'https://docs.example.hudu.com/a/runbook-123',
+          display: { label: 'Hudu', icon: 'BookOpen', href: 'https://docs.example.hudu.com/a/runbook-123', realmLabel: null },
+        })]}
+      />,
+    );
+
+    expect(screen.getByText('Patching runbook')).toBeInTheDocument();
+    expect(screen.getByText('Hudu · 123')).toBeInTheDocument();
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://docs.example.hudu.com/a/runbook-123');
+  });
+
   it('T131: shows the no-URL fallback without inventing a link when no href resolves', () => {
     render(
       <TicketExternalLinksSection
@@ -175,6 +193,18 @@ describe('TicketExternalLinksSection behaviour', () => {
     await user.click(document.getElementById('ticket-external-links-dialog-save')!);
     await waitFor(() => expect(actionMocks.updateExternalLink).toHaveBeenCalledWith('l1',
       expect.objectContaining({ portal_visible: !portal_visible, relationship: 'origin' })));
+  });
+
+  it('edits the title and visibility of a URL-less imported identity', async () => {
+    actionMocks.listExternalSystems.mockResolvedValue([{ key: 'psa_import', label: 'Previous PSA', icon: 'ArrowLeftRight', allowTextIdentity: true, originCategory: 'other' }] as never);
+    const user = await openEdit(link({ system: 'psa_import', external_id: '10421', realm: 'mspmanager', url: null, portal_visible: true,
+      display: { label: 'Previous PSA', icon: 'ArrowLeftRight', href: null, realmLabel: null } }));
+    await user.type(document.getElementById('ticket-external-links-title')!, 'Legacy case');
+    await user.click(document.getElementById('ticket-external-links-visibility')!);
+    await user.click(screen.getByRole('option', { name: 'Internal only' }));
+    await user.click(document.getElementById('ticket-external-links-dialog-save')!);
+    await waitFor(() => expect(actionMocks.updateExternalLink).toHaveBeenCalledWith('l1',
+      expect.objectContaining({ title: 'Legacy case', portal_visible: false, url: null })));
   });
 
   it('T133: editing preserves actor id and url alongside the edited handle/display name', async () => {

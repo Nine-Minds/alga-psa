@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { Page } from 'puppeteer';
+import type { BrowserContext, Page } from 'puppeteer';
 import type { Knex } from 'knex';
 
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
@@ -22,11 +22,13 @@ import {
   getUserInfoForEmail,
   resolveEmailLocale,
 } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { configureIsolatedPage, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
+import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
 import { mapDbInvoiceToWasmViewModel } from '../lib/adapters/invoiceAdapters';
 import { enrichInvoiceViewModelWithLocations } from '../lib/adapters/invoiceAdapters.server';
-import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
+import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
@@ -73,7 +75,8 @@ async function localizeQuoteCadenceGroups(
 ): Promise<void> {
   const groups = viewModel.groups_by_cadence ?? [];
   const optionalGroups = viewModel.groups_by_cadence_with_optionals ?? [];
-  if (!locale || (groups.length === 0 && optionalGroups.length === 0)) {
+  const locationGroups = viewModel.groups_by_location ?? [];
+  if (!locale || (groups.length === 0 && optionalGroups.length === 0 && locationGroups.length === 0)) {
     return;
   }
 
@@ -117,6 +120,17 @@ async function localizeQuoteCadenceGroups(
     };
     groups.forEach(localize);
     optionalGroups.forEach(localize);
+
+    // The "no single site" band on the by-location layout. Real locations keep
+    // the name the client gave them; only the adapter's English placeholder is
+    // translated.
+    for (const group of locationGroups) {
+      if (group.location_id === null && group.name === UNASSIGNED_LOCATION_LABEL) {
+        group.name = String(
+          t('labels.unassignedLocation', { defaultValue: UNASSIGNED_LOCATION_LABEL }),
+        );
+      }
+    }
 
     // Per-row optional markers: the adapter emits the English fallback; every
     // collection shares the same line-item objects, so localize each once.
@@ -227,6 +241,14 @@ interface RenderedPdf {
   renderedLocale: string;
 }
 
+export function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 /** Appended to the sent copy's file name to name the signed copy. */
 export const SIGNED_QUOTE_FILE_SUFFIX = '-signed';
 
@@ -1319,17 +1341,19 @@ export class PDFGenerationService {
         }
       }
 
-      const escapedTitle = (document.document_name || 'Document')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      // Stored document content can contain raw HTML even when its MIME type is
+      // Markdown. Sanitize only that untrusted fragment so generated invoice
+      // templates can retain their trusted inline SVG barcodes and QR codes.
+      htmlContent = (await sanitizeEmailHtml(htmlContent)) ?? '';
+
+      const escapedTitle = escapeHtmlText(document.document_name || 'Document');
 
       return `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${document.document_name || 'Document'}</title>
+    <title>${escapedTitle}</title>
     <style>
 ${PDF_FONT_FACE_CSS}
       body { font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; margin: 0; padding: 5mm; }
@@ -1368,12 +1392,18 @@ ${PDF_FONT_FACE_CSS}
   // ---- Puppeteer -----------------------------------------------------------
 
   private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null): Promise<Buffer> {
+    const isolatedHtml = await prepareHtmlForIsolatedRendering(htmlContent);
     const browser = await browserPoolService.getBrowser();
+    let context: BrowserContext | null = null;
     let page: Page | null = null;
 
     try {
-      page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'load' });
+      // Browser instances are pooled, but document state must never be. A fresh
+      // context keeps cookies, cache, storage, and service workers export-local.
+      context = await browser.createBrowserContext();
+      page = await context.newPage();
+      await configureIsolatedPage(page);
+      await page.setContent(isolatedHtml, { waitUntil: 'load' });
       const pdfBuffer = await page.pdf(
         templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS
       );
@@ -1381,6 +1411,9 @@ ${PDF_FONT_FACE_CSS}
     } finally {
       if (page) {
         await page.close().catch(() => undefined);
+      }
+      if (context) {
+        await context.close().catch(() => undefined);
       }
       await browserPoolService.releaseBrowser(browser).catch(() => undefined);
     }

@@ -6,9 +6,9 @@ import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@alga-psa/ui/components/Table';
-import { Search, Plus, Check } from 'lucide-react';
+import { Plus, Check } from 'lucide-react';
 import {
   IContractLineServiceFixedConfig,
   IContractLineServiceHourlyConfig,
@@ -260,15 +260,15 @@ export function ServiceSelectionDialog({
           {/* Search and filters */}
           <div className="flex flex-col md:flex-row gap-4 shrink-0">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
+              <SearchInput
                 id="service-search-input"
                 placeholder={t('serviceSelection.searchPlaceholder', {
                   defaultValue: 'Search services/products...',
                 })}
-                className="pl-10"
+                className="w-full h-9 text-sm"
                 value={searchQuery}
                 onChange={handleSearchChange}
+                onClear={() => setSearchQuery('')}
               />
             </div>
             

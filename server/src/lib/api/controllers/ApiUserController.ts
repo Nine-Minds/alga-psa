@@ -6,14 +6,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
 import { UserService, UserActivityFilter } from '@alga-psa/users';
-import { 
+import {
   createUserSchema,
   updateUserSchema,
   userListQuerySchema,
   userSearchSchema,
   userExportQuerySchema,
   changePasswordSchema,
-  userActivityFilterSchema
+  userActivityFilterSchema,
+  bulkCreateUsersSchema,
+  bulkDeactivateUsersSchema
 } from '../schemas/userSchemas';
 import { 
   ApiKeyServiceForApi 
@@ -29,8 +31,8 @@ import {
 import { 
   hasPermission 
 } from '../../auth/rbac';
-import { createSystemContext, tenantDb } from '@alga-psa/db';
-import { ApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError, withApiKeyAuth, withQueryValidation } from '../middleware/apiMiddleware';
+import { assertSeatTechnicianWrite, assertUserRoleFloor, createSystemContext, isUserRoleFloorRejected, setUserRoles, tenantDb } from '@alga-psa/db';
+import { ApiRequest, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError, withApiKeyAuth, withQueryValidation } from '../middleware/apiMiddleware';
 import { ZodError, z } from 'zod';
 
 export class ApiUserController extends ApiBaseController {
@@ -600,15 +602,27 @@ export class ApiUserController extends ApiBaseController {
           const knex = await getConnection(apiRequest.context!.tenant);
           await knex.transaction(async (trx) => {
             const db = tenantDb(trx, apiRequest.context!.tenant);
-            // First remove all existing roles
-            await db.table('user_roles')
-              .where('user_id', targetUserId)
-              .delete();
-            
-            // Then assign new roles if any
+
+            // The role floors (one role per user, one active MSP admin per
+            // tenant) are decided on the final set, inside this transaction —
+            // which is also what rejects an empty role_ids.
+            const floor = await assertUserRoleFloor(trx, apiRequest.context!.tenant, {
+              kind: 'set_roles',
+              userId: targetUserId,
+              roleIds: role_ids
+            });
+            if (isUserRoleFloorRejected(floor)) {
+              throw floor.violation === 'last_msp_admin'
+                ? new ConflictError(floor.message)
+                : new ValidationError(floor.message);
+            }
+
+            // A live seat technician holds the seat role and no other.
+            await assertSeatTechnicianWrite(trx, apiRequest.context!.tenant, [targetUserId], { roleIds: role_ids });
+
             if (role_ids.length > 0) {
               // Validate that every role_id belongs to the caller's tenant before
-              // inserting. Without this, the raw insert would attach any UUID the
+              // writing. Without this, the raw write would attach any UUID the
               // caller supplies (e.g. a privileged role) and bypass the tenant
               // checks enforced by UserService.assignRoles().
               const validRoleIds: string[] = await db.table('roles')
@@ -618,14 +632,11 @@ export class ApiUserController extends ApiBaseController {
               if (invalidRoleIds.length > 0) {
                 throw new ValidationError(`Invalid role_ids for this tenant: ${invalidRoleIds.join(', ')}`);
               }
-
-              const userRoles = role_ids.map(roleId => ({
-                tenant: apiRequest.context!.tenant,
-                user_id: targetUserId,
-                role_id: roleId
-              }));
-              await db.table('user_roles').insert(userRoles);
             }
+
+            // Replace the role set, re-deriving contacts.is_client_admin from it.
+            // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+            await setUserRoles(trx, apiRequest.context!.tenant, targetUserId, role_ids);
           });
           
           // Get updated roles
@@ -639,6 +650,78 @@ export class ApiUserController extends ApiBaseController {
             message: `Successfully replaced user roles`,
             roles: updatedRoles
           });
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * Bulk create users
+   */
+  bulkCreate() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        // Authenticate
+        const apiRequest = await this.authenticate(req);
+
+        // Run as the API-key user within its tenant, so anything downstream
+        // that resolves the caller through getCurrentUser() sees that user.
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          // Check permissions
+          await this.checkPermission(apiRequest, 'create');
+
+          // Validate the whole batch before any user is created
+          const data = await this.validateData(apiRequest, bulkCreateUsersSchema);
+
+          try {
+            const result = await this.userService.bulkCreateUsers(
+              data.users,
+              apiRequest.context!,
+              data.options ?? {}
+            );
+
+            return createSuccessResponse(result, 201);
+          } catch (error: any) {
+            // skip_invalid: false rethrows the rejected user's error after rolling
+            // the batch back; keep the single-create translation so a duplicate
+            // email stays a 409 with its message instead of an opaque 500.
+            if (error?.message && error.message.includes('already exists')) {
+              throw new ConflictError(error.message);
+            }
+            throw error;
+          }
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /**
+   * Bulk deactivate (or reactivate) users
+   */
+  bulkDeactivate() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        // Authenticate
+        const apiRequest = await this.authenticate(req);
+
+        // Run as the API-key user within its tenant, as bulkCreate() does.
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          // Check permissions
+          await this.checkPermission(apiRequest, 'update');
+
+          const data = await this.validateData(apiRequest, bulkDeactivateUsersSchema);
+
+          const result = await this.userService.bulkDeactivateUsers(
+            data.user_ids,
+            data.deactivate,
+            apiRequest.context!
+          );
+
+          return createSuccessResponse(result);
         });
       } catch (error) {
         return handleApiError(error);

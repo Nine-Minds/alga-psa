@@ -149,8 +149,7 @@ CE,/api/mcp/oauth/authorize,GET POST,server/src/app/api/mcp/oauth/authorize/rout
 CE,/api/mcp/oauth/revoke,POST,server/src/app/api/mcp/oauth/revoke/route.ts,,,
 CE,/api/mcp/oauth/token,POST,server/src/app/api/mcp/oauth/token/route.ts,,,
 CE,/api/migrations/export,GET,server/src/app/api/migrations/export/route.ts,,,
-CE,/api/migrations/spreadsheet,POST,server/src/app/api/migrations/spreadsheet/route.ts,,,
-CE,/api/migrations/upload,POST,server/src/app/api/migrations/upload/route.ts,,,
+CE,/api/migrations/jobs,POST,server/src/app/api/migrations/jobs/route.ts,,,
 CE,/api/migrations/{jobId}/report,GET,server/src/app/api/migrations/[jobId]/report/route.ts,,,
 CE,/api/notifications/live-token,GET,server/src/app/api/notifications/live-token/route.ts,,,
 CE,/api/online-meetings/artifacts/{artifactId},GET,server/src/app/api/online-meetings/artifacts/[artifactId]/route.ts,,,
@@ -602,6 +601,7 @@ CE,/api/v1/quotes,GET POST,server/src/app/api/v1/quotes/route.ts,ApiQuoteControl
 CE,/api/v1/quotes/{id},DELETE GET PUT,server/src/app/api/v1/quotes/[id]/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/activities,GET,server/src/app/api/v1/quotes/[id]/activities/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/approve,POST,server/src/app/api/v1/quotes/[id]/approve/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
+CE,/api/v1/quotes/{id}/archive,POST,server/src/app/api/v1/quotes/[id]/archive/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/convert,POST,server/src/app/api/v1/quotes/[id]/convert/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/convert/preview,GET,server/src/app/api/v1/quotes/[id]/convert/preview/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/items,GET POST,server/src/app/api/v1/quotes/[id]/items/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts

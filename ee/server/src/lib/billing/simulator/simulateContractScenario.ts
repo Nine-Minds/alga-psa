@@ -3,17 +3,20 @@
  * shared domain once per document, and map its canonical result for display.
  * It contains no charge-family dispatch, pricing, or production-record shape.
  */
+import { applyScenarioDiscounts } from "./applyScenarioDiscounts";
 import type { Knex } from "knex";
 import {
   blockedSimulationResult,
   simulationRefusalToDiagnostic,
   type ContractSimulationResult,
+  type SimulationDiagnostic,
 } from "@alga-psa/types";
 import { calculateContractBilling } from "@alga-psa/billing/lib/billing/domain";
 import {
   buildSimulatedPeriod,
   loadSimulationCalculationInput,
 } from "./loadSimulationCalculationInput";
+import { inertPricingScheduleNotes } from "./inertPricingScheduleNotes";
 import { asSimulationRefusal } from "./simulationRefusal";
 
 /**
@@ -44,8 +47,9 @@ async function priceContractScenario(
   scenario: Parameters<typeof loadSimulationCalculationInput>[2],
 ): Promise<ContractSimulationResult> {
   const input = await loadSimulationCalculationInput(knex, tenant, scenario);
+  const scheduleNotes: SimulationDiagnostic[] = [];
   const periods = input.periods.map((period) => {
-    const calculation = calculateContractBilling({
+    const grossCalculation = calculateContractBilling({
       schemaVersion: 1,
       execution: {
         mode: "simulate",
@@ -72,22 +76,7 @@ async function priceContractScenario(
           startDate: period.window.startDate,
           endDate: period.window.endDateExclusive,
         },
-        discountCandidates: (input.scenario.discounts ?? []).flatMap(
-          (discount) =>
-            (discount.contract_line_keys.length
-              ? discount.contract_line_keys
-              : [null]
-            ).map((contractLineId) => ({
-              discount_id: discount.discount_id,
-              discount_name: discount.discount_name,
-              discount_type: discount.discount_type,
-              value: discount.value,
-              start_date: discount.start_date,
-              end_date: discount.end_date,
-              contract_line_id: contractLineId,
-              tenant: input.tenant,
-            })),
-        ),
+        discountCandidates: [],
         adjustments: (input.scenario.adjustments ?? []).filter(
           (adjustment) =>
             adjustment.period_index == null ||
@@ -95,19 +84,30 @@ async function priceContractScenario(
         ),
       },
     });
-    return buildSimulatedPeriod(
+    const calculation = applyScenarioDiscounts(grossCalculation, input.scenario.discounts ?? [], input.tenant);
+    const simulated = buildSimulatedPeriod(
       period,
       input.scenario,
       input.contractEndDate,
       input.invoiceParties,
       calculation,
     );
+    // A schedule in force that priced nothing is reported, not left silent.
+    scheduleNotes.push(
+      ...inertPricingScheduleNotes({
+        scenario: input.scenario,
+        period,
+        calculation,
+        currencyCode: input.currencyCode,
+      }),
+    );
+    return simulated;
   });
   return {
     scenario_id: input.scenario.scenario_id,
     currency_code: input.currencyCode,
     horizon: input.scenario.horizon,
     periods,
-    diagnostics: input.diagnostics,
+    diagnostics: [...input.diagnostics, ...scheduleNotes],
   };
 }

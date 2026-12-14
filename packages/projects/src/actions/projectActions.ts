@@ -1,5 +1,6 @@
 'use server';
 
+import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { Knex } from 'knex';
 import ProjectModel from '../models/project';
@@ -54,8 +55,15 @@ import TagMapping from '@alga-psa/tags/models/tagMapping';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
-import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import {
+  assertProjectMutationAllowed,
+  assertProjectReadAllowed,
+} from '../lib/projectReadAuthorization';
+import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
+import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
 import { createProjectReadDecider } from '../lib/projectReadAuthorization';
+import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
+import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
 
 type ProjectActionError = ActionMessageError | ActionPermissionError;
@@ -127,7 +135,6 @@ export type ProjectUpdateResult = IProject & {
 };
 
 const PROJECT_LIST_SEARCH_TSQUERY_UNSAFE_RE = /[^\p{L}\p{N}\s]+/gu;
-const PROJECT_LIST_SEARCH_IDENTIFIER_TOKEN_PATTERN = /\b[A-Z]+-?\d+\b/i;
 const PROJECT_LIST_SEARCH_TYPES = ['project', 'project_phase', 'project_task', 'project_task_comment'] as const;
 
 const EXPECTED_PROJECT_ACTION_ERROR_PREFIXES = [
@@ -150,6 +157,9 @@ function projectActionErrorFrom(error: unknown): ProjectActionError | null {
     }
 
     if (error instanceof Error) {
+        if (error.message === 'Permission denied: Cannot read project') {
+            return actionError('Project not found');
+        }
         if (error.message.includes('Permission denied')) {
             return permissionError(error.message);
         }
@@ -189,6 +199,9 @@ function projectActionErrorFrom(error: unknown): ProjectActionError | null {
 
 function projectDeleteErrorMessage(error: unknown): string {
     if (error instanceof Error) {
+        if (error.message === 'Permission denied: Cannot read project') {
+            return 'Project not found';
+        }
         if (error.message.includes('Permission denied')) {
             return error.message;
         }
@@ -325,38 +338,55 @@ async function decideAuthorizedProjects<T extends Partial<IProject>>(
   );
 }
 
+/**
+ * The projects the caller may read, each as the caller may see it: fields the decision redacts are omitted the
+ * way the REST project endpoints omit them, and a project whose identity is redacted is dropped. Rows of a
+ * caller without redactions are returned untouched.
+ */
 async function filterAuthorizedProjects<T extends Partial<IProject>>(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projects: T[]
 ): Promise<T[]> {
-  if (projects.length === 0) {
-    return [];
-  }
-
-  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-  const decisions = await Promise.all(projects.map((project) => authorizeProjectRead(project)));
-  return projects.filter((_, index) => decisions[index]);
+  const authorized = await decideAuthorizedProjects(trx, tenant, user, projects);
+  return authorized.flatMap(({ project, redactedFields }) => {
+    const readable = projectReadableRecord('project', project, redactedFields);
+    return readable ? [readable] : [];
+  });
 }
 
-async function assertProjectReadAllowed(
+/** Asserts the project is readable and returns the fields the caller's decision redacts on it. */
+async function assertProjectReadableWithRedactions(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projectId: string
-): Promise<IProject> {
-  const project = await ProjectModel.getById(trx, tenant, projectId);
-  if (!project) {
-    throw new Error('Project not found');
-  }
-
-  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
-  if (!await authorizeProjectRead(project)) {
+): Promise<string[]> {
+  const project = await assertProjectReadAllowed(trx, tenant, user, projectId);
+  const [decided] = await decideAuthorizedProjects(trx, tenant, user, [project]);
+  if (!decided || !projectReadableRecord('project', project, decided.redactedFields)) {
     throw new Error('Permission denied: Cannot read project');
   }
+  return decided.redactedFields;
+}
 
-  return project;
+/** The detail payload's project and the records derived from its fields, as the reader may see them. */
+function readableProjectDetail<Contact, AssignedUser>(
+  project: IProject,
+  contact: Contact,
+  assignedUser: AssignedUser,
+  redactedFields: readonly string[]
+): { project: IProject; contact: Contact | undefined; assignedUser: AssignedUser | null } {
+  const readable = projectReadableRecord('project', project, redactedFields);
+  if (!readable) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  return {
+    project: readable,
+    contact: isRecordFieldHidden('project', 'contact_name', redactedFields) ? undefined : contact,
+    assignedUser: isRecordFieldHidden('project', 'assigned_user_name', redactedFields) ? null : assignedUser,
+  };
 }
 
 async function resolveProjectIdForPhase(
@@ -382,6 +412,17 @@ async function resolveProjectIdsForStatus(
 
   return Array.from(new Set(rows.map((row) => row.project_id)));
 }
+
+/**
+ * What the project screen must not offer the signed-in user, decided on the server from the same seat authority that
+ * enforces it: the project columns its reads leave out and the operations (service catalog, materials, billing,
+ * management) it closes. Empty for everyone no resolver governs, so the MSP screen is the native one. The page reads
+ * it once and hands it to the screen as data; a control that is merely disabled is not enough.
+ */
+export const getProjectSurfaceAccess = withAuth(async (user, { tenant }): Promise<{ closedFields: string[]; closedOperations: string[] }> => {
+    const { knex } = await createTenantKnex();
+    return resolveResourceSurface(knex, { tenant, user, resourceType: 'project' });
+});
 
 export const getProjects = withAuth(async (user, { tenant }): Promise<IProject[] | ActionPermissionError> => {
     try {
@@ -546,7 +587,9 @@ export const loadProjectListItemsByIds = withAuth(async (
         for (const group of groups.values()) {
             authorized.push(...(group.redactedFields.length === 0
                 ? await ProjectModel.getByIds(trx, tenant, group.ids)
-                : await ProjectModel.getMaskedByIds(trx, tenant, group.ids, group.redactedFields)));
+                // The masked read NULLs a hidden column to keep the row shape; the key itself must not leave either.
+                : (await ProjectModel.getMaskedByIds(trx, tenant, group.ids, group.redactedFields))
+                    .flatMap((row) => projectReadableRecord('project', row, group.redactedFields) ?? [])));
         }
         const byId = new Map(authorized.map((project) => [project.project_id, project] as const));
         const ordered = requestedIds
@@ -607,7 +650,7 @@ export const searchProjectListIds = withAuth(async (
   }
 
   const prefixTsquery = buildProjectListSearchPrefixTsquery(rawSearch);
-  const identifier = rawSearch.match(PROJECT_LIST_SEARCH_IDENTIFIER_TOKEN_PATTERN)?.[0]?.toLowerCase() ?? null;
+  const { exact: identifier, prefix: identifierPrefix, isFullNumber } = deriveSearchIdentifierMatch(rawSearch);
   const isInternalUser = isMspPrincipalUserType(user.user_type);
   const clientScopePredicate = isInternalUser
     ? 'TRUE'
@@ -655,7 +698,9 @@ export const searchProjectListIds = withAuth(async (
             websearch_to_tsquery('english', ?) AS tsq,
             CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
             ?::text AS raw,
-            ?::text AS identifier
+            ?::text AS identifier,
+            ?::text AS identifier_prefix,
+            ?::boolean AS fuzzy_enabled
         ),
         matched AS (
           SELECT DISTINCT
@@ -679,15 +724,15 @@ export const searchProjectListIds = withAuth(async (
               OR (q.prefix_tsq IS NOT NULL AND si.search_vector @@ q.prefix_tsq)
               OR si.title ILIKE '%' || q.raw || '%'
               OR coalesce(si.subtitle, '') ILIKE '%' || q.raw || '%'
-              OR si.title % q.raw
-              OR coalesce(si.subtitle, '') % q.raw
+              OR (q.fuzzy_enabled AND si.title % q.raw)
+              OR (q.fuzzy_enabled AND coalesce(si.subtitle, '') % q.raw)
               OR (
                 q.identifier IS NOT NULL
                 AND lower(coalesce(si.metadata->>'identifier', '')) = q.identifier
               )
               OR (
-                q.identifier IS NOT NULL
-                AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier || '%'
+                q.identifier_prefix IS NOT NULL
+                AND lower(coalesce(si.metadata->>'identifier', '')) LIKE q.identifier_prefix || '%'
               )
             )
         )
@@ -701,6 +746,8 @@ export const searchProjectListIds = withAuth(async (
         prefixTsquery,
         rawSearch,
         identifier,
+        identifierPrefix,
+        !isFullNumber,
         ...searchIndex.bindings,
         ...projectTaskCommentJoin.bindings,
         ...projectPhaseJoin.bindings,
@@ -837,8 +884,9 @@ export const getProjectPhase = withAuth(async (user, { tenant }, phaseId: string
             if (!projectId) {
                 return null;
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            return await ProjectModel.getPhaseById(trx, tenant, phaseId);
+            const redactions = await assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId);
+            const found = await ProjectModel.getPhaseById(trx, tenant, phaseId);
+            return found ? projectFamilyRow('phase', found, redactions) : found;
         });
         return phase;
     } catch (error) {
@@ -979,7 +1027,7 @@ export const updatePhase = withAuth(async (user, { tenant }, phaseId: string, ph
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
             return await ProjectModel.updatePhase(trx, tenant, phaseId, {
                 ...phaseData,
@@ -1027,7 +1075,7 @@ export const markPhaseComplete = withAuth(async (
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
         const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
         if (!projectId) throw new Error('Project phase not found');
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
         const completedAt = new Date().toISOString();
         const [updatedPhase] = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -1148,7 +1196,7 @@ export const reopenPhase = withAuth(async (
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
         const projectId = await resolveProjectIdForPhase(trx, tenant, phaseId);
         if (!projectId) throw new Error('Project phase not found');
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+        await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
         const reopenedAt = new Date().toISOString();
         const [phase] = await tenantScopedTable(trx, 'project_phases', tenant)
@@ -1187,7 +1235,7 @@ export const deletePhase = withAuth(async (user, { tenant }, phaseId: string): P
             if (!projectId) {
                 throw new Error('Project phase not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             projectIdForEvent = projectId;
             await ProjectModel.deletePhase(trx, tenant, phaseId);
         });
@@ -1234,7 +1282,7 @@ export const addProjectPhase = withAuth(async (user, { tenant }, phaseData: Omit
             if (!project) {
                 throw new Error('Project not found');
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, project.project_id);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, project.project_id, 'update');
 
             const phases = await ProjectModel.getPhases(trx, tenant, phaseData.project_id);
             const nextOrderNumber = phases.length + 1;
@@ -1318,7 +1366,7 @@ export const reorderPhase = withAuth(async (user, { tenant }, phaseId: string, b
         if (!phase) {
             throw new Error('Phase not found');
         }
-        await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);
+        await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id, 'update');
 
         // Get order keys for positioning
         let beforeKey: string | null = null;
@@ -1548,6 +1596,11 @@ export const createProject = withAuth(async (
             // Add debug logging before database insert
             console.log('Creating project with data:', projectDataWithStatus);
 
+            await assertProjectCreateAllowed(trx, tenant, user, {
+                client_id: validatedData.client_id,
+                assigned_to: validatedData.assigned_to,
+            });
+
             const newProject = await ProjectModel.create(trx, tenant, {
                 ...projectDataWithStatus,
                 assigned_to: validatedData.assigned_to || null,
@@ -1745,7 +1798,7 @@ export const updateProject = withAuth(async (user, { tenant }, projectId: string
         if (denied) return denied;
 
         const { beforeProject, updatedProject, billingCloseResult, activeStagingClaims } = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const beforeProject = await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            const beforeProject = await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             let project = await ProjectModel.update(trx, tenant, projectId, validatedData);
 
             // If status was updated, fetch the status details
@@ -1877,8 +1930,13 @@ export const deleteProject = withAuth(async (
         const denied = await checkPermission(user, 'project', 'delete', knex);
         if (denied) return denied;
 
+        // Hide dependency details for projects the caller cannot read/delete.
+        // Keep the callback check too so validation and deletion stay guarded
+        // inside the wrapper's transaction.
+        await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'delete');
+
         const result = await deleteEntityWithValidation('project', projectId, knex, tenant, async (trx, tenantId) => {
-            await assertProjectReadAllowed(trx as Knex.Transaction, tenantId, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx as Knex.Transaction, tenantId, user as IUserWithRoles, projectId, 'delete');
 
             await deleteEntityTags(trx, projectId, 'project');
 
@@ -1956,9 +2014,9 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
         const denied = await checkPermission(user, 'project', 'read', knex);
         if (denied) return denied;
 
-        await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-        });
+        const projectRedactions = await withTransaction(knex, async (trx: Knex.Transaction) =>
+            assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId)
+        );
 
         // Fetch data that doesn't need to be in a transaction
         const [statuses, users] = await Promise.all([
@@ -2001,12 +2059,10 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
         }
 
         return {
-            project,
-            phases,
+            ...readableProjectDetail(project, contact, assignedUser, projectRedactions),
+            phases: projectFamilyRows('phase', phases, projectRedactions),
             statuses,
-            users,
-            contact,
-            assignedUser
+            users
         };
     } catch (error) {
         console.error('Error getting project metadata:', error);
@@ -2165,9 +2221,9 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
         const denied = await checkPermission(user, 'project', 'read', knex);
         if (denied) return denied;
 
-        await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-        });
+        const projectRedactions = await withTransaction(knex, async (trx: Knex.Transaction) =>
+            assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId)
+        );
 
         // Fetch data that doesn't need to be in a transaction
         const [statuses, users] = await Promise.all([
@@ -2226,14 +2282,12 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
         } : undefined;
 
         return {
-            project,
-            phases,
-            tasks,
+            ...readableProjectDetail(project, contact, project.assigned_user || null, projectRedactions),
+            phases: projectFamilyRows('phase', phases, projectRedactions),
+            tasks: projectFamilyRows('task', tasks, projectRedactions),
             ticketLinks: authorizedTicketLinks,
             statuses,
-            users,
-            contact,
-            assignedUser: project.assigned_user || null
+            users
         };
     } catch (error) {
         console.error('Error fetching project details:', error);
@@ -2252,7 +2306,7 @@ export const updateProjectStructure = withAuth(async (user, { tenant }, projectI
         if (denied) return denied;
 
         await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             await ProjectModel.updateStructure(trx, tenant, projectId, updates);
         });
     } catch (error) {
@@ -2380,7 +2434,7 @@ export const addStatusToProject = withAuth(async (user, { tenant }, projectId: s
         if (denied) return denied;
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
             return await ProjectModel.addStatusToProject(trx, tenant, projectId, statusData);
         });
     } catch (error) {
@@ -2407,13 +2461,13 @@ export const updateProjectStatus = withAuth(async (
         if (denied) return denied;
 
         const updatedStatus = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+            await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
             const relatedProjectIds = await resolveProjectIdsForStatus(trx, tenant, statusId);
             if (relatedProjectIds.length > 0) {
                 await Promise.all(
                     relatedProjectIds.map((relatedProjectId) =>
-                        assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId)
+                        assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, relatedProjectId, 'update')
                     )
                 );
             }
@@ -2459,7 +2513,7 @@ export const deleteProjectStatus = withAuth(async (user, { tenant }, statusId: s
             if (projectIds.length > 0) {
                 await Promise.all(
                     projectIds.map((projectId) =>
-                        assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId)
+                        assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update')
                     )
                 );
             }

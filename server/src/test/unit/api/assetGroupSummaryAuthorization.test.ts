@@ -29,6 +29,15 @@ vi.mock('@alga-psa/db', () => ({
           rows = rows.filter((row) => Object.entries(criteria).every(([key, value]) => row[strip(key)] === value));
           return query;
         },
+        whereIn(key: string, values: unknown[]) {
+          const allowed = new Set(values);
+          rows = rows.filter((row) => allowed.has(row[strip(key)]));
+          return query;
+        },
+        whereNull(key: string) {
+          rows = rows.filter((row) => row[strip(key)] === null || row[strip(key)] === undefined);
+          return query;
+        },
         select() { return query; },
         first() { return Promise.resolve(rows[0] ? { ...rows[0] } : undefined); },
         then(resolve: (value: Row[]) => void, reject?: (reason: unknown) => void) { return Promise.resolve(rows).then(resolve, reject); },
@@ -48,6 +57,13 @@ vi.mock('@alga-psa/assets/lib/assetGroups', () => ({
     return members.every((row) => h.inScopeAssets.has(row.asset_id)) ? h.summary : null;
   }),
   removeAssetFromAnyGroup: vi.fn(),
+}));
+
+// The fake database cannot resolve a subject; no resolver closes anything for these callers.
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  resolveAuthorizationSubjectForUser: vi.fn(async () => ({})),
+  assetClosedFields: () => [],
+  assetColumnsOpenTo: async () => null,
 }));
 
 import { AssetService } from '../../../lib/api/services/AssetService';
@@ -73,7 +89,7 @@ describe('AssetService group summaries', () => {
 
   it('returns the asset while suppressing a mixed-scope group summary', async () => {
     const service = new AssetService();
-    const asset = await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER } as any);
+    const asset = await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER, db: h.trx } as any);
 
     expect(asset).toMatchObject({ asset_id: ASSET, name: 'Visible asset', group: null });
     expect(JSON.stringify(asset)).not.toContain('Restricted workspace');
@@ -84,7 +100,7 @@ describe('AssetService group summaries', () => {
     h.inScopeAssets.add(HIDDEN_MEMBER);
     const service = new AssetService();
     const apiKeyId = 'restricted-key-1';
-    await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER, apiKeyId } as any);
+    await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER, apiKeyId, db: h.trx } as any);
 
     expect(getAuthorizedAssetGroupSummary).toHaveBeenCalledWith(
       h.trx,
@@ -97,7 +113,7 @@ describe('AssetService group summaries', () => {
   it('preserves the summary when every group member is authorized', async () => {
     h.inScopeAssets.add(HIDDEN_MEMBER);
     const service = new AssetService();
-    const asset = await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER } as any);
+    const asset = await service.getById(ASSET, { tenant: TENANT, userId: USER.user_id, user: USER, db: h.trx } as any);
 
     expect(asset?.group).toEqual(h.summary);
   });

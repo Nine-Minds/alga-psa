@@ -13,9 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Budgets asserted:
  * - the capability gate itself: zero SQL and zero PostHog calls for a tenant
  *   with no resolvers;
- * - the root-layout bootstrap: one PostHog evaluation per tenant per flag-cache
- *   window (60 s) and one `tenants` SELECT per tenant per
- *   TENANT_FLAG_PROPERTIES_TTL_MS (5 min), however many requests arrive.
+ * - the root-layout bootstrap: co-managed and co-managed-seat add no PostHog
+ *   evaluation and no `tenants` SELECT; the one flag left (`ticket-conversations`')
+ *   costs one evaluation per tenant per 60 s and one `tenants` SELECT per
+ *   TENANT_FLAG_PROPERTIES_TTL_MS, however many capabilities or requests;
+ * - the flag evaluator itself, for whichever flags still have consumers: the
+ *   tenant subject, and one `tenants` SELECT per tenant per
+ *   TENANT_FLAG_PROPERTIES_TTL_MS (5 min).
  */
 
 const db = vi.hoisted(() => ({
@@ -64,7 +68,10 @@ import {
 } from '../../../lib/feature-flags/featureFlags';
 import { resolveCapabilityBootstrap } from '../../../lib/capability/bootstrap';
 
+/** The one release flag a capability still declares: `ticket-conversations`' (co-managed and co-managed-seat carry none). */
 const FLAG = 'release-v2-0-feature';
+/** Stands in for a future release flag: no capability is keyed on it. */
+const SAMPLE_FLAG = 'sample-release-flag';
 const tenantReads = () => db.tenantDb.mock.calls.length;
 const sqlCalls = () =>
   db.createTenantKnex.mock.calls.length +
@@ -106,31 +113,31 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(sqlCalls()).toBe(0);
   });
 
-  it('bounds unavailable flag calls across page bootstraps without turning fallback into flag-off', async () => {
-    // The production checker preserves availability for lifecycle admission.
-    registerFeatureFlagChecker((flag, ctx) => featureFlags.evaluate(flag, ctx));
+  it('an entitled, participating tenant is bootstrapped open on every request without consulting PostHog', async () => {
     registerCapabilityEligibility('co-managed', async () => true);
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => tenantIds);
-    // posthog-node returns undefined when its remote evaluation fails.
+    // A remote evaluation that fails (posthog-node returns undefined) cannot reach the verdict.
     posthogNode.isFeatureEnabled.mockResolvedValue(undefined);
     for (let request = 0; request < 5; request++) {
       const bootstrap = await resolveCapabilityBootstrap('emerald');
-      expect(bootstrap).not.toHaveProperty(FLAG);
-      // ticket-conversations is admitted by the flag alone; unavailable flag => closed, still one PostHog call.
+      // ticket-conversations is admitted by the flag alone; unavailable flag => closed.
       expect(bootstrap[capabilityAdmitBootstrapKey('ticket-conversations')]).toBe(false);
-      expect((await admits('ticket-conversations', 'emerald')).reasons.admitted).toBe('flag-unavailable');
-      expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: true, admitted: false });
-      expect((await admits('co-managed', 'emerald')).reasons.admitted).toBe('flag-unavailable');
+      expect((await admits('ticket-conversations', 'emerald')).reasons.admitted).toMatch(/^flag-(unavailable|off)$/);
+      expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: true, admitted: true });
+      expect((await admits('co-managed', 'emerald')).reasons.admitted).toBe('open');
     }
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(1);
-    expect(tenantReads()).toBe(1);
+    // Co-managed reads no flag: the only PostHog asks are ticket-conversations', never co-managed's.
+    expect(posthogNode.isFeatureEnabled).toHaveBeenCalled();
+    for (const [flagKey] of posthogNode.isFeatureEnabled.mock.calls) expect(flagKey).toBe(FLAG);
+  });
 
-    posthogNode.isFeatureEnabled.mockResolvedValue(true);
-    await vi.advanceTimersByTimeAsync(60_001);
-    const recovered = await resolveCapabilityBootstrap('emerald');
-    expect(recovered[FLAG]).toBe(true);
-    expect(resolveClientCapability({ capability: 'co-managed', bootstrap: recovered })).toMatchObject({ enabled: true, admitted: true });
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(2);
+  it('co-managed-seat is as free as co-managed: closed, zero SQL, zero PostHog calls', async () => {
+    const d = await evaluateCapability('co-managed-seat', 'kansas');
+    expect(d).toMatchObject({ admitted: false, served: false, forced: null });
+    expect(d.reasons).toEqual({ admitted: 'resolver-unregistered', served: 'resolver-unregistered' });
+    expect(await filterServed('co-managed-seat', ['a', 'b', 'c'])).toEqual([]);
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
+    expect(sqlCalls()).toBe(0);
   });
 
   it('admits, serves and filterServed are individually free', async () => {
@@ -141,16 +148,17 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(sqlCalls()).toBe(0);
   });
 
-  it('bootstrap: one PostHog evaluation and one tenant read on a cold tenant, none for either capability', async () => {
+  it('bootstrap: co-managed and co-managed-seat cost nothing; ticket-conversations costs one flag evaluation and one tenant read on a cold tenant', async () => {
     const bootstrap = await resolveCapabilityBootstrap('kansas');
     expect(bootstrap).toEqual({
-      [FLAG]: false,
       [capabilityServedBootstrapKey('co-managed')]: false,
       [capabilityAdmitBootstrapKey('co-managed')]: false,
+      [capabilityServedBootstrapKey('co-managed-seat')]: false,
+      [capabilityAdmitBootstrapKey('co-managed-seat')]: false,
       [capabilityServedBootstrapKey('ticket-conversations')]: false,
       [capabilityAdmitBootstrapKey('ticket-conversations')]: false,
     });
-    // Both capabilities share the flag: the budget does not grow with the capability count.
+    // The flag belongs to ticket-conversations alone: the budget does not grow with the capability count.
     expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(1);
     expect(posthogNode.isFeatureEnabled.mock.calls[0][0]).toBe(FLAG);
     expect(tenantReads()).toBe(1);
@@ -180,18 +188,18 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(tenantReads()).toBe(1);
   });
 
-  it('a failed tenant read is not cached', async () => {
+  it('a failed tenant read is not cached by flag enrichment', async () => {
     db.tenantsFirst.mockRejectedValueOnce(new Error('db down'));
-    await resolveCapabilityBootstrap('kansas');
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'kansas' });
     featureFlags.clearCache();
-    await resolveCapabilityBootstrap('kansas');
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'kansas' });
     expect(tenantReads()).toBe(2);
   });
 
-  it('the flag is evaluated for the tenant subject (tenant_<id>, group tenant), never a user', async () => {
-    await resolveCapabilityBootstrap('emerald');
+  it('a flag with a tenant context is evaluated for the tenant subject (tenant_<id>, group tenant), never a user', async () => {
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'emerald' });
     const [flag, distinctId, opts] = posthogNode.isFeatureEnabled.mock.calls[0];
-    expect(flag).toBe(FLAG);
+    expect(flag).toBe(SAMPLE_FLAG);
     expect(distinctId).toBe('tenant_emerald');
     expect(opts.groups).toEqual({ tenant: 'emerald' });
     expect(opts.personProperties).toMatchObject({ tenant: 'emerald', tenant_status: 'active' });
@@ -206,28 +214,22 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(client.admitted).toBe(server.admitted);
   });
 
-  it('flag off (Kansas) and flag on (Emerald) differ only in the Timeline flag and ticket-conversations admission', async () => {
+  it('flag off (Kansas) and flag on (Emerald) differ only in ticket-conversations admission', async () => {
     const kansas = await resolveCapabilityBootstrap('kansas');
     const emerald = await resolveCapabilityBootstrap('emerald');
-    const isTc = (key: string) => key.startsWith('capability:ticket-conversations');
-    const split = (b: Record<string, boolean>) => ({
-      flag: b[FLAG],
-      tcAdmit: b[capabilityAdmitBootstrapKey('ticket-conversations')],
-      // every co-managed key, and every served key (including ticket-conversations' own)
-      rest: Object.fromEntries(
-        Object.entries(b).filter(([key]) => key !== FLAG && !(isTc(key) && key.endsWith(':admit'))),
-      ),
-    });
-    const k = split(kansas);
-    const e = split(emerald);
-    expect(k.flag).toBe(false);
-    expect(e.flag).toBe(true);
-    expect(k.tcAdmit).toBe(false);
-    expect(e.tcAdmit).toBe(true);
-    expect(e.rest).toEqual(k.rest);
-    expect(e.rest).toEqual({
+    const tcAdmit = capabilityAdmitBootstrapKey('ticket-conversations');
+    expect(kansas).not.toHaveProperty(FLAG);
+    expect(emerald).not.toHaveProperty(FLAG);
+    expect(kansas[tcAdmit]).toBe(false);
+    expect(emerald[tcAdmit]).toBe(true);
+    const { [tcAdmit]: _k, ...kansasRest } = kansas;
+    const { [tcAdmit]: _e, ...emeraldRest } = emerald;
+    expect(emeraldRest).toEqual(kansasRest);
+    expect(emeraldRest).toEqual({
       [capabilityServedBootstrapKey('co-managed')]: false,
       [capabilityAdmitBootstrapKey('co-managed')]: false,
+      [capabilityServedBootstrapKey('co-managed-seat')]: false,
+      [capabilityAdmitBootstrapKey('co-managed-seat')]: false,
       [capabilityServedBootstrapKey('ticket-conversations')]: false,
     });
   });

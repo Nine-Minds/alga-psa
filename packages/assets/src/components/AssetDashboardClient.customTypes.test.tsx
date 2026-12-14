@@ -20,8 +20,16 @@ const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetAssetCountsByType = vi.fn();
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
+vi.mock('../actions/assetNumberingActions', () => ({
+  createMinimalAssetForLabelIntake: vi.fn(),
+  completeScannedAssetReservation: vi.fn(),
+  findAssetByScannedTag: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   listAssets: (...args: unknown[]) => mockListAssets(...args),
   bulkUpdateAssets: vi.fn(),
@@ -421,7 +429,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    fireEvent.change(screen.getByLabelText('asset-search-input'), { target: { value: 'Door' } });
+    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, serial number, or source ID'), { target: { value: 'Door' } });
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'Door' }));
@@ -454,7 +462,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
       throw new Error(`Unexpected asset search: ${params.search}`);
     });
 
-    const search = screen.getByLabelText('asset-search-input');
+    const search = screen.getByPlaceholderText('Search by name, tag, serial number, or source ID');
     fireEvent.change(search, { target: { value: 'slow' } });
     await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'slow' })));
     fireEvent.change(search, { target: { value: 'fast' } });

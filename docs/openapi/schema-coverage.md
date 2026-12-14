@@ -1,9 +1,9 @@
 # Schema Coverage Snapshot
 
-- Total routes: 929
+- Total routes: 928
 - Routes with canonical schemas: 453 (48%)
-- Routes missing canonical schemas: 476
-- Routes handled without controllers (likely Next.js handlers): 460
+- Routes missing canonical schemas: 475
+- Routes handled without controllers (likely Next.js handlers): 459
 
 ## Controllers Missing Canonical Schemas
 - `server/src/lib/api/controllers/ApiAccountingExportController.ts` (8 routes)

@@ -32,12 +32,12 @@ import { withCapabilityJob } from '../../../../../packages/jobs/src/lib/jobs/cap
 import { handleApiError, NotFoundError } from '../../../lib/api/middleware/apiMiddleware';
 
 /**
- * Open or close one capability. co-managed's eligibility is a registered resolver; ticket-conversations'
+ * Open or close one capability. co-managed's and co-managed-seat's eligibility is a registered resolver; ticket-conversations'
  * eligibility is seeded (every tenant), so its admission follows the flag and the registered participation
  * resolver stands in for L1's.
  */
 function open(capability: CapabilityKey, on: boolean) {
-  if (capability === 'co-managed') {
+  if (capability !== 'ticket-conversations') {
     registerCapabilityEligibility(capability, async () => on);
   } else {
     registerFeatureFlagChecker(async () => on);
@@ -56,7 +56,6 @@ describe.each(CAPABILITY_KEYS)('capability adapters: %s', (capability) => {
 
   beforeEach(() => {
     vi.stubEnv('FORCE_CAPABILITIES', '');
-    vi.stubEnv('FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE', undefined);
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
     vi.stubEnv('DISABLE_FEATURE_FLAGS', 'false');
     vi.clearAllMocks();

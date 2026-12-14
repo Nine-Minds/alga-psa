@@ -6,7 +6,7 @@
  *
  * Adding a capability = add its key here and its row in `CAPABILITY_SEEDS`.
  */
-export const CAPABILITY_KEYS = ['co-managed', 'ticket-conversations'] as const;
+export const CAPABILITY_KEYS = ['co-managed', 'co-managed-seat', 'ticket-conversations'] as const;
 
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 

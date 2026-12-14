@@ -118,7 +118,7 @@ describe('MSP sidebar branding', () => {
   });
 
   it('does not read portal branding for the rail until MSP white-labeling is enabled', () => {
-    expect(mspLayout).toContain('getTenantThemeByTenantId(tenantId)');
+    expect(mspLayout).toContain('getRenderTenantTheme(tenantId)');
     expect(mspLayout).toContain('tenantTheme?.mspWhiteLabel === true');
     expect(mspLayout).toContain('const tenantBranding = mspWhiteLabel');
     expect(mspLayout).toContain('resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel })');
@@ -160,7 +160,8 @@ describe('MSP sidebar branding', () => {
   });
 
   it('lets a tenant favicon override the stock one on both shells', () => {
-    expect(mspLayout).toContain('metadata.icons = { icon: tenantBranding.faviconUrl }');
+    expect(mspLayout).toContain('metadata.icons = { icon: faviconUrl }');
+    expect(mspLayout).toContain('tenantBranding?.faviconUrl');
     expect(clientPortalLayout).toContain('metadata.icons = { icon: branding.faviconUrl }');
   });
 

@@ -80,7 +80,7 @@ beforeAll(async () => {
   await db.raw(`CREATE TABLE stripe_subscriptions (tenant uuid NOT NULL, stripe_subscription_external_id text)`);
   await db.raw(`
     CREATE TABLE audit_logs (
-      audit_id uuid PRIMARY KEY, tenant uuid DEFAULT NULLIF(current_setting('app.current_tenant', true), '')::uuid,
+      audit_id uuid PRIMARY KEY, tenant uuid NOT NULL,
       user_id uuid, operation text, table_name text, record_id text, changed_data jsonb, details jsonb, "timestamp" timestamptz)`);
 });
 

@@ -81,15 +81,19 @@ describe('independent upgrade composed real-path integration (CE+EE overlay)', (
   }
   const stripe = () => shapeStripe(createIndependentPsaStripeClient(SECRET));
   const dispatch = async (event: Stripe.Event) => {
-    const handlers = createCoManagedPaymentHandlers({ priceId: () => undefined, sync: async () => {}, finalizeCheckout: async () => {},
+    const handlers = createCoManagedPaymentHandlers({ recognizedPrices: () => undefined, refreshRecognition: async () => false,
+      sync: async () => {}, finalizeCheckout: async () => {},
       upgradePayment: (current, tenantId, database) => handleCoManagedUpgradePaymentEvent(database, stripe(), tenantId, current) });
     return dispatchPaymentEvent(handlers, { event, tenantId: tenant, knex: db });
   };
 
   beforeAll(async () => {
     migrationsDir = buildMergedEeMigrationsDir();
-    db = await createTestDbConnection({ migrationsDir });
-    for (const table of ['tenant_workflow_schedule', 'stripe_subscriptions', 'portable_workspace_activations']) {
+    db = await createTestDbConnection({
+      databaseName: 'test_database_co_managed_l8b_composed',
+      migrationsDir,
+    });
+    for (const table of ['tenant_workflow_schedule', 'stripe_subscriptions', 'co_managed_upgrade_purchases']) {
       if (!await db.schema.hasTable(table)) throw new Error(`CM L8b full fixture is incomplete: missing ${table}`);
     }
     sink = http.createServer(async (req, res) => {

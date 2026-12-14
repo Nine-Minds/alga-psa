@@ -15,11 +15,14 @@
  * - HATEOAS link generation
  */
 
+import { lockClientPortalMutations, syncContactClientAdminFlagsForRole } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
+import { addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, BaseService, ServiceContext, ListResult, isUserRoleFloorRejected, removeUserRoles, setUserRoles, tenantDb } from '@alga-psa/db';
+import type { UserRoleFloorChange } from '@alga-psa/db';
 import { ListOptions } from '../controllers/types';
 import { withTransaction } from '@alga-psa/db';
-import { unservedPermissionResources } from '@alga-psa/auth/lib/permissionCapabilities';
+import { isManagedRoleOwnershipError } from '@alga-psa/types';
+import { unservedManagedOwners, unservedPermissionResources } from '@alga-psa/auth/lib/permissionCapabilities';
 import { 
   IRole, 
   IPermission, 
@@ -62,6 +65,25 @@ import User from '@alga-psa/db/models/user';
 import { hasPermission, checkMultiplePermissions } from '../../auth/rbac';
 import logger from '@alga-psa/core/logger';
 import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+
+/**
+ * Both role floors, reported the API way: a last-role refusal is a 400 the
+ * caller fixes by assigning another role first, a last-admin refusal is a 409
+ * on the tenant's state. Runs inside the caller's write transaction.
+ */
+async function enforceUserRoleFloor(
+  trx: Knex.Transaction,
+  tenant: string,
+  change: UserRoleFloorChange
+): Promise<void> {
+  const floor = await assertUserRoleFloor(trx, tenant, change);
+  if (isUserRoleFloorRejected(floor)) {
+    if (floor.violation === 'last_msp_admin') {
+      throw new ConflictError(floor.message);
+    }
+    throw new ValidationError(floor.message);
+  }
+}
 
 export interface HateoasLink {
   rel: string;
@@ -393,6 +415,16 @@ export class PermissionRoleService extends BaseService<IRole> {
 
     let countQuery = scopedDb.table('roles as r');
 
+    // A role that exists only for a capability is listed only for tenants served for it
+    // (an ended arrangement or a kill switch leaves the row in place).
+    const hiddenOwners = await unservedManagedOwners(context.tenant);
+    if (hiddenOwners.length > 0) {
+      const visible = (query: Knex.QueryBuilder) => query.where((role) =>
+        role.whereNull('r.managed_by').orWhereNotIn('r.managed_by', hiddenOwners));
+      dataQuery = visible(dataQuery);
+      countQuery = visible(countQuery);
+    }
+
     // Common created_*/updated_* range filters (qualified to the roles alias).
     this.applyRangeFilters(dataQuery, filters);
     this.applyRangeFilters(countQuery, filters);
@@ -639,6 +671,7 @@ export class PermissionRoleService extends BaseService<IRole> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockClientPortalMutations(trx, context.tenant);
       // Check if role exists
       const existing = await tenantDb(trx, context.tenant).table('roles')
         .where('role_id', roleId)
@@ -666,6 +699,8 @@ export class PermissionRoleService extends BaseService<IRole> {
         .where('role_id', roleId)
         .update(updateData)
         .returning('*');
+
+      await syncContactClientAdminFlagsForRole(trx, context.tenant, roleId);
 
       // Handle permissions update
       if (data.permissions !== undefined) {
@@ -1069,6 +1104,9 @@ export class PermissionRoleService extends BaseService<IRole> {
         throw new ValidationError(`Roles not found: ${missingRoles.join(', ')}`);
       }
 
+      // A live seat technician holds the seat role and no other.
+      await assertSeatTechnicianWrite(trx, context.tenant, [userId], { roleIds });
+
       // Get current roles to avoid duplicates
       const currentRoles = await tenantDb(trx, context.tenant).table('user_roles')
         .where('user_id', userId)
@@ -1084,14 +1122,9 @@ export class PermissionRoleService extends BaseService<IRole> {
         };
       }
 
-      // Insert new user-role relationships
-      const userRoles = newRoles.map(roleId => ({
-        user_id: userId,
-        role_id: roleId,
-        tenant: context.tenant
-      }));
-
-      await tenantDb(trx, context.tenant).table('user_roles').insert(userRoles);
+      // Add the new roles, re-deriving contacts.is_client_admin from the result.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await addUserRoles(trx, context.tenant, userId, newRoles);
 
       // Log audit event
       await this.logAuditEvent({
@@ -1133,21 +1166,13 @@ export class PermissionRoleService extends BaseService<IRole> {
         throw new NotFoundError('User not found');
       }
 
-      // Remove the roles
-      const deletedCount = await tenantDb(trx, context.tenant).table('user_roles')
-        .where('user_id', userId)
-        .whereIn('role_id', roleIds)
-        .delete();
+      // Refuse before the delete: leaving the user with no role, or the tenant
+      // with no active MSP admin, is not a warning but a rejection.
+      await enforceUserRoleFloor(trx, context.tenant, { kind: 'remove_roles', userId, roleIds });
 
-      // Check if user still has at least one role
-      const remainingRoles = await tenantDb(trx, context.tenant).table('user_roles')
-        .where('user_id', userId)
-        .count('* as count')
-        .first();
-      
-      if (parseInt(remainingRoles?.count as string) === 0) {
-        logger.warn(`User ${userId} has no roles after role removal`);
-      }
+      // Remove the roles, re-deriving contacts.is_client_admin from what is left.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      const deletedCount = await removeUserRoles(trx, context.tenant, userId, roleIds);
 
       // Log audit event
       await this.logAuditEvent({
@@ -1201,21 +1226,14 @@ export class PermissionRoleService extends BaseService<IRole> {
         }
       }
 
-      // Remove all current roles
-      await tenantDb(trx, context.tenant).table('user_roles')
-        .where('user_id', userId)
-        .delete();
+      // The final set decides, which is also what rejects an empty roleIds.
+      await enforceUserRoleFloor(trx, context.tenant, { kind: 'set_roles', userId, roleIds });
+      // A live seat technician holds the seat role and no other.
+      await assertSeatTechnicianWrite(trx, context.tenant, [userId], { roleIds });
 
-      // Add new roles if any
-      if (roleIds.length > 0) {
-        const userRoles = roleIds.map(roleId => ({
-          user_id: userId,
-          role_id: roleId,
-          tenant: context.tenant
-        }));
-
-        await tenantDb(trx, context.tenant).table('user_roles').insert(userRoles);
-      }
+      // Replace the role set, re-deriving contacts.is_client_admin from it.
+      // LEVERAGE: pattern user-roles-write — every user_roles writer goes through @alga-psa/db
+      await setUserRoles(trx, context.tenant, userId, roleIds);
 
       // Log audit event
       await this.logAuditEvent({
@@ -1548,6 +1566,8 @@ export class PermissionRoleService extends BaseService<IRole> {
           const role = await this.createRole(roleData, context);
           results.push(role);
         } catch (error) {
+          // The ownership refusal is the answer, not a generic conflict.
+          if (isManagedRoleOwnershipError(error)) throw error;
           logger.error(`Error creating role ${roleData.role_name}:`, error);
           throw new ConflictError(`Failed to create role ${roleData.role_name}. Check the role details and try again.`);
         }
@@ -1571,6 +1591,7 @@ export class PermissionRoleService extends BaseService<IRole> {
           const role = await this.updateRole(update.role_id, update.data, context);
           results.push(role);
         } catch (error) {
+          if (isManagedRoleOwnershipError(error)) throw error;
           logger.error(`Error updating role ${update.role_id}:`, error);
           throw new ConflictError(`Failed to update role ${update.role_id}. Check the role details and try again.`);
         }
@@ -1595,6 +1616,7 @@ export class PermissionRoleService extends BaseService<IRole> {
           await this.deleteRole(roleId, context);
           deletedCount++;
         } catch (error) {
+          if (isManagedRoleOwnershipError(error)) throw error;
           logger.error(`Error deleting role ${roleId}:`, error);
           errors.push(`${roleId}: Failed to delete role.`);
         }

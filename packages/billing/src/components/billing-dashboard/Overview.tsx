@@ -20,6 +20,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { getBillingOverview } from '@alga-psa/reporting';
 import type { ReportResult, FormattedMetricValue } from '@alga-psa/reporting';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceFrequencyAuditPanel';
 
 interface MetricCardProps {
   title: string;
@@ -108,6 +110,11 @@ const Overview = () => {
         setLoading(true);
         setError(null);
         const data = await getBillingOverview();
+        if (isActionMessageError(data) || isActionPermissionError(data)) {
+          // E.g. a client-restricted user: the report is refused with its reason.
+          setError(getErrorMessage(data));
+          return;
+        }
         setReportData(data);
       } catch (err) {
         console.error('Error fetching billing overview:', err);
@@ -138,6 +145,10 @@ const Overview = () => {
           </AlertDescription>
         </Alert>
       )}
+
+      {/* Lines whose stored frequency is not what they actually bill. Listed,
+          never rewritten: each is resolved by an explicit choice on the line. */}
+      <ContractCadenceFrequencyAuditPanel />
 
       {/* Primary Billing Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

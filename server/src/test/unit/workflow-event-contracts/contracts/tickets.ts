@@ -155,6 +155,8 @@ export const ticketContracts = {
             boardId: ticket.board_id,
             priorityId: ticket.priority_id,
             clientId: ticket.client_id,
+            dueDate: new Date('2026-12-31T17:00:00.000Z'),
+            ticketOrigin: 'api',
             externalLinks: [
               {
                 link_id: 'ffffffff-ffff-4fff-8fff-000000000001',
@@ -168,7 +170,7 @@ export const ticketContracts = {
             suppressContactNotifications: true,
             suppressInternalNotifications: true,
           }),
-        expectFields: suppressionFields,
+        expectFields: [...suppressionFields, 'dueDate', 'ticketOrigin'],
       },
       {
         site: `${TICKET_SERVICE}#createFromAsset`,
@@ -188,6 +190,7 @@ export const ticketContracts = {
       {
         site: 'shared/rmm/alerts/ticketCreatedEvent.ts#publishRmmTicketCreated',
         build: () => buildRmmTicketCreatedPayload({ ticketId: ticket.ticket_id!, source: 'rmm_alert' }),
+        expectFields: ['ticketOrigin'],
         ctx: { actor: { actorType: 'SYSTEM' } },
       },
       {
@@ -197,6 +200,40 @@ export const ticketContracts = {
             { tenantId: IDS.tenant, ticketId: ticket.ticket_id!, userId: IDS.user, metadata: createdMetadata },
             { suppressContactNotifications: true }
           ),
+      },
+      {
+        // A recurring-generated ticket: the generator hands the schedule ids down as payload extras.
+        site: `${MODEL_PUBLISHER}#publishTicketCreated`,
+        build: () =>
+          buildModelPublisherTicketCreatedPayload(
+            {
+              tenantId: IDS.tenant,
+              ticketId: ticket.ticket_id!,
+              userId: IDS.user,
+              metadata: { ...createdMetadata, dueDate: '2026-12-31T17:00:00.000Z', ticketOrigin: 'recurring' },
+            },
+            {
+              suppressContactNotifications: true,
+              recurrence: { definitionId: 'rrrrrrrr-rrrr-4rrr-8rrr-000000000001', occurrenceId: 'oooooooo-oooo-4ooo-8ooo-000000000001', occurrenceDate: '2026-12-31' },
+            }
+          ),
+        expectFields: ['dueDate', 'ticketOrigin', 'recurrence'],
+      },
+      {
+        // Inbound-email outbox path: metadata from TicketModel carries the due date and origin.
+        site: `${OUTBOX_PUBLISHER}#publishTicketCreated`,
+        publishPath: 'rawPublishEvent',
+        build: () =>
+          withOutboxOccurredAt(
+            buildInboundPublisherTicketCreatedPayload({
+              tenantId: IDS.tenant,
+              ticketId: ticket.ticket_id!,
+              userId: IDS.user,
+              metadata: { ...createdMetadata, dueDate: null, ticketOrigin: 'inbound_email' },
+            }),
+            HARNESS_EVENT_TIMESTAMP
+          ),
+        expectFields: ['dueDate', 'ticketOrigin'],
       },
       {
         site: `${SERVER_PUBLISHER}#publishTicketCreated`,
@@ -801,39 +838,17 @@ export const ticketContracts = {
     status: 'covered',
     cases: [
       {
-        site: `${TICKET_ACTIONS}#addTicket`,
+        // The resolution stage is entered when the SLA starts, which is where the policy and the
+        // due time are known (F129). The create paths no longer guess it.
+        site: 'server/src/lib/eventBus/subscribers/slaSubscriber.ts#handleTicketCreatedEvent',
         build: () =>
           required(
             buildTicketResolutionSlaStageEnteredEvent({
               tenantId: IDS.tenant,
               ticketId: ticket.ticket_id!,
-              itilPriorityLevel: ticket.itil_priority_level,
-              enteredAt: ticket.entered_at,
-            }),
-            'SLA entered'
-          ).payload,
-      },
-      {
-        site: `${TICKET_ACTIONS}#createTicketFromAsset`,
-        build: () =>
-          required(
-            buildTicketResolutionSlaStageEnteredEvent({
-              tenantId: IDS.tenant,
-              ticketId: ticket.ticket_id!,
-              itilPriorityLevel: ticket.itil_priority_level,
-              enteredAt: ticket.entered_at,
-            }),
-            'SLA entered'
-          ).payload,
-      },
-      {
-        site: `shared/services/tickets/createTicketWithSideEffects.ts#createTicketWithSideEffects`,
-        build: () =>
-          required(
-            buildTicketResolutionSlaStageEnteredEvent({
-              tenantId: IDS.tenant,
-              ticketId: ticket.ticket_id!,
-              itilPriorityLevel: ticket.itil_priority_level,
+              slaPolicyId: ticket.sla_policy_id,
+              slaStartedAt: ticket.sla_started_at,
+              slaResolutionDueAt: ticket.sla_resolution_due_at,
               enteredAt: ticket.entered_at,
             }),
             'SLA entered'
@@ -852,7 +867,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed 3h after entry.
               closedAt: '2026-07-16T12:00:00.000Z',
@@ -867,7 +884,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed 3h after entry.
               closedAt: '2026-07-16T12:00:00.000Z',
@@ -882,7 +901,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed 3h after entry.
               closedAt: '2026-07-16T12:00:00.000Z',
@@ -903,7 +924,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed two days after entry.
               closedAt: '2026-07-18T09:00:00.000Z',
@@ -918,7 +941,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed two days after entry.
               closedAt: '2026-07-18T09:00:00.000Z',
@@ -933,7 +958,9 @@ export const ticketContracts = {
             buildTicketResolutionSlaStageCompletionEvent({
               tenantId: IDS.tenant,
               ticketId: closedTicket.ticket_id!,
-              itilPriorityLevel: closedTicket.itil_priority_level,
+              slaPolicyId: closedTicket.sla_policy_id,
+              slaStartedAt: closedTicket.sla_started_at,
+              slaResolutionDueAt: closedTicket.sla_resolution_due_at,
               enteredAt: closedTicket.entered_at,
               // Priority 3 allows 24h; closed two days after entry.
               closedAt: '2026-07-18T09:00:00.000Z',

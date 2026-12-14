@@ -4,6 +4,7 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { CAPABILITY_KEYS, type CapabilityKey } from '@alga-psa/core/capability';
 import { REPO, closure, isForbiddenForWorkers } from './importGraph';
+import { isUiSlotSurface } from '@alga-psa/types';
 
 /**
  * AST gate-coverage contract (plan 2.7, acceptance A7).
@@ -82,7 +83,7 @@ export const ENTRY_POINT_GLOBS: readonly string[] = ENTRY_POINT_FAMILIES.map((f)
 export const EXPECTED_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string; files: number }>> = {
   'rsc-pages': { glob: 'server/src/app/msp/co-manag*/**', files: 17 },
   'rest-routes': { glob: 'server/src/app/api/**/co-management/**', files: 3 },
-  'server-actions': { glob: 'server/src/lib/actions/coManaged*', files: 27 },
+  'server-actions': { glob: 'server/src/lib/actions/coManaged*', files: 28 },
   'package-actions': { glob: 'packages/co-managed/src/**/actions*', files: 0 },
   'user-invitation-actions': { glob: 'packages/users/src/actions/user-actions/userInvitationActions.ts', files: 1 },
   'user-invitation-service': { glob: 'packages/users/src/services/UserInvitationService.ts', files: 1 },
@@ -95,15 +96,97 @@ export const EXPECTED_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string
   'independent-upgrade-activity': { glob: 'ee/temporal-workflows/src/activities/co-managed-upgrade-activities.ts', files: 1 },
   'tenant-deletion-cleanup': { glob: 'ee/temporal-workflows/src/activities/co-managed-tenant-deletion-activities.ts', files: 1 },
   'temporal-workflows-kebab': { glob: 'ee/temporal-workflows/src/workflows/co-managed*', files: 2 },
-  'ee-server-actions': { glob: 'ee/server/src/lib/actions/coManaged*', files: 3 },
+  'ee-server-actions': { glob: 'ee/server/src/lib/actions/coManaged*', files: 6 },
   'shared-services': { glob: 'shared/services/**/coManaged*', files: 0 },
-  'server-ui': { glob: 'server/src/components/co-managed/**', files: 77 },
+  // +2 (card 23c57327): useSeatTrialOffer.ts (the one trial-offer reader) and CoManagedSeatTrialSection.tsx.
+  'server-ui': { glob: 'server/src/components/co-managed/**', files: 98 },
   'package-ui': { glob: 'packages/co-managed/src/components/**', files: 0 },
   'tc-ticket-ui': { glob: 'packages/tickets/src/components/ticket/conversations/**', files: 0 },
   'tc-package-actions': { glob: 'packages/conversations/src/**/actions*', files: 0 },
   'tc-ticket-actions': { glob: 'packages/tickets/src/actions/**/conversation*', files: 0 },
   'tc-rest-routes': { glob: 'server/src/app/api/**/tickets/**/conversations/**', files: 0 },
 };
+
+/**
+ * Seat UI families (S37, plan F090 / T047). Every user-visible seat entry point. `gate` records how the
+ * family is held shut while `co-managed-seat` is closed:
+ *  - 'hook':  the file itself reads `useCapability('co-managed-seat')` or `useServedCapabilities()`.
+ *  - 'mount': presentational; its only mount is a gated file of this registry (a hook file, a slot or the
+ *             client-tab seam), so it is not a second place that decides.
+ *  - 'slot':  a `registerUiSlot` contribution naming `co-managed-seat`.
+ * Later cards (S26, S29, S35, S36) add their own family and count in their own diff; nobody deletes one.
+ * Rule C (no raw release-flag read) applies to every file of every family.
+ */
+export interface SeatUiFamily {
+  id: string;
+  glob: string;
+  gate: 'hook' | 'mount' | 'slot';
+}
+
+export const SEAT_UI_FAMILIES: readonly SeatUiFamily[] = [
+  // Client record, Co-managed IT tab (S34). The tab reaches the host through the ClientCoManagedSlots seam.
+  { id: 'seat-client-integration', glob: 'server/src/components/co-managed/CoManagedClientIntegration.tsx', gate: 'hook' },
+  { id: 'seat-shape-chooser', glob: 'server/src/components/co-managed/CoManagedShapeChooser.tsx', gate: 'mount' },
+  { id: 'seat-components', glob: 'server/src/components/co-managed/CoManagedSeat*', gate: 'mount' },
+  { id: 'seat-arrangement-end', glob: 'server/src/components/co-managed/CoManagedSeatArrangementEnd.tsx', gate: 'hook' },
+  // Overview rows (S34).
+  { id: 'seat-overview', glob: 'server/src/components/co-managed/CoManagedOverview.tsx', gate: 'hook' },
+  { id: 'seat-combined-overview', glob: 'server/src/components/co-managed/CoManagedCombinedOverview.tsx', gate: 'mount' },
+  // Ticket screen and list (S19, S24, S25).
+  { id: 'seat-ticket-slots', glob: 'packages/tickets/src/config/seatTicketSlots.ts', gate: 'slot' },
+  { id: 'seat-ticket-responsibility', glob: 'packages/tickets/src/components/ticket/TicketResponsibilityControl.tsx', gate: 'mount' },
+  { id: 'seat-ticket-slot-mount', glob: 'packages/tickets/src/components/ticket/SeatResponsibilitySlot.tsx', gate: 'hook' },
+  { id: 'seat-ticket-screen', glob: 'packages/tickets/src/components/ticket/TicketDetails.tsx', gate: 'mount' },
+  // The three-audience composer and the Client IT assignee group: both come from useSeatTicket.
+  { id: 'seat-ticket-hook', glob: 'packages/tickets/src/hooks/useSeatTicket.ts', gate: 'hook' },
+  { id: 'seat-ticket-container', glob: 'packages/tickets/src/components/ticket/TicketDetailsContainer.tsx', gate: 'mount' },
+  { id: 'seat-ticket-comment', glob: 'packages/tickets/src/components/ticket/CommentItem.tsx', gate: 'hook' },
+  { id: 'seat-ticket-list', glob: 'packages/tickets/src/components/TicketingDashboard.tsx', gate: 'hook' },
+  // The client tab seam itself: a typed prop the host renders, contributed only by the gated integration above.
+  { id: 'seat-client-seam', glob: 'packages/clients/src/context/ClientCrossFeatureContext.tsx', gate: 'mount' },
+];
+
+/** Literal, like EXPECTED_FAMILY_FILE_COUNTS: dropping, swapping or narrowing a seat family fails. */
+export const EXPECTED_SEAT_FAMILY_FILE_COUNTS: Readonly<Record<string, { glob: string; files: number }>> = {
+  'seat-client-integration': { glob: 'server/src/components/co-managed/CoManagedClientIntegration.tsx', files: 1 },
+  'seat-shape-chooser': { glob: 'server/src/components/co-managed/CoManagedShapeChooser.tsx', files: 1 },
+  // +1 (card 23c57327): CoManagedSeatTrialSection.tsx, mounted only by the co-managed page under its server-side trial gate.
+  'seat-components': { glob: 'server/src/components/co-managed/CoManagedSeat*', files: 9 },
+  'seat-arrangement-end': { glob: 'server/src/components/co-managed/CoManagedSeatArrangementEnd.tsx', files: 1 },
+  'seat-overview': { glob: 'server/src/components/co-managed/CoManagedOverview.tsx', files: 1 },
+  'seat-combined-overview': { glob: 'server/src/components/co-managed/CoManagedCombinedOverview.tsx', files: 1 },
+  'seat-ticket-slots': { glob: 'packages/tickets/src/config/seatTicketSlots.ts', files: 1 },
+  'seat-ticket-responsibility': { glob: 'packages/tickets/src/components/ticket/TicketResponsibilityControl.tsx', files: 1 },
+  'seat-ticket-slot-mount': { glob: 'packages/tickets/src/components/ticket/SeatResponsibilitySlot.tsx', files: 1 },
+  'seat-ticket-screen': { glob: 'packages/tickets/src/components/ticket/TicketDetails.tsx', files: 1 },
+  'seat-ticket-hook': { glob: 'packages/tickets/src/hooks/useSeatTicket.ts', files: 1 },
+  'seat-ticket-container': { glob: 'packages/tickets/src/components/ticket/TicketDetailsContainer.tsx', files: 1 },
+  'seat-ticket-comment': { glob: 'packages/tickets/src/components/ticket/CommentItem.tsx', files: 1 },
+  'seat-ticket-list': { glob: 'packages/tickets/src/components/TicketingDashboard.tsx', files: 1 },
+  'seat-client-seam': { glob: 'packages/clients/src/context/ClientCrossFeatureContext.tsx', files: 1 },
+};
+
+const SEAT_FAMILY_RES = SEAT_UI_FAMILIES.map((f) => [f, globToRegExp(f.glob)] as const);
+export const isSeatUiPath = (path: string): boolean => SEAT_FAMILY_RES.some(([, re]) => re.test(path));
+
+const SEAT_GATE_READ = /useCapability\(\s*'co-managed-seat'\s*\)|useServedCapabilities\(\s*\)/;
+
+/** Every 'hook' family file reads the seat capability (or the served set); every 'slot' file registers it. */
+export function seatGateRule(families: readonly SeatUiFamily[], files: SourceFile[]): string[] {
+  const out: string[] = [];
+  for (const fam of families) {
+    const re = globToRegExp(fam.glob);
+    for (const f of files.filter((x) => re.test(x.path))) {
+      if (fam.gate === 'hook' && !SEAT_GATE_READ.test(f.source)) {
+        out.push(`capabilityEntryPoints: seat UI file ${f.path} (${fam.id}) never reads useCapability('co-managed-seat') or useServedCapabilities()`);
+      }
+      if (fam.gate === 'slot' && !/capability:\s*'co-managed-seat'/.test(f.source)) {
+        out.push(`capabilityEntryPoints: seat slot file ${f.path} (${fam.id}) does not contribute capability 'co-managed-seat'`);
+      }
+    }
+  }
+  return out;
+}
 
 /** The six adapters (plus the three Next-free guard names they export). */
 export const ADAPTER_EXPORTS = new Set([
@@ -119,9 +202,15 @@ export const ADAPTER_EXPORTS = new Set([
   'isCapabilityServed', //         5 subscriber
   'filterCapabilityServed', //     5 subscriber (batch)
   'activityServesCapability', //   6 Temporal
-  // 7 purchase surface (L8a): a purchase creates the FIRST entitlement, so `admits` (flag AND entitlement)
-  // would make it unreachable. The surface is price AND kill switch AND release flag; it grants nothing.
+  // 7 purchase surface (L8a): a purchase creates the FIRST entitlement, so `admits` (which needs one)
+  // would make it unreachable. The surface is price AND kill switch; it grants nothing.
   'isCoManagedPurchaseSurfaceOpen',
+  // 8 first-purchase discovery: the commercial decision for an actor with no entitlement yet. It opens with
+  // the purchase surface (7) and then account permissions and the hosted-Pro tenant row; it grants only the
+  // pool view and never co-managed operational access.
+  'resolveCoManagedPurchaseDiscovery',
+  // Trial discovery checks intake for new trials and client scope for existing-trial recovery.
+  'canDiscoverSeatTrial',
 ]);
 
 /** Adapters whose first argument is the capability key; Rule A requires it to be the family's own capability. */
@@ -318,6 +407,7 @@ export const SESSION_TENANT_ADAPTERS = new Map([
   ['requireCapabilityEitherMode', 1],
   ['capabilityRouteGuard', 1],
   ['requireCapabilityForPage', 1],
+  ['canDiscoverSeatTrial', 1],
 ]);
 /** Calls whose result carries the session tenant at `.tenant` (user) or `.user.tenant` (session). */
 const SESSION_OBJECT_SOURCES = new Set(['getSession', 'auth', 'getServerSession', 'getCurrentUser', 'getCurrentUserWithRevocationCheck']);
@@ -436,16 +526,26 @@ export function ruleA2(files: SourceFile[]): string[] {
   return out;
 }
 
-/** Rule B: the retired flag key, anywhere in scanned source. */
+/** The release flags co-managed shipped behind. Both are retired: the capability decides. */
+export const RETIRED_FLAG_KEYS: readonly string[] = ['release-v1-6-feature', 'release-v2-0-feature'];
+
+/**
+ * A retired key may be re-declared by a capability gate that rolls out behind it again
+ * (`ticket-conversations` is keyed on `release-v2-0-feature`), and only in the gate registry:
+ * the seed table is the one place that names the flag, every consumer reads the capability.
+ */
+export const GATE_REGISTRY_FILE = 'packages/core/src/lib/capability.ts';
+
+/** Rule B: a retired flag key, anywhere in scanned source. */
 export function ruleB(files: SourceFile[]): string[] {
   const out: string[] = [];
   for (const f of files) {
-    if (f.path in ALLOWLIST || !f.source.includes('release-v1-6-feature')) continue;
+    if (f.path in ALLOWLIST || f.path === GATE_REGISTRY_FILE || !RETIRED_FLAG_KEYS.some((key) => f.source.includes(key))) continue;
     const sf = parse(f);
     const visit = (n: ts.Node) => {
-      if (ts.isStringLiteralLike(n) && n.text === 'release-v1-6-feature') {
+      if (ts.isStringLiteralLike(n) && RETIRED_FLAG_KEYS.includes(n.text)) {
         out.push(
-          `capabilityEntryPoints: 'release-v1-6-feature' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (${f.path}:${lineOf(sf, n)})`,
+          `capabilityEntryPoints: '${n.text}' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (${f.path}:${lineOf(sf, n)})`,
         );
       }
       ts.forEachChild(n, visit);
@@ -455,21 +555,25 @@ export function ruleB(files: SourceFile[]): string[] {
   return out;
 }
 
-/** Rule C: raw flag reads inside any capability's entry points. */
-export function ruleC(files: SourceFile[]): string[] {
+/** A raw `useFeatureFlag` read of a retired release key or of a `capability:` bootstrap key. */
+export const RAW_GATE_FLAG_READ = new RegExp(`useFeatureFlag\\(\\s*['"](?:${[...RETIRED_FLAG_KEYS, 'capability:'].join('|')})`);
+
+/** Rule C: raw flag reads inside any capability's entry points (or the given scope). */
+export function ruleC(files: SourceFile[], inScope: (path: string) => boolean = (p) => matchesEntryPointGlob(p) !== null): string[] {
   const out: string[] = [];
   for (const f of files) {
-    if (f.path in ALLOWLIST || !matchesEntryPointGlob(f.path) || !isSourcePath(f.path) || isTestPath(f.path)) continue;
+    if (f.path in ALLOWLIST || !inScope(f.path) || !isSourcePath(f.path) || isTestPath(f.path)) continue;
     const sf = parse(f);
-    const capability = entryPointFamily(f.path)!.capability;
+    // Seat UI files sit outside the entry-point families; they answer to the seat capability.
+    const capability: CapabilityKey = entryPointFamily(f.path)?.capability ?? (isSeatUiPath(f.path) ? 'co-managed-seat' : 'co-managed');
     const why =
-      capability === 'co-managed'
-        ? 'the release flag alone never changes co-managed behaviour'
+      capability === 'co-managed' || capability === 'co-managed-seat'
+        ? `a release flag alone never changes ${capability} behaviour`
         : `the raw release flag is not the ${capability} gate`;
     const visit = (n: ts.Node) => {
       if (ts.isCallExpression(n) && calleeName(n) === 'useFeatureFlag') {
         const a = n.arguments[0];
-        if (a && ts.isStringLiteralLike(a) && (a.text === 'release-v2-0-feature' || a.text.startsWith('capability:'))) {
+        if (a && ts.isStringLiteralLike(a) && (RETIRED_FLAG_KEYS.includes(a.text) || a.text.startsWith('capability:'))) {
           out.push(
             `capabilityEntryPoints: raw useFeatureFlag('${a.text}') at ${f.path}:${lineOf(sf, n)} — ${capability} UI must read useCapability('${capability}'); ${why}`,
           );
@@ -569,15 +673,19 @@ export function ruleD(
 }
 
 /** Registry sanity: the registry must equal the literal expectation, family by family. */
-export function registrySanity(families: readonly EntryPointFamily[], files: SourceFile[]): string[] {
+export function registrySanity(
+  families: readonly { id: string; glob: string }[],
+  files: SourceFile[],
+  expectedCounts: Readonly<Record<string, { glob: string; files: number }>> = EXPECTED_FAMILY_FILE_COUNTS,
+): string[] {
   const out: string[] = [];
-  const expectedIds = Object.keys(EXPECTED_FAMILY_FILE_COUNTS).sort();
+  const expectedIds = Object.keys(expectedCounts).sort();
   const actualIds = families.map((f) => f.id).sort();
   if (JSON.stringify(expectedIds) !== JSON.stringify(actualIds)) {
     out.push(`capabilityEntryPoints: registry families [${actualIds.join(', ')}] != expected [${expectedIds.join(', ')}]`);
   }
   for (const fam of families) {
-    const expected = EXPECTED_FAMILY_FILE_COUNTS[fam.id];
+    const expected = expectedCounts[fam.id];
     if (!expected) continue;
     if (fam.glob !== expected.glob) out.push(`capabilityEntryPoints: family ${fam.id} glob ${fam.glob} != expected ${expected.glob}`);
     let re: RegExp;
@@ -626,7 +734,7 @@ describe('capability gate coverage (AST) — branch is green', () => {
     expect(ruleA2(repoFiles)).toEqual([]);
   });
 
-  it('Rule B: release-v1-6-feature is referenced nowhere', () => {
+  it('Rule B: the retired release flags are referenced nowhere', () => {
     expect(ruleB(repoFiles)).toEqual([]);
   });
 
@@ -668,15 +776,8 @@ describe('capability gate coverage (AST) — branch is green', () => {
     for (const f of Object.keys(ALLOWLIST)) {
       expect(paths.has(f), `${f} no longer exists`).toBe(true);
       const src = repoFiles.find((x) => x.path === f)!.source;
-      expect(src.includes('release-v1-6-feature') || matchesEntryPointGlob(f) !== null, `${f} no longer needs its allowlist entry`).toBe(true);
+      expect(RETIRED_FLAG_KEYS.some((key) => src.includes(key)) || matchesEntryPointGlob(f) !== null, `${f} no longer needs its allowlist entry`).toBe(true);
     }
-  });
-
-  it('ProjectDetail Timeline keeps its own flag read and is not an entry point', () => {
-    const f = repoFiles.find((x) => x.path === 'packages/projects/src/components/ProjectDetail.tsx')!;
-    expect(f.source).toContain("useFeatureFlag('release-v2-0-feature'");
-    expect(matchesEntryPointGlob(f.path)).toBeNull();
-    expect(ruleC([f])).toEqual([]);
   });
 });
 
@@ -794,11 +895,17 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
     });
   });
 
-  it('Rule B fails on any release-v1-6-feature reference, with the plan message', () => {
-    const v = ruleB([file('packages/anything/src/Foo.tsx', `const x = useFeatureFlag('release-v1-6-feature');`)]);
+  it.each(['release-v1-6-feature', 'release-v2-0-feature'])('Rule B fails on any %s reference, with the plan message', (key) => {
+    const v = ruleB([file('packages/anything/src/Foo.tsx', `const x = useFeatureFlag('${key}');`)]);
     expect(v).toEqual([
-      "capabilityEntryPoints: 'release-v1-6-feature' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (packages/anything/src/Foo.tsx:1)",
+      `capabilityEntryPoints: '${key}' is retired for co-managed gating — use useCapability('co-managed') or the server adapter (packages/anything/src/Foo.tsx:1)`,
     ]);
+  });
+
+  it('Rule B lets the gate registry (and only it) name the flag a capability rolls out behind', () => {
+    const seed = `const SEEDS = { 'ticket-conversations': { featureFlag: 'release-v2-0-feature' } };`;
+    expect(ruleB([file(GATE_REGISTRY_FILE, seed)])).toEqual([]);
+    expect(ruleB([file('packages/tickets/src/components/ticket/conversations/Seed.ts', seed)])).toHaveLength(1);
   });
 
   it("Rule C fails on a raw useFeatureFlag('release-v2-0-feature') in a co-managed entry point", () => {
@@ -809,13 +916,13 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
     const v = ruleC([f]);
     expect(v).toHaveLength(1);
     expect(v[0]).toBe(
-      "capabilityEntryPoints: raw useFeatureFlag('release-v2-0-feature') at server/src/app/msp/co-managed/page.tsx:2 — co-managed UI must read useCapability('co-managed'); the release flag alone never changes co-managed behaviour",
+      "capabilityEntryPoints: raw useFeatureFlag('release-v2-0-feature') at server/src/app/msp/co-managed/page.tsx:2 — co-managed UI must read useCapability('co-managed'); a release flag alone never changes co-managed behaviour",
     );
   });
 
   it("Rule C fails on useFeatureFlag('capability:*') and ignores the same call outside entry points", () => {
     expect(ruleC([file(ACTION, `useFeatureFlag('capability:co-managed');`)])).toHaveLength(1);
-    expect(ruleC([file('packages/projects/src/components/ProjectDetail.tsx', `useFeatureFlag('release-v2-0-feature');`)])).toEqual([]);
+    expect(ruleC([file('packages/projects/src/components/ProjectTemplates.tsx', `useFeatureFlag('release-v2-0-feature');`)])).toEqual([]);
   });
 
   it('Rule C catches DO-NOT-PORT 24 at its own path: a raw-flag CoManagedFeatureBoundary', () => {
@@ -873,7 +980,9 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
 
     it('every family names a capability from CAPABILITY_KEYS, and every capability has a family', () => {
       for (const family of ENTRY_POINT_FAMILIES) expect(CAPABILITY_KEYS, family.id).toContain(family.capability);
-      for (const key of CAPABILITY_KEYS) expect(ENTRY_POINT_FAMILIES.some((f) => f.capability === key), key).toBe(true);
+      // co-managed-seat's entry points are the seat UI families, registered separately.
+      for (const key of CAPABILITY_KEYS.filter((k) => k !== 'co-managed-seat')) expect(ENTRY_POINT_FAMILIES.some((f) => f.capability === key), key).toBe(true);
+      expect(SEAT_UI_FAMILIES.length).toBeGreaterThan(0);
     });
 
     it.each([
@@ -957,21 +1066,21 @@ describe('negative fixtures: each rule bites, through the real glob and rule fun
 // diff, with its test.
 // ---------------------------------------------------------------------------
 
-/** Slots each mount resolves / each contribution file fills, by file. */
 const UI_SLOT_MOUNTS: Readonly<Record<string, readonly string[]>> = {
   'server/src/components/layout/SidebarWithFeatureFlags.tsx': ['msp.navigation.group'],
-  'server/src/components/co-managed/CoManagedConversationFiles.tsx': [
-    'ticket.conversation.comment-attachments',
-    'ticket.conversation.thread-header',
-  ],
+  'server/src/components/co-managed/CoManagedConversationFiles.tsx': ['ticket.conversation.comment-attachments', 'ticket.conversation.thread-header'],
+  'packages/tickets/src/components/ticket/SeatResponsibilitySlot.tsx': ['ticket.details.responsibility'],
 };
-const UI_SLOT_CONTRIBUTIONS: Readonly<Record<string, readonly string[]>> = {
-  'server/src/config/coManagedMenu.ts': ['msp.navigation.group'],
-  'server/src/config/coManagedConversationSlots.ts': [
-    'ticket.conversation.comment-attachments',
-    'ticket.conversation.thread-header',
-  ],
+/** Every contribution file: its surfaces and the one capability it must name. Seat contributions name 'co-managed-seat'. */
+const UI_SLOT_CONTRIBUTIONS: Readonly<Record<string, { surfaces: readonly string[]; capability: CapabilityKey }>> = {
+  'server/src/config/coManagedMenu.ts': { surfaces: ['msp.navigation.group'], capability: 'co-managed' },
+  'server/src/config/coManagedConversationSlots.ts': {
+    surfaces: ['ticket.conversation.comment-attachments', 'ticket.conversation.thread-header'], capability: 'co-managed' },
+  'packages/tickets/src/config/seatTicketSlots.ts': { surfaces: ['ticket.details.responsibility'], capability: 'co-managed-seat' },
 };
+/** Seat surfaces: any contribution to one of these must name 'co-managed-seat'. */
+const SEAT_SURFACES: readonly string[] = ['ticket.details.responsibility'];
+const MOUNT_SERVED_SET = /useServedCapabilities\(\s*\)|useCapability\(\s*'[a-z-]+'\s*\)/;
 
 /**
  * The capability keys a source reads: `useCapability('<k>')` for a mount, `capability: '<k>'` for a
@@ -984,48 +1093,162 @@ const mountKeys = (source: string) => capabilityKeysUsed(source, (k) => `useCapa
 const contributionKeys = (source: string) => capabilityKeysUsed(source, (k) => `capability: '${k}'`);
 
 describe('UI-slot mounts (A8)', () => {
-  const mounts = repoFiles.filter((f) => isSourcePath(f.path) && !isTestPath(f.path) && /\bresolveUiSlots\s*[<(]/.test(f.source)
-    && !f.path.endsWith('uiSlotRegistry.ts'));
-  const contributions = repoFiles.filter((f) => isSourcePath(f.path) && !isTestPath(f.path) && /\bregisterUiSlot\s*[<(]/.test(f.source)
-    && !f.path.endsWith('uiSlotRegistry.ts'));
+  const sourceFiles = repoFiles.filter((f) => isSourcePath(f.path) && !isTestPath(f.path) && !f.path.endsWith('uiSlotRegistry.ts'));
+  const mounts = sourceFiles.filter((f) => /\bresolveUiSlots\s*[<(]/.test(f.source));
+  const contributions = sourceFiles.filter((f) => /\bregisterUiSlot\s*[<(]/.test(f.source));
 
   it('enumerates every resolveUiSlots mount', () => {
     expect(mounts.map((f) => f.path).sort()).toEqual(Object.keys(UI_SLOT_MOUNTS).sort());
   });
 
-  it('each mount serves slots from useCapability(<one capability key>) and names its surface', () => {
+  it('each mount derives its served set from the capability hook and names its surfaces', () => {
     for (const f of mounts) {
-      expect(mountKeys(f.source), f.path).toHaveLength(1);
-      for (const slot of UI_SLOT_MOUNTS[f.path]) expect(f.source, f.path).toContain(`'${slot}'`);
-      expect(f.source, f.path).not.toMatch(/useFeatureFlag\(\s*'release-v2-0-feature'/);
+      expect(f.source, f.path).toMatch(MOUNT_SERVED_SET);
+      for (const surface of UI_SLOT_MOUNTS[f.path]) expect(f.source, f.path).toContain(`'${surface}'`);
+      expect(f.source, f.path).not.toMatch(RAW_GATE_FLAG_READ);
     }
   });
 
-  it('every registerUiSlot contribution is enumerated and declares exactly one capability key', () => {
+  it('a mount never hand-builds its served set', () => {
+    for (const f of mounts) expect(f.source, f.path).not.toMatch(/new Set\(\s*\w+\s*\?\s*\[/);
+  });
+
+  it('every registerUiSlot contribution is enumerated and names a registered capability', () => {
     expect(contributions.map((f) => f.path).sort()).toEqual(Object.keys(UI_SLOT_CONTRIBUTIONS).sort());
     for (const f of contributions) {
-      expect(contributionKeys(f.source), f.path).toHaveLength(1);
-      for (const slot of UI_SLOT_CONTRIBUTIONS[f.path]) expect(f.source, f.path).toContain(`'${slot}'`);
+      const expected = UI_SLOT_CONTRIBUTIONS[f.path];
+      expect(CAPABILITY_KEYS as readonly string[], f.path).toContain(expected.capability);
+      const named = [...f.source.matchAll(/capability:\s*'([^']+)'/g)].map((m) => m[1]);
+      expect(named.length, f.path).toBeGreaterThan(0);
+      for (const key of named) expect(key, f.path).toBe(expected.capability);
+      for (const surface of expected.surfaces) expect(f.source, f.path).toContain(`'${surface}'`);
     }
   });
 
-  it("a mount's capability key equals its contributions' key for every slot they share", () => {
-    for (const mount of mounts) {
-      for (const contribution of contributions) {
-        const shared = UI_SLOT_MOUNTS[mount.path].filter((slot) => UI_SLOT_CONTRIBUTIONS[contribution.path].includes(slot));
-        if (shared.length) expect(contributionKeys(contribution.source), `${contribution.path} vs ${mount.path}`).toEqual(mountKeys(mount.source));
-      }
+  it("a contribution to a seat surface names 'co-managed-seat' and no other file does", () => {
+    for (const f of contributions) {
+      const seatSurface = SEAT_SURFACES.some((surface) => f.source.includes(`'${surface}'`));
+      if (seatSurface) expect(f.source, f.path).toMatch(/capability:\s*'co-managed-seat'/);
+      else expect(f.source, f.path).not.toMatch(/capability:\s*'co-managed-seat'/);
     }
   });
 
-  it('today every mount and contribution is gated on co-managed (ticket-conversations ships none at L0a)', () => {
-    for (const f of mounts) expect(mountKeys(f.source), f.path).toEqual(['co-managed']);
-    for (const f of contributions) expect(contributionKeys(f.source), f.path).toEqual(['co-managed']);
+  it('every seat surface is a declared UI slot surface', () => {
+    for (const surface of SEAT_SURFACES) expect(isUiSlotSurface(surface), surface).toBe(true);
   });
 
-  it('the key matchers accept any capability key and reject a missing one', () => {
+  it('ticket-conversations ships no mount or contribution at L0a; the key matchers accept it once one lands', () => {
+    for (const f of mounts) expect(mountKeys(f.source), f.path).not.toContain('ticket-conversations');
+    for (const f of contributions) expect(contributionKeys(f.source), f.path).not.toContain('ticket-conversations');
     expect(mountKeys(`const x = useCapability('ticket-conversations');`)).toEqual(['ticket-conversations']);
     expect(contributionKeys(`registerUiSlot({ capability: 'ticket-conversations' })`)).toEqual(['ticket-conversations']);
     expect(mountKeys(`useFeatureFlag('release-v2-0-feature')`)).toEqual([]);
+    expect(`const served = useCapability('ticket-conversations');`).toMatch(MOUNT_SERVED_SET);
+  });
+
+  it('a mount that hand-builds its served set, or a contribution naming an unregistered capability, is caught', () => {
+    expect("const served = useMemo(() => new Set(enabled ? ['co-managed' as const] : []), [enabled]);").toMatch(/new Set\(\s*\w+\s*\?\s*\[/);
+    expect("registerUiSlot('x', { id: 'a', capability: 'co-managed-seats', order: 1 })").not.toMatch(/capability:\s*'(co-managed|co-managed-seat)'/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Seat UI (S37 / T047, plan F090): the seat entry points are gated by the capability, never the raw flag.
+// ---------------------------------------------------------------------------
+
+describe('Seat UI entry points (T047)', () => {
+  const seatFiles = repoFiles.filter((f) => isSeatUiPath(f.path));
+  const file = (path: string, source: string): SourceFile => ({ path, source });
+
+  it('registry sanity: exactly the expected seat families, globs and per-family file counts', () => {
+    expect(registrySanity(SEAT_UI_FAMILIES, repoFiles, EXPECTED_SEAT_FAMILY_FILE_COUNTS)).toEqual([]);
+  });
+
+  it('seat registry sanity fails when a family is dropped, narrowed or gains a file', () => {
+    const dropped = SEAT_UI_FAMILIES.filter((f) => f.id !== 'seat-ticket-list');
+    expect(registrySanity(dropped, repoFiles, EXPECTED_SEAT_FAMILY_FILE_COUNTS).some((m) => m.includes('!= expected ['))).toBe(true);
+    const narrowed = SEAT_UI_FAMILIES.map((f) => (f.id === 'seat-components' ? { ...f, glob: 'server/src/components/co-managed/CoManagedSeatX*' } : f));
+    expect(registrySanity(narrowed, repoFiles, EXPECTED_SEAT_FAMILY_FILE_COUNTS).some((m) => m.includes('family seat-components glob'))).toBe(true);
+    const withFile = [...repoFiles, file('server/src/components/co-managed/CoManagedSeatFixture.tsx', 'export {}')];
+    expect(registrySanity(SEAT_UI_FAMILIES, withFile, EXPECTED_SEAT_FAMILY_FILE_COUNTS)).toEqual([
+      `capabilityEntryPoints: family seat-components matches ${EXPECTED_SEAT_FAMILY_FILE_COUNTS['seat-components'].files + 1} production files, expected ${EXPECTED_SEAT_FAMILY_FILE_COUNTS['seat-components'].files}`,
+    ]);
+  });
+
+  it('Rule C: no seat UI file reads the raw release flag', () => {
+    expect(seatFiles.length).toBeGreaterThan(0);
+    expect(ruleC(seatFiles, isSeatUiPath)).toEqual([]);
+  });
+
+  it("Rule C for seat files fails on a raw useFeatureFlag('release-v2-0-feature') in a seat file", () => {
+    const f = file(
+      'packages/tickets/src/components/ticket/TicketResponsibilityControl.tsx',
+      `export default function C() {\n  const { enabled } = useFeatureFlag('release-v2-0-feature');\n  return enabled ? null : null;\n}`,
+    );
+    expect(ruleC([f], isSeatUiPath)).toHaveLength(1);
+    // Outside the seat registry (and any co-managed glob) the same read is not this rule's business.
+    expect(ruleC([file('packages/projects/src/components/ProjectTemplates.tsx', `useFeatureFlag('release-v2-0-feature');`)], isSeatUiPath)).toEqual([]);
+  });
+
+  it("every gated seat family reads the seat capability, and the gate check fails without it", () => {
+    expect(seatGateRule(SEAT_UI_FAMILIES, repoFiles)).toEqual([]);
+    const stripped = repoFiles.map((f) => (f.path.endsWith('TicketingDashboard.tsx') && f.path.includes('packages/tickets')
+      ? { ...f, source: f.source.replace(/useCapability\(\s*'co-managed-seat'\s*\)/g, '') } : f));
+    expect(seatGateRule(SEAT_UI_FAMILIES, stripped)).toHaveLength(1);
+  });
+
+  it('seat UI names no raw release flag anywhere, including strings in the slot contributions', () => {
+    for (const f of seatFiles) expect(f.source, f.path).not.toMatch(RAW_GATE_FLAG_READ);
+  });
+});
+
+describe('billing catalog context loader registration (co-managed-offer-context-at-the-gate)', () => {
+  // The licensing gate resolves the offer catalog through a loader that EE's surfaceProbe registers as an
+  // import side effect. An entry point that can reach the gate (`isCoManagedPurchaseSurfaceOpen`, or
+  // `admits('co-managed-seat')` through the trial path) without importing it would silently fall back to
+  // the env var. Add the new entry to this list, or its bootstrap to one that already imports the module.
+  const EE_GATE_ENTRY_POINTS = [
+    { file: 'ee/server/src/instrumentation.ts', importPath: '@enterprise/lib/stripe/offerCatalog/surfaceProbe' },
+    { file: 'server/src/instrumentation.ts', importPath: '@enterprise/lib/stripe/offerCatalog/surfaceProbe' },
+    // The Temporal worker registers through a worker-safe module (it must not import StripeService).
+    { file: 'ee/temporal-workflows/src/worker.ts', importPath: '@ee/lib/stripe/offerCatalog/workerRegistration' },
+  ] as const;
+
+  const importsModule = (source: string, importPath: string): boolean => {
+    const sf = ts.createSourceFile('x.ts', source, ts.ScriptTarget.Latest, true);
+    let found = false;
+    const visit = (node: ts.Node): void => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === importPath) found = true;
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+        && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === importPath) found = true;
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    return found;
+  };
+
+  it.each(EE_GATE_ENTRY_POINTS)('$file imports surfaceProbe', ({ file: path, importPath }) => {
+    expect(importsModule(readFileSync(join(REPO, path), 'utf8'), importPath)).toBe(true);
+  });
+
+  it('the matcher bites when the import is missing', () => {
+    expect(importsModule(`export async function register() { await import('@/lib/initializeApp'); }`, '@enterprise/lib/stripe/offerCatalog/surfaceProbe')).toBe(false);
+    expect(importsModule(`import "@ee/lib/stripe/offerCatalog/surfaceProbe";`, '@ee/lib/stripe/offerCatalog/surfaceProbe')).toBe(true);
+  });
+
+  it('the worker registration registers the loader and stays out of StripeService and Next', () => {
+    const source = readFileSync(join(REPO, 'ee/server/src/lib/stripe/offerCatalog/workerRegistration.ts'), 'utf8');
+    expect(source).toMatch(/^registerBillingCatalogContextLoader\(loadWorkerBillingCatalogContext\);$/m);
+    expect(source).not.toMatch(/from ['"][^'"]*(StripeService|next\/)/);
+    // The worker's fail-open import sits inside a try block, like the write-admission install.
+    expect(readFileSync(join(REPO, 'ee/temporal-workflows/src/worker.ts'), 'utf8'))
+      .toMatch(/try \{\s*await import\('@ee\/lib\/stripe\/offerCatalog\/workerRegistration'\);\s*\} catch/);
+  });
+
+  it('EE surfaceProbe registers the loader and the CE alias registers nothing', () => {
+    expect(readFileSync(join(REPO, 'ee/server/src/lib/stripe/offerCatalog/surfaceProbe.ts'), 'utf8'))
+      .toMatch(/^registerBillingCatalogContextLoader\(loadBillingCatalogContext\);$/m);
+    expect(readFileSync(join(REPO, 'packages/ee/src/lib/stripe/offerCatalog/surfaceProbe.ts'), 'utf8'))
+      .not.toMatch(/registerBillingCatalogContextLoader|@alga-psa\/licensing/);
   });
 });

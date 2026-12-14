@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -328,7 +329,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{ticket.title}}',
         headerMeta: '{{ticket.metaLine}}',
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
         footerText: copy.footer,
       }),
       textContent: buildText(copy),

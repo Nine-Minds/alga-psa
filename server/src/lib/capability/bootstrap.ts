@@ -1,8 +1,6 @@
 import { cache } from 'react';
-import { evaluateFeatureFlag } from '@alga-psa/core/features';
 import {
   capabilityAdmitBootstrapKey,
-  capabilityFeatureFlag,
   capabilityServedBootstrapKey,
   CAPABILITY_KEYS,
   evaluateCapability,
@@ -11,47 +9,37 @@ import {
 export type CapabilityBootstrap = Record<string, boolean>;
 
 /**
- * Server-evaluated values for `PostHogProvider initialFeatureFlags`.
+ * Server-evaluated values for `PostHogProvider initialFeatureFlags`:
+ * `capability:<key>` (served) and `capability:<key>:admit` (admitted), which
+ * `useCapability` reads. The browser never decides a capability itself.
  *
- * - The rollout flag itself (`release-v2-0-feature`), evaluated tenant-only, so
- *   its existing consumer (the projects Timeline) renders from the server value
- *   even when posthog-js is blocked. Unavailable evaluations are omitted so
- *   that consumer can still resolve the flag through posthog-js.
- * - `capability:<key>` (served) and `capability:<key>:admit` (admitted), which
- *   `useCapability` reads. The browser never decides a capability itself.
+ * No rollout flag is bootstrapped: a gate's flag value comes from the gate, not from
+ * here, so the browser never sees the raw flag.
  *
- * Every registered capability is included (`CAPABILITY_KEYS`); capabilities that share a
- * flag share one flag evaluation. Deduplicated per request with React `cache`. Anonymous requests get `{}`.
+ * Every registered capability is included (`CAPABILITY_KEYS`), each decided by one
+ * `evaluateCapability`. Deduplicated per request with React `cache`. Anonymous requests get `{}`.
  */
 export const resolveCapabilityBootstrap = cache(async (tenantId: string | null): Promise<CapabilityBootstrap> => {
   if (!tenantId) return {};
   const out: CapabilityBootstrap = {};
 
-  const flagKeys = new Set(CAPABILITY_KEYS.map(capabilityFeatureFlag));
-  await Promise.all(
-    [...flagKeys].map(async (flag) => {
-      try {
-        const evaluation = await evaluateFeatureFlag(flag, { tenantId });
-        if (evaluation.status === 'evaluated') out[flag] = evaluation.enabled;
-      } catch (error) {
-        console.error(`capability bootstrap: flag ${flag} unavailable`, error);
-      }
-    }),
-  );
-
-  await Promise.all(
-    CAPABILITY_KEYS.map(async (capability) => {
+  const capabilities = await Promise.all(
+    CAPABILITY_KEYS.map(async (capability): Promise<Array<[string, boolean]> | null> => {
       try {
         const decision = await evaluateCapability(capability, tenantId);
-        out[capabilityServedBootstrapKey(capability)] = decision.served;
-        out[capabilityAdmitBootstrapKey(capability)] = decision.admitted;
+        return [
+          [capabilityServedBootstrapKey(capability), decision.served],
+          [capabilityAdmitBootstrapKey(capability), decision.admitted],
+        ];
       } catch (error) {
         // The root layout must never fail because of a capability; omit the key
         // and the browser fails closed (resolved: false).
         console.error(`capability bootstrap: ${capability} unavailable`, error);
+        return null;
       }
     }),
   );
+  for (const entries of capabilities) for (const [key, value] of entries ?? []) out[key] = value;
 
   return out;
 });

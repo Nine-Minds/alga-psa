@@ -20,7 +20,7 @@ import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './ha
 import { ReconcileBucketUsageJobData } from '@alga-psa/jobs/handlers/reconcileBucketUsageHandler';
 import { ReconcileHourBlockAllocationsJobData } from '@alga-psa/jobs/handlers/reconcileHourBlockAllocationsHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { EmailWebhookMaintenanceJobData } from './handlers/emailWebhookMaintenanceHandler';
 import { GoogleGmailWatchRenewalJobData } from '@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler';
 import { RenewalQueueProcessorJobData } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
@@ -32,7 +32,7 @@ import {
   projectDateReadinessHandler,
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
-import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from './handlers/cleanupAiSessionKeysHandler';
 import {
   MicrosoftWebhookRenewalJobData,
   GooglePubSubVerificationJobData
@@ -80,6 +80,11 @@ import {
   searchVisibleUserReindexHandler,
   SearchVisibleUserReindexJobData,
 } from './handlers/searchVisibleUserReindexHandler';
+import {
+  SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
+  searchClientScopeReindexHandler,
+  SearchClientScopeReindexJobData,
+} from './handlers/searchClientScopeReindexHandler';
 import {
   SearchReconcileJobData,
 } from '@alga-psa/jobs/handlers/searchReconcileHandler';
@@ -265,6 +270,13 @@ export const initializeScheduler = async (storageService?: StorageService) => {
       }
     );
 
+    jobScheduler.registerJobHandler<SearchClientScopeReindexJobData>(
+      SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
+      async (job: Job<SearchClientScopeReindexJobData>) => {
+        await searchClientScopeReindexHandler(job.data);
+      }
+    );
+
     // Note: Password reset token cleanup is handled automatically during token operations
     // No pg-boss job needed
 
@@ -300,6 +312,7 @@ export type {
   SlaTimerJobData,
   WorkflowQuotaResumeScanJobData,
   SearchVisibleUserReindexJobData,
+  SearchClientScopeReindexJobData,
   SearchReconcileJobData
 };
 // Export job scheduling helper functions
@@ -378,6 +391,16 @@ export const scheduleSearchVisibleUserReindexJob = async (
   return await scheduleImmediateJob<SearchVisibleUserReindexJobData>(
     SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
     { tenantId, userId, batchSize }
+  );
+};
+
+export const scheduleSearchClientScopeReindexJob = async (
+  tenantId: string,
+  batchSize: number = 500
+): Promise<string | null> => {
+  return await scheduleImmediateJob<SearchClientScopeReindexJobData>(
+    SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,
+    { tenantId, batchSize }
   );
 };
 

@@ -14,6 +14,7 @@ export default defineConfig({
       // The hour-block handler suites in tests/ import workspace packages whose
       // exports maps point at dist builds that this package's test runs do not
       // produce; resolve them to source like the other package vitest configs.
+      { find: /^@alga-psa\/analytics$/, replacement: path.resolve(__dirname, '../analytics/src/index.ts') },
       { find: /^@alga-psa\/billing$/, replacement: path.resolve(__dirname, '../billing/src/index.ts') },
       { find: /^@alga-psa\/billing\/(.*)$/, replacement: path.resolve(__dirname, '../billing/src/$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
@@ -23,6 +24,7 @@ export default defineConfig({
       { find: /^@alga-psa\/event-bus\/publishers$/, replacement: path.resolve(__dirname, '../event-bus/src/publishers/index.ts') },
       { find: /^@alga-psa\/event-bus\/workflow\/dateDomainEvents$/, replacement: path.resolve(__dirname, '../event-bus/src/workflow/dateDomainEvents.ts') },
       { find: /^@alga-psa\/notifications\/(.*)$/, replacement: path.resolve(__dirname, '../notifications/src/$1') },
+      { find: /^@alga-psa\/tickets\/(.*)$/, replacement: path.resolve(__dirname, '../tickets/src/$1') },
       { find: /^@alga-psa\/shared$/, replacement: path.resolve(__dirname, '../../shared') },
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },

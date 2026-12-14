@@ -267,7 +267,8 @@
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
-      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello"
+      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -332,6 +333,16 @@
       "mixOneTime": "una tantum",
       "addLocation": "+ Aggiungi sede",
       "fromTemplate": "+ Da modello"
+    },
+    "locations": {
+      "removeGroup": {
+        "title": "Rimuovere questa sede?",
+        "message": "Questa sede contiene ancora {{count}} voce/voci. Scegli cosa farne.",
+        "moveOption": "Sposta queste voci in {{location}}",
+        "ungroupOption": "Mantieni questi articoli e interrompi il raggruppamento per sede",
+        "deleteOption": "Elimina queste voci",
+        "confirm": "Rimuovi sede"
+      }
     },
     "clientFacing": {
       "title": "Testo visibile al cliente",
@@ -588,10 +599,13 @@
       "groupHeading": "Sede {{index}}",
       "pickerPlaceholder": "Seleziona una sede",
       "unassigned": "Le voci senza sede vengono elencate qui finché non ne viene scelta una.",
+      "quoteWide": "Intero preventivo",
+      "quoteWideHint": "Gli sconti si applicano all’intero preventivo, quindi non sono legati a una sede.",
       "removeGroup": "Rimuovi sede",
       "subtotal": "Subtotale sede",
       "addLocationButton": "+ Aggiungi sede",
       "needMoreLocations": "Questo cliente ha una sola sede attiva. Aggiungi una seconda sede nelle impostazioni cliente per abilitare i preventivi multi-sede.",
+      "allLocationsInUse": "Ogni sede attiva di questo cliente ha già un gruppo in questo preventivo.",
       "emptyGroup": "Ancora nessuna voce per questa sede."
     }
   },
@@ -783,7 +797,7 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Torna ai layout",
+      "back": "Torna ai layout di preventivo",
       "rerun": "Rieseguire",
       "saveLayout": "Salva layout"
     },
@@ -792,8 +806,6 @@
       "copyOf": "Copia di {{name}}",
       "standardTemplate": "Modello standard"
     },
-    "title": "Editor del layout del preventivo",
-    "description": "Progetta il layout del preventivo utilizzando l'editor visivo, quindi visualizza l'anteprima con dati di esempio.",
     "errors": {
       "exportAst": "Impossibile esportare il modello AST dall'area di lavoro visiva: {{message}}",
       "load": "Impossibile caricare l'editor del modello di preventivo",
@@ -806,16 +818,13 @@
       "quoteDetailLoad": "Caricamento dei dettagli del preventivo non riuscito."
     },
     "fields": {
-      "layoutDetails": "Dettagli della disposizione",
+      "created": "Creato {{time}}",
+      "notSaved": "Non ancora salvato",
+      "savedAt": "Salvato {{time}}",
       "templateName": "Nome del modello",
       "version": "Versione"
     },
-    "footer": {
-      "created": "Creato:",
-      "lastUpdated": "Ultimo aggiornamento:"
-    },
     "headings": {
-      "editLayout": "Modifica layout preventivo",
       "newLayout": "Nuovo layout del preventivo"
     },
     "placeholders": {
@@ -837,7 +846,14 @@
       "noQuotesFound": "Nessun preventivo trovato.",
       "selectQuote": "Seleziona preventivo",
       "selectQuoteHint": "Seleziona un preventivo per l'anteprima con dati.",
-      "loadingQuoteDetails": "Caricamento dettagli preventivo…"
+      "loadingQuoteDetails": "Caricamento dettagli preventivo…",
+      "frameTitle": "Anteprima del preventivo",
+      "zoom": {
+        "fit": "Adatta",
+        "actual": "100 %",
+        "label": "Zoom dell’anteprima",
+        "fitWithScale": "Adatta ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendering",
@@ -852,6 +868,9 @@
       "preview": "Anteprima",
       "transforms": "Si trasforma",
       "visual": "Visivo"
+    },
+    "titles": {
+      "edit": "Modifica layout: {{name}}"
     }
   },
   "templatesPage": {
@@ -903,7 +922,8 @@
       "missingField": "Manca un campo obbligatorio del preventivo.",
       "missingFieldNamed": "Manca un campo obbligatorio del preventivo: {{field}}.",
       "templateCannotBeAccepted": "I modelli di preventivo non possono essere segnati come accettati",
-      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati"
+      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati",
+      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durata del link deve essere un numero intero di ore tra 24 e 2160"

@@ -14,7 +14,8 @@
  *     non-participating tenant is answered from that cache with zero statements in steady state.
  *
  * The provider is never constructed or called for a tenant the gate does not serve, so providers
- * do not need their own per-call participation probe.
+ * do not need their own per-call participation probe. A seam is gated on `co-managed` unless it
+ * names another capability (a seat-shape seam is gated on `co-managed-seat`).
  *
  * The registry lives on globalThis because Next bundles a module more than once.
  */

@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@alga-psa/auth';
-import { isFeatureFlagEnabled } from '@alga-psa/core/features';
 import {
-  capabilityFeatureFlag,
   isCapabilityKey,
   capabilityResolverStatus,
   evaluateCapability,
@@ -55,13 +53,6 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
     return withNoStore(closed ?? notFoundResponse());
   }
 
-  let flagValue = false;
-  try {
-    flagValue = await isFeatureFlagEnabled(capabilityFeatureFlag(CAPABILITY), { tenantId });
-  } catch {
-    flagValue = false;
-  }
-
   return withNoStore(
     NextResponse.json({
       capability: decision.capability,
@@ -71,7 +62,6 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
       forced: decision.forced,
       reasons: decision.reasons,
       resolvers: capabilityResolverStatus(CAPABILITY),
-      featureFlag: { key: capabilityFeatureFlag(CAPABILITY), value: flagValue },
       evaluatedAt: new Date().toISOString(),
     }),
   );

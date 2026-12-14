@@ -5,7 +5,7 @@ import { ITicketListItem, ITicketCategory, ITicketListFilters } from '@alga-psa/
 import { IBoard, IUser } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicker';
 import CategoryPicker from '@alga-psa/tickets/components/CategoryPicker';
@@ -52,6 +52,11 @@ interface ContactTicketsProps {
   initialStatuses?: SelectOption[];
   initialPriorities?: SelectOption[];
   initialCategories?: ITicketCategory[];
+  /**
+   * R9: the category list shows a standard category once across ITIL boards, so a ticket can
+   * carry another board's copy of a listed row; the aliases let the row's label resolve.
+   */
+  initialCategoryAliases?: Readonly<Record<string, string>>;
   initialTags?: ITag[];
   initialUsers?: IUser[];
 }
@@ -82,6 +87,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   initialStatuses = [],
   initialPriorities = [],
   initialCategories = [],
+  initialCategoryAliases,
   initialTags = [],
   initialUsers = []
 }) => {
@@ -304,6 +310,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
   const columns = useMemo(() =>
     createTicketColumns({
       categories: initialCategories,
+      categoryAliases: initialCategoryAliases,
       boards: initialBoards,
       displaySettings: displaySettings || undefined,
       onTicketClick: handleTicketClick,
@@ -313,7 +320,7 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
       onClientClick: handleClientClick,
       locale,
       dateFormat,
-    }), [initialCategories, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, locale, dateFormat]);
+    }), [initialCategories, initialCategoryAliases, initialBoards, displaySettings, handleTicketClick, handleTagsChange, handleClientClick, locale, dateFormat]);
 
   const handleCategorySelect = (
     selectedCategories: string[],
@@ -454,12 +461,13 @@ const MspContactTickets: React.FC<ContactTicketsProps> = ({
 
             <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
 
-            <Input
+            <SearchInput
               id="contact-tickets-search-input"
               placeholder={t('contactTabs.tickets.filters.searchPlaceholder', { defaultValue: 'Search tickets...' })}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-[38px] min-w-[350px] text-sm"
+              onClear={() => setSearchQuery('')}
+              className="h-[38px] min-w-[350px] text-sm w-full"
               containerClassName=""
             />
 

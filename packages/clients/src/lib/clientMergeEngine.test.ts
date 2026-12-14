@@ -96,6 +96,10 @@ class FakeBuilder {
     return this;
   }
 
+  forUpdate() {
+    return this;
+  }
+
   distinct(column: string) {
     this.projection = [column];
     return this;
@@ -300,8 +304,8 @@ const fakeTrx: any = {
 
 vi.mock('@alga-psa/db', () => ({
   admitOperationalWrite: vi.fn().mockResolvedValue(undefined),
-  tenantDb: () => ({
-    table: (name: string) => new FakeBuilder(name),
+  tenantDb: (_trx: unknown, tenant: string) => ({
+    table: (name: string) => new FakeBuilder(name).where('tenant', tenant),
     tenantJoin: (builder: any, joinTable: string, left: string, right: string) =>
       builder.addJoin({ table: joinTable, left, right }),
   }),
@@ -311,8 +315,8 @@ vi.mock('@alga-psa/db', () => ({
 // default billing profile) imports tenantDb from this subpath, not the
 // barrel above, so it needs the same fake table lookup mocked here too.
 vi.mock('@alga-psa/db/tenantDb', () => ({
-  tenantDb: () => ({
-    table: (name: string) => new FakeBuilder(name),
+  tenantDb: (_trx: unknown, tenant: string) => ({
+    table: (name: string) => new FakeBuilder(name).where('tenant', tenant),
     tenantJoin: (builder: any, joinTable: string, left: string, right: string) =>
       builder.addJoin({ table: joinTable, left, right }),
   }),
@@ -321,7 +325,11 @@ vi.mock('@alga-psa/db/tenantDb', () => ({
 const coManagedWorkspaces = vi.hoisted(() => ({
   count: vi.fn(async (_trx: unknown, _options: { tenant: string; entityId: string }): Promise<number> => 0),
 }));
-vi.mock('@alga-psa/core/config/deletion', () => ({ countLiveCoManagedWorkspacesForClient: coManagedWorkspaces.count }));
+vi.mock('@alga-psa/core/config/deletion', () => ({
+  countLiveCoManagedWorkspacesForClient: coManagedWorkspaces.count,
+  // The seat arrangement half of the same blocker runs against real Postgres in coManagedSeatLifecycleGuards.db.test.ts.
+  countLiveCoManagedSeatArrangementsForClient: vi.fn(async () => 0),
+}));
 
 import { ClientMergeBlockedError, executeClientMerge, previewClientMerge } from './clientMergeEngine';
 
@@ -336,7 +344,7 @@ function seed() {
   for (const name of [
     'clients', 'tenant_companies', 'client_billing_profiles', 'contacts', 'tickets', 'projects',
     'interactions', 'assets', 'client_locations', 'client_inbound_email_domains', 'client_name_aliases',
-    'usage_tracking', 'bucket_usage', 'ticket_materials', 'project_materials', 'survey_invitations',
+    'usage_tracking', 'bucket_usage', 'ticket_materials', 'ticket_fixed_fee_services', 'project_materials', 'survey_invitations',
     'survey_responses', 'invoices', 'client_billing_cycles', 'payment_methods', 'transactions',
     'credit_tracking', 'client_tax_settings', 'client_contracts', 'contracts',
     'client_portal_visibility_groups', 'billing_profile_contacts', 'client_merges', 'users',
@@ -385,6 +393,13 @@ function seed() {
 beforeEach(seed);
 
 describe('executeClientMerge', () => {
+  it('moves pending intake to the surviving client without changing its printed tag or claim', async () => {
+    table('asset_number_reservations').push({ tenant: TENANT, reservation_id: 'label-1', client_id: 'source', asset_tag: 'FTS-00431', normalized_tag: 'FTS-00431', state: 'reserved' });
+    table('asset_tag_claims').push({ tenant: TENANT, normalized_tag: 'FTS-00431', owner_kind: 'reservation', owner_id: 'label-1' });
+    await executeClientMerge(fakeTrx, TENANT, 'actor-1', { sourceClientId: 'source', targetClientId: 'target' });
+    expect(table('asset_number_reservations')[0]).toMatchObject({ client_id: 'target', asset_tag: 'FTS-00431', normalized_tag: 'FTS-00431', state: 'reserved' });
+    expect(table('asset_tag_claims')[0]).toMatchObject({ normalized_tag: 'FTS-00431', owner_kind: 'reservation', owner_id: 'label-1' });
+  });
   it('moves the profiles, keeps their ids, and leaves the source with one fresh default', async () => {
     const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
       sourceClientId: 'source',
@@ -899,6 +914,28 @@ describe('executeClientMerge', () => {
     expect(result.counts['sales order']).toBe(1);
   });
 
+  // The fake tenantDb facade applies the tenant predicate itself, so the other-tenant row proves the
+  // engine routes this move through tenantDb; it does not exercise a tenant predicate in raw SQL.
+  it('moves fixed-fee entries through the tenant facade without changing billing state', async () => {
+    table('ticket_fixed_fee_services').push(
+      { tenant: TENANT, entry_id: 'fee-open', ticket_id: 'ticket-null', client_id: 'source', is_billed: false, billed_invoice_id: null },
+      { tenant: TENANT, entry_id: 'fee-billed', ticket_id: 'ticket-plant', client_id: 'source', is_billed: true, billed_invoice_id: 'inv-1' },
+      { tenant: 'other-tenant', entry_id: 'fee-other', ticket_id: 'ticket-other', client_id: 'source', is_billed: false, billed_invoice_id: null },
+    );
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+
+    expect(table('ticket_fixed_fee_services')).toEqual([
+      { tenant: TENANT, entry_id: 'fee-open', ticket_id: 'ticket-null', client_id: 'target', is_billed: false, billed_invoice_id: null },
+      { tenant: TENANT, entry_id: 'fee-billed', ticket_id: 'ticket-plant', client_id: 'target', is_billed: true, billed_invoice_id: 'inv-1' },
+      { tenant: 'other-tenant', entry_id: 'fee-other', ticket_id: 'ticket-other', client_id: 'source', is_billed: false, billed_invoice_id: null },
+    ]);
+    expect(result.counts['ticket fixed-fee service']).toBe(2);
+  });
+
   it('moves a client\'s contacts together, so reports-to links and asset assignments stay within one client', async () => {
     // contacts.manager_contact_id and assets.contact_name_id are composite NO
     // ACTION FKs the merge never touches. That is only safe because the whole
@@ -1241,5 +1278,29 @@ describe('executeClientMerge contract handling', () => {
       targetClientId: 'target',
       contractDecisions: [{ clientContractId: 'cc-1', choice: 'cutover', cutoverDate: '2025-06-01' }],
     })).rejects.toBeInstanceOf(ClientMergeBlockedError);
+  });
+
+  it('moves client-owned stock_locations to the target while leaving MSP stock locations unkeyed', async () => {
+    table('stock_locations').push(
+      { tenant: TENANT, location_id: 'loc-msp', name: 'Main Warehouse', location_type: 'warehouse', client_id: null },
+      { tenant: TENANT, location_id: 'loc-src-site', name: 'North Spare Cage', location_type: 'client_site', client_id: 'source' },
+      { tenant: TENANT, location_id: 'loc-tgt-site', name: 'Group Spare Cage', location_type: 'client_site', client_id: 'target' },
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(preview.counts['stock location']).toBe(1);
+
+    const result = await executeClientMerge(fakeTrx, TENANT, 'actor-1', {
+      sourceClientId: 'source',
+      targetClientId: 'target',
+    });
+    expect(result.counts['stock location']).toBe(1);
+
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-msp')).toMatchObject({ client_id: null });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-src-site')).toMatchObject({ client_id: 'target' });
+    expect(table('stock_locations').find((row) => row.location_id === 'loc-tgt-site')).toMatchObject({ client_id: 'target' });
   });
 });

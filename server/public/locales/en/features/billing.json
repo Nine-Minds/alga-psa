@@ -428,8 +428,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Weekly",
+      "bi-weekly": "Bi-Weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly",
+      "semi-annually": "Semi-Annually",
       "annually": "Annually"
     },
     "contractLineType": {
@@ -486,6 +488,7 @@
     },
     "billingPeriod": {
       "weekly": "per week",
+      "bi-weekly": "per two weeks",
       "monthly": "per month",
       "quarterly": "per quarter",
       "semi-annually": "per half-year",
