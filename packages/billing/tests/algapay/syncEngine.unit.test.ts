@@ -203,18 +203,28 @@ function createMemorySyncStore(now: () => Date) {
             return { command: row, created: true };
           },
           async claimDueCommands(t, connectionId, options) {
+            if (options.limit <= 0) return [];
+            if (options.operations && options.operations.length === 0) return [];
+            const allowedOperations = options.operations ? new Set(options.operations) : null;
+            const excludedCommandIds =
+              options.excludeCommandIds && options.excludeCommandIds.length > 0
+                ? new Set(options.excludeCommandIds)
+                : null;
             const due = [...commands.values()]
               .filter(
                 (c) =>
                   c.tenant === t &&
                   c.connection_id === connectionId &&
+                  (!allowedOperations || allowedOperations.has(c.operation)) &&
+                  (!excludedCommandIds || !excludedCommandIds.has(c.command_id)) &&
                   ((c.status === 'pending' && c.next_attempt_at.getTime() <= options.now.getTime()) ||
                     (c.status === 'in_flight' && c.updated_at.getTime() <= options.leaseCutoff.getTime())),
               )
               .sort(
                 (a, b) =>
                   a.next_attempt_at.getTime() - b.next_attempt_at.getTime() ||
-                  a.created_at.getTime() - b.created_at.getTime(),
+                  a.created_at.getTime() - b.created_at.getTime() ||
+                  a.command_id.localeCompare(b.command_id),
               )
               .slice(0, options.limit);
 
@@ -346,6 +356,11 @@ describe('AlgaPaySyncHandlerRegistry', () => {
     reg.registerCommandHandler({ operation: 'op.test', execute: cmdFn });
     expect(reg.getCommandHandler('op.test')?.execute).toBe(cmdFn);
     expect(reg.listCommandOperations()).toEqual(['op.test']);
+    expect(reg.listCommandOperationsByCategory('mutation')).toEqual(['op.test']);
+    expect(reg.listCommandOperationsByCategory('read_reconcile')).toEqual([]);
+
+    reg.registerCommandHandler({ operation: 'op.read', category: 'read_reconcile', execute: cmdFn });
+    expect(reg.listCommandOperationsByCategory('read_reconcile')).toEqual(['op.read']);
 
     expect(() => reg.registerCommandHandler({ operation: 'op.test', execute: cmdFn })).toThrow(
       /duplicate command handler/i,
@@ -549,6 +564,77 @@ describe('syncPolicy helpers', () => {
         now,
       }),
     ).toEqual({ allowed: true });
+
+    // Restricted and pending_requirements defer non-read_reconcile without stopping the connection
+    for (const status of ['restricted', 'pending_requirements'] as const) {
+      expect(
+        evaluateCommandDispatchGate({
+          connection: { ...readyConn, status },
+          delegation: { authority_expires_at: futureExpiry, state: 'open' },
+          category: 'mutation',
+          now,
+        }),
+      ).toEqual({
+        allowed: false,
+        action: 'defer',
+        code: 'connection_unusable',
+        stopConnection: false,
+      });
+
+      expect(
+        evaluateCommandDispatchGate({
+          connection: { ...readyConn, status },
+          delegation: { authority_expires_at: pastExpiry, state: 'open' },
+          category: 'read_reconcile',
+          now,
+        }),
+      ).toEqual({ allowed: true });
+    }
+
+    // Offline, pending_authorization, and disconnected connections still stop the connection
+    for (const status of ['offline', 'pending_authorization'] as const) {
+      expect(
+        evaluateCommandDispatchGate({
+          connection: { ...readyConn, status },
+          delegation: { authority_expires_at: futureExpiry, state: 'open' },
+          category: 'mutation',
+          now,
+        }),
+      ).toEqual({
+        allowed: false,
+        action: 'defer',
+        code: 'connection_offline',
+        stopConnection: true,
+      });
+
+      expect(
+        evaluateCommandDispatchGate({
+          connection: { ...readyConn, status },
+          delegation: { authority_expires_at: futureExpiry, state: 'open' },
+          category: 'read_reconcile',
+          now,
+        }),
+      ).toEqual({
+        allowed: false,
+        action: 'defer',
+        code: 'connection_offline',
+        stopConnection: true,
+      });
+    }
+
+    expect(
+      evaluateCommandDispatchGate({
+        connection: { ...readyConn, status: 'disconnected' },
+        delegation: { authority_expires_at: futureExpiry, state: 'open' },
+        category: 'read_reconcile',
+        now,
+      }),
+    ).toEqual({
+      allowed: false,
+      action: 'defer',
+      code: 'connection_revoked',
+      stopConnection: true,
+    });
   });
 
   it('redacts credentials, emails, and account numbers from sync diagnostics', () => {
@@ -1037,7 +1123,7 @@ describe('AlgaPaySyncEngine event poller & outbox unit behavior', () => {
     });
 
     const tick = await engine.dispatchOutbox(tenant, conn.connection_id);
-    expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: 'connection_unusable' });
+    expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: null });
     expect(readSpy).toHaveBeenCalledTimes(1);
     expect(mutationSpy).not.toHaveBeenCalled();
 
@@ -1051,6 +1137,203 @@ describe('AlgaPaySyncEngine event poller & outbox unit behavior', () => {
     expect(updatedDel.revision).toBe(3);
     expect(updatedDel.state).toBe('paid');
   });
+
+  it('does not starve read_reconcile when a mutation is enqueued ahead of it on a restricted connection', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn, mapping } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    const delegation = await mem.store.transaction(tenant, async (tx) => {
+      await tx.update(tenant, conn.connection_id, { status: 'restricted', health: 'degraded' });
+      return tx.insertDelegation(tenant, {
+        connection_id: conn.connection_id,
+        invoice_id: randomUUID(),
+        mapping_id: mapping.mapping_id,
+        merchant_ref: mapping.merchant_ref,
+        provider: ALGAPAY_PROVIDER,
+        remote_request_id: 'pr_restricted_hol_1',
+        state: 'collection_pending',
+        authority_expires_at: new Date(now.getTime() - 60_000),
+      });
+    });
+
+    const mutationSpy = vi.fn(async () => undefined);
+    const readSpy = vi.fn(async ({ client, route }: any) => {
+      const pr = await client.getPaymentRequest(route.delegation.remote_request_id);
+      return { delegationPatch: { revision: pr.revision, state: pr.state } };
+    });
+
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerCommandHandler({
+      operation: 'op.mutation',
+      category: 'mutation',
+      execute: mutationSpy,
+    });
+    registry.registerCommandHandler({
+      operation: 'op.read_reconcile',
+      category: 'read_reconcile',
+      requiredGrant: 'payment_requests:read',
+      execute: readSpy,
+    });
+
+    const fakeClient = {
+      getPaymentRequest: vi.fn(async () => ({
+        request_id: 'pr_restricted_hol_1',
+        revision: 4,
+        state: 'paid',
+      })),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry,
+      clock: () => now,
+      clientFactory: () => fakeClient,
+    });
+
+    // Enqueue mutation BEFORE read_reconcile
+    const mutCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      delegationId: delegation.delegation_id,
+      operation: 'op.mutation',
+      idempotencyKey: 'idem_hol_mut_1',
+      payload: {},
+    });
+    const readCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      delegationId: delegation.delegation_id,
+      operation: 'op.read_reconcile',
+      idempotencyKey: 'idem_hol_rr_1',
+      payload: {},
+    });
+
+    const tick = await engine.dispatchOutbox(tenant, conn.connection_id);
+    expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: null });
+    expect(mutationSpy).not.toHaveBeenCalled();
+    expect(readSpy).toHaveBeenCalledTimes(1);
+
+    const mutRow = (await mem.store.findCommandById(tenant, conn.connection_id, mutCmd.command.command_id))!;
+    const readRow = (await mem.store.findCommandById(tenant, conn.connection_id, readCmd.command.command_id))!;
+    expect(mutRow.status).toBe('pending');
+    expect(mutRow.last_error_code).toBe('connection_unusable');
+    expect(readRow.status).toBe('succeeded');
+    expect(mem.commands().filter((c) => c.status === 'in_flight')).toHaveLength(0);
+
+    const updatedDel = (await mem.store.findDelegationById(tenant, delegation.delegation_id))!;
+    expect(updatedDel.revision).toBe(4);
+    expect(updatedDel.state).toBe('paid');
+  });
+
+  it.each(['restricted', 'pending_requirements'] as const)(
+    'prevents cross-batch head-of-line starvation of read_reconcile on %s connections when mutations fill the batch limit',
+    async (status) => {
+      const now = new Date('2026-12-13T12:00:00Z');
+      const mem = createMemorySyncStore(() => now);
+      const secrets = createMemorySecrets();
+      const tenant = randomUUID();
+      const { conn, mapping } = await seedReadyConnection(mem, secrets, tenant, now);
+
+      const delegation = await mem.store.transaction(tenant, async (tx) => {
+        await tx.update(tenant, conn.connection_id, { status, health: 'degraded' });
+        return tx.insertDelegation(tenant, {
+          connection_id: conn.connection_id,
+          invoice_id: randomUUID(),
+          mapping_id: mapping.mapping_id,
+          merchant_ref: mapping.merchant_ref,
+          provider: ALGAPAY_PROVIDER,
+          remote_request_id: `pr_${status}_batch_1`,
+          state: 'collection_pending',
+          authority_expires_at: new Date(now.getTime() - 60_000),
+        });
+      });
+
+      const mutationSpy = vi.fn(async () => undefined);
+      const readSpy = vi.fn(async ({ client, route }: any) => {
+        const pr = await client.getPaymentRequest(route.delegation.remote_request_id);
+        return { delegationPatch: { revision: pr.revision, state: pr.state } };
+      });
+
+      const registry = createAlgaPaySyncHandlerRegistry();
+      registry.registerCommandHandler({
+        operation: 'op.mutation',
+        category: 'mutation',
+        execute: mutationSpy,
+      });
+      registry.registerCommandHandler({
+        operation: 'op.read_reconcile',
+        category: 'read_reconcile',
+        requiredGrant: 'payment_requests:read',
+        execute: readSpy,
+      });
+
+      const fakeClient = {
+        getPaymentRequest: vi.fn(async () => ({
+          request_id: `pr_${status}_batch_1`,
+          revision: 5,
+          state: 'paid',
+        })),
+      } as unknown as AlgaPayClient;
+
+      const engine = new AlgaPaySyncEngine({
+        store: mem.store,
+        secrets: secrets.secrets,
+        config: CONFIG,
+        registry,
+        clock: () => now,
+        clientFactory: () => fakeClient,
+      });
+
+      // Enqueue two mutations ahead of read_reconcile and dispatch with { limit: 1 }
+      const mutCmd1 = await engine.enqueueCommand({
+        tenant,
+        connectionId: conn.connection_id,
+        delegationId: delegation.delegation_id,
+        operation: 'op.mutation',
+        idempotencyKey: `idem_${status}_mut_1`,
+        payload: {},
+      });
+      const mutCmd2 = await engine.enqueueCommand({
+        tenant,
+        connectionId: conn.connection_id,
+        delegationId: delegation.delegation_id,
+        operation: 'op.mutation',
+        idempotencyKey: `idem_${status}_mut_2`,
+        payload: {},
+      });
+      const readCmd = await engine.enqueueCommand({
+        tenant,
+        connectionId: conn.connection_id,
+        delegationId: delegation.delegation_id,
+        operation: 'op.read_reconcile',
+        idempotencyKey: `idem_${status}_rr_1`,
+        payload: {},
+      });
+
+      const tick = await engine.dispatchOutbox(tenant, conn.connection_id, { limit: 1 });
+      expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: null });
+      expect(mutationSpy).not.toHaveBeenCalled();
+      expect(readSpy).toHaveBeenCalledTimes(1);
+
+      const mutRow1 = (await mem.store.findCommandById(tenant, conn.connection_id, mutCmd1.command.command_id))!;
+      const mutRow2 = (await mem.store.findCommandById(tenant, conn.connection_id, mutCmd2.command.command_id))!;
+      const readRow = (await mem.store.findCommandById(tenant, conn.connection_id, readCmd.command.command_id))!;
+      expect(mutRow1.status).toBe('pending');
+      expect(mutRow1.last_error_code).toBe('connection_unusable');
+      expect(mutRow2.status).toBe('pending');
+      expect(readRow.status).toBe('succeeded');
+      expect(mem.commands().filter((c) => c.status === 'in_flight')).toHaveLength(0);
+
+      const updatedDel = (await mem.store.findDelegationById(tenant, delegation.delegation_id))!;
+      expect(updatedDel.revision).toBe(5);
+      expect(updatedDel.state).toBe('paid');
+    },
+  );
 
   it('returns clean skipped result from runConnectionSync when initialRepair hits fencing, revocation, or missing credentials', async () => {
     const now = new Date('2026-12-13T12:00:00Z');

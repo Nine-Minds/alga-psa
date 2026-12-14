@@ -161,6 +161,16 @@ export class AlgaPaySyncHandlerRegistry {
     return [...this.commandHandlers.keys()];
   }
 
+  listCommandOperationsByCategory(category: AlgaPayCommandCategory): string[] {
+    const operations: string[] = [];
+    for (const [operation, handler] of this.commandHandlers.entries()) {
+      if ((handler.category ?? 'mutation') === category) {
+        operations.push(operation);
+      }
+    }
+    return operations;
+  }
+
   registerEventHandler(
     eventType: string,
     handler: AlgaPayEventHandler,

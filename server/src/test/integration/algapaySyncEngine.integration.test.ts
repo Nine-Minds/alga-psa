@@ -967,6 +967,121 @@ describeDb('AlgaPay outbound sync engine (migrated PostgreSQL + S1 simulator)', 
     expect(renewedDel.authority_expires_at!.getTime()).toBeGreaterThan(host.clock.now().getTime());
   });
 
+  it('executes read_reconcile behind leading mutations across batch limits on restricted connections in PostgreSQL', async () => {
+    const tenant = await createTenant(db, `Sync Restricted HOL ${randomUUID().slice(0, 6)}`);
+    const { connectionId } = await connectTenant(tenant);
+    const invoiceId = await createInvoice(tenant, 12500);
+    const { delegation } = await pinInvoiceDelegation(syncStore, CONFIG, { tenant, invoiceId });
+
+    const mutationSpy = vi.fn(async () => undefined);
+    const readSpy = vi.fn(async ({ client, route }: any) => {
+      const current = await client.getPaymentRequest(route.delegation!.remote_request_id!);
+      return {
+        delegationPatch: {
+          revision: current.revision,
+          state: current.state,
+        },
+      };
+    });
+
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerCommandHandler({
+      operation: 'hol.create',
+      execute: async ({ client, command }) => {
+        const created = await client.createPaymentRequest(
+          command.payload as unknown as CreatePaymentRequestRequest,
+          { idempotencyKey: command.idempotency_key },
+        );
+        return {
+          delegationPatch: {
+            remote_request_id: created.request_id,
+            revision: created.revision,
+            state: created.state,
+            authority_expires_at: new Date(created.collection.authority_until),
+          },
+        };
+      },
+    });
+    registry.registerCommandHandler({
+      operation: 'hol.mutation',
+      category: 'mutation',
+      execute: mutationSpy,
+    });
+    registry.registerCommandHandler({
+      operation: 'hol.read_reconcile',
+      category: 'read_reconcile',
+      requiredGrant: 'payment_requests:read',
+      execute: readSpy,
+    });
+
+    const engine = makeEngine(registry);
+    await engine.enqueueCommand({
+      tenant,
+      connectionId,
+      delegationId: delegation.delegation_id,
+      operation: 'hol.create',
+      idempotencyKey: `idem_hol_create_${randomUUID()}`,
+      payload: makePaymentRequestBody(invoiceId) as unknown as Record<string, unknown>,
+    });
+    expect((await engine.dispatchOutbox(tenant, connectionId)).succeeded).toBe(1);
+
+    // Advance remote revision out-of-band so read_reconcile visibly reconciles revision 2
+    const delAfterCreate = (await syncStore.findDelegationById(tenant, delegation.delegation_id))!;
+    const creds = JSON.parse(
+      (await secrets.store.get(tenant, algaPayCredentialsSecretName(connectionId)))!,
+    );
+    const directClient = makeClientFactory()(creds.access_token, { writerGeneration: 1 });
+    await directClient.patchPaymentRequest(
+      delAfterCreate.remote_request_id!,
+      { amount: 13500 },
+      { ifMatch: 1, idempotencyKey: `idem_hol_oob_${randomUUID()}` },
+    );
+
+    // Move local connection to `restricted` and enqueue a mutation ahead of `read_reconcile`
+    await db('algapay_connections')
+      .where({ tenant, connection_id: connectionId })
+      .update({ status: 'restricted', health: 'degraded' });
+
+    const mutCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId,
+      delegationId: delegation.delegation_id,
+      operation: 'hol.mutation',
+      idempotencyKey: `idem_hol_mut_${randomUUID()}`,
+      payload: {},
+    });
+    const readCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId,
+      delegationId: delegation.delegation_id,
+      operation: 'hol.read_reconcile',
+      idempotencyKey: `idem_hol_read_${randomUUID()}`,
+      payload: {},
+    });
+
+    const tick = await engine.dispatchOutbox(tenant, connectionId, { limit: 1 });
+    expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: null });
+    expect(mutationSpy).not.toHaveBeenCalled();
+    expect(readSpy).toHaveBeenCalledTimes(1);
+
+    const mutRow = await db('algapay_command_outbox')
+      .where({ tenant, command_id: mutCmd.command.command_id })
+      .first();
+    const readRow = await db('algapay_command_outbox')
+      .where({ tenant, command_id: readCmd.command.command_id })
+      .first();
+    expect(mutRow.status).toBe('pending');
+    expect(mutRow.last_error_code).toBe('connection_unusable');
+    expect(readRow.status).toBe('succeeded');
+
+    const inFlightRows = await db('algapay_command_outbox')
+      .where({ tenant, connection_id: connectionId, status: 'in_flight' });
+    expect(inFlightRows).toHaveLength(0);
+
+    const reconciledDel = (await syncStore.findDelegationById(tenant, delegation.delegation_id))!;
+    expect(reconciledDel.revision).toBe(2);
+  });
+
   it('exposes payer-data-free observability metrics over migrated PostgreSQL tables', async () => {
     const tenant = await createTenant(db, `Sync Obs ${randomUUID().slice(0, 6)}`);
     const { connectionId } = await connectTenant(tenant);

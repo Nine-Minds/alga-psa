@@ -413,10 +413,73 @@ export class AlgaPaySyncEngine {
     const claimed = await this.deps.store.connectionTransaction(tenant, connectionId, (tx) =>
       tx.claimDueCommands(tenant, connectionId, { now, limit: batchLimit, leaseCutoff }),
     );
-    summary.claimed = claimed.length;
     if (claimed.length === 0) return summary;
 
+    const firstPass = await this.processClaimedBatch(tenant, connectionId, claimed, summary);
+    let stopConnectionReason = firstPass.stopConnectionReason;
+
+    // Prevent cross-batch head-of-line starvation of `read_reconcile` commands:
+    // If a full batch deferred non-`read_reconcile` commands without hard-stopping the connection
+    // (for example, mutations sitting ahead of `read_reconcile` on `restricted` / `pending_requirements`),
+    // run a bounded targeted claim for due `read_reconcile` commands not already handled in this tick.
+    const canRunFollowUpReadReconcile =
+      !stopConnectionReason &&
+      claimed.length === batchLimit &&
+      firstPass.deferredNonReadReconcile > 0 &&
+      firstPass.lastObservedStatus !== 'offline' &&
+      firstPass.lastObservedStatus !== 'pending_authorization';
+
+    if (canRunFollowUpReadReconcile) {
+      const readReconcileOperations = this.registry.listCommandOperationsByCategory('read_reconcile');
+      if (readReconcileOperations.length > 0) {
+        const followUpNow = this.clock();
+        const followUpLeaseCutoff = new Date(
+          followUpNow.getTime() - this.outboxPolicy.leaseDurationMs,
+        );
+        const claimedReadReconcile = await this.deps.store.connectionTransaction(
+          tenant,
+          connectionId,
+          (tx) =>
+            tx.claimDueCommands(tenant, connectionId, {
+              now: followUpNow,
+              limit: Math.min(batchLimit, firstPass.deferredNonReadReconcile),
+              leaseCutoff: followUpLeaseCutoff,
+              operations: readReconcileOperations,
+              excludeCommandIds: claimed.map((c) => c.command_id),
+            }),
+        );
+        if (claimedReadReconcile.length > 0) {
+          const secondPass = await this.processClaimedBatch(
+            tenant,
+            connectionId,
+            claimedReadReconcile,
+            summary,
+          );
+          if (secondPass.stopConnectionReason) {
+            stopConnectionReason = secondPass.stopConnectionReason;
+          }
+        }
+      }
+    }
+
+    summary.stoppedReason = stopConnectionReason;
+    return summary;
+  }
+
+  private async processClaimedBatch(
+    tenant: string,
+    connectionId: string,
+    claimed: readonly AlgapayCommandOutboxRow[],
+    summary: AlgaPayOutboxDispatchSummary,
+  ): Promise<{
+    stopConnectionReason: string | null;
+    deferredNonReadReconcile: number;
+    lastObservedStatus: AlgapayConnectionRow['status'] | null;
+  }> {
+    summary.claimed += claimed.length;
     let stopConnectionReason: string | null = null;
+    let deferredNonReadReconcile = 0;
+    let lastObservedStatus: AlgapayConnectionRow['status'] | null = null;
     const unfinalizedIds = new Set(claimed.map((c) => c.command_id));
 
     try {
@@ -451,14 +514,16 @@ export class AlgaPaySyncEngine {
           summary.deferred += 1;
           continue;
         }
+        lastObservedStatus = currentConn.status;
         const delegation = command.delegation_id
           ? await this.deps.store.findDelegationById(tenant, command.delegation_id)
           : null;
 
+        const category = handler.category ?? 'mutation';
         const gateDecision = evaluateCommandDispatchGate({
           connection: currentConn,
           delegation,
-          category: handler.category ?? 'mutation',
+          category,
           requiresUsableAuthority: handler.requiresUsableAuthority,
           requiresSyncedState: handler.requiresSyncedState,
           now: this.clock(),
@@ -475,6 +540,9 @@ export class AlgaPaySyncEngine {
           } else {
             await this.releaseClaimedCommand(tenant, connectionId, command.command_id, gateDecision.code);
             summary.deferred += 1;
+            if (!gateDecision.stopConnection && category !== 'read_reconcile') {
+              deferredNonReadReconcile += 1;
+            }
           }
           unfinalizedIds.delete(command.command_id);
           if (gateDecision.stopConnection) {
@@ -507,8 +575,7 @@ export class AlgaPaySyncEngine {
       }
     }
 
-    summary.stoppedReason = stopConnectionReason;
-    return summary;
+    return { stopConnectionReason, deferredNonReadReconcile, lastObservedStatus };
   }
 
   private checkHardStopConnection(

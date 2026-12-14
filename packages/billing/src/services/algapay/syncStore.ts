@@ -118,7 +118,13 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
   claimDueCommands(
     tenant: string,
     connectionId: string,
-    options: { now: Date; limit: number; leaseCutoff: Date },
+    options: {
+      now: Date;
+      limit: number;
+      leaseCutoff: Date;
+      operations?: readonly string[];
+      excludeCommandIds?: readonly string[];
+    },
   ): Promise<AlgapayCommandOutboxRow[]>;
   updateCommand(
     tenant: string,
@@ -324,9 +330,21 @@ function buildSyncTx(
     },
 
     async claimDueCommands(tenant, connectionId, options) {
-      const dueRows = (await algapayTables(trx, tenant)
+      if (options.limit <= 0) return [];
+      if (options.operations && options.operations.length === 0) return [];
+
+      let query = algapayTables(trx, tenant)
         .commandOutbox()
-        .where({ connection_id: connectionId })
+        .where({ connection_id: connectionId });
+
+      if (options.operations) {
+        query = query.whereIn('operation', [...options.operations]);
+      }
+      if (options.excludeCommandIds && options.excludeCommandIds.length > 0) {
+        query = query.whereNotIn('command_id', [...options.excludeCommandIds]);
+      }
+
+      const dueRows = (await query
         .andWhere(function whereDueOrExpiredLease() {
           this.where(function whereDuePending() {
             this.where('status', 'pending').andWhere('next_attempt_at', '<=', options.now);

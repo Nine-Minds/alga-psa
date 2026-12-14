@@ -335,6 +335,8 @@ export type CommandDispatchGateDecision =
  * - Fenced / revoked / disconnected / remote_revoke_pending / transferring connections stop mutations.
  * - While offline or repair-pending: automatic debit commands are deferred even before authority
  *   expiry, and renewal commands are deferred until events/snapshot have reconciled.
+ * - On `restricted` / `pending_requirements` connections: non-`read_reconcile` commands are deferred
+ *   without stopping the connection so `read_reconcile` commands can still run.
  * - When a delegation's `authority_expires_at <= now`: new collection / automatic-debit commands are
  *   blocked, while `read_reconcile` and post-sync `renewal` commands remain permitted.
  */
@@ -432,7 +434,7 @@ export function evaluateCommandDispatchGate(
       allowed: false,
       action: 'defer',
       code: 'connection_unusable',
-      stopConnection: true,
+      stopConnection: false,
     };
   }
 
