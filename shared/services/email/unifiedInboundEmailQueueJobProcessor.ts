@@ -1,3 +1,8 @@
+import { buildSenderAuthEvidence } from '../../lib/email/senderAuthVerification';
+import {
+  MICROSOFT_TRUSTED_AUTHSERV_IDS,
+  MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+} from '../../lib/email/trustedAuthservIds';
 import { isInboundRetryLaterError } from './inboundRetryLaterError';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
@@ -329,13 +334,42 @@ export async function fetchGoogleProviderConfig(job: UnifiedInboundEmailQueueJob
   return { provider, googleConfig, config };
 }
 
-function mapParsedMimeToEmailMessageDetails(params: {
+/**
+ * Every Authentication-Results value in wire order (index 0 = topmost). mailparser's
+ * `headerLines` preserves wire order and duplicates; the `headers` Map is the fallback
+ * (duplicates arrive as an array in encounter order).
+ */
+function extractAuthenticationResultsInWireOrder(parsed: any): string[] {
+  const lines = parsed?.headerLines;
+  if (Array.isArray(lines) && lines.length) {
+    return lines
+      .filter((line: any) => String(line?.key || '').toLowerCase() === 'authentication-results')
+      .map((line: any) => String(line?.line ?? '').replace(/^[^:]*:\s*/, ''));
+  }
+  const value = parsed?.headers?.get?.('authentication-results');
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function normalizeTrustedAuthservIds(value: unknown): string[] {
+  let list: unknown = value;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { return []; }
+  }
+  return Array.isArray(list)
+    ? list.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+}
+
+export function mapParsedMimeToEmailMessageDetails(params: {
   provider: 'microsoft' | 'imap';
   providerId: string;
   tenant: string;
   rawMimeBuffer: Buffer;
   parsed: any;
   fallbackMessageId: string;
+  /** IMAP only: authserv-ids the mailbox configuration vouches for. Empty = trust nothing. */
+  imapTrustedAuthservIds?: ReadonlyArray<string>;
 }): EmailMessageDetails {
   const from = params.parsed.from?.value?.[0];
   const to = params.parsed.to?.value || [];
@@ -359,9 +393,7 @@ function mapParsedMimeToEmailMessageDetails(params: {
   const fromEmail = listRewrite ? listRewrite.sender.email : (from?.address || '');
   const fromName = listRewrite ? (listRewrite.sender.name || from?.name || undefined) : (from?.name || undefined);
   const resolvedHeaders: Record<string, string> = {};
-  // Preserve Authentication-Results from raw MIME for the sender-auth gate.
-  // mailparser normalizes header names in its Map, while Gmail already supplies
-  // a record via GmailAdapter.
+  // Raw headers are kept for diagnostics only; sender auth is stamped into `senderAuth`.
   const parsedHeaders = params.parsed.headers;
   if (parsedHeaders?.forEach) {
     parsedHeaders.forEach((value: unknown, key: string) => {
@@ -380,6 +412,17 @@ function mapParsedMimeToEmailMessageDetails(params: {
       }
     });
   }
+  const senderAuth = buildSenderAuthEvidence({
+    provider: params.provider,
+    authenticationResults: extractAuthenticationResultsInWireOrder(params.parsed),
+    fromEmail,
+    ...(params.provider === 'microsoft'
+      ? {
+          trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS,
+          trustOmittedAuthservId: MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+        }
+      : { trustedAuthservIds: params.imapTrustedAuthservIds ?? [] }),
+  });
   if (listRewrite) {
     resolvedHeaders['x-list-address'] = listRewrite.listAddress;
     resolvedHeaders['x-resolved-original-sender'] = listRewrite.sender.email;
@@ -440,6 +483,8 @@ function mapParsedMimeToEmailMessageDetails(params: {
     references: references.length ? references : undefined,
     inReplyTo: inReplyTo || undefined,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
+    senderAuth,
+    // Diagnostics only: trust decisions use `senderAuth`, never these raw values.
     headers: Object.keys(resolvedHeaders).length ? resolvedHeaders : undefined,
   };
 }
@@ -628,6 +673,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       'ep.tenant',
       'ep.mailbox',
       'ic.folder_filters',
+      'ic.trusted_authserv_ids',
       'ic.host',
       'ic.port',
       'ic.secure',
@@ -778,6 +824,7 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
           rawMimeBuffer,
           parsed,
           fallbackMessageId: `imap-uid-${pointerUid}`,
+          imapTrustedAuthservIds: normalizeTrustedAuthservIds(provider.trusted_authserv_ids),
         });
       } finally {
         lock.release();
