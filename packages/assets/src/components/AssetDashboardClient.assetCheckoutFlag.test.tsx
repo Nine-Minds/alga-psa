@@ -212,6 +212,13 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data = [], columns = [] }: any) => (
     <table id={id}>
+      <thead>
+        <tr>
+          {columns.map((column: any, colIndex: number) => (
+            <th key={colIndex} data-column={String(column.dataIndex)} data-width={column.width ?? ''} />
+          ))}
+        </tr>
+      </thead>
       <tbody>
         {data.map((record: any, rowIndex: number) => (
           <tr key={record.asset_id ?? rowIndex} data-testid={`row-${record.asset_id}`}>
@@ -418,6 +425,16 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     expect(document.getElementById('asset-overdue-badge-a2')).toBeNull();
     // No expected date: no Due cell content to mark.
     expect(screen.queryByTestId('asset-due-a3')).not.toBeInTheDocument();
+  });
+
+  it('flag on: Held by and Due declare widths so the table keeps them visible ahead of the optional columns', async () => {
+    setFlag(true);
+    await renderDashboard();
+
+    // DataTable's auto-fit keeps columns with an explicit width first; without one, Due was the first
+    // column hidden at a 1600px viewport.
+    expect(document.querySelector('th[data-column="held_by"]')?.getAttribute('data-width')).toBe('180px');
+    expect(document.querySelector('th[data-column="due"]')?.getAttribute('data-width')).toBe('140px');
   });
 
   it('flag on: the holder kind, overdue and acceptance filters are sent to listAssets', async () => {

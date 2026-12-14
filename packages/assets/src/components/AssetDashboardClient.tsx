@@ -1320,6 +1320,9 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     held_by: {
       dataIndex: 'held_by',
       title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
+      // Explicit widths give Held by and Due fit priority over the optional telemetry columns, so the
+      // table's auto-hide drops Agent/Patching/Coverage before these on narrower screens.
+      width: '180px',
       sortable: false,
       render: (_: unknown, record: Asset) => {
         if (!record.holder_kind || !record.holder_id) {
@@ -1356,6 +1359,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     due: {
       dataIndex: 'due',
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
+      width: '140px',
       sortable: false,
       render: (_: unknown, record: Asset) => {
         const checkout = record.open_checkout;
