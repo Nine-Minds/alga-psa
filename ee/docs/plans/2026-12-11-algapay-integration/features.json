@@ -22,7 +22,7 @@
   {
     "id": "F005",
     "description": "Run outbound commands, bounded polling, durable replay, snapshot repair and observable reconciliation on hosted and appliance builds.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",

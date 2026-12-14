@@ -49,7 +49,7 @@
       "F010"
     ],
     "description": "Disconnect for one guest checkout within authority, then advance past expiry. Block new collections, defer automatic attempts even before expiry, reconcile an in-flight outcome and renew only after sync.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T006",
