@@ -1,3 +1,5 @@
+/* eslint-disable custom-rules/no-feature-to-feature-imports -- Test intentionally constructs the canonical PaymentLinkError class checked via instanceof in clientPaymentActions.ts. */
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
 

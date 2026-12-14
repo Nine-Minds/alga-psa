@@ -915,7 +915,7 @@ describeDb('AlgaPay Slice S7 / T002 — invoice finalization publication & hoste
 
     // Prove the additive CE migration runs cleanly down and up (including retry-safe repeated up).
     const migration = await import(
-      '../../../migrations/20261214120000_add_algapay_publish_preferences_and_hosted_url.cjs'
+      '../../../migrations/20261214010000_add_algapay_publish_preferences_and_hosted_url.cjs'
     );
     await migration.down(db);
     expect(await db.schema.hasColumn('algapay_invoice_delegations', 'hosted_url')).toBe(false);

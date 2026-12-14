@@ -6,6 +6,7 @@ import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { getClientIdFromPortalUser } from '../lib/clientPortalAccess';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
@@ -206,16 +207,16 @@ async function resolveAlgaPayPaymentLink(
     return owner === 'algapay' ? { handled: true, result: null } : { handled: false };
   }
 
-  // Client-portal callers may only access invoices belonging to their own client.
-  if (options.currentUser?.user_type === 'client') {
-    if (!options.currentUser.contact_id) {
-      return { handled: true, result: null };
-    }
-    const contact = await db
-      .table('contacts')
-      .where({ contact_name_id: options.currentUser.contact_id })
-      .first<{ client_id?: string | null } | undefined>('client_id');
-    if (!contact?.client_id || invoice.client_id !== contact.client_id) {
+  // Enforce caller authorization before disclosing any hosted payment link:
+  // client-portal callers may only access invoices belonging to their own client,
+  // and internal MSP callers must hold `billing:read`.
+  if (options.currentUser) {
+    if (options.currentUser.user_type === 'client') {
+      const clientId = await getClientIdFromPortalUser(knex, options.currentUser, tenantId);
+      if (!clientId || invoice.client_id !== clientId) {
+        return { handled: true, result: null };
+      }
+    } else if (!(await hasPermission(options.currentUser, 'billing', 'read'))) {
       return { handled: true, result: null };
     }
   }

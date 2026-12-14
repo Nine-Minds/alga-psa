@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   } as Record<string, unknown> | undefined,
   delegation: null as null | Record<string, unknown>,
   outboxUpdateCalled: false,
+  hasPermissionAllowed: true,
   dispatchOutbox: vi.fn(async () => ({ succeeded: 1 })),
   getPaymentService: vi.fn(async () => null as any),
 }));
@@ -39,7 +40,7 @@ vi.mock('@alga-psa/auth', () => ({
     action({ user_id: 'user-1' }, { tenant: '11111111-1111-4111-8111-111111111111' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: vi.fn(async () => true),
+  hasPermission: vi.fn(async () => state.hasPermissionAllowed),
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   permissionError: (message: string) => ({ permissionError: message }),
@@ -48,18 +49,22 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
   tenantDb: vi.fn(() => ({
-    table: (name: string) => ({
-      where: () => ({
-        whereIn: () => ({ first: async () => undefined }),
-        first: async () => {
-          if (name === 'invoices') return state.invoice;
-          if (name === 'contacts') {
-            return state.contactClientId ? { client_id: state.contactClientId } : undefined;
-          }
-          return undefined;
-        },
-      }),
-    }),
+    table: (name: string) => {
+      const firstResult = async () => {
+        if (name === 'invoices') return state.invoice;
+        if (name === 'contacts') {
+          return state.contactClientId ? { client_id: state.contactClientId } : undefined;
+        }
+        return undefined;
+      };
+      return {
+        where: () => ({
+          whereIn: () => ({ first: async () => undefined }),
+          select: () => ({ first: firstResult }),
+          first: firstResult,
+        }),
+      };
+    },
   })),
   algapayTables: vi.fn(() => ({
     invoiceDelegations: () => ({
@@ -128,6 +133,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       contact_id: undefined,
     };
     state.contactClientId = 'client-owner-1';
+    state.hasPermissionAllowed = true;
     state.invoice = {
       invoice_id: INVOICE,
       client_id: 'client-owner-1',
@@ -391,5 +397,17 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       provider: 'algapay',
     });
     expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBe(HOSTED_URL);
+  });
+
+  it('refuses internal MSP callers lacking billing:read permission in paymentActions', async () => {
+    state.currentUser = {
+      user_id: 'msp-user-no-billing',
+      tenant: TENANT,
+      user_type: 'internal',
+      contact_id: undefined,
+    };
+    state.hasPermissionAllowed = false;
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
   });
 });
