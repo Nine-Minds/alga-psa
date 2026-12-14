@@ -270,12 +270,31 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
   return user?.user_type === 'internal' || await isPublicAttachmentComment(conn, tenant, row.comment_id, row.ticket_id);
 }
 
-export async function listPublishedCommentAttachments(conn: Connection, tenant: string, ticketId: string, commentId: string) {
-  if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return [];
+function commentAttachmentRows(conn: Connection, tenant: string, ticketId: string, commentId: string) {
   const db = tenantDb(conn, tenant);
   const query = db.table('ticket_comment_attachments as a').where({ 'a.ticket_id': ticketId, 'a.comment_id': commentId, 'a.state': 'attached' });
   db.tenantJoin(query, 'documents as d', 'a.document_id', 'd.document_id');
   return query.select('d.document_id', 'd.file_id', 'd.document_name', 'd.mime_type', 'd.file_size').orderBy('a.attachment_id');
+}
+
+export async function listPublishedCommentAttachments(conn: Connection, tenant: string, ticketId: string, commentId: string) {
+  if (!await isPublicAttachmentComment(conn, tenant, commentId, ticketId)) return [];
+  return commentAttachmentRows(conn, tenant, ticketId, commentId);
+}
+
+/**
+ * The attached files of one comment for a mail recipient the caller has already admitted to that
+ * comment's audience. A public comment lists exactly what `listPublishedCommentAttachments` does;
+ * an internal note lists its files only for an internal reader, because staff who are sent the
+ * note are sent its files. Drafts and removed rows are never listed either way.
+ */
+export async function listAudienceCommentAttachments(
+  conn: Connection, tenant: string, ticketId: string, commentId: string, options: { internalReader?: boolean } = {},
+) {
+  if (!options.internalReader) return listPublishedCommentAttachments(conn, tenant, ticketId, commentId);
+  const comment = await tenantDb(conn, tenant).table('comments').where({ comment_id: commentId, ticket_id: ticketId }).first();
+  if (!comment || comment.deleted_at || comment.publish_state !== 'published') return [];
+  return commentAttachmentRows(conn, tenant, ticketId, commentId);
 }
 
 /** Tombstone abandoned uploads; leave documents, associations and shared storage intact. */

@@ -13,6 +13,7 @@ export {
   CommentEmailRecipientsError,
   MAX_COMMENT_EMAIL_RECIPIENTS,
   normalizeCommentEmailRecipients,
+  readCommentClosesTicket,
   readCommentEmailRecipients,
   stripCommentBccFromMetadata,
   type CommentEmailRecipientsInput,

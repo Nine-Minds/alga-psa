@@ -3598,5 +3598,22 @@
     "loading": "Categorieën laden...",
     "loadError": "Categorieën konden niet worden geladen. Probeer het opnieuw.",
     "retry": "Opnieuw proberen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bijlagen:",
+    "providerLimit": "Sommige bestanden konden niet worden bijgevoegd vanwege de limieten van de e-mailprovider. Download ze binnen een uur door het e-mailadres te verifiëren dat dit bericht heeft ontvangen. U hebt geen account voor het klantenportaal nodig.",
+    "downloadPreamble": "Download de bijlagen binnen een uur (verifieer het e-mailadres van de ontvanger; u hebt geen account voor het klantenportaal nodig):",
+    "download": {
+      "title": "Bijlage downloaden",
+      "verifyIntro": "Verifieer uw e-mailadres om deze bijlage te downloaden. U hebt geen account voor het klantenportaal nodig.",
+      "codeIntro": "Voer de zescijferige code in die is verzonden naar het e-mailadres dat de link naar de bijlage heeft ontvangen. Als er binnen een minuut geen code aankomt, opent u de link in uw e-mail opnieuw om een nieuwe code aan te vragen.",
+      "emailLabel": "E-mailadres",
+      "codeLabel": "Code uit de e-mail",
+      "sendCode": "Verificatiecode verzenden",
+      "submit": "Downloaden",
+      "unavailable": "De link naar de bijlage is ongeldig, verlopen of niet langer beschikbaar.",
+      "codeEmailSubject": "Uw code om de bijlage te downloaden",
+      "codeEmailBody": "Uw code om de bijlage te downloaden is {{code}}. De code verloopt over tien minuten. Als u deze niet hebt aangevraagd, kunt u deze e-mail negeren."
+    }
   }
 }

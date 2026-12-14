@@ -3598,5 +3598,22 @@
     "loading": "Laai tans kategorieë...",
     "loadError": "Kon nie die kategorieë laai nie. Probeer weer.",
     "retry": "Probeer weer"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Aangehegte lêers:",
+    "providerLimit": "Sommige lêers kon nie aangeheg word nie weens die e-posverskaffer se beperkings. Laai dit binne ’n uur af deur die e-posadres wat hierdie boodskap ontvang het, te verifieer. U benodig nie ’n kliënteportaalrekening nie.",
+    "downloadPreamble": "Laai die aanhegsels binne ’n uur af (verifieer die ontvanger se e-posadres; geen kliënteportaalrekening word vereis nie):",
+    "download": {
+      "title": "Laai aanhegsel af",
+      "verifyIntro": "Verifieer u e-posadres om hierdie aanhegsel af te laai. U benodig nie ’n kliënteportaalrekening nie.",
+      "codeIntro": "Voer die sessyferkode in wat gestuur is na die e-posadres wat die skakel na die aanhegsel ontvang het. As geen kode binne ’n minuut aankom nie, maak die skakel in u e-pos weer oop om ’n nuwe een aan te vra.",
+      "emailLabel": "E-posadres",
+      "codeLabel": "E-poskode",
+      "sendCode": "Stuur verifikasiekode",
+      "submit": "Laai af",
+      "unavailable": "Die aanhegsel-skakel is ongeldig, verval, of nie meer beskikbaar nie.",
+      "codeEmailSubject": "U kode om die aanhegsel af te laai",
+      "codeEmailBody": "U kode om die aanhegsel af te laai, is {{code}}. Dit verval binne tien minute. As u dit nie aangevra het nie, ignoreer hierdie e-pos."
+    }
   }
 }
