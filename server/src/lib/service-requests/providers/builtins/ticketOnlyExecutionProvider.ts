@@ -6,6 +6,7 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { TicketModel } from '@shared/models/ticketModel';
 import { ticketCreatedPublishedByCaller } from '@shared/lib/tickets/ticketLifecycleEvents';
 import type { Knex } from 'knex';
+import { parseEquipmentRef } from '@alga-psa/ui/form-fields';
 import { resolveTicketPriorityFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
@@ -38,8 +39,6 @@ function getNumberConfig(config: Record<string, unknown>, key: string): number |
   }
   return undefined;
 }
-
-const EQUIPMENT_REFERENCE_PATTERN = /^(asset|product):/;
 
 export interface TicketTextContext {
   formSchema: Record<string, unknown> | undefined;
@@ -74,8 +73,15 @@ export function buildTicketTitle(
       return '';
     }
     const field = fieldByKey.get(key);
-    if (field?.type === 'equipment' || EQUIPMENT_REFERENCE_PATTERN.test(value.trim())) {
-      return normalizeTicketSubject(itemNames[value.trim()] ?? '');
+    const trimmed = value.trim();
+    if (field?.type === 'equipment') {
+      return normalizeTicketSubject(itemNames[trimmed] ?? '');
+    }
+    // Outside an Equipment field, only a well-formed reference with a recorded name counts as equipment;
+    // anything else is free text and is titled exactly as before.
+    const recordedName = itemNames[trimmed];
+    if (parseEquipmentRef(value) && typeof recordedName === 'string' && recordedName.trim().length > 0) {
+      return normalizeTicketSubject(recordedName);
     }
     return normalizeTicketSubject(value);
   };

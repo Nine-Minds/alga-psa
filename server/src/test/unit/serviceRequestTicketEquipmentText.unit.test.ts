@@ -48,6 +48,22 @@ describe('buildTicketTitle with Equipment answers', () => {
   });
 });
 
+describe('buildTicketTitle with free text outside an Equipment field', () => {
+  const textSchema = { fields: [{ key: 'summary', type: 'short-text', label: 'Summary' }] };
+
+  it.each(["asset: laptop won't boot", 'product: need a new dock', ASSET_REF])(
+    'uses %s as plain text',
+    (answer) => {
+      expect(buildTicketTitle(ctx({ summary: answer }, textSchema), DEF, {})).toBe(answer);
+    },
+  );
+
+  it('still resolves a valid reference that has a recorded name', () => {
+    const payload = { summary: ASSET_REF, __equipment_names: { [ASSET_REF]: 'Latitude 5440' } };
+    expect(buildTicketTitle(ctx(payload, textSchema), DEF, {})).toBe('Latitude 5440');
+  });
+});
+
 describe('buildTicketDescription with Equipment answers', () => {
   it.each([
     ['asset', ASSET_REF, 'Latitude 5440 (LT-1)'],
