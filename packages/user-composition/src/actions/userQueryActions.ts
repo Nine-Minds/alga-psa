@@ -1,7 +1,7 @@
 'use server';
 
 import User from '@alga-psa/db/models/user';
-import { isInteractiveUserType, IUser, IRole, IUserWithRoles, IRoleWithPermissions, IUserRole } from '@alga-psa/types';
+import { isInteractiveUserType, projectUserForPicker, IUser, IRole, IUserWithRoles, IRoleWithPermissions, IUserRole, type PublicUserPicker } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -77,7 +77,7 @@ export const getAllUsersBasic = withAuth(async (
   includeInactive: boolean = true,
   userType?: string,
   includeNonInteractive: boolean = false
-): Promise<IUser[]> => {
+): Promise<PublicUserPicker[]> => {
   try {
     const {knex} = await createTenantKnex();
 
@@ -93,7 +93,7 @@ export const getAllUsersBasic = withAuth(async (
       return users.filter(user =>
         user.tenant === tenant &&
         (userType ? user.user_type === userType : true)
-      );
+      ).map((user) => projectUserForPicker(user as unknown as Record<string, unknown>));
     });
   } catch (error) {
     logger.error('Failed to fetch users:', error);

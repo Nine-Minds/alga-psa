@@ -4,6 +4,7 @@ import { getCurrentUser, getCurrentUserPermissions, getUserPreference } from '@a
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { getTeams, isTeamActionError } from '@alga-psa/teams/actions';
 import type { ITicketListFilters } from '@alga-psa/types';
+import { projectUserForPicker, projectUserForTicketPage } from '@alga-psa/types';
 import MspTicketsPageClient from '@alga-psa/msp-composition/tickets/MspTicketsPageClient';
 import { getSmartSearchAvailability } from '@enterprise/lib/actions/smartSearchActions';
 import { findBoardById } from '@alga-psa/tickets/actions/board-actions/boardActions';
@@ -349,7 +350,14 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
     ]);
 
     const canUpdateTickets = userPermissions.includes('ticket:update');
-    const initialTeams = isTeamActionError(teams) ? [] : teams;
+    const initialTeams = isTeamActionError(teams) ? [] : teams.map((team) => ({
+      ...team,
+      members: (team.members ?? []).map((member) => ({
+        ...projectUserForPicker(member as unknown as Record<string, unknown>),
+        roles: member.roles,
+        role: member.role,
+      })),
+    }));
 
     if (isReturnedActionError(consolidatedData)) {
       const message = 'permissionError' in consolidatedData
@@ -363,7 +371,7 @@ export default async function TicketsPage({ searchParams }: TicketsPageProps) {
         <MspTicketsPageClient
           consolidatedData={consolidatedData}
           initialFormOptions={consolidatedData.options}
-          currentUser={user!}
+          currentUser={projectUserForTicketPage(user!)}
           initialFilters={initialFilters}
           initialPage={page}
           initialPageSize={pageSize}

@@ -182,7 +182,7 @@ interface TicketingDashboardContainerProps {
     totalCount: number;
     metadata?: TicketListMetadata;
   };
-  currentUser: IUser;
+  currentUser: Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'email' | 'tenant'>;
   initialFilters?: Partial<ITicketListFilters>;
   initialPage?: number;
   initialPageSize?: number;

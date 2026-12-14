@@ -64,6 +64,37 @@ export type SafeApiUser = Pick<IUserWithRoles, AllowlistedUserField> & {
   clientId?: string;
 };
 
+/** Fields used by user/team pickers. Keep this narrower than API user context. */
+export type PublicUserPicker = Pick<IUserWithRoles,
+  'user_id' | 'username' | 'first_name' | 'last_name' | 'email' | 'icon' |
+  'is_inactive' | 'tenant' | 'user_type' | 'reports_to'
+>;
+
+const USER_PICKER_FIELDS = [
+  'user_id', 'username', 'first_name', 'last_name', 'email', 'icon',
+  'is_inactive', 'tenant', 'user_type', 'reports_to'
+] as const satisfies readonly (keyof PublicUserPicker)[];
+
+export function projectUserForPicker(user: Record<string, unknown>): PublicUserPicker {
+  const projected: Record<string, unknown> = {};
+  for (const field of USER_PICKER_FIELDS) {
+    if (field in user) projected[field] = user[field];
+  }
+  return projected as PublicUserPicker;
+}
+
+export type PublicTicketPageUser = Pick<IUserWithRoles, 'user_id' | 'first_name' | 'last_name' | 'email' | 'tenant'>;
+
+export function projectUserForTicketPage(user: PublicTicketPageUser): PublicTicketPageUser {
+  return {
+    user_id: user.user_id,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    email: user.email,
+    tenant: user.tenant,
+  };
+}
+
 export function sanitizeUserForResponse<T extends Record<string, any>>(
   user: T
 ): SafeApiUser {

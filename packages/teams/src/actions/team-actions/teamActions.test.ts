@@ -235,4 +235,25 @@ describe('team actions', () => {
       );
     });
   });
+
+  it('projects hydrated team members before returning them to callers', async () => {
+    const credentialCanary = 'synthetic-team-credential-canary';
+    const { conn } = createTrx({
+      teams: { rows: [{ team_id: 'team-1', team_name: 'Alpha', manager_id: 'user-a', tenant: 'tenant-1' }] },
+      team_members: { rows: [{ user_id: 'user-a', role: 'lead' }] },
+      users: { rows: [{ user_id: 'user-a', username: 'alice', first_name: 'Alice', last_name: 'Example', email: 'alice@example.test', icon: 'avatar.png', tenant: 'tenant-1', user_type: 'internal', is_inactive: false, hashed_password: credentialCanary, two_factor_secret: credentialCanary, recovery_codes: [credentialCanary] }] },
+      roles: { rows: [] },
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    withTransactionMock.mockImplementation(async (_db: unknown, callback: (t: unknown) => Promise<unknown>) => callback(conn));
+
+    const { getTeams } = await import('./teamActions');
+    const result = await getTeams();
+    const serialized = JSON.stringify(result);
+
+    expect(serialized).not.toContain(credentialCanary);
+    expect(result).toMatchObject([{ members: [{ user_id: 'user-a', first_name: 'Alice', email: 'alice@example.test', role: 'lead' }] }]);
+    expect(result[0].members[0]).not.toHaveProperty('hashed_password');
+    expect(result[0].members[0]).not.toHaveProperty('two_factor_secret');
+  });
 });

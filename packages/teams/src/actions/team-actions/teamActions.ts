@@ -1,7 +1,7 @@
 'use server'
 
 import Team from '../../models/team';
-import type { DeletionValidationResult, IRole, ITeam, ITeamMember, IUser, IUserWithRoles } from '@alga-psa/types';
+import { projectUserForPicker, type DeletionValidationResult, type IRole, type ITeam, type ITeamMember, type IUser, type IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -49,10 +49,10 @@ async function getUsersWithRoles(
   const roleByUser = new Map(members.map((member) => [member.user_id, member.role]));
 
   return users.map((user) => ({
-    ...(user as any),
+    ...projectUserForPicker(user as unknown as Record<string, unknown>),
     roles: rolesByUser.get(user.user_id) ?? [],
     role: roleByUser.get(user.user_id) ?? 'member',
-  }));
+  } as ITeamMember));
 }
 
 /**
