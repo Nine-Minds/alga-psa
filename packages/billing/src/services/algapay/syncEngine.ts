@@ -464,7 +464,7 @@ export class AlgaPaySyncEngine {
           now: this.clock(),
         });
 
-        if (!gateDecision.allowed) {
+        if ('action' in gateDecision) {
           if (gateDecision.action === 'block') {
             await this.finalizeCommand(tenant, connectionId, command.command_id, {
               status: 'failed',
@@ -702,6 +702,10 @@ export class AlgaPaySyncEngine {
               ({ client, route }) => runWithContext(client, route),
             );
 
+      const delegationPatch =
+        execResult && typeof execResult === 'object' && 'delegationPatch' in execResult
+          ? execResult.delegationPatch
+          : undefined;
       await this.finalizeCommand(
         tenant,
         connectionId,
@@ -712,7 +716,7 @@ export class AlgaPaySyncEngine {
           completed_at: this.clock(),
         },
         command.delegation_id,
-        execResult?.delegationPatch,
+        delegationPatch,
       );
       return { kind: 'succeeded' };
     } catch (error) {
