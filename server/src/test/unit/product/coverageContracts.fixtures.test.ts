@@ -42,6 +42,19 @@ export async function listTickets() {
 }`;
 
 describe('coverage contracts on fixtures (S20, T021)', () => {
+  it('discovers decoded, ASI-separated, and multi-directive server modules', () => {
+    const action = `export async function listTickets() { const trx = await getTrx(); return trx('tickets').select('*'); }`;
+    const modules = [
+      String.raw`'use\x20server'; ${action}`,
+      `'use strict'\n'use server'\n${action}`,
+      `'use strict'; 'use server'; ${action}`,
+    ];
+    for (const source of modules) {
+      expect(readCoverageViolations(analyze({ 'a.ts': source })).map((violation) => violation.entry.export)).toEqual(['listTickets']);
+      expect(permissionCoverageViolations(analyze({ 'a.ts': source })).map((violation) => violation.entry.export)).toEqual(['listTickets']);
+    }
+  });
+
   it('keeps relocated public db reads visible without charging their callers for infrastructure reads', () => {
     const core = path.join(repositoryRoot, 'packages/db/src/lib/getUserWithRolesCore.ts');
     const wrapper = path.join(repositoryRoot, 'packages/db/src/lib/getUserWithRoles.ts');
