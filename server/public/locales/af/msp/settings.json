@@ -3336,7 +3336,7 @@
         "sourceUnreachable": "Die bronstelsel het nie geantwoord nie. Gaan die adres na en maak seker dat dit verbindings vanaf hierdie installasie aanvaar. Probeer dan weer.",
         "sourceAddressRefused": "’n Migrasie mag nie aan daardie adres koppel nie. Data kan slegs van openbare adresse gehaal word; vir ’n bron op ’n private netwerk moet u administrateur toegang toelaat.",
         "sourceTlsFailed": "Die geënkripteerde verbinding met die bron kon nie bewerkstellig word nie. Gaan die sertifikaat na of laat ’n onvertroude sertifikaat op die verbinding toe.",
-        "sourceFeedMissing": "Van die data wat hierdie invoer nodig het, is nie in die bron beskikbaar nie. Die afdeling vir die haal van data lys wat nie gelees kon word nie.",
+        "sourceFeedMissing": "Van die data wat hierdie invoer nodig het, is nie in die bron beskikbaar nie. Die afdeling oor kopiëring lys wat nie gelees kon word nie.",
         "sourceConnectionRemoved": "Die gestoorde verbinding waarvandaan hierdie invoer data haal, is verwyder. Stoor dit weer om voort te gaan.",
         "sourcePullStalled": "Die bron het opgehou om data te stuur, dus is die haal van data gestop. Probeer weer: dit hervat waar dit opgehou het.",
         "sourcePullFailed": "Die haal van data kon nie voltooi word nie. Probeer weer: dit hervat waar dit opgehou het.",
@@ -3366,7 +3366,7 @@
           "addressesNote": "Dit is die adresse waarvandaan invoere tans verbind. Hulle kan verander nadat hierdie installasie bygewerk is. As kopiëring dus geweier word, laat die adres in die foutboodskap toe en probeer weer.",
           "addressesUnknown": "Hierdie installasie het nie die adres aangegee waarvandaan die invoere verbind nie. Vra u administrateur daarvoor voordat u verbindings by die bron toelaat.",
           "privateAllowed": "Hierdie installasie is opgestel om bronstelsels op private sowel as openbare netwerke te bereik.",
-          "credentialNotice": "Die aanmeldbesonderhede wat u invoer, word in hierdie rekening se bergplek vir geheime gestoor, tydens berging geënkripteer en slegs gelees deur die invoer wat dit gebruik. Dit word bewaar totdat u die verbinding verwyder, wat u hier onder by Gestoorde verbindings kan doen.",
+          "credentialNotice": "Die aanmeldbesonderhede wat u verskaf, word in hierdie rekening se bergplek vir geheime gestoor, tydens berging geënkripteer en slegs gelees deur die invoer wat dit gebruik. Dit word bewaar totdat u die verbinding verwyder, wat u hier onder by Gestoorde verbindings kan doen.",
           "readOnlyAdvice": "Gebruik ’n rekening by die bron wat slegs kan lees, en herroep dit daar wanneer u wil.",
           "optional": "(opsioneel)",
           "submit": "Koppel en gaan voort",
@@ -3398,9 +3398,9 @@
           }
         },
         "section": {
-          "title": "Kopieer vanaf {{source}}",
-          "connecting": "Koppel aan die bron en tel die rekords daarin. Hierdie aansig verfris outomaties.",
-          "pulling": "Kopieer rekords vanaf die bron. Hierdie aansig verfris outomaties, en die kopiëring gaan voort as u hierdie bladsy sluit.",
+          "title": "Kopiëring vanaf {{source}}",
+          "connecting": "Koppel tans aan die bron en tel die rekords daarin. Hierdie aansig verfris outomaties.",
+          "pulling": "Kopieer tans rekords vanaf die bron. Hierdie aansig verfris outomaties, en die kopiëring gaan voort as u hierdie bladsy sluit.",
           "reviewBody": "Kies wat om oor te dra en begin dan die kopiëring. Geen data word van die bron gekopieer voordat u dit doen nie.",
           "recordBody": "Wat hierdie invoer van die bron gekopieer het.",
           "finishedAt": "Voltooi op {{timestamp}}"
@@ -3424,7 +3424,7 @@
           "sinceHelp": "Laat dit leeg om alles oor te dra. Kliënte, liggings, kontakpersone en bates word altyd volledig oorgedra sodat geen ondersteuningskaartjie daarsonder aankom nie.",
           "boardsLabel": "Borde om uit te sluit",
           "boardOption": "{{board}} ({{count}} ondersteuningskaartjies)",
-          "changed": "Die tellings hier bo is vir die vorige seleksie. Werk dit by om te sien wat hierdie seleksie sou oordra.",
+          "changed": "Die tellings hier bo is vir die vorige seleksie. Werk hulle by om te sien wat hierdie seleksie sou oordra.",
           "since": "Rekords wat op of ná {{date}} verander het",
           "sinceNone": "Alles wat die bron bevat",
           "excluded": "Borde uitgesluit: {{count}}"
