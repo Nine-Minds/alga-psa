@@ -702,7 +702,7 @@
       "invalidStockLocation": "Die voorraadligging is nie vir hierdie kliënt aktief nie.",
       "nonMspUser": "Die gekose gebruiker is nie ’n personeellid van die MSP nie.",
       "productNotFound": "Die produk is nie gevind nie. Verfris en probeer weer.",
-      "selfApprovalForbidden": "Jy kan nie 'n versoek goedkeur wat jy self gemaak het nie.",
+      "selfApprovalForbidden": "U kan nie 'n versoek goedkeur wat u self gemaak het nie.",
       "serializedProductNotSupported": "Produkte met reeksnommers kan nie uit reserwevoorraad uitgereik word nie.",
       "sharedMailboxContact": "’n Gedeelde posbus kan nie as houer van toerusting dien nie.",
       "unsupportedProductRole": "Hierdie produk is nie as ’n bykomstigheid, verbruiksartikel of komponent opgestel nie."
