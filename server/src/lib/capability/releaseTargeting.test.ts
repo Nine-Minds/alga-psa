@@ -12,7 +12,7 @@ import { resolveCapabilityBootstrap } from './bootstrap';
 const OZ = '00000000-0000-4000-8000-000000000001';
 const EMERALD = '00000000-0000-4000-8000-000000000002';
 const KANSAS = '00000000-0000-4000-8000-000000000003';
-const checker = vi.fn(async () => false);
+const checker = vi.fn(async (_flag: string, _ctx?: { tenantId?: string }) => false);
 
 describe('production capability decisions (co-managed)', () => {
   beforeEach(() => {
@@ -22,7 +22,7 @@ describe('production capability decisions (co-managed)', () => {
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
     resetCapabilityRegistry();
     // The release flag is on for OZ and EMERALD and off for KANSAS; only ticket-conversations reads it.
-    checker.mockReset().mockImplementation(async (_flag: string, ctx?: { tenantId?: string }) => ctx?.tenantId !== KANSAS);
+    checker.mockReset().mockImplementation(async (_flag, ctx) => ctx?.tenantId !== KANSAS);
     registerFeatureFlagChecker(checker);
     registerCapabilityEligibility('co-managed', async ({ tenantId }) => tenantId === OZ);
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds.filter((id) => id === OZ)));
