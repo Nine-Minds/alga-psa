@@ -42,6 +42,39 @@ import { hourlyMinutesOrNull } from '../lib/billing/compute/hourlyTerms';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { resolveUsageMeasurementRevision } from '../lib/billing/usageMeasurementTransitions';
 import { fixedMemberRateProvenance, resolveFixedMemberRatePair } from '@alga-psa/shared/billingClients/fixedMemberRate';
+import {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplateLines,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+  type CanonicalContractTemplateLine,
+  type ContractTemplateRecord,
+  type ContractTemplateWithLines,
+  type ListContractTemplatesOptions,
+  type UpdateContractTemplateLineInput,
+  type UpdateContractTemplateLineResult,
+} from './contractTemplateLineRepository';
+
+export {
+  ContractTemplateLineNotFoundError,
+  ContractTemplateLineValidationError,
+  fetchContractTemplateById,
+  fetchContractTemplateLineById,
+  fetchContractTemplateLines,
+  fetchContractTemplates,
+  updateContractTemplateLineInTransaction,
+};
+export type {
+  CanonicalContractTemplateLine,
+  ContractTemplateRecord,
+  ContractTemplateWithLines,
+  ListContractTemplatesOptions,
+  UpdateContractTemplateLineInput,
+  UpdateContractTemplateLineResult,
+};
 
 export type DetailedContractLine = IContractLineMapping & {
   contract_line_name?: string;
@@ -66,13 +99,6 @@ export class ContractLineSourceNotFoundError extends Error {
   constructor(contractLineId: string) {
     super(`Base contract line ${contractLineId} not found for template snapshot`);
     this.name = 'ContractLineSourceNotFoundError';
-  }
-}
-
-export class ContractTemplateLineNotFoundError extends Error {
-  constructor(templateLineId: string) {
-    super(`Template contract line ${templateLineId} not found`);
-    this.name = 'ContractTemplateLineNotFoundError';
   }
 }
 
@@ -154,65 +180,30 @@ export async function fetchDetailedContractLines(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    const db = tenantDb(knex, tenant);
-    const query = db.table('contract_template_lines as lines');
-    db.tenantJoin(query, 'contract_template_line_fixed_config as fixed', 'fixed.template_line_id', 'lines.template_line_id', {
-      type: 'left',
-    });
-
-    const rows = await query
-      .where('lines.template_id', contractId)
-      .select([
-        'lines.tenant',
-        'lines.template_id as contract_id',
-        'lines.template_line_id as contract_line_id',
-        'lines.display_order',
-        'lines.custom_rate',
-        'lines.billing_timing',
-        'lines.cadence_owner',
-        'lines.invoice_line_description',
-        'lines.created_at',
-        'lines.template_line_name as contract_line_name',
-        'lines.invoice_line_description',
-        'lines.invoice_line_subtitle',
-        'lines.line_type as contract_line_type',
-        'lines.billing_frequency',
-        'lines.minimum_billable_time',
-        'lines.round_up_to_nearest',
-        'fixed.base_rate as default_rate',
-        'fixed.enable_proration as template_enable_proration',
-        'fixed.billing_cycle_alignment as template_billing_cycle_alignment',
-      ])
-      .orderBy('lines.display_order', 'asc');
-
-    return rows.map((row: any) => ({
-      ...mapContractLineRow(
-        normalizeTemplateRecurringStorage({
-          ...row,
-          custom_rate:
-            row.custom_rate ?? (row.default_rate != null ? Number(row.default_rate) : null),
-        }),
-      ),
-      contract_line_name: row.contract_line_name,
-      contract_line_type: row.contract_line_type,
-      invoice_line_description: row.invoice_line_description ?? null,
-      invoice_line_subtitle: row.invoice_line_subtitle ?? null,
-      billing_frequency: row.billing_frequency,
+    const templateLines = await fetchContractTemplateLines(knex, tenant, contractId);
+    return templateLines.map((line) => ({
+      tenant: line.tenant,
+      contract_id: line.contract_id,
+      contract_line_id: line.contract_line_id,
+      display_order: line.display_order,
+      custom_rate: line.custom_rate,
+      rate_provenance: null,
+      billing_timing: line.billing_timing,
+      cadence_owner: line.cadence_owner,
+      location_id: null,
+      created_at: line.created_at instanceof Date ? line.created_at.toISOString() : line.created_at,
+      contract_line_name: line.contract_line_name,
+      contract_line_type: line.contract_line_type,
+      invoice_line_description: line.invoice_line_description,
+      invoice_line_subtitle: line.invoice_line_subtitle,
+      billing_frequency: line.billing_frequency,
       // The line's own hourly terms; null means the per-service copy applies.
       // Readers resolve line-first like the engine, so they have to be carried.
-      minimum_billable_time: hourlyMinutesOrNull(row.minimum_billable_time),
-      round_up_to_nearest: hourlyMinutesOrNull(row.round_up_to_nearest),
-      rate:
-        row.custom_rate !== undefined && row.custom_rate !== null
-          ? Number(row.custom_rate)
-          : row.default_rate != null
-            ? Number(row.default_rate)
-            : null,
-      enable_proration: row.template_enable_proration ?? false,
-      billing_cycle_alignment: resolveBillingCycleAlignmentForCompatibility({
-        billingCycleAlignment: row.template_billing_cycle_alignment,
-        enableProration: row.template_enable_proration,
-      }),
+      minimum_billable_time: line.minimum_billable_time,
+      round_up_to_nearest: line.round_up_to_nearest,
+      rate: line.rate,
+      enable_proration: line.enable_proration,
+      billing_cycle_alignment: line.billing_cycle_alignment,
     }));
   }
 
@@ -2121,29 +2112,20 @@ export async function updateContractLineRate(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    const existingTemplateLine = await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .first(['billing_timing', 'cadence_owner', 'line_type']);
-    if (!existingTemplateLine) {
-      throw new Error('Template contract line not found for the selected contract.');
-    }
-    const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
-      lineType: existingTemplateLine?.line_type ?? null,
-      fallbackCadenceOwner: existingTemplateLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
-      billingTiming,
-      fallbackBillingTiming: existingTemplateLine?.billing_timing,
-    });
-
-    await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .update({
+    try {
+      await updateContractTemplateLineInTransaction(knex, tenant, contractId, contractLineId, {
         custom_rate: rate,
-        billing_timing: recurringAuthoringPolicy.billingTiming,
+        ...(billingTiming !== undefined ? { billing_timing: billingTiming } : {}),
         ...(invoiceLineDescription !== undefined
-          ? { invoice_line_description: invoiceLineDescription?.trim() || null }
+          ? { invoice_line_description: invoiceLineDescription }
           : {}),
-        updated_at: now,
       });
+    } catch (error) {
+      if (error instanceof ContractTemplateLineNotFoundError) {
+        throw new Error('Template contract line not found for the selected contract.');
+      }
+      throw error;
+    }
     return;
   }
 

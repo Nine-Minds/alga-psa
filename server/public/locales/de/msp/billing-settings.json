@@ -1211,7 +1211,13 @@
         "reorderQuantity": "Nachbestellmenge",
         "kitPricingMode": "Set-Preismodus",
         "kitPricingSum": "Summe der Komponenten",
-        "kitPricingFixed": "Festpreis"
+        "kitPricingFixed": "Festpreis",
+        "assetRole": "Asset-Rolle",
+        "assetRoleNone": "Keine",
+        "assetRoleAccessory": "Zubehör",
+        "assetRoleConsumable": "Verbrauchsmaterial",
+        "assetRoleComponent": "Komponente",
+        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt."
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
@@ -2084,6 +2090,32 @@
       "discarded": "Entwurf verworfen.",
       "reactivated": "Preisliste erstellt.",
       "withdrawn": "Preisliste zurückgezogen."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay ist für dieses Konto nicht aktiviert.",
+      "permissionDenied": "Berechtigung verweigert: algapay:manage_connection ist erforderlich.",
+      "invalidInput": "Ungültige Anfrage.",
+      "not_found": "AlgaPay-Verbindung nicht gefunden.",
+      "no_credentials": "Die AlgaPay-Verbindung hat keine Zugangsdaten. Starten oder autorisieren Sie die Verbindung erneut.",
+      "credentials_rejected": "AlgaPay hat die gespeicherten Zugangsdaten abgelehnt. Autorisieren Sie die Verbindung erneut.",
+      "invalid_state": "Diese Aktion ist im aktuellen Verbindungsstatus nicht zulässig.",
+      "identity_mismatch": "Die AlgaPay-Verbindung stimmt nicht mit dieser Installation überein.",
+      "not_connected": "AlgaPay ist nicht verbunden.",
+      "connection_unusable": "Die AlgaPay-Verbindung kann für diesen Vorgang nicht verwendet werden.",
+      "remote_revoke_pending": "Für die vorherige AlgaPay-Verbindung steht noch eine ausstehende Remote-Trennung aus.",
+      "no_default_merchant": "Für dieses Konto ist kein aktiver Standard-AlgaPay-Händler konfiguriert.",
+      "mapping_not_active": "Diese Händlerzuordnung ist nicht aktiv.",
+      "transfer_reconciliation_pending": "Eine Installationsübertragung wartet auf den Abgleich.",
+      "immutable_routing": "Bestehende delegierte Rechnungen können keinem anderen Händler oder keiner anderen Verbindung neu zugeordnet werden.",
+      "missing_grant": "Die AlgaPay-Verbindung verfügt nicht über die erforderliche Berechtigungsfreigabe.",
+      "capability_disabled": "Die angeforderte AlgaPay-Funktion ist für diesen Händler nicht aktiviert.",
+      "stale_writer_generation": "Diese Installation wurde durch eine neuere autorisierte Schreibinstanz abgelöst. Schließen Sie die Installationsübertragung und den Abgleich ab.",
+      "connection_revoked": "Diese AlgaPay-Verbindung wurde widerrufen.",
+      "notConfigured": "AlgaPay ist für diese Installation nicht konfiguriert.",
+      "remote": "AlgaPay konnte nicht erreicht werden oder hat die Anfrage abgelehnt. Es wurden keine Änderungen vorgenommen.",
+      "failed": "Die AlgaPay-Aktion ist fehlgeschlagen."
     }
   }
 }

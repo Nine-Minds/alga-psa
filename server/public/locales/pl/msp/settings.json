@@ -2702,7 +2702,17 @@
         "stagedRecordNotFound": "Nie znaleziono przygotowanego rekordu migracji.",
         "invalidConflictResolution": "Nieprawidłowe rozwiązanie konfliktu.",
         "conflictResolutionState": "Nie można zmieniać rozwiązań konfliktów, gdy zadanie jest w stanie {{state}}.",
-        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}."
+        "fieldOverrideState": "Nie można zmieniać nadpisań pól, gdy zadanie jest w stanie {{state}}.",
+        "snipeItFilesInvalid": "Wybierz niepuste pliki eksportu JSON z Snipe-IT (w tym hardware.json).",
+        "snipeItFeedMissing": "Brak wymaganych plików Snipe-IT: {{files}}.",
+        "snipeItFeedDuplicate": "Zduplikowane pliki Snipe-IT: {{files}}. Wybierz tylko jeden plik na źródło.",
+        "snipeItFeedUnknown": "Nierozpoznane pliki Snipe-IT: {{files}}. Używaj tylko udokumentowanych nazw plików JSON Snipe-IT.",
+        "snipeItUrlInvalid": "Wprowadź prawidłowy bazowy adres URL Snipe-IT http:// lub https:// bez wbudowanych danych uwierzytelniających.",
+        "snipeItUrlUnsafe": "Ten adres URL Snipe-IT nie jest publicznie dostępny lub próbował przekierować żądanie. Użyj kanonicznego publicznego adresu URL Snipe-IT.",
+        "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
+        "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
+        "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -2994,7 +3004,24 @@
         },
         "saved": "Zapisano konfigurację. Uruchom kontrolę wstępną, aby sprawdzić ją względem przygotowanych rekordów.",
         "saving": "Zapisywanie…",
-        "save": "Zapisz konfigurację"
+        "save": "Zapisz konfigurację",
+        "assetStatusMapping": {
+          "title": "Mapowanie statusów zasobów",
+          "description": "Potwierdź, jak źródłowe etykiety statusów mapują się na statusy zasobów w tej organizacji (wstępnie dopasowane po nazwie i rodzaju).",
+          "empty": "Nie znaleziono źródłowych etykiet statusów.",
+          "kind": "Rodzaj: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Mapowanie dostawców",
+          "description": "Opcjonalnie zmapuj dostawców źródłowych na istniejących dostawców. Pozostaw puste, aby automatycznie dopasować lub utworzyć według nazwy.",
+          "empty": "Nie znaleziono dostawców źródłowych."
+        },
+        "checkouts": {
+          "title": "Wydania (personel MSP)",
+          "userMappingTitle": "Mapowanie użytkowników MSP",
+          "userMappingDescription": "Potwierdź, który aktywny użytkownik MSP posiada dane wydanie personelu (dopasowane automatycznie po adresie e-mail, gdy to możliwe).",
+          "userMappingEmpty": "Brak pracowników MSP w przygotowanych wydaniach."
+        }
       },
       "home": {
         "title": "Migracje",
@@ -3226,7 +3253,12 @@
         "service_policy_settings": "Ustawienia zasad usług",
         "service_policy_alerts": "Alerty zasad usług",
         "service_categories": "Kategorie usług",
-        "document_folder_rules": "Reguły folderów dokumentów"
+        "document_folder_rules": "Reguły folderów dokumentów",
+        "knowledge_article_clients": "Ograniczenia klientów artykułów bazy wiedzy",
+        "checkouts": "Wydania",
+        "licenses": "Licencje",
+        "stock_locations": "Lokalizacje magazynowe",
+        "product_stock": "Stany magazynowe produktów"
       },
       "states": {
         "uploaded": "Przesłano",
@@ -3274,9 +3306,10 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Niektóre kwoty produktów nie mają waluty, a organizacja nie ma domyślnej waluty rozliczeniowej. Ustaw ją w ustawieniach rozliczeń lub dodaj kolumnę waluty.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Skonfigurowany domyślny klient nie istnieje w tej organizacji.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkty pasujące do istniejącego SKU: {{count}}. Zostaną powiązane i pozostawione bez zmian, bez ponownego tworzenia.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Istniejące produkty, które zostaną objęte śledzeniem stanów z rolą Snipe-IT: {{count}}. Ich stan w powiązanej lokalizacji zostanie ustawiony na ilość z Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Wiersze cennika dostawcy bez istniejącego lub przygotowanego produktu o pasującym SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Rekordy lokalizacji bez wymaganych pól adresowych: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
@@ -3299,6 +3332,19 @@
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
         "unknown": "Nie udało się przygotować tego importu."
+      },
+      "snipeIt": {
+        "instructions": "Połącz się ze Snipe-IT przez API tylko do odczytu, aby pobrać firmy, lokalizacje, użytkowników, kategorie, producentów, modele, etykiety statusów, dostawców, sprzęt z polami niestandardowymi, otwarte wydania, historię aktywności, licencje ze stanowiskami, akcesoria, materiały eksploatacyjne i komponenty — lub prześlij pliki JSON zapisane przez alga-migrate snipeit pull.",
+        "modeLabel": "Metoda importu",
+        "modeApi": "Połącz z API Snipe-IT (tylko do odczytu)",
+        "modeFiles": "Prześlij pobrane pliki JSON Snipe-IT",
+        "baseUrlLabel": "Bazowy adres URL Snipe-IT",
+        "apiTokenLabel": "Token API",
+        "tokenSecurityHint": "Używany jednorazowo do żądań GET tylko do odczytu podczas tego pobierania. Nigdy nie jest zapisywany, logowany ani dołączany do pakietu migracji.",
+        "accountHelp": "Zachowaj ten sam klucz przy ponownych importach z tej instancji Snipe-IT, aby dopasowane zasoby zachowały tożsamość źródłową.",
+        "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
+        "pulling": "Pobieranie ze Snipe-IT…",
+        "connectSubmit": "Pobierz i rozpocznij import"
       }
     },
     "jobDetails": {
@@ -5199,6 +5245,42 @@
       "noPrefixes": "Brak prefiksów klientów.",
       "openMenu": "Otwórz menu",
       "inactive": "Nieaktywny"
+    },
+    "checkout": {
+      "title": "Ustawienia wydawania",
+      "description": "Skonfiguruj domyślne okresy wypożyczenia, powiadomienia dla posiadaczy oraz wersjonowaną umowę akceptacji dla wydań zasobów.",
+      "loadFailed": "Nie udało się wczytać ustawień wydawania zasobów.",
+      "saveFailed": "Nie udało się zapisać ustawień wydawania zasobów.",
+      "saved": "Zapisano ustawienia wydawania",
+      "readOnly": "Możesz przeglądać ustawienia wydawania. Ich zmiana wymaga uprawnienia do aktualizowania ustawień systemu.",
+      "defaultPeriodLabel": "Domyślny okres wydania (dni)",
+      "defaultPeriodPlaceholder": "Bezterminowo",
+      "defaultPeriodHelp": "Pozostaw puste dla wydań bezterminowych bez domyślnej daty zwrotu.",
+      "reminderLeadLabel": "Wyprzedzenie przypomnienia (dni przed terminem)",
+      "reminderLeadPlaceholder": "Wyłączone",
+      "reminderLeadHelp": "Wysyłaj przypomnienia o zwrocie na tyle dni przed terminem. Pozostaw puste, aby wyłączyć przypomnienia.",
+      "defaultRequiresAcceptanceLabel": "Domyślnie „Wymaga akceptacji”",
+      "defaultRequiresAcceptanceHelp": "Po włączeniu nowe wydania domyślnie wymagają zaakceptowania umowy przez posiadacza.",
+      "emailOnCheckoutLabel": "Wysyłaj e-mail do posiadaczy przy wydaniu",
+      "emailOnCheckoutHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie wydana.",
+      "emailOnCheckinLabel": "Wysyłaj e-mail do posiadaczy przy zwrocie",
+      "emailOnCheckinHelp": "Wysyłaj potwierdzenie e-mail do kontaktów i pracowników, gdy pozycja zostanie zwrócona.",
+      "notifyEffectiveHolderLabel": "Powiadamiaj faktycznego posiadacza",
+      "notifyEffectiveHolderHelp": "Dotyczy pozycji przypisanych do zasobów i lokalizacji: powiadamiaj również wyznaczony kontakt faktyczny, jeśli istnieje.",
+      "agreementTextLabel": "Treść umowy akceptacji",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Zaktualizowano {{date}}",
+      "agreementTextPlaceholder": "Wpisz treść umowy wyświetlaną posiadaczom, gdy wymagana jest akceptacja...",
+      "agreementTextHelp": "Edycja treści umowy zwiększa jej wersję. Każda prośba o akceptację zapisuje dokładną wyświetloną wersję i treść.",
+      "validation": {
+        "defaultPeriodRange": "Domyślny okres wydania musi być liczbą całkowitą od 1 do 3650 dni lub pozostać pusty.",
+        "reminderLeadRange": "Wyprzedzenie przypomnienia musi być liczbą całkowitą od 1 do 365 dni lub pozostać puste.",
+        "agreementTooLong": "Treść umowy akceptacji nie może przekraczać 50 000 znaków."
+      },
+      "errors": {
+        "readDenied": "Odmowa uprawnień: nie można wyświetlić ustawień wydawania zasobów",
+        "updateDenied": "Odmowa uprawnień: nie można zaktualizować ustawień wydawania zasobów"
+      }
     }
   },
   "managedRole": {

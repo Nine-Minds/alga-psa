@@ -32,6 +32,7 @@ import {
   HelpCircle,
   Home,
   KeyRound,
+  FileKey,
   Layers3,
   LayoutTemplate,
   MessageSquareText,
@@ -217,6 +218,7 @@ export const navigationSections: NavigationSection[] = [
           { name: 'All Assets', translationKey: 'nav.assetsAll', icon: HardDrive, href: '/msp/assets' },
           { name: 'Maintenance', translationKey: 'nav.assetsMaintenance', icon: Wrench, href: '/msp/assets/maintenance' },
           { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' },
+          { name: 'Licenses', translationKey: 'nav.assetsLicenses', icon: FileKey, href: '/msp/assets/licenses' },
           { name: 'Site audits', translationKey: 'nav.assetsAudits', icon: ClipboardCheck, href: '/msp/assets/audits' }
         ]
       },
@@ -506,6 +508,13 @@ export const billingNavigationSections: NavigationSection[] = [
       { name: 'Billing Cycles', translationKey: 'nav.billing.billingCycles', icon: CalendarClock, href: '/msp/billing?tab=billing-cycles' },
       { name: 'Service Periods', translationKey: 'nav.billing.servicePeriods', icon: CalendarClock, href: '/msp/billing?tab=service-periods' },
       { name: 'Credits', translationKey: 'nav.billing.credits', icon: Coins, href: '/msp/billing/credits' },
+      {
+        name: 'Payments',
+        translationKey: 'nav.billing.payments',
+        icon: CreditCard,
+        href: '/msp/billing?tab=payments',
+        requiredPermission: 'algapay:manage_connection',
+      },
     ]
   },
   {

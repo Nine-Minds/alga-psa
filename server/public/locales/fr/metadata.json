@@ -362,6 +362,10 @@
       "audits": {
         "title": "Audits de site",
         "detailTitle": "Audit de site"
+      },
+      "licenses": {
+        "title": "Licences",
+        "detailTitle": "Licence"
       }
     },
     "chat": {

@@ -83,7 +83,7 @@ import { cleanupTemporaryFormsJob } from '@alga-psa/jobs/handlers/cleanupTempora
 import {
   cleanupAiSessionKeysHandler,
   CleanupAiSessionKeysJobData,
-} from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+} from './handlers/cleanupAiSessionKeysHandler';
 import {
   renewMicrosoftCalendarWebhooks,
   verifyGoogleCalendarProvisioning,
@@ -121,6 +121,14 @@ import {
   ThreecxChatJobData,
   THREECX_CHAT_JOB,
 } from '@alga-psa/jobs/handlers/threecxChatHandler';
+import {
+  processYeastarCallEvent,
+  refreshYeastarExtensions,
+  YeastarCallEventJobData,
+  YeastarExtensionRefreshJobData,
+  YEASTAR_CALL_EVENT_JOB,
+  YEASTAR_EXTENSION_REFRESH_JOB,
+} from '@alga-psa/jobs/handlers/yeastarCallEventHandler';
 import {
   syncThreecxPhonebookContactHandler,
   ThreecxPhonebookContactJobData,
@@ -215,6 +223,11 @@ import {
   CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME,
   replenishContractCadenceServicePeriodsSweep,
 } from './handlers/replenishContractCadenceServicePeriodsHandler';
+import {
+  ALGAPAY_SYNC_JOB,
+  algapaySyncHandler,
+  type AlgaPaySyncJobData,
+} from './handlers/algapaySyncHandler';
 
 /**
  * Options for registering handlers
@@ -286,6 +299,19 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 1800000, // 30 minutes: one sweep across all tenants
+    },
+    registerOpts
+  );
+
+  // Outbound AlgaPay sync engine (shared CE + EE; no-op when unconfigured or unconnected).
+  JobHandlerRegistry.register<AlgaPaySyncJobData & BaseJobData>(
+    {
+      name: ALGAPAY_SYNC_JOB,
+      handler: async (_jobId, data) => {
+        await algapaySyncHandler(data);
+      },
+      retry: { maxAttempts: 1 }, // outbox & cursor replay are self-healing on the next tick
+      timeoutMs: 300000, // 5 minutes
     },
     registerOpts
   );
@@ -843,6 +869,30 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Yeastar Webhook Event Push: ring-time card events (30011) and the daily
+    // extension-map refresh the webhook asks for when the map goes stale.
+    JobHandlerRegistry.register<YeastarCallEventJobData & BaseJobData>(
+      {
+        name: YEASTAR_CALL_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processYeastarCallEvent(data);
+        },
+        retry: { maxAttempts: 1 },
+      },
+      registerOpts
+    );
+
+    JobHandlerRegistry.register<YeastarExtensionRefreshJobData & BaseJobData>(
+      {
+        name: YEASTAR_EXTENSION_REFRESH_JOB,
+        handler: async (_jobId, data) => {
+          await refreshYeastarExtensions(data);
+        },
+        retry: { maxAttempts: 2 },
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ThreecxChatJobData & BaseJobData>(
       {
         name: THREECX_CHAT_JOB,
@@ -1097,6 +1147,7 @@ export function getAvailableJobHandlers(): string[] {
     'generate-invoice',
     'invoice_zip',
     'invoice_email',
+    ALGAPAY_SYNC_JOB,
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
@@ -1134,7 +1185,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB, YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]
         : []
     ),
     // SLA

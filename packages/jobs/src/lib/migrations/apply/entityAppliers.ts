@@ -1,7 +1,7 @@
 import { ticketIndexer } from '@alga-psa/search/indexers/ticket';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
@@ -9,7 +9,11 @@ import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/
 import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
+  type AmpCheckoutRecord,
   type AmpContactRecord,
+  type AmpLicenseRecord,
+  type AmpProductStockRecord,
+  type AmpStockLocationRecord,
   type AmpEntityType,
   type AmpLocationRecord,
   type AmpOrganizationRecord,
@@ -23,6 +27,11 @@ import {
   type AmpTicketCommentRecord,
   type AmpTicketRecord,
 } from '@alga-psa/migration-spec';
+import { isLicensedUserType } from '@alga-psa/types';
+import { checkOut, recordHistoricalCheckout } from '@alga-psa/shared/models/assetCheckoutModel';
+import { createLicenseService } from '@alga-psa/assets/lib/licenses';
+import { adjustStockCore } from '@alga-psa/inventory/lib/adjust';
+import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
@@ -71,6 +80,10 @@ import {
   todayCalendarDate,
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
 import { getPriceBook, onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
+import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from '../checkoutUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -111,28 +124,167 @@ export interface AppliedTarget {
 }
 
 /**
- * FR-B2: an imported asset keeps its source lifecycle state when the tenant
- * already has a status with that slug or label (case-insensitive, so "Retired"
- * lands on `retired`); anything else falls back to `active` rather than
- * creating statuses behind the operator's back.
+ * FR-B2 / FR-J J2: an imported asset resolves its lifecycle state in order:
+ * 1. Explicit operator-confirmed `statusMapping[sourceStatus]`
+ * 2. Case-insensitive slug or label match in active `asset_statuses`
+ * 3. Carried source `status_kind` (`deployable` | `pending` | `undeployable` | `archived`)
+ *    matched to the tenant's first active status of that kind
+ * 4. Fallback to `'active'` rather than creating statuses behind the operator's back.
  */
 async function resolveImportedAssetStatus(
   trx: Knex.Transaction,
   tenant: string,
-  sourceStatus?: string | null
+  sourceStatus?: string | null,
+  statusKind?: string | null,
+  statusMapping?: Record<string, string>
 ): Promise<string> {
   const raw = String(sourceStatus ?? '').trim();
-  if (!raw) return 'active';
+  if (raw && statusMapping && Object.prototype.hasOwnProperty.call(statusMapping, raw) && statusMapping[raw]) {
+    return statusMapping[raw];
+  }
 
-  const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  const match = await tenantDb(trx, tenant).table('asset_statuses')
-    .where({ is_active: true })
-    .where((builder: Knex.QueryBuilder) => {
-      builder.whereRaw('lower(slug) = ?', [slugCandidate]).orWhereRaw('lower(label) = ?', [raw.toLowerCase()]);
-    })
-    .first<{ slug: string }>('slug');
+  const db = tenantDb(trx, tenant);
+  if (raw) {
+    const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    const match = await db.table('asset_statuses')
+      .where({ is_active: true })
+      .where((builder: Knex.QueryBuilder) => {
+        builder.whereRaw('lower(slug) = ?', [slugCandidate]).orWhereRaw('lower(label) = ?', [raw.toLowerCase()]);
+      })
+      .first<{ slug: string }>('slug');
+    if (match?.slug) return match.slug;
+  }
 
-  return match?.slug ?? 'active';
+  const normalizedKind = String(statusKind ?? '').trim().toLowerCase();
+  if (normalizedKind && ['deployable', 'pending', 'undeployable', 'archived'].includes(normalizedKind)) {
+    const kindMatch = await db.table('asset_statuses')
+      .where({ is_active: true })
+      .whereRaw('lower(kind) = ?', [normalizedKind])
+      .orderBy('display_order', 'asc')
+      .first<{ slug: string }>('slug');
+    if (kindMatch?.slug) return kindMatch.slug;
+  }
+
+  return 'active';
+}
+
+/** Build BlockNote paragraph blocks from plain-text notes (e.g., Snipe-IT hardware notes). */
+function plainTextToBlockNoteJson(plainText: string): string {
+  const lines = plainText.replace(/\r\n?/g, '\n').split('\n');
+  const blocks = lines.map((line) => ({
+    type: 'paragraph',
+    props: { textAlignment: 'left', backgroundColor: 'default', textColor: 'default' },
+    content: line.length > 0 ? [{ type: 'text', text: line, styles: {} }] : [],
+  }));
+  return JSON.stringify(blocks);
+}
+
+/**
+ * Create (or update when an existing asset notes document is already linked) a
+ * BlockNote notes document for an asset inside the current savepoint transaction,
+ * mirroring `packages/assets/src/actions/assetNoteActions.ts`.
+ */
+async function upsertPlainTextAssetNotesDocument(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string,
+  assetId: string,
+  assetName: string,
+  plainText: string,
+  existingNotesDocumentId: string | null = null,
+): Promise<string> {
+  const db = tenantDb(trx, tenant);
+  const blockData = plainTextToBlockNoteJson(plainText);
+
+  if (existingNotesDocumentId) {
+    const existingDoc = await db
+      .table('documents')
+      .where({ document_id: existingNotesDocumentId })
+      .first<{ document_id: string }>('document_id');
+    if (existingDoc) {
+      const existingContent = await db
+        .table('document_block_content')
+        .where({ document_id: existingDoc.document_id })
+        .first('content_id');
+      if (existingContent) {
+        await db
+          .table('document_block_content')
+          .where({ document_id: existingDoc.document_id })
+          .update({ block_data: blockData, updated_at: trx.fn.now() });
+      } else {
+        await db.table('document_block_content').insert({
+          content_id: randomUUID(),
+          document_id: existingDoc.document_id,
+          block_data: blockData,
+          tenant,
+          created_at: trx.fn.now(),
+          updated_at: trx.fn.now(),
+        });
+      }
+      await db
+        .table('documents')
+        .where({ document_id: existingDoc.document_id })
+        .update({ updated_at: trx.fn.now(), edited_by: actorUserId });
+      return existingDoc.document_id;
+    }
+  }
+
+  const documentId = randomUUID();
+  await db.table('documents').insert({
+    document_id: documentId,
+    document_name: `${assetName} Notes`,
+    user_id: actorUserId,
+    created_by: actorUserId,
+    tenant,
+    type_id: null,
+    order_number: 0,
+  });
+  await db.table('document_block_content').insert({
+    content_id: randomUUID(),
+    document_id: documentId,
+    block_data: blockData,
+    tenant,
+    created_at: trx.fn.now(),
+    updated_at: trx.fn.now(),
+  });
+  await db.table('document_associations').insert({
+    association_id: randomUUID(),
+    document_id: documentId,
+    entity_id: assetId,
+    entity_type: 'asset',
+    tenant,
+    created_at: trx.fn.now(),
+  });
+  await db
+    .table('assets')
+    .where({ asset_id: assetId })
+    .update({ notes_document_id: documentId, updated_at: trx.fn.now() });
+  return documentId;
+}
+
+async function resolveAssetVendorId(
+  trx: Knex.Transaction,
+  tenant: string,
+  purchaseExt: ReturnType<typeof extractPurchaseExtensionFields>,
+  vendorMapping?: Record<string, string>,
+): Promise<string | undefined> {
+  const db = tenantDb(trx, tenant);
+  if (purchaseExt.vendor_name && vendorMapping && Object.prototype.hasOwnProperty.call(vendorMapping, purchaseExt.vendor_name)) {
+    const mappedId = vendorMapping[purchaseExt.vendor_name];
+    if (mappedId) {
+      const existing = await db.table('vendors').where({ vendor_id: mappedId }).first<{ vendor_id: string }>('vendor_id');
+      if (existing) return existing.vendor_id;
+    }
+  }
+  if (purchaseExt.vendor_id) {
+    const existing = await db.table('vendors').where({ vendor_id: purchaseExt.vendor_id }).first<{ vendor_id: string }>('vendor_id');
+    if (existing) return existing.vendor_id;
+  }
+  if (purchaseExt.vendor_name) {
+    const { vendor } = await createOrMatchVendorCore(trx, tenant, purchaseExt.vendor_name);
+    return vendor.vendor_id;
+  }
+  return undefined;
 }
 
 export interface StagedApplierMetadata {
@@ -1047,14 +1199,22 @@ export class AssetMigrationApplier implements EntityApplier {
     }
 
     const purchaseExt = extractPurchaseExtensionFields(payload);
-    let validatedVendorId: string | undefined;
-    if (purchaseExt.vendor_id) {
-      const vendor = await tenantDb(trx, context.tenant)
-        .table('vendors')
-        .where({ vendor_id: purchaseExt.vendor_id })
-        .first('vendor_id');
-      if (vendor) validatedVendorId = purchaseExt.vendor_id;
-    }
+    const validatedVendorId = await resolveAssetVendorId(
+      trx,
+      context.tenant,
+      purchaseExt,
+      assetConfig.vendorMapping,
+    );
+    const resolvedPurchaseCurrency =
+      purchaseExt.purchase_cost !== undefined
+        ? await resolveMoneyCurrency(
+            trx,
+            context.tenant,
+            purchaseExt.purchase_cost_currency,
+            readAssumedCurrency(record.extension_json),
+            'Purchase cost',
+          )
+        : purchaseExt.purchase_cost_currency;
 
     const assetInput = {
       asset_type: assetTypeSlug,
@@ -1064,16 +1224,22 @@ export class AssetMigrationApplier implements EntityApplier {
       // allocates from the tenant sequence.
       ...(effectiveSuppliedTag ? { asset_tag: effectiveSuppliedTag } : {}),
       name: record.name,
-      // FR-B2: keep the source lifecycle state when the tenant has a status
-      // with that slug or label; otherwise fall back to `active`.
-      status: await resolveImportedAssetStatus(trx, context.tenant, record.status),
+      // FR-B2 / FR-J J2: keep operator-mapped status, else slug/label match,
+      // else status_kind match, else `active`.
+      status: await resolveImportedAssetStatus(
+        trx,
+        context.tenant,
+        record.status,
+        purchaseExt.status_kind,
+        assetConfig.statusMapping,
+      ),
       location_id: locationId,
       contact_name_id: assigneeContactId,
       serial_number: record.serial_number ?? undefined,
       purchase_date: record.purchase_date ?? undefined,
       warranty_end_date: record.warranty_ends_on ?? undefined,
       ...(purchaseExt.purchase_cost !== undefined ? { purchase_cost: purchaseExt.purchase_cost } : {}),
-      ...(purchaseExt.purchase_cost_currency ? { purchase_cost_currency: purchaseExt.purchase_cost_currency } : {}),
+      ...(resolvedPurchaseCurrency ? { purchase_cost_currency: resolvedPurchaseCurrency } : {}),
       ...(purchaseExt.order_number ? { order_number: purchaseExt.order_number } : {}),
       ...(validatedVendorId ? { vendor_id: validatedVendorId } : {}),
       // Manufacturer and model are first-class columns (FR-A4), not attributes.
@@ -1102,6 +1268,15 @@ export class AssetMigrationApplier implements EntityApplier {
           .where({ asset_id: asset.asset_id })
           .update({ notes_document_id: notesDocumentId, updated_at: trx.fn.now() });
       }
+    } else if (purchaseExt.notes) {
+      await upsertPlainTextAssetNotesDocument(
+        trx,
+        context.tenant,
+        context.actorUserId,
+        asset.asset_id,
+        record.name,
+        purchaseExt.notes,
+      );
     }
 
     return {
@@ -1204,12 +1379,32 @@ export class AssetMigrationApplier implements EntityApplier {
       );
     }
 
+    const purchaseExt = extractPurchaseExtensionFields(payload);
+    const assetConfig = context.configuration.assets;
     const resolvedStatusSlug = asNonEmptyString(record.status)
-      ? await resolveImportedAssetStatus(trx, context.tenant, record.status)
+      ? await resolveImportedAssetStatus(
+          trx,
+          context.tenant,
+          record.status,
+          purchaseExt.status_kind,
+          assetConfig?.statusMapping,
+        )
       : null;
 
+    const resolvedVendorId =
+      (await resolveAssetVendorId(trx, context.tenant, purchaseExt, assetConfig?.vendorMapping)) ?? null;
+    const resolvedPurchaseCostCurrency =
+      purchaseExt.purchase_cost !== undefined
+        ? await resolveMoneyCurrency(
+            trx,
+            context.tenant,
+            purchaseExt.purchase_cost_currency,
+            readAssumedCurrency(record.extension_json),
+            'Purchase cost',
+          )
+        : purchaseExt.purchase_cost_currency ?? null;
+
     const targetTypeFields = await context.assetTypeFields(trx, existing.asset_type);
-    const assetConfig = context.configuration.assets;
     const mappedSlug =
       record.asset_type_name &&
       assetConfig?.assetTypeMapping &&
@@ -1261,6 +1456,8 @@ export class AssetMigrationApplier implements EntityApplier {
       resolvedAssigneeContactId,
       resolvedStatusSlug,
       resolvedNotesDocumentId,
+      resolvedVendorId,
+      resolvedPurchaseCostCurrency,
     });
 
     const assetUpdates: Record<string, unknown> = { ...plan.applyBaseFields };
@@ -1295,8 +1492,20 @@ export class AssetMigrationApplier implements EntityApplier {
       assetUpdates.attributes = JSON.stringify(mergedAttributes);
     }
 
+    let createdOrUpdatedNotesDocId: string | null = null;
     if (plan.applyNotesDocumentId) {
       assetUpdates.notes_document_id = plan.applyNotesDocumentId;
+    } else if (plan.applyPlainTextNotes) {
+      createdOrUpdatedNotesDocId = await upsertPlainTextAssetNotesDocument(
+        trx,
+        context.tenant,
+        context.actorUserId,
+        existing.asset_id,
+        asNonEmptyString(assetUpdates.name) ?? asNonEmptyString(existing.name) ?? record.name,
+        plan.applyPlainTextNotes,
+        asNonEmptyString(existing.notes_document_id),
+      );
+      assetUpdates.notes_document_id = createdOrUpdatedNotesDocId;
     }
 
     if (plan.applyLocationId) {
@@ -1326,7 +1535,9 @@ export class AssetMigrationApplier implements EntityApplier {
         ...(Object.keys(plan.applyCustomAttributes).length > 0
           ? { attributes: plan.applyCustomAttributes }
           : {}),
-        ...(plan.applyNotesDocumentId ? { notes_document_id: plan.applyNotesDocumentId } : {}),
+        ...(plan.applyNotesDocumentId || createdOrUpdatedNotesDocId
+          ? { notes_document_id: plan.applyNotesDocumentId ?? createdOrUpdatedNotesDocId }
+          : {}),
         ...(plan.applyLocationId ? { location_id: plan.applyLocationId } : {}),
         ...(plan.applyStatus ? { status: plan.applyStatus } : {}),
       };
@@ -1899,6 +2110,655 @@ export class VendorProductMigrationApplier implements EntityApplier {
   }
 }
 
+/**
+ * Applies open and closed historical AMP checkouts through the transactional
+ * checkout engine (`checkOut` and `recordHistoricalCheckout` in
+ * `shared/models/assetCheckoutModel.ts`) with `source: 'import'`, preserving
+ * `checked_out_at`, `expected_checkin_at`, `checked_in_at`, `checkout_note`,
+ * and `checkin_note`.
+ */
+export class CheckoutMigrationApplier implements EntityApplier {
+  readonly entityType = 'checkouts' as const;
+  readonly targetEntityType = 'checkout';
+
+  async apply(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    payload: Record<string, unknown>,
+  ): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpCheckoutRecord;
+
+    if (record.item_kind === 'license' || record.item_kind === 'product') {
+      return this.applyLicenseOrStockCheckout(trx, context, record);
+    }
+    if (record.item_kind !== 'asset') {
+      throw new Error(
+        `Checkout item_kind "${String(record.item_kind)}" is not supported in this release.`,
+      );
+    }
+
+    const isClosedHistory =
+      record.is_open === 0 || asNonEmptyString(record.checked_in_at) !== null;
+
+    const assetId = await context.resolveReference(trx, 'assets', record.item_package_record_id);
+    if (!assetId) {
+      throw new Error(
+        `Checkout item asset "${record.item_package_record_id}" has not been applied.`,
+      );
+    }
+
+    const holderId = await this.resolveHolderId(trx, context, record, {
+      historical: isClosedHistory,
+    });
+    if (!holderId) {
+      throw new Error(
+        `Checkout holder (${record.holder_kind}: ${record.holder_name ?? record.holder_user_email ?? record.holder_external_identifier ?? 'unknown'}) could not be resolved in this tenant.`,
+      );
+    }
+
+    if (isClosedHistory) {
+      const checkedInAt = asNonEmptyString(record.checked_in_at);
+      if (!checkedInAt) {
+        throw new Error(
+          `Closed historical checkout "${record.package_record_id ?? record.source_record_id ?? 'unknown'}" is missing checked_in_at.`,
+        );
+      }
+
+      const result = await recordHistoricalCheckout(
+        trx,
+        context.tenant,
+        { kind: 'asset', id: assetId },
+        { kind: record.holder_kind, id: holderId },
+        {
+          actorUserId: context.actorUserId,
+          source: 'import',
+          checkedOutAt: record.checked_out_at,
+          checkedInAt,
+          expectedCheckinAt: record.expected_checkin_at ?? null,
+          checkoutNote: record.checkout_note ?? null,
+          checkinNote: record.checkin_note ?? null,
+        },
+      );
+
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: result.checkout.checkout_id,
+      };
+    }
+
+    // If the matched asset already has an open checkout to the exact same holder
+    // (for example, an RMM auto-assign created before migration), enrich any
+    // missing Snipe-IT metadata (expected_checkin_at, checkout_note) and preserve
+    // Snipe-IT's earlier/authoritative checkout date without creating duplicate
+    // open rows or churning the ledger.
+    const existingOpen = await tenantDb(trx, context.tenant)
+      .table('checkouts')
+      .where({ item_kind: 'asset', item_id: assetId, state: 'open' })
+      .whereNull('checked_in_at')
+      .first<{
+        checkout_id: string;
+        holder_kind: string;
+        holder_id: string;
+        checked_out_at: Date | string | null;
+        expected_checkin_at: Date | string | null;
+        checkout_note: string | null;
+        source: string | null;
+      }>(
+        'checkout_id',
+        'holder_kind',
+        'holder_id',
+        'checked_out_at',
+        'expected_checkin_at',
+        'checkout_note',
+        'source',
+      );
+
+    if (
+      existingOpen &&
+      existingOpen.holder_kind === record.holder_kind &&
+      existingOpen.holder_id === holderId
+    ) {
+      const enrichmentPatch: Record<string, unknown> = {};
+
+      const incomingExpected = asNonEmptyString(record.expected_checkin_at);
+      if (existingOpen.expected_checkin_at == null && incomingExpected) {
+        enrichmentPatch.expected_checkin_at = incomingExpected;
+      }
+
+      const incomingNote = asNonEmptyString(record.checkout_note);
+      if (!asNonEmptyString(existingOpen.checkout_note) && incomingNote) {
+        enrichmentPatch.checkout_note = incomingNote;
+      }
+
+      const incomingCheckedOut = asNonEmptyString(record.checked_out_at);
+      if (incomingCheckedOut) {
+        const incomingMs = Date.parse(incomingCheckedOut);
+        const existingMs = existingOpen.checked_out_at
+          ? Date.parse(
+              existingOpen.checked_out_at instanceof Date
+                ? existingOpen.checked_out_at.toISOString()
+                : String(existingOpen.checked_out_at),
+            )
+          : Number.NaN;
+        const shouldAdoptDate =
+          Number.isFinite(incomingMs) &&
+          (existingOpen.source === 'rmm' || !Number.isFinite(existingMs) || incomingMs < existingMs);
+        if (shouldAdoptDate && (!Number.isFinite(existingMs) || incomingMs !== existingMs)) {
+          enrichmentPatch.checked_out_at = incomingCheckedOut;
+        }
+      }
+
+      if (Object.keys(enrichmentPatch).length > 0) {
+        const db = tenantDb(trx, context.tenant);
+        await db
+          .table('checkouts')
+          .where({ checkout_id: existingOpen.checkout_id })
+          .update(enrichmentPatch);
+
+        await db.table('asset_history').insert({
+          tenant: context.tenant,
+          asset_id: assetId,
+          changed_by: context.actorUserId,
+          change_type: 'updated',
+          changes: {
+            source: 'import',
+            enrichment: true,
+            checkout_id: existingOpen.checkout_id,
+            ...enrichmentPatch,
+          },
+          changed_at: trx.fn.now(),
+        });
+
+        return {
+          targetEntityType: this.targetEntityType,
+          targetEntityId: existingOpen.checkout_id,
+        };
+      }
+
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: existingOpen.checkout_id,
+        matchedExisting: true,
+      };
+    }
+
+    const result = await checkOut(
+      trx,
+      context.tenant,
+      { kind: 'asset', id: assetId },
+      { kind: record.holder_kind, id: holderId },
+      {
+        actorUserId: context.actorUserId,
+        source: 'import',
+        checkedOutAt: record.checked_out_at,
+        expectedCheckinAt: record.expected_checkin_at ?? null,
+        note: record.checkout_note ?? null,
+        transfer: true,
+      },
+    );
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: result.checkout.checkout_id,
+    };
+  }
+
+  /**
+   * License seats and stock-backed products (accessories, consumables, components)
+   * go through the same transactional `checkOut` engine as hardware, so seat
+   * capacity, stock availability (never negative), holder rules and the ledger
+   * are enforced exactly as they are for a manual checkout. Holders are resolved
+   * through the identity mapping of the staged contacts, locations, assets and
+   * organizations (or the operator's MSP user mapping), never from raw ids.
+   */
+  private async applyLicenseOrStockCheckout(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    record: AmpCheckoutRecord,
+  ): Promise<AppliedTarget> {
+    const isLicense = record.item_kind === 'license';
+    const itemId = await context.resolveReference(
+      trx,
+      isLicense ? 'licenses' : 'products',
+      record.item_package_record_id,
+    );
+    if (!itemId) {
+      throw new Error(
+        `Checkout ${isLicense ? 'license' : 'product'} "${record.item_package_record_id}" has not been applied.`,
+      );
+    }
+
+    const holderId = await this.resolveHolderId(trx, context, record, { historical: false });
+    if (!holderId) {
+      throw new Error(
+        `Checkout holder (${record.holder_kind}: ${record.holder_name ?? record.holder_user_email ?? record.holder_external_identifier ?? 'unknown'}) could not be resolved in this tenant.`,
+      );
+    }
+
+    let stockLocationId: string | null = null;
+    if (!isLicense) {
+      if (!record.stock_location_package_record_id) {
+        throw new Error('A product checkout must name the stock location it draws from.');
+      }
+      stockLocationId = await context.resolveReference(trx, 'stock_locations', record.stock_location_package_record_id);
+      if (!stockLocationId) {
+        throw new Error(`Checkout stock location "${record.stock_location_package_record_id}" has not been applied.`);
+      }
+    }
+
+    // A seat the operator (or an earlier manual checkout) already assigned to the same
+    // holder is mapped, not duplicated; its dates are kept.
+    if (isLicense) {
+      const existingSeat = await tenantDb(trx, context.tenant)
+        .table('checkouts')
+        .where({ item_kind: 'license', item_id: itemId, state: 'open', holder_kind: record.holder_kind, holder_id: holderId })
+        .whereNull('checked_in_at')
+        .first<{ checkout_id: string }>('checkout_id');
+      if (existingSeat) {
+        return {
+          targetEntityType: this.targetEntityType,
+          targetEntityId: existingSeat.checkout_id,
+          matchedExisting: true,
+        };
+      }
+    }
+
+    const result = await checkOut(
+      trx,
+      context.tenant,
+      { kind: isLicense ? 'license' : 'product', id: itemId },
+      { kind: record.holder_kind, id: holderId },
+      {
+        actorUserId: context.actorUserId,
+        source: 'import',
+        checkedOutAt: record.checked_out_at,
+        expectedCheckinAt: record.expected_checkin_at ?? null,
+        note: record.checkout_note ?? null,
+        ...(isLicense
+          ? {}
+          : { quantity: record.quantity ?? 1, stockLocationId }),
+      },
+    );
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: result.checkout.checkout_id,
+    };
+  }
+
+  private async resolveHolderId(
+    trx: Knex.Transaction,
+    context: ApplierContext,
+    record: AmpCheckoutRecord,
+    options?: { historical?: boolean },
+  ): Promise<string | null> {
+    const isHistorical = options?.historical === true;
+
+    switch (record.holder_kind) {
+      case 'contact': {
+        if (!record.holder_contact_package_record_id) return null;
+        return context.resolveReference(trx, 'contacts', record.holder_contact_package_record_id);
+      }
+      case 'location': {
+        if (!record.holder_location_package_record_id) return null;
+        return context.resolveReference(trx, 'locations', record.holder_location_package_record_id);
+      }
+      case 'asset': {
+        if (!record.holder_asset_package_record_id) return null;
+        return context.resolveReference(trx, 'assets', record.holder_asset_package_record_id);
+      }
+      case 'client': {
+        if (!record.holder_organization_package_record_id) return null;
+        return context.resolveReference(trx, 'organizations', record.holder_organization_package_record_id);
+      }
+      case 'user': {
+        const userMapping = context.configuration.checkouts?.userMapping ?? {};
+        const payloadRecord = record as unknown as Record<string, unknown>;
+        const identity = extractCheckoutUserHolderIdentity(payloadRecord);
+        const mappedUserId = lookupMappedCheckoutUserId(userMapping, payloadRecord);
+
+        const db = tenantDb(trx, context.tenant);
+        if (mappedUserId) {
+          const mapped = await db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .where({ user_id: mappedUserId })
+            .first('user_id', 'user_type', 'is_inactive');
+          if (
+            mapped &&
+            isLicensedUserType(mapped.user_type) &&
+            (isHistorical || mapped.is_inactive === false)
+          ) {
+            return mapped.user_id;
+          }
+          return null;
+        }
+
+        const pickLicensedUser = (
+          rows: Array<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>,
+        ): string | null => {
+          const licensed = rows.filter((u) => isLicensedUserType(u.user_type));
+          const active = licensed.find((u) => u.is_inactive === false);
+          if (active) return active.user_id;
+          if (isHistorical && licensed.length > 0) return licensed[0].user_id;
+          return null;
+        };
+
+        if (identity.emailLower) {
+          let query = db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .whereRaw('lower(email) = ?', [identity.emailLower]);
+          if (!isHistorical) {
+            query = query.where({ is_inactive: false });
+          }
+          const byEmail = await query.select('user_id', 'user_type', 'is_inactive');
+          const matchId = pickLicensedUser(byEmail);
+          if (matchId) return matchId;
+        }
+
+        if (identity.extLower) {
+          let query = db
+            .table<{ user_id: string; user_type: string | null; is_inactive: boolean | null }>('users')
+            .whereRaw('lower(username) = ?', [identity.extLower]);
+          if (!isHistorical) {
+            query = query.where({ is_inactive: false });
+          }
+          const byUsername = await query.select('user_id', 'user_type', 'is_inactive');
+          const matchId = pickLicensedUser(byUsername);
+          if (matchId) return matchId;
+        }
+
+        return null;
+      }
+      default:
+        return null;
+    }
+  }
+}
+
+/**
+ * Imports software licenses through the S14 license service (`createLicenseService`),
+ * never by inserting rows. A license with the same name for the same client (or the
+ * same name with no client) already in the tenant is matched: empty fields are filled
+ * and the seat count is raised to the imported one, nothing else changes. Product keys
+ * never travel in a package, so this applier never writes one.
+ */
+export class LicenseMigrationApplier implements EntityApplier {
+  readonly entityType = 'licenses' as const;
+  readonly targetEntityType = 'license';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpLicenseRecord;
+    const name = record.name?.trim();
+    if (!name) throw new Error('License has no name.');
+
+    let clientId: string | null = null;
+    if (record.organization_package_record_id) {
+      clientId = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
+      if (!clientId) {
+        throw new Error(`License client "${record.organization_package_record_id}" has not been applied.`);
+      }
+    }
+
+    let vendorId: string | null = null;
+    const vendorName = record.vendor_name?.trim();
+    if (vendorName) {
+      vendorId = (await createOrMatchVendorCore(trx, context.tenant, vendorName)).vendor.vendor_id;
+    }
+
+    const hasCost = record.purchase_cost_minor !== null && record.purchase_cost_minor !== undefined;
+    const costCurrency = hasCost
+      ? await resolveMoneyCurrency(
+          trx,
+          context.tenant,
+          record.purchase_cost_currency,
+          readAssumedCurrency(record.extension_json),
+          'Purchase cost',
+        )
+      : null;
+
+    const db = tenantDb(trx, context.tenant);
+    const sameName = db.table('software_licenses').whereRaw('lower(name) = ?', [name.toLowerCase()]);
+    const candidates = await (clientId ? sameName.where({ client_id: clientId }) : sameName.whereNull('client_id'))
+      .select<Array<Record<string, unknown>>>('*');
+    if (candidates.length > 1) {
+      throw new Error(`More than one existing license is named "${name}"; resolve the duplicates or skip this record.`);
+    }
+
+    if (candidates.length === 1) {
+      const existing = candidates[0];
+      const patch: Record<string, unknown> = {};
+      const fill = (column: string, incoming: unknown) => {
+        if ((existing[column] === null || existing[column] === undefined || existing[column] === '')
+          && incoming !== null && incoming !== undefined && incoming !== '') {
+          patch[column] = incoming;
+        }
+      };
+      fill('manufacturer', record.manufacturer?.trim() || null);
+      fill('vendor_id', vendorId);
+      fill('licensed_to_name', record.licensed_to_name?.trim() || null);
+      fill('licensed_to_email', record.licensed_to_email?.trim() || null);
+      fill('purchase_date', record.purchase_date ?? null);
+      fill('purchase_cost', hasCost ? record.purchase_cost_minor : null);
+      fill('purchase_cost_currency', hasCost ? costCurrency : null);
+      fill('order_number', record.order_number?.trim() || null);
+      fill('expiration_date', record.expiration_date ?? null);
+      fill('termination_date', record.termination_date ?? null);
+      fill('notes', record.notes?.trim() || null);
+      if (record.seats && record.seats > Number(existing.seats)) patch.seats = record.seats;
+      if (Object.keys(patch).length > 0) {
+        await db.table('software_licenses')
+          .where({ license_id: existing.license_id as string })
+          .update({ ...patch, updated_at: trx.fn.now() });
+      }
+      return {
+        targetEntityType: this.targetEntityType,
+        targetEntityId: String(existing.license_id),
+        matchedExisting: true,
+        warnings: [`Matched existing license "${name}"; ${Object.keys(patch).length > 0 ? `filled ${Object.keys(patch).join(', ')}` : 'it was left unchanged'}.`],
+      };
+    }
+
+    const created = await createLicenseService(trx, context.tenant, {
+      name,
+      client_id: clientId,
+      manufacturer: record.manufacturer ?? null,
+      vendor_id: vendorId,
+      seats: record.seats ?? 1,
+      licensed_to_name: record.licensed_to_name ?? null,
+      licensed_to_email: record.licensed_to_email ?? null,
+      purchase_date: record.purchase_date ?? null,
+      purchase_cost: hasCost ? record.purchase_cost_minor : null,
+      purchase_cost_currency: costCurrency,
+      order_number: record.order_number ?? null,
+      expiration_date: record.expiration_date ?? null,
+      termination_date: record.termination_date ?? null,
+      notes: record.notes ?? null,
+      reassignable: record.reassignable === 0 ? false : true,
+    });
+    return { targetEntityType: this.targetEntityType, targetEntityId: created.license_id };
+  }
+}
+
+/**
+ * One stock location per source location. A package location that names an organization becomes
+ * a client-site stock location owned by that client; without an organization it is an MSP
+ * warehouse. A stock location with the same name and owner already in the tenant is matched.
+ * Names are unique per tenant, so a name already taken by a different owner is suffixed
+ * rather than failing the record.
+ */
+export class StockLocationMigrationApplier implements EntityApplier {
+  readonly entityType = 'stock_locations' as const;
+  readonly targetEntityType = 'stock_location';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpStockLocationRecord;
+    const name = record.name?.trim();
+    if (!name) throw new Error('Stock location has no name.');
+
+    let clientId: string | null = null;
+    if (record.organization_package_record_id) {
+      clientId = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
+      if (!clientId) {
+        throw new Error(`Stock location client "${record.organization_package_record_id}" has not been applied.`);
+      }
+    }
+
+    const db = tenantDb(trx, context.tenant);
+    const existing = await db.table('stock_locations')
+      .where({ name })
+      .first<{ location_id: string; client_id: string | null; is_active: boolean }>('location_id', 'client_id', 'is_active');
+    if (existing && (existing.client_id ?? null) === clientId) {
+      return { targetEntityType: this.targetEntityType, targetEntityId: existing.location_id, matchedExisting: true };
+    }
+
+    let finalName = name;
+    const warnings: string[] = [];
+    if (existing) {
+      for (let attempt = 1; ; attempt += 1) {
+        const candidate = `${name} (Snipe-IT${attempt > 1 ? ` ${attempt}` : ''})`;
+        const taken = await db.table('stock_locations').where({ name: candidate }).first('location_id');
+        if (!taken) {
+          finalName = candidate;
+          break;
+        }
+      }
+      warnings.push(`A stock location named "${name}" already exists for a different owner; created "${finalName}".`);
+    }
+
+    const [row] = await db.table('stock_locations')
+      .insert({
+        tenant: context.tenant,
+        name: finalName,
+        location_type: clientId ? 'client_site' : 'warehouse',
+        client_id: clientId,
+        is_default: false,
+        is_active: true,
+      })
+      .returning('location_id');
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: String(row.location_id),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+}
+
+/**
+ * A stock level is keyed by (product, location), not by one id, but identity mappings need a UUID
+ * target: derive a stable one from the pair (name-based, RFC 4122 version 5 layout).
+ */
+function stockLevelIdentity(serviceId: string, locationId: string): string {
+  const hash = createHash('sha1').update(`stock_level:${serviceId}:${locationId}`).digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * Opening on-hand stock of one product at one stock location. Marks the product stock-tracked
+ * with the source role (accessory, consumable or component) so the checkout engine accepts it,
+ * then SETS the level to the package quantity through the inventory adjustment core (a ledgered
+ * movement of target - current, none when equal), so the level and the movement history agree and
+ * existing stock is never added on top of. A level whose reserved/held stock exceeds the target is
+ * refused. A product that already has a different asset role is refused rather than silently
+ * re-purposed; an existing product whose settings change is reported as a result warning.
+ */
+export class ProductStockMigrationApplier implements EntityApplier {
+  readonly entityType = 'product_stock' as const;
+  readonly targetEntityType = 'product_stock';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpProductStockRecord;
+    const serviceId = await context.resolveReference(trx, 'products', record.product_package_record_id);
+    if (!serviceId) throw new Error(`Stock product "${record.product_package_record_id}" has not been applied.`);
+    const locationId = await context.resolveReference(trx, 'stock_locations', record.stock_location_package_record_id);
+    if (!locationId) throw new Error(`Stock location "${record.stock_location_package_record_id}" has not been applied.`);
+
+    const db = tenantDb(trx, context.tenant);
+    const warnings: string[] = [];
+    // Only a product that already existed (matched, not created by this import) has settings worth reporting.
+    const stagedProduct = await db.table('migration_staged_records')
+      .where({
+        migration_job_id: context.migrationJobId,
+        entity_type: 'products',
+        package_record_id: record.product_package_record_id,
+      })
+      .first<{ planned_outcome: string | null }>('planned_outcome');
+    const productWasMatched = stagedProduct?.planned_outcome === 'matched';
+    const settings = await db.table('product_inventory_settings')
+      .where({ service_id: serviceId })
+      .first<{ track_stock: boolean; is_serialized: boolean; asset_role: string | null }>('track_stock', 'is_serialized', 'asset_role');
+    if (settings) {
+      if (settings.is_serialized) {
+        throw new Error('The matched product is serialized; accessories, consumables and components are tracked by quantity.');
+      }
+      const role = settings.asset_role ?? 'none';
+      if (role !== 'none' && role !== record.stock_role) {
+        throw new Error(`The matched product is already an inventory ${role}; it cannot also be a ${record.stock_role}.`);
+      }
+      if (productWasMatched && (role === 'none' || !settings.track_stock)) {
+        warnings.push(
+          `Existing product inventory settings changed: asset role "${role}" and stock tracking ${settings.track_stock ? 'on' : 'off'} became role "${record.stock_role}" with stock tracking on.`,
+        );
+      }
+      await db.table('product_inventory_settings')
+        .where({ service_id: serviceId })
+        .update({ track_stock: true, asset_role: record.stock_role, updated_at: trx.fn.now() });
+    } else {
+      if (productWasMatched) {
+        warnings.push(
+          `Existing product had no inventory settings; it is now stock-tracked as a ${record.stock_role}.`,
+        );
+      }
+      const product = await db.table('service_catalog')
+        .where({ service_id: serviceId })
+        .first<{ cost_currency: string | null }>('cost_currency');
+      await db.table('product_inventory_settings').insert({
+        tenant: context.tenant,
+        service_id: serviceId,
+        track_stock: true,
+        is_serialized: false,
+        asset_role: record.stock_role,
+        cost_currency: product?.cost_currency ?? (await requireTenantCurrency(trx, context.tenant)),
+      });
+    }
+
+    // The opening balance SETS the level to the package's quantity_on_hand (Snipe-IT's remaining
+    // count plus what this import's checkouts, issues and installs will draw back out), so the
+    // level ends at Snipe-IT's remaining quantity whether or not the level already held stock.
+    const target = Math.max(0, Math.floor(Number(record.quantity_on_hand ?? 0)));
+    const level = await lockStockLevel(trx, context.tenant, serviceId, locationId);
+    const current = Number(level.quantity_on_hand ?? 0);
+    const committed = Number(level.reserved_quantity ?? 0) + Number(level.held_quantity ?? 0);
+    const delta = target - current;
+    if (delta !== 0) {
+      if (target < committed) {
+        throw new Error(
+          `Existing stock of ${current} at this location has ${committed} reserved or held; it cannot be set to Snipe-IT's ${target} without going negative. Resolve the reservations or the stock level and re-run.`,
+        );
+      }
+      await adjustStockCore(trx, context.tenant, context.actorUserId, {
+        service_id: serviceId,
+        location_id: locationId,
+        delta,
+        reason: current === 0
+          ? 'Opening stock imported from Snipe-IT'
+          : `Opening stock set from Snipe-IT (was ${current})`,
+      });
+      if (current > 0) {
+        warnings.push(`Existing stock of ${current} at this location was set to ${target} (Snipe-IT's quantity before checkouts).`);
+      }
+    }
+
+    return {
+      targetEntityType: this.targetEntityType,
+      targetEntityId: stockLevelIdentity(serviceId, locationId),
+      ...(warnings.length > 0 ? { warnings } : {}),
+    };
+  }
+}
+
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
@@ -1911,4 +2771,8 @@ export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   services: new ServiceMigrationApplier(),
   catalog_prices: new CatalogPriceMigrationApplier(),
   vendor_products: new VendorProductMigrationApplier(),
+  checkouts: new CheckoutMigrationApplier(),
+  licenses: new LicenseMigrationApplier(),
+  stock_locations: new StockLocationMigrationApplier(),
+  product_stock: new ProductStockMigrationApplier(),
 };

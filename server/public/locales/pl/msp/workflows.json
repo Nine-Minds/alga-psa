@@ -535,6 +535,7 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
         "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
@@ -799,6 +800,7 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
@@ -1343,6 +1345,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1592,7 +1598,6 @@
         "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",

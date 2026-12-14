@@ -147,7 +147,7 @@ describe('HoursByServiceTab export', () => {
     fireEvent.click(screen.getByText('Export CSV'));
     expect(downloads[0].filename).toBe('hours-by-service-2026-03-01-to-2026-03-31.csv');
     expect(downloads[0].body).toContain('Managed Backup,Recurring,2.50');
-    expect(container.querySelector('.app-print-root')).toHaveTextContent('March 1, 2026 to March 31, 2026');
+    expect(container.querySelector('.app-print-root')).toHaveTextContent('03/01/2026 to 03/31/2026');
   });
 
   it('exports the selected date range and exactly the rows on screen', () => {
@@ -263,8 +263,9 @@ describe('HoursByServiceTab export', () => {
     expect(printRegion!.textContent).toContain('Hours by Service');
     expect(printRegion!.textContent).toContain('Wonderland Widgets');
     // A printed header reads dates the way the rest of the portal writes them,
-    // as the segments tab already does — not as raw ISO.
-    expect(printRegion!.textContent).toContain('March 1, 2026 to March 31, 2026');
+    // as the segments tab already does — not as raw ISO. Provider-less here, so
+    // the fixed system (US) shape applies.
+    expect(printRegion!.textContent).toContain('03/01/2026 to 03/31/2026');
     expect(printRegion!.textContent).not.toContain('2026-03-01');
     // The printed table carries every filtered row, not just the visible page.
     expect(printRegion!.querySelectorAll('tbody tr')).toHaveLength(2);

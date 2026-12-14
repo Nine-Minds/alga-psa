@@ -32,7 +32,7 @@ import {
   projectDateReadinessHandler,
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
-import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from './handlers/cleanupAiSessionKeysHandler';
 import {
   MicrosoftWebhookRenewalJobData,
   GooglePubSubVerificationJobData

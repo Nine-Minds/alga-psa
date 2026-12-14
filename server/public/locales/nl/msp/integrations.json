@@ -1491,6 +1491,7 @@
         "serial": "Serienummer",
         "archivedLabel": "Gearchiveerd",
         "excludedHint": "Niet geïmporteerd (layout uitgesloten)",
+        "contactsHint": "Gesynchroniseerd als contact, niet als asset",
         "buttons": {
           "importAll": "Alle assets zonder match importeren",
           "importingAll": "Bezig met importeren...",
@@ -1586,7 +1587,8 @@
         "unmapped": "Niet toegewezen",
         "previous": "Vorige",
         "next": "Volgende",
-        "pageLabel": "Pagina"
+        "pageLabel": "Pagina",
+        "imported": "Geïmporteerd"
       },
       "mapping": {
         "title": "Bedrijfstoewijzingen",
@@ -1693,7 +1695,8 @@
             "create": "Kan geen assettype aanmaken op basis van deze layout.",
             "slugConflict": "Er bestaat al een assettype met deze naam. Kies het in plaats daarvan uit de lijst."
           }
-        }
+        },
+        "contactsOption": "Importeren als contacten"
       },
       "settings": {
         "title": "Hudu",
@@ -1733,7 +1736,8 @@
           "connected": "Verbonden met Hudu.",
           "testPassedWithPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is ingeschakeld voor deze sleutel.",
           "testPassedNoPasswords": "Hudu-verbindingstest geslaagd. Wachtwoordtoegang is niet ingeschakeld voor deze sleutel.",
-          "disconnected": "Hudu-verbinding verbroken."
+          "disconnected": "Hudu-verbinding verbroken.",
+          "connectedNewInstance": "Verbonden met Hudu. Dit is een andere Hudu-instantie, dus de assetlay-outtoewijzing, de klantenlijst in de cache, de geselecteerde contactlay-outs en het rapport van de laatste uitvoering zijn gewist: ze verwezen naar records in de vorige instantie. Synchronisatierichtingen, beleidsregels en de contactveldtoewijzing zijn bewaard."
         },
         "errors": {
           "loadStatus": "Kan de Hudu-verbindingsstatus niet laden.",
@@ -1751,8 +1755,8 @@
         },
         "sync": {
           "title": "Synchronisatie en automatisering",
-          "description": "Importeer assets voor alle gekoppelde klanten in één keer en houd ze automatisch up-to-date. Het koppelen van een bedrijf of lay-out configureert alleen de integratie — assets verschijnen pas na een import.",
-          "summary": "{{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "description": "Voer alle synchronisaties die u hebt aangezet in één keer uit voor alle gekoppelde klanten — assets, plus de hieronder ingestelde contact- en kennisbanksynchronisatie — en houd ze automatisch up-to-date. Het koppelen van een bedrijf of lay-out configureert alleen de integratie; assets verschijnen pas na een import. Een synchronisatie die richting Hudu verstuurt, schrijft records in Hudu.",
+          "summaryAssets": "Assets: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
           "toastErrorTitle": "Hudu-synchronisatiefout",
           "importDoneTitle": "Hudu-import voltooid",
           "syncDoneTitle": "Hudu-synchronisatie voltooid",
@@ -1762,15 +1766,150 @@
           "syncing2": "Bezig met synchroniseren…",
           "syncAll": "Alles synchroniseren",
           "autoSyncLabel": "Dagelijkse automatische synchronisatie",
-          "autoSyncHint": "Importeert automatisch nieuwe assets en vernieuwt bestaande één keer per dag voor elke gekoppelde klant.",
+          "autoSyncHint": "Eén keer per dag, voor elke gekoppelde klant: nieuwe assets importeren, bestaande vernieuwen en elke hieronder aangezette synchronisatie uitvoeren — ook die naar Hudu schrijven.",
           "neverRun": "Nog geen tenant-brede uitvoering.",
-          "lastRun": "Laatste uitvoering {{at}}: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "lastRunAssets": "Laatste uitvoering {{at}} — assets: {{created}} aangemaakt · {{updated}} bijgewerkt · {{skipped}} overgeslagen · {{failed}} mislukt",
+          "lastRunContacts": "Contacten: {{created}} aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{review}} te controleren · {{failed}} mislukt",
+          "lastRunKb": "Kennisbank: {{created}} geïmporteerd · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{failed}} mislukt",
           "status": {
             "syncing": "Bezig…",
             "completed": "Voltooid",
             "error": "Fout"
           }
         }
+      },
+      "contactSync": {
+        "title": "Contactsynchronisatie",
+        "description": "Synchroniseer Hudu People-assets met AlgaPSA-contacten. Contacten die bij de Entra-synchronisatie horen nemen nooit veldwijzigingen uit Hudu over.",
+        "loading": "Instellingen voor contactsynchronisatie worden geladen...",
+        "directionLabel": "Richting",
+        "layoutLabel": "People-layout",
+        "layoutDefault": "Gebruik de layouts met „Importeren als contacten”",
+        "deactivationLabel": "Deactiveringen",
+        "fieldMapLabel": "Veldtoewijzing",
+        "fieldMapHint": "Voer het Hudu-veldlabel exact in zoals het op de layout staat.",
+        "fieldPlaceholder": "Hudu-veldlabel",
+        "issuesTitle": "Sommige records konden niet worden gesynchroniseerd:",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Verouderd",
+        "reviewBadge": "Controle nodig",
+        "syncedBadge": "Gesynchroniseerd",
+        "direction": {
+          "pull": "Van Hudu naar AlgaPSA",
+          "push": "Van AlgaPSA naar Hudu",
+          "twoWay": "Tweerichting"
+        },
+        "deactivation": {
+          "mirror": "Deactiveringen overnemen",
+          "ignore": "Records actief laten"
+        },
+        "fields": {
+          "email": "E-mail",
+          "phone": "Telefoon",
+          "role": "Rol",
+          "notes": "Notities"
+        },
+        "buttons": {
+          "suggest": "Voorstellen op basis van layout",
+          "suggesting": "Voorstel wordt gemaakt...",
+          "save": "Contactsynchronisatie opslaan",
+          "saving": "Opslaan...",
+          "run": "Contacten nu synchroniseren",
+          "running": "Synchroniseren...",
+          "clear": "Ontkoppelen",
+          "confirm": "Koppeling bevestigen",
+          "keepAlga": "AlgaPSA behouden",
+          "keepHudu": "Hudu behouden",
+          "showMore": "Meer weergeven"
+        },
+        "table": {
+          "contact": "Contact",
+          "huduPerson": "Hudu-persoon",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Instellingen voor contactsynchronisatie opgeslagen.",
+          "suggested": "Veldtoewijzing voorgesteld op basis van de Hudu-layout.",
+          "ran": "{{created}} contacten aangemaakt · {{updated}} bijgewerkt · {{pushed}} naar Hudu gestuurd · {{conflicts}} conflicten · {{review}} te controleren · {{failed}} mislukt",
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de contactsynchronisatie in en wijs een People-layout aan.",
+          "resolvedAlga": "De AlgaPSA-waarden blijven behouden. Ze worden bij de volgende synchronisatie naar Hudu geschreven — gebruik \"Contacten nu synchroniseren\" om ze direct toe te passen.",
+          "resolvedHudu": "De Hudu-waarden blijven behouden. Ze worden bij de volgende synchronisatie op het contact toegepast — gebruik \"Contacten nu synchroniseren\" om ze direct toe te passen."
+        },
+        "errors": {
+          "load": "De instellingen voor Hudu-contactsynchronisatie konden niet worden geladen.",
+          "save": "De instellingen voor Hudu-contactsynchronisatie konden niet worden opgeslagen.",
+          "suggest": "De velden van de Hudu-layout konden niet worden gelezen.",
+          "run": "De Hudu-contactsynchronisatie kon niet worden uitgevoerd.",
+          "clear": "De koppeling met het Hudu-contact kon niet worden verwijderd.",
+          "confirm": "De Hudu-contactkoppeling kon niet worden bevestigd.",
+          "noLayout": "Kies eerst een Hudu People-layout.",
+          "resolve": "Het Hudu-contactconflict kon niet worden opgelost."
+        },
+        "conflictHint": "Als beide kanten hetzelfde contact wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
+        "layoutWarning": "Deze indeling is niet gemarkeerd als \"Importeren als contacten\". Zolang contactsynchronisatie aan staat, worden de assets hier als personen gelezen en buiten de asset-import gelaten.",
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven",
+        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven."
+      },
+      "kbSync": {
+        "title": "Kennisbanksynchronisatie",
+        "description": "Synchroniseer Hudu-artikelen met AlgaPSA-kennisbankartikelen. Door Hudu gehoste afbeeldingen blijven links en blokken die Hudu niet kan weergeven worden bij het verzenden tot tekst platgeslagen.",
+        "loading": "Instellingen voor de kennisbank worden geladen...",
+        "directionLabel": "Richting",
+        "includeCentralLabel": "Centrale kennisbank meenemen",
+        "includeCentralHint": "Synchroniseer ook Hudu-artikelen die bij geen enkel bedrijf horen. Die komen binnen zonder klantbeperking.",
+        "includeDraftsLabel": "Concepten meenemen",
+        "includeDraftsHint": "Haal ook concepten van Hudu-artikelen op (ze komen altijd als concept binnen) en sta het verzenden van AlgaPSA-concepten toe.",
+        "pushUnmappedLabel": "Nieuwe artikelen verzenden",
+        "pushUnmappedHint": "Maak Hudu-artikelen voor kennisbankartikelen die exact tot deze klant beperkt zijn — of, voor de centrale kennisbank, voor onbeperkte artikelen die bij geen klant horen. Een artikel dat meerdere klanten delen wordt nooit naar de kennisbank van één bedrijf verzonden.",
+        "conflictBadge": "Conflict",
+        "staleBadge": "Verouderd",
+        "syncedBadge": "Gesynchroniseerd",
+        "direction": {
+          "pull": "Van Hudu naar AlgaPSA",
+          "push": "Van AlgaPSA naar Hudu",
+          "twoWay": "Tweerichting"
+        },
+        "buttons": {
+          "save": "Kennisbanksynchronisatie opslaan",
+          "saving": "Opslaan...",
+          "run": "Kennisbank nu synchroniseren",
+          "running": "Synchroniseren...",
+          "clear": "Ontkoppelen",
+          "keepAlga": "AlgaPSA behouden",
+          "keepHudu": "Hudu behouden",
+          "showMore": "Meer weergeven"
+        },
+        "table": {
+          "document": "Artikel",
+          "article": "Hudu-artikel",
+          "status": "Status"
+        },
+        "success": {
+          "saved": "Instellingen voor de kennisbank opgeslagen.",
+          "ran": "{{created}} artikelen aangemaakt · {{updated}} bijgewerkt · {{converted}} eerdere imports omgezet naar artikelen · {{pushed}} naar Hudu verzonden · {{conflicts}} conflicten · {{failed}} mislukt",
+          "ranDisabled": "Niets om te synchroniseren: schakel eerst de kennisbanksynchronisatie in.",
+          "resolvedAlga": "Het AlgaPSA-artikel blijft behouden. Het wordt bij de volgende synchronisatie naar Hudu geschreven — gebruik 'Kennisbank nu synchroniseren' om het direct toe te passen.",
+          "resolvedHudu": "Het Hudu-artikel blijft behouden. Het wordt bij de volgende synchronisatie op het AlgaPSA-artikel toegepast — gebruik 'Kennisbank nu synchroniseren' om het direct toe te passen."
+        },
+        "errors": {
+          "load": "De instellingen voor de Hudu-kennisbank konden niet worden geladen.",
+          "save": "De instellingen voor de Hudu-kennisbank konden niet worden opgeslagen.",
+          "run": "De Hudu-kennisbanksynchronisatie kon niet worden uitgevoerd.",
+          "clear": "De koppeling met het Hudu-artikel kon niet worden verwijderd.",
+          "resolve": "Het Hudu-artikelconflict kon niet worden opgelost."
+        },
+        "conflictHint": "Als beide kanten hetzelfde artikel wijzigen, wordt er niets geschreven. De koppeling wordt hieronder gemarkeerd en wacht tot u kiest welke kant behouden blijft.",
+        "issuesTitle": "Sommige artikelen konden niet worden gesynchroniseerd:",
+        "mappingCount": "{{shown}} van {{total}} koppelingen weergegeven",
+        "mappingCapNote": "{{hidden}} andere koppelingen worden hier niet weergegeven.",
+        "newStatusLabel": "Nieuwe artikelen komen binnen als",
+        "newStatusDraft": "Concept",
+        "newStatusPublished": "Gepubliceerd",
+        "newAudienceLabel": "Doelgroep van nieuwe artikelen",
+        "newAudienceInternal": "Intern",
+        "newAudienceClient": "Klant",
+        "newArticleHint": "Een geïmporteerd artikel is beperkt tot de AlgaPSA-klant waaraan het Hudu-bedrijf is gekoppeld, dus als u het later op de klantdoelgroep zet, ziet alleen die klant het. Deze instellingen gelden voor NIEUWE imports; een latere synchronisatie werkt titel en inhoud bij en wijzigt nooit de status, doelgroep, beperking, categorie of slug van een artikel.",
+        "newArticlePublishedClientHint": "Geïmporteerde artikelen gaan direct live in het klantportaal, voor de ene klant van wiens Hudu-bedrijf ze komen — niemand controleert ze eerst. Artikelen uit de centrale kennisbank hebben geen klantbeperking, dus die zou elke portaalgebruiker zien."
       }
     },
     "microsoft": {
@@ -4799,6 +4938,53 @@
             "number": "Telefoonnummer",
             "cancel": "Annuleren",
             "save": "Contact aanmaken"
+          }
+        },
+        "yeastar": {
+          "label": "Yeastar",
+          "description": "Legt Yeastar P-Series-gesprekken vast als interacties, toont de beller aan de technicus wiens toestel overgaat en belt vanuit AlgaPSA.",
+          "permission": "U hebt de systeeminstellingen-permissie nodig om de Yeastar-integratie te beheren.",
+          "copy": "Kopiëren",
+          "tierRequired": "Yeastar-telefonie vereist het Pro-abonnement.",
+          "pbx": {
+            "title": "PBX-API",
+            "help": "Maak in de PBX onder 'Integrations → API' een API-applicatie aan en plak hier de Client ID en het Client Secret. Opnames, de toestelkoppeling en bellen met één klik vereisen dat AlgaPSA het PBX-adres bereikt.",
+            "baseUrl": "PBX-adres",
+            "clientId": "Client-id",
+            "clientSecret": "Clientgeheim",
+            "replaceSecret": "Vervangen",
+            "save": "Gegevens opslaan",
+            "test": "Verbinding testen",
+            "clear": "Verwijderen",
+            "connected": "Verbonden",
+            "lastChecked": "Laatst gecontroleerd",
+            "notConnectedHint": "Verbind hierboven de PBX-API om deze functie te gebruiken.",
+            "unreachable": "AlgaPSA kon het PBX-adres niet bereiken. Gesprekken worden nog steeds via de webhook vastgelegd, maar opnames, de toestelkoppeling en bellen met één klik vereisen dat onze servers de PBX bereiken.",
+            "refused": "De PBX heeft deze gegevens geweigerd. Controleer de Client ID en het Client Secret van de API-applicatie."
+          },
+          "webhook": {
+            "title": "Gebeurtenissen pushen via webhook",
+            "help": "Voeg in de PBX onder 'Integrations → API' een Webhook Event Push toe met deze URL en de POST-methode, selecteer de gebeurtenissen 'Call Status Changed' en 'Call End Details', plak hieronder het door de PBX gegenereerde ondertekeningsgeheim en druk in de PBX op 'Test'.",
+            "url": "Webhook-URL",
+            "secret": "Ondertekeningsgeheim uit de PBX",
+            "save": "Ondertekeningsgeheim opslaan",
+            "verified": "Gecontroleerd",
+            "notVerified": "Nog niet gecontroleerd",
+            "verifiedAt": "Gecontroleerd",
+            "awaiting": "Wachten op de eerste ondertekende gebeurtenis van de PBX.",
+            "callStatusMonitor": "Kaarten tijdens het overgaan vereisen 'Call Status Monitor' op de PBX-trunks. Zonder die optie worden gesprekken na afloop nog steeds vastgelegd, maar ziet niemand de kaart voor het inkomende gesprek."
+          },
+          "extensions": {
+            "title": "Toestellen",
+            "sync": "Synchroniseren vanaf PBX",
+            "lastSync": "Laatste synchronisatie",
+            "empty": "Nog geen toestellen gesynchroniseerd.",
+            "emptyAfterSync": "De PBX heeft geen toestellen teruggegeven; controleer de rechten van de API-applicatie.",
+            "extension": "Toestel",
+            "pbxUser": "PBX-gebruiker",
+            "algaUser": "AlgaPSA-gebruiker",
+            "unmapped": "Niet gekoppeld",
+            "auto": "gekoppeld op e-mail"
           }
         }
       },

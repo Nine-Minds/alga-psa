@@ -27,9 +27,9 @@ import type { HuduErrorKind, HuduValidationResult } from '../../integrations/hud
 import { HUDU_SECRET_KEYS, resolveHuduCredentials } from '../../integrations/hudu/secrets';
 import { clearHuduReferenceCacheForTenant } from '../../integrations/hudu/referenceData';
 import {
+  connectHuduIntegration,
   getHuduIntegration,
   setHuduIntegrationActive,
-  upsertHuduIntegration,
 } from '../../integrations/hudu/huduIntegrationRepository';
 import { huduActionErrorMessage } from './huduActionErrors';
 import type { HuduSyncStatus } from '../../integrations/hudu/huduIntegrationRepository';
@@ -53,6 +53,13 @@ export interface HuduConnectionStatusData {
   lastFullSyncAt: string | null;
   lastSync: HuduTenantSyncSummary | null;
   autoSync: HuduAutoSyncStatus;
+  /**
+   * Set by connectHudu when the base URL now names a DIFFERENT Hudu instance,
+   * so the layout ids and cached company list of the old one were dropped. The
+   * card says so; otherwise an admin would find the asset-layout map silently
+   * emptied. Absent on every read of the status.
+   */
+  instanceChanged?: boolean;
 }
 
 const DEFAULT_AUTO_SYNC: HuduAutoSyncStatus = { enabled: false, cadence: 'daily' };
@@ -197,19 +204,34 @@ export const connectHudu = withHuduSettingsAccess(
         };
       }
 
+      const { knex } = await createTenantKnex(tenant);
+      // Whether this connection now points at a DIFFERENT Hudu. Read before the
+      // row is written, because the stored base URL is what it is compared to.
+      const previous = await getHuduIntegration(knex, tenant);
+      const previousBaseUrl = previous?.base_url?.trim();
+      const instanceChanged = Boolean(previousBaseUrl) && !sameHuduBaseUrl(previousBaseUrl as string, credentials.baseUrl);
+
       const secretProvider = await getSecretProviderInstance();
       await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.apiKey, credentials.apiKey);
       await secretProvider.setTenantSecret(tenant, HUDU_SECRET_KEYS.baseUrl, credentials.baseUrl);
 
-      const { knex } = await createTenantKnex(tenant);
-      const row = await upsertHuduIntegration(knex, tenant, {
-        base_url: credentials.baseUrl,
-        is_active: true,
-        connected_at: new Date().toISOString(),
-        settings: { password_access: validation.passwordAccess },
+      // The sync configuration is the tenant's, not the key's: a rotated API
+      // key (or a disconnect/reconnect on the same base URL) keeps contact_sync,
+      // kb_sync, the asset-layout map and autoSync. Only a different instance
+      // drops the ids and caches that named records in the old one.
+      const row = await connectHuduIntegration(knex, tenant, {
+        baseUrl: credentials.baseUrl,
+        connectedAt: new Date().toISOString(),
+        passwordAccess: validation.passwordAccess,
+        resetInstanceScopedSettings: instanceChanged,
       });
 
-      logger.info('[HuduActions] Hudu connected', { tenant });
+      if (instanceChanged) {
+        // Cached lists were fetched from the old instance.
+        clearHuduReferenceCacheForTenant(tenant);
+      }
+
+      logger.info('[HuduActions] Hudu connected', { tenant, instanceChanged });
 
       return {
         success: true,
@@ -225,6 +247,7 @@ export const connectHudu = withHuduSettingsAccess(
           lastFullSyncAt: toIso(row.last_full_sync_at),
           lastSync: settingsLastSync(row.settings),
           autoSync: settingsAutoSync(row.settings),
+          instanceChanged,
         },
       };
     } catch (error) {

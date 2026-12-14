@@ -7,7 +7,8 @@
       "apiKeys": "API-Schlüssel",
       "notifications": "Benachrichtigungen",
       "calendar": "Kalender",
-      "keyboardShortcuts": "Tastenkürzel"
+      "keyboardShortcuts": "Tastenkürzel",
+      "equipment": "Ausstattung"
     },
     "basicInfo": {
       "title": "Grundlegende Informationen"
@@ -551,6 +552,15 @@
           "source": "Quelle",
           "acceptance_state": "Akzeptanzstatus",
           "note": "Notiz",
+          "requested_by_user_id": "Angefordert von Benutzer-ID",
+          "requested_at": "Angefordert am",
+          "approved_by_user_id": "Genehmigt von Benutzer-ID",
+          "approved_at": "Genehmigt am",
+          "rejected_by_user_id": "Abgelehnt von Benutzer-ID",
+          "rejected_at": "Abgelehnt am",
+          "rejection_note": "Ablehnungsgrund",
+          "checkin_requested_by_user_id": "Rückgabe angefordert von Benutzer-ID",
+          "checkin_requested_at": "Rückgabe angefordert am",
           "transfer": "Übertragung",
           "previous_checkout_id": "Vorherige Ausgabe-ID",
           "purchase_cost": "Kaufpreis",

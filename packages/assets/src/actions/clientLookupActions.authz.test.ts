@@ -15,6 +15,9 @@ const h = vi.hoisted(() => {
       constraints?: Array<{ field: string; operator: 'eq' | 'in'; value: unknown }>;
     }>,
     tables: {
+      tenant_companies: [
+        { client_id: 'client-a', is_default: true, deleted_at: null },
+      ],
       clients: [
         { client_id: 'client-a', client_name: 'A' },
         { client_id: 'client-b', client_name: 'B' },
@@ -117,6 +120,7 @@ import {
   getClientByIdForAssets,
   getClientContactsForAssets,
   getClientLocationsForAssets,
+  getTenantOwnClientForAssets,
   getVendorOptionsForAssets,
 } from './clientLookupActions';
 import { createAssetReadContext } from '../lib/assetReadAuthorization';
@@ -212,6 +216,7 @@ describe('asset client lookup authorization', () => {
     ['contacts', () => getClientContactsForAssets('client-a')],
     ['billing profiles', () => getClientBillingProfilesForAssets('client-a')],
     ['vendors', () => getVendorOptionsForAssets()],
+    ['tenant own client', () => getTenantOwnClientForAssets()],
   ])('denies %s without asset:read before protected reads', async (_label, lookup) => {
     h.state.permissions.clear();
     await expect(lookup()).rejects.toThrow('Permission denied');
@@ -242,5 +247,24 @@ describe('asset client lookup authorization', () => {
     await expect(getClientLocationsForAssets('client-a')).resolves.toHaveLength(1);
     await expect(getClientContactsForAssets('client-a')).resolves.toHaveLength(1);
     await expect(getClientBillingProfilesForAssets('client-a')).resolves.toHaveLength(1);
+  });
+
+  it('resolves tenant own client via separate Citus-safe queries and enforces asset read scope', async () => {
+    await expect(getTenantOwnClientForAssets()).resolves.toEqual({
+      client_id: 'client-a',
+      client_name: 'A',
+    });
+    expect(h.state.touchedTables).toEqual(expect.arrayContaining(['tenant_companies', 'clients']));
+
+    // Out-of-scope default company is rejected by asset read scope
+    h.state.user = { ...h.state.user, user_type: 'client', clientId: 'client-b' };
+    await expect(getTenantOwnClientForAssets()).rejects.toThrow('asset read scope');
+
+    // Missing default company returns null cleanly
+    h.state.user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
+    const savedCompanies = h.state.tables.tenant_companies;
+    h.state.tables.tenant_companies = [];
+    await expect(getTenantOwnClientForAssets()).resolves.toBeNull();
+    h.state.tables.tenant_companies = savedCompanies;
   });
 });

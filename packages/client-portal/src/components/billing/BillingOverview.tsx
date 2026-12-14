@@ -36,7 +36,7 @@ import type { InvoiceViewModel, IQuoteWithClient } from '@alga-psa/types';
 import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { formatPortalCalendarDate } from './formatPortalCalendarDate';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
@@ -446,10 +446,9 @@ export default function BillingOverview() {
     return money(amountInCents, currencyCode);
   }, [money]);
 
-  // Safe date formatter that works consistently on both server and client
-  const formatDate = useCallback((date: string | { toString(): string } | undefined | null) => {
-    return formatPortalCalendarDate(date);
-  }, []);
+  // One formatter for every tab, dialog and print region below: the client's
+  // country shape, the reader's language. See usePortalDateFormatter.
+  const { formatDate } = usePortalDateFormatter();
 
   // Use useCallback for event handlers to prevent unnecessary re-renders
   const handleInvoiceClick = useCallback(async (invoice: InvoiceViewModel) => {

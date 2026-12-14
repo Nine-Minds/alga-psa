@@ -110,6 +110,10 @@
       "import": "./dist/knowledgeBasePermissions.js",
       "types": "./src/knowledgeBasePermissions.ts"
     },
+    "./knowledgeBaseClientScope": {
+      "import": "./dist/knowledgeBaseClientScope.js",
+      "types": "./src/knowledgeBaseClientScope.ts"
+    },
     "./knowledgeBaseReadAuthorization": {
       "import": "./dist/knowledgeBaseReadAuthorization.js",
       "types": "./src/knowledgeBaseReadAuthorization.ts"

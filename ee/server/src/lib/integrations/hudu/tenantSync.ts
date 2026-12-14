@@ -23,6 +23,17 @@ import { getHuduCompanyMappingRows } from './companyMapping';
 import { importUnmatchedHuduAssetsCore } from './assetImportCore';
 import type { HuduAssetBulkImportSummary } from './assetImportCore';
 import { syncHuduClientAssetsCore } from './assetSyncCore';
+import {
+  emptyContactSyncCounts,
+  resolveContactSyncConfig,
+  syncHuduClientContactsCore,
+} from './contactSyncCore';
+import type { HuduContactSyncCounts } from './contactSyncCore';
+import { emptyKbSyncCounts, resolveKbSyncConfig, syncHuduKbRealmCore } from './kbSyncCore';
+import type { HuduKbSyncCounts } from './kbSyncCore';
+
+/** How many per-record explanations one tenant run records in its summary. */
+const TENANT_RUN_ISSUE_LIMIT = 20;
 
 export interface HuduAutoSyncDesiredState {
   isActive: boolean;
@@ -46,6 +57,12 @@ export async function getHuduAutoSyncDesiredState(
   return { isActive: row.is_active === true, autoSyncEnabled: autoSync.enabled === true };
 }
 
+export interface HuduTenantSyncPhaseFlags {
+  assets: boolean;
+  contacts: boolean;
+  kb: boolean;
+}
+
 export interface HuduTenantSyncSummary {
   sync_type: 'import' | 'sync';
   started_at: string;
@@ -55,8 +72,19 @@ export interface HuduTenantSyncSummary {
   items_updated: number;
   items_skipped: number;
   items_failed: number;
+  /** ASSET mappings flagged stale. The contact/KB phases keep their own count. */
   stale: number;
   errors: string[];
+  /** Phase 3: present only when the contact phase ran (settings.contact_sync.enabled). */
+  contacts?: HuduContactSyncCounts;
+  /** Phase 3: present only when the KB phase ran (settings.kb_sync.enabled). */
+  kb?: HuduKbSyncCounts;
+  /**
+   * Which phases this run actually covered. A phase-scoped run ("sync contacts
+   * now") reports `assets: false`, and the asset counters it carries are the
+   * ones the last ASSET run produced — not zeroes.
+   */
+  phases?: HuduTenantSyncPhaseFlags;
 }
 
 export interface RunHuduTenantSyncOptions {
@@ -64,6 +92,32 @@ export interface RunHuduTenantSyncOptions {
   importNew: boolean;
   /** Asset audit actor. Manual path passes the clicking user; omit to resolve one. */
   actorUserId?: string;
+  /**
+   * Phase 3: skip the asset phase and run only the contact/KB phases. Used by
+   * the manual "sync contacts"/"sync KB" buttons so an admin can exercise one
+   * entity type without touching assets.
+   */
+  phases?: { assets?: boolean; contacts?: boolean; kb?: boolean };
+}
+
+function phaseEnabled(options: RunHuduTenantSyncOptions, phase: 'assets' | 'contacts' | 'kb'): boolean {
+  return options.phases?.[phase] ?? true;
+}
+
+/**
+ * Add every numeric counter from `source` into `target`, keyed by the target's
+ * own fields. Read through a permissive view: the per-phase count types are
+ * closed interfaces, which TS will not treat as an index signature.
+ */
+function accumulate(target: object, source: object): void {
+  const to = target as Record<string, number>;
+  const from = source as Record<string, unknown>;
+  for (const key of Object.keys(to)) {
+    const value = from[key];
+    if (typeof value === 'number') {
+      to[key] += value;
+    }
+  }
 }
 
 /**
@@ -98,6 +152,61 @@ function emptySummary(importNew: boolean, startedAt: string): HuduTenantSyncSumm
   };
 }
 
+/** The last run summary stored in settings.last_sync, or null when there is none. */
+async function readStoredSummary(
+  knex: Knex,
+  tenant: string
+): Promise<HuduTenantSyncSummary | null> {
+  try {
+    const row = await getHuduIntegration(knex, tenant);
+    const stored = row?.settings?.last_sync;
+    return stored && typeof stored === 'object' && !Array.isArray(stored)
+      ? (stored as HuduTenantSyncSummary)
+      : null;
+  } catch (error) {
+    logger.warn('[HuduTenantSync] could not read the previous run summary', {
+      tenant,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+/**
+ * Carry the phases this run did NOT cover over from the stored summary.
+ *
+ * settings.last_sync is one blob read by one card, so a phase-scoped run
+ * ("sync contacts now") writing a fresh blob reported the asset phase as
+ * `0 created · 0 updated · 0 skipped · 0 failed` at the time of the contact
+ * run — wiping what the last real asset run found. A phase that was scoped out
+ * keeps its previous counters (and, for assets, its own last_full_sync_at,
+ * which is why the caller only stamps that when the asset phase ran). A phase
+ * that is DISABLED in settings is a different thing and stays absent.
+ */
+function carryForwardSkippedPhases(
+  summary: HuduTenantSyncSummary,
+  previous: HuduTenantSyncSummary | null,
+  phases: HuduTenantSyncPhaseFlags
+): void {
+  summary.phases = phases;
+  if (!previous) return;
+  if (!phases.assets) {
+    summary.sync_type = previous.sync_type ?? summary.sync_type;
+    summary.items_created = previous.items_created ?? 0;
+    summary.items_updated = previous.items_updated ?? 0;
+    summary.items_skipped = previous.items_skipped ?? 0;
+    summary.items_failed = previous.items_failed ?? 0;
+    // `stale` belongs to the asset phase like the counters above it.
+    summary.stale = previous.stale ?? 0;
+  }
+  if (!phases.contacts && previous.contacts) {
+    summary.contacts = previous.contacts;
+  }
+  if (!phases.kb && previous.kb) {
+    summary.kb = previous.kb;
+  }
+}
+
 /**
  * Run a tenant-wide Hudu import+sync. Clients are processed sequentially so a
  * mid-run Hudu rate limit on one client is recorded (partial counts + error)
@@ -112,15 +221,30 @@ export async function runHuduTenantSync(
   const summary = emptySummary(options.importNew, startedAt);
   const { knex } = await createTenantKnex(tenant);
 
+  const assetsPhase = phaseEnabled(options, 'assets');
+  // Only a phase-scoped run has anything to carry forward.
+  const previousSummary = options.phases ? await readStoredSummary(knex, tenant) : null;
+  // A contact/KB-only run is not a full sync: leaving last_full_sync_at alone
+  // keeps the asset line on the automation card honest.
+  const stampFullSync = (at: string) => (assetsPhase ? { lastFullSyncAt: at } : {});
+
   const actorUserId = options.actorUserId ?? (await resolveTenantAuditUserId(knex, tenant));
   if (!actorUserId) {
     const completed = new Date().toISOString();
     summary.completed_at = completed;
     summary.errors.push('No tenant user found to attribute imported assets to.');
+    // NO phase ran, so every one of them carries forward — including on a full
+    // run, which has no `previousSummary` of its own. Without the extra read
+    // the card would report this run's zeroes under the previous run's date.
+    carryForwardSkippedPhases(summary, previousSummary ?? (await readStoredSummary(knex, tenant)), {
+      assets: false,
+      contacts: false,
+      kb: false,
+    });
     await setHuduSyncRunState(knex, tenant, {
       status: 'error',
       error: summary.errors[0],
-      lastFullSyncAt: completed,
+      ...stampFullSync(completed),
       summary: summary as unknown as Record<string, unknown>,
     });
     return summary;
@@ -132,10 +256,37 @@ export async function runHuduTenantSync(
     const mappingRows = await getHuduCompanyMappingRows(knex, tenant);
     summary.clients = mappingRows.length;
 
+    // Phase 3: resolve the contact/KB settings ONCE per run — the per-client
+    // cores take the config so a 200-client tenant does not re-read the
+    // integration row 400 times.
+    const contactConfig = phaseEnabled(options, 'contacts')
+      ? await resolveContactSyncConfig(knex, tenant)
+      : null;
+    const kbConfig = phaseEnabled(options, 'kb') ? await resolveKbSyncConfig(knex, tenant) : null;
+    const runContacts = contactConfig?.settings.enabled === true && contactConfig.layoutIds.length > 0;
+    const runKb = kbConfig?.settings.enabled === true;
+    if (runContacts) summary.contacts = emptyContactSyncCounts();
+    if (runKb) summary.kb = emptyKbSyncCounts();
+
+    // The summary is stored jsonb read by one card: a 200-client tenant with a
+    // misconfigured field map must not write thousands of lines into it.
+    let issueBudget = TENANT_RUN_ISSUE_LIMIT;
+    const noteIssues = (clientId: string, phase: string, lines: string[]): void => {
+      for (const line of lines) {
+        if (issueBudget <= 0) return;
+        issueBudget -= 1;
+        summary.errors.push(
+          issueBudget === 0
+            ? `${clientId} ${phase}: ${line} (further record problems are in the server log)`
+            : `${clientId} ${phase}: ${line}`
+        );
+      }
+    };
+
     for (const mapping of mappingRows) {
       const clientId = mapping.alga_entity_id;
 
-      if (options.importNew) {
+      if (options.importNew && assetsPhase) {
         const imp = await importUnmatchedHuduAssetsCore(tenant, actorUserId, clientId);
         // EE tsconfig doesn't narrow the discriminated union on `.success`, so
         // read both result shapes (data on success, partial on failure) through
@@ -157,23 +308,71 @@ export async function runHuduTenantSync(
         }
       }
 
-      const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId);
-      if (syn.state === 'ok') {
-        summary.items_updated += syn.updated;
-        summary.stale += syn.stale;
-      } else if (syn.state === 'error') {
-        summary.errors.push(`${clientId}: ${syn.error}`);
+      if (assetsPhase) {
+        const syn = await syncHuduClientAssetsCore(tenant, actorUserId, clientId);
+        if (syn.state === 'ok') {
+          summary.items_updated += syn.updated;
+          summary.stale += syn.stale;
+        } else if (syn.state === 'error') {
+          summary.errors.push(`${clientId}: ${syn.error}`);
+        }
+      }
+
+      if (runContacts && contactConfig && summary.contacts) {
+        const contactRun = await syncHuduClientContactsCore(tenant, actorUserId, clientId, {
+          config: contactConfig,
+        });
+        if (contactRun.state === 'ok') {
+          // `stale` stays inside summary.contacts: adding it to the asset-facing
+          // total made one blob's `stale` a cross-phase number that whichever
+          // phase ran last overwrote.
+          accumulate(summary.contacts, contactRun);
+          // Per-record explanations (which person, and why) — a bare "1 failed"
+          // on every run told the admin nothing they could act on.
+          noteIssues(clientId, 'contacts', contactRun.issues ?? []);
+        } else if (contactRun.state === 'error') {
+          summary.errors.push(`${clientId} contacts: ${contactRun.error}`);
+        }
+      }
+
+      if (runKb && kbConfig && summary.kb) {
+        const kbRun = await syncHuduKbRealmCore(tenant, actorUserId, clientId, { config: kbConfig });
+        if (kbRun.state === 'ok') {
+          accumulate(summary.kb, kbRun);
+          // Which article/document failed, and why — the KB card showed a bare
+          // "1 failed" with the reason only in the log (see the contact phase).
+          noteIssues(clientId, 'kb', kbRun.issues ?? []);
+        } else if (kbRun.state === 'error') {
+          summary.errors.push(`${clientId} kb: ${kbRun.error}`);
+        }
+      }
+    }
+
+    // The central (no-company) Hudu KB is not a client, so it runs once outside
+    // the per-client loop.
+    if (runKb && kbConfig?.settings.include_central && summary.kb) {
+      const centralRun = await syncHuduKbRealmCore(tenant, actorUserId, null, { config: kbConfig });
+      if (centralRun.state === 'ok') {
+        accumulate(summary.kb, centralRun);
+        noteIssues('central', 'kb', centralRun.issues ?? []);
+      } else if (centralRun.state === 'error') {
+        summary.errors.push(`central kb: ${centralRun.error}`);
       }
     }
 
     const completed = new Date().toISOString();
     summary.completed_at = completed;
+    carryForwardSkippedPhases(summary, previousSummary, {
+      assets: assetsPhase,
+      contacts: runContacts,
+      kb: runKb,
+    });
 
     await setHuduSyncRunState(knex, tenant, {
       // The run finished; per-item/per-client problems are reported in sync_error.
       status: 'completed',
       error: summary.errors.length > 0 ? summary.errors.slice(0, 5).join('; ') : null,
-      lastFullSyncAt: completed,
+      ...stampFullSync(completed),
       summary: summary as unknown as Record<string, unknown>,
     });
 
@@ -186,6 +385,9 @@ export async function runHuduTenantSync(
       skipped: summary.items_skipped,
       failed: summary.items_failed,
       errors: summary.errors.length,
+      phases: summary.phases,
+      contacts: summary.contacts,
+      kb: summary.kb,
     });
 
     return summary;
@@ -194,10 +396,15 @@ export async function runHuduTenantSync(
     summary.completed_at = completed;
     const message = error instanceof Error ? error.message : String(error);
     summary.errors.push(message);
+    carryForwardSkippedPhases(summary, previousSummary, {
+      assets: assetsPhase,
+      contacts: summary.contacts !== undefined,
+      kb: summary.kb !== undefined,
+    });
     await setHuduSyncRunState(knex, tenant, {
       status: 'error',
       error: message,
-      lastFullSyncAt: completed,
+      ...stampFullSync(completed),
       summary: summary as unknown as Record<string, unknown>,
     });
     logger.error('[HuduTenantSync] run failed', { tenant, error: message });
