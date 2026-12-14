@@ -720,7 +720,8 @@
       "orderNumber": "Bestelnr.",
       "billingProfile": "Faktureringsprofiel",
       "ownership": "Eienaarskap",
-      "heldBy": "In besit van"
+      "heldBy": "In besit van",
+      "requestable": "Aanvraagbaar"
     },
     "placeholders": {
       "loadingClients": "Laai kliënte…",

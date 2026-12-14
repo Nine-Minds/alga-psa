@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accessoire",
         "assetRoleConsumable": "Verbruiksartikel",
         "assetRoleComponent": "Onderdeel",
-        "assetRoleSerializedHint": "Productuitgiftes vanuit reservevoorraadpools van klanten worden alleen ondersteund voor niet-geserialiseerde producten."
+        "assetRoleSerializedHint": "Productuitgiftes vanuit reservevoorraadpools van klanten worden alleen ondersteund voor niet-geserialiseerde producten.",
+        "requestable": "Aanvraagbaar via serviceaanvragen"
       },
       "barcode": {
         "label": "Streepjescode (UPC/EAN)"

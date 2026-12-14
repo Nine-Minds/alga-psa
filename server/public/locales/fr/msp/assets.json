@@ -720,7 +720,8 @@
       "orderNumber": "N° de commande",
       "billingProfile": "Profil de facturation",
       "ownership": "Propriété",
-      "heldBy": "Détenu par"
+      "heldBy": "Détenu par",
+      "requestable": "Demandable"
     },
     "placeholders": {
       "loadingClients": "Chargement des clients…",

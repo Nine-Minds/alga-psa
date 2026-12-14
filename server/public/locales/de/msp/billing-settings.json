@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Zubehör",
         "assetRoleConsumable": "Verbrauchsmaterial",
         "assetRoleComponent": "Komponente",
-        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt."
+        "assetRoleSerializedHint": "Produktausgaben aus Kunden-Lagerpools werden nur für nicht seriennummernpflichtige Produkte unterstützt.",
+        "requestable": "Über Serviceanfragen anforderbar"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"

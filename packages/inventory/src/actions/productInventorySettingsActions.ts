@@ -196,6 +196,7 @@ export const enableInventory = withAuth(
       default_location_id?: string | null;
       default_asset_ownership?: AssetOwnership | null;
       asset_role?: ProductAssetRole;
+      requestable?: boolean;
     },
   ): Promise<IProductInventorySettings | ProductInventorySettingsActionError> => {
     return withProductInventorySettingsActionErrors(async () => {
@@ -222,6 +223,9 @@ export const enableInventory = withAuth(
         if (input?.asset_role !== undefined) {
           mergePayload.asset_role = input.asset_role;
         }
+        if (input?.requestable !== undefined) {
+          mergePayload.requestable = input.requestable === true;
+        }
 
         const [row] = await trx('product_inventory_settings')
           .insert({
@@ -237,6 +241,7 @@ export const enableInventory = withAuth(
             default_location_id: input?.default_location_id ?? null,
             default_asset_ownership: input?.default_asset_ownership ?? null,
             asset_role: input?.asset_role ?? 'none',
+            requestable: input?.requestable === true,
             preferred_vendor_id: preferredVendorId,
           })
           .onConflict(['tenant', 'service_id'])
@@ -268,6 +273,7 @@ export const updateInventorySettings = withAuth(
         | 'default_asset_metadata'
         | 'default_asset_ownership'
         | 'asset_role'
+        | 'requestable'
       >
     >,
   ): Promise<IProductInventorySettings | ProductInventorySettingsActionError> => {
@@ -307,9 +313,11 @@ export const updateInventorySettings = withAuth(
           'default_asset_type',
           'default_asset_ownership',
           'asset_role',
+          'requestable',
         ] as const) {
           if (k in patch) {
-            update[k] = patch[k];
+            // requestable is NOT NULL; anything but an explicit true stores false.
+            update[k] = k === 'requestable' ? patch[k] === true : patch[k];
           }
         }
         const [row] = await scoped.table('product_inventory_settings').where({ service_id: serviceId }).update(update).returning('*');

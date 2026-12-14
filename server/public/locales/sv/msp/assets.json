@@ -721,7 +721,8 @@
       "orderNumber": "Ordernr.",
       "billingProfile": "Faktureringsprofil",
       "ownership": "Ägarskap",
-      "heldBy": "Innehas av"
+      "heldBy": "Innehas av",
+      "requestable": "Kan begäras"
     },
     "placeholders": {
       "loadingClients": "Läser in kunder…",

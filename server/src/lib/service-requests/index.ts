@@ -12,6 +12,7 @@ export * from './submissionHistory';
 export * from './portalCatalog';
 export * from './portalDetail';
 export * from './submissionService';
+export * from './equipmentField';
 export * from './mapping';
 export * from './providers/contracts';
 export * from './providers/registry';

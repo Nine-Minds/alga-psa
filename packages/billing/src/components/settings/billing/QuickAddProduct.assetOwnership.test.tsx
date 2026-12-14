@@ -66,6 +66,15 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   CURRENCY_OPTIONS: [{ value: 'USD', label: 'USD' }],
   getCurrencySymbol: () => '$',
 }));
+// S41: QuickAddProduct reads the `asset-checkout` flag (Requestable toggle). Off unless a test turns it on.
+const flagState = vi.hoisted(() => ({ assetCheckout: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (flag: string) => ({
+    enabled: flag === 'asset-checkout' ? flagState.assetCheckout : false,
+    loading: false,
+    error: null,
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionMessageError: (value: any) => Boolean(value && 'actionError' in value),

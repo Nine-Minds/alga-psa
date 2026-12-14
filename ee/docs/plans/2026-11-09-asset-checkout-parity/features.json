@@ -521,7 +521,7 @@
   {
     "id": "F064",
     "description": "Assets and products can be flagged requestable from the MSP UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -529,7 +529,7 @@
   {
     "id": "F065",
     "description": "Service-request form builder gains an Equipment field type offering the requester's client's requestable assets and products with availability",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -537,7 +537,7 @@
   {
     "id": "F066",
     "description": "Service-request answer-mapping destination Check out to requester creates a requested checkout with source request, which the MSP approves to fulfil",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H4"
     ]

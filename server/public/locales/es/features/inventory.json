@@ -729,6 +729,8 @@
       "notFound": "Proveedor no encontrado"
     },
     "stockPools": {
+      "checkoutNotFound": "No se encontró la solicitud de préstamo. Actualice la página e inténtelo de nuevo.",
+      "checkoutNotRequested": "Esta solicitud ya no está pendiente de aprobación. Actualice la página e inténtelo de nuevo.",
       "clientNotFound": "Cliente no encontrado. Puede haber sido eliminado. Actualice e inténtelo de nuevo.",
       "holderClientMismatch": "El titular seleccionado no pertenece a este cliente.",
       "holderNotFound": "No se encontró el titular seleccionado. Elija otro titular.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "La ubicación de stock no está activa para este cliente.",
       "nonMspUser": "El usuario seleccionado no es personal del MSP.",
       "productNotFound": "Producto no encontrado. Actualice e inténtelo de nuevo.",
+      "selfApprovalForbidden": "No puede aprobar una solicitud que hizo usted.",
       "serializedProductNotSupported": "Los productos serializados no pueden retirarse desde los fondos de stock de repuesto.",
       "sharedMailboxContact": "Los contactos de buzón compartido no pueden tener equipos.",
       "unsupportedProductRole": "Este producto no está configurado como accesorio, consumible o componente."
@@ -2211,6 +2214,17 @@
       "checkedOut": "Accesorio prestado.",
       "issued": "Consumible entregado.",
       "installed": "Componente instalado."
+    },
+    "pending": {
+      "title": "Solicitudes pendientes",
+      "count": "{{count}} pendientes",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Solicitado por {{name}} el {{date}}",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "approved": "Solicitud aprobada.",
+      "rejected": "Solicitud rechazada.",
+      "failed": "No se puede actualizar esta solicitud en este momento."
     }
   }
 }
