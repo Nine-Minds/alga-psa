@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readChangedFiles } from './lib/integration-selection.mjs';
 import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
-import { changedFunctions, importDistances } from './lib/impact-graph.mjs';
+import { changedFunctions, buildImportGraph } from './lib/impact-graph.mjs';
+import { changedDirectories } from './lib/impact-inputs.mjs';
 import { changeContext, rankTests, scoreWithJev, strategies } from './lib/impact-ranking.mjs';
 import { evaluate, nextState, observe, shardInventory } from './lib/impact-evidence.mjs';
 
@@ -28,14 +29,24 @@ export async function predict({ root, tests, durations, base, changed, prior, fr
     /(^|\/)(package(-lock)?\.json|tsconfig[^/]*\.json|vitest[^/]*|nx\.json)$|^server\/src\/test\/setup[./]/.test(file));
   const files = changed ?? [];
   const names = fallback ? new Map() : changedFunctions(root, base, files);
-  const distances = fallback ? new Map() : importDistances(root, tests, files);
-  const rows = rankTests({ tests, changed: files, names, distances, prior, durations });
+  const distances = fallback ? new Map() : buildImportGraph(root, tests)(files);
+  const directories = prior?.inputs && !fallback ? changedDirectories(root, base, files) : new Set();
+  return planImpact({ tests, durations, changed, prior, fraction, client, names, distances, directories, fallback });
+}
+
+export async function planImpact({ tests, durations, changed, prior, fraction, client, names, distances, directories, fallback }) {
+  const files = changed ?? [];
+  const rows = rankTests({ tests, changed: files, names, distances, directories, prior, durations });
   const changes = fallback ? [] : changeContext(files, names);
   const { models, usage } = client && !fallback ? await scoreWithJev(client, changes, rows) : { models: [] };
   const plans = strategies(rows, fraction, fallback);
   if (prior) {
+    plans.runtimeFloor ??= plans.combined;
     plans.runtime = rows.filter(row => fallback || row.changed || row.loaded).map(row => row.test);
-    plans.union = rows.filter(row => fallback || row.changed || row.loaded || row.distance).map(row => row.test);
+    if (prior.inputs && Object.keys(prior.inputs).length) {
+      plans.inputs = rows.filter(row => fallback || row.changed || row.input).map(row => row.test);
+    }
+    plans.union = rows.filter(row => fallback || row.changed || row.loaded || row.input || row.distance).map(row => row.test);
   }
   return { fallback: fallback ?? null, baseline: prior?.revision ?? null, changed, changes, fraction, models, usage, plans, rows };
 }

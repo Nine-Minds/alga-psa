@@ -2584,7 +2584,8 @@
       "user": "Användare",
       "location": "Plats",
       "asset": "Tillgång",
-      "client": "Kund"
+      "client": "Kund",
+      "internal": "Intern"
     },
     "acceptance": {
       "pending": "Väntar på godkännande",
@@ -2611,7 +2612,9 @@
       "transfer": "Överför"
     },
     "badges": {
-      "overdue": "Förfallen"
+      "overdue": "Förfallen",
+      "requested": "Begärd",
+      "rejected": "Avvisad"
     },
     "states": {
       "open": "Öppen"
@@ -2629,6 +2632,7 @@
       "submit": "Lämna ut",
       "submitting": "Lämnar ut...",
       "success": "Tillgång utlämnad",
+      "requested": "Utlämning begärd – väntar på godkännande",
       "emptyAssets": "Inga andra tillgångar tillgängliga för den här kunden",
       "placeholders": {
         "selectUser": "Välj en användare",
@@ -2687,6 +2691,33 @@
         "checkedIn": "Återlämnad",
         "details": "Detaljer"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-användare",
+      "contactsGroup": "Företagskontakter",
+      "placeholder": "Välj en MSP-användare eller företagskontakt",
+      "search": "Sök personer...",
+      "empty": "Inga interna personer hittades"
+    },
+    "requests": {
+      "pendingApproval": "Begärd, väntar på godkännande",
+      "requestedBy": "Begärd av {{name}}",
+      "approve": "Godkänn",
+      "reject": "Avslå",
+      "approveSuccess": "Utlåning godkänd",
+      "approveFailed": "Det gick inte att godkänna utlåningen.",
+      "rejectTitle": "Avslå utlåningsbegäran",
+      "rejectNoteLabel": "Anledning till avslag",
+      "rejectNoteRequired": "Ange en anledning till att begäran avslås.",
+      "rejectConfirm": "Avslå begäran",
+      "rejectSuccess": "Begäran avslagen",
+      "rejectFailed": "Det gick inte att avslå begäran.",
+      "requestCheckin": "Begär återlämning",
+      "checkinRequestSuccess": "Återlämning begärd",
+      "checkinRequestFailed": "Det gick inte att begära återlämning.",
+      "checkinPending": "Återlämning begärd, väntar på en godkännare",
+      "checkinRequestedBy": "Återlämning begärd av {{name}}",
+      "rejectionReason": "Anledning: {{note}}"
     }
   },
   "holderEquipment": {

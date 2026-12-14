@@ -89,3 +89,18 @@ test('failed requests, missing votes and stale outcomes do not produce a compari
   await assert.rejects(runShadow(p, () => ({ revision: 'stale', failed: [] }), client), /Mismatched/);
   await assert.rejects(runShadow(p, () => ({ revision, failed: [], durations: {} }), client), /Incomplete/);
 });
+
+test('filesystem dependencies stay in every paired plan without spending a Jev vote', async () => {
+  const p = prediction();
+  const reader = p.rows[1];
+  reader.input = true;
+  reader.ms = 1000;
+  const report = await runShadow(p, () => ({ revision, failed: [reader.test] }), {
+    async systemOne({ state }) {
+      assert.ok(!state.candidates.some(row => row.test === reader.test));
+      return response(state, () => 0);
+    },
+  });
+  assert.equal(report.status, 'scored');
+  for (const plan of Object.values(report.plans)) assert.ok(plan.includes(reader.test));
+});

@@ -8,6 +8,7 @@
 import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from './paymentActions';
+import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '../lib/payments/invoicePaymentUrls';
 
 // Public API preserved: the builders now live in a worker-safe lib module.
@@ -117,23 +118,36 @@ export async function getInvoiceEmailLinkContext(
     context.portalUrl = portalUrl;
   }
 
-  // Offline methods get the portal link only. No Checkout session is created,
-  // so the email cannot carry (or later append) a payment URL.
-  if (!isInvoiceOnlinePaymentAllowed(invoice)) {
+  // One collection owner decides the link. Offline methods, AlgaPay-delegated
+  // invoices and installs with no enabled provider get the portal link only: no
+  // Checkout session is created, so the email cannot carry a payment URL.
+  const resolution = await resolveInvoiceCollectionOwner({
+    tenantId,
+    invoiceId: invoice.invoice_id,
+    invoice,
+    deps: { getPaymentService },
+  });
+
+  if (resolution.providerError) {
+    const wrapped = resolution.providerError instanceof Error ? resolution.providerError : new Error(String(resolution.providerError));
+    context.paymentError = wrapped;
+    logger.error('[billing/invoiceEmailLinkContext] Payment service unavailable', {
+      tenantId,
+      invoiceId: invoice.invoice_id,
+      error: wrapped,
+    });
+    return context;
+  }
+
+  if (resolution.owner !== 'direct' || !resolution.paymentService) {
+    // CE build, no enabled provider, offline method or non-direct owner: portal-only email.
     return context;
   }
 
   try {
-    const paymentService = await getPaymentService(tenantId);
-    if (!paymentService) {
-      // CE build or no EE payment service: expected absence, portal-only email.
-      return context;
-    }
+    const settings = await resolution.paymentService.getPaymentSettings();
 
-    const hasProvider = await paymentService.hasEnabledProvider();
-    const settings = await paymentService.getPaymentSettings();
-
-    if (hasProvider && settings?.paymentLinksInEmails) {
+    if (settings?.paymentLinksInEmails) {
       try {
         const paymentUrl = await buildDurablePaymentUrl(
           tenantId,

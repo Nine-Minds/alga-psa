@@ -41,6 +41,8 @@ export interface CheckOutDialogProps {
   excludeAssetId?: string;
   /** Allowed holder kinds in the segmented control. Defaults to contact, user, location, asset, client. */
   allowedHolderKinds?: readonly CheckoutHolderKind[];
+  /** S25 / F092: offer the Internal holder group (MSP users + own-company contacts) for MSP-owned items. */
+  showInternalHolders?: boolean;
   /** Initial holder kind when opening the dialog. */
   defaultHolderKind?: CheckoutHolderKind;
   /** Optional item summary displayed at the top of the dialog. */
@@ -86,6 +88,7 @@ export function CheckOutDialog({
   ownership = 'client',
   excludeAssetId,
   allowedHolderKinds = DEFAULT_CHECKOUT_HOLDER_KINDS,
+  showInternalHolders = false,
   defaultHolderKind,
   itemSummary,
   title,
@@ -227,15 +230,23 @@ export function CheckOutDialog({
         return;
       }
 
-      toast.success(
-        transfer
-          ? t('assetCheckouts.checkOut.transferSuccess', {
-              defaultValue: 'Asset transferred',
-            })
-          : t('assetCheckouts.checkOut.success', {
-              defaultValue: 'Asset checked out',
-            })
-      );
+      if (result.checkout.state === 'requested') {
+        toast.success(
+          t('assetCheckouts.checkOut.requested', {
+            defaultValue: 'Checkout requested — awaiting approval',
+          })
+        );
+      } else {
+        toast.success(
+          transfer
+            ? t('assetCheckouts.checkOut.transferSuccess', {
+                defaultValue: 'Asset transferred',
+              })
+            : t('assetCheckouts.checkOut.success', {
+                defaultValue: 'Asset checked out',
+              })
+        );
+      }
       void mutate(matchAssetCacheKeys([assetId]));
       onCheckedOut?.(result);
       onClose();
@@ -341,6 +352,7 @@ export function CheckOutDialog({
             ownership={ownership}
             excludeAssetId={effectiveExcludedAssetId}
             allowedHolderKinds={allowedHolderKinds}
+            showInternal={showInternalHolders}
             kindHeading={holderKindHeading}
             disabled={saving}
             active={isOpen}

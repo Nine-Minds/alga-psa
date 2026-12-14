@@ -15,10 +15,30 @@ export function shardInventory(directory) {
   return { tests, shards };
 }
 
+export function readImpactJournal(journal, assigned) {
+  const expected = new Set(assigned);
+  const hits = Object.create(null);
+  const inputs = Object.create(null);
+  for (const line of journal.split('\n')) {
+    if (!line) continue;
+    const row = JSON.parse(line);
+    if (!expected.delete(row.test) || !Array.isArray(row.hits)) throw new Error('Invalid impact journal');
+    hits[row.test] = row.hits;
+    if (row.inputs) {
+      if (![row.inputs.files, row.inputs.directories].every(entries =>
+        Array.isArray(entries) && entries.every(entry => typeof entry === 'string'))) throw new Error('Invalid input trace');
+      inputs[row.test] = row.inputs;
+    }
+  }
+  if (expected.size) throw new Error('Incomplete impact journal');
+  return { hits, inputs };
+}
+
 // Read only after prediction. A missing shard, stale report or a collection
 // error must never become a successful observation or a new baseline.
 export function observe(root, revision, { tests, shards }) {
   const hits = Object.create(null);
+  const inputs = Object.create(null);
   const durations = Object.create(null);
   const failed = [];
   const retried = new Set();
@@ -42,17 +62,14 @@ export function observe(root, revision, { tests, shards }) {
       retried.add(normalizeTestFile(path.resolve(root, 'server', entry.file), root));
     }
     Object.assign(durations, durationsFromProgressJournal(read(dir, 'progress.jsonl')));
-    for (const line of read(dir, 'impact.jsonl').split('\n')) {
-      if (!line) continue;
-      const row = JSON.parse(line);
-      if (!assigned.includes(row.test) || hits[row.test] || !Array.isArray(row.hits)) throw new Error('Invalid impact journal');
-      hits[row.test] = row.hits;
-    }
+    const trace = readImpactJournal(read(dir, 'impact.jsonl'), assigned);
+    Object.assign(hits, trace.hits);
+    Object.assign(inputs, trace.inputs);
   }
   if (seen.size !== tests.length || tests.some(test => !seen.has(test) || !hits[test] || !durations[test])) {
     throw new Error('Incomplete results, runtime map or timings');
   }
-  return { hits, durations, failed: failed.sort(), retried: [...retried].sort() };
+  return { hits, inputs, durations, failed: failed.sort(), retried: [...retried].sort() };
 }
 
 export function evaluate(plans, { failed, retried, durations }) {
@@ -68,8 +85,8 @@ export function evaluate(plans, { failed, retried, durations }) {
   return { failed, retried, results };
 }
 
-export function nextState({ revision, changed, prior }, { hits, failed }) {
+export function nextState({ revision, changed, prior }, { hits, inputs, durations, failed }) {
   const failures = [...prior?.failures ?? []];
   if (failed.length && changed?.length) failures.unshift({ revision, changed, failed });
-  return { version: 1, revision, hits, failures: failures.slice(0, 50) };
+  return { version: 1, revision, hits, inputs, durations, failures: failures.slice(0, 50) };
 }

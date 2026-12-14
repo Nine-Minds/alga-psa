@@ -887,6 +887,9 @@ export interface Checkout {
   approved_by: string | null;
   approved_at: string | null;
   rejection_note: string | null;
+  /** User holding the open checkout who asked for it to be checked in (strict custody); cleared on close. */
+  checkin_requested_by: string | null;
+  checkin_requested_at: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   origin_stock_location_id: string | null;
@@ -920,14 +923,37 @@ export interface AssetCheckoutRecord {
   checkin_note: string | null;
   source: CheckoutSource;
   state: CheckoutState;
+  requested_by?: string | null;
+  requested_by_name?: string | null;
+  approved_by?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  rejection_note?: string | null;
+  checkin_requested_by?: string | null;
+  checkin_requested_by_name?: string | null;
+  checkin_requested_at?: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   is_overdue: boolean;
 }
 
+/**
+ * The signed-in user as the checkout UI needs to see them (S25). Derived server-side from the
+ * session; the UI only uses it to show or hide controls, the actions stay the authority.
+ */
+export interface AssetCheckoutViewer {
+  user_id: string;
+  /** Holds `asset_checkout:approve`. */
+  can_approve: boolean;
+  /** Tenant strict-custody setting (`asset_checkout_settings.strict_custody`). */
+  strict_custody: boolean;
+}
+
 export interface AssetCheckoutsResult {
   open_checkout: AssetCheckoutRecord | null;
   checkouts: AssetCheckoutRecord[];
+  /** Absent in older cached/mocked results; the UI then shows no request or approval controls. */
+  viewer?: AssetCheckoutViewer;
 }
 
 // Tenant-level asset checkout settings (FR-C C1, FR-D D7, F016)
@@ -939,6 +965,11 @@ export interface AssetCheckoutSettings {
   email_holders_on_checkout: boolean;
   email_holders_on_checkin: boolean;
   notify_effective_holder: boolean;
+  /**
+   * Two-person custody for MSP-owned checkouts (S24). Off by default; hidden until the S25 UI.
+   * Not part of `UpdateAssetCheckoutSettingsInput`: the settings form never writes it.
+   */
+  strict_custody: boolean;
   agreement_text: string;
   agreement_version: number;
   /** SHA-256 hash (`sha256:<hex>`) of the exact stored `agreement_text` for acceptance records. */

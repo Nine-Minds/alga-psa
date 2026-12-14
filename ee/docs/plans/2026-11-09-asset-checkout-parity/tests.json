@@ -224,7 +224,7 @@
   {
     "id": "T024",
     "description": "Integration: license.expiration emits at lead time and expiration",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F050"
     ]
@@ -333,7 +333,7 @@
   {
     "id": "T036",
     "description": "Integration: Snipe-IT connector against a recorded API fixture (emulator) previews mappings and applies hardware, users, locations, statuses, licenses, stock and open checkouts with dates preserved",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F077",
       "F078",
@@ -379,8 +379,8 @@
   },
   {
     "id": "T041",
-    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; MSP-owned self-checkout by the actor becomes requested; holder cannot mark-accept or approve their own",
-    "implemented": false,
+    "description": "DB integration: requested checkout holds nothing until approved; reject closes with note; requester cannot approve; holder cannot mark-accept or approve their own. Strict custody off (default): self check-out opens, the holder checks in and transfers (engine and edit-form path), requestCheckin fails and changes nothing. On, for asset, license seat and product: self check-out is recorded as requested with no holder or stock movement; the holder and an Admin holder are refused check-in, transfer and edit-form transfer; a non-approver with update permission is refused on a pending request; spoofed actor, requester or approval flags have no effect; a distinct approver succeeds; the request is recorded once and cleared on close; every refusal leaves state unchanged with no events; checkout.checkin_requested is delivered. S27 strict_custody defaults false for existing and new tenants, is tenant-isolated, and survives saving other settings",
+    "implemented": true,
     "featureIds": [
       "F089",
       "F090",
@@ -390,7 +390,7 @@
   {
     "id": "T042",
     "description": "Playwright: technician requests an MSP laptop for themselves, a manager approves from the Requested badge; admin checks a laptop out to a contractor contact of the MSP's own company from the Internal group",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F092",
       "F093"

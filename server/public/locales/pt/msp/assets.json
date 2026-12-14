@@ -2584,7 +2584,8 @@
       "user": "Usuário",
       "location": "Local",
       "asset": "Ativo",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Aceite pendente",
@@ -2611,7 +2612,9 @@
       "transfer": "Transferir"
     },
     "badges": {
-      "overdue": "Em atraso"
+      "overdue": "Em atraso",
+      "requested": "Solicitado",
+      "rejected": "Rejeitada"
     },
     "states": {
       "open": "Em aberto"
@@ -2629,6 +2632,7 @@
       "submit": "Entregar",
       "submitting": "Entregando...",
       "success": "Ativo entregue",
+      "requested": "Entrega solicitada – aguardando aprovação",
       "emptyAssets": "Nenhum outro ativo disponível para este cliente",
       "placeholders": {
         "selectUser": "Selecione um usuário",
@@ -2687,6 +2691,33 @@
         "checkedIn": "Devolvido",
         "details": "Detalhes"
       }
+    },
+    "internal": {
+      "usersGroup": "Usuários do MSP",
+      "contactsGroup": "Contatos da empresa",
+      "placeholder": "Selecione um usuário do MSP ou um contato da empresa",
+      "search": "Pesquisar pessoas...",
+      "empty": "Nenhuma pessoa interna encontrada"
+    },
+    "requests": {
+      "pendingApproval": "Solicitado, aguardando aprovação",
+      "requestedBy": "Solicitado por {{name}}",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "approveSuccess": "Saída aprovada",
+      "approveFailed": "Falha ao aprovar a saída.",
+      "rejectTitle": "Rejeitar pedido de saída",
+      "rejectNoteLabel": "Motivo da rejeição",
+      "rejectNoteRequired": "Informe um motivo para rejeitar este pedido.",
+      "rejectConfirm": "Rejeitar pedido",
+      "rejectSuccess": "Pedido rejeitado",
+      "rejectFailed": "Falha ao rejeitar o pedido.",
+      "requestCheckin": "Solicitar devolução",
+      "checkinRequestSuccess": "Devolução solicitada",
+      "checkinRequestFailed": "Falha ao solicitar a devolução.",
+      "checkinPending": "Devolução solicitada, aguardando um aprovador",
+      "checkinRequestedBy": "Devolução solicitada por {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
     }
   },
   "holderEquipment": {

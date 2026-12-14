@@ -2584,7 +2584,8 @@
       "user": "Utente",
       "location": "Sede",
       "asset": "Asset",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Accettazione in attesa",
@@ -2611,7 +2612,9 @@
       "transfer": "Trasferisci"
     },
     "badges": {
-      "overdue": "Scaduto"
+      "overdue": "Scaduto",
+      "requested": "Richiesto",
+      "rejected": "Rifiutata"
     },
     "states": {
       "open": "Aperto"
@@ -2629,6 +2632,7 @@
       "submit": "Assegna in uscita",
       "submitting": "Assegnazione in corso...",
       "success": "Asset assegnato in uscita",
+      "requested": "Assegnazione richiesta – in attesa di approvazione",
       "emptyAssets": "Nessun altro asset disponibile per questo cliente",
       "placeholders": {
         "selectUser": "Seleziona un utente",
@@ -2687,6 +2691,33 @@
         "checkedIn": "Riconsegnato",
         "details": "Dettagli"
       }
+    },
+    "internal": {
+      "usersGroup": "Utenti MSP",
+      "contactsGroup": "Contatti aziendali",
+      "placeholder": "Seleziona un utente MSP o un contatto aziendale",
+      "search": "Cerca persone...",
+      "empty": "Nessuna persona interna trovata"
+    },
+    "requests": {
+      "pendingApproval": "Richiesto, in attesa di approvazione",
+      "requestedBy": "Richiesto da {{name}}",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "approveSuccess": "Uscita approvata",
+      "approveFailed": "Impossibile approvare l’uscita.",
+      "rejectTitle": "Rifiuta richiesta di uscita",
+      "rejectNoteLabel": "Motivo del rifiuto",
+      "rejectNoteRequired": "Inserisci un motivo per rifiutare questa richiesta.",
+      "rejectConfirm": "Rifiuta richiesta",
+      "rejectSuccess": "Richiesta rifiutata",
+      "rejectFailed": "Impossibile rifiutare la richiesta.",
+      "requestCheckin": "Richiedi la restituzione",
+      "checkinRequestSuccess": "Restituzione richiesta",
+      "checkinRequestFailed": "Impossibile richiedere la restituzione.",
+      "checkinPending": "Restituzione richiesta, in attesa di un approvatore",
+      "checkinRequestedBy": "Restituzione richiesta da {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
     }
   },
   "holderEquipment": {

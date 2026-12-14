@@ -2584,7 +2584,8 @@
       "user": "Benutzer",
       "location": "Standort",
       "asset": "Asset",
-      "client": "Kunde"
+      "client": "Kunde",
+      "internal": "Intern"
     },
     "acceptance": {
       "pending": "Annahme ausstehend",
@@ -2611,7 +2612,9 @@
       "transfer": "Übertragen"
     },
     "badges": {
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "requested": "Angefordert",
+      "rejected": "Abgelehnt"
     },
     "states": {
       "open": "Offen"
@@ -2629,6 +2632,7 @@
       "submit": "Ausgeben",
       "submitting": "Wird ausgegeben...",
       "success": "Asset ausgegeben",
+      "requested": "Ausgabe angefragt – wartet auf Genehmigung",
       "emptyAssets": "Keine weiteren Assets für diesen Kunden verfügbar",
       "placeholders": {
         "selectUser": "Benutzer auswählen",
@@ -2687,6 +2691,33 @@
         "checkedIn": "Zurückgenommen",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-Benutzer",
+      "contactsGroup": "Firmenkontakte",
+      "placeholder": "MSP-Benutzer oder Firmenkontakt auswählen",
+      "search": "Personen suchen...",
+      "empty": "Keine internen Personen gefunden"
+    },
+    "requests": {
+      "pendingApproval": "Angefordert, wartet auf Genehmigung",
+      "requestedBy": "Angefordert von {{name}}",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "approveSuccess": "Ausgabe genehmigt",
+      "approveFailed": "Ausgabe konnte nicht genehmigt werden.",
+      "rejectTitle": "Ausgabeanfrage ablehnen",
+      "rejectNoteLabel": "Ablehnungsgrund",
+      "rejectNoteRequired": "Geben Sie einen Grund für die Ablehnung an.",
+      "rejectConfirm": "Anfrage ablehnen",
+      "rejectSuccess": "Anfrage abgelehnt",
+      "rejectFailed": "Anfrage konnte nicht abgelehnt werden.",
+      "requestCheckin": "Rückgabe anfordern",
+      "checkinRequestSuccess": "Rückgabe angefordert",
+      "checkinRequestFailed": "Rückgabe konnte nicht angefordert werden.",
+      "checkinPending": "Rückgabe angefordert, wartet auf Genehmiger",
+      "checkinRequestedBy": "Rückgabe angefordert von {{name}}",
+      "rejectionReason": "Grund: {{note}}"
     }
   },
   "holderEquipment": {

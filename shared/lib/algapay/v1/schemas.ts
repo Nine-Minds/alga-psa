@@ -119,6 +119,28 @@ export const ConnectionHealthSchema = z.object({
 }).strict();
 export type ConnectionHealth = z.infer<typeof ConnectionHealthSchema>;
 
+/**
+ * Fee schedule advertised on the connection (contract v1, additive). Amounts are integer minor units of
+ * `currency`; the card percentage is in basis points (290 = 2.9%). `version` identifies the schedule
+ * revision and `reference` is an opaque handle for it. Absent (omitted or null) before approval completes.
+ */
+export const FeeScheduleSchema = z.object({
+  version: z.string().min(1).max(64),
+  reference: OpaqueReferenceSchema,
+  currency: CurrencyCodeSchema,
+  effective_at: IsoDateTimeSchema,
+  card: z.object({
+    percentage_basis_points: z.number().int().nonnegative().max(10_000),
+    fixed_amount: MinorUnitAmountSchema,
+  }).strict(),
+  ach_debit: z.object({
+    flat_amount: MinorUnitAmountSchema,
+  }).strict(),
+  return_fee: MinorUnitAmountSchema,
+  dispute_fee: MinorUnitAmountSchema,
+}).strict();
+export type FeeSchedule = z.infer<typeof FeeScheduleSchema>;
+
 export const ConnectionCurrentSchema = z.object({
   connection_id: OpaqueReferenceSchema,
   environment: AlgaPayEnvironmentSchema,
@@ -137,6 +159,8 @@ export const ConnectionCurrentSchema = z.object({
   created_at: IsoDateTimeSchema,
   updated_at: IsoDateTimeSchema,
   revoked_at: IsoDateTimeSchema.nullable(),
+  /** Optional so payloads that predate the fee schedule still parse. */
+  fee_schedule: FeeScheduleSchema.nullable().optional(),
 }).strict();
 export type ConnectionCurrent = z.infer<typeof ConnectionCurrentSchema>;
 

@@ -20,6 +20,18 @@ export const dateTriggerPayloadSchemas = {
   'payload.ContractRenewalDate.v1': z.object({ ...common, contractId, clientId, renewalMode: z.string().optional(), renewalCycleKey: z.string().optional() }).passthrough(),
   'payload.ContractEndDate.v1': z.object({ ...common, contractId, clientId, endDate: dateOnlySchema('Contract end date (YYYY-MM-DD)') }).passthrough(),
   'payload.AssetWarrantyEnd.v1': z.object({ ...common, assetId, warrantyEndDate: dateOnlySchema('Warranty end date (YYYY-MM-DD)') }).passthrough(),
+  // Two occurrences per license: `trigger` is 'reminder' (reminder-lead days before expiration) or
+  // 'expiration'. A workflow can branch on it. licenseId has no picker: the Run dialog has no license record source.
+  'payload.LicenseExpiration.v1': z.object({
+    ...common,
+    licenseId: z.string(),
+    licenseName: z.string(),
+    expirationDate: dateOnlySchema('License expiration date (YYYY-MM-DD)'),
+    trigger: z.enum(['reminder', 'expiration']),
+    reminderLeadDays: z.number().int().min(1).nullable(),
+    daysUntilExpiration: z.number().int().min(0),
+    seats: z.number().int().optional(),
+  }).passthrough(),
   // The open occurrence drives it: its id is unique per maintenance cycle, so a workflow can dedup
   // and later link a ticket back to the occurrence it was created for.
   'payload.AssetMaintenanceDue.v1': z.object({
