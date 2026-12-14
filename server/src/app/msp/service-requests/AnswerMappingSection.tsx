@@ -147,11 +147,13 @@ export function AnswerMappingSection({
   questions,
   t,
   formatDate,
+  onPublished,
 }: {
   definitionId: string;
   questions: AnswerMappingQuestion[];
   t: TFunction;
   formatDate: (date: Date, options?: Intl.DateTimeFormatOptions) => string;
+  onPublished?: () => void;
 }) {
   const [data, setData] = useState<MappingEditorData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -374,6 +376,7 @@ export function AnswerMappingSection({
     try {
       const refreshed = await publishServiceRequestAnswerMappingAction(definitionId);
       setData(refreshed as unknown as MappingEditorData);
+      onPublished?.();
       toast.success(t('editor.answerMapping.messages.published'));
     } catch (error) {
       console.error('Failed to publish answer mapping', error);

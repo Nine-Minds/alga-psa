@@ -38,6 +38,12 @@ vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({
 vi.mock('../../actions/clientLocationActions', () => ({
   getClientLocations: hoisted.getClientLocations,
 }));
+vi.mock('@alga-psa/clients/actions/contactFormContextActions', () => ({
+  getContactFormContext: vi.fn().mockResolvedValue({ canCreateClient: true, fixedClient: null }),
+}));
+vi.mock('@alga-psa/clients/actions/queryActions', () => ({
+  findContactByEmailAddress: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
 }));

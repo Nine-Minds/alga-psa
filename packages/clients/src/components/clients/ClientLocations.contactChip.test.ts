@@ -28,7 +28,16 @@ describe('ClientLocations contact chip', () => {
     const portal = read('../../../../client-portal/src/components/settings/ClientDetailsSettings.tsx');
     const usages = portal.match(/<ClientLocations[\s\S]*?\/>/g) ?? [];
     expect(usages).toHaveLength(2);
-    for (const usage of usages) expect(usage).toContain('showContacts={false}');
+    for (const usage of usages) {
+      expect(usage).toContain('showContacts={false}');
+      expect(usage).toContain('showEquipment={false}');
+    }
+  });
+
+  it('gates location equipment rendering on showEquipment and the cross-feature seam', () => {
+    expect(source).toContain('showEquipment = true');
+    expect(source).toContain('const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;');
+    expect(source).not.toContain('@alga-psa/assets');
   });
 
   it('asks for MSP client *and* contact read before listing who works where', () => {

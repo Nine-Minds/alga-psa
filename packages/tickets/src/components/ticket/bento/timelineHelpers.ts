@@ -5,6 +5,7 @@
  */
 
 import type { TicketTimelineEntryType } from '@alga-psa/shared/lib/ticketActivity';
+import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 
 export type Lane = 'reply' | 'time' | 'system' | 'alert';
 export type LaneFilter = 'everything' | Lane;
@@ -50,12 +51,11 @@ export function laneForEntryType(type: TicketTimelineEntryType): Lane {
 export function sortTimelineNodes<T extends TimelineNodeLike>(nodes: T[], order: 'asc' | 'desc'): T[] {
   const sorted = [...nodes];
   sorted.sort((a, b) => {
-    if (a.occurredAt === b.occurredAt) {
+    const chronological = compareHistoricalTimestamps(a.occurredAt, b.occurredAt);
+    if (chronological === 0) {
       return order === 'asc' ? a.sortId.localeCompare(b.sortId) : b.sortId.localeCompare(a.sortId);
     }
-    return order === 'asc'
-      ? a.occurredAt.localeCompare(b.occurredAt)
-      : b.occurredAt.localeCompare(a.occurredAt);
+    return order === 'asc' ? chronological : -chronological;
   });
   return sorted;
 }

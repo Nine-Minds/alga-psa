@@ -64,6 +64,34 @@ test('pseudo-localized co-managed ticket copy resolves with the same keys as Eng
   }
 });
 
+test('expanded pseudo-locale keeps co-managed pricing errors readable and padded for layout QA', () => {
+  const readMessages = (locale) => JSON.parse(readFileSync(new URL(
+    `../../../server/public/locales/${locale}/msp/licensing.json`, import.meta.url,
+  ), 'utf8')).coManaged;
+  const english = readMessages('en');
+  const accented = readMessages('xx');
+  const expanded = readMessages('yy');
+
+  for (const key of ['offerMisconfigured', 'offerPaused', 'offerTemporarilyUnavailable']) {
+    assert.match(accented[key], /^⟦.+⟧$/u, `${key}: expected readable accented text`);
+    const message = /^〖(.+) (·+)〗$/u.exec(expanded[key]);
+    assert.ok(message, `${key}: expected accented text with layout padding`);
+    assert.equal(message[1], accented[key].slice(1, -1), `${key}: expansion preserves the wording`);
+    assert.equal(message[2].length, Math.ceil(english[key].length * 0.4), `${key}: expected 40% padding`);
+  }
+});
+
+test('Dutch co-managed purchase messages follow the formal register', () => {
+  const { report } = runAudit({
+    locale: 'nl',
+    namespaceFilter: new Set(['msp/licensing']),
+    writeReport: false,
+  });
+  const [licensing] = report.namespaces;
+  assert.deepEqual(licensing.structuralErrors, []);
+  assert.deepEqual(licensing.forbiddenViolations.filter(({ key }) => key.startsWith('coManaged.')), []);
+});
+
 test('pseudo-localized service principal messages preserve current copy and layout expansion', () => {
   const readMessages = (locale) => {
     const settings = JSON.parse(readFileSync(new URL(
@@ -422,5 +450,24 @@ test('inventory pack passes the audit in every locale, with the RMA {{id}} title
     const [inventory] = report.namespaces;
     assert.deepEqual(inventory.untranslated, [], `${locale}: English left in inventory`);
     assert.deepEqual(inventory.forbiddenViolations, [], `${locale}: glossary violations in inventory`);
+  }
+});
+
+test('migration settings copy passes glossary and untranslated audit in every locale', () => {
+  const registry = JSON.parse(readFileSync(new URL('../locales.registry.json', import.meta.url), 'utf8'));
+  for (const locale of Object.keys(registry)) {
+    const { report } = runAudit({ locale, namespaceFilter: new Set(['msp/settings']), writeReport: false });
+    assert.equal(report.namespaces.length, 1, `${locale}: expected the msp/settings namespace`);
+    const [settings] = report.namespaces;
+    assert.deepEqual(
+      settings.untranslated.filter(({ key }) => key.startsWith('importExport.migration.')),
+      [],
+      `${locale}: English left in importExport.migration`,
+    );
+    assert.deepEqual(
+      settings.forbiddenViolations.filter(({ key }) => key.startsWith('importExport.migration.')),
+      [],
+      `${locale}: glossary violations in importExport.migration`,
+    );
   }
 });

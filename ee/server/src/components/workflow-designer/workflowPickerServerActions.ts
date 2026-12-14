@@ -3,6 +3,7 @@
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { normalizeClientContract } from '@shared/billingClients/clientContracts';
 import {
   orderTicketCommentsNewestFirst,
   whereCustomerAuthoredComment,
@@ -40,7 +41,8 @@ export const listWorkflowContractOptionsAction = withAuth(async (user, { tenant 
   }
 
   const db = tenantDb(knex, tenant);
-  const query = db.table('client_contracts as cc');
+  const query = db.table('client_contracts as cc')
+    .leftJoin('default_billing_settings as dbs', 'dbs.tenant', 'cc.tenant');
   db.tenantJoin(query, 'contracts as co', 'co.contract_id', 'cc.contract_id');
   db.tenantJoin(query, 'clients as c', 'cc.client_id', 'c.client_id', { type: 'left' });
 
@@ -53,6 +55,8 @@ export const listWorkflowContractOptionsAction = withAuth(async (user, { tenant 
       'cc.client_id',
       'c.client_name',
       'cc.renewal_mode',
+      'cc.use_tenant_renewal_defaults',
+      'dbs.default_renewal_mode as tenant_default_renewal_mode',
       'cc.renewal_cycle_key',
       // Calendar dates as written, never shifted by a timezone conversion.
       knex.raw('cc.start_date::text as start_date'),
@@ -71,7 +75,8 @@ export const listWorkflowContractOptionsAction = withAuth(async (user, { tenant 
     start_date: toIsoDate(row.start_date),
     end_date: toIsoDate(row.end_date),
     decision_due_date: toIsoDate(row.decision_due_date),
-    renewal_mode: (row.renewal_mode as string | null) ?? null,
+    // Match scheduled contract.renewal_decision payloads, including tenant defaults.
+    renewal_mode: normalizeClientContract(row).effective_renewal_mode ?? null,
     renewal_cycle_key: (row.renewal_cycle_key as string | null) ?? null,
   }));
 });

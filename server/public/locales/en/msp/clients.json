@@ -329,7 +329,10 @@
       "empty": "No client-specific checklist templates.",
       "loadFailed": "Failed to load checklist templates",
       "retry": "Retry"
-    }
+    },
+    "audits": "Audits",
+    "submitServiceRequest": "Submit service request",
+    "editDetails": "Edit details"
   },
   "clientCommandCenter": {
     "cards": {
@@ -383,7 +386,12 @@
       "warrantyExpired_other": "{{count}} out of warranty",
       "warrantyExpiring_one": "1 expiring ≤90d",
       "warrantyExpiring_other": "{{count}} expiring ≤90d",
-      "warrantyTracked": " (of {{count}} tracked)"
+      "warrantyTracked": " (of {{count}} tracked)",
+      "auditsLink": "Site audits",
+      "lastAudit": "Last audit {{date}}",
+      "lastAuditMissing_one": "1 missing",
+      "lastAuditMissing_other": "{{count}} missing",
+      "neverAudited": "Never audited"
     },
     "locations": {
       "billing": "Billing",
@@ -392,7 +400,9 @@
       "manage": "Manage",
       "more": "+{{count}} more",
       "none": "No locations yet.",
-      "shipping": "Shipping"
+      "shipping": "Shipping",
+      "lastAudit": "Audited {{date}}",
+      "neverAudited": "Never audited"
     },
     "money": {
       "activeContracts": "Active contracts",
@@ -440,6 +450,7 @@
     "record": {
       "accountManager": "Account manager",
       "additionalInfo": "Additional info",
+      "clientName": "Client name",
       "clientSince": "Client since",
       "defaultContact": "Default contact",
       "edit": "Edit",
@@ -743,7 +754,9 @@
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",
       "from": "Rebuilt from {{date}} onward.",
       "billedPreserved": "Charges that were already invoiced are preserved and will not change.",
-      "confirmHint": "Choose \"Confirm & save\" to apply."
+      "confirmHint": "Choose \"Confirm & save\" to apply.",
+      "perPeriodRates": "{{count}} contract line(s) bill per client billing period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "perPeriodExample": "For example, a {{amount}} line will bill {{amount}} every {{cycle}} period."
     }
   },
   "clientContractAssignment": {
@@ -1032,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Client not found",
     "loadError": "Failed to load client details",
+    "contactsLoadError": "Failed to load client contacts",
     "unknownError": "Something went wrong"
   },
   "clientServiceOverlapMatrix": {
@@ -1386,7 +1400,8 @@
         "unnamed": "Unnamed Location",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Primary"
+        "contactPrimary": "Primary",
+        "equipment": "Equipment"
       },
       "dialog": {
         "addTitle": "Add New Location",
@@ -1762,7 +1777,8 @@
         "agent": "Agent",
         "patching": "Patching",
         "coverage": "Coverage",
-        "assignedTo": "Assigned to"
+        "assignedTo": "Assigned to",
+        "heldBy": "Held by"
       },
       "details": {
         "local": "Local",
@@ -1830,7 +1846,8 @@
           "members": "Members",
           "people": "People"
         }
-      }
+      },
+      "startAudit": "Start audit"
     },
     "tickets": {
       "addTicket": "Add Ticket",
@@ -1999,7 +2016,8 @@
       "invalidValue": "One of the selected client values is invalid. Please refresh and try again.",
       "invalidData": "Invalid client data provided. Please check all fields and try again.",
       "missingField": "Missing required client field.",
-      "missingFieldNamed": "Missing required client field: {{field}}."
+      "missingFieldNamed": "Missing required client field: {{field}}.",
+      "hasSeatArrangement": "This client has a co-managed IT seat arrangement. End the arrangement before making the client inactive."
     },
     "permissions": {
       "readClients": "Permission denied: Cannot read clients",
@@ -2113,7 +2131,7 @@
       "sourceAlreadyMerged": "This client has already been merged into another client.",
       "targetAlreadyMerged": "The destination client has itself been merged into another client. Merge into that one instead.",
       "sourceIsTenantDefault": "Your own organisation record cannot be merged into a client.",
-      "sourceHasCoManagement": "This client has a co-managed IT workspace. Cancel its setup or end co-management before merging it.",
+      "sourceHasCoManagement": "This client has a co-managed IT arrangement. Cancel its setup or end co-management before merging it.",
       "parentLinkCycle": "That client is recorded as a child of the one you are merging, so merging this way would invert the hierarchy.",
       "invalidContractCutover": "One of the cutover dates falls outside its contract term.",
       "invalidContactLocation": "A chosen location belongs to neither client being merged."

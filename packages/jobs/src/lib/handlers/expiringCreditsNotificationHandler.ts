@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { runWithTenant, getConnection, tenantDb } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { ICreditTracking } from '@alga-psa/types';
+import { getDefaultCreditExpirationNotificationDays } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { toPlainDate, toISODate } from '../handler-utils/dateTimeUtils';
 
 export interface ExpiringCreditsNotificationJobData extends Record<string, unknown> {
@@ -34,19 +35,16 @@ export async function expiringCreditsNotificationHandler(data: ExpiringCreditsNo
     console.log(`Processing expiring credits notifications for tenant ${tenantId}${clientId ? ` and client ${clientId}` : ''}`);
 
     try {
-      // Get notification thresholds from settings
+      // Get notification thresholds from settings (fall back to canonical defaults when no row exists)
       const defaultSettings = await tenantScopedTable(knex, 'default_billing_settings', tenantId)
         .first();
 
-      if (!defaultSettings || !defaultSettings.credit_expiration_notification_days) {
+      const notificationThresholds: number[] | null | undefined = defaultSettings
+        ? defaultSettings.credit_expiration_notification_days
+        : getDefaultCreditExpirationNotificationDays();
+
+      if (!notificationThresholds || !notificationThresholds.length) {
         console.log('No notification thresholds configured, skipping notifications');
-        return;
-      }
-
-      const notificationThresholds: number[] = defaultSettings.credit_expiration_notification_days;
-
-      if (!notificationThresholds.length) {
-        console.log('Empty notification thresholds array, skipping notifications');
         return;
       }
 

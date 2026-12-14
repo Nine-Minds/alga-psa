@@ -678,6 +678,7 @@ export const updateClientTaxExemptStatus = withAuth(async (
       // Create audit log entry for tax exempt status change
       const { auditLog } = await import('@alga-psa/db');
       await auditLog(trx, {
+        tenant: tenant,
         userId: user.user_id,
         operation: 'UPDATE',
         tableName: 'clients',

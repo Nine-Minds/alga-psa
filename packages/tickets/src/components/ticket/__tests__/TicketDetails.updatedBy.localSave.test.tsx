@@ -218,6 +218,10 @@ vi.mock('../../../actions/comment-actions/commentActions', () => ({
   findCommentById: vi.fn(),
 }));
 
+vi.mock('../../../actions/ticketResourceActions', () => ({
+  getTicketResources: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   findUserById: vi.fn().mockResolvedValue(null),
   getCurrentUser: vi.fn().mockResolvedValue(null),
@@ -346,12 +350,24 @@ vi.mock('../bento/TicketBentoLayout', () => ({
   // Grid shows the Created/Updated stamps in the hero, passed down as heroMeta.
   default: ({
     onBatchSelectChange,
+    onSelectChange,
+    ticket,
+    additionalAgents,
     heroMeta,
   }: {
-    onBatchSelectChange?: (changes: Record<string, unknown>) => Promise<boolean>;
+    onBatchSelectChange?: (changes: Record<string, unknown>, options?: { suppressContactNotifications: boolean }) => Promise<boolean>;
+    onSelectChange?: (field: string, value: string | null) => Promise<void>;
+    ticket: any;
+    additionalAgents: any[];
     heroMeta?: React.ReactNode;
   }) => (
     <>
+      <div data-testid="saved-assignment" data-assignee={ticket.assigned_to ?? ''} data-team={ticket.assigned_team_id ?? ''}>
+        {additionalAgents.map(agent => agent.additional_user_id).join(',')}
+      </div>
+      <button data-testid="clear-assignee" onClick={() => onSelectChange?.('assigned_to', null)} />
+      <button data-testid="clear-assignee-batch" onClick={() => onBatchSelectChange?.({ assigned_to: null })} />
+      <button data-testid="clear-assignee-suppressed" onClick={() => onBatchSelectChange?.({ assigned_to: null }, { suppressContactNotifications: true })} />
       <button
         type="button"
         data-testid="change-priority"
@@ -496,6 +512,48 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
     await act(async () => { fireEvent.click(screen.getByTestId('change-priority')); });
 
     expect(screen.getByTestId('ticket-updated-at')).toHaveTextContent(/by Sam Session$/);
+  });
+
+  it.each(['optimized field', 'ordinary field', 'optimized batch', 'ordinary suppressed batch'])(
+    'reloads the dropped team and empty resources after clearing the principal via %s',
+    async (surface) => {
+      const { getTicketResources } = await import('../../../actions/ticketResourceActions');
+      const initialTicket = { ...baseTicket, assigned_to: 'explicit-user', assigned_team_id: 'team-1' };
+      getTicketByIdMock.mockResolvedValue({ ...initialTicket, assigned_to: null, assigned_team_id: null });
+      vi.mocked(getTicketResources).mockResolvedValueOnce([]);
+      const save = vi.fn().mockResolvedValue(true);
+      await act(async () => {
+        renderTicketDetails({
+          initialTicket,
+          ...(surface === 'optimized field' ? { onTicketUpdate: save } : {}),
+          ...(surface === 'optimized batch' ? { onBatchTicketUpdate: save } : {}),
+        });
+      });
+      const button = surface === 'optimized batch' ? 'clear-assignee-batch'
+        : surface === 'ordinary suppressed batch' ? 'clear-assignee-suppressed' : 'clear-assignee';
+      await act(async () => { fireEvent.click(screen.getByTestId(button)); });
+
+      expect(getTicketByIdMock).toHaveBeenCalledWith('ticket-1');
+      expect(getTicketResources).toHaveBeenCalledWith('ticket-1');
+      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', '');
+      expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-team', '');
+      expect(screen.getByTestId('saved-assignment')).not.toHaveTextContent('member-1');
+    },
+  );
+
+  it.each(['field', 'batch'])('keeps the saved principal when a %s clear is refused', async (surface) => {
+    await act(async () => {
+      renderTicketDetails({
+        initialTicket: { ...baseTicket, assigned_to: 'explicit-user', assigned_team_id: 'team-1' },
+        onTicketUpdate: vi.fn().mockRejectedValue(new Error('Team lead not found')),
+        onBatchTicketUpdate: vi.fn().mockResolvedValue(false),
+      });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(surface === 'field' ? 'clear-assignee' : 'clear-assignee-batch'));
+    });
+    expect(getTicketByIdMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('saved-assignment')).toHaveAttribute('data-assignee', 'explicit-user');
   });
 
   it('lets an explicit currentUser (drawer) take precedence over the session', async () => {

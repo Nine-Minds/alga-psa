@@ -18,7 +18,11 @@ describe('contract line mapping recurring timing audit', () => {
     expect(actionsSource).toContain('const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({');
     expect(actionsSource).toContain('billingTiming: dbUpdateData.billing_timing,');
     expect(modelSource).toContain('return normalizeLiveRecurringStorage(line);');
-    expect(modelSource).toContain("first(['cadence_owner', 'billing_timing', 'contract_line_type']);");
+    // The stored frequency joins the read because the authoring policy needs it
+    // as the fallback when an update does not set one.
+    expect(modelSource).toContain(
+      "first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);",
+    );
     expect(modelSource).toContain('billing_timing: recurringAuthoringPolicy.billingTiming,');
 
     const mappingAndDisambiguationSource =

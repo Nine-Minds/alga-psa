@@ -41,7 +41,19 @@ type EeThreecxRecordingModule = {
   threecxRecordingFileExtension: (url: string | null | undefined) => string;
 };
 
+type EeYeastarRecordingModule = {
+  yeastarRecordingArtifacts: (
+    raw: Record<string, unknown> | null | undefined,
+    createdDateTime: string | null,
+  ) => CallArtifactPayload[];
+  downloadYeastarRecording: (tenantId: string, recordingName: string) => Promise<Uint8Array>;
+  yeastarRecordingMimeType: (name: string | null | undefined) => string;
+  yeastarRecordingFileExtension: (name: string | null | undefined) => string;
+  yeastarRecordingStem: (name: string | null | undefined) => string;
+};
+
 const THREECX_PROVIDER = '3cx';
+const YEASTAR_PROVIDER = 'yeastar';
 
 const isEnterpriseEdition =
   (process.env.EDITION ?? '').toLowerCase() === 'ee' ||
@@ -50,6 +62,7 @@ const isEnterpriseEdition =
 
 let eeCallArtifactModulePromise: Promise<EeCallArtifactModule | null> | null = null;
 let eeThreecxModulePromise: Promise<EeThreecxRecordingModule | null> | null = null;
+let eeYeastarModulePromise: Promise<EeYeastarRecordingModule | null> | null = null;
 
 async function loadEeCallArtifactModule(): Promise<EeCallArtifactModule | null> {
   if (!isEnterpriseEdition) {
@@ -101,14 +114,39 @@ async function loadEeThreecxModule(): Promise<EeThreecxRecordingModule | null> {
   return eeThreecxModulePromise;
 }
 
+async function loadEeYeastarModule(): Promise<EeYeastarRecordingModule | null> {
+  if (!isEnterpriseEdition) {
+    return null;
+  }
+
+  if (!eeYeastarModulePromise) {
+    eeYeastarModulePromise = import('@alga-psa/ee-yeastar/lib')
+      .then((mod) => {
+        if (
+          typeof mod?.yeastarRecordingArtifacts !== 'function' ||
+          typeof mod?.downloadYeastarRecording !== 'function'
+        ) {
+          return null;
+        }
+        return mod as unknown as EeYeastarRecordingModule;
+      })
+      .catch((error) => {
+        logger.error('[Telephony] Failed to load the EE Yeastar recording module', { error });
+        return null;
+      });
+  }
+
+  return eeYeastarModulePromise;
+}
+
 /**
  * Call artifacts reuse the tenant's Teams recording settings: transcripts are
  * always filed as documents, recording blobs are only stored when the tenant
- * opted into downloading them. 3CX recordings are only reachable through the
- * PBX's authenticated API, so they are always stored.
+ * opted into downloading them. PBX recordings (3CX, Yeastar) are only
+ * reachable through the PBX's authenticated API, so they are always stored.
  */
 async function loadCaptureSettings(tenantId: string, provider: string): Promise<CallArtifactCaptureSettings> {
-  if (provider === THREECX_PROVIDER) {
+  if (provider === THREECX_PROVIDER || provider === YEASTAR_PROVIDER) {
     return { downloadRecordings: true, exposeRecordingsInPortal: false };
   }
   try {
@@ -154,6 +192,22 @@ function threecxFetcher(threecx: EeThreecxRecordingModule): CallArtifactProvider
 }
 
 /**
+ * Yeastar names the recording file on the 30012 event, which the ingest kept
+ * on the call's raw payload: there is nothing to ask the PBX for until the
+ * blob itself is downloaded, so this fetcher never touches the network.
+ */
+function yeastarFetcher(yeastar: EeYeastarRecordingModule): CallArtifactProviderFetcher {
+  return async ({ call }) => {
+    const startedAt = call.started_at instanceof Date
+      ? call.started_at.toISOString()
+      : call.started_at
+        ? String(call.started_at)
+        : null;
+    return { status: 'fetched', artifacts: yeastar.yeastarRecordingArtifacts(call.raw, startedAt) };
+  };
+}
+
+/**
  * Provider access (artifact listing, blob download) injected into the telephony
  * core, which stays vendor-neutral: it never imports an EE provider package.
  */
@@ -162,11 +216,15 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
   if (!eeModule) {
     return null;
   }
-  const threecx = await loadEeThreecxModule();
+  const [threecx, yeastar] = await Promise.all([loadEeThreecxModule(), loadEeYeastarModule()]);
+
+  const providerFetchers: Record<string, CallArtifactProviderFetcher> = {};
+  if (threecx) providerFetchers[THREECX_PROVIDER] = threecxFetcher(threecx);
+  if (yeastar) providerFetchers[YEASTAR_PROVIDER] = yeastarFetcher(yeastar);
 
   return {
     fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
-    providerFetchers: threecx ? { [THREECX_PROVIDER]: threecxFetcher(threecx) } : undefined,
+    providerFetchers: Object.keys(providerFetchers).length > 0 ? providerFetchers : undefined,
     downloadRecording: async ({ tenantId, call, artifact, actorUserId }) => {
       if (!artifact.contentUrl) {
         return null;
@@ -194,6 +252,36 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
             origin: 'system-artifact',
             metadata: {
               source: 'threecx_call_recording',
+              call_record_id: call.call_record_id,
+              provider_artifact_id: artifact.providerArtifactId,
+            },
+          },
+        );
+        return file.file_id;
+      }
+
+      if (call.provider === YEASTAR_PROVIDER) {
+        if (!yeastar) {
+          return null;
+        }
+        // The artifact's contentUrl is the PBX recording file name: the real
+        // URL is minted per download and only valid for 30 minutes.
+        const bytes = await yeastar.downloadYeastarRecording(tenantId, artifact.contentUrl);
+        const extension = yeastar.yeastarRecordingFileExtension(artifact.contentUrl);
+        // The Yeastar artifact id is itself a file name (sometimes a PBX path),
+        // so reduce it to a stem before naming the download.
+        const file = await StorageService.uploadFile(
+          tenantId,
+          Buffer.from(bytes),
+          `call-${call.provider_call_id}-${yeastar.yeastarRecordingStem(artifact.providerArtifactId)}.${extension}`,
+          {
+            // Stated in code from the file name's extension; the PBX response
+            // content-type is untrusted under the system-artifact bypass.
+            mime_type: yeastar.yeastarRecordingMimeType(artifact.contentUrl),
+            uploaded_by_id: actorUserId,
+            origin: 'system-artifact',
+            metadata: {
+              source: 'yeastar_call_recording',
               call_record_id: call.call_record_id,
               provider_artifact_id: artifact.providerArtifactId,
             },

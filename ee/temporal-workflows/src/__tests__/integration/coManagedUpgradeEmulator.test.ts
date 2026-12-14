@@ -86,7 +86,8 @@ describe('independent upgrade against the Stripe emulator and a real database', 
   const client = () => sessionShape(createIndependentPsaStripeClient(SECRET));
 
   const deliver = async (event: Stripe.Event) => {
-    const handlers = createCoManagedPaymentHandlers({ priceId: () => undefined, sync: async () => {}, finalizeCheckout: async () => {},
+    const handlers = createCoManagedPaymentHandlers({ recognizedPrices: () => undefined, refreshRecognition: async () => false,
+      sync: async () => {}, finalizeCheckout: async () => {},
       upgradePayment: (e, t, d) => handleCoManagedUpgradePaymentEvent(d, client(), t, e) });
     return dispatchPaymentEvent(handlers, { event, tenantId: tenant, knex: db });
   };
@@ -97,7 +98,10 @@ describe('independent upgrade against the Stripe emulator and a real database', 
   beforeAll(async () => {
     closureWired = vi.spyOn(coManagedUpgradeClosure, 'available', 'get').mockReturnValue(true);
     migrationsDir = buildMergedEeMigrationsDir();
-    db = await createTestDbConnection({ migrationsDir });
+    db = await createTestDbConnection({
+      databaseName: 'test_database_co_managed_l8b_emulator',
+      migrationsDir,
+    });
     if (!await db.schema.hasTable('stripe_customers')) {
       for (const f of ['ee/server/migrations/20251014120000_create_stripe_integration_tables.cjs', 'ee/server/migrations/20260305200000_add_base_item_to_stripe_subscriptions.cjs',
         'ee/server/migrations/20260309200000_add_billing_interval_to_stripe_subscriptions.cjs', 'ee/server/migrations/20260309100000_add_fk_stripe_base_price_id.cjs',

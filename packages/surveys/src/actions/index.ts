@@ -3,6 +3,7 @@
  */
 
 export * from './surveyActions';
+export * from './surveyFormActions';
 export * from './surveyResponseActions';
 export * from './surveyTokenService';
 export * from './survey-actions/surveyAnalyticsActions';

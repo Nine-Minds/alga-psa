@@ -162,7 +162,7 @@ export default function PriceChangeRolloutDialog({
           title: t('priceChangeRollout.columns.delta', { defaultValue: 'Delta' }),
           dataIndex: 'deltaCents',
           render: (_value: unknown, record: ServicePriceChangePreviewRow) =>
-            moneySigned(record.deltaCents, record.currency),
+            record.deltaCents === null ? '—' : moneySigned(record.deltaCents, record.currency),
         },
       );
     }

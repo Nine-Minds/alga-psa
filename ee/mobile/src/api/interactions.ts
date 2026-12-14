@@ -57,6 +57,16 @@ export type CreateInteractionInput = {
   schedule_assigned_user_ids?: string[];
 };
 
+/**
+ * The types a user picks from: the tenant's own, as the web app offers. The API also returns the
+ * system types the tenant's are copied from, which would list every name twice. Falls back to the
+ * full list for a tenant with no types of its own.
+ */
+export function pickableInteractionTypes(types: InteractionType[]): InteractionType[] {
+  const tenantTypes = types.filter((type) => type.is_system === false);
+  return tenantTypes.length > 0 ? tenantTypes : types;
+}
+
 export function listInteractionTypes(
   client: ApiClient,
   params: { apiKey: string; signal?: AbortSignal },

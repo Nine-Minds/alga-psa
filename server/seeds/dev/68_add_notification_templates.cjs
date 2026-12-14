@@ -24,12 +24,16 @@ const { getTemplate: authNoAccountFound } = require('../../migrations/utils/temp
 const { getTemplate: ticketCreated } = require('../../migrations/utils/templates/email/tickets/ticketCreated.cjs');
 const { getTemplate: ticketBoardCreated } = require('../../migrations/utils/templates/email/tickets/ticketBoardCreated.cjs');
 const { getTemplate: ticketBoardStatusEntered } = require('../../migrations/utils/templates/email/tickets/ticketBoardStatusEntered.cjs');
+const { getTemplate: ticketBoardCustomerReply } = require('../../migrations/utils/templates/email/tickets/ticketBoardCustomerReply.cjs');
+const { getTemplate: ticketBoardUnassignedEscalation } = require('../../migrations/utils/templates/email/tickets/ticketBoardUnassignedEscalation.cjs');
 const { getTemplate: ticketCreatedClient } = require('../../migrations/utils/templates/email/tickets/ticketCreatedClient.cjs');
 const { getTemplate: ticketAssigned } = require('../../migrations/utils/templates/email/tickets/ticketAssigned.cjs');
 const { getTemplate: ticketUpdated } = require('../../migrations/utils/templates/email/tickets/ticketUpdated.cjs');
 const { getTemplate: ticketUpdatedClient } = require('../../migrations/utils/templates/email/tickets/ticketUpdatedClient.cjs');
 const { getTemplate: ticketClosed } = require('../../migrations/utils/templates/email/tickets/ticketClosed.cjs');
+const { getTemplate: ticketClosedClient } = require('../../migrations/utils/templates/email/tickets/ticketClosedClient.cjs');
 const { getTemplate: ticketCommentAdded } = require('../../migrations/utils/templates/email/tickets/ticketCommentAdded.cjs');
+const { getTemplate: ticketCommentAddedClient } = require('../../migrations/utils/templates/email/tickets/ticketCommentAddedClient.cjs');
 const { getTemplate: ticketAgentAssignedClient } = require('../../migrations/utils/templates/email/tickets/ticketAgentAssignedClient.cjs');
 const { getTemplate: ticketAutoCloseWarning } = require('../../migrations/utils/templates/email/tickets/ticketAutoCloseWarning.cjs');
 const { getTemplate: ticketTeamAssigned } = require('../../migrations/utils/templates/email/tickets/ticketTeamAssigned.cjs');
@@ -86,11 +90,15 @@ const TEMPLATE_GETTERS = [
   ticketCreatedClient,
   ticketBoardCreated,
   ticketBoardStatusEntered,
+  ticketBoardCustomerReply,
+  ticketBoardUnassignedEscalation,
   ticketAssigned,
   ticketUpdated,
   ticketUpdatedClient,
   ticketClosed,
+  ticketClosedClient,
   ticketCommentAdded,
+  ticketCommentAddedClient,
   ticketAgentAssignedClient,
   ticketAutoCloseWarning,
   ticketTeamAssigned,

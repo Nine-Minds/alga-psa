@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, Search } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { unparseCSV } from '@alga-psa/core';
@@ -200,12 +200,12 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     <div id={id} className="bg-white p-6 rounded-lg shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
-          <Input
+          <SearchInput
             id={`${id}-search`}
-            className="pl-9"
+            className="w-full h-9 text-sm"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
+            onClear={() => setSearchInput('')}
             placeholder={t('clientSoftware.searchPlaceholder', { defaultValue: 'Search software...' })}
             aria-label={t('clientSoftware.searchPlaceholder', { defaultValue: 'Search software...' })}
           />

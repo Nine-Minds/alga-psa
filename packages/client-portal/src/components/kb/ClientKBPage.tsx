@@ -5,24 +5,12 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatArticleType } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { TagFilter } from '@alga-psa/ui/components';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import {
-  Search,
-  ChevronRight,
-  ChevronDown,
-  BookOpen,
-  HelpCircle,
-  Wrench,
-  FileText,
-  Folder,
-  FolderOpen,
-  Eye,
-  ThumbsUp,
-} from 'lucide-react';
+import { ChevronRight, ChevronDown, BookOpen, HelpCircle, Wrench, FileText, Folder, FolderOpen, Eye, ThumbsUp } from 'lucide-react';
 import {
   getClientKBArticles,
   getClientKBCategories,
@@ -346,12 +334,12 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
           {/* Search and Filters */}
           <div className="flex items-center gap-4 mb-4">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
+              <SearchInput
                 placeholder={t('kb.searchPlaceholder', 'Search articles...')}
                 value={searchTerm}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="pl-9"
+                onClear={() => handleSearch('')}
+                className="w-full h-9 text-sm"
               />
             </div>
             {availableTags.length > 0 && (

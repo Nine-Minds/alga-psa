@@ -22,7 +22,8 @@ import type { HuduCompanyDataResult, HuduLinkedItem } from './huduDataCore';
 import type { HuduErrorKind } from './huduClient';
 import type { HuduAsset } from './contracts';
 import {
-  getHuduAssetLayoutTypeMap,
+  getHuduLayoutImportScope,
+  isContactOwnedLayout,
   isLayoutExcluded,
   resolveAssetTypeForLayout,
 } from './assetLayoutMap';
@@ -43,6 +44,7 @@ export type HuduAssetImportErrorCode =
   | 'hudu_asset_not_found'
   | 'hudu_asset_already_mapped'
   | 'layout_excluded'
+  | 'layout_contacts'
   | 'serial_conflict'
   | 'fetch_failed'
   | 'rate_limited'
@@ -191,13 +193,24 @@ export async function importHuduAssetCore(
     };
   }
 
-  const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
+  const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+  const layoutMap = layoutScope.map;
   // F258: excluded layouts fail typed before any serial/tag work (FR8).
   if (huduAsset.asset_layout_id != null && isLayoutExcluded(layoutMap, huduAsset.asset_layout_id)) {
     return {
       success: false,
       error: `Hudu asset ${huduAsset.id} belongs to a layout marked "Don't import".`,
       code: 'layout_excluded',
+    };
+  }
+  // Phase 3: a contact-owned layout holds People, not devices — the contact
+  // sync owns it (by designation, or because an enabled contact sync explicitly
+  // reads it), so the asset import must never create a device here.
+  if (isContactOwnedLayout(layoutScope, huduAsset.asset_layout_id)) {
+    return {
+      success: false,
+      error: `Hudu asset ${huduAsset.id} belongs to a layout imported as contacts.`,
+      code: 'layout_contacts',
     };
   }
 
@@ -238,6 +251,7 @@ export async function importHuduAssetCore(
   const status = huduImportAssetStatus();
 
   let createdAssetId: string;
+  let createdAssetTag: string;
   try {
     const created = await createAssetRecord(
       knex,
@@ -259,6 +273,7 @@ export async function importHuduAssetCore(
       { requireCustomAttributes: false }
     );
     createdAssetId = created.asset_id;
+    createdAssetTag = created.asset_tag;
   } catch (error) {
     return { success: false, error: toErrorMessage(error), code: 'create_failed' };
   }
@@ -283,7 +298,7 @@ export async function importHuduAssetCore(
         data: {
           asset_id: createdAssetId,
           mapping_id: mappingResult.mapping.id,
-          asset_tag: assetTag,
+          asset_tag: createdAssetTag,
           asset_type: assetType,
           status,
           ...(projection.skipped.length > 0 ? { projection_skipped: projection.skipped } : {}),
@@ -347,9 +362,16 @@ export async function importUnmatchedHuduAssetsCore(
     (asset) => !mappedHuduAssetIds.has(String(asset.id)) && !suggestions.has(asset.id)
   );
 
-  const layoutMap = await getHuduAssetLayoutTypeMap(knex, tenant);
+  const layoutScope = await getHuduLayoutImportScope(knex, tenant);
+  // Excluded AND contact-owned layouts are both skipped (counted): the first by
+  // the admin's choice, the second because the contact sync reads it as People.
   const importable = unmatched.filter(
-    (asset) => !(asset.asset_layout_id != null && isLayoutExcluded(layoutMap, asset.asset_layout_id))
+    (asset) =>
+      asset.asset_layout_id == null ||
+      !(
+        isLayoutExcluded(layoutScope.map, asset.asset_layout_id) ||
+        isContactOwnedLayout(layoutScope, asset.asset_layout_id)
+      )
   );
   summary.skipped = unmatched.length - importable.length;
 

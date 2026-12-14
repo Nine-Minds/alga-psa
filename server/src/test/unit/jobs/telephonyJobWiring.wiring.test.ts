@@ -27,9 +27,7 @@ const canonicalHandlerSource = read('packages/jobs/src/lib/handlers/telephonyCan
 
 describe('Telephony job wiring', () => {
   it('T036: the Temporal worker forwards the call notification back to the server', () => {
-    expect(jobActivitiesSource).toContain(
-      "registerJobHandlerForActivities(\n    'process-telephony-call-notification',\n    forwardJobToServer('process-telephony-call-notification'),\n  );",
-    );
+    expect(jobActivitiesSource).toMatch(/registerForwardedJobHandler\(\s*'process-telephony-call-notification'\s*\)/);
   });
 
   it('T036: the server registers both telephony job handlers', () => {
@@ -40,9 +38,7 @@ describe('Telephony job wiring', () => {
   });
 
   it('T084: the Temporal worker forwards the canonical-call job to the server', () => {
-    expect(jobActivitiesSource).toContain(
-      "registerJobHandlerForActivities(\n    'process-telephony-canonical-call',\n    forwardJobToServer('process-telephony-canonical-call'),\n  );",
-    );
+    expect(jobActivitiesSource).toMatch(/registerForwardedJobHandler\(\s*'process-telephony-canonical-call'\s*\)/);
   });
 
   it('T084: the canonical-call handler is registered EE-only with maxAttempts 3', () => {
@@ -106,9 +102,7 @@ describe('Telephony job wiring', () => {
 
   it('T226: the 3CX server-side jobs are forwarded by the worker and registered on the server', () => {
     for (const jobName of ['process-threecx-call-event', 'process-threecx-chat', 'sync-threecx-phonebook-contact']) {
-      expect(jobActivitiesSource).toContain(
-        `registerJobHandlerForActivities(\n    '${jobName}',\n    forwardJobToServer('${jobName}'),\n  );`,
-      );
+      expect(jobActivitiesSource).toMatch(new RegExp(`registerForwardedJobHandler\\(\\s*'${jobName}'\\s*\\)`));
     }
     expect(registerHandlersSource).toContain('name: THREECX_CALL_EVENT_JOB,');
     expect(registerHandlersSource).toContain('await processThreecxCallEvent(data);');
@@ -117,7 +111,29 @@ describe('Telephony job wiring', () => {
     expect(registerHandlersSource).toContain('name: THREECX_PHONEBOOK_CONTACT_JOB,');
     expect(registerHandlersSource).toContain('await syncThreecxPhonebookContactHandler(data);');
     // The EE job-name allowlist carries all three.
-    expect(registerHandlersSource).toContain('THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]');
+    expect(registerHandlersSource).toContain('THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB');
+  });
+
+  it('T005: the Yeastar jobs are forwarded by the worker and registered EE-only on the server', () => {
+    for (const jobName of ['process-yeastar-call-event', 'refresh-yeastar-extensions']) {
+      expect(jobActivitiesSource).toMatch(new RegExp(`registerForwardedJobHandler\\(\\s*'${jobName}'\\s*\\)`));
+    }
+    expect(registerHandlersSource).toContain('name: YEASTAR_CALL_EVENT_JOB,');
+    expect(registerHandlersSource).toContain('await processYeastarCallEvent(data);');
+    expect(registerHandlersSource).toContain('name: YEASTAR_EXTENSION_REFRESH_JOB,');
+    expect(registerHandlersSource).toContain('await refreshYeastarExtensions(data);');
+    // A ring-time card is worthless once re-delivered late, so it never retries.
+    const registration = registerHandlersSource.slice(
+      registerHandlersSource.indexOf('name: YEASTAR_CALL_EVENT_JOB,'),
+    );
+    expect(registration).toContain('retry: { maxAttempts: 1 }');
+    expect(registerHandlersSource).toContain('YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]');
+  });
+
+  it('F012: the canonical-call handler reads the auto-ticket toggle from the ingesting provider', () => {
+    expect(canonicalHandlerSource).toContain("data.record.provider === 'yeastar'");
+    expect(canonicalHandlerSource).toContain('getYeastarProviderState(data.tenantId)');
+    expect(canonicalHandlerSource).toContain('getThreecxProviderState(data.tenantId)');
   });
 
   it('T226: the 3CX maintenance jobs are fanned out and scheduled', () => {

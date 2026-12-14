@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Laden…",
+    "loading": "Archieven laden…",
     "denied": "U hebt geen toestemming om dit archief te bekijken.",
     "empty": "Nog geen archieven. Er wordt er een gemaakt wanneer een relatie eindigt.",
     "unknownClient": "Naamloze klant",
@@ -59,6 +59,63 @@
       "integrityFailed": "De integriteitscontrole van de oorspronkelijke bijlage is mislukt"
     },
     "retentionFailuresHeading": "Niet bewaarde bijlagen",
-    "retentionFailed": "Bijlage niet bewaard: {{reason}}"
+    "retentionFailed": "Bijlage niet bewaard: {{reason}}",
+    "title": "Archief gezamenlijk beheer",
+    "description": "Een alleen-lezen overzicht van beëindigde relaties voor gezamenlijk beheer: wat met elke klant is gedeeld, bewaard nadat de toegang is gesloten.",
+    "backToOverview": "Gezamenlijk beheerde IT",
+    "backToList": "Alle archieven",
+    "opening": "Openen…",
+    "loadingMore": "Laden…",
+    "emptyTitle": "Nog geen archieven",
+    "notRetainedHeading": "Niet opgenomen in dit archief",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Opmerking",
+      "privateConversation": "Privéopmerking",
+      "handoff": "Escalatie",
+      "time": "Tijdregistratie",
+      "workAudit": "Wijziging",
+      "workSnapshot": "Momentopname"
+    },
+    "recordSubtitle": "Gearchiveerd op {{sealed}} · Records tot {{date}} · Alleen-lezen",
+    "recordSubtitleSameDay": "Gearchiveerd op {{sealed}} · Alleen-lezen",
+    "untitledTicket": "Ticket",
+    "groupCount_one": "{{count}} vermelding",
+    "groupCount_other": "{{count}} vermeldingen",
+    "missingTitle": "Archiefrecord niet gevonden",
+    "missing": "Dit archiefrecord bestaat niet of is niet beschikbaar voor deze werkruimte.",
+    "loadError": "Het archief kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen."
+  },
+  "seatEnd": {
+    "title": "De zetelovereenkomst voor {{name}} beëindigen?",
+    "intro": "Het einde gaat in bij het volgende verzoek van elke technicus en kan hier niet ongedaan worden gemaakt.",
+    "effectTechnicians": "Gedeactiveerde technici: {{count}}",
+    "effectInvitations": "Ingetrokken openstaande uitnodigingen: {{count}}",
+    "effectTickets": "Aan uw team teruggegeven tickets: {{count}}",
+    "effectSeats": "Aan de pool vrijgegeven zetels: {{count}}",
+    "effectNotes": "Gedeelde notities blijven leesbaar voor uw medewerkers.",
+    "confirm": "Overeenkomst beëindigen",
+    "cancel": "Annuleren",
+    "start": "Zetelovereenkomst beëindigen",
+    "done": "De zetelovereenkomst is beëindigd.",
+    "errorDenied": "U hebt geen toestemming om deze overeenkomst te beëindigen.",
+    "errorNotFound": "Deze overeenkomst is niet gevonden.",
+    "errorGeneric": "Het verzoek kon niet worden verwerkt.",
+    "loading": "Laden…"
+  },
+  "seatProjects": {
+    "errorDenied": "U hebt geen toestemming om projecten te delen.",
+    "errorProject": "Alleen een project van deze klant kan worden gedeeld.",
+    "errorNotFound": "Deze overeenkomst is niet gevonden.",
+    "errorGeneric": "Het verzoek kon niet worden verwerkt.",
+    "columnProject": "Project",
+    "columnShared": "Gedeeld met technici",
+    "inactive": "Inactief",
+    "shareLabel": "{{name}} delen met technici",
+    "intro": "Technici zien alleen de projecten die u deelt. Stoppen met delen geldt vanaf hun volgende verzoek.",
+    "loading": "Projecten laden…",
+    "empty": "Deze klant heeft geen projecten om te delen."
   }
 }

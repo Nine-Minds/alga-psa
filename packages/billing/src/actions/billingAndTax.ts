@@ -5,6 +5,7 @@ import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/c
 import { Temporal } from '@js-temporal/polyfill';
 import { createTenantKnex, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { ISO8601String, type ILateHourlyTimeNotice } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
 import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
@@ -34,6 +35,7 @@ import {
 } from '@alga-psa/types';
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../lib/prepaidBlockDueWork';
+import { findRecurringInvoiceBillingCycles } from '../lib/billing/recurringInvoiceBillingCycle';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { TaxService } from '../services/taxService';
 import { calculatePreviewTaxAfterDiscounts, type AutomaticDiscountInput, type TaxableChargeInput } from '../lib/billing/taxAfterDiscounts';
@@ -742,6 +744,7 @@ async function attachInvoiceBillingProfileIds<T extends IRecurringDueWorkRow>(
         ] as const),
     );
     const scopeByClient = new Map<string, InvoiceProfileScope>();
+    const cycleRows: Array<{ index: number; isDefaultProfile: boolean }> = [];
     const result: T[] = [];
     for (const row of rows) {
         const lineId = lineIdOf(row);
@@ -755,14 +758,24 @@ async function attachInvoiceBillingProfileIds<T extends IRecurringDueWorkRow>(
             scope = await resolveInvoiceProfileScope(trx, tenant, row.clientId, null);
             scopeByClient.set(row.clientId, scope);
         }
-        result.push({
-            ...row,
-            invoiceBillingProfileId: resolveRecurringLineLandingProfile(
-                { lineProfileId: assignment.line, contractProfileId: assignment.contract },
-                scope,
-            ),
-        });
+        const invoiceBillingProfileId = resolveRecurringLineLandingProfile(
+            { lineProfileId: assignment.line, contractProfileId: assignment.contract }, scope,
+        );
+        if (row.executionWindow.kind === 'client_cadence_window' && row.chargeType !== 'PrepaidBlock') {
+            cycleRows.push({ index: result.length, isDefaultProfile: invoiceBillingProfileId === scope.billingProfileId });
+        }
+        result.push({ ...row, invoiceBillingProfileId });
     }
+    const cycleIds = await findRecurringInvoiceBillingCycles(trx, tenant, cycleRows.map(({ index, isDefaultProfile }) => ({
+        clientId: result[index].clientId,
+        windowStart: result[index].invoiceWindowStart,
+        windowEnd: result[index].invoiceWindowEnd,
+        billingProfileId: result[index].invoiceBillingProfileId!,
+        isDefaultProfile,
+    })));
+    cycleRows.forEach(({ index }, cycleIndex) => {
+        result[index] = { ...result[index], billingCycleId: cycleIds[cycleIndex] };
+    });
     return result;
 }
 
@@ -1011,6 +1024,7 @@ async function filterBillingPeriodsWithPotentialUnresolvedWork(
         potentialTimeEntriesQuery
             .where('time_entries.tenant', tenant)
             .where('time_entries.invoiced', false)
+            .whereRaw(commercialTimeEntrySql('time_entries'))
             .whereNull('time_entries.contract_line_id')
             .whereNotNull('time_entries.service_id')
             .where('time_entries.approval_status', 'APPROVED')

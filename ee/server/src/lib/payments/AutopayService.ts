@@ -14,6 +14,7 @@ import { reconcileStripeWebhookEvents } from './stripeWebhookEvents';
 import { startInvoiceAutopay, signalInvoiceAutopay, signalProfileAutopayChanged } from '../temporal/invoiceAutopay';
 import { getSystemEmailService } from '@alga-psa/email';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
+import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
@@ -22,13 +23,22 @@ export class AutopayService {
 
   private constructor(private readonly tenantId: string, private readonly knex: Knex) {}
   static async create(tenantId: string): Promise<AutopayService> { return new AutopayService(tenantId, await getConnection()); }
+  /** One collector per invoice: a non-direct owner (e.g. AlgaPay) never gets a direct scheduler. */
+  private static async directAutopayAllowed(tenantId: string, invoiceId: string): Promise<boolean> {
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
+    if (ownerPermitsDirectAutopay(owner)) return true;
+    logger.info('[AutopayService] Invoice is not collected directly; skipping direct auto-pay', { tenantId, invoiceId, owner });
+    return false;
+  }
   static async startInvoiceAutopay(tenantId: string, invoiceId: string): Promise<void> {
+    if (!await AutopayService.directAutopayAllowed(tenantId, invoiceId)) return;
     await startInvoiceAutopay(tenantId, invoiceId);
   }
   static async signalInvoiceSettled(tenantId: string, invoiceId: string): Promise<void> {
     await signalInvoiceAutopay(tenantId, invoiceId, 'invoiceSettled');
   }
   static async chargeInvoiceNow(tenantId: string, invoiceId: string): Promise<boolean> {
+    if (!await AutopayService.directAutopayAllowed(tenantId, invoiceId)) return false;
     await startInvoiceAutopay(tenantId, invoiceId);
     return signalInvoiceAutopay(tenantId, invoiceId, 'chargeNow');
   }

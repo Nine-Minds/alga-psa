@@ -557,7 +557,7 @@ export class XeroClientService {
     try {
       const response = await this.request<{ Invoices: Array<Record<string, any>> }>({
         method: 'POST',
-        url: '/Invoices',
+        url: '/Invoices?unitdp=4',
         data: requestBody
       });
 
@@ -1402,7 +1402,7 @@ function mapInvoiceLine(line: XeroInvoiceLinePayload, currency: string): Record<
   const quantity = typeof line.quantity === 'number' ? line.quantity : 1;
   const unitAmount =
     typeof line.unitAmountCents === 'number'
-      ? fromMinorUnits(Math.round(line.unitAmountCents), 'en-US', currency)
+      ? Number(fromMinorUnits(line.unitAmountCents, 'en-US', currency).toFixed(4))
       : undefined;
   const lineAmount = fromMinorUnits(Math.round(line.amountCents), 'en-US', currency);
   const tracking = normalizeTracking(line.tracking);

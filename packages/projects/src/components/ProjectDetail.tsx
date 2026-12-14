@@ -30,7 +30,6 @@ import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
 import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
-import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
@@ -69,6 +68,7 @@ import KanbanZoomControl, { calculateColumnWidth } from './KanbanZoomControl';
 import ViewDensityControl from '@alga-psa/ui/components/ViewDensityControl';
 import DonutChart from './DonutChart';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
+import { projectScreenOffers } from '../lib/projectSurface';
 import { HelpCircle, LayoutGrid, List, Search, Pin, X, XCircle, ClipboardList, Bug, Sparkles, TrendingUp, Flag, BookOpen, Columns3, Plus, EyeOff, Eye, Receipt, GanttChart } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -301,11 +301,8 @@ export default function ProjectDetail({
     },
   ]);
   const { value: storedViewMode, setValue: setViewMode, isLoading: isViewModeLoading } = prefs[PROJECT_VIEW_MODE_SETTING];
-  // The timeline ships dark behind the 2.0 release flag. Only its entry point is
-  // gated: a saved preference or ?view=gantt falls back to kanban while it is off.
-  const { enabled: timelineFlagEnabled } = useFeatureFlag('release-v2-0-feature', { defaultValue: false });
   // Gantt and billing read the viewer's own tenant by project id; a shared source offers kanban and list only.
-  const timelineEnabled = timelineFlagEnabled && !sharedMode;
+  const timelineEnabled = !sharedMode;
   const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;
   const { value: isPhasesPanelVisible, setValue: setIsPhasesPanelVisible } = prefs[PROJECT_PHASES_PANEL_VISIBLE_SETTING];
   const { value: kanbanZoomLevel, setValue: setKanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
@@ -639,7 +636,8 @@ export default function ProjectDetail({
       if (stale) return;
       const granted = (resource: string, action: string) =>
         results.some((r) => r.resource === resource && r.action === action && r.granted);
-      setCanViewBilling(granted('billing', 'read'));
+      // A screen that closes project billing (a seat technician's) never shows it, whatever the role holds.
+      setCanViewBilling(granted('billing', 'read') && projectScreenOffers(screen, 'project_billing'));
       setCanManageBilling(granted('invoice', 'create') || granted('invoice', 'generate'));
       setCanCompletePhase(granted('project', 'update'));
     }).catch(() => { if (!stale) { setCanViewBilling(false); setCanManageBilling(false); } });
@@ -713,7 +711,8 @@ export default function ProjectDetail({
   // A ?view= URL parameter (e.g. the Invoicing Hub's review-queue links)
   // overrides the persisted view preference once per navigation; the billing
   // target additionally waits for the permission check so the RBAC fallback
-  // above cannot race it.
+  // above cannot race it. It applies only once the preference has loaded, so
+  // every deep-link target paints the persisted view (default kanban) first.
   const appliedInitialViewRef = useRef(false);
   useEffect(() => {
     if (appliedInitialViewRef.current || !initialViewMode || isViewModeLoading) return;
@@ -1626,12 +1625,13 @@ export default function ProjectDetail({
         ]);
         if (stale) return;
 
-        if (metrics) setProjectMetrics({
+        // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
+        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
           taskCompletionPercentage: metrics.taskCompletionPercentage,
-          hoursCompletionPercentage: metrics.hoursCompletionPercentage,
+          hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,
-          spentHours: metrics.spentHours,
-          remainingHours: metrics.remainingHours
+          spentHours: metrics.spentHours ?? 0,
+          remainingHours: metrics.remainingHours ?? 0
         });
 
         if (!isActionPermissionError(treeData)) {

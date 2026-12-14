@@ -75,7 +75,8 @@
       "taxRates": "Steuern",
       "usageTracking": "Nutzungsverfolgung",
       "reports": "Berichte",
-      "accountingExports": "Buchhaltungsexporte"
+      "accountingExports": "Buchhaltungsexporte",
+      "payments": "Zahlungen"
     },
     "schedule": "Zeitplan",
     "technicianDispatch": "Techniker-Dispatch",
@@ -107,13 +108,19 @@
     "ticketsRecurring": "Wiederkehrende Tickets",
     "ticketsTemplates": "Ticket-Vorlagen",
     "assetsCustody": "Equipment in Verwahrung",
+    "assetsLicenses": "Lizenzen",
     "ticketsCannedResponses": "Textbausteine",
     "ticketsCustomer": "Kundentickets",
     "profile": "Profil",
     "signOut": "Abmelden",
     "coManaged": "Gemeinsam verwaltete IT",
     "coManagedArchive": "Archiv der gemeinsamen Verwaltung",
-    "coManagedAdministration": "Zugriff & Administration"
+    "coManagedSla": "SLA-Prioritätszuordnungen",
+    "coManagedExport": "Arbeitsbereich exportieren",
+    "coManagedAdministration": "Zugriff & Administration",
+    "assetsAudits": "Standort-Audits",
+    "serviceRequestsManage": "Anfragen verwalten",
+    "serviceRequestsSubmit": "Im Namen von … einreichen"
   },
   "sidebar": {
     "backToMain": "Zurück zur Hauptansicht",
@@ -211,6 +218,10 @@
         "product": {
           "label": "Produkt",
           "description": "Neues Produkt zu Ihrem Katalog hinzufügen"
+        },
+        "serviceRequest": {
+          "label": "Serviceanfrage",
+          "description": "Eine Serviceanfrage für einen Kundenkontakt einreichen"
         }
       }
     },
@@ -236,6 +247,7 @@
       "descriptionPlaceholder": "Beschreiben Sie, was Sie erwartet haben, was passiert ist und welcher Kunde oder welche Rechnung betroffen ist.",
       "replyTo": "Antworten gehen an {{email}}",
       "success": "An den Support von Nine Minds gesendet. Antworten gehen an {{email}}.",
+      "successWithTicket": "Als Ticket {{ticketNumber}} an den Support von Nine Minds gesendet. Antworten gehen an {{email}}.",
       "submit": "An Nine Minds senden",
       "sending": "Wird gesendet …",
       "cancel": "Abbrechen",
@@ -868,5 +880,22 @@
     "loading": "Arbeitsbereich wird geladen…",
     "navigation": "Kundenarbeitsbereich",
     "passwordError": "Der Passwortstatus konnte nicht geprüft werden. Bitte laden Sie diese Seite neu."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Eingehender Anruf",
+      "unknownCaller": "Unbekannter Anrufer",
+      "noNumber": "Keine Rufnummer",
+      "extension": "Nebenstelle {{dn}} klingelt",
+      "openTickets": "Offene Tickets",
+      "recentInteractions": "Letzte Interaktionen",
+      "openContact": "Kontakt öffnen",
+      "openClient": "Kunden öffnen",
+      "newTicket": "Neues Ticket",
+      "createContact": "Kontakt erstellen",
+      "dismiss": "Schließen",
+      "answer": "Annehmen",
+      "answerFailed": "Die PBX konnte den Anruf nicht annehmen"
+    }
   }
 }

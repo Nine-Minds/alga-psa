@@ -10,6 +10,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ClientNameCell } from '@alga-psa/ui/components/ClientNameCell';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { AsyncSearchableSelect, type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { PackageOpen } from 'lucide-react';
@@ -17,9 +18,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
-import type { ColumnDefinition, IClient, IStockLocation } from '@alga-psa/types';
+import type { ColumnDefinition, IContact, IStockLocation } from '@alga-psa/types';
 import {
   getUnitDetail,
+  listLoanerClientContacts,
   listStockLocations,
   loanOut,
   loanReturn,
@@ -85,10 +87,8 @@ function dueStatus(value: string | Date | null | undefined): { state: DueState; 
 
 export function LoanersManager({
   initialLoaners,
-  clients,
 }: {
   initialLoaners: LoanerOutRow[];
-  clients: IClient[];
 }) {
   const { t } = useTranslation('features/inventory');
   const [rows, setRows] = useState<LoanerOutRow[]>(initialLoaners || []);
@@ -102,6 +102,9 @@ export function LoanersManager({
   const [loanUnitId, setLoanUnitId] = useState('');
   const [loanUnitLabel, setLoanUnitLabel] = useState('');
   const [loanClientId, setLoanClientId] = useState<string | null>(null);
+  const [loanContactId, setLoanContactId] = useState('');
+  const [loanContacts, setLoanContacts] = useState<IContact[]>([]);
+  const [loanContactsLoading, setLoanContactsLoading] = useState(false);
   const [loanDueAt, setLoanDueAt] = useState('');
   const [loanClientFilter, setLoanClientFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [loanClientType, setLoanClientType] = useState<'all' | 'company' | 'individual'>('all');
@@ -158,6 +161,43 @@ export function LoanersManager({
     loadLocations();
   }, [loadLocations]);
 
+  // Load client contacts whenever the chosen client changes inside the Loan Out dialog,
+  // clearing any previously selected contact immediately and guarding against stale responses.
+  useEffect(() => {
+    setLoanContactId('');
+    setLoanContacts([]);
+    if (!loanOpen || !loanClientId) {
+      setLoanContactsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoanContactsLoading(true);
+    listLoanerClientContacts(loanClientId)
+      .then((result) => {
+        if (cancelled) return;
+        if (isReturnedActionError(result)) {
+          setLoanContacts([]);
+          toast.error(getErrorMessage(result));
+          return;
+        }
+        setLoanContacts(result);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        console.error(e);
+        setLoanContacts([]);
+        toast.error(e?.message || t('loaners.loadContactsFailed', "Couldn't load contacts for this client."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoanContactsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loanOpen, loanClientId, t]);
+
   const overdueCount = useMemo(
     () => rows.filter((r) => dueStatus(r.loan_due_at).state === 'overdue').length,
     [rows],
@@ -168,7 +208,7 @@ export function LoanersManager({
     return rows.filter((r) => {
       if (overdueOnly && dueStatus(r.loan_due_at).state !== 'overdue') return false;
       if (!term) return true;
-      return [r.serial_number, r.mac_address, r.client_name, r.service_name, r.sku]
+      return [r.serial_number, r.mac_address, r.client_name, r.contact_name, r.service_name, r.sku]
         .some((v) => (v || '').toLowerCase().includes(term));
     });
   }, [rows, query, overdueOnly]);
@@ -200,6 +240,9 @@ export function LoanersManager({
     setLoanUnitId('');
     setLoanUnitLabel('');
     setLoanClientId(null);
+    setLoanContactId('');
+    setLoanContacts([]);
+    setLoanContactsLoading(false);
     setLoanDueAt('');
     setLoanClientFilter('active');
     setLoanClientType('all');
@@ -220,6 +263,7 @@ export function LoanersManager({
     try {
       const result = await loanOut(loanUnitId, {
         client_id: loanClientId,
+        contact_name_id: loanContactId || null,
         loan_due_at: loanDueAt ? loanDueAt : null,
       });
       if (isReturnedActionError(result)) {
@@ -357,6 +401,11 @@ export function LoanersManager({
       render: (_: any, rec: LoanerOutRow) => <ClientNameCell clientId={rec.client_id} clientName={rec.client_name} />,
     },
     {
+      title: t('loaners.columns.contact', 'Contact'),
+      dataIndex: 'contact_name',
+      render: (_: any, rec: LoanerOutRow) => (rec.contact_name ? <span>{rec.contact_name}</span> : emptyCell),
+    },
+    {
       title: t('loaners.columns.loaned', 'Loaned'),
       dataIndex: 'loaned_at',
       render: (_: any, rec: LoanerOutRow) => {
@@ -479,7 +528,7 @@ export function LoanersManager({
             loading={loading}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery('')}
-            placeholder={t('loaners.searchPlaceholder', 'Search serial, MAC, client, or product')}
+            placeholder={t('loaners.searchPlaceholder', 'Search serial, MAC, client, contact, or product')}
           />
         </div>
       </div>
@@ -542,13 +591,51 @@ export function LoanersManager({
             <label className="block text-sm font-medium">{t('loaners.fields.client', 'Client')}</label>
             <ClientPicker
               id="loaner-loan-client"
-              clients={clients}
               selectedClientId={loanClientId}
-              onSelect={(id) => setLoanClientId(id)}
+              onSelect={(id) => {
+                setLoanClientId(id);
+                setLoanContactId('');
+                setLoanContacts([]);
+              }}
               filterState={loanClientFilter}
               onFilterStateChange={setLoanClientFilter}
               clientTypeFilter={loanClientType}
               onClientTypeFilterChange={setLoanClientType}
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="loaner-loan-contact">
+                {t('loaners.fields.contact', 'Contact (optional)')}
+              </Label>
+              {loanContactId ? (
+                <Button
+                  id="loaner-loan-contact-clear"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-500))]"
+                  onClick={() => setLoanContactId('')}
+                >
+                  {t('loaners.fields.clearContact', 'Clear contact')}
+                </Button>
+              ) : null}
+            </div>
+            <ContactPicker
+              id="loaner-loan-contact"
+              contacts={loanContacts}
+              value={loanContactId}
+              onValueChange={(nextId) => setLoanContactId(nextId)}
+              clientId={loanClientId ?? undefined}
+              label={t('loaners.fields.contact', 'Contact (optional)')}
+              placeholder={
+                !loanClientId
+                  ? t('loaners.fields.contactSelectClientFirst', 'Select a client first')
+                  : loanContactsLoading
+                    ? t('loaners.fields.contactLoading', 'Loading contacts…')
+                    : t('loaners.fields.contactPlaceholder', 'Optional — leave blank for client-level loan')
+              }
+              disabled={!loanClientId || loanContactsLoading}
             />
           </div>
           <div>

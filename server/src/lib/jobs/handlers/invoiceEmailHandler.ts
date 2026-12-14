@@ -69,6 +69,7 @@ async function getClientRow(
 export interface InvoiceEmailJobData extends Record<string, unknown> {
   jobServiceId: string;
   tenantId: string;
+  forwardedExecutionId?: string;
   invoiceIds: string[];
   senderId?: string;
   steps: {
@@ -132,6 +133,13 @@ export class InvoiceEmailHandler {
             throw new Error(`Failed to get details for Invoice ID ${invoiceId}`);
           }
 
+          // A job can be queued without passing through the MSP send action, so
+          // this is the last gate: a voided invoice is never emailed. Gates on
+          // `cancelled` only; paid and autopay/replenishment sends are unchanged.
+          if (String(invoice.status ?? '').toLowerCase() === 'cancelled') {
+            throw new Error(`Invoice #${invoice.invoice_number} has been voided, so it cannot be emailed.`);
+          }
+
           const client = await getClientRow(tenantId, invoice.client_id);
           if (!client) {
             throw new Error(`Client not found for Invoice #${invoice.invoice_number}`);
@@ -192,6 +200,7 @@ export class InvoiceEmailHandler {
           await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
             tenantId,
             pgBossJobId,
+            forwardedExecutionId: data.forwardedExecutionId,
             stepResult: {
               step: pdfStep.type,
               status: 'started',
@@ -223,6 +232,7 @@ export class InvoiceEmailHandler {
           await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
             tenantId,
             pgBossJobId,
+            forwardedExecutionId: data.forwardedExecutionId,
             stepResult: {
               step: pdfStep.type,
               status: 'completed',
@@ -246,6 +256,7 @@ export class InvoiceEmailHandler {
           await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
             tenantId,
             pgBossJobId,
+            forwardedExecutionId: data.forwardedExecutionId,
             stepResult: {
               step: emailStep.type,
               status: 'started',
@@ -340,6 +351,7 @@ export class InvoiceEmailHandler {
             await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
               tenantId,
               pgBossJobId,
+              forwardedExecutionId: data.forwardedExecutionId,
               stepResult: {
                 step: emailStep.type,
                 status: 'completed',
@@ -389,6 +401,7 @@ export class InvoiceEmailHandler {
           await jobService.updateJobStatus(jobServiceId, JobStatus.Failed, {
             tenantId,
             pgBossJobId,
+            forwardedExecutionId: data.forwardedExecutionId,
             error: contextualError
           });
           throw error;
@@ -399,6 +412,7 @@ export class InvoiceEmailHandler {
       await jobService.updateJobStatus(jobServiceId, JobStatus.Completed, {
         tenantId,
         pgBossJobId,
+        forwardedExecutionId: data.forwardedExecutionId,
         details: `Successfully processed ${invoiceIds.length} invoice(s)`
       });
 
@@ -408,7 +422,8 @@ export class InvoiceEmailHandler {
       await jobService.updateJobStatus(jobServiceId, JobStatus.Failed, {
         error: errorMessage,
         tenantId,
-        pgBossJobId
+        pgBossJobId,
+        forwardedExecutionId: data.forwardedExecutionId,
       });
       throw error;
     }

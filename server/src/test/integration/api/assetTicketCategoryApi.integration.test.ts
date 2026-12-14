@@ -1,3 +1,4 @@
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 /**
  * Regression coverage for the customer-reported API fixes on this branch:
  *
@@ -67,9 +68,21 @@ function schemaTable(table: string) {
     .unscoped(table, 'columnInfo reads schema metadata, not tenant rows');
 }
 
+// Link/unlink authorize the asset and ticket rows for the calling user inside the write transaction, so the
+// context carries the loaded user the API transport would pass; the fixture grants that user's role the coarse
+// permissions the endpoints require.
 function context(fixture: Fixture) {
-  return { tenant: fixture.tenantId, userId: fixture.userId, db };
+  return {
+    tenant: fixture.tenantId,
+    userId: fixture.userId,
+    user: { user_id: fixture.userId, tenant: fixture.tenantId, user_type: 'internal' },
+    db,
+  };
 }
+
+const FIXTURE_PERMISSIONS = [
+  ['asset', 'read'], ['asset', 'update'], ['ticket', 'read'], ['ticket', 'update'],
+] as const;
 
 function injectDb(service: any, fixture: Fixture) {
   vi.spyOn(service, 'getKnex').mockResolvedValue({ knex: db, tenant: fixture.tenantId });
@@ -84,6 +97,10 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'priorities').del();
   await tenantTable(tenantId, 'boards').del();
   await tenantTable(tenantId, 'clients').del();
+  await tenantTable(tenantId, 'role_permissions').del();
+  await tenantTable(tenantId, 'user_roles').del();
+  await tenantTable(tenantId, 'permissions').del();
+  await tenantTable(tenantId, 'roles').del();
   await tenantTable(tenantId, 'users').del();
   await tenantRows().where({ tenant: tenantId }).del();
 }
@@ -119,6 +136,19 @@ async function createFixture(): Promise<Fixture> {
     ...(hasColumn(userColumns, 'created_at') ? { created_at: db.fn.now() } : {}),
     ...(hasColumn(userColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
+
+  const roleId = uuidv4();
+  await tenantTable(tenantId, 'roles').insert({
+    tenant: tenantId, role_id: roleId, role_name: `Asset linker ${tenantId.slice(0, 8)}`, msp: true, client: false,
+  });
+  await tenantTable(tenantId, 'user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
+  for (const [resource, action] of FIXTURE_PERMISSIONS) {
+    const permissionId = uuidv4();
+    await tenantTable(tenantId, 'permissions').insert({
+      tenant: tenantId, permission_id: permissionId, resource, action, msp: true, client: false,
+    });
+    await tenantTable(tenantId, 'role_permissions').insert({ tenant: tenantId, role_id: roleId, permission_id: permissionId });
+  }
 
   await tenantTable(tenantId, 'clients').insert({
     tenant: tenantId,
@@ -170,7 +200,7 @@ async function createFixture(): Promise<Fixture> {
     ...(hasColumn(statusColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
 
-  await tenantTable(tenantId, 'assets').insert({
+  await insertTestAssets(db, {
     tenant: tenantId,
     asset_id: assetId,
     ...(hasColumn(assetColumns, 'asset_type') ? { asset_type: 'workstation' } : {}),
@@ -376,5 +406,20 @@ describe('asset/ticket/category API service integration', () => {
     await expect(
       assetService.linkTicket(fixture.assetId, { ticket_id: uuidv4() }, context(fixture)),
     ).rejects.toThrow(/not found/i);
+  }, HOOK_TIMEOUT);
+
+  it('refuses an association write that carries no loaded user with a 404, not a crash', async () => {
+    const fixture = await createFixture();
+    const assetService = new AssetService();
+    injectDb(assetService, fixture);
+    const { user: _user, ...withoutUser } = context(fixture);
+
+    await expect(
+      assetService.linkTicket(fixture.assetId, { ticket_id: fixture.ticketId }, withoutUser),
+    ).rejects.toMatchObject({ message: 'Asset not found' });
+    const link = await tenantTable(fixture.tenantId, 'asset_associations')
+      .where({ asset_id: fixture.assetId, entity_id: fixture.ticketId })
+      .first();
+    expect(link).toBeUndefined();
   }, HOOK_TIMEOUT);
 });
