@@ -87,6 +87,14 @@ const CLIENT_LOCATION_READ_ONLY_FIELDS = new Set([
   'location_id', 'client_id', 'tenant', 'created_at', 'updated_at', 'redactedFields',
 ]);
 
+function isClientQuickViewPropertyHidden(redactedFields: readonly string[], property: string): boolean {
+  const propertyPath = `properties.${property}`;
+  // `url` and `properties.website` are legacy/current copies of one value.
+  // Apply the aliases in both directions when filtering a nested JSON patch.
+  return isClientQuickViewFieldHidden(redactedFields, propertyPath)
+    || (property === 'website' && isClientQuickViewFieldHidden(redactedFields, 'url'));
+}
+
 type ProjectScheduleAmountRow = {
     schedule_entry_id: string;
     amount: number | string | null;
@@ -478,7 +486,7 @@ export const getProjectClientQuickView = withAuth(async (
     if (field === 'properties' && client.properties && typeof client.properties === 'object') {
       const visibleProperties: Record<string, unknown> = { ...client.properties };
       for (const property of Object.keys(visibleProperties)) {
-        if (isClientQuickViewFieldHidden(decision, `properties.${property}`)) visibleProperties[property] = null;
+        if (isClientQuickViewPropertyHidden(decision, property)) visibleProperties[property] = null;
       }
       masked.properties = visibleProperties;
       continue;
@@ -686,7 +694,7 @@ export const updateProjectClientQuickView = withAuth(async (
     if (field === 'properties' && safePatch.properties && typeof safePatch.properties === 'object' && !Array.isArray(safePatch.properties)) {
       const permittedProperties = { ...safePatch.properties as Record<string, unknown> };
       for (const property of Object.keys(permittedProperties)) {
-        if (isClientQuickViewFieldHidden(authorized.redactedFields, `properties.${property}`)) delete permittedProperties[property];
+        if (isClientQuickViewPropertyHidden(authorized.redactedFields, property)) delete permittedProperties[property];
       }
       // updateClient merges this partial JSONB patch with the current stored
       // object. Omitting redacted keys keeps their latest stored values intact.

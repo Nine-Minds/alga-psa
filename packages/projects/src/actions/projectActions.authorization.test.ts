@@ -286,10 +286,15 @@ describe('project action authorization boundaries', () => {
     expect(JSON.stringify(result)).not.toContain('SECRET');
   });
 
-  it('updates visible nested properties while preserving and masking a redacted website', async () => {
+  it.each([
+    ['nested website path', ['properties.website']],
+    ['url alias', ['url']],
+    ['fields-prefixed url alias', ['fields.url']],
+    ['clients-prefixed url alias', ['clients.url']],
+  ])('updates Industry while preserving and masking website for %s redaction', async (_label, redactedFields) => {
     const stored = { website: 'https://stored.example', industry: 'Old industry', notes: 'keep me' };
     state.clientRows = [{ client_id: 'c1', properties: stored, url: stored.website, billing_contact_id: null, billing_email: null }];
-    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['properties.website'] });
+    state.clientDecisions.set('c1', { allowed: true, redactedFields });
     state.getQuickViewClient.mockImplementation(async () => ({
       client_id: 'c1', properties: { ...(state.clientRows[0].properties as object) }, url: state.clientRows[0].url,
     }));
@@ -303,6 +308,7 @@ describe('project action authorization boundaries', () => {
     expect(initial?.properties).toEqual({ website: null, industry: 'Old industry', notes: 'keep me' });
 
     const saved = await updateProjectClientQuickView('c1', {
+      url: 'https://attacker-url.example',
       properties: { website: 'https://attacker.example', industry: 'Updated industry' },
     } as any);
 
@@ -313,9 +319,39 @@ describe('project action authorization boundaries', () => {
     expect(saved?.properties).toEqual({ website: null, industry: 'Updated industry', notes: 'keep me' });
     expect(JSON.stringify(saved)).not.toContain('https://stored.example');
     expect(JSON.stringify(saved)).not.toContain('https://attacker.example');
+    expect(JSON.stringify(saved)).not.toContain('https://attacker-url.example');
     const subsequentRead = await getProjectClientQuickView('c1');
     expect(subsequentRead?.properties).toEqual({ website: null, industry: 'Updated industry', notes: 'keep me' });
     expect(JSON.stringify(subsequentRead)).not.toContain('https://stored.example');
+  });
+
+  it.each([
+    ['properties parent', ['properties']],
+    ['fields.properties parent', ['fields.properties']],
+  ])('preserves all nested values for %s redaction', async (_label, redactedFields) => {
+    const stored = { website: 'https://stored.example', industry: 'Stored industry', notes: 'keep me' };
+    state.clientRows = [{ client_id: 'c1', properties: stored, url: stored.website, billing_contact_id: null, billing_email: null }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields });
+    state.getQuickViewClient.mockImplementation(async () => ({
+      client_id: 'c1', properties: { ...state.clientRows[0].properties }, url: state.clientRows[0].url,
+    }));
+    state.updateQuickViewClient.mockImplementation(async (_id: string, patch: any) => {
+      state.clientRows[0].properties = { ...state.clientRows[0].properties, ...patch.properties };
+      state.clientRows[0].url = patch.url ?? state.clientRows[0].url;
+      return { client_id: 'c1' };
+    });
+
+    const read = await getProjectClientQuickView('c1');
+    expect(read?.properties).toEqual({ website: null, industry: null, notes: null });
+    expect(read?.url).toBeNull();
+
+    await updateProjectClientQuickView('c1', {
+      url: 'https://attacker-url.example',
+      properties: { website: 'https://attacker.example', industry: 'Forged industry', notes: 'forged' },
+    } as any);
+    expect(state.updateQuickViewClient).not.toHaveBeenCalledWith('c1', expect.objectContaining({ properties: expect.anything() }));
+    expect(state.clientRows[0].properties).toEqual(stored);
+    expect(state.clientRows[0].url).toBe('https://stored.example');
   });
 
   it('continues to apply unrestricted nested-property edits', async () => {
