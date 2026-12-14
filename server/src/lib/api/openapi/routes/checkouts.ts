@@ -214,10 +214,10 @@ export function registerCheckoutRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/checkouts/{id}/checkin',
     summary: 'Check in a checkout',
     description:
-      'Closes an open checkout. A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).',
+      'Closes an open checkout. The request body is optional (it may carry a check-in note). A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: CheckoutIdParams, body: { schema: CheckInBody } },
+    request: { params: CheckoutIdParams, body: { schema: CheckInBody, required: false } },
     responses: {
       200: { description: 'Checkout closed.', schema: CheckInResponse },
       ...errors,

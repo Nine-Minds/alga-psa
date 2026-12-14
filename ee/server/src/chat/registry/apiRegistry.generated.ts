@@ -13593,7 +13593,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/checkouts/{id}/checkin",
     "displayName": "Check in a checkout",
     "summary": "Check in a checkout",
-    "description": "Closes an open checkout. A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
+    "description": "Closes an open checkout. The request body is optional (it may carry a check-in note). A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
     "tags": [
       "Checkouts"
     ],

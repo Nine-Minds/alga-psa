@@ -16,6 +16,8 @@ import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { tenantDb } from '@alga-psa/db';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/handlers/dateTriggerScanHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
@@ -144,6 +146,16 @@ async function seed(label: string): Promise<Fixture> {
 }
 
 async function cleanupTenant(tenant: string) {
+  // stock_movements is append-only: bypass the trigger locally so the catalog/location rows can be removed.
+  await db
+    .transaction(async (trx) => {
+      await trx.raw("SET LOCAL session_replication_role = 'replica'");
+      await tenantDb(trx, tenant).table('stock_movements').del();
+    })
+    .catch(() => undefined);
+  for (const name of ['stock_levels', 'product_inventory_settings', 'stock_locations', 'service_catalog', 'service_types']) {
+    await table(tenant, name).del().catch(() => undefined);
+  }
   for (const name of [
     'date_trigger_emissions', 'checkouts', 'asset_assignments', 'asset_history', 'software_licenses', 'assets', 'contacts',
     'asset_checkout_settings', 'tenant_companies', 'clients', 'api_keys', 'user_roles', 'role_permissions', 'permissions', 'roles', 'users',
@@ -319,6 +331,99 @@ describe('checkout ledger REST API (F070, F071, T033)', () => {
     expect(holderNotFound.status).toBe(404);
     const missing = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${randomUUID()}/checkin`, { method: 'POST', body: {} }), randomUUID());
     expect(missing.status).toBe(404);
+  }, HOOK_TIMEOUT);
+
+  it('checks out a stock product over REST, decrements stock, and check-in restores it', async () => {
+    // Fixture recipe: service_types -> service_catalog(item_kind 'product') -> client-owned stock_locations row
+    // -> product_inventory_settings(track_stock) -> a 'receipt' stock movement to put quantity on hand.
+    const serviceTypeId = randomUUID();
+    const serviceId = randomUUID();
+    const locationId = randomUUID();
+    await table(fx.tenantId, 'service_types').insert({ tenant: fx.tenantId, id: serviceTypeId, name: `Dock ${serviceTypeId.slice(0, 6)}`, is_active: true, order_number: 1 });
+    await table(fx.tenantId, 'service_catalog').insert({
+      tenant: fx.tenantId, service_id: serviceId, service_name: 'USB-C Dock', custom_service_type_id: serviceTypeId,
+      billing_method: 'fixed', item_kind: 'product', default_rate: 8900,
+    });
+    await table(fx.tenantId, 'stock_locations').insert({
+      tenant: fx.tenantId, location_id: locationId, name: 'Acme Spare Closet', location_type: 'client_site',
+      client_id: fx.clientId, is_default: false, is_active: true,
+    });
+    await table(fx.tenantId, 'product_inventory_settings').insert({
+      tenant: fx.tenantId, service_id: serviceId, track_stock: true, is_serialized: false, asset_role: 'accessory',
+      requestable: false, default_location_id: locationId,
+    });
+    await db.transaction(async (trx) => {
+      await recordStockMovement(trx, fx.tenantId, {
+        movement_type: 'receipt', service_id: serviceId, quantity: 10, to_location_id: locationId,
+        source_doc_type: 'manual', performed_by: fx.adminUserId, reason: 'Seed REST product stock',
+      });
+    });
+    const onHand = async () => Number((await table(fx.tenantId, 'stock_levels').where({ service_id: serviceId, location_id: locationId }).first('quantity_on_hand'))?.quantity_on_hand ?? 0);
+    expect(await onHand()).toBe(10);
+
+    const created = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST',
+      body: { item_kind: 'product', item_id: serviceId, holder_kind: 'contact', holder_id: fx.contactId, quantity: 3, stock_location_id: locationId },
+    }));
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ item_kind: 'product', item_id: serviceId, quantity: 3, state: 'open', source: 'api', client_id: fx.clientId });
+    expect(await onHand()).toBe(7);
+    const id = created.body.data.checkout_id as string;
+    expect((await list('?item_kind=product')).body.data.map((r: any) => r.checkout_id)).toContain(id);
+
+    const closed = await call(checkinRoute.POST as any, req(fx, fx.adminKey, `/api/v1/checkouts/${id}/checkin`, { method: 'POST', body: {} }), id);
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({ state: 'closed' });
+    expect(await onHand()).toBe(10);
+  }, HOOK_TIMEOUT);
+
+  it('excludes asset rows the caller has no record-level access to from the list', async () => {
+    // Recipe: caller with asset:read, plus an authorization bundle (resource asset/read, template selected_clients)
+    // assigned to the caller's API key that lists only the allowed client.
+    const scoped = await insertUserAndKey(fx.tenantId, 'scoped');
+    await grant(fx.tenantId, scoped.userId, 'Scoped Asset Reader', [['asset', 'read']]);
+    const apiKeyId = (await table(fx.tenantId, 'api_keys').where({ user_id: scoped.userId }).first('api_key_id')).api_key_id as string;
+    const bundle = await createAuthorizationBundle(db, { tenant: fx.tenantId, name: `Checkout scope ${randomUUID()}`, actorUserId: scoped.userId });
+    await upsertBundleRule(db, {
+      tenant: fx.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'asset', action: 'read',
+      templateKey: 'selected_clients', config: { selectedClientIds: [fx.clientId], redactedFields: [] }, actorUserId: scoped.userId,
+    });
+    await publishBundleRevision(db as any, { tenant: fx.tenantId, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: scoped.userId });
+    await createBundleAssignment(db, { tenant: fx.tenantId, bundleId: bundle.bundleId, targetType: 'api_key', targetId: apiKeyId, actorUserId: scoped.userId });
+
+    // Fresh assets: earlier cases may leave open checkouts on the shared ones (one open checkout per asset).
+    const [allowedId, deniedId] = [randomUUID(), randomUUID()];
+    const [allowedAssetId, deniedAssetId] = [randomUUID(), randomUUID()];
+    for (const [id, client, name] of [[allowedAssetId, fx.clientId, 'Scoped In'], [deniedAssetId, fx.otherClientId, 'Scoped Out']] as const) {
+      await table(fx.tenantId, 'assets').insert({
+        tenant: fx.tenantId, asset_id: id, asset_type: 'unknown', client_id: client, ownership: 'client',
+        asset_tag: `CO-${id.slice(0, 8)}`, name, status: 'active',
+      });
+    }
+    for (const [checkoutId, assetId, clientId] of [[allowedId, allowedAssetId, fx.clientId], [deniedId, deniedAssetId, fx.otherClientId]] as const) {
+      await table(fx.tenantId, 'checkouts').insert({
+        tenant: fx.tenantId, checkout_id: checkoutId, item_kind: 'asset', item_id: assetId, quantity: 1, holder_kind: 'contact', holder_id: fx.contactId,
+        client_id: clientId, checked_out_at: '2026-05-01T09:00:00.000Z', checked_out_by: fx.adminUserId, source: 'api', state: 'open',
+      });
+    }
+
+    // Bundle narrowing only exists in the enterprise kernel; install it for this case (as assetApiAuthorization does).
+    const previousKernel = globalThis.__algaAuthorizationKernelSingleton;
+    const { createEnterpriseAuthorizationKernel } = await import('../../../../ee/server/src/lib/authorization/kernel');
+    globalThis.__algaAuthorizationKernelSingleton = await createEnterpriseAuthorizationKernel();
+    try {
+      const admin = await list('?item_kind=asset&limit=100');
+      expect(admin.body.data.map((r: any) => r.checkout_id)).toEqual(expect.arrayContaining([allowedId, deniedId]));
+      const restricted = await list('?item_kind=asset&limit=100', scoped.apiKey);
+      expect(restricted.status).toBe(200);
+      const ids = restricted.body.data.map((r: any) => r.checkout_id);
+      expect(ids).toContain(allowedId);
+      expect(ids).not.toContain(deniedId);
+      expect(restricted.body.data.every((r: any) => r.client_id === fx.clientId)).toBe(true);
+      expect(restricted.body.pagination.total).toBe(restricted.body.data.length);
+    } finally {
+      globalThis.__algaAuthorizationKernelSingleton = previousKernel;
+    }
   }, HOOK_TIMEOUT);
 
   it('GET /assets/{id}/assignments is served from the ledger with the legacy keys and values', async () => {

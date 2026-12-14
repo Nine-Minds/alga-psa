@@ -63,6 +63,13 @@ describe('checkouts OpenAPI (F070)', () => {
     expect(document.paths['/api/v1/checkouts/{id}/checkin'].post.description).toMatch(/requested/i);
   });
 
+  it('marks only the check-in request body as optional', () => {
+    const document = buildRegistry().buildDocument({ title: 'Checkouts', version: 'test', edition: 'ee' }) as any;
+    expect(document.paths['/api/v1/checkouts/{id}/checkin'].post.requestBody?.required).not.toBe(true);
+    expect(document.paths['/api/v1/checkouts'].post.requestBody?.required).toBe(true);
+    expect(document.paths['/api/v1/checkouts/{id}'].patch.requestBody?.required).toBe(true);
+  });
+
   it('marks the assignments route as ledger-backed with an unchanged shape', () => {
     const registry = createRegistry();
     registerAssetRoutes(registry);
