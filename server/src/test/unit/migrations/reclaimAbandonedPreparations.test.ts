@@ -112,15 +112,52 @@ describe('abandoned migration preparations', () => {
     expect(hoisted.jobs[0].state).toBe('inspecting');
   });
 
+  it('fails a pull nothing is coming back for, keeping what it can resume from', async () => {
+    // A pull stamps every thirty seconds and has no stale takeover of its own,
+    // so a killed runner would leave the job page on "Copying records…"
+    // forever. The checkpoint and the stored parts are untouched: Try again
+    // resumes rather than copying the whole source again.
+    const checkpoint = JSON.stringify({ phase: 'pulling', feeds: [], checkpoint: { completedFeeds: ['Customers'] } });
+    hoisted.jobs.push(
+      { migration_job_id: 'job-1', state: 'pulling', updated_at: minutesAgo(20), pull_progress: checkpoint },
+      { migration_job_id: 'job-2', state: 'connecting', updated_at: minutesAgo(20) },
+    );
+
+    expect(await sweep()).toBe(2);
+
+    expect(hoisted.updates.map((entry) => entry.update.failure_code)).toEqual([
+      'source_pull_failed', 'source_pull_failed',
+    ]);
+    expect(String(hoisted.updates.find((entry) => entry.criteria.state === 'pulling')!.update.error))
+      .toContain('The pull stopped reporting');
+    expect(hoisted.jobs[0].pull_progress).toBe(checkpoint);
+    expect(await sweep()).toBe(0);
+  });
+
+  it('leaves a pull that is still stamping, or waiting for the tenant\'s first, alone', async () => {
+    // Thirty heartbeats is the window; a deferred pull stamps as each delivery
+    // passes through, so one waiting hours for another tenant job survives.
+    hoisted.jobs.push(
+      { migration_job_id: 'job-1', state: 'pulling', updated_at: minutesAgo(10) },
+      { migration_job_id: 'job-2', state: 'connecting', updated_at: minutesAgo(2) },
+    );
+
+    expect(await sweep()).toBe(0);
+    expect(hoisted.jobs.map((job) => job.state)).toEqual(['pulling', 'connecting']);
+  });
+
   it('touches no other state', async () => {
     hoisted.jobs.push(
       { migration_job_id: 'job-1', state: 'uploaded', updated_at: minutesAgo(600) },
       { migration_job_id: 'job-2', state: 'needs_configuration', updated_at: minutesAgo(600) },
       { migration_job_id: 'job-3', state: 'applying', updated_at: minutesAgo(600) },
+      // The review step waits for a person, however long they take.
+      { migration_job_id: 'job-4', state: 'pull_review', updated_at: minutesAgo(600) },
     );
 
     expect(await sweep()).toBe(0);
-    expect(hoisted.jobs.map((job) => job.state)).toEqual(['uploaded', 'needs_configuration', 'applying']);
+    expect(hoisted.jobs.map((job) => job.state))
+      .toEqual(['uploaded', 'needs_configuration', 'applying', 'pull_review']);
   });
 
   it('does nothing before the column it writes exists', async () => {

@@ -1,0 +1,733 @@
+[
+  {
+    "id": "F001",
+    "area": "Framework",
+    "commitGroup": "C01",
+    "description": "A puller registry keyed by migration source type; registering a puller for a source type with no connector fails at load",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "area": "Framework",
+    "commitGroup": "C01",
+    "description": "A puller declares its connection fields, feeds with stored file names, supported pull options, and check and pull operations",
+    "prdRefs": [
+      "FR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "area": "Framework",
+    "commitGroup": "C01",
+    "description": "The sink stores a feed as ordered, size-bounded part files and never holds a feed in memory; a directory sink serves the CLI and a storage sink serves the job",
+    "prdRefs": [
+      "FR4",
+      "FR22",
+      "NFR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "area": "Framework",
+    "commitGroup": "C01",
+    "description": "The pull context provides a progress callback, a checkpoint store, an abort signal and a logger that redacts fields marked secret",
+    "prdRefs": [
+      "FR6"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "area": "Framework",
+    "commitGroup": "C01",
+    "description": "The puller package loads in the Temporal worker and the CLI with no import from the server tree, the database or a job runner",
+    "prdRefs": [
+      "FR7"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "area": "Options",
+    "commitGroup": "C01",
+    "description": "since and excludeBoards are framework-level options; a puller declares which it supports and unsupported options are refused",
+    "prdRefs": [
+      "FR8"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "area": "Options",
+    "commitGroup": "C01",
+    "description": "since selects tickets created or updated on or after the date plus their comments; organisations, locations, contacts and assets are always complete",
+    "prdRefs": [
+      "FR9"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "area": "Options",
+    "commitGroup": "C01",
+    "description": "A filtered pull is referentially closed: required parents of every pulled row are pulled",
+    "prdRefs": [
+      "FR11"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "area": "HTTP",
+    "commitGroup": "C01",
+    "description": "A paged GET client built on the shared outbound URL policy: HTTPS only, public addresses only, pinned connection",
+    "prdRefs": [
+      "FR31"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "area": "HTTP",
+    "commitGroup": "C01",
+    "description": "Redirects are refused once credentials are attached; paging links are followed only within the configured origin and base path",
+    "prdRefs": [
+      "FR31"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "area": "HTTP",
+    "commitGroup": "C01",
+    "description": "429 and 503 responses are retried using Retry-After, with a bounded number of attempts",
+    "prdRefs": [
+      "FR40",
+      "NFR4"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "area": "MSP Manager",
+    "commitGroup": "C01",
+    "description": "The MSP Manager pull moves from the CLI package into the puller package with the same eight feeds and file names",
+    "prdRefs": [
+      "FR36",
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F013",
+    "area": "MSP Manager",
+    "commitGroup": "C01",
+    "description": "check returns per-feed total and selected counts using OData $count without downloading records",
+    "prdRefs": [
+      "FR3",
+      "FR37"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F014",
+    "area": "MSP Manager",
+    "commitGroup": "C01",
+    "description": "since is applied as an OData filter on the ticket feed and comments are closed over the selected tickets",
+    "prdRefs": [
+      "FR38"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F015",
+    "area": "MSP Manager",
+    "commitGroup": "C01",
+    "description": "A 401 fails as credentials refused and a 403 as the Read data via Public API permission missing",
+    "prdRefs": [
+      "FR39"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F016",
+    "area": "CLI",
+    "commitGroup": "C01",
+    "description": "alga-migrate pull <source> <out-dir> runs any registered puller with --since and --exclude-board; alga-migrate mspmanager pull remains as an alias",
+    "prdRefs": [
+      "FR49"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F017",
+    "area": "Connections",
+    "commitGroup": "C02",
+    "description": "migration_source_connections stores id, source type, name, non-secret summary, creator and last-used time per tenant",
+    "prdRefs": [
+      "FR13"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F018",
+    "area": "Connections",
+    "commitGroup": "C02",
+    "description": "Secret fields are written only to the tenant secret provider under a key derived from the connection id",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F019",
+    "area": "Connections",
+    "commitGroup": "C02",
+    "description": "Removing a connection deletes its record and its secret and is refused while a job using it is connecting or pulling",
+    "prdRefs": [
+      "FR16"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F020",
+    "area": "Connections",
+    "commitGroup": "C02",
+    "description": "Listing, using and removing connections requires import_export:manage",
+    "prdRefs": [
+      "FR19"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F021",
+    "area": "Schema",
+    "commitGroup": "C02",
+    "description": "migration_jobs gains source_origin (default upload), source_connection_id, pull_options and pull_progress; existing rows read as upload",
+    "prdRefs": [
+      "FR12",
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F022",
+    "area": "Job",
+    "commitGroup": "C02",
+    "description": "connecting, pull_review and pulling states precede uploaded, each with a badge and label; connecting and pulling are transient for polling",
+    "prdRefs": [
+      "FR21"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F023",
+    "area": "Job",
+    "commitGroup": "C02",
+    "description": "Pull failure codes join the migration failure vocabulary, each with operator-facing copy",
+    "prdRefs": [
+      "FR17",
+      "FR25"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F024",
+    "area": "API",
+    "commitGroup": "C02",
+    "description": "POST /api/migrations/jobs accepts a new connection or a connectionId for a source type with a puller, and refuses files together with a connection",
+    "prdRefs": [
+      "FR20"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F025",
+    "area": "API",
+    "commitGroup": "C02",
+    "description": "A connection is validated against the puller's field descriptors: required fields, types, no unknown fields",
+    "prdRefs": [
+      "FR20"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F026",
+    "area": "API",
+    "commitGroup": "C02",
+    "description": "The job row and job payload carry ids only; no secret value reaches a database row",
+    "prdRefs": [
+      "FR15",
+      "FR18"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F027",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "A migration_pull job is registered through IJobRunner and runs check, stopping in pull_review",
+    "prdRefs": [
+      "FR21"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F028",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "In EE migration_pull executes natively in the Temporal worker: it is absent from the forwarded job types and the web server registers no handler for it",
+    "prdRefs": [
+      "FR23",
+      "NFR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F029",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "In CE the pull runs under pg-boss in the server process with no synchronous step that blocks the event loop; the weaker guarantee is documented",
+    "prdRefs": [
+      "NFR3"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F030",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "pull_review stores per-feed total and selected counts and option choices, and recomputes them when the operator changes options",
+    "prdRefs": [
+      "FR3",
+      "FR12"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F031",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "A selection above the AMP row limits cannot be started; the response states the limit and the selected count",
+    "prdRefs": [
+      "FR26"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F032",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "Starting the pull schedules the second phase, which streams each feed into object storage as tenant-owned part files",
+    "prdRefs": [
+      "FR21",
+      "FR22"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F033",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "A checkpoint is recorded after each stored batch and a retry or worker restart resumes from it without re-downloading stored parts",
+    "prdRefs": [
+      "FR24"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F034",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "Each attempt reads the credential afresh from the secret provider; a removed connection fails with source_connection_removed",
+    "prdRefs": [
+      "FR15",
+      "FR17"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F035",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "A pull has no total time limit; it fails when no batch is stored for the idle period or one request exceeds its limit after bounded retries",
+    "prdRefs": [
+      "FR25"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F036",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "Per-feed progress is written to the job row at a throttled interval",
+    "prdRefs": [
+      "FR27"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F037",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "Cancelling in connecting, pull_review or pulling aborts in-flight work, removes stored parts and leaves the job cancelled",
+    "prdRefs": [
+      "FR28"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F038",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "On completion the parts become the job's sources, the state becomes uploaded and migration_prepare is scheduled",
+    "prdRefs": [
+      "FR29"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F039",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "migration_prepare assembles a feed's parts into the single file the connector expects while streaming to disk",
+    "prdRefs": [
+      "FR22",
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F040",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "A source error message is scrubbed of secret values before it is stored or logged",
+    "prdRefs": [
+      "FR18"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F041",
+    "area": "Pull job",
+    "commitGroup": "C03",
+    "description": "At most one pull runs per tenant at a time",
+    "prdRefs": [
+      "NFR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F042",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "A source with a puller shows Connect and Upload files tabs; a source without one shows upload only",
+    "prdRefs": [
+      "FR1"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F043",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "The connection form renders from the puller's field descriptors; secret fields are never prefilled or echoed",
+    "prdRefs": [
+      "FR2"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F044",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "A credential notice on the Connect tab states where credentials are stored, that they are encrypted, how long they are kept and where to remove them",
+    "prdRefs": [
+      "FR14"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F045",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "A what-you-need block per source states the required permission and, for SQL sources, the pull runners' current outbound addresses with a note that they can change",
+    "prdRefs": [
+      "FR34a",
+      "FR34b"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F046",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "The review step shows counts per feed, a since date and board checkboxes with ticket counts, updates counts on change and disables Start pull above the limits with an explanation",
+    "prdRefs": [
+      "FR9",
+      "FR10",
+      "FR26"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F047",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "The job page shows a feed table with source count, selected count, records received and state, plus the options used, and keeps it after the pull",
+    "prdRefs": [
+      "FR12",
+      "FR27"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F048",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "A failed pull shows its cause and a Try again action that reuses the saved connection",
+    "prdRefs": [
+      "FR15"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F049",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "Saved connections are listed with name, source, summary, creator and last use, with Remove and Pull again",
+    "prdRefs": [
+      "FR13",
+      "FR16"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F050",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "Pull again creates a job with the same source account key and since defaulted to the previous pull's start",
+    "prdRefs": [
+      "FR30"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F051",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "Pulled source files are listed on the job and downloadable like uploaded ones",
+    "prdRefs": [
+      "FR29"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F052",
+    "area": "UI",
+    "commitGroup": "C04",
+    "description": "All pull strings exist in every locale under importExport.migration.pull and errors",
+    "prdRefs": [],
+    "implemented": true
+  },
+  {
+    "id": "F053",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "A streaming SQL Server client emits rows as they arrive and supports TDS 8.0 strict and mandatory encryption",
+    "prdRefs": [
+      "FR42"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F054",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "Large tables are read in keyset batches by primary key with bound parameters, giving a resumable position after every batch",
+    "prdRefs": [
+      "FR45",
+      "FR24"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F055",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "The SQL client resolves the host, refuses non-public addresses and pins the connection to the validated address",
+    "prdRefs": [
+      "FR32"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F056",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "A deployment setting permits private addresses for pulls, is off by default, and is reflected on the Connect tab when on",
+    "prdRefs": [
+      "FR33"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F057",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "Each pull runner looks up its public outbound address from a configurable echo endpoint at start and periodically, and records it with a heartbeat; a deployment setting can list addresses by hand instead",
+    "prdRefs": [
+      "FR34",
+      "FR34d"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F058",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "TLS is required; the connection selects the encryption mode and may opt into trusting the certificate, which is recorded and shown as a warning",
+    "prdRefs": [
+      "FR35"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F059",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "The connection form asks for host, port, database, username, password, encryption mode and trust server certificate",
+    "prdRefs": [
+      "FR41"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F060",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "Six constant SELECT statements over base tables produce the six files the ConnectWise connector reads",
+    "prdRefs": [
+      "FR43",
+      "FR5"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F061",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "The statements carry the known corrections: contact id 0 as null, description from the first problem note, UTC ISO-8601 timestamps, internal flag from the internal-analysis column",
+    "prdRefs": [
+      "FR43"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F062",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "Only bound parameters vary: keyset position, since date and excluded board ids; nothing is concatenated into a statement",
+    "prdRefs": [
+      "FR44"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F063",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "since and excludeBoards filter tickets in the statement and carry to notes by a join; check returns boards with ticket counts",
+    "prdRefs": [
+      "FR46",
+      "FR10"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F064",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "The session requests read-only intent, uses READ UNCOMMITTED and executes only the fixed statements",
+    "prdRefs": [
+      "FR47"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F065",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "check counts each base table and names any table the login cannot read",
+    "prdRefs": [
+      "FR48"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F066",
+    "area": "ConnectWise",
+    "commitGroup": "C05",
+    "description": "The worker image includes the SQL Server driver and the puller loads in it",
+    "prdRefs": [
+      "FR42"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F067",
+    "area": "Extensibility",
+    "commitGroup": "C06",
+    "description": "The HTTP client supports the OAuth 2.0 client-credentials grant, with the token request under the same outbound policy",
+    "prdRefs": [
+      "FR50"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F068",
+    "area": "Extensibility",
+    "commitGroup": "C06",
+    "description": "An adding-a-source document lists every step; a HaloPSA sketch against it needs only new files and registry lines",
+    "prdRefs": [
+      "FR51"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F069",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "A pull records the address it connected from; a refused or timed-out connection fails naming that address, and Try again resumes from the checkpoint",
+    "prdRefs": [
+      "FR34c",
+      "FR24"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F070",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "A deployment setting routes every pull connection through an HTTP CONNECT proxy: HTTP via the client's proxy support, SQL via a tunnel socket handed to the driver with TLS inside; product-side address checks still run first",
+    "prdRefs": [
+      "FR34e"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "F071",
+    "area": "SQL",
+    "commitGroup": "C05",
+    "description": "Proxy authentication refused, proxy unreachable and destination refused by the proxy map to their own failure codes, never to a source credential failure",
+    "prdRefs": [
+      "FR34f"
+    ],
+    "implemented": true
+  }
+]
