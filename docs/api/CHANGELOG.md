@@ -2,6 +2,30 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-14 — Contract template lines get their own endpoints; recurring invoice preview and generate work for API keys; invoice items keep their unit
+
+**Affected endpoints:** new `GET /api/v1/contract-templates`, `GET /api/v1/contract-templates/{templateId}`, `GET|PUT|PATCH /api/v1/contract-templates/{templateId}/lines/{templateLineId}`; `/api/v1/contract-lines` (list, `{id}`, delete, `{id}/fixed-config`); `POST /api/v1/invoices/preview`, `POST /api/v1/invoices/generate`; `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`
+
+A contract template's lines used to be reachable only as hidden rows under `/api/v1/contract-lines`, where editing them could drift from what the template editor showed. Recurring invoice preview and generation failed for API-key callers that held invoice permissions but not `billing:read`, and replacing invoice items dropped their unit of measure.
+
+**Changes:**
+
+- **Contract templates are a separate resource.** `GET /api/v1/contract-templates` lists templates (paginated, `page`, `limit` up to 100, optional `status` and `search`) and needs `billing:read`. `GET /api/v1/contract-templates/{templateId}` returns the template with its lines. `GET /api/v1/contract-templates/{templateId}/lines/{templateLineId}` reads one line, and `PUT` or `PATCH` on the same path updates it (needs `billing:update`). The update body is strict and accepts `template_line_name` (or `contract_line_name`), `billing_frequency`, `billing_timing`, `cadence_owner`, `base_rate` (or `custom_rate`), `enable_proration`, `billing_cycle_alignment`, `invoice_line_description`, `invoice_line_subtitle`, `minimum_billable_time`, `round_up_to_nearest` and `is_active`; sending both aliases with different values returns `400 VALIDATION_ERROR`. These are the same values the template editor in the web app reads and writes, including proration on Fixed template lines.
+- **`/api/v1/contract-lines` no longer exposes template lines.** Listings leave them out. Reading, updating or deleting a template line through `/api/v1/contract-lines/{id}`, or reading its fixed configuration, returns `409 Conflict` with code `CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT`; the details carry `template_id` and `template_line_id`, and the message names the `/api/v1/contract-templates/...` path to use instead. Editing a client's contract lines never changes the source template.
+- **Recurring invoice preview and generate.** Both endpoints now require `invoice:create` or `invoice:generate` (preview previously checked only `invoice:read`). For a delegated API key, both the key's principal and the effective user must hold the permission. The request runs with the API key's user context, so downstream billing steps such as tax-source resolution no longer fail with a nested `billing:read` check. A permission failure in preview returns `403` instead of a generic error.
+- **Invoice items carry `unit_code` and `unit_label`.** Both are optional and nullable on items sent to `POST /api/v1/invoices` and `PUT /api/v1/invoices/{id}`. `unit_code` must be a known UN/ECE Rec 20 code (for example `C62` or `HUR`). When a value is omitted it is taken from the linked service in the catalog, and when neither is available the unit is `C62` / `Each`. Replacing a draft's items no longer resets their units.
+
+## 2026-12-13 — `checkout.*` webhook events for requested checkouts and check-in requests
+
+**Affected:** outbound webhooks (`event_types`, `payload_fields.checkout`, `event_filter.entity_types`); `GET /api/v1/webhooks/events`
+
+**Changes:**
+
+- New events `checkout.requested`, `checkout.approved`, `checkout.rejected` and `checkout.checkin_requested`, delivered with the `checkout` payload entity. `checkout_id` is always included; `event_filter.entity_ids` matches the checkout, asset or client.
+- New selectable checkout payload fields: `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, `checkin_requested_at`.
+- Approving or rejecting needs the new `asset_checkout:approve` permission. With the tenant's strict custody setting on (off by default), the holder of a checkout cannot check it in or transfer it, and a pending check-in request can be completed only by a different user holding `asset_checkout:approve`.
+- See "Checkout Request and Approval Webhooks" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
 ## 2026-12-08 — Ticket webhooks carry `ticket_origin` and `source`
 
 **Affected:** outbound ticket webhooks (`ticket.*` events), `payload_fields.ticket`, `event_filter` conditions; workflow action `tickets.find`
