@@ -170,6 +170,8 @@ describe('asset.checkin_due domain event', () => {
   });
 
   it('emits through the ledger with the checkout as entity, the phase + expected date as cycle key, and the phase in the payload', async () => {
+    emitOnce.mockClear(); // vitest shuffles test order; the holder-name test also calls these mocks
+    vi.mocked(buildAssetCheckinDuePayload).mockClear();
     const [reminder, due] = checkinDueOccurrencesFor(row());
     await assetCheckinDueSource.domainEvent!.emitOnce({} as any, 'tenant-1', reminder, 0);
     await assetCheckinDueSource.domainEvent!.emitOnce({} as any, 'tenant-1', due, 0);

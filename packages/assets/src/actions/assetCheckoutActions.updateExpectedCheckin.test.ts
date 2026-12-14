@@ -91,6 +91,6 @@ describe('updateAssetCheckoutExpectedCheckin (F028)', () => {
     const { AssetCheckoutError } = await import('@alga-psa/shared/models/assetCheckoutModel');
     h.updateExpected.mockRejectedValueOnce(new AssetCheckoutError('checkout_not_open' as never, 'Checkout "co-1" is not open'));
     const result = await updateAssetCheckoutExpectedCheckin('co-1', '2026-12-27');
-    expect(result).toMatchObject({ actionError: expect.stringContaining('not open') });
+    expect(result).toMatchObject({ actionError: expect.stringContaining('no longer open') });
   });
 });
