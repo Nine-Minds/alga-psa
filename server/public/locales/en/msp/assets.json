@@ -2622,7 +2622,22 @@
     "holderRow": {
       "heldBy": "Held by",
       "available": "Available",
-      "dueDate": "Due {{date}}"
+      "dueDate": "Due {{date}}",
+      "editDueDate": "Edit expected check-in date",
+      "editDueDateShort": "Edit",
+      "setDueDate": "Set due date"
+    },
+    "editExpectedCheckin": {
+      "title": "Edit expected check-in",
+      "dateLabel": "Expected check-in date",
+      "heldBy": "Held by:",
+      "submit": "Save",
+      "submitting": "Saving...",
+      "success": "Expected check-in date updated",
+      "errors": {
+        "dateRequired": "Choose an expected check-in date.",
+        "failed": "Failed to update the expected check-in date."
+      }
     },
     "checkOut": {
       "title": "Check out asset",

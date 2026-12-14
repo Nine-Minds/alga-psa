@@ -226,8 +226,17 @@ async function renderProducts() {
 describe('ProductsManager bulk selection', () => {
   it('debounces typed searches and resets pagination and selection', async () => {
     await renderProducts();
+    // Hold the page-3 response: the table shows a spinner instead of rows until it arrives,
+    // so the row checkbox must be awaited rather than assumed once the fetch has started.
+    let resolvePage3!: (value: unknown) => void;
+    getServicesMock.mockImplementationOnce(() => new Promise((resolve) => { resolvePage3 = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
     await waitFor(() => expect(getServicesMock).toHaveBeenLastCalledWith(3, 10, expect.anything()));
+    expect(rowCheckbox('prod-1')).toBeNull();
+    await act(async () => {
+      resolvePage3({ services: products, totalCount: products.length, page: 3, pageSize: 10 });
+    });
+    await waitFor(() => expect(rowCheckbox('prod-1')).not.toBeNull());
     fireEvent.click(rowCheckbox('prod-1'));
     await screen.findByText('1 selected');
     getServicesMock.mockClear();

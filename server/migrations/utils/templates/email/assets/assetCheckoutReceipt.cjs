@@ -22,6 +22,7 @@ const COPY = {
   it: { subject: 'Ricevuta di consegna: {{asset.name}}', headerLabel: 'Ricevuta di consegna', intro: '<strong>{{asset.name}}</strong> le è stato consegnato.', closing: 'La preghiamo di custodirlo con cura e di restituirlo al termine dell\'utilizzo.' },
   pl: { subject: 'Potwierdzenie wydania: {{asset.name}}', headerLabel: 'Potwierdzenie wydania', intro: 'Zasób <strong>{{asset.name}}</strong> został Ci wydany.', closing: 'Prosimy o jego bezpieczne przechowywanie i zwrot po zakończeniu użytkowania.' },
   pt: { subject: 'Recibo de entrega: {{asset.name}}', headerLabel: 'Recibo de entrega', intro: '<strong>{{asset.name}}</strong> foi entregue a você.', closing: 'Guarde-o em segurança e devolva-o quando terminar de usá-lo.' },
+  af: { subject: 'Bevestiging van uitreiking: {{asset.name}}', headerLabel: 'Bevestiging van uitreiking', intro: '<strong>{{asset.name}}</strong> is aan u uitgereik.', closing: 'Bewaar die bate asseblief veilig en besorg dit terug wanneer u klaar is daarmee.' },
   sv: { subject: 'Utlämningskvitto: {{asset.name}}', headerLabel: 'Utlämningskvitto', intro: '<strong>{{asset.name}}</strong> har lämnats ut till dig.', closing: 'Förvara den säkert och lämna tillbaka den när du är klar.' },
 };
 /* eslint-enable max-len */
