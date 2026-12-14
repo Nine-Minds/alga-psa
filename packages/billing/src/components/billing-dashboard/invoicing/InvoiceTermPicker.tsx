@@ -43,7 +43,7 @@ export function InvoiceTermPicker({ clientId, profileId, snapshot, issue, select
   }, [clientId, profileId]);
 
   if (choices === undefined) return null;
-  if (!choices) return <p role="alert">{t('namedTerms.invalid')}</p>;
+  if (!choices) return <p role="alert">{t('namedTerms.loadFailed')}</p>;
 
   const { catalog, inherited } = choices;
   const labels = paymentTermsLabels(t, catalog);

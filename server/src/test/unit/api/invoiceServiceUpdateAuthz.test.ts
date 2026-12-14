@@ -81,6 +81,14 @@ describe('InvoiceService.update authorization boundary', () => {
     expect(mocks.invoiceUpdate).not.toHaveBeenCalled();
   });
 
+  it('identifies the billing profile restriction on a finalized draft', async () => {
+    mocks.existing.finalized_at = '2026-01-01';
+    await expect(service.update('inv-1', { billing_profile_id: 'profile-2' }, context)).rejects.toMatchObject({
+      statusCode: 409, message: expect.stringContaining('Billing profiles'),
+    });
+    expect(mocks.invoiceUpdate).not.toHaveBeenCalled();
+  });
+
   it('refuses date edits on a non-draft invoice', async () => {
     mocks.existing = { ...mocks.existing, status: 'sent' };
     await expect(service.update('inv-1', { due_date: '2026-02-01' } as any, context)).rejects.toMatchObject({

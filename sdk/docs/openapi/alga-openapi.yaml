@@ -39156,8 +39156,9 @@ paths:
                   type:
                     - string
                     - "null"
-                  description: Built-in term key or active tenant payment term UUID. Null or empty
-                    inherits the tenant default.
+                  description: Choose a built-in key or active tenant payment term UUID. Null or
+                    empty inherits the tenant default. Existing legacy text or
+                    archived terms may be returned unchanged.
                 billing_cycle:
                   type: string
                   enum:

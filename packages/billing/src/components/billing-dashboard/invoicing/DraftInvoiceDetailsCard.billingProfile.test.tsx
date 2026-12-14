@@ -101,6 +101,12 @@ describe('draft invoice details — the profile it bills', () => {
     cleanup();
   });
 
+  it('reports unavailable choices for an inaccessible client or profile', async () => {
+    render(<DraftInvoiceDetailsCard invoice={invoice()} />);
+    expect(await screen.findByText('namedTerms.loadFailed')).toBeTruthy();
+    expect(screen.queryByText('namedTerms.invalid')).toBeNull();
+  });
+
   it('previews a stored calendar rule and offers to restore it after a manual date', async () => {
     const term = { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 }, active: true };
     mocks.loadTerms.mockResolvedValue({ catalog: [term], inherited: term, date: '2026-09-25' });

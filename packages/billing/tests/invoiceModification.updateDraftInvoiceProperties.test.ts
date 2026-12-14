@@ -225,6 +225,19 @@ describe('updateDraftInvoiceProperties', () => {
     );
   });
 
+  it('reports a stale payment term without updating the draft', async () => {
+    const { InvalidPaymentTermError } = await import('@alga-psa/shared/billingClients/paymentTermValidation');
+    const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
+    resolveInvoiceBillingTermsMock.mockRejectedValueOnce(new InvalidPaymentTermError());
+    await expect(updateDraftInvoiceProperties('invoice-1', {
+      invoiceNumber: 'INV-1001', invoiceDate: '2026-04-20', paymentTermId: 'net_14',
+    })).resolves.toMatchObject({ messageKey: 'msp/invoicing:manualInvoices.errors.INVALID_PAYMENT_TERM' });
+    // The header update precedes term resolution. Rejecting the transaction
+    // rolls it back before the action converts the error for the editor.
+    const { withTransaction } = await import('@alga-psa/db');
+    await expect(vi.mocked(withTransaction).mock.results.at(-1)?.value).rejects.toBeInstanceOf(InvalidPaymentTermError);
+  });
+
   it('updates invoice number and dates for draft invoices', async () => {
     const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
 

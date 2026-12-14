@@ -15,6 +15,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { z } from 'zod';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
@@ -295,6 +296,10 @@ export const generateManualInvoice = withAuth(async (
       };
     });
   } catch (error) {
+    if (error instanceof InvalidPaymentTermError) {
+      return handledManualInvoiceFailure('INVALID_PAYMENT_TERM', error.message, context);
+    }
+
     if (error instanceof ManualInvoiceError) {
       return handledManualInvoiceFailure(
         error.code,

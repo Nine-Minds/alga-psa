@@ -114,6 +114,7 @@ describe('ManualInvoices i18n wiring contract', () => {
       'NO_BILLING_EMAIL',
       'CLIENT_NOT_FOUND',
       'SERVICE_NOT_FOUND',
+      'INVALID_PAYMENT_TERM',
       'INVALID_QUANTITY',
       'NO_TAX_RATE',
       'DISCOUNT_TARGET_NOT_FOUND',

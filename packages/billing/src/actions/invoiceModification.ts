@@ -1135,7 +1135,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     }
   }).catch((error: unknown) => {
     if (!(error instanceof InvalidPaymentTermError)) throw error;
-    expectedError = actionError(error.message, 'features/billing:namedTerms.invalid');
+    expectedError = actionError(error.message, 'msp/invoicing:manualInvoices.errors.INVALID_PAYMENT_TERM');
   });
 
   if (expectedError) {

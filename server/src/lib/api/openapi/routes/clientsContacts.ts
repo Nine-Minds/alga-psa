@@ -98,6 +98,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const ClientUpdateBody = ClientBody.omit({ email: true, phone_no: true, address: true }).extend({
+    payment_terms: zOpenApi.string().nullable().optional().describe(
+      'Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged.',
+    ),
     deactivate_contacts: zOpenApi.boolean().optional().describe(
       'With is_inactive=true: also deactivate the client\'s contacts and their portal users (default true). Requires contact:update when true.',
     ),
