@@ -108,7 +108,7 @@ async function resolveEquipmentCheckout(ctx: MappingResolveContext): Promise<Res
 
   // A re-run of the mapping finds its own earlier request; that is not an unavailable item.
   const answerRef = parseEquipmentRef(answer);
-  if (answerRef && (await findExistingRequest(knex, tenant, answerRef, contact.contact_name_id))) {
+  if (answerRef && (await findExistingRequest(knex, tenant, answerRef, contact.contact_name_id, submission.submissionId))) {
     const recorded = readEquipmentNames(submission.submittedPayload)[formatEquipmentRef(answerRef)];
     // `resolved_target_ref` is a uuid column: the target is the item id, its kind comes from the answer.
     return { ok: true, targetRef: answerRef.id, targetDisplay: recorded ?? '' };
