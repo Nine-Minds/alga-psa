@@ -1,6 +1,7 @@
 'use server'
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -1716,6 +1717,7 @@ export const findClientsByNames = withAuth(async (
 export interface ImportClientResult {
   success: boolean;
   message: string;
+  warnings?: string[];
   client?: IClient;
   originalData: Record<string, any>;
   skipped?: boolean;
@@ -1814,6 +1816,9 @@ export const importClientsFromCSV = withAuth(async (
     .select('default_currency_code')
     .first();
   const tenantDefaultCurrencyCode = tenantDefaultBillingSettings?.default_currency_code || 'USD';
+
+  const terms = clientsData.some(row => String(row.payment_terms ?? '').trim())
+    ? await listPaymentTerms(db, tenant) : [];
 
   type ImportCountry = { code: string; name: string };
   const countries = await tenantScopedTable(db, 'countries', tenant)
@@ -1930,6 +1935,10 @@ export const importClientsFromCSV = withAuth(async (
       let savedClient: IClient | undefined;
       let created = false;
       let skipped = false;
+      const rawTerm = String(clientData.payment_terms ?? '').trim();
+      const key = rawTerm.toLowerCase();
+      let termId = terms.find(term => term.id === key)?.id
+        ?? terms.find(term => term.name.toLowerCase() === key)?.id;
 
       await withTransaction(db, async (trx: Knex.Transaction) => {
         const existingClient = await tenantScopedTable(trx, 'clients', tenant)
@@ -1941,15 +1950,24 @@ export const importClientsFromCSV = withAuth(async (
           return;
         }
 
+        // The catalog may have changed since the batch started. Lock the active
+        // assignment for this row, ignoring a term archived in the meantime.
+        if (termId) {
+          try {
+            await assertPaymentTermAssignment(trx, tenant, termId);
+          } catch (error) {
+            if (!(error instanceof InvalidPaymentTermError)) throw error;
+            termId = undefined;
+          }
+        }
+
         if (existingClient) {
           // Map CSV fields onto real clients columns only — location data lives
           // in client_locations, and tenant must never be part of the SET list.
           const updateData: Record<string, any> = {
             updated_at: new Date().toISOString()
           };
-          if (clientData.payment_terms !== undefined) {
-            await assertPaymentTermAssignment(trx, tenant, clientData.payment_terms, existingClient.payment_terms);
-          }
+          if (termId) updateData.payment_terms = termId;
           if (clientData.website !== undefined || clientData.url !== undefined) {
             updateData.url = clientData.website || clientData.url || '';
           }
@@ -2048,7 +2066,7 @@ export const importClientsFromCSV = withAuth(async (
             tenant: tenant,
             properties: properties,
             account_manager_id: clientData.account_manager_id === '' ? null : clientData.account_manager_id,
-            payment_terms: clientData.payment_terms || '',
+            payment_terms: termId ?? '',
             billing_cycle: clientData.billing_cycle || 'monthly',
             credit_limit: clientData.credit_limit || 0,
             preferred_payment_method: clientData.preferred_payment_method || '',
@@ -2143,9 +2161,15 @@ export const importClientsFromCSV = withAuth(async (
         }
       }
 
+      const warning = rawTerm && !termId ? await localizeActionError({
+        actionError: `Ignored unknown payment term “${rawTerm}”.`,
+        messageKey: 'msp/clients:errors.billingProfile.ignoredPaymentTerm',
+        messageParams: { value: rawTerm },
+      }) : undefined;
       results.push({
         success: true,
         message: created ? 'Client created' : 'Client updated',
+        ...(warning && { warnings: [warning.actionError] }),
         client: savedClient,
         originalData: clientData
       });

@@ -20,7 +20,7 @@ it('checks new assignments at the shared client insert, including clones and CSV
     expect(code.match(/createClientWithDefaults\(/g), file).toHaveLength(inserts);
     expect(code, file).toContain('await assertPaymentTermAssignment(');
   }
-  expect(source('packages/clients/src/actions/clientActions.ts')).toContain('clientData.payment_terms, existingClient.payment_terms');
+  expect(source('packages/clients/src/actions/clientActions.ts')).toContain('await assertPaymentTermAssignment(trx, tenant, termId)');
   expect(source('shared/workflow/runtime/actions/businessOperations/clients.ts')).toContain('payment_terms: source.payment_terms');
 });
 
