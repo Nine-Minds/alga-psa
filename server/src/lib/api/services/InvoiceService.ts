@@ -921,6 +921,11 @@ export class InvoiceService extends BaseService<IInvoice> {
       ) {
         throw new ConflictError('Payment method can only be changed on draft invoices');
       }
+      const billingProfileChanged = data.billing_profile_id !== undefined
+        && data.billing_profile_id !== existing.billing_profile_id;
+      if (billingProfileChanged && existing.status === 'draft' && existing.finalized_at) {
+        throw new ConflictError('Billing profiles cannot be changed on finalized drafts');
+      }
       if (data.billing_profile_id) {
         await this.assertBillingProfileBelongsToClient(
           trx,
@@ -929,10 +934,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           data.billing_profile_id,
         );
       }
-      if (
-        data.billing_profile_id !== undefined
-        && data.billing_profile_id !== existing.billing_profile_id
-      ) {
+      if (billingProfileChanged) {
         const recordedPayment = await tenantDb(trx, context.tenant).table('invoice_payments')
           .where({ invoice_id: id })
           .first('invoice_id');
