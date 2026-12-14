@@ -701,6 +701,119 @@ describe('search ACL SQL predicate', () => {
       ).toEqual(['ticket']);
     });
 
+    it('admits explicit null grants under closedBaseline while denying unnamed and resource=none types across type filter, SQL, and verifier', async () => {
+      const closedGranted = {
+        userId: '00000000-0000-0000-0000-000000000001',
+        tenant: 'tenant-1',
+        permissions: [
+          'ticket:read',
+          'kb:read',
+          'user:read',
+          'invoice:read',
+          'client:read',
+          'project:read',
+        ],
+        isInternal: true,
+        clientAccess: {
+          mode: 'by_resource' as const,
+          clientIdsByResource: {
+            ticket: null,
+            kb_article: null,
+            user: null,
+            tag: null,
+            client: ['10000000-0000-0000-0000-000000000001'],
+            project: [],
+          },
+          closedBaseline: true,
+        },
+      };
+
+      // clientIdsForObjectType preserves explicit null grants and denies unnamed / [] / 'none' types.
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'ticket')).toBeNull();
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'ticket_comment')).toBeNull();
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'kb_article')).toBeNull();
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'user')).toBeNull();
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'tag')).toBeNull();
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'client')).toEqual([
+        '10000000-0000-0000-0000-000000000001',
+      ]);
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'invoice')).toEqual([]);
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'project')).toEqual([]);
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'board')).toEqual([]);
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'category')).toEqual([]);
+      expect(clientIdsForObjectType(closedGranted.clientAccess, 'status')).toEqual([]);
+
+      // filterSearchableTypes admits explicitly granted null resources and drops unnamed / [] / 'none' types.
+      expect(
+        filterSearchableTypes(
+          ['ticket', 'ticket_comment', 'kb_article', 'user', 'tag', 'client', 'invoice', 'project', 'board', 'category', 'status'],
+          closedGranted,
+        ),
+      ).toEqual(['ticket', 'ticket_comment', 'kb_article', 'user', 'tag', 'client']);
+
+      // Empty boardIds still excludes ticket / ticket_comment even when ticket: null is granted.
+      expect(
+        filterSearchableTypes(
+          ['ticket', 'ticket_comment', 'kb_article'],
+          {
+            ...closedGranted,
+            clientAccess: { ...closedGranted.clientAccess, boardIds: [] },
+          },
+        ),
+      ).toEqual(['kb_article']);
+
+      // aclPredicateSql excludes unnamed / [] / 'none' types via NOT (object_type = ANY(?::text[])),
+      // does NOT exclude explicitly granted null resources, and does not dereference null entries.
+      const predicate = aclPredicateSql(closedGranted);
+      expect(predicate.sql).toContain('NOT (object_type = ANY(?::text[]))');
+      // bindings[5] is deniedTypes from clientScopeSql (after the 5 base ACL bindings).
+      const deniedTypesBinding = predicate.bindings[5] as string[];
+      expect(deniedTypesBinding).toEqual(
+        expect.arrayContaining(['invoice', 'invoice_item', 'invoice_annotation', 'project', 'board', 'category', 'status']),
+      );
+      for (const grantedType of ['ticket', 'ticket_comment', 'kb_article', 'user', 'tag', 'client']) {
+        expect(deniedTypesBinding).not.toContain(grantedType);
+      }
+      // Only the array-restricted resource ('client') emits a per-resource client_scope_id clause.
+      expect(predicate.bindings).toContainEqual(['client']);
+      expect(predicate.bindings).not.toContainEqual(['ticket', 'ticket_comment']);
+      expect(predicate.bindings).not.toContainEqual(['kb_article']);
+
+      // verifyResultVisibility admits explicitly granted null resources and rejects unnamed / 'none' types.
+      const noDbKnex = vi.fn(() => {
+        throw new Error('Should not query DB for permissionOnly / unrestricted kb_article / denied rows');
+      });
+      const kbRow = { type: 'kb_article' as const, id: 'kb-1' };
+      const userRow = { type: 'user' as const, id: 'user-1' };
+      const tagRow = { type: 'tag' as const, id: 'tag-1' };
+      const invoiceRow = { type: 'invoice' as const, id: 'inv-1' };
+      const boardRow = { type: 'board' as const, id: 'board-1' };
+      const categoryRow = { type: 'category' as const, id: 'cat-1' };
+      const statusRow = { type: 'status' as const, id: 'Open' };
+
+      const visible = await verifyResultVisibility(noDbKnex as never, closedGranted, [
+        kbRow,
+        userRow,
+        tagRow,
+        invoiceRow,
+        boardRow,
+        categoryRow,
+        statusRow,
+      ]);
+      expect(visible).toEqual([kbRow, userRow, tagRow]);
+
+      // Ticket row with explicit ticket: null grant passes verifyTicket without client-ID rejection.
+      const ticketBuilder: any = {
+        select: () => ticketBuilder,
+        where: () => ticketBuilder,
+        andWhere: () => ticketBuilder,
+        first: async () => ({ ticket_id: 'ticket-1', client_id: '99999999-0000-0000-0000-000000000009', board_id: 'board-1' }),
+      };
+      const ticketKnex = vi.fn(() => ticketBuilder);
+      const ticketRow = { type: 'ticket' as const, id: 'ticket-1' };
+      expect(await verifyResultVisibility(ticketKnex as never, closedGranted, [ticketRow])).toEqual([ticketRow]);
+    });
+
     it('F008 excludes project_task_comment for client-portal principals in both type filter, SQL, and verifier', async () => {
       const portalPrincipal = {
         userId: '00000000-0000-0000-0000-000000000002',

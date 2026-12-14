@@ -23,7 +23,8 @@ vi.mock('@alga-psa/authorization/subject', () => ({
 
 vi.mock('@alga-psa/search/index', () => ({ registeredObjectTypes: () => [] }));
 
-import { intersectClientAccess, resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { clientIdsForObjectType } from '@alga-psa/search/acl';
+import { intersectClientAccess, resolveClientAccess, resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
 
 const knex = { fake: 'knex' } as any;
 const internalUser = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' } as any;
@@ -135,6 +136,136 @@ describe('resolveSearchPrincipal', () => {
       closedBaseline: true,
       clientIdsByResource: expect.objectContaining({ ticket: ['b'], invoice: [] }),
     });
+  });
+
+  it('preserves explicit null grants under closedBaseline in resolveClientAccess and resolveSearchPrincipal', async () => {
+    const restrictedClients = ['client-a'];
+    const deniedInvoice: string[] = [];
+    mocks.resolveReadableScope.mockResolvedValue({
+      clientIdsByResource: {
+        ticket: null,
+        kb_article: null,
+        user: null,
+        client: restrictedClients,
+        invoice: deniedInvoice,
+      },
+      boardIds: ['board-1'],
+      closedBaseline: true,
+      rules: [],
+    });
+
+    const access = await resolveClientAccess(knex, 'tenant-1', internalUser);
+    expect(access).toEqual({
+      mode: 'by_resource',
+      clientIdsByResource: {
+        ticket: null,
+        kb_article: null,
+        user: null,
+        client: ['client-a'],
+        invoice: [],
+      },
+      boardIds: ['board-1'],
+      closedBaseline: true,
+    });
+    // Ensure array entries are copied rather than aliased to scope.clientIdsByResource.
+    if (access.mode === 'by_resource') {
+      expect(access.clientIdsByResource.client).not.toBe(restrictedClients);
+      expect(access.clientIdsByResource.invoice).not.toBe(deniedInvoice);
+    }
+
+    const principal = await resolveSearchPrincipal(knex, 'tenant-1', internalUser);
+    expect(principal.clientAccess).toEqual(access);
+    expect(clientIdsForObjectType(principal.clientAccess, 'ticket')).toBeNull();
+    expect(clientIdsForObjectType(principal.clientAccess, 'ticket_comment')).toBeNull();
+    expect(clientIdsForObjectType(principal.clientAccess, 'kb_article')).toBeNull();
+    expect(clientIdsForObjectType(principal.clientAccess, 'user')).toBeNull();
+    expect(clientIdsForObjectType(principal.clientAccess, 'client')).toEqual(['client-a']);
+    expect(clientIdsForObjectType(principal.clientAccess, 'invoice')).toEqual([]);
+    expect(clientIdsForObjectType(principal.clientAccess, 'project')).toEqual([]);
+    expect(clientIdsForObjectType(principal.clientAccess, 'board')).toEqual([]);
+    expect(clientIdsForObjectType(principal.clientAccess, 'category')).toEqual([]);
+    expect(clientIdsForObjectType(principal.clientAccess, 'status')).toEqual([]);
+  });
+
+  it('intersectClientAccess preserves explicit null grants under closedBaseline across closed+open, closed+closed, and all fast paths', () => {
+    const closedA = {
+      mode: 'by_resource' as const,
+      clientIdsByResource: {
+        ticket: null,
+        kb_article: null,
+        user: null,
+        client: null,
+        invoice: [],
+      },
+      closedBaseline: true,
+    };
+    const openB = {
+      mode: 'by_resource' as const,
+      clientIdsByResource: {
+        client: ['client-a'],
+      },
+    };
+    const closedB = {
+      mode: 'by_resource' as const,
+      clientIdsByResource: {
+        ticket: null,
+        kb_article: [],
+        client: ['client-a'],
+      },
+      closedBaseline: true,
+    };
+
+    // closed + open: null ∩ null -> null, null ∩ ['client-a'] -> ['client-a'], absent/[] under closed -> []
+    const closedWithOpen = intersectClientAccess(closedA, openB);
+    expect(closedWithOpen).toMatchObject({
+      mode: 'by_resource',
+      closedBaseline: true,
+      clientIdsByResource: expect.objectContaining({
+        ticket: null,
+        kb_article: null,
+        user: null,
+        client: ['client-a'],
+        invoice: [],
+        project: [],
+      }),
+    });
+    expect(clientIdsForObjectType(closedWithOpen, 'ticket')).toBeNull();
+    expect(clientIdsForObjectType(closedWithOpen, 'kb_article')).toBeNull();
+    expect(clientIdsForObjectType(closedWithOpen, 'board')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithOpen, 'category')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithOpen, 'status')).toEqual([]);
+
+    // closed + closed:
+    // - ticket: null ∩ null -> null
+    // - kb_article: null ∩ [] -> []
+    // - user: null ∩ absent (closed) -> []
+    // - client: null ∩ ['client-a'] -> ['client-a']
+    // - invoice: [] ∩ absent -> []
+    const closedWithClosed = intersectClientAccess(closedA, closedB);
+    expect(closedWithClosed).toMatchObject({
+      mode: 'by_resource',
+      closedBaseline: true,
+      clientIdsByResource: expect.objectContaining({
+        ticket: null,
+        kb_article: [],
+        user: [],
+        client: ['client-a'],
+        invoice: [],
+      }),
+    });
+    expect(clientIdsForObjectType(closedWithClosed, 'ticket')).toBeNull();
+    expect(clientIdsForObjectType(closedWithClosed, 'kb_article')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithClosed, 'user')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithClosed, 'client')).toEqual(['client-a']);
+    expect(clientIdsForObjectType(closedWithClosed, 'board')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithClosed, 'category')).toEqual([]);
+    expect(clientIdsForObjectType(closedWithClosed, 'status')).toEqual([]);
+
+    // all fast paths preserve closedBaseline and explicit null grants
+    const allWithClosed = intersectClientAccess({ mode: 'all', boardIds: ['board-1'] }, closedA);
+    expect(allWithClosed).toEqual({ ...closedA, boardIds: ['board-1'] });
+    const closedWithAll = intersectClientAccess(closedA, { mode: 'all', boardIds: ['board-2'] });
+    expect(closedWithAll).toEqual({ ...closedA, boardIds: ['board-2'] });
   });
 
   it('T012 verifies every search consumer routes through the shared principal builder (no duplicate typeahead principal)', () => {

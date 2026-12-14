@@ -235,11 +235,16 @@ export function intersectClientAccess(a: ClientAccess, b: ClientAccess): ClientA
     (a.mode === 'by_resource' && Boolean(a.closedBaseline))
     || (b.mode === 'by_resource' && Boolean(b.closedBaseline));
 
-  const clientIdsByResource: Record<string, string[]> = {};
+  const clientIdsByResource: Record<string, string[] | null> = {};
   for (const resource of SEARCH_CLIENT_RESOURCES) {
     const idsA = clientIdsForResourceFromAccess(a, resource);
     const idsB = clientIdsForResourceFromAccess(b, resource);
-    if (idsA === null && idsB === null) continue;
+    if (idsA === null && idsB === null) {
+      if (closedBaseline) {
+        clientIdsByResource[resource] = null;
+      }
+      continue;
+    }
     if (idsA === null) {
       clientIdsByResource[resource] = [...idsB!];
     } else if (idsB === null) {
@@ -304,17 +309,29 @@ export async function resolveClientAccess(
       requestCache,
     });
     const boards = scope.boardIds === null ? {} : { boardIds: scope.boardIds };
+    const closedBaseline = Boolean(scope.closedBaseline);
     const restricted = Object.entries(scope.clientIdsByResource)
       .filter((entry): entry is [string, string[]] => entry[1] !== null);
-    const closedBaseline = Boolean(scope.closedBaseline);
 
-    const access: ClientAccess =
-      restricted.length === 0 && !closedBaseline
+    const access: ClientAccess = closedBaseline
+      ? {
+          mode: 'by_resource',
+          clientIdsByResource: Object.fromEntries(
+            Object.entries(scope.clientIdsByResource).map(([resource, clientIds]) => [
+              resource,
+              clientIds === null ? null : [...clientIds],
+            ]),
+          ),
+          closedBaseline: true,
+          ...boards,
+        }
+      : restricted.length === 0
         ? { mode: 'all', ...boards }
         : {
             mode: 'by_resource',
-            clientIdsByResource: Object.fromEntries(restricted),
-            ...(closedBaseline ? { closedBaseline: true } : {}),
+            clientIdsByResource: Object.fromEntries(
+              restricted.map(([resource, clientIds]) => [resource, [...clientIds]]),
+            ),
             ...boards,
           };
 

@@ -75,9 +75,11 @@ export interface ComposedAclHints {
  * - `denied`: fail-closed deny-all (e.g., rule-load fault or zero-access principal).
  * - `scoped`: client-portal users limited to `clientIds` on every client-owned object type.
  * - `by_resource`: internal/API principal whose authorization-bundle rules restrict clients per
- *   resource (`SEARCH_TYPE_RESOURCE`). An empty array means nothing of that resource is readable;
- *   when `closedBaseline` is true, any resource absent from `clientIdsByResource` (or `'none'`)
- *   also evaluates to deny-all (`[]`).
+ *   resource (`SEARCH_TYPE_RESOURCE`):
+ *   - `null` entry: resource is explicitly granted with no client-ID restriction.
+ *   - `[]` entry: resource is denied (nothing of that resource is readable).
+ *   - absent resource (or `policy.resource === 'none'`): denied (`[]`) when `closedBaseline` is
+ *     `true`, unrestricted (`null`) otherwise.
  *
  * `boardIds` is an independent restriction on ticket / ticket_comment rows.
  */
@@ -87,7 +89,7 @@ export type ClientAccess =
   | { mode: 'scoped'; clientIds: string[]; boardIds?: string[] }
   | {
       mode: 'by_resource';
-      clientIdsByResource: Readonly<Record<string, readonly string[]>>;
+      clientIdsByResource: Readonly<Record<string, readonly string[] | null>>;
       boardIds?: string[];
       closedBaseline?: boolean;
     };
@@ -267,7 +269,7 @@ function clientScopeSql(access: ClientAccess): SqlFragment {
   }
 
   for (const [resource, clientIds] of Object.entries(access.clientIdsByResource)) {
-    if (clientIds.length === 0) continue;
+    if (clientIds === null || clientIds.length === 0) continue;
     const types = Object.entries(SEARCH_TYPE_RESOURCE).filter(([, r]) => r === resource).map(([type]) => type);
     if (types.length === 0) continue;
     clauses.push(`(NOT (object_type = ANY(?::text[])) OR ${NULL_SCOPE_OR_IN_SET})`);

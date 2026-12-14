@@ -1467,4 +1467,378 @@ describe('search record-level authorization, redaction, portal visibility & REST
       }
     }
   }, HOOK_TIMEOUT);
+
+  it('admits closed-baseline ticket:read grants using assigned or selected_boards without a client template while denying unnamed and reference types', async () => {
+    const term = 'closedticketnonclienttoken';
+    const assignedTech = await seedUser('tech-closed-assigned', [...ALL_MSP_PERMISSIONS, ['kb', 'read'], ['user', 'read']]);
+    const boardTech = await seedUser('tech-closed-board', [...ALL_MSP_PERMISSIONS, ['kb', 'read'], ['user', 'read']]);
+    const otherTech = await seedUser('tech-closed-other', ALL_MSP_PERMISSIONS);
+
+    const assignedBoardATicket = randomUUID();
+    const assignedBoardBTicket = randomUUID();
+    const unassignedBoardATicket = randomUUID();
+    await insertRow('tickets', {
+      ticket_id: assignedBoardATicket,
+      ticket_number: 'CB-101',
+      title: `${term} assigned boardA`,
+      client_id: clientA,
+      board_id: boardA,
+      assigned_to: assignedTech.user_id,
+    });
+    await insertRow('tickets', {
+      ticket_id: assignedBoardBTicket,
+      ticket_number: 'CB-102',
+      title: `${term} assigned boardB`,
+      client_id: clientB,
+      board_id: boardB,
+      assigned_to: assignedTech.user_id,
+    });
+    await insertRow('tickets', {
+      ticket_id: unassignedBoardATicket,
+      ticket_number: 'CB-103',
+      title: `${term} unassigned boardA`,
+      client_id: clientA,
+      board_id: boardA,
+      assigned_to: otherTech.user_id,
+    });
+
+    const invoiceId = randomUUID();
+    await insertRow('invoices', {
+      invoice_id: invoiceId,
+      invoice_number: `INV-${term.slice(0, 8)}`,
+      invoice_date: '2026-01-10',
+      due_date: '2026-02-10',
+      total_amount: 100,
+      subtotal: 100,
+      tax: 0,
+      status: 'draft',
+      is_manual: true,
+      is_prepayment: false,
+      client_id: clientA,
+      currency_code: 'USD',
+      invoice_type: 'standard',
+      draft_adjustment_revision: 0,
+    });
+    const extraBoardId = randomUUID();
+    await insertRow('boards', {
+      board_id: extraBoardId,
+      board_name: `${term} Board`,
+      client_portal_visible: true,
+    });
+    const statusId = randomUUID();
+    const statusName = `${term}-Status`;
+    await insertRow('statuses', {
+      status_id: statusId,
+      name: statusName,
+      status_type: 'ticket',
+      board_id: boardA,
+      order_number: 998,
+    });
+
+    await indexEntity('ticket', assignedBoardATicket);
+    await indexEntity('ticket', assignedBoardBTicket);
+    await indexEntity('ticket', unassignedBoardATicket);
+    await indexEntity('invoice', invoiceId);
+    await indexEntity('board', extraBoardId);
+    await indexEntity('status', statusId);
+
+    // Closed-baseline bundle #1: ticket:read with `assigned` (no client template).
+    await assignBundle(
+      'user',
+      assignedTech.user_id,
+      [{ resourceType: 'ticket', templateKey: 'assigned' }],
+      'closed',
+    );
+    // Closed-baseline bundle #2: ticket:read with `selected_boards` (no client template).
+    await assignBundle(
+      'user',
+      boardTech.user_id,
+      [{ resourceType: 'ticket', templateKey: 'selected_boards', config: { selectedBoardIds: [boardA] } }],
+      'closed',
+    );
+
+    const searchTypes: SearchObjectType[] = ['ticket', 'invoice', 'board', 'status'];
+
+    const assignedRes = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, assignedTech, { query: term, types: searchTypes, limit: 50 }),
+    );
+    expect(new Set(assignedRes.results.map((r) => r.id))).toEqual(
+      new Set([assignedBoardATicket, assignedBoardBTicket]),
+    );
+    expect(assignedRes.groups.ticket).toBe(2);
+    expect(assignedRes.groups.invoice).toBe(0);
+    expect(assignedRes.groups.board).toBe(0);
+    expect(assignedRes.groups.status).toBe(0);
+    expect(assignedRes.totalCount).toBe(2);
+
+    const assignedTypeahead = await runWithTenant(tenant, () =>
+      runAppTypeaheadSearch(db, tenant, assignedTech, { query: term, types: searchTypes }),
+    );
+    expect(new Set(assignedTypeahead.results.map((r) => r.id))).toEqual(
+      new Set([assignedBoardATicket, assignedBoardBTicket]),
+    );
+    expect(assignedTypeahead.totalCount).toBe(2);
+
+    const boardRes = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, boardTech, { query: term, types: searchTypes, limit: 50 }),
+    );
+    expect(new Set(boardRes.results.map((r) => r.id))).toEqual(
+      new Set([assignedBoardATicket, unassignedBoardATicket]),
+    );
+    expect(boardRes.groups.ticket).toBe(2);
+    expect(boardRes.groups.invoice).toBe(0);
+    expect(boardRes.groups.board).toBe(0);
+    expect(boardRes.groups.status).toBe(0);
+    expect(boardRes.totalCount).toBe(2);
+
+    const boardTypeahead = await runWithTenant(tenant, () =>
+      runAppTypeaheadSearch(db, tenant, boardTech, { query: term, types: searchTypes }),
+    );
+    expect(new Set(boardTypeahead.results.map((r) => r.id))).toEqual(
+      new Set([assignedBoardATicket, unassignedBoardATicket]),
+    );
+    expect(boardTypeahead.totalCount).toBe(2);
+  }, HOOK_TIMEOUT);
+
+  it('admits closed-baseline grants for non-client-owned resources (kb_article and user) while denying unnamed resources', async () => {
+    const term = 'closednonclientownedtoken';
+    const reader = await seedUser('tech-closed-kb-user', [...ALL_MSP_PERMISSIONS, ['kb', 'read'], ['user', 'read']]);
+    const searchableUser = await seedUser(`${term}person`, ALL_MSP_PERMISSIONS);
+
+    const docId = randomUUID();
+    const articleId = randomUUID();
+    await insertRow('documents', {
+      document_id: docId,
+      document_name: `${term} KB Guide`,
+      content: `${term} knowledge base procedure`,
+      user_id: ctx.user.user_id,
+      created_by: ctx.user.user_id,
+      is_client_visible: true,
+    });
+    await insertRow('kb_articles', {
+      article_id: articleId,
+      document_id: docId,
+      slug: `${term}-kb-${articleId.slice(0, 8)}`,
+      audience: 'internal',
+      status: 'published',
+    });
+
+    const invoiceId = randomUUID();
+    await insertRow('invoices', {
+      invoice_id: invoiceId,
+      invoice_number: `INV-${term.slice(0, 8)}`,
+      invoice_date: '2026-01-10',
+      due_date: '2026-02-10',
+      total_amount: 250,
+      subtotal: 250,
+      tax: 0,
+      status: 'draft',
+      is_manual: true,
+      is_prepayment: false,
+      client_id: clientA,
+      currency_code: 'USD',
+      invoice_type: 'standard',
+      draft_adjustment_revision: 0,
+    });
+    const extraBoardId = randomUUID();
+    await insertRow('boards', {
+      board_id: extraBoardId,
+      board_name: `${term} Board`,
+      client_portal_visible: true,
+    });
+
+    await indexEntity('kb_article', articleId);
+    await indexEntity('user', searchableUser.user_id);
+    await indexEntity('invoice', invoiceId);
+    await indexEntity('board', extraBoardId);
+
+    // Use non-client template ('own') on kb_article & user under a closed baseline to exercise
+    // the exact onlyFacet neutralization path (`templateKey: null` with `baseline: 'closed'`).
+    await assignBundle(
+      'user',
+      reader.user_id,
+      [
+        { resourceType: 'kb_article', templateKey: 'own' },
+        { resourceType: 'user', templateKey: 'own' },
+      ],
+      'closed',
+    );
+
+    const searchTypes: SearchObjectType[] = ['kb_article', 'user', 'invoice', 'board'];
+
+    const res = await runWithTenant(tenant, () =>
+      runAppSearch(db, tenant, reader, { query: term, types: searchTypes, limit: 50 }),
+    );
+    expect(new Set(res.results.map((r) => r.id))).toEqual(new Set([articleId, searchableUser.user_id]));
+    expect(res.groups.kb_article).toBe(1);
+    expect(res.groups.user).toBe(1);
+    expect(res.groups.invoice).toBe(0);
+    expect(res.groups.board).toBe(0);
+    expect(res.totalCount).toBe(2);
+
+    const typeahead = await runWithTenant(tenant, () =>
+      runAppTypeaheadSearch(db, tenant, reader, { query: term, types: searchTypes }),
+    );
+    expect(new Set(typeahead.results.map((r) => r.id))).toEqual(new Set([articleId, searchableUser.user_id]));
+    expect(typeahead.totalCount).toBe(2);
+  }, HOOK_TIMEOUT);
+
+  it('preserves granted non-client-restricted resources across act-as principal intersection under closed-baseline bundles', async () => {
+    const term = 'closedactasnonclienttoken';
+    const perms = [...ALL_MSP_PERMISSIONS, ['kb', 'read'], ['user', 'read']] as const;
+    const effectiveHuman = await seedUser('human-closed-actas', perms);
+    const openHuman = await seedUser('human-open-actas', perms);
+    const closedService = await seedUser('svc-closed-actas', perms, { userType: 'service' });
+    const otherTech = await seedUser('other-closed-actas', ALL_MSP_PERMISSIONS);
+    const searchableUser = await seedUser(`${term}directory`, ALL_MSP_PERMISSIONS);
+
+    const allowedTicketId = randomUUID();
+    const wrongBoardTicketId = randomUUID();
+    const unassignedTicketId = randomUUID();
+    await insertRow('tickets', {
+      ticket_id: allowedTicketId,
+      ticket_number: 'CA-101',
+      title: `${term} assigned boardA`,
+      client_id: clientA,
+      board_id: boardA,
+      assigned_to: effectiveHuman.user_id,
+    });
+    await insertRow('tickets', {
+      ticket_id: wrongBoardTicketId,
+      ticket_number: 'CA-102',
+      title: `${term} assigned boardB`,
+      client_id: clientA,
+      board_id: boardB,
+      assigned_to: effectiveHuman.user_id,
+    });
+    await insertRow('tickets', {
+      ticket_id: unassignedTicketId,
+      ticket_number: 'CA-103',
+      title: `${term} unassigned boardA`,
+      client_id: clientA,
+      board_id: boardA,
+      assigned_to: otherTech.user_id,
+    });
+
+    const docId = randomUUID();
+    const articleId = randomUUID();
+    await insertRow('documents', {
+      document_id: docId,
+      document_name: `${term} ActAs KB`,
+      content: `${term} shared knowledge article`,
+      user_id: ctx.user.user_id,
+      created_by: ctx.user.user_id,
+      is_client_visible: true,
+    });
+    await insertRow('kb_articles', {
+      article_id: articleId,
+      document_id: docId,
+      slug: `${term}-actas-kb-${articleId.slice(0, 8)}`,
+      audience: 'internal',
+      status: 'published',
+    });
+
+    const invoiceId = randomUUID();
+    await insertRow('invoices', {
+      invoice_id: invoiceId,
+      invoice_number: `INV-${term.slice(0, 8)}`,
+      invoice_date: '2026-01-10',
+      due_date: '2026-02-10',
+      total_amount: 300,
+      subtotal: 300,
+      tax: 0,
+      status: 'draft',
+      is_manual: true,
+      is_prepayment: false,
+      client_id: clientA,
+      currency_code: 'USD',
+      invoice_type: 'standard',
+      draft_adjustment_revision: 0,
+    });
+
+    await indexEntity('ticket', allowedTicketId);
+    await indexEntity('ticket', wrongBoardTicketId);
+    await indexEntity('ticket', unassignedTicketId);
+    await indexEntity('kb_article', articleId);
+    await indexEntity('user', searchableUser.user_id);
+    await indexEntity('invoice', invoiceId);
+
+    // Effective human: closed bundle granting ticket:read (assigned), kb_article:read (own), user:read (own).
+    await assignBundle(
+      'user',
+      effectiveHuman.user_id,
+      [
+        { resourceType: 'ticket', templateKey: 'assigned' },
+        { resourceType: 'kb_article', templateKey: 'own' },
+        { resourceType: 'user', templateKey: 'own' },
+      ],
+      'closed',
+    );
+    // Acting service principal: closed bundle granting ticket:read (selected_boards: [boardA]) and kb_article:read (own) — NOT user or invoice.
+    await assignBundle(
+      'user',
+      closedService.user_id,
+      [
+        { resourceType: 'ticket', templateKey: 'selected_boards', config: { selectedBoardIds: [boardA] } },
+        { resourceType: 'kb_article', templateKey: 'own' },
+      ],
+      'closed',
+    );
+
+    const searchTypes: SearchObjectType[] = ['ticket', 'kb_article', 'user', 'invoice'];
+
+    // Closed effective human + closed acting service principal:
+    // - ticket: assigned to effectiveHuman AND on boardA -> allowedTicketId only
+    // - kb_article: granted by both -> articleId
+    // - user: denied because acting service principal's closed bundle does not grant user
+    // - invoice: denied by both closed bundles
+    const closedBoth = await runWithTenant(tenant, () =>
+      runAppSearch(
+        db,
+        tenant,
+        { user: effectiveHuman, viaPrincipalUserId: closedService.user_id },
+        { query: term, types: searchTypes, limit: 50 },
+      ),
+    );
+    expect(new Set(closedBoth.results.map((r) => r.id))).toEqual(new Set([allowedTicketId, articleId]));
+    expect(closedBoth.groups.ticket).toBe(1);
+    expect(closedBoth.groups.kb_article).toBe(1);
+    expect(closedBoth.groups.user).toBe(0);
+    expect(closedBoth.groups.invoice).toBe(0);
+    expect(closedBoth.totalCount).toBe(2);
+
+    // Open effective human + closed acting service principal:
+    // - ticket: boardA tickets (allowedTicketId + unassignedTicketId)
+    // - kb_article: articleId
+    // - user & invoice: denied by acting service principal's closed bundle
+    const openPlusClosed = await runWithTenant(tenant, () =>
+      runAppSearch(
+        db,
+        tenant,
+        { user: openHuman, viaPrincipalUserId: closedService.user_id },
+        { query: term, types: searchTypes, limit: 50 },
+      ),
+    );
+    expect(new Set(openPlusClosed.results.map((r) => r.id))).toEqual(
+      new Set([allowedTicketId, unassignedTicketId, articleId]),
+    );
+    expect(openPlusClosed.groups.ticket).toBe(2);
+    expect(openPlusClosed.groups.kb_article).toBe(1);
+    expect(openPlusClosed.groups.user).toBe(0);
+    expect(openPlusClosed.groups.invoice).toBe(0);
+    expect(openPlusClosed.totalCount).toBe(3);
+
+    const openPlusClosedTypeahead = await runWithTenant(tenant, () =>
+      runAppTypeaheadSearch(
+        db,
+        tenant,
+        { user: openHuman, viaPrincipalUserId: closedService.user_id },
+        { query: term, types: searchTypes },
+      ),
+    );
+    expect(new Set(openPlusClosedTypeahead.results.map((r) => r.id))).toEqual(
+      new Set([allowedTicketId, unassignedTicketId, articleId]),
+    );
+    expect(openPlusClosedTypeahead.totalCount).toBe(3);
+  }, HOOK_TIMEOUT);
 });
