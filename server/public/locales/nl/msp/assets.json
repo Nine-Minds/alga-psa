@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Acceptatie vereist",
       "requiresAcceptanceHint": "De houder wordt gevraagd de uitgifteovereenkomst te accepteren.",
       "resend": "Opnieuw verzenden",
-      "resendSuccess": "Acceptatieverzoek opnieuw verzonden",
+      "resendSuccess": "Nieuwe acceptatielink uitgegeven",
       "resendFailed": "Het acceptatieverzoek kon niet opnieuw worden verzonden.",
       "markAccepted": "Markeren als geaccepteerd",
       "markAcceptedTitle": "Uitgifte markeren als geaccepteerd",

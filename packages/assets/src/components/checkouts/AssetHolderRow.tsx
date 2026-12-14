@@ -131,7 +131,7 @@ export function AssetHolderRow({
         toast.error(assetActionErrorMessage(result));
         return;
       }
-      toast.success(t('assetCheckouts.acceptanceControls.resendSuccess', { defaultValue: 'Acceptance request resent' }));
+      toast.success(t('assetCheckouts.acceptanceControls.resendSuccess', { defaultValue: 'New acceptance link issued' }));
       void mutate(matchAssetCacheKeys([assetId]));
     } catch (error) {
       toast.error(

@@ -24,6 +24,12 @@ const HOOK_TIMEOUT = 180_000;
 const state = vi.hoisted(() => ({
   db: null as unknown as Knex,
   published: [] as Array<{ eventType: string; payload: Record<string, any>; idempotencyKey?: string }>,
+  assetCheckoutFlag: true,
+}));
+
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  evaluateFeatureFlag: vi.fn(async () => ({ status: 'evaluated' as const, enabled: state.assetCheckoutFlag })),
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -165,6 +171,7 @@ describe('asset checkout acceptance (T018)', () => {
 
   beforeEach(() => {
     state.published.length = 0;
+    state.assetCheckoutFlag = true;
   });
 
   it('creates a pending request carrying the current agreement version and hash, linked on the checkout (F033)', async () => {
@@ -379,5 +386,32 @@ describe('asset checkout acceptance (T018)', () => {
     await checkIn(db, fx.tenant, checkout.checkout_id, { actorUserId: fx.actorUserId });
     await harness.handleCheckinDueOverdue({ eventType: 'ASSET_CHECKIN_DUE', payload: { ...base, phase: 'overdue' } } as any);
     expect(await table(fx.tenant, 'internal_notifications')).toHaveLength(1);
+  });
+
+  it('creates no overdue notification when asset-checkout is off, even for an open checkout with checked_out_by', async () => {
+    const fx = await seedTenant();
+    const checkout = await checkoutWithAcceptance(fx, 0);
+    const { internalNotificationSubscriberTestHarness: harness } = await import(
+      '../../lib/eventBus/subscribers/internalNotificationSubscriber'
+    );
+    state.assetCheckoutFlag = false;
+    await harness.handleCheckinDueOverdue({
+      eventType: 'ASSET_CHECKIN_DUE',
+      payload: {
+        tenantId: fx.tenant,
+        checkoutId: checkout.checkout_id,
+        itemKind: 'asset',
+        itemId: fx.assetIds[0],
+        assetId: fx.assetIds[0],
+        clientId: fx.clientId,
+        holderKind: 'contact',
+        holderId: fx.contactId,
+        holderName: 'Jane Doe',
+        expectedCheckinAt: '2026-12-01T00:00:00.000Z',
+        daysUntilDue: 0,
+        phase: 'overdue',
+      },
+    } as any);
+    expect(await table(fx.tenant, 'internal_notifications')).toHaveLength(0);
   });
 });

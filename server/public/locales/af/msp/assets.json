@@ -2723,7 +2723,7 @@
       "requiresAcceptanceLabel": "Aanvaarding vereis",
       "requiresAcceptanceHint": "Die houer word gevra om die uitreikooreenkoms te aanvaar.",
       "resend": "Stuur weer",
-      "resendSuccess": "Aanvaardingsversoek weer gestuur",
+      "resendSuccess": "Nuwe aanvaardingskakel uitgereik",
       "resendFailed": "Kon nie die aanvaardingsversoek weer stuur nie.",
       "markAccepted": "Merk as aanvaar",
       "markAcceptedTitle": "Merk uitreiking as aanvaar",

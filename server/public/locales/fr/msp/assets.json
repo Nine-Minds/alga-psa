@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Acceptation requise",
       "requiresAcceptanceHint": "Le détenteur doit accepter l'accord de prêt.",
       "resend": "Renvoyer",
-      "resendSuccess": "Demande d'acceptation renvoyée",
+      "resendSuccess": "Nouveau lien d'acceptation émis",
       "resendFailed": "Échec du renvoi de la demande d'acceptation.",
       "markAccepted": "Marquer comme accepté",
       "markAcceptedTitle": "Marquer le prêt comme accepté",

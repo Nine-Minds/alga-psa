@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Accettazione richiesta",
       "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
       "resend": "Reinvia",
-      "resendSuccess": "Richiesta di accettazione reinviata",
+      "resendSuccess": "Nuovo link di accettazione emesso",
       "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
       "markAccepted": "Segna come accettato",
       "markAcceptedTitle": "Segna l'assegnazione come accettata",

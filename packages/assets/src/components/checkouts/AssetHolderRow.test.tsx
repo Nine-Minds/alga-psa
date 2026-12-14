@@ -6,6 +6,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'react-hot-toast';
 import type { AssetCheckoutRecord } from '@alga-psa/types';
 import { ClientDrawerContext, ContactDrawerContext } from '@alga-psa/ui';
 
@@ -738,6 +739,8 @@ describe('AssetHolderRow acceptance actions (S31 / F035)', () => {
     fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
     await waitFor(() => expect(mockResend).toHaveBeenCalledWith('co-1'));
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    // Resend only issues a new link (no email), so the toast must not claim anything was sent.
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link issued');
   });
 
   it('requires a note to mark accepted, then submits it', async () => {

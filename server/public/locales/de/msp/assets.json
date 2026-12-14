@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Annahme erforderlich",
       "requiresAcceptanceHint": "Der Inhaber wird gebeten, die Ausgabevereinbarung anzunehmen.",
       "resend": "Erneut senden",
-      "resendSuccess": "Annahmeanfrage erneut gesendet",
+      "resendSuccess": "Neuer Annahmelink ausgestellt",
       "resendFailed": "Die Annahmeanfrage konnte nicht erneut gesendet werden.",
       "markAccepted": "Als angenommen markieren",
       "markAcceptedTitle": "Ausgabe als angenommen markieren",

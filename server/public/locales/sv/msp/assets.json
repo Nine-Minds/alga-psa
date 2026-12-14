@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Kräver godkännande",
       "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
       "resend": "Skicka igen",
-      "resendSuccess": "Godkännandebegäran skickades igen",
+      "resendSuccess": "Ny godkännandelänk utfärdad",
       "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
       "markAccepted": "Markera som godkänd",
       "markAcceptedTitle": "Markera utlåningen som godkänd",

@@ -43,6 +43,8 @@ import type {
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import { deliverChatTicketCard } from '@alga-psa/notifications/realtime/chatChannelDelivery';
 import { getCheckoutNotificationContext } from '@alga-psa/shared/models/assetCheckoutModel';
+import { evaluateFeatureFlag } from '@alga-psa/core/features';
+import { ASSET_CHECKOUT_FEATURE_FLAG } from '../../feature-flags/rootFeatureFlagBootstrap';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { deliverCoManagedSeatSharedNoteNotifications } from '../../notifications/coManagedSeatNotifications';
@@ -3983,11 +3985,17 @@ async function handleCheckoutDeclined(event: CheckoutDeclinedEvent, opts?: Inter
  * In-app notification to the MSP user who did the checkout when it goes overdue. Only the `overdue` phase
  * notifies; `reminder` and `due` are ignored. Skips a checkout that has since closed. The date trigger
  * dedupes emissions per checkout and due date, so a re-scan does not repeat the notification.
+ *
+ * Gated on the `asset-checkout` flag for the tenant: due-dated loaners (S28) already emit
+ * `ASSET_CHECKIN_DUE`, so with the flag off (or when evaluation is unavailable or throws) this
+ * creates no notification and flag-off behaviour is unchanged.
  */
 async function handleCheckinDueOverdue(event: AssetCheckinDueEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
   const { tenantId, checkoutId, assetId, holderName, expectedCheckinAt, phase } = event.payload;
   if (phase !== 'overdue') return;
   try {
+    const flag = await evaluateFeatureFlag(ASSET_CHECKOUT_FEATURE_FLAG, { tenantId });
+    if (flag.status !== 'evaluated' || !flag.enabled) return;
     const db = opts?.db ?? await getConnection(tenantId);
     const context = await getCheckoutNotificationContext(db, tenantId, checkoutId);
     if (!context?.checkedOutBy || context.state !== 'open') return;

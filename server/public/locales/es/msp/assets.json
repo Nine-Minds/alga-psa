@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Requiere aceptación",
       "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
       "resend": "Reenviar",
-      "resendSuccess": "Solicitud de aceptación reenviada",
+      "resendSuccess": "Nuevo enlace de aceptación emitido",
       "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
       "markAccepted": "Marcar como aceptado",
       "markAcceptedTitle": "Marcar la salida como aceptada",

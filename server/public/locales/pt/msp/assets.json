@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Exige aceite",
       "requiresAcceptanceHint": "O responsável é solicitado a aceitar o acordo de retirada.",
       "resend": "Reenviar",
-      "resendSuccess": "Solicitação de aceite reenviada",
+      "resendSuccess": "Novo link de aceite emitido",
       "resendFailed": "Falha ao reenviar a solicitação de aceite.",
       "markAccepted": "Marcar como aceito",
       "markAcceptedTitle": "Marcar retirada como aceita",

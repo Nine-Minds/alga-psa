@@ -2746,7 +2746,7 @@
       "requiresAcceptanceLabel": "Wymagana akceptacja",
       "requiresAcceptanceHint": "Posiadacz zostanie poproszony o akceptację umowy wydania.",
       "resend": "Wyślij ponownie",
-      "resendSuccess": "Ponownie wysłano prośbę o akceptację",
+      "resendSuccess": "Wystawiono nowy link akceptacji",
       "resendFailed": "Nie udało się ponownie wysłać prośby o akceptację.",
       "markAccepted": "Oznacz jako zaakceptowane",
       "markAcceptedTitle": "Oznacz wydanie jako zaakceptowane",

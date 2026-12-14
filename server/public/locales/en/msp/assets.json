@@ -2738,7 +2738,7 @@
       "requiresAcceptanceLabel": "Requires acceptance",
       "requiresAcceptanceHint": "The holder is asked to accept the checkout agreement.",
       "resend": "Resend",
-      "resendSuccess": "Acceptance request resent",
+      "resendSuccess": "New acceptance link issued",
       "resendFailed": "Failed to resend the acceptance request.",
       "markAccepted": "Mark accepted",
       "markAcceptedTitle": "Mark checkout accepted",
