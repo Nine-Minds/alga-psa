@@ -9,7 +9,7 @@ import { readAssignedTeamId } from '@alga-psa/shared/lib/tickets/ticketWorkflowE
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { getEventBus } from '../index';
 import {
-  EventType, BaseEvent, EventSchemas, TicketCreatedEvent, TicketUpdatedEvent, TicketClosedEvent, TicketAssignedEvent, TicketAdditionalAgentAssignedEvent, TicketCommentAddedEvent, TicketCommentUpdatedEvent, ProjectCreatedEvent, ProjectAssignedEvent, ProjectTaskAssignedEvent, ProjectTaskAdditionalAgentAssignedEvent, TaskCommentAddedEvent, TaskCommentUpdatedEvent, InvoiceGeneratedEvent, MessageSentEvent, UserMentionedInDocumentEvent, AppointmentRequestCreatedEvent, AppointmentRequestApprovedEvent, AppointmentRequestDeclinedEvent, AppointmentRequestCancelledEvent, CalendarShareGrantedEvent, ProjectMilestoneReadyEvent, ProjectBudgetThresholdReachedEvent, ProjectBudgetExceededEvent
+  EventType, BaseEvent, EventSchemas, TicketCreatedEvent, TicketUpdatedEvent, TicketClosedEvent, TicketAssignedEvent, TicketAdditionalAgentAssignedEvent, TicketCommentAddedEvent, TicketCommentUpdatedEvent, ProjectCreatedEvent, ProjectAssignedEvent, ProjectTaskAssignedEvent, ProjectTaskAdditionalAgentAssignedEvent, TaskCommentAddedEvent, TaskCommentUpdatedEvent, InvoiceGeneratedEvent, MessageSentEvent, UserMentionedInDocumentEvent, AppointmentRequestCreatedEvent, AppointmentRequestApprovedEvent, AppointmentRequestDeclinedEvent, AppointmentRequestCancelledEvent, CalendarShareGrantedEvent, ProjectMilestoneReadyEvent, ProjectBudgetThresholdReachedEvent, ProjectBudgetExceededEvent, CheckoutDeclinedEvent, AssetCheckinDueEvent
 } from '@alga-psa/event-bus/events';
 import { createNotificationFromTemplateInternal } from '@alga-psa/notifications/actions';
 import logger from '@alga-psa/core/logger';
@@ -42,6 +42,7 @@ import type {
   ChatTicketCardTicketSummary,
 } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
 import { deliverChatTicketCard } from '@alga-psa/notifications/realtime/chatChannelDelivery';
+import { getCheckoutNotificationContext } from '@alga-psa/shared/models/assetCheckoutModel';
 import { getAllTicketAssignees } from '@alga-psa/shared/lib/tickets/ticketAssignees';
 import { filterRecipientsWhoCanReadTicket } from '../../notifications/boardNotificationAudience';
 import { deliverCoManagedSeatSharedNoteNotifications } from '../../notifications/coManagedSeatNotifications';
@@ -3948,6 +3949,68 @@ async function handleCalendarShareGranted(event: CalendarShareGrantedEvent): Pro
   }
 }
 
+/**
+ * In-app notification to the MSP user who did the checkout (`checked_out_by`) when the holder declines.
+ * The checkout stays open; this only tells the technician. No recipient (API/system checkout) means no notification.
+ */
+async function handleCheckoutDeclined(event: CheckoutDeclinedEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
+  const { tenantId, checkoutId, assetId, comment } = event.payload;
+  try {
+    const db = opts?.db ?? await getConnection(tenantId);
+    const context = await getCheckoutNotificationContext(db, tenantId, checkoutId);
+    if (!context?.checkedOutBy) return;
+    await createNotificationFromTemplateInternal(db, {
+      tenant: tenantId,
+      user_id: context.checkedOutBy,
+      template_name: 'asset-checkout-declined',
+      type: 'warning',
+      category: 'assets',
+      link: assetId ? `/msp/assets/${assetId}` : '/msp/assets',
+      data: {
+        assetName: context.itemName ?? 'Item',
+        holderName: context.holderName ?? 'The holder',
+        comment: comment ?? '',
+      },
+      metadata: { checkoutId, acceptanceRequestId: event.payload.acceptanceRequestId },
+    });
+  } catch (error) {
+    logger.error('[InternalNotificationSubscriber] Error handling checkout declined', { error, checkoutId, tenantId });
+    if (opts?.propagateErrors) throw error;
+  }
+}
+
+/**
+ * In-app notification to the MSP user who did the checkout when it goes overdue. Only the `overdue` phase
+ * notifies; `reminder` and `due` are ignored. Skips a checkout that has since closed. The date trigger
+ * dedupes emissions per checkout and due date, so a re-scan does not repeat the notification.
+ */
+async function handleCheckinDueOverdue(event: AssetCheckinDueEvent, opts?: InternalNotificationHandlerOptions): Promise<void> {
+  const { tenantId, checkoutId, assetId, holderName, expectedCheckinAt, phase } = event.payload;
+  if (phase !== 'overdue') return;
+  try {
+    const db = opts?.db ?? await getConnection(tenantId);
+    const context = await getCheckoutNotificationContext(db, tenantId, checkoutId);
+    if (!context?.checkedOutBy || context.state !== 'open') return;
+    await createNotificationFromTemplateInternal(db, {
+      tenant: tenantId,
+      user_id: context.checkedOutBy,
+      template_name: 'asset-checkout-overdue',
+      type: 'warning',
+      category: 'assets',
+      link: assetId ? `/msp/assets/${assetId}` : '/msp/assets',
+      data: {
+        assetName: context.itemName ?? 'Item',
+        holderName: holderName ?? context.holderName ?? 'the holder',
+        dueDate: expectedCheckinAt.slice(0, 10),
+      },
+      metadata: { checkoutId, phase },
+    });
+  } catch (error) {
+    logger.error('[InternalNotificationSubscriber] Error handling checkout overdue', { error, checkoutId, tenantId });
+    if (opts?.propagateErrors) throw error;
+  }
+}
+
 async function handleInternalNotificationEvent(event: BaseEvent): Promise<void> {
   const eventSchema = EventSchemas[event.eventType];
   if (!eventSchema) {
@@ -4180,6 +4243,12 @@ async function dispatchInternalNotificationHandlers(
     case 'CALENDAR_SHARE_GRANTED':
       await handleCalendarShareGranted(validatedEvent as CalendarShareGrantedEvent);
       break;
+    case 'CHECKOUT_DECLINED':
+      await handleCheckoutDeclined(validatedEvent as CheckoutDeclinedEvent, opts);
+      break;
+    case 'ASSET_CHECKIN_DUE':
+      await handleCheckinDueOverdue(validatedEvent as AssetCheckinDueEvent, opts);
+      break;
     default:
       // Silently ignore other events
       break;
@@ -4203,6 +4272,8 @@ export const internalNotificationSubscriberTestHarness = {
   handleTransactionalOutboxDelivery,
   handleInternalNotificationEvent,
   handleCalendarShareGranted,
+  handleCheckoutDeclined,
+  handleCheckinDueOverdue,
 };
 
 /**
@@ -4237,7 +4308,9 @@ export async function registerInternalNotificationSubscriber(): Promise<void> {
       'APPOINTMENT_REQUEST_APPROVED',
       'APPOINTMENT_REQUEST_DECLINED',
       'APPOINTMENT_REQUEST_CANCELLED',
-      'CALENDAR_SHARE_GRANTED'
+      'CALENDAR_SHARE_GRANTED',
+      'CHECKOUT_DECLINED',
+      'ASSET_CHECKIN_DUE'
     ];
 
     // Use a dedicated channel for internal notifications
@@ -4285,7 +4358,9 @@ export async function unregisterInternalNotificationSubscriber(): Promise<void> 
       'APPOINTMENT_REQUEST_APPROVED',
       'APPOINTMENT_REQUEST_DECLINED',
       'APPOINTMENT_REQUEST_CANCELLED',
-      'CALENDAR_SHARE_GRANTED'
+      'CALENDAR_SHARE_GRANTED',
+      'CHECKOUT_DECLINED',
+      'ASSET_CHECKIN_DUE'
     ];
 
     const channel = 'internal-notifications';

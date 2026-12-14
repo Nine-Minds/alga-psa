@@ -2733,6 +2733,23 @@
       "checkinPending": "Återlämning begärd, väntar på en godkännare",
       "checkinRequestedBy": "Återlämning begärd av {{name}}",
       "rejectionReason": "Anledning: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Kräver godkännande",
+      "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
+      "resend": "Skicka igen",
+      "resendSuccess": "Godkännandebegäran skickades igen",
+      "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
+      "markAccepted": "Markera som godkänd",
+      "markAcceptedTitle": "Markera utlåningen som godkänd",
+      "markAcceptedDescription": "Registrera att {{name}} godkände utlåningen utanför appen. Ditt namn och anteckningen sparas tillsammans med beslutet.",
+      "noteLabel": "Anteckning",
+      "notePlaceholder": "Hur godkände innehavaren? Till exempel muntligt på plats.",
+      "noteRequired": "Ange en anteckning om hur innehavaren godkände.",
+      "markAcceptedSubmit": "Markera som godkänd",
+      "markAcceptedSubmitting": "Sparar...",
+      "markAcceptedSuccess": "Utlåningen markerades som godkänd",
+      "markAcceptedFailed": "Det gick inte att markera utlåningen som godkänd."
     }
   },
   "holderEquipment": {

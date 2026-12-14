@@ -2733,6 +2733,23 @@
       "checkinPending": "Inname aangevraagd, wacht op een goedkeurder",
       "checkinRequestedBy": "Inname aangevraagd door {{name}}",
       "rejectionReason": "Reden: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Acceptatie vereist",
+      "requiresAcceptanceHint": "De houder wordt gevraagd de uitgifteovereenkomst te accepteren.",
+      "resend": "Opnieuw verzenden",
+      "resendSuccess": "Acceptatieverzoek opnieuw verzonden",
+      "resendFailed": "Het acceptatieverzoek kon niet opnieuw worden verzonden.",
+      "markAccepted": "Markeren als geaccepteerd",
+      "markAcceptedTitle": "Uitgifte markeren als geaccepteerd",
+      "markAcceptedDescription": "Leg vast dat {{name}} deze uitgifte buiten de app heeft geaccepteerd. Uw naam en de notitie worden bij de beslissing opgeslagen.",
+      "noteLabel": "Notitie",
+      "notePlaceholder": "Hoe heeft de houder geaccepteerd? Bijvoorbeeld mondeling ter plaatse.",
+      "noteRequired": "Voer een notitie in over hoe de houder heeft geaccepteerd.",
+      "markAcceptedSubmit": "Markeren als geaccepteerd",
+      "markAcceptedSubmitting": "Opslaan...",
+      "markAcceptedSuccess": "Uitgifte gemarkeerd als geaccepteerd",
+      "markAcceptedFailed": "De uitgifte kon niet als geaccepteerd worden gemarkeerd."
     }
   },
   "holderEquipment": {

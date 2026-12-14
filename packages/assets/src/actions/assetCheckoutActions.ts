@@ -28,6 +28,8 @@ import {
   checkIn,
   checkOut,
   isCheckoutOverdue,
+  markCheckoutAccepted,
+  resendCheckoutAcceptance,
   resolveCheckoutTimezone,
   updateCheckoutExpectedCheckin,
   rejectCheckout,
@@ -38,6 +40,7 @@ import {
   type CheckInResult,
   type CheckOutOptions,
   type CheckOutResult,
+  type CheckoutAcceptanceDecisionResult,
   type CheckoutHolderRef,
   type RejectCheckoutOptions,
   type RejectCheckoutResult,
@@ -806,6 +809,110 @@ export const updateAssetCheckoutExpectedCheckin = withAuth(async (
       return updateCheckoutExpectedCheckin(trx, tenant, row.checkout_id, normalizedDate, {
         actorUserId: user.user_id,
       });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+
+/**
+ * Loads the checkout and enforces the approve/reject gate for the acceptance actions: coarse
+ * `asset_checkout:approve` (checked by the caller) plus record-level `read` and `update` on the
+ * checkout's asset. Missing or unreadable checkouts fail closed with `checkout_not_found`.
+ * Acceptance is asset-checkout only in this slice.
+ */
+async function assertAcceptanceActionAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: AssetAuthUser,
+  checkoutId: string,
+): Promise<string> {
+  const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+  if (!normalizedId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const row = await tenantDb(trx, tenant)
+    .table('checkouts')
+    .where({ checkout_id: normalizedId })
+    .first<{ checkout_id: string; item_kind: string; item_id: string }>('checkout_id', 'item_kind', 'item_id');
+  if (!row || row.item_kind !== 'asset') {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+  }
+  const context = await createAssetReadContext(trx, tenant, user);
+  const asset = await tenantDb(trx, tenant)
+    .table('assets')
+    .where({ asset_id: row.item_id })
+    .first<AssetAuthorizationInput>('asset_id', 'client_id');
+  if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+  }
+  if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
+    throw new Error('Permission denied: Cannot update assets');
+  }
+  return row.checkout_id;
+}
+
+/** What the browser gets back from Resend: never the raw link token (S33 emails it server-side). */
+export type ResendAssetCheckoutAcceptanceResult = {
+  checkout: Checkout;
+  requestId: string;
+  linkExpiresAt: string;
+};
+
+/**
+ * Resend the acceptance request for an asset checkout (F035): revokes the live link (`superseded`) and issues a
+ * fresh one. Same gate as approve/reject. No email is sent in this slice (S33 hangs the email on
+ * `resendCheckoutAcceptance`), so the action returns no token.
+ */
+export const resendAssetCheckoutAcceptance = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+): Promise<ResendAssetCheckoutAcceptanceResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
+      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(trx, tenant, id, {
+        actorUserId: user.user_id,
+      });
+      return { checkout, requestId, linkExpiresAt };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Mark an asset checkout accepted on the holder's behalf (F035): method `msp_marked`, required note, the acting
+ * user as signer. Same gate as approve/reject; the holder themselves is refused by the model.
+ */
+export const markAssetCheckoutAccepted = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  note: string,
+): Promise<CheckoutAcceptanceDecisionResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
+      return markCheckoutAccepted(trx, tenant, id, { actorUserId: user.user_id, note });
     });
   } catch (error) {
     const expected = assetActionErrorFrom(error);

@@ -2733,6 +2733,23 @@
       "checkinPending": "Devolução solicitada, aguardando um aprovador",
       "checkinRequestedBy": "Devolução solicitada por {{name}}",
       "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Exige aceite",
+      "requiresAcceptanceHint": "O responsável é solicitado a aceitar o acordo de retirada.",
+      "resend": "Reenviar",
+      "resendSuccess": "Solicitação de aceite reenviada",
+      "resendFailed": "Falha ao reenviar a solicitação de aceite.",
+      "markAccepted": "Marcar como aceito",
+      "markAcceptedTitle": "Marcar retirada como aceita",
+      "markAcceptedDescription": "Registre que {{name}} aceitou esta retirada fora do aplicativo. Seu nome e a nota são salvos com a decisão.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Como o responsável aceitou? Por exemplo, verbalmente no local.",
+      "noteRequired": "Digite uma nota explicando como o responsável aceitou.",
+      "markAcceptedSubmit": "Marcar como aceito",
+      "markAcceptedSubmitting": "Salvando...",
+      "markAcceptedSuccess": "Retirada marcada como aceita",
+      "markAcceptedFailed": "Falha ao marcar a retirada como aceita."
     }
   },
   "holderEquipment": {

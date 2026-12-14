@@ -2733,6 +2733,23 @@
       "checkinPending": "Devolución solicitada, pendiente de un aprobador",
       "checkinRequestedBy": "Devolución solicitada por {{name}}",
       "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requiere aceptación",
+      "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
+      "resend": "Reenviar",
+      "resendSuccess": "Solicitud de aceptación reenviada",
+      "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
+      "markAccepted": "Marcar como aceptado",
+      "markAcceptedTitle": "Marcar la salida como aceptada",
+      "markAcceptedDescription": "Registre que {{name}} aceptó esta salida fuera de la aplicación. Su nombre y la nota se guardan con la decisión.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
+      "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
+      "markAcceptedSubmit": "Marcar como aceptado",
+      "markAcceptedSubmitting": "Guardando...",
+      "markAcceptedSuccess": "Salida marcada como aceptada",
+      "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
   },
   "holderEquipment": {
