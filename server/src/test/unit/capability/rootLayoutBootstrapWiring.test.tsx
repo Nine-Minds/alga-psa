@@ -108,8 +108,9 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
   it('a signed-in tenant: the capability is resolved (closed today) and no capability release flag is evaluated', async () => {
     const state = await renderLayoutProvider();
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    // RootLayout bootstraps the asset-checkout rollout flag, never a closed capability's release flag.
-    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout' || flagKey === 'alga-pay')).toBe(true);
+    // RootLayout bootstraps the asset-checkout rollout flag; the only capability flag read is ticket-conversations'
+    // own (through its gate), and its raw value is never bootstrapped.
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature'].includes(flagKey))).toBe(true);
   });
 
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
@@ -131,6 +132,6 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider('de');
     expect(resolvePublicQuoteRequest).toHaveBeenCalledWith(token);
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout' || flagKey === 'alga-pay')).toBe(true);
+    expect(flagChecker.mock.calls.every(([flagKey]) => ['asset-checkout', 'alga-pay', 'release-v2-0-feature'].includes(flagKey))).toBe(true);
   });
 });

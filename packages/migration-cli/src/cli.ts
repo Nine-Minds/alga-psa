@@ -4,12 +4,7 @@ import {
   buildSamplePackage,
   validateAmpPackage,
 } from '@alga-psa/migration-sdk';
-import {
-  MSPMANAGER_DEFAULT_BASE_URL,
-  mspManagerAuthFromEnv,
-  promptMspManagerAuth,
-  pullMspManagerFeeds,
-} from './mspmanagerPull';
+import { listPullSources, runCliPull } from './pull';
 import {
   promptSnipeItToken,
   pullSnipeItFeedsCli,
@@ -24,12 +19,29 @@ Usage:
   alga-migrate csv <convert-config.json>     Convert CSV/XLSX files into an AMP package.
   alga-migrate package check <package.amp>   Validate and summarize a package.
   alga-migrate package sample <out.amp>      Write the canonical AMP sample package.
-  alga-migrate mspmanager pull <out-dir>     Download N-able MSP Manager feeds into a directory.
+  alga-migrate pull <source> <out-dir>       Download a source system's feeds into a directory.
+  alga-migrate mspmanager pull <out-dir>     Alias for "pull mspmanager-odata".
   alga-migrate snipeit pull <out-dir>        Download Snipe-IT API feeds into a directory.
 
-mspmanager pull options:
-  --base-url <url>   OData service root (default ${MSPMANAGER_DEFAULT_BASE_URL}).
-  --page-size <n>    Records per request: 10, 20 or 30 (default 30).
+pull options:
+  --since <date>       Only records created or updated on or after this date.
+  --exclude-board <id> Leave out a board's tickets; repeatable.
+  --base-url <url>     Override the source's base URL connection field.
+  --allow-private-addresses
+                       Permit a private, loopback or link-local destination.
+
+  Sources: ${listPullSources().join(', ')}.
+
+  The connection comes from ALGA_PULL_<FIELD> environment variables (the older
+  MSPMANAGER_<FIELD> names still work) and is prompted for field by field when
+  they are unset. Credentials are never written to disk, to the dump directory,
+  or to this output. An HTTP source is read with GET only; a database source
+  with read-only intent and a fixed set of SELECT statements.
+
+  A pull reaches HTTPS endpoints on publicly routable addresses only, and never
+  follows a redirect, because the request carries the credential. Point the CLI
+  at a local mock with --allow-private-addresses; without it a private
+  destination is refused before anything connects.
 
 snipeit pull options:
   --base-url <url>   Snipe-IT instance URL (required, e.g. https://snipeit.example.com).
@@ -39,14 +51,10 @@ snipeit pull options:
   never written to disk, to the dump directory, or to this output. Every request
   is a read-only GET.
 
-  Credentials come from MSPMANAGER_API_KEY, or MSPMANAGER_USERNAME with
-  MSPMANAGER_PASSWORD, and are prompted for when neither is set. They are never
-  written to disk, to the dump directory, or to this output. Every request is a
-  read-only GET.
-
 Exit codes: 0 ok, 2 invalid package, 3 I/O or conversion failure, 64 usage error.
 
-The CLI never connects to a database and cannot mutate an Alga tenant.`;
+The CLI never connects to an Alga database and cannot mutate an Alga tenant. A
+database *source* is read with a read-only session and fixed SELECT statements.`;
 
 function usageError(message: string): never {
   process.stderr.write(`${message}\n\n${USAGE}\n`);
@@ -147,49 +155,45 @@ function runPackageSample(outFile: string): never {
 }
 
 /**
- * Download the MSP Manager feeds the `mspmanager-odata` connector reads. The
- * credential is resolved here and passed straight to the request header; it is
- * never printed, and nothing but the records is written to `outDir`.
+ * Download a source system's feeds into a directory. The connection is resolved
+ * here and handed straight to the puller, which puts it in a request header and
+ * nowhere else; nothing but the records is written to `outDir`.
  */
-async function runMspManagerPull(outDir: string, flags: string[]): Promise<never> {
-  let baseUrl: string | undefined;
-  let pageSize: number | undefined;
+async function runPull(source: string, outDir: string, flags: string[]): Promise<never> {
+  let since: string | undefined;
+  let allowPrivateAddresses = false;
+  const excludeBoards: string[] = [];
+  const overrides: Record<string, string> = {};
   for (let index = 0; index < flags.length; index += 1) {
     const flag = flags[index];
     const value = flags[index + 1];
-    if (flag === '--base-url') {
+    if (flag === '--since') {
+      if (!value) usageError('--since requires a date (YYYY-MM-DD).');
+      since = value;
+      index += 1;
+    } else if (flag === '--exclude-board') {
+      if (!value) usageError('--exclude-board requires a board id.');
+      excludeBoards.push(value);
+      index += 1;
+    } else if (flag === '--base-url') {
+      // The flag the command had before it was generalized, kept because the
+      // documented invocation and a scripted one both use it.
       if (!value) usageError('--base-url requires a URL.');
-      baseUrl = value;
+      overrides.baseUrl = value;
       index += 1;
-    } else if (flag === '--page-size') {
-      if (!value || !/^\d+$/.test(value)) usageError('--page-size requires a whole number.');
-      pageSize = Number(value);
-      index += 1;
+    } else if (flag === '--allow-private-addresses') {
+      allowPrivateAddresses = true;
     } else {
-      usageError(`Unknown mspmanager pull option "${flag}".`);
+      usageError(`Unknown pull option "${flag}".`);
     }
   }
 
-  let auth;
   try {
-    auth = mspManagerAuthFromEnv() ?? (await promptMspManagerAuth());
-  } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
-    process.exit(AMP_CLI_EXIT_CODES.usage);
-  }
-
-  try {
-    const result = await pullMspManagerFeeds({
-      outDir,
-      baseUrl,
-      pageSize,
-      auth,
-      log: (message) => process.stderr.write(`${message}\n`),
-    });
+    const result = await runCliPull({ source, outDir, since, excludeBoards, overrides, allowPrivateAddresses });
     printJson(result);
     process.exit(AMP_CLI_EXIT_CODES.ok);
   } catch (error) {
-    process.stderr.write(`MSP Manager pull failed: ${(error as Error).message}\n`);
+    process.stderr.write(`Pull failed: ${(error as Error).message}\n`);
     process.exit(AMP_CLI_EXIT_CODES.ioError);
   }
 }
@@ -274,13 +278,22 @@ export async function main(argv: string[]): Promise<void> {
       }
       break;
     }
+    case 'pull': {
+      const [source, outDir, ...flags] = rest;
+      if (!source) usageError(`pull requires a source: ${listPullSources().join(', ')}.`);
+      if (!outDir) usageError('pull requires an output directory.');
+      await runPull(source, outDir, flags);
+      break;
+    }
+    // The original command, kept as an alias so a documented invocation and an
+    // operator's shell history keep working.
     case 'mspmanager': {
       const [subcommand, outDir, ...flags] = rest;
       if (subcommand !== 'pull') {
         usageError(`Unknown mspmanager subcommand "${subcommand ?? ''}".`);
       }
       if (!outDir) usageError('mspmanager pull requires an output directory.');
-      await runMspManagerPull(outDir, flags);
+      await runPull('mspmanager-odata', outDir, flags);
       break;
     }
     case 'snipeit': {

@@ -119,6 +119,51 @@ The co-managed **Seat Technician** role is now owned by the co-managed seat life
 - Renaming, deleting or changing the permissions of a managed role, assigning it to or removing it from users, and creating or renaming a role into its reserved name are refused with `409` and `code` `MANAGED_ROLE_DEFINITION`, `MANAGED_ROLE_GRANTS`, `MANAGED_ROLE_MEMBERSHIP` or `MANAGED_ROLE_IDENTITY_RESERVED`. In bulk role operations this refusal is returned as-is instead of the generic conflict error.
 - A pre-existing hand-made role named "Seat Technician" stays unmanaged and editable. See `docs/security/permissions-system.md` for the ownership model.
 
+## 2026-12-04 — Ticket materials carry a billing mode, covering contract and asset ownership
+
+**Affected endpoints:** `GET /api/v1/tickets/{id}/materials`, `POST /api/v1/tickets/{id}/materials`
+
+A ticket material can now be recorded without being invoiced. Each row has a billing mode, and only `billable` rows are ever picked up by invoicing (the billing engine, quick ticket invoices, charge claims and manual invoice links all skip the others). Non-billable and contract-covered rows still consume stock and keep their cost and history.
+
+**Changes:**
+
+- `POST` accepts optional `billing_mode` (`billable` (default), `non_billable`, `contract_covered`), `contract_id` and `asset_ownership` (`client` or `msp`).
+- `non_billable` and `contract_covered` rows require `rate` 0; a positive rate is refused with `400` on `rate`. A billable row with `rate` 0 is still invoiced.
+- `contract_id` is only accepted with `contract_covered`, and must be an active contract assigned to the ticket's client; otherwise `400` on `contract_id`. A `contract_covered` row may omit the contract. Deleting the contract later clears `contract_id` and keeps the row's billing mode.
+- `asset_ownership` applies only to serial-numbered products that create an asset on delivery. It sets who owns the delivered asset; when omitted, the product's default asset ownership is used, and `client` when the product has none.
+- Material validation failures (billing combination, insufficient or reserved stock on `quantity`) now return `400` with the field path.
+- `GET` and the `POST` response include `billing_mode`, `contract_id`, `contract_name` and `asset_ownership`. `asset_ownership` is read from the delivered asset and is `null` for non-serialized materials or when no asset exists. The asset is created after the write commits, so the `POST` response can show `null` while a later `GET` returns the resolved value.
+- Ticket material responses no longer include `catalog_unit_cost` or `catalog_cost_currency`, matching project materials.
+
+## 2026-12-04 — Submit a service request on behalf of a client contact
+
+**New endpoints:** `GET /api/v1/service-requests/catalog`, `POST /api/v1/service-requests/{definitionId}/submissions`
+
+Technicians and integrations can now file a published service request for a client contact, as the MSP-side "Submit on behalf of" flow does in the web app. The contact is the requester, so the catalog and the request's audience rules are evaluated for the contact, not for the caller.
+
+**Changes:**
+
+- `GET /api/v1/service-requests/catalog?clientId=&contactId=` returns the published catalog exactly as that contact would see it in the client portal (`definitionId`, `title`, `description`, `icon`, `categoryId`, `categoryName`, `sortOrder`). Use it to find the `definitionId` to submit.
+- `POST /api/v1/service-requests/{definitionId}/submissions` takes `clientId`, `contactId`, `payload` (answers keyed by the form's field keys) and an optional `clientSubmissionKey` (UUID). It returns `201` with `{ submissionId, executionStatus, ticketId }`. Repeating a `clientSubmissionKey` returns the original submission with `200` instead of creating a second one.
+- The contact does not need a portal login. When they have an active portal user, that user is recorded as the requester. The API-key user is recorded as the submitter, the created ticket is entered by the API-key user, and its origin is internal (source `msp`) rather than `client_portal`.
+- Both endpoints require `client:read` and `contact:read`; submitting also requires `ticket:create`. `service:*` permissions (catalog authoring) are not needed. Client-type users are refused with `403`.
+- `404` is returned when the contact does not belong to the client or is outside the caller's read scope, or when the definition is not visible to the contact. Missing required answers return `400`.
+- In the chat and MCP registries the `POST` is marked as requiring approval, like `POST /api/v1/tickets`.
+
+## 2026-12-03 — Webhook event filters: conditions, tags and entity types are enforced
+
+**Affected endpoints:** `POST /api/v1/webhooks`, `PUT /api/v1/webhooks/{id}`, and all webhook deliveries
+
+`event_filter.conditions` and `event_filter.tags` used to be accepted and stored but never evaluated, so a webhook configured with them received every event for its subscribed types. They are now enforced at delivery, together with the new `entity_types` part. The full rules are in `docs/api/api-rate-limiting-and-webhooks.md` under "Event Filters".
+
+**Changes:**
+
+- **Behavior change:** existing webhooks that stored `conditions` or `tags` now receive only the events that match them.
+- The four parts of `event_filter` (`entity_types`, `entity_ids`, `conditions`, `tags`) are AND-ed. Filters run on the full payload, before `payload_fields` trims it.
+- Conditions support `equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`, `in` and `not_in`, never coerce types, and fail when the field is absent from the event.
+- A filter that could never match is refused with `400` at create and update (unknown entity or condition field, a value type the operator cannot use, or `tags` with nothing taggable subscribed). Changing `event_types` re-runs the check against the stored filter.
+- Saving a webhook in Settings → Security → Webhooks keeps the API-only filter parts unchanged.
+
 ## 2026-12-01 — Ticket team assignment follows one rule on every write path
 
 **Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
@@ -203,6 +248,31 @@ Invitations used to live for a fixed 24 hours, which made a rollout a manual cha
 - Only the latest invitation may be renewed or verified. A newer used or revoked row cannot expose an older usable token; superseded links show as revoked in history. Concurrent sends serialize on the contact.
 - A token is also refused at use time when the contact was deactivated or when the address the invitation was sent to is none of the contact's addresses any more — its primary one or any of its additional ones, the same set that decides whose address an incoming email is. A link sitting in an address the MSP kept on the contact therefore still works; resending repairs the rest. Lapsed invitations are now retained for 90 days instead of being deleted on the next completed setup, so they stay visible as expired.
 - `POST /api/v1/portal-invitations/bulk` also accepts optional `invitation_states` alongside required `contact_ids`, with the same validation, narrowing and per-contact mismatch result.
+
+## 2026-11-21 — Inbound webhook management works with API keys; authentication failures return `401`
+
+**Affected endpoints:** every `/api/v1/inbound-webhooks` route (list, create, get, update, delete, `test`, `capture-sample`, `rotate-secret`, `actions`, `deliveries`, delivery detail and `replay`), and any `/api/v1` route whose handler raises an authentication error
+
+The inbound webhook management routes only recognized a signed-in browser session. A caller that authenticated with an API key reached the handler without an identity and got `500`, so integrations could not create, inspect or replay inbound webhooks over REST.
+
+**Changes:**
+
+- All inbound webhook management routes now accept an API key (`x-api-key`) as well as a browser session. The key's user must hold the matching `inbound_webhook` permission (`read`, `create`, `update`, `delete` or `replay`); a key without it gets `403`. No new permissions were added, and request and response shapes are unchanged.
+- An authentication failure on a `/api/v1` route now returns `401` with `{"error": {"code": "UNAUTHORIZED", "message": "..."}}` instead of falling through to `500 INTERNAL_ERROR`. Errors that already carried their own status code keep it.
+- The receiver endpoint `POST /api/inbound/{tenantSlug}/{webhookSlug}` is not affected; it still authenticates each delivery with the webhook's own `auth_type`.
+
+## 2026-11-21 — Bulk invoice cancel requires `invoice:void`; permissions rechecked for each invoice
+
+**Affected endpoint:** `POST /api/v1/financial/bulk/invoices`
+
+This tightens the permission model described in the 2026-11-09 entry below. Each bulk operation now needs the same lifecycle permission as the matching single-invoice action, and a permission removed while a batch is running stops the remaining invoices from being processed.
+
+**Changes:**
+
+- The route requires `financial:update`. The service also requires `invoice:update` plus the permission for the chosen operation: `invoice:finalize` for `finalize` and `invoice:void` for `cancel`. Holding only `invoice:update` or `financial:update` is no longer enough for either operation, and the request returns `403` before any invoice is touched.
+- The operation's permission is checked once before the batch starts and again before each invoice. If the caller loses it partway through, each remaining invoice is reported in `results` with `success: false` and a permission error; invoices already processed stay finalized or voided.
+- `cancel` still requires `accounting_integrations:remote_mutate`, checked per invoice, when an accounting integration is connected.
+- API-key callers are recorded as the actor on the void, so cancellation ledger metadata names the API key's user.
 
 ## 2026-11-21 — Board team default, Admin team creation and category trees
 
