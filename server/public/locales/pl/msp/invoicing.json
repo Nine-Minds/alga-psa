@@ -983,8 +983,10 @@
         "offline-payment-method": "Ta faktura jest rozliczana metodą, której nie płaci się online, więc nie ma linku do płatności.",
         "online-payments-off": "Płatności online nie są włączone dla tego konta, więc nie ma linku do płatności.",
         "no-public-origin": "Dla portalu klienta nie skonfigurowano publicznego adresu internetowego, więc nie można utworzyć linku do płatności.",
-        "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie."
-      }
+        "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie.",
+        "algapay-provisioning-pending": "Link do płatności AlgaPay jest jeszcze przygotowywany. Spróbuj ponownie za chwilę."
+      },
+      "retry": "Spróbuj ponownie"
     }
   },
   "templateEditor": {

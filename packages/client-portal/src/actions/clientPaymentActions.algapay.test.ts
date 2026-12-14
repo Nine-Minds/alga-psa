@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PaymentLinkError } from '@alga-psa/billing/actions/paymentLinkError';
+
+const mocks = vi.hoisted(() => ({
+  createTenantKnex: vi.fn(async () => ({ knex: {} })),
+  getOrCreateInvoicePaymentLinkUrl: vi.fn(),
+  getActiveInvoicePaymentLinkUrl: vi.fn(),
+  getInvoicePaymentStatus: vi.fn(),
+  expireInvoicePaymentLinksForTerminalStatus: vi.fn(),
+  invoice: {
+    invoice_id: 'invoice-algapay-1',
+    client_id: 'client-1',
+    finalized_at: '2026-12-14T00:00:00Z',
+    status: 'sent',
+    invoice_type: 'standard',
+    total_amount: 25_000,
+    credit_applied: 0,
+    payment_method: 'ach_debit' as string | null,
+  },
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
+    action(
+      { user_id: 'portal-user', contact_id: 'contact-1' },
+      { tenant: 'tenant-1' },
+      ...args,
+    ),
+}));
+
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: mocks.createTenantKnex,
+  withTransaction: async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({}),
+  tenantDb: () => ({
+    table: (tableName: string) => {
+      const query: any = {
+        where: () => query,
+        select: () => query,
+        sum: () => query,
+        first: async () =>
+          tableName === 'contacts'
+            ? { client_id: 'client-1' }
+            : tableName === 'invoice_payments'
+              ? { total: '0' }
+              : mocks.invoice,
+      };
+      return query;
+    },
+  }),
+}));
+
+vi.mock('@alga-psa/billing/actions/paymentActions', () => ({
+  getActiveInvoicePaymentLinkUrl: mocks.getActiveInvoicePaymentLinkUrl,
+  getInvoicePaymentStatus: mocks.getInvoicePaymentStatus,
+  getOrCreateInvoicePaymentLinkUrl: mocks.getOrCreateInvoicePaymentLinkUrl,
+  expireInvoicePaymentLinksForTerminalStatus: mocks.expireInvoicePaymentLinksForTerminalStatus,
+}));
+
+vi.mock('@alga-psa/core/logger', () => ({
+  default: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+}));
+
+import { getClientPortalInvoicePaymentLink } from './clientPaymentActions';
+
+describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending retry', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.invoice.payment_method = 'ach_debit';
+  });
+
+  it('returns the AlgaPay hosted_url for online ach_debit without requiring a public PSA origin', async () => {
+    const hostedUrl = 'https://sandbox.pay.algapay.com/r/prtok_portal_1';
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockResolvedValue(hostedUrl);
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-algapay-1');
+    expect(result).toEqual({
+      success: true,
+      data: { paymentUrl: hostedUrl },
+    });
+  });
+
+  it('returns a retryable algapay_provisioning_pending error when provisioning lags', async () => {
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValue(
+      new PaymentLinkError(
+        'algapay_provisioning_pending',
+        'Your payment link is still being prepared. Please try again in a moment.',
+      ),
+    );
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-algapay-1');
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: 'algapay_provisioning_pending',
+        message: 'Your payment link is still being prepared. Please try again in a moment.',
+        retryable: true,
+      },
+    });
+  });
+});

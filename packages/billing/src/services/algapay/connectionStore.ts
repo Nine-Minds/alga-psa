@@ -41,7 +41,7 @@ export type AlgapayInvoiceDelegationInsert = Pick<
   Partial<
     Pick<
       AlgapayInvoiceDelegationRow,
-      'revision' | 'state' | 'remote_request_id' | 'authority_expires_at' | 'writer_generation'
+      'revision' | 'state' | 'remote_request_id' | 'hosted_url' | 'authority_expires_at' | 'writer_generation'
     >
   >;
 
@@ -53,7 +53,7 @@ export type AlgapayInvoiceDelegationInsert = Pick<
 export type AlgapayDelegationReconciliationPatch = Partial<
   Pick<
     AlgapayInvoiceDelegationRow,
-    'remote_request_id' | 'revision' | 'state' | 'authority_expires_at' | 'writer_generation'
+    'remote_request_id' | 'hosted_url' | 'revision' | 'state' | 'authority_expires_at' | 'writer_generation'
   >
 >;
 
@@ -281,6 +281,7 @@ function txFor(trx: Knex.Transaction, now: () => Date): AlgaPayConnectionTx {
     async updateDelegationReconciliation(tenant, connectionId, delegationId, patch) {
       const safePatch: AlgapayDelegationReconciliationPatch = {};
       if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
+      if ('hosted_url' in patch) safePatch.hosted_url = patch.hosted_url;
       if ('revision' in patch) safePatch.revision = patch.revision;
       if ('state' in patch) safePatch.state = patch.state;
       if ('authority_expires_at' in patch) safePatch.authority_expires_at = patch.authority_expires_at;

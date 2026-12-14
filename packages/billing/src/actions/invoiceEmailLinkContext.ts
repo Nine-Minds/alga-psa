@@ -9,6 +9,10 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getPaymentService, expireInvoicePaymentLinksForTerminalStatus } from './paymentActions';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
+import {
+  isAlgaPayFlagEnabled,
+  lookupAlgaPayInvoiceHostedLink,
+} from '../services/algapay/hostedLinkResolver';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '../lib/payments/invoicePaymentUrls';
 
 // Public API preserved: the builders now live in a worker-safe lib module.
@@ -17,6 +21,8 @@ export { buildDurablePaymentUrl, buildPortalInvoiceUrl };
 export interface InvoiceEmailLinkContext {
   paymentUrl?: string;
   portalUrl?: string;
+  /** True when the invoice is AlgaPay-owned and its hosted link is still provisioning. */
+  paymentLinkPending?: boolean;
   /** Retained for server logging when Checkout link creation fails. */
   paymentError?: Error;
 }
@@ -104,7 +110,8 @@ async function retireLinksForTerminalInvoice(
  */
 export async function getInvoiceEmailLinkContext(
   tenantId: string,
-  invoice: InvoiceLinkEligibilityFields
+  invoice: InvoiceLinkEligibilityFields,
+  options: { knex?: unknown } = {},
 ): Promise<InvoiceEmailLinkContext> {
   const context: InvoiceEmailLinkContext = {};
 
@@ -118,15 +125,41 @@ export async function getInvoiceEmailLinkContext(
     context.portalUrl = portalUrl;
   }
 
-  // One collection owner decides the link. Offline methods, AlgaPay-delegated
-  // invoices and installs with no enabled provider get the portal link only: no
-  // Checkout session is created, so the email cannot carry a payment URL.
+  // One collection owner decides the link. Offline methods and installs with no
+  // enabled provider get the portal link only; AlgaPay-delegated invoices return
+  // their stored hosted_url independent of any public PSA origin (when the
+  // `alga-pay` flag is enabled) or surface a pending state without falling back
+  // to direct Stripe.
   const resolution = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId: invoice.invoice_id,
     invoice,
+    knex: options.knex,
     deps: { getPaymentService },
   });
+
+  if (resolution.owner === 'algapay') {
+    if (!(await isAlgaPayFlagEnabled({ tenantId }))) {
+      return context;
+    }
+    try {
+      const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoice.invoice_id, options.knex);
+      if (lookup.status === 'ready') {
+        context.paymentUrl = lookup.url;
+      } else if (lookup.status === 'pending') {
+        context.paymentLinkPending = true;
+      }
+    } catch (error) {
+      const wrapped = error instanceof Error ? error : new Error(String(error));
+      context.paymentError = wrapped;
+      logger.error('[billing/invoiceEmailLinkContext] Failed to resolve AlgaPay hosted payment link', {
+        tenantId,
+        invoiceId: invoice.invoice_id,
+        error: wrapped,
+      });
+    }
+    return context;
+  }
 
   if (resolution.providerError) {
     const wrapped = resolution.providerError instanceof Error ? resolution.providerError : new Error(String(resolution.providerError));
