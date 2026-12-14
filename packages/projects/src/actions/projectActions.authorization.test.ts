@@ -169,6 +169,44 @@ describe('project action authorization boundaries', () => {
     expect(state.logoUrls).toHaveBeenCalledWith(['c1'], 't1');
   });
 
+  it.each([
+    ['logoUrl', ['logoUrl']],
+    ['properties.logo', ['properties.logo']],
+    ['logo alias', ['logo']],
+    ['client_name identity alias', ['client_name']],
+  ])('getAllClientsForProjects with %s redaction never serializes the real logo', async (_name, redactedFields) => {
+    state.clientRows = [{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields });
+    state.logoUrls.mockResolvedValue(new Map([['c1', 'https://cdn.example.test/acme-secret.png']]));
+
+    const result = await getAllClientsForProjects();
+    if (_name === 'client_name identity alias') expect(result).toEqual([]);
+    else expect(result).toEqual([{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false, logoUrl: null }]);
+    expect(JSON.stringify(result)).not.toContain('https://cdn.example.test/acme-secret.png');
+  });
+
+  it('keeps logos for unrestricted clients and applies mixed client decisions independently', async () => {
+    state.clientRows = [
+      { client_id: 'c1', client_name: 'Restricted', client_type: 'company', is_inactive: false },
+      { client_id: 'c2', client_name: 'Open', client_type: 'company', is_inactive: false },
+    ];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['clients.properties.logo'] });
+    state.clientDecisions.set('c2', { allowed: true, redactedFields: [] });
+    state.logoUrls.mockResolvedValue(new Map([
+      ['c1', 'https://cdn.example.test/restricted-secret.png'],
+      ['c2', 'https://cdn.example.test/open.png'],
+    ]));
+
+    const result = await getAllClientsForProjects();
+    expect(result.map(({ client_id, logoUrl }) => ({ client_id, logoUrl }))).toEqual([
+      { client_id: 'c1', logoUrl: null },
+      { client_id: 'c2', logoUrl: 'https://cdn.example.test/open.png' },
+    ]);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('https://cdn.example.test/restricted-secret.png');
+    expect(serialized).toContain('https://cdn.example.test/open.png');
+  });
+
   it('getProjectClientQuickView restores detailed data only after coarse and record authorization, then masks fields', async () => {
     state.clientRows = [{ client_id: 'c1' }];
     state.clientDecisions.set('c1', { allowed: true, redactedFields: ['fields.phone_no', 'fields.email', 'client_name'] });

@@ -416,16 +416,17 @@ async function getAuthorizedProjectPickerClients(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
-): Promise<ClientPickerOption[]> {
+): Promise<Array<{ client: ClientPickerOption; redactedFields: string[] }>> {
   if (!await hasPermission(user, 'client', 'read', trx)) return [];
   const rows = await tenantScopedTable(trx, 'clients', tenant)
     .select('client_id', 'client_name', 'client_type', 'is_inactive').orderBy('client_name', 'asc');
   const decide = await createClientReadDecider(trx, tenant, user);
   const clients = rows as Array<{ client_id: string; client_name: string; client_type: IClient['client_type']; is_inactive: boolean }>;
   const decisions = await Promise.all(clients.map((client) => decide(client)));
+  const redactionsByClientId = new Map(clients.map((client, index) => [client.client_id, decisions[index]?.redactedFields ?? []]));
   return projectPickerProjection(clients, decisions)
     .filter((client) => client.client_name !== null)
-    .map((client) => ({ ...client, client_name: client.client_name! }));
+    .map((client) => ({ client: { ...client, client_name: client.client_name! }, redactedFields: redactionsByClientId.get(client.client_id) ?? [] }));
 }
 
 export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promise<ProjectPickerClient[]> => {
@@ -441,11 +442,11 @@ export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promi
   }
 
   // Batch-resolve logo URLs once (no N+1) so the projects table can show real logos.
-  const logoUrlsMap = await getClientLogoUrlsBatch(clients.map((client) => client.client_id), tenant);
+  const logoUrlsMap = await getClientLogoUrlsBatch(clients.map(({ client }) => client.client_id), tenant);
 
-  return clients.map((client) => ({
+  return clients.map(({ client, redactedFields }) => ({
     ...client,
-    logoUrl: logoUrlsMap.get(client.client_id) ?? null,
+    logoUrl: isClientQuickViewFieldHidden(redactedFields, 'logoUrl') ? null : logoUrlsMap.get(client.client_id) ?? null,
   }));
 });
 
@@ -2347,7 +2348,7 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
 async function getAllClientsForProjectsInternal(tenant: string, user: IUserWithRoles): Promise<ClientPickerOption[]> {
     const { knex: db } = await createTenantKnex();
     const clients = await withTransaction(db, (trx: Knex.Transaction) => getAuthorizedProjectPickerClients(trx, tenant, user));
-    return clients;
+    return clients.map(({ client }) => client);
 }
 
 // Internal helper for getProjectTaskStatuses
