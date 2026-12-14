@@ -41,6 +41,9 @@ const BASE_PERMISSIONS: Permission[] = [
   { resource: 'user', action: 'read' },
   { resource: 'client', action: 'read' },
   { resource: 'contact', action: 'read' },
+  // Real technicians read tickets. Without it the asset page's Timeline tile crashes on the
+  // linked-tickets permission error (pre-existing AssetTimeline behaviour, outside S25).
+  { resource: 'ticket', action: 'read' },
 ];
 
 function table(db: Knex, tenantId: string, name: string) {
