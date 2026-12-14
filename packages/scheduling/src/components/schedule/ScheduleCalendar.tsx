@@ -132,6 +132,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
   const scheduleQueryGeneration = useRef(0);
   const entrySelectionGeneration = useRef(0);
   const previousEntrySelectionKey = useRef('');
+  const locallyOpenedEntrySelectionKey = useRef('');
   const locallyDismissedEntrySelectionKey = useRef('');
   const pageRequestInFlight = useRef(false);
   const fetchEventsRef = useRef<() => Promise<void>>(async () => {});
@@ -640,6 +641,20 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
     const generation = ++entrySelectionGeneration.current;
     const selectionChanged = previousEntrySelectionKey.current !== entrySelectionKey;
     previousEntrySelectionKey.current = entrySelectionKey;
+    if (locallyOpenedEntrySelectionKey.current && locallyOpenedEntrySelectionKey.current !== entrySelectionKey) {
+      locallyOpenedEntrySelectionKey.current = '';
+    }
+    // A calendar click already has the authorized event in memory. Keep that
+    // editor mounted when its URL selection arrives; replacing it with a
+    // second lookup can discard an in-progress edit or confirmation dialog.
+    if (entrySelectionKey && locallyOpenedEntrySelectionKey.current === entrySelectionKey) {
+      const selectedDate = new Date(`${entrySelection!.date}T12:00:00`);
+      if (Number.isFinite(selectedDate.getTime())) {
+        if (calendarDateKey(date) !== entrySelection!.date) setDate(selectedDate);
+        if (view !== entrySelection!.view) setNavigationView(entrySelection!.view);
+      }
+      return;
+    }
     if (locallyDismissedEntrySelectionKey.current && locallyDismissedEntrySelectionKey.current !== entrySelectionKey) {
       locallyDismissedEntrySelectionKey.current = '';
     }
@@ -819,12 +834,14 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
 
     const entryId = scheduleEvent.original_entry_id ?? scheduleEvent.entry_id;
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entryId)) {
-      onEntrySelectionChange?.({
+      const selection = {
         entryId,
         ...(scheduleEvent.original_entry_id ? { occurrenceStart: new Date(scheduleEvent.scheduled_start).toISOString() } : {}),
         date: calendarDateKey(new Date(scheduleEvent.scheduled_start)),
         view: view === 'day' || view === 'month' ? view : 'week',
-      });
+      } satisfies ScheduleEntryUrlSelection;
+      locallyOpenedEntrySelectionKey.current = `${selection.entryId}:${selection.occurrenceStart ?? ''}:${selection.date}:${selection.view}`;
+      onEntrySelectionChange?.(selection);
     }
 
     // Busy blocks carry no details: show time only, read-only. Their URL uses

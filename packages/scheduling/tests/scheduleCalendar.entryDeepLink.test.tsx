@@ -182,7 +182,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn() }),
-  DeleteEntityDialog: () => null,
+  DeleteEntityDialog: ({ id, isOpen }: any) => isOpen ? <div data-testid="delete-entry-confirm" id={`${id}-confirm`} /> : null,
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -455,5 +455,21 @@ describe('ScheduleCalendar ?entryId= deep link', () => {
     await renderWith(null);
     await act(async () => {});
     expect(getScheduleEntryById).not.toHaveBeenCalled();
+  });
+
+  it('keeps the in-memory event editor mounted when a calendar click updates the URL selection', async () => {
+    getScheduleEntries.mockResolvedValue({ success: true, entries: [entry()] });
+    function SelectionHarness() {
+      const [selection, setSelection] = React.useState<any>(null);
+      return <ScheduleCalendar entrySelection={selection} onEntrySelectionChange={setSelection} />;
+    }
+
+    render(<SelectionHarness />);
+    fireEvent.click(await screen.findByTestId(`calendar-event-${MASTER}`));
+    await waitFor(() => expect(titleField()?.value).toBe('Call back about VPN'));
+    expect(getScheduleEntryById).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Entry' }));
+    expect(await screen.findByTestId('delete-entry-confirm')).toHaveAttribute('id', `delete-entry-${MASTER}-confirm`);
   });
 });
