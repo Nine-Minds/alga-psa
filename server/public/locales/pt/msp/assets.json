@@ -2693,14 +2693,14 @@
       }
     },
     "internal": {
-      "usersGroup": "Utilizadores do MSP",
+      "usersGroup": "Usuários do MSP",
       "contactsGroup": "Contatos da empresa",
       "placeholder": "Selecione um usuário do MSP ou um contato da empresa",
       "search": "Pesquisar pessoas...",
       "empty": "Nenhuma pessoa interna encontrada"
     },
     "requests": {
-      "pendingApproval": "Solicitado, a aguardar aprovação",
+      "pendingApproval": "Solicitado, aguardando aprovação",
       "requestedBy": "Solicitado por {{name}}",
       "approve": "Aprovar",
       "reject": "Rejeitar",
@@ -2708,14 +2708,14 @@
       "approveFailed": "Falha ao aprovar a saída.",
       "rejectTitle": "Rejeitar pedido de saída",
       "rejectNoteLabel": "Motivo da rejeição",
-      "rejectNoteRequired": "Indique um motivo para rejeitar este pedido.",
+      "rejectNoteRequired": "Informe um motivo para rejeitar este pedido.",
       "rejectConfirm": "Rejeitar pedido",
       "rejectSuccess": "Pedido rejeitado",
       "rejectFailed": "Falha ao rejeitar o pedido.",
       "requestCheckin": "Solicitar devolução",
       "checkinRequestSuccess": "Devolução solicitada",
       "checkinRequestFailed": "Falha ao solicitar a devolução.",
-      "checkinPending": "Devolução solicitada, a aguardar um aprovador",
+      "checkinPending": "Devolução solicitada, aguardando um aprovador",
       "checkinRequestedBy": "Devolução solicitada por {{name}}",
       "rejectionReason": "Motivo: {{note}}"
     }
