@@ -107,7 +107,7 @@
   {
     "id": "T012",
     "description": "Playwright: asset list Held by/Due columns and overdue filter show a past-due checkout; bulk check out to a location and bulk check in update all selected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022",
       "F023",

@@ -177,7 +177,7 @@
   {
     "id": "F022",
     "description": "Asset list shows Held by (all holder kinds) and Due columns with filters for holder kind, overdue and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B5"
     ]
@@ -185,7 +185,7 @@
   {
     "id": "F023",
     "description": "Asset list bulk Check out and bulk Check in replace bulk Assign",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B6"
     ]

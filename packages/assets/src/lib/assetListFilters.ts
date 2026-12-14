@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AssetQueryParams } from '@alga-psa/types';
+import { openCheckoutOverdueSql } from '@alga-psa/shared/models/checkoutOverdue';
 
 /**
  * The filterable subset of {@link AssetQueryParams}.
@@ -22,6 +23,9 @@ export type AssetListFilterParams =
     | 'status'
     | 'ownership'
     | 'in_custody'
+    | 'holder_kind'
+    | 'checkout_overdue'
+    | 'checkout_acceptance_state'
     | 'vendor_id'
     | 'group_id'
     | 'ungrouped_only'
@@ -72,6 +76,8 @@ export interface ApplyAssetListFiltersOptions {
      * never zeroes out the remaining bubbles.
      */
     exclude?: 'asset_type';
+    /** Tenant timezone for `checkout_overdue` (see `resolveCheckoutTimezone`); UTC when omitted. */
+    checkoutTimezone?: string;
 }
 
 /**
@@ -80,7 +86,7 @@ export interface ApplyAssetListFiltersOptions {
  */
 export function applyAssetListFilters(
     query: Knex.QueryBuilder,
-    { trx, tenant, params, exclude }: ApplyAssetListFiltersOptions,
+    { trx, tenant, params, exclude, checkoutTimezone }: ApplyAssetListFiltersOptions,
 ): Knex.QueryBuilder {
     if (params.client_id) {
         query.where('assets.client_id', params.client_id);
@@ -110,6 +116,25 @@ export function applyAssetListFilters(
         } else {
             query.whereNotIn('assets.asset_id', openCustody);
         }
+    }
+    if (params.holder_kind || params.checkout_overdue || params.checkout_acceptance_state) {
+        // S36: every checkout filter reads the asset's one open checkout (state 'open'), so the predicates
+        // combine on the same row. Overdue uses the shared SQL twin of isCheckoutOverdue.
+        const openCheckouts = tenantScopedTable(trx, 'checkouts as co', tenant)
+            .where('co.item_kind', 'asset')
+            .where('co.state', 'open')
+            .whereNull('co.checked_in_at')
+            .select('co.item_id');
+        if (params.holder_kind) {
+            openCheckouts.where('co.holder_kind', params.holder_kind);
+        }
+        if (params.checkout_acceptance_state) {
+            openCheckouts.where('co.acceptance_state', params.checkout_acceptance_state);
+        }
+        if (params.checkout_overdue) {
+            openCheckouts.whereRaw(openCheckoutOverdueSql('co', checkoutTimezone ?? 'UTC'));
+        }
+        query.whereIn('assets.asset_id', openCheckouts);
     }
     if (params.vendor_id) {
         query.where('assets.vendor_id', params.vendor_id);
