@@ -2442,6 +2442,7 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view ticket options');
       }
+      const canReadClients = await hasPermission(user, 'client', 'read', trx);
 
       // Client picker rows are a separate, minimal projection. They must pass
       // both the coarse permission and per-record read policy before any
@@ -2483,7 +2484,7 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         .orderBy('category_name', 'asc'),
       
         (async () => {
-          if (!await hasPermission(user, 'client', 'read', trx)) return [];
+          if (!canReadClients) return [];
           const rows = await tenantScopedTable(trx, 'clients as c', tenant)
             .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive')
             .orderBy('c.client_name', 'asc');
@@ -2543,7 +2544,9 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         text_color: row.text_color,
       });
       const contactTagDefinitions = partyTagRows.filter((row: any) => row.tagged_type === 'contact').map(toPartyTag);
-      const clientTagDefinitions = partyTagRows.filter((row: any) => row.tagged_type === 'client').map(toPartyTag);
+      const clientTagDefinitions = canReadClients
+        ? partyTagRows.filter((row: any) => row.tagged_type === 'client').map(toPartyTag)
+        : [];
 
       // Format options for dropdowns
       const statusOptions = [
@@ -3951,13 +3954,7 @@ export const getConsolidatedTicketListData = withAuth(async (
           return ticketsData;
         }
 
-        // Return consolidated data
-        return {
-          options: formOptions,
-          tickets: ticketsData.tickets,
-          totalCount: ticketsData.totalCount,
-          metadata: ticketsData.metadata
-        };
+        return consolidateTicketListDataResponse(formOptions, ticketsData);
       } catch (error) {
         const expected = ticketListActionErrorFrom(error);
         if (expected) {
@@ -3975,6 +3972,21 @@ export const getConsolidatedTicketListData = withAuth(async (
     throw error;
   }
 });
+
+/** Shared response boundary used after the list refresh triggered by ticket/client mutations. */
+export function consolidateTicketListDataResponse(
+  formOptions: Awaited<ReturnType<typeof getTicketFormOptions>>,
+  ticketsData: Awaited<ReturnType<typeof getTicketsForList>>,
+) {
+  if (isTicketActionError(formOptions)) return formOptions;
+  if (isTicketActionError(ticketsData)) return ticketsData;
+  return {
+    options: formOptions,
+    tickets: ticketsData.tickets,
+    totalCount: ticketsData.totalCount,
+    metadata: ticketsData.metadata,
+  };
+}
 
 /**
  * Fetch tickets with pagination

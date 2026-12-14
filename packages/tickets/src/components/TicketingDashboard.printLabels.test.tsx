@@ -114,12 +114,14 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data = [], columns = [] }: any) => {
     const selection = columns.find((c: any) => c.dataIndex === 'selection');
+    const client = columns.find((c: any) => c.dataIndex === 'client_name');
     return (
       <table id={id}>
         <tbody>
           {data.map((record: any, i: number) => (
             <tr key={record.ticket_id ?? i}>
               <td>{selection?.render ? selection.render(undefined, record, i) : null}</td>
+              <td>{client?.render ? client.render(record.client_name, record, i) : null}</td>
             </tr>
           ))}
         </tbody>
@@ -188,9 +190,17 @@ vi.mock('./templates/useTicketTemplatePermissions', () => {
   const perms = { canCreate: false, canUse: false, canManage: false };
   return { useTicketTemplatePermissions: () => perms };
 });
+vi.mock('./ticketActionsColumn', () => ({ createTicketActionsColumn: () => ({ dataIndex: 'actions', render: () => null }) }));
+vi.mock('@alga-psa/tickets/lib', () => ({
+  TICKET_COLUMNS: [],
+  createTicketColumns: (options: any) => [{
+    dataIndex: 'client_name',
+    render: (_name: string, record: any) => <button onClick={() => options.onClientClick(record.client_id)}>Open client</button>,
+  }],
+}));
 
 function ticket(i: number) {
-  return { ticket_id: `t-${i}`, ticket_number: `T-${i}`, title: `Ticket ${i}`, tenant: 'tenant-1' } as any;
+  return { ticket_id: `t-${i}`, ticket_number: `T-${i}`, title: `Ticket ${i}`, tenant: 'tenant-1', client_id: `client-${i}`, client_name: `Client ${i}` } as any;
 }
 
 // Stable references: the dashboard's `= {}` prop defaults are new objects each render and feed effects that
@@ -199,7 +209,7 @@ const AVATARS: Record<string, string | null> = {};
 const TICKET_TAGS: Record<string, never[]> = {};
 const USER = { user_id: 'u1' } as any;
 
-function renderDashboard(count: number) {
+function renderDashboard(count: number, renderClientDetails?: (args: { id: string; clientId: string }) => React.ReactNode) {
   const tickets = Array.from({ length: count }, (_, i) => ticket(i));
   const noop = vi.fn();
   render(
@@ -224,6 +234,7 @@ function renderDashboard(count: number) {
       initialAgentAvatarUrls={AVATARS}
       initialTeamAvatarUrls={AVATARS}
       initialTicketTags={TICKET_TAGS}
+      renderClientDetails={renderClientDetails}
     />
     </TicketsRouteProvider>,
   );
@@ -238,6 +249,18 @@ const pick = (id: string) =>
 
 describe('TicketingDashboard bulk print labels', () => {
   afterEach(cleanup);
+
+  it('forwards the selected client id to the secure drawer renderer', async () => {
+    const renderClientDetails = vi.fn(() => null);
+    renderDashboard(1, renderClientDetails);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open client' }));
+
+    expect(renderClientDetails).toHaveBeenCalledWith({
+      id: 'ticketing-dashboard-client-details',
+      clientId: 'client-0',
+    });
+  });
 
   it('opens the work-tag dialog for exactly the selected ticket ids', async () => {
     renderDashboard(3);
