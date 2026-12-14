@@ -40,7 +40,7 @@ vi.mock('@alga-psa/clients/actions/clientNameAliasActions', () => ({
 }));
 vi.mock('@alga-psa/clients/actions/inboundTicketDestinationActions', () => ({ listInboundTicketDestinationOptions: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions', () => ({
-  updateClient: (...args: any[]) => actions.updateClient(...args),
+  updateClient: actions.updateClient,
   getClientLocations: (...args: any[]) => actions.getUnrestrictedLocations(...args),
   createClientLocation: vi.fn(), updateClientLocation: vi.fn(), deleteClientLocation: vi.fn(), setDefaultClientLocation: vi.fn(),
   getAllCountries: vi.fn(async () => [{ code: 'US', name: 'United States' }]),
