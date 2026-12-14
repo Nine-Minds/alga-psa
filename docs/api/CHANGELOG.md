@@ -2,6 +2,22 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-13 — Assets report owner, holder and physical location; custody can transfer a client's asset; material adds return link warnings
+
+**Affected endpoints:** `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `GET /api/v1/assets/export`, `POST /api/v1/assets/{id}/custody`, `POST /api/v1/tickets/{id}/materials`, `POST /api/v1/projects/{id}/materials`, asset-audit routes under `/api/v1/asset-audits`
+
+Asset reads now separate who owns an asset, who is accountable for it, and where it physically is. Receiving equipment and delivering serialized materials reuse an asset that already exists instead of creating a duplicate, and tell the caller when they could not.
+
+**Changes:**
+
+- Asset list and detail responses gain three derived, read-only fields: `owner` (`kind` `client` or `msp`, `client_id`, `name`), `holder` (the open checkout's `kind` — `contact`, `user`, `location`, `asset` or `client` — plus `id`, `name`, `client_id`) and `physical_location` (`source` `custody` with the stock location, bin and `custody_state`, or `source` `asset` with the asset's own location). They are returned whether or not the `asset-checkout` UI flag is on, and follow field-level redaction. A holder asset the caller cannot read appears with `name` and `client_id` set to `null`.
+- `GET /api/v1/assets/export` adds `holder_kind`, `holder_name` (display name only) and `checkout_due_date` (ISO) to every CSV and JSON row; they are empty strings for an asset with no open checkout and can be selected with `fields=`.
+- `POST /api/v1/assets/{id}/custody` accepts `ticket_id` and `transfer_to_ticket_client`. An MSP-owned asset is accepted whatever its client. A client-owned asset on another client is refused with `400 CLIENT_MISMATCH` carrying `details.assetId` and `details.transferable`; resending with `transfer_to_ticket_client: true` moves the asset to the ticket's client, records the move in asset history and opens custody in one transaction. It needs asset update permission on the asset (`403 PERMISSION_DENIED`, nothing changed, otherwise). `409` now also covers an ambiguous serial or tag match (`asset_identity_conflict`).
+- `POST /api/v1/tickets/{id}/materials` and `POST /api/v1/projects/{id}/materials` return an optional `warnings: string[]` on the `201` response when a serialized unit's asset link was refused (another client's asset, ambiguous serial, already linked, or checkout refused or failed). The key is absent when there is nothing to report. A delivered unit that matches an existing asset by serial or tag reuses it and checks it out to the ticket's or project's contact.
+- `POST /api/v1/projects/{id}/materials` now runs with the API key's user context, so a REST delivery with no matching asset can create the asset instead of returning a generic warning.
+- Asset-audit routes check permissions for act-as requests the same way as the asset routes: both the effective user and the delegating principal must hold `asset:read` (list, get) or `asset:update` (the write routes: create, mark item, complete, cancel). Previously only the effective user was checked.
+- See "Owner, Holder, and Physical Location", "Reusing Existing Assets on Receive and Delivery" and "Holders in CSV Import and Export" in `docs/features/asset_management.md`.
+
 ## 2026-12-11 — Software licenses REST API with protected product keys
 
 **Affected endpoints (new):** `GET`/`POST /api/v1/licenses`, `GET`/`PATCH`/`PUT`/`DELETE /api/v1/licenses/{id}`, `GET /api/v1/licenses/{id}/product-key`, `GET /api/v1/licenses/{id}/seats`, `POST /api/v1/licenses/{id}/seats/checkout`, `POST /api/v1/licenses/{id}/seats/{checkoutId}/checkin`
@@ -118,6 +134,23 @@ The co-managed **Seat Technician** role is now owned by the co-managed seat life
 - Role responses include a read-only `managed_by` field (`null` for ordinary roles). A managed role is listed only for tenants currently served by its capability.
 - Renaming, deleting or changing the permissions of a managed role, assigning it to or removing it from users, and creating or renaming a role into its reserved name are refused with `409` and `code` `MANAGED_ROLE_DEFINITION`, `MANAGED_ROLE_GRANTS`, `MANAGED_ROLE_MEMBERSHIP` or `MANAGED_ROLE_IDENTITY_RESERVED`. In bulk role operations this refusal is returned as-is instead of the generic conflict error.
 - A pre-existing hand-made role named "Seat Technician" stays unmanaged and editable. See `docs/security/permissions-system.md` for the ownership model.
+
+## 2026-12-05 — Contract-line billing frequency follows the client's billing cycle
+
+**Affected endpoints:** `PUT /api/v1/contract-lines/{id}`, `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`, `POST /api/v1/contracts/{contractId}/contract-lines`, `POST /api/v1/contracts`, `POST /api/v1/quotes/{id}/convert`
+
+A line with `cadence_owner: "client"` bills its full rate once per client billing period, and the engine never reads its `billing_frequency`. The API used to accept a `billing_frequency` that differed from the client's cycle and silently ignore it, so a quarterly-labelled line on a monthly client billed every month. Such requests are now refused. Invoice amounts for existing lines do not change, and no stored data is rewritten.
+
+**Changes:**
+
+- **Behavior change:** `PUT /api/v1/contract-lines/{id}` returns `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when a client-cadence line is given a changed `billing_frequency` that differs from the owning client's billing cycle, or is switched to `cadence_owner: "client"` while a divergent frequency is stored. Send the client's cycle to confirm the rate is per client period, or set `cadence_owner: "contract"` with a supported frequency. The same rule applies to partial update bodies.
+- Contract cadence supports only `monthly`, `quarterly`, `semi-annually` and `annually`. Setting `weekly` or `bi-weekly` on a contract-cadence line, or moving a line with one of those frequencies to contract cadence, returns the same `400`.
+- A request that repeats the stored values of an existing mismatched line, or changes unrelated fields, still succeeds and leaves `billing_frequency` unchanged.
+- `PUT /api/v1/contract-lines/{id}` returns `409` `PROTECTED_CONTRACT_LINE_CADENCE_LOCKED` when it would change `cadence_owner` on a line with billed or claimed history. Keep the owner unchanged and send the client's cycle to confirm the per-period rate, or create a replacement line for future periods.
+- Copying a client-cadence line whose frequency differs from the destination client's cycle now needs a decision. `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`, `POST /api/v1/contracts/{contractId}/contract-lines`, and each `lines` entry of `POST /api/v1/contracts` accept `divergent_frequency_resolution`: `"contract-cadence"` keeps the source frequency on the contract's own schedule, and `"client-period"` charges the source price every client period. Without it, a divergent copy returns `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` before anything is written. A weekly or bi-weekly source accepts only `"client-period"`.
+- The `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` error carries `error.details` with `authoredFrequency`, `authoredRate`, `clientBillingCycle`, `contractCadenceSupported`, `choiceRequired` and `resolutions` (`["contract-cadence","client-period"]`, or `["client-period"]` when contract cadence cannot bill the frequency).
+- `POST /api/v1/quotes/{id}/convert` keeps each recurring item's quoted frequency. An item whose frequency differs from the client's cycle becomes a contract-cadence line anchored to the contract start. A divergent `weekly` or `bi-weekly` item refuses the whole conversion with `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`, naming the item in `error.details.quoteItemName`; the quote remains unconverted.
+- Generic `POST /api/v1/contract-lines` and bulk create keep their existing request shape. The client-cadence check runs when a line is attached to a client-owned contract.
 
 ## 2026-12-04 — Ticket materials carry a billing mode, covering contract and asset ownership
 
