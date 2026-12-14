@@ -16,7 +16,7 @@
  * exactly as asset-holder-field-chip.playwright.test.ts documents. Ephemeral rows are removed in `finally`
  * when an existing tenant is targeted.
  *
- * NOTE: written in the S36 draft without a running server; it type-checks but has NOT been executed yet.
+ * Run live against the card's development app in Prepare Human Review (see the review guide).
  */
 import { test, expect, type Page } from '@playwright/test';
 import { tenantDb } from '@alga-psa/db';
@@ -253,11 +253,14 @@ async function cleanupEphemeralFixtures(db: Knex, ctx: SeededContext): Promise<v
   await table(db, tenantId, 'users').where({ user_id: userId }).del();
 }
 
-/** Ticks a row's selection cell (the select column renders a clickable cell in the row's first column). */
+/** Ticks a row's selection checkbox (`#asset-select-<asset_id>` in the select column). */
 async function selectRow(page: Page, assetName: string): Promise<void> {
   const row = page.locator('tr', { hasText: assetName }).first();
   await expect(row).toBeVisible({ timeout: 60_000 });
-  await row.locator('td').first().locator('div').first().click();
+  const checkbox = row.locator('input[type="checkbox"][id^="asset-select-"]').first();
+  // The input is pointer-events-none; its wrapper takes the click, so click at the checkbox position.
+  await checkbox.click({ force: true });
+  await expect(checkbox).toBeChecked();
 }
 
 test.describe('Asset list Held by / Due columns, overdue filter and bulk check out / check in (T012)', () => {
