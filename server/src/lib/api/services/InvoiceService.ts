@@ -896,9 +896,8 @@ export class InvoiceService extends BaseService<IInvoice> {
       }
       if ((existing.status !== 'draft' || existing.finalized_at) &&
           (data.payment_term_id !== undefined || data.due_date_overridden === false ||
-            (data.billing_profile_id !== undefined && data.billing_profile_id !== existing.billing_profile_id) ||
             (existing.finalized_at && existing.status === 'draft' && (data.due_date !== undefined || data.invoice_date !== undefined)))) {
-        throw new ConflictError('Billing profiles, payment terms and dates can only be changed on unfinalized draft invoices');
+        throw new ConflictError('Payment terms and dates can only be changed on unfinalized draft invoices');
       }
       // Invoice and due dates are draft-only billing terms, as in the editor.
       for (const dateField of ['invoice_date', 'due_date'] as const) {

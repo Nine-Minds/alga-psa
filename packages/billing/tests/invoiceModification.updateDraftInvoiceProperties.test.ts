@@ -238,6 +238,18 @@ describe('updateDraftInvoiceProperties', () => {
     await expect(vi.mocked(withTransaction).mock.results.at(-1)?.value).rejects.toBeInstanceOf(InvalidPaymentTermError);
   });
 
+  it('keeps an echoed inherited term and matching date calculated on draft save', async () => {
+    const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
+    Object.assign(state.invoice!, {
+      payment_term_id: 'net_30', payment_term_source: 'client', payment_term_rule: { kind: 'days', days: 30 },
+    });
+    await updateDraftInvoiceProperties('invoice-1', {
+      invoiceNumber: 'INV-1001', invoiceDate: '2026-04-20', dueDate: '2026-05-20', paymentTermId: 'net_30',
+    });
+    expect(resolveInvoiceBillingTermsMock).not.toHaveBeenCalled();
+    expect(state.updates.at(-1)?.payload).toEqual({ due_date: '2026-05-20', due_date_overridden: false });
+  });
+
   it('updates invoice number and dates for draft invoices', async () => {
     const { updateDraftInvoiceProperties } = await import('../src/actions/invoiceModification.ts');
 

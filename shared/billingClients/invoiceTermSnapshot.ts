@@ -10,7 +10,7 @@ export function invoiceTermSnapshot(terms: InvoiceBillingTerms, manualDate?: str
     payment_term_rule: terms.term.rule,
     payment_term_source: terms.source,
     due_date: manualDate ?? terms.dueDate,
-    due_date_overridden: manualDate != null,
+    due_date_overridden: manualDate != null && manualDate !== terms.dueDate,
   };
 }
 
@@ -29,14 +29,15 @@ export function draftTermPatch(
   const refresh = resolved && (changes.selectionChanged || invoice.payment_term_source !== 'invoice');
   const patch: InvoiceTermSnapshot & { due_date?: string | null } = {};
   if (refresh) Object.assign(patch, readInvoiceSnapshot(invoiceTermSnapshot(resolved)));
+  const rule = paymentTermRuleSchema.safeParse(invoice.payment_term_rule);
   if (changes.dueDate !== undefined) {
-    return { ...patch, due_date: changes.dueDate, due_date_overridden: true };
+    const calculated = refresh ? resolved.dueDate : rule.success ? dueDateForPaymentTerms(issue, rule.data) : undefined;
+    return { ...patch, due_date: changes.dueDate, due_date_overridden: changes.dueDate !== calculated };
   }
   if (invoice.due_date_overridden && !changes.restore) {
     return refresh ? { ...patch, due_date_overridden: true } : {};
   }
   if (refresh) return { ...patch, due_date: resolved.dueDate };
-  const rule = paymentTermRuleSchema.safeParse(invoice.payment_term_rule);
   if (rule.success && (changes.dateChanged || changes.restore)) {
     return { due_date: dueDateForPaymentTerms(issue, rule.data), due_date_overridden: false };
   }

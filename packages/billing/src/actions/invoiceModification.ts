@@ -1049,7 +1049,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
       invoice_date: normalizedInvoiceDate,
       updated_at: currentDate,
     };
-    if (explicitDueDateProvided) {
+    if (explicitDueDateProvided && !invoice.payment_term_rule) {
       baseUpdate.due_date = normalizedDueDate ?? null;
       baseUpdate.due_date_overridden = true;
     }
@@ -1084,7 +1084,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     // from this callback, which commits rather than rolls back, so a rejected
     // edit must not have moved anything.
     if (movesProfile || input.paymentTermId !== undefined ||
-        input.restoreDueDate || (!explicitDueDateProvided && invoice.payment_term_rule)) {
+        input.restoreDueDate || invoice.payment_term_rule) {
       const previousBillingProfileId = resolvedBillingProfileId;
       const profileChange = await applyDraftBillingProfileChange(trx, {
         tenant,

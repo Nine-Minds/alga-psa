@@ -83,8 +83,7 @@ export async function applyDraftBillingProfileChange(
   const changed = requestedBillingProfileId !== undefined && requestedBillingProfileId !== normalizedPrevious;
   const changes = params.termChanges;
   const selectionChanged = changes?.selection !== undefined &&
-    (changes.selection === null || changes.selection !== changes.existing.payment_term_id ||
-      changes.existing.payment_term_source !== 'invoice');
+    (changes.selection === null || changes.selection !== changes.existing.payment_term_id);
   const resolve = changed || selectionChanged || (changes?.restore && !changes.existing.payment_term_rule);
   const terms = resolve ? await resolveInvoiceBillingTerms(
     trx, tenant, clientId, invoiceDate,
