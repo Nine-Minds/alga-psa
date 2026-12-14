@@ -331,7 +331,7 @@
   {
     "id": "F041",
     "description": "Asset email subscriber sends reminder and overdue emails from asset.checkin_due emissions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]

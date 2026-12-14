@@ -186,7 +186,7 @@
   {
     "id": "T020",
     "description": "Integration: reminder and overdue emails are sent from asset.checkin_due emissions; template seed exists for every supported locale",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038",
       "F041"

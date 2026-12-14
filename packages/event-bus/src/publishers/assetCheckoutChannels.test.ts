@@ -35,4 +35,28 @@ describe('asset checkout notification routing', () => {
       }
     }
   );
+
+  it('delivers ASSET_CHECKIN_DUE to the global and email channels', async () => {
+    await publishWorkflowEvent({
+      eventType: 'ASSET_CHECKIN_DUE',
+      payload: builtWorkflowPayload('ASSET_CHECKIN_DUE', {
+        checkoutId: 'checkout',
+        itemKind: 'asset',
+        itemId: 'asset',
+        assetId: 'asset',
+        clientId: 'client',
+        holderKind: 'contact',
+        holderId: 'contact',
+        expectedCheckinAt: '2026-12-20T00:00:00.000Z',
+        phase: 'reminder',
+        daysUntilDue: 3,
+      }),
+      ctx: { tenantId: 'tenant', actor: { actorType: 'SYSTEM' } },
+    });
+
+    expect(publish.mock.calls.map(([, options]) => options.channel ?? 'global')).toEqual([
+      'global',
+      'emailservice::v7',
+    ]);
+  });
 });
