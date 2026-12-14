@@ -1,0 +1,365 @@
+{
+  "page": {
+    "title": "Kennisbasis",
+    "subtitle": "Skep en bestuur kennisbasisartikels",
+    "actions": {
+      "import": "Voer in",
+      "newArticle": "Nuwe artikel"
+    },
+    "tabs": {
+      "articles": "Artikels",
+      "reviewDashboard": "Kontrolepaneel vir hersienings"
+    },
+    "feedback": {
+      "loadError": "Die artikels kon nie gelaai word nie.",
+      "createError": "Die artikel kon nie geskep word nie.",
+      "userLoadError": "U gebruikersbesonderhede kon nie gelaai word nie. U kan tans nie artikels wysig nie."
+    },
+    "newArticleTitle": "Nuwe artikel"
+  },
+  "shared": {
+    "statusLabels": {
+      "draft": "Konsep",
+      "review": "Word hersien",
+      "published": "Gepubliseer",
+      "archived": "Geargiveer"
+    },
+    "audienceLabels": {
+      "internal": "Intern",
+      "client": "Kliënt",
+      "public": "Openbaar"
+    },
+    "typeLabels": {
+      "how_to": "Stap-vir-stap-gids",
+      "faq": "FAQ",
+      "troubleshooting": "Foutopsporing",
+      "reference": "Verwysing"
+    },
+    "reviewCycleOptions": {
+      "30": "30 dae",
+      "60": "60 dae",
+      "90": "90 dae",
+      "180": "180 dae",
+      "365": "1 jaar",
+      "none": "Geen hersieningsiklus"
+    },
+    "fallbacks": {
+      "emptyDate": "-"
+    }
+  },
+  "list": {
+    "title": "Kennisbasisartikels",
+    "countSummary": "Aantal artikels: {{count}}",
+    "itemLabel": "artikels",
+    "empty": "Geen artikels gevind nie",
+    "createFirst": "Skep u eerste artikel",
+    "table": {
+      "title": "Titel",
+      "type": "Tipe",
+      "audience": "Teikengroep",
+      "status": "Status",
+      "tags": "Etikette",
+      "stats": "Statistiek",
+      "updated": "Bygewerk",
+      "actions": "Aksies"
+    },
+    "stats": {
+      "views": "Kere bekyk",
+      "helpful": "Nuttig",
+      "notHelpful": "Nie nuttig nie"
+    },
+    "actions": {
+      "edit": "Wysig",
+      "submitForReview": "Dien vir hersiening in",
+      "publish": "Publiseer",
+      "archive": "Argiveer",
+      "delete": "Skrap permanent"
+    },
+    "pagination": {
+      "itemsPerPage": {
+        "10": "10 items per bladsy",
+        "20": "20 items per bladsy",
+        "50": "50 items per bladsy"
+      }
+    },
+    "stale": {
+      "reviewOverdue": "Hersiening agterstallig"
+    },
+    "dialogs": {
+      "archive": {
+        "title": "Argiveer artikel",
+        "message": "Is u seker u wil “{{title}}” argiveer? Kliënte sal die artikel nie meer kan sien nie.",
+        "titleMultiple": "Argiveer {{count}} artikels",
+        "messageMultiple": "Is u seker u wil {{count}} artikels argiveer? Kliënte sal dié artikels nie meer kan sien nie."
+      },
+      "delete": {
+        "title": "Skrap artikel",
+        "message": "Is u seker u wil “{{title}}” permanent skrap? Die artikel en die inhoud daarvan sal verwyder word. U kan dit nie ongedaan maak nie.",
+        "titleMultiple": "Skrap {{count}} artikels",
+        "messageMultiple": "Is u seker u wil {{count}} artikels permanent skrap? Die artikels en die inhoud daarvan sal verwyder word. U kan dit nie ongedaan maak nie.",
+        "skippedNotice": "{{count}} van die gekose artikels word oorgeslaan omdat dit gepubliseer is of tans hersien word. Argiveer dit eers."
+      }
+    },
+    "feedback": {
+      "archiveError": "Die artikel kon nie geargiveer word nie.",
+      "archiveSuccess": "Die artikel is geargiveer.",
+      "deleteError": "Die artikel kon nie geskrap word nie.",
+      "deleteSuccess": "Die artikel is permanent geskrap.",
+      "bulkArchiveSuccess": "{{count}} artikels is geargiveer.",
+      "bulkArchiveError": "{{count}} artikels kon nie geargiveer word nie.",
+      "bulkArchivePartial": "Artikels geargiveer: {{count}}. {{failed}} kon nie geargiveer word nie.",
+      "bulkDeleteSuccess": "{{count}} artikels is permanent geskrap.",
+      "bulkDeleteError": "{{count}} artikels kon nie geskrap word nie.",
+      "bulkDeletePartial": "Artikels geskrap: {{count}}. {{failed}} kon nie geskrap word nie.",
+      "deleteNotAllowed": "U moet artikels wat gepubliseer is of tans hersien word, eers argiveer voordat u dit kan skrap."
+    },
+    "bulk": {
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "archive": "Argiveer",
+        "delete": "Skrap",
+        "clear": "Maak seleksie skoon"
+      }
+    },
+    "clientScope": {
+      "none": "Geen kliënt",
+      "oneClient": "1 gekose kliënt",
+      "clientCount": "{{count}} kliënte",
+      "tooltip": "Slegs die volgende kliënte kan hierdie artikel sien: {{clients}}",
+      "noneTooltip": "Die artikel is tot gekose kliënte beperk. Omdat geen kliënt gekies is nie, kan geen kliënt die artikel sien nie."
+    },
+    "externalSource": {
+      "stale": "Bron nie meer beskikbaar nie",
+      "staleTooltip": "Die oorspronklike artikel wat uit {{integration}} ingevoer is, is geargiveer of bestaan nie meer nie. Niks is hier geskrap nie. Die inhoud word nie meer bygewerk nie."
+    }
+  },
+  "editor": {
+    "header": {
+      "untitled": "Artikel sonder titel",
+      "back": "Terug"
+    },
+    "actions": {
+      "submitForReview": "Dien vir hersiening in",
+      "publish": "Publiseer",
+      "archive": "Argiveer",
+      "delete": "Skrap permanent",
+      "saveMetadata": "Stoor metadata",
+      "saving": "Word gestoor...",
+      "saveContent": "Stoor"
+    },
+    "feedback": {
+      "permissionDenied": "Toestemming geweier",
+      "notFound": "Artikel nie gevind nie",
+      "loadError": "Die artikel kon nie gelaai word nie.",
+      "noChanges": "Daar is geen wysigings om te stoor nie.",
+      "saveError": "Die artikel kon nie gestoor word nie.",
+      "saveSuccess": "Die artikel se metadata is gestoor.",
+      "publishError": "Die artikel kon nie gepubliseer word nie.",
+      "publishSuccess": "Die artikel is gepubliseer.",
+      "statusChangeError": "Die artikel se status kon nie verander word nie.",
+      "submitForReviewSuccess": "Die artikel is vir hersiening ingedien.",
+      "archiveSuccess": "Die artikel is geargiveer.",
+      "deleteError": "Die artikel kon nie geskrap word nie.",
+      "deleteSuccess": "Die artikel is permanent geskrap."
+    },
+    "dialogs": {
+      "delete": {
+        "title": "Skrap artikel",
+        "message": "Is u seker u wil “{{title}}” permanent skrap? Die artikel en die inhoud daarvan sal verwyder word. U kan dit nie ongedaan maak nie."
+      },
+      "archive": {
+        "message": "Is u seker u wil “{{title}}” argiveer? Geargiveerde artikels is nie op die kliënteportaal sigbaar nie. U kan dit later permanent skrap.",
+        "title": "Argiveer artikel"
+      }
+    },
+    "badges": {
+      "reviewOverdue": "Hersiening agterstallig"
+    },
+    "stats": {
+      "title": "Statistiek",
+      "views": "Kere bekyk",
+      "helpful": "Nuttig",
+      "notHelpful": "Nie nuttig nie",
+      "published": "Gepubliseer"
+    },
+    "metadata": {
+      "title": "Metadata",
+      "fields": {
+        "title": "Titel",
+        "slug": "URL-kortnaam",
+        "articleType": "Artikeltipe",
+        "audience": "Teikengroep",
+        "category": "Kategorie",
+        "reviewCycle": "Hersieningsiklus",
+        "nextReview": "Volgende hersiening",
+        "noCategory": "Geen kategorie",
+        "clientScope": "Sigbaar vir",
+        "clientScopeAll": "Alle kliënte",
+        "clientScopeRestricted": "Gekose kliënte",
+        "clientScopePlaceholder": "Kies kliënte...",
+        "clientScopeEmpty": "As u geen kliënte kies nie, kan geen kliënt hierdie artikel sien nie.",
+        "clientScopePublicConflict": "U kan nie ’n openbare artikel tot sekere kliënte beperk nie. Die beperking word verwyder wanneer u die artikel stoor."
+      }
+    },
+    "tags": {
+      "title": "Etikette"
+    }
+  },
+  "filters": {
+    "title": "Filters",
+    "actions": {
+      "clear": "Vee filters uit"
+    },
+    "labels": {
+      "search": "Soek",
+      "status": "Status",
+      "audience": "Teikengroep",
+      "articleType": "Artikeltipe",
+      "category": "Kategorie",
+      "tags": "Etikette",
+      "client": "Beperk tot kliënt"
+    },
+    "placeholders": {
+      "search": "Soek artikels...",
+      "status": "Kies status...",
+      "audience": "Kies teikengroep...",
+      "articleType": "Kies tipe...",
+      "category": "Kies kategorie...",
+      "tags": "Filtreer volgens etikette...",
+      "client": "Enige kliënt"
+    },
+    "options": {
+      "status": {
+        "all": "Alle statusse"
+      },
+      "audience": {
+        "all": "Alle teikengroepe"
+      },
+      "articleType": {
+        "all": "Alle tipes"
+      },
+      "category": {
+        "all": "Alle kategorieë"
+      }
+    }
+  },
+  "categoryTree": {
+    "allCategories": "Alle kategorieë",
+    "empty": "Nog geen kategorieë geskep nie"
+  },
+  "publishing": {
+    "title": "Publisering",
+    "currentStatus": "Huidige status",
+    "actions": {
+      "submitForReview": "Dien vir hersiening in",
+      "publish": "Publiseer",
+      "approveAndPublish": "Keur goed en publiseer",
+      "archive": "Argiveer",
+      "republish": "Herpubliseer",
+      "delete": "Skrap permanent"
+    },
+    "flow": {
+      "draft": "Konsep",
+      "review": "Word hersien",
+      "published": "Gepubliseer"
+    },
+    "warnings": {
+      "audience": "Sodra u die artikel publiseer, kan gebruikers in die teikengroep “{{audience}}” dit sien."
+    },
+    "dialogs": {
+      "publish": {
+        "title": "Publiseer artikel",
+        "message": "Is u seker u wil hierdie artikel publiseer?",
+        "messageWithAudience": "Is u seker u wil hierdie artikel publiseer? Gebruikers in die teikengroep “{{audience}}” sal dit kan sien."
+      },
+      "archive": {
+        "title": "Argiveer artikel",
+        "message": "Is u seker u wil hierdie artikel argiveer? Kliënte sal dit nie meer kan sien nie."
+      },
+      "delete": {
+        "title": "Skrap artikel",
+        "message": "Is u seker u wil hierdie artikel permanent skrap? Die artikel en die inhoud daarvan sal verwyder word. U kan dit nie ongedaan maak nie."
+      }
+    },
+    "feedback": {
+      "publishError": "Die artikel kon nie gepubliseer word nie.",
+      "publishSuccess": "Die artikel is suksesvol gepubliseer.",
+      "archiveError": "Die artikel kon nie geargiveer word nie.",
+      "archiveSuccess": "Die artikel is geargiveer.",
+      "deleteError": "Die artikel kon nie geskrap word nie.",
+      "deleteSuccess": "Die artikel is permanent geskrap."
+    }
+  },
+  "reviewDashboard": {
+    "summary": {
+      "awaitingReview": "Wag op hersiening",
+      "overdueReviews": "Agterstallige hersienings"
+    },
+    "empty": "Alles is op datum! Geen artikels hoef hersien te word nie.",
+    "sections": {
+      "awaitingReview": "Artikels wat op hersiening wag",
+      "overdue": "Agterstallige hersienings"
+    },
+    "labels": {
+      "submitted": "Ingedien",
+      "due": "Sperdatum",
+      "lastReviewed": "Laas hersien",
+      "never": "Nooit"
+    },
+    "actions": {
+      "view": "Bekyk",
+      "review": "Hersien",
+      "reviewNow": "Hersien nou"
+    },
+    "feedback": {
+      "loadError": "Die hersieningsdata kon nie gelaai word nie."
+    }
+  },
+  "importDialog": {
+    "title": "Voer artikels in",
+    "dropzone": {
+      "title": "Sleep lêers hierheen of klik om lêers te kies",
+      "formats": "Ondersteun .md- en .html-lêers"
+    },
+    "fields": {
+      "audience": "Teikengroep",
+      "articleType": "Artikeltipe"
+    },
+    "actions": {
+      "import": "Voer lêers in ({{count}})",
+      "importing": "Word ingevoer...",
+      "importingProgress": "{{imported}} van {{total}} ingevoer..."
+    },
+    "feedback": {
+      "unsupportedFileType": "{{fileName}}: Hierdie lêertipe word nie ondersteun nie. Gebruik .md of .html.",
+      "permissionDenied": "Toestemming geweier",
+      "importSuccess": "Artikels ingevoer: {{imported}} van {{total}}",
+      "allFailed": "Alle invoerpogings het misluk.",
+      "importError": "Die invoer het misluk.",
+      "fileTooLarge": "{{fileName}} is groter as {{limit}} MB.",
+      "tooManyFiles": "U kan hoogstens {{limit}} lêers op ’n slag invoer.",
+      "batchTooLarge": "Hierdie groep lêers is groter as {{limit}} MB. Voer minder lêers op ’n slag in.",
+      "importTimedOut": "Die invoer neem langer as verwag. Kyk oor ’n rukkie weer."
+    },
+    "results": {
+      "summary": "Artikels ingevoer: {{imported}} van {{total}}",
+      "failedCount": "{{count}} het misluk:"
+    }
+  },
+  "staleness": {
+    "badges": {
+      "reviewOverdue": "Hersiening agterstallig",
+      "reviewDueSoon": "Hersiening binnekort nodig",
+      "overdueBy": "Dae ná die sperdatum: {{count}}",
+      "dueIn": "Dae tot die sperdatum: {{count}}"
+    },
+    "tooltips": {
+      "reviewOverdue": "Die sperdatum vir hersiening was {{date}}.",
+      "reviewDue": "Die sperdatum vir hersiening is {{date}}."
+    }
+  },
+  "common": {
+    "done": "Klaar",
+    "cancel": "Kanselleer"
+  }
+}

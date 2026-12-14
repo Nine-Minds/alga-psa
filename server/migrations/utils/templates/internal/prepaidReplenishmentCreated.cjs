@@ -41,6 +41,10 @@ const TEMPLATES = {
       title: 'Reabastecimento pré-pago {{statusLabel}}: {{clientName}}',
       message: 'A fatura {{invoiceNumber}} para {{clientName}} {{actionPhrase}}.',
     },
+    af: {
+      title: 'Aanvulling van vooruitbetaalde saldo {{statusLabel}}: {{clientName}}',
+      message: 'Faktuur {{invoiceNumber}} vir {{clientName}} {{actionPhrase}}.',
+    },
     sv: {
       title: 'Påfyllning av förbetalt saldo {{statusLabel}}: {{clientName}}',
       message: 'Faktura {{invoiceNumber}} för {{clientName}} {{actionPhrase}}.',

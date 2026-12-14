@@ -1,0 +1,1226 @@
+{
+  "configuration": {
+    "loading": "E-posverskaffers word gelaai...",
+    "feedback": {
+      "testingConnection": "Verbinding met {{providerName}} word getoets...",
+      "connectionSuccess": "Gekoppel aan {{providerName}}.",
+      "connectionError": "Die verbindingstoets het misluk.",
+      "refreshWatchError": "Die intekening op stootkennisgewings kon nie verfris word nie.",
+      "renewalError": "Hernuwing het misluk.",
+      "initiateOauthError": "OAuth vir IMAP kon nie begin word nie.",
+      "resyncing": "{{providerName}} word weer gesinchroniseer...",
+      "resyncError": "Die IMAP-verskaffer kon nie weer gesinchroniseer word nie.",
+      "resyncStarted": "Hersinchronisasie vir {{providerName}} het begin.",
+      "resyncRecovered": "{{providerName}} is suksesvol herkoppel.",
+      "loadProvidersError": "Die e-posverskaffers kon nie gelaai word nie."
+    },
+    "editDrawer": {
+      "title": "Wysig e-posverskaffer",
+      "description": "Werk die opstelling vir {{providerName}} by."
+    },
+    "header": {
+      "title": "Opstelling van e-posverskaffers",
+      "description": "Stel Gmail, Microsoft 365 of IMAP op om inkomende e-posboodskappe te ontvang en as ondersteuningskaartjies te verwerk.",
+      "counts": "Gmail: {{gmail}} · Microsoft: {{microsoft}} · IMAP: {{imap}}"
+    },
+    "actions": {
+      "addProvider": "Voeg e-posverskaffer by"
+    },
+    "nav": {
+      "providers": "Verskaffers",
+      "defaults": "Verstekinstellings",
+      "inboundRules": "Reëls vir inkomende e-pos"
+    },
+    "setup": {
+      "title": "Opstellingsinstruksies",
+      "microsoft": {
+        "title": "Opstelling van Microsoft 365",
+        "ownApp": "Gebruik u eie Microsoft-toepassing. Registreer dit in Azure AD (Microsoft Entra ID), verleen die nodige e-postoestemmings en koppel dit aan u Microsoft 365-posbus.",
+        "providersPointer": "U kan die Microsoft-toepassing se opstelling onder “Verskaffers” bestuur.",
+        "openProviders": "Maak “Verskaffers” oop"
+      },
+      "gmail": {
+        "title": "Opstelling van Gmail",
+        "enterpriseSteps": {
+          "enterAddress": "Voer u Gmail-adres en ’n naam vir die opstelling in.",
+          "connect": "Klik op “Koppel Gmail” om toegang te magtig.",
+          "preferences": "Stel u voorkeure vir e-posverwerking in.",
+          "save": "Stoor om die opstelling te voltooi."
+        },
+        "standardSteps": {
+          "project": "Skep ’n projek in Google Cloud Console.",
+          "oauth": "Aktiveer Gmail API en skep OAuth2-aanmeldbesonderhede.",
+          "pubsub": "Stel ’n Pub/Sub-onderwerp vir stootkennisgewings op.",
+          "consent": "Stel die toestemmingskerm vir OAuth op en voeg toetsgebruikers by."
+        }
+      }
+    }
+  },
+  "list": {
+    "header": {
+      "title": "E-posverskaffers ({{count}})"
+    },
+    "filters": {
+      "searchPlaceholder": "Soek verskaffers...",
+      "allProviders": "Alle verskaffers"
+    },
+    "actions": {
+      "refresh": "Verfris"
+    }
+  },
+  "selector": {
+    "header": {
+      "title": "Kies u e-posverskaffer",
+      "description": "Kies die e-posdiens wat u vir die verwerking van inkomende e-pos wil gebruik. U kan meer as een e-posverskaffer per rekening opstel."
+    },
+    "cards": {
+      "google": {
+        "title": "Gmail",
+        "description": "Integrasie met Google Workspace / Gmail",
+        "features": {
+          "accounts": "✓ Rekeninge by Gmail en Google Workspace",
+          "filtering": "✓ Filtrering van e-pos volgens etikette",
+          "processing": "✓ Intydse e-posverwerking",
+          "authentication": "✓ Outomatiese OAuth-stawing"
+        },
+        "action": "Stel Gmail op"
+      },
+      "microsoft": {
+        "title": "Microsoft 365",
+        "description": "Integrasie met Microsoft 365 / Outlook",
+        "features": {
+          "accounts": "✓ Rekeninge by Microsoft 365 en Outlook",
+          "filtering": "✓ Filtrering van e-pos volgens vouers",
+          "processing": "✓ Intydse e-posverwerking",
+          "authentication": "✓ OAuth-integrasie met Azure AD"
+        },
+        "action": "Stel Microsoft 365 op"
+      },
+      "imap": {
+        "title": "IMAP",
+        "description": "Integrasie met ’n pasgemaakte IMAP-bediener",
+        "features": {
+          "accounts": "✓ Enige posbus wat IMAP ondersteun",
+          "filtering": "✓ Filtrering van e-pos volgens vouers",
+          "authentication": "✓ Stawing met OAuth2 of ’n wagwoord",
+          "listener": "✓ Intydse IDLE-luisteraar"
+        },
+        "action": "Stel IMAP op"
+      }
+    },
+    "actions": {
+      "cancel": "Kanselleer"
+    },
+    "help": "Kies die verskaffer wat u organisasie reeds gebruik. As u Google Workspace gebruik, kies Gmail. As u Microsoft 365 gebruik, kies Microsoft 365. U kan dit later verander deur u e-posverskaffer te verwyder en weer op te stel."
+  },
+  "wizard": {
+    "title": {
+      "select": "Kies e-posverskaffer",
+      "setup": "Opstelling van {{provider}}"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "back": "Terug",
+      "close": "Sluit"
+    }
+  },
+  "providerCard": {
+    "subscription": {
+      "expired": "Verval",
+      "expiresInHours": "Verval oor {{count}} h",
+      "expiresInDays": "Verval oor {{count}} d"
+    },
+    "badges": {
+      "disabled": "Gedeaktiveer",
+      "paused": "Onderbreek",
+      "connected": "Gekoppel",
+      "reconnecting": "Word herkoppel",
+      "disconnected": "Ontkoppel",
+      "error": "Fout",
+      "configuring": "Word opgestel",
+      "unknown": "Onbekend"
+    },
+    "lastSync": {
+      "never": "Nooit",
+      "justNow": "Nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede",
+      "daysAgo": "{{count}} d gelede"
+    },
+    "actions": {
+      "edit": "Wysig opstelling",
+      "testing": "Word getoets…",
+      "testConnection": "Toets verbinding",
+      "refreshWatch": "Verfris Pub/Sub en monitering",
+      "retryRenewal": "Probeer hernuwing weer",
+      "runDiagnostics": "Begin Microsoft 365-diagnostiek",
+      "reconnectOauth": "Herkoppel OAuth",
+      "resyncing": "Word weer gesinchroniseer…",
+      "resyncMailbox": "Sinchroniseer posbus weer",
+      "pause": "Onderbreek inkomende e-pos",
+      "resume": "Hervat inkomende e-pos",
+      "delete": "Skrap verskaffer",
+      "runGmailDiagnostics": "Begin diagnostiek vir Gmail-aflewering"
+    },
+    "feedback": {
+      "paused": "Inkomende e-pos is onderbreek.",
+      "resumed": "Inkomende e-pos is hervat.",
+      "pauseError": "Die verwerking van inkomende e-pos kon nie onderbreek of hervat word nie."
+    },
+    "pausedHelp": "Boodskappe wat tydens die onderbreking in hierdie inkassie ontvang word, word nie later ingevoer nie.",
+    "authFailure": {
+      "title": "Inkomende e-pos onderbreek — herkoppeling vereis",
+      "description": "Inkomende e-pos vir {{mailbox}} is onderbreek omdat die aanmeldbesonderhede nie meer werk nie. Geen boodskappe gaan verlore nie. Hulle bly in die oorspronklike posbus en word ingevoer nadat u die posbus herkoppel het.",
+      "action": "Herkoppel"
+    },
+    "fields": {
+      "status": "Status",
+      "lastSync": "Laaste sinchronisasie",
+      "lastIngested": "Laas ingevoer",
+      "delivery": "Aflewering",
+      "created": "Geskep",
+      "subscription": "Intekening",
+      "defaults": "Verstekinstellings vir ondersteuningskaartjies",
+      "error": "Fout:"
+    },
+    "delivery": {
+      "polling": "Die stelsel kyk elke 3 minute vir nuwe e-pos.",
+      "webhook": "Intydse aflewering: aktief"
+    },
+    "values": {
+      "active": "Aktief",
+      "reconnecting": "Word herkoppel",
+      "inactive": "Onaktief",
+      "disabled": "Gedeaktiveer",
+      "error": "Fout"
+    },
+    "types": {
+      "google": "Gmail",
+      "microsoft": "Microsoft 365",
+      "imap": "IMAP"
+    },
+    "filters": {
+      "folders": "Vouers: {{filters}}",
+      "labels": "Etikette: {{filters}}"
+    },
+    "warnings": {
+      "inboundDefaults": "Kies ’n stel verstekinstellings vir inkomende ondersteuningskaartjies voordat e-pos verwerk kan word."
+    },
+    "defaults": {
+      "placeholder": "Kies verstekinstellings...",
+      "empty": "Geen verstekinstellings beskikbaar nie"
+    },
+    "empty": {
+      "title": "Geen e-posverskaffers opgestel nie",
+      "description": "Voeg ’n e-posverskaffer by om inkomende e-posboodskappe te begin ontvang en as ondersteuningskaartjies te verwerk.",
+      "action": "Voeg e-posverskaffer by"
+    },
+    "gmailWatch": {
+      "expiredTitle": "Gmail stuur nie meer nuwe e-pos hierheen nie",
+      "expiredDescription": "Die intekening op Gmail-stootkennisgewings vir {{mailbox}} het verval. Google stuur dus nie meer kennisgewings nie. Geen boodskappe gaan verlore nie. Hulle bly in die posbus. Kies “Verfris Pub/Sub en monitering” om aflewering te hervat.",
+      "missingTitle": "Geen intekening op Gmail-stootkennisgewings nie",
+      "missingDescription": "Daar is geen intekening op Gmail-stootkennisgewings vir {{mailbox}} nie. Geen inkomende e-pos sal dus hier aankom nie. Kies “Verfris Pub/Sub en monitering” om die intekening te registreer.",
+      "expiringTitle": "Intekening op Gmail-stootkennisgewings verval binne ’n dag",
+      "expiringDescription": "’n Intekening op Gmail-stootkennisgewings is sewe dae lank geldig. Kies “Verfris Pub/Sub en monitering” voordat die intekening verval. Anders sal die aflewering van inkomende e-pos sonder verdere kennisgewing stop."
+    }
+  },
+  "forms": {
+    "common": {
+      "actions": {
+        "cancel": "Kanselleer",
+        "saving": "Word gestoor...",
+        "updateProvider": "Werk verskaffer by",
+        "addProvider": "Voeg verskaffer by",
+        "createProvider": "Skep verskaffer",
+        "manageDefaults": "Bestuur verstekinstellings",
+        "refreshList": "Verfris lys",
+        "openProvidersSettings": "Maak verskafferinstellings oop"
+      },
+      "validation": {
+        "requiredFieldsTitle": "Vul die verpligte velde in:",
+        "fixHighlightedFields": "Stel die gemerkte velde reg en probeer weer."
+      },
+      "ticketDefaults": {
+        "title": "Verstekinstellings vir ondersteuningskaartjies",
+        "description": "Kies die verstekinstellings vir ondersteuningskaartjies wat uit e-pos geskep word.",
+        "label": "Verstekinstellings vir inkomende ondersteuningskaartjies",
+        "placeholder": "Kies verstekinstellings (opsioneel)",
+        "empty": "Geen verstekinstellings beskikbaar nie"
+      },
+      "oauth": {
+        "authorizing": "Magtiging is aan die gang...",
+        "authorized": "Gemagtig",
+        "authorizeAccess": "Magtig toegang"
+      },
+      "messages": {
+        "setupIncomplete": "Die verskaffer is gestoor, maar die opstelling is onvolledig: {{error}}"
+      }
+    },
+    "microsoft": {
+      "hostedOauth": {
+        "sectionTitle": "Koppel Microsoft 365"
+      },
+      "validation": {
+        "providerNameRequired": "’n Opstellingsnaam word vereis.",
+        "emailRequired": "’n Geldige e-posadres word vereis.",
+        "authorizeRequiresValid": "Vul al die verpligte velde in voordat u toegang magtig.",
+        "oauthInitiateFailed": "OAuth kon nie begin word nie.",
+        "popupBlocked": "Die OAuth-opspringvenster kon nie oopgemaak word nie. Laat opspringvensters vir hierdie webwerf toe.",
+        "closedEarly": "Die magtigingsvenster het gesluit voordat magtiging voltooi is. Probeer weer.",
+        "authorizationFailed": "Magtiging het misluk.",
+        "senderDisplayNameInvalid": "Die vertoonnaam mag nie aanhalingstekens, punthakies of reëlbreuke bevat nie.",
+        "issuerRequired": "Kies ’n Microsoft-toepassing voordat u aanmeld."
+      },
+      "requiredFields": {
+        "providerName": "Opstellingsnaam",
+        "emailAddress": "E-posadres"
+      },
+      "basic": {
+        "title": "Basiese opstelling",
+        "description": "Basiese instellings vir u Microsoft 365-e-posverskaffer",
+        "providerNameLabel": "Opstellingsnaam *",
+        "providerNamePlaceholder": "bv. Ondersteuningsposbus (intern)",
+        "emailLabel": "E-posadres *",
+        "emailPlaceholder": "support@client.com",
+        "enableProvider": "Aktiveer hierdie verskaffer",
+        "providerNameHelp": "Hierdie interne naam identifiseer die opstelling en verskyn nie in uitgaande e-pos nie.",
+        "senderDisplayNameLabel": "Afsender se vertoonnaam",
+        "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
+        "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies wanneer hierdie posbus met die ingestelde afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik."
+      },
+      "oauth": {
+        "signingIn": "Aanmelding is aan die gang…",
+        "signIn": "Meld met Microsoft aan"
+      },
+      "readiness": {
+        "openProviders": "Maak “Verskaffers” oop"
+      },
+      "issuer": {
+        "title": "Microsoft-toepassing wat hierdie posbus magtig",
+        "description": "Kies watter toepassing die posbus se identiteit gebruik om aan te meld. Die keuse word saam met die posbus gestoor en raak nie ander dienste nie.",
+        "managedLabel": "AlgaPSA-toepassing (deur Nine Minds bestuur)",
+        "managedDescription": "U hoef nie ’n Microsoft-toepassing te registreer nie.",
+        "recommended": "Aanbeveel",
+        "currentApp": "Huidige toepassing: {{app}}",
+        "selectedApp": "Geselekteerde toepassing: {{app}}",
+        "pendingReauth": "Hermagtiging hangende",
+        "switchWarning": "As u die Microsoft-toepassing verander, moet u hierdie posbus herkoppel. Meld weer met Microsoft aan om die verandering te voltooi.",
+        "noneAvailable": "Stel eers ’n Microsoft-toepassing onder “Verskaffers” op en keer dan hierheen terug om Microsoft 365 te koppel.",
+        "retry": "Probeer weer",
+        "pendingConsentEmpty": "U Microsoft-toepassing wag op goedkeuring deur ’n Microsoft 365-administrateur. Keer hierheen terug om aan te meld sodra die toepassing onder “Verskaffers” goedgekeur is.",
+        "pendingConsentHint": "U eie Microsoft-toepassing wag nog op goedkeuring deur ’n Microsoft 365-administrateur.",
+        "ownAppPrompt": "Wil u eerder met u eie Microsoft-toepassing aanmeld?",
+        "ownAppSetupLink": "Stel dit onder “Verskaffers” op"
+      },
+      "advanced": {
+        "title": "Gevorderde instellings",
+        "description": "Stel gevorderde opsies vir e-posverwerking in.",
+        "folderFiltersLabel": "Vouerfilters",
+        "folderFiltersPlaceholder": "Inbox, Ondersteuning, Pasgemaakte vouer",
+        "folderFiltersHelp": "Lys die vouers wat gemonitor moet word en skei hulle met kommas (verstek: Inbox). Gebruik die presiese vouernaam soos dit in Outlook verskyn. Skryf geneste vouers as Inbox/Subfolder.",
+        "maxEmailsPerSync": "Maksimum aantal e-posboodskappe per sinchronisasie"
+      }
+    },
+    "gmail": {
+      "validation": {
+        "providerNameRequired": "’n Opstellingsnaam word vereis.",
+        "gmailAddressRequired": "’n Geldige Gmail-adres word vereis.",
+        "authorizeRequiresValid": "Vul al die verpligte velde in voordat u toegang magtig.",
+        "googleNotConfigured": "Google-integrasie is nie vir hierdie huurder opgestel nie. Stel Google eers op en probeer weer.",
+        "oauthInitiateFailed": "OAuth kon nie begin word nie.",
+        "popupBlocked": "Die OAuth-opspringvenster kon nie oopgemaak word nie. Laat opspringvensters vir hierdie webwerf toe.",
+        "closedEarly": "Die magtigingsvenster is gesluit voordat magtiging voltooi is.",
+        "authorizationFailed": "Magtiging het misluk.",
+        "popupFailed": "Daar was ’n probleem met die OAuth-opspringvenster.",
+        "configureFailed": "Die Gmail-verskaffer kon nie opgestel word nie."
+      },
+      "messages": {
+        "setupIncomplete": "Die verskaffer is gestoor, maar die opstelling is onvolledig: {{error}}",
+        "warningsTitle": "Opstelling voltooi met waarskuwings:",
+        "settingUp": "Gmail-kennisgewings word opgestel..."
+      },
+      "requiredFields": {
+        "providerName": "Opstellingsnaam",
+        "gmailAddress": "Gmail-adres"
+      },
+      "basic": {
+        "title": "Basiese opstelling",
+        "description": "Basiese instellings vir u Gmail-verskaffer",
+        "providerNameLabel": "Opstellingsnaam *",
+        "providerNamePlaceholder": "bv. Gmail vir ondersteuning (intern)",
+        "mailboxLabel": "Gmail-adres *",
+        "mailboxPlaceholder": "support@client.com",
+        "enableProvider": "Aktiveer hierdie verskaffer",
+        "providerNameHelp": "Hierdie interne naam identifiseer die opstelling en verskyn nie in uitgaande e-pos nie.",
+        "senderDisplayNameLabel": "Afsender se vertoonnaam",
+        "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
+        "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies (antwoorde en kennisgewings van sluiting). Dit geld slegs as hierdie posbus met die huurder se afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik."
+      },
+      "oauth": {
+        "sectionTitle": "Google OAuth",
+        "sectionDescription": "Gebruik die huurder se eie Google-toepassing wat onder Instellings → Integrasies → Verskaffers opgestel is.",
+        "setupLabel": "Google Cloud Console",
+        "notConfigured": "Google-integrasie is nie vir hierdie huurder opgestel nie.",
+        "setupHelp": "Stel eers die huurder se eie Google OAuth + Pub/Sub op onder Instellings → Integrasies → Verskaffers.",
+        "openSettings": "Maak Google-instellings oop",
+        "requiredTitle": "OAuth-magtiging vereis",
+        "requiredDescriptionAdd": "Om Gmail-kennisgewings te aktiveer, moet u die OAuth-magtiging hier bo voltooi voordat u die verskaffer byvoeg.",
+        "requiredDescriptionUpdate": "Om Gmail-kennisgewings te aktiveer, moet u die OAuth-magtiging hier bo voltooi voordat u die verskaffer bywerk.",
+        "stepTitle": "Stap 1: OAuth-magtiging",
+        "stepDescription": "Voltooi die OAuth-proses om toegang tot Gmail te verleen.",
+        "buttonSuccessSaving": "Magtiging was suksesvol! U instellings word gestoor..."
+      },
+      "advanced": {
+        "title": "Gevorderde instellings",
+        "description": "Stel gevorderde opsies vir e-posverwerking in.",
+        "completeSetupSuffix": " en voltooi opstelling"
+      },
+      "processing": {
+        "labelFiltersLabel": "Gmail-etikette om te monitor",
+        "labelFiltersPlaceholder": "INBOX, Ondersteuning, Pasgemaakte etiket",
+        "labelFiltersHelp": "Lys die Gmail-etikette wat gemonitor moet word en skei hulle met kommas (verstek: INBOX)."
+      }
+    },
+    "imap": {
+      "validation": {
+        "providerNameRequired": "’n Opstellingsnaam word vereis.",
+        "mailboxRequired": "’n Posbus word vereis.",
+        "mailboxInvalid": "’n Geldige posbus word vereis (bv. user@domain.com, user@localhost, user@test-server of user).",
+        "hostRequired": "’n IMAP-gasheer word vereis.",
+        "usernameRequired": "’n IMAP-gebruikersnaam word vereis.",
+        "oauthInitiateFailed": "OAuth vir IMAP kon nie begin word nie.",
+        "senderDisplayNameInvalid": "Die vertoonnaam mag nie aanhalingstekens, punthakies of reëlbreuke bevat nie."
+      },
+      "basic": {
+        "title": "Basiese instellings",
+        "description": "Voer die verbindingsbesonderhede vir die IMAP-posbus in.",
+        "providerName": "Opstellingsnaam",
+        "mailboxAddress": "Posbusadres",
+        "host": "IMAP-gasheer",
+        "port": "Poort",
+        "useTls": "Gebruik TLS/SSL",
+        "allowStarttls": "Laat opgradering na STARTTLS toe",
+        "providerNamePlaceholder": "bv. IMAP vir ondersteuning (intern)",
+        "providerNameHelp": "Hierdie interne naam identifiseer die opstelling en verskyn nie in uitgaande e-pos nie.",
+        "senderDisplayName": "Afsender se vertoonnaam",
+        "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
+        "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies (antwoorde en kennisgewings van sluiting). Dit geld slegs as hierdie posbus met die huurder se afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik."
+      },
+      "auth": {
+        "title": "Stawing",
+        "description": "Kies stawing met ’n wagwoord of OAuth2.",
+        "typeLabel": "Stawingstipe",
+        "passwordOption": "Wagwoord",
+        "oauth2Option": "OAuth2 (XOAUTH2)",
+        "username": "Gebruikersnaam",
+        "password": "Wagwoord / toepassingswagwoord",
+        "passwordHelp": "Wagwoorde word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande wagwoord te behou.",
+        "oauthStatus": "OAuth-status",
+        "connected": "Gekoppel",
+        "notConnected": "Nie gekoppel nie",
+        "reauthorizationRequired": "Hermagtiging vereis",
+        "reconnectOauth": "Herkoppel OAuth",
+        "authorizeUrl": "Magtigings-URL",
+        "tokenUrl": "Token-URL",
+        "clientId": "OAuth-kliënt-ID",
+        "clientSecret": "OAuth-kliëntgeheim",
+        "scopes": "OAuth-toegangsbestekke",
+        "scopesPlaceholder": "toegangsbestekke met spasies geskei",
+        "clientSecretHelp": "Die kliëntgeheim word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande geheim te behou."
+      },
+      "processing": {
+        "title": "Verwerkingsinstellings",
+        "description": "Kies die vouers en bepaal hoe e-pos verwerk moet word.",
+        "folderFilters": "Vouerfilters",
+        "folderFiltersPlaceholder": "Inbox, Ondersteuning, Ondersteuningskaartjies",
+        "active": "Aktief"
+      },
+      "messages": {
+        "reconnectRequired": "Die OAuth-instellings het verander. Herkoppel die posbus om dit met die nuwe instellings te magtig."
+      }
+    }
+  },
+  "inboundDefaultsForm": {
+    "feedback": {
+      "loadOptionsError": "Die veldopsies kon nie gelaai word nie.",
+      "loading": "Vormopsies word gelaai..."
+    },
+    "validation": {
+      "nameRequired": "’n Kort naam en ’n vertoonnaam word vereis.",
+      "boardRequired": "’n Bord word vereis.",
+      "statusRequired": "’n Status word vereis.",
+      "priorityRequired": "’n Prioriteit word vereis.",
+      "clientRequired": "’n Kliënt word vereis.",
+      "priorityBoardMismatch": "Die gestoorde prioriteit is nie op hierdie bord beskikbaar nie. Die bord se verstekprioriteit word dus vir e-pos gebruik. Kies ’n prioriteit vir hierdie bord.",
+      "priorityMissing": "Die gestoorde prioriteit bestaan nie meer nie. Die bord se verstekprioriteit word dus vir e-pos gebruik. Kies ’n prioriteit vir hierdie bord."
+    },
+    "fields": {
+      "shortName": {
+        "label": "Kort naam *",
+        "placeholder": "email-general",
+        "help": "Unieke identifiseerder (bv. email-general, support-billing)"
+      },
+      "displayName": {
+        "label": "Vertoonnaam *",
+        "placeholder": "Algemene e-posondersteuning"
+      },
+      "description": {
+        "label": "Beskrywing",
+        "placeholder": "Opsionele beskrywing van wanneer hierdie verstekinstellings gebruik word"
+      },
+      "active": {
+        "label": "Aktief"
+      },
+      "board": {
+        "label": "Bord *",
+        "placeholder": "Kies bord"
+      },
+      "status": {
+        "label": "Status *",
+        "placeholder": "Kies status",
+        "selectBoardFirst": "Kies eers ’n bord",
+        "loading": "Statusse word gelaai..."
+      },
+      "priority": {
+        "label": "Prioriteit *",
+        "placeholder": "Kies prioriteit"
+      },
+      "client": {
+        "label": "Kliënt *",
+        "placeholder": "Kies kliënt",
+        "help": "Verpligtend. As die stelsel nie die kliënt uit die e-posboodskap kan identifiseer nie, gebruik dit hierdie verstekkliënt."
+      },
+      "category": {
+        "label": "Kategorie",
+        "placeholder": "Kies kategorie",
+        "placeholderNoBoard": "Kies eers ’n bord",
+        "empty": "Geen kategorieë is vir die geselekteerde bord gevind nie."
+      },
+      "location": {
+        "label": "Ligging",
+        "placeholder": "Kies ligging",
+        "placeholderNoClient": "Kies eers ’n kliënt (ligging opsioneel)",
+        "help": "Geld slegs wanneer die verstekkliënt gebruik word omdat geen kliënt gevind is nie."
+      },
+      "enteredBy": {
+        "label": "Ingevoer deur",
+        "placeholder": "Stelsel (null)",
+        "help": "Dit word slegs gebruik as ons nie ’n ooreenstemmende kontakpersoon of kliënt kan vind nie. By ondersteuningskaartjies wat die stelsel skep, verskyn “Stelsel” as die skepper."
+      }
+    },
+    "section": {
+      "ticketDefaults": "Verstekinstellings vir ondersteuningskaartjies"
+    },
+    "optionSuffix": {
+      "default": "(Verstek)"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "updating": "Word bygewerk...",
+      "creating": "Word geskep...",
+      "update": "Werk verstekinstellings by",
+      "create": "Skep verstekinstellings"
+    }
+  },
+  "imapForm": {
+    "sections": {
+      "basic": {
+        "title": "Basiese instellings",
+        "description": "Voer die verbindingsbesonderhede vir die IMAP-posbus in."
+      },
+      "auth": {
+        "title": "Stawing",
+        "description": "Kies stawing met ’n wagwoord of OAuth2."
+      },
+      "processing": {
+        "title": "Verwerkingsinstellings",
+        "description": "Kies die vouers en bepaal hoe e-pos verwerk moet word."
+      }
+    },
+    "fields": {
+      "providerName": "Opstellingsnaam",
+      "mailboxAddress": "Posbusadres",
+      "imapHost": "IMAP-gasheer",
+      "port": "Poort",
+      "useTls": "Gebruik TLS/SSL",
+      "allowStarttls": "Laat opgradering na STARTTLS toe",
+      "authenticationType": "Stawingstipe",
+      "username": "Gebruikersnaam",
+      "passwordLabel": "Wagwoord / toepassingswagwoord",
+      "authorizeUrl": "Magtigings-URL",
+      "tokenUrl": "Token-URL",
+      "oauthClientId": "OAuth-kliënt-ID",
+      "oauthClientSecret": "OAuth-kliëntgeheim",
+      "oauthScopes": "OAuth-toegangsbestekke",
+      "oauthScopesPlaceholder": "toegangsbestekke met spasies geskei",
+      "folderFilters": "Vouerfilters",
+      "folderFiltersPlaceholder": "Inbox, Ondersteuning, Ondersteuningskaartjies",
+      "active": "Aktief",
+      "ticketDefaultsLabel": "Verstekinstellings vir ondersteuningskaartjies",
+      "ticketDefaultsPlaceholder": "Kies verstekinstellings...",
+      "ticketDefaultsEmpty": "Geen verstekinstellings beskikbaar nie",
+      "providerNamePlaceholder": "bv. IMAP vir ondersteuning (intern)",
+      "providerNameHelp": "Hierdie interne naam identifiseer die opstelling en verskyn nie in uitgaande e-pos nie.",
+      "senderDisplayName": "Afsender se vertoonnaam",
+      "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
+      "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies (antwoorde en kennisgewings van sluiting). Dit geld slegs as hierdie posbus met die huurder se afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik.",
+      "oauthClientSecretHelp": "Die kliëntgeheim word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande geheim te behou."
+    },
+    "authOptions": {
+      "password": "Wagwoord",
+      "oauth2": "OAuth2 (XOAUTH2)"
+    },
+    "password": {
+      "editHelp": "Wagwoorde word veilig gestoor en nie vertoon nie. Laat die veld leeg om die bestaande wagwoord te behou."
+    },
+    "oauth": {
+      "statusLabel": "OAuth-status",
+      "connected": "Gekoppel",
+      "notConnected": "Nie gekoppel nie",
+      "reauthorizationRequired": "Hermagtiging vereis",
+      "authorizing": "Magtiging is aan die gang...",
+      "reconnect": "Herkoppel OAuth"
+    },
+    "validation": {
+      "fixHighlightedFields": "Stel die gemerkte velde reg en probeer weer."
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "saving": "Word gestoor...",
+      "updateProvider": "Werk verskaffer by",
+      "createProvider": "Skep verskaffer"
+    },
+    "messages": {
+      "reconnectRequired": "Die OAuth-instellings het verander. Herkoppel die posbus om dit met die nuwe instellings te magtig."
+    }
+  },
+  "microsoftForm": {
+    "header": {
+      "title": "Integrasie met Microsoft 365",
+      "description": "Koppel u Microsoft 365-rekening en stel u voorkeure vir e-posverwerking in om te begin."
+    },
+    "sections": {
+      "accountSetup": {
+        "title": "Opstelling van Microsoft 365-rekening",
+        "description": "Stel u Microsoft 365-rekening op om inkomende e-pos te verwerk."
+      },
+      "authentication": {
+        "title": "Microsoft 365-stawing",
+        "description": "Koppel u Microsoft 365-rekening om e-posverwerking te aktiveer."
+      },
+      "processing": {
+        "title": "Instellings vir e-posverwerking",
+        "description": "Bepaal hoe e-posboodskappe verwerk en ingevoer word."
+      },
+      "ticketDefaults": {
+        "title": "Verstekinstellings vir ondersteuningskaartjies",
+        "description": "Kies die verstekinstellings vir ondersteuningskaartjies wat uit e-pos geskep word."
+      }
+    },
+    "fields": {
+      "providerNameLabel": "Opstellingsnaam *",
+      "providerNamePlaceholder": "bv. Ondersteuningsposbus (intern)",
+      "mailboxLabel": "Microsoft 365-adres *",
+      "mailboxPlaceholder": "support@client.com",
+      "enableProvider": "Aktiveer hierdie verskaffer",
+      "foldersLabel": "Vouers om te monitor",
+      "foldersPlaceholder": "Inbox, Ondersteuning, Pasgemaakte vouer",
+      "foldersHelp": "Lys die vouers wat gemonitor moet word en skei hulle met kommas (verstek: Inbox).",
+      "maxEmailsLabel": "Maksimum aantal e-posboodskappe per sinchronisasie",
+      "maxEmailsHelp": "Maksimum aantal e-posboodskappe wat per sinchronisasie verwerk word (1–1 000)",
+      "inboundDefaultsLabel": "Verstekinstellings vir inkomende ondersteuningskaartjies",
+      "inboundDefaultsPlaceholder": "Kies verstekinstellings (opsioneel)",
+      "providerNameHelp": "Hierdie interne naam identifiseer die opstelling en verskyn nie in uitgaande e-pos nie.",
+      "senderDisplayNameLabel": "Afsender se vertoonnaam",
+      "senderDisplayNamePlaceholder": "bv. Acme-ondersteuning",
+      "senderDisplayNameHelp": "Hierdie naam verskyn in die “Van”-veld van uitgaande e-pos oor ondersteuningskaartjies (antwoorde en kennisgewings van sluiting). Dit geld slegs as hierdie posbus met die huurder se afstuuradres vir ondersteuningskaartjies ooreenstem. Laat die veld leeg om die naam van die ondersteuningskaartjie se bord te gebruik."
+    },
+    "oauth": {
+      "connectionTitle": "Microsoft 365-verbinding",
+      "descriptionIdle": "Magtig toegang tot u Microsoft 365-rekening.",
+      "descriptionSuccess": "Suksesvol gekoppel! Stoor u instellings hier onder om die opstelling te voltooi.",
+      "connecting": "Verbinding word gemaak...",
+      "connected": "Gekoppel",
+      "connectButton": "Koppel Microsoft 365",
+      "requiredTitle": "Microsoft 365-verbinding vereis",
+      "requiredDescriptionUpdate": "Koppel u Microsoft 365-rekening hier bo voordat u die verskaffer bywerk.",
+      "requiredDescriptionAdd": "Koppel u Microsoft 365-rekening hier bo voordat u die verskaffer byvoeg.",
+      "authError": "Vul al die verpligte velde in voordat u toegang magtig.",
+      "popupBlocked": "Die OAuth-opspringvenster kon nie oopgemaak word nie. Laat opspringvensters vir hierdie webwerf toe.",
+      "authorizationFailed": "Magtiging het misluk.",
+      "initiateFailed": "OAuth kon nie begin word nie.",
+      "hostedConfigIncomplete": "Die gehuisveste Microsoft-opstelling is onbeskikbaar of onvolledig.",
+      "hostedCredentialsMissing": "Die aanmeldbesonderhede vir die gehuisveste Microsoft-kliënt is nie beskikbaar nie."
+    },
+    "nextStep": {
+      "title": "Voltooi opstelling",
+      "autoSubmit": "Outomatiese voltooiing oor",
+      "secondsSuffix": "s. U kan ook nou op",
+      "clickNow": "hier onder klik.",
+      "manualInstruction": "Klik op",
+      "manualSuffix": "hier onder om die opstelling te voltooi.",
+      "cancelAutoSubmit": "Kanselleer outomatiese indiening"
+    },
+    "buttons": {
+      "updateProvider": "Werk verskaffer by",
+      "addProvider": "Voeg verskaffer by",
+      "manageDefaults": "Bestuur verstekinstellings",
+      "refreshList": "Verfris lys",
+      "cancel": "Kanselleer",
+      "completeSetupSuffix": "en voltooi opstelling",
+      "settingUp": "Integrasie met Microsoft 365 word opgestel..."
+    },
+    "validation": {
+      "requiredFieldsTitle": "Vul die verpligte velde in:",
+      "providerName": "Opstellingsnaam",
+      "mailbox": "Microsoft 365-adres"
+    }
+  },
+  "gmailForm": {
+    "header": {
+      "title": "Integrasie met Gmail",
+      "description": "Koppel u Gmail-rekening en stel u voorkeure vir e-posverwerking in."
+    },
+    "basicConfig": {
+      "title": "Opstelling van Gmail-rekening",
+      "description": "Stel u Gmail-rekening op om inkomende e-pos te verwerk."
+    },
+    "authentication": {
+      "title": "Gmail-stawing",
+      "description": "Koppel u Gmail-rekening om e-posverwerking te aktiveer.",
+      "connectionTitle": "Gmail-verbinding",
+      "descriptionIdle": "Magtig toegang tot u Gmail-rekening.",
+      "descriptionSuccess": "Suksesvol gekoppel! U instellings word gestoor...",
+      "buttonIdle": "Koppel Gmail",
+      "buttonAuthorizing": "Verbinding word gemaak...",
+      "buttonSuccess": "Gekoppel"
+    },
+    "processing": {
+      "title": "Instellings vir e-posverwerking",
+      "description": "Bepaal hoe e-posboodskappe verwerk en ingevoer word."
+    },
+    "ticketDefaults": {
+      "title": "Verstekinstellings vir ondersteuningskaartjies",
+      "description": "Kies die verstekinstellings vir ondersteuningskaartjies wat uit e-pos geskep word.",
+      "manageDefaults": "Bestuur verstekinstellings",
+      "inboundDefaultsLabel": "Verstekinstellings vir inkomende ondersteuningskaartjies",
+      "inboundDefaultsPlaceholder": "Kies verstekinstellings (opsioneel)",
+      "refreshList": "Verfris lys"
+    },
+    "googleConfig": {
+      "notConfigured": "Google-integrasie is nie vir hierdie huurder opgestel nie.",
+      "configureHint": "Stel eers die huurder se eie Google OAuth + Pub/Sub op:",
+      "settingsPath": "Instellings → Integrasies → Verskaffers",
+      "openSettings": "Maak Google-instellings oop"
+    },
+    "oauth": {
+      "requiredTitle": "Gmail-verbinding vereis",
+      "requiredDescriptionUpdate": "Koppel u Gmail-rekening hier bo voordat u die verskaffer bywerk.",
+      "requiredDescriptionAdd": "Koppel u Gmail-rekening hier bo voordat u die verskaffer byvoeg.",
+      "fillRequiredFields": "Vul al die verpligte velde in voordat u toegang magtig.",
+      "notConfiguredTenant": "Google-integrasie is nie vir hierdie huurder opgestel nie. Stel Google eers op en probeer weer.",
+      "initiateFailed": "OAuth kon nie begin word nie."
+    },
+    "validation": {
+      "requiredFieldsTitle": "Vul die verpligte velde in:",
+      "providerName": "Opstellingsnaam",
+      "mailbox": "Gmail-adres"
+    },
+    "warnings": {
+      "setupIncomplete": "Die verskaffer is gestoor, maar die opstelling is onvolledig: {{error}}",
+      "setupWarningsTitle": "Opstelling voltooi met waarskuwings:"
+    },
+    "buttons": {
+      "updateProvider": "Werk verskaffer by",
+      "addProvider": "Voeg verskaffer by",
+      "completeSetupSuffix": "en voltooi opstelling",
+      "cancel": "Kanselleer",
+      "settingUp": "Integrasie met Gmail word opgestel..."
+    }
+  },
+  "managed": {
+    "proFeature": {
+      "title": "Pro-funksie",
+      "domainsDescription": "Pro word vir bestuurde domeine vereis.",
+      "settingsDescription": "Pro word vir bestuurde e-posinstellings vereis."
+    },
+    "messages": {
+      "loadDomainsFailed": "Die bestuurde domeine kon nie gelaai word nie.",
+      "loadOutboundSettingsFailed": "Die instellings vir uitgaande e-pos kon nie gelaai word nie.",
+      "ticketingFromUpdated": "Die afstuuradres vir ondersteuningskaartjies is bygewerk.",
+      "ticketingFromSaveFailed": "Die afstuuradres vir ondersteuningskaartjies kon nie gestoor word nie.",
+      "ticketingFromCleared": "Die afstuuradres vir ondersteuningskaartjies is uitgevee.",
+      "ticketingFromClearFailed": "Die afstuuradres vir ondersteuningskaartjies kon nie uitgevee word nie.",
+      "switchProviderFailed": "Daar kon nie na ’n ander verskaffer oorgeskakel word nie.",
+      "smtpHostRequired": "’n SMTP-gasheer word vereis.",
+      "fromAddressRequired": "’n Afstuuradres word vereis.",
+      "smtpSaved": "Die SMTP-instellings is gestoor.",
+      "smtpSaveFailed": "Die SMTP-instellings kon nie gestoor word nie.",
+      "domainRequired": "Voer ’n domeinnaam in.",
+      "domainSubmitted": "Die domeinversoek is ingedien.",
+      "domainRequestFailed": "Die domein kon nie aangevra word nie.",
+      "verificationRecheckScheduled": "Die volgende kontrole van die domein se verifikasiestatus is geskeduleer.",
+      "refreshStatusFailed": "Die domeinstatus kon nie verfris word nie.",
+      "domainRemovalScheduled": "Die verwydering van die domein is geskeduleer.",
+      "domainRemovalScheduledWithClear": "Die verwydering van die domein is geskeduleer en die afstuuradres vir ondersteuningskaartjies is uitgevee.",
+      "removeDomainFailed": "Die domein kon nie verwyder word nie.",
+      "testOutboundFailed": "Uitgaande e-pos kon nie getoets word nie.",
+      "senderSettingsUpdated": "Die afsenderidentiteite is bygewerk."
+    },
+    "tabs": {
+      "inboundEmail": "Inkomende e-pos",
+      "outboundEmail": "Uitgaande e-pos"
+    },
+    "outbound": {
+      "intro": "Stel uitgaande e-pos vir u organisasie op.",
+      "providerTitle": "Verskaffer vir uitgaande e-pos",
+      "providerDescription": "Kies hoe u organisasie uitgaande e-posboodskappe stuur.",
+      "providerPlaceholder": "Kies verskaffer vir uitgaande e-pos",
+      "providerOptions": {
+        "resend": "Bestuur deur Nine Minds",
+        "smtp": "SMTP",
+        "microsoft": "Microsoft 365 (Microsoft Graph)"
+      },
+      "resendDescription": "E-posboodskappe word via infrastruktuur gestuur wat Nine Minds bestuur. Voeg hier onder ’n pasgemaakte domein by en verifieer dit.",
+      "smtpDescription": "E-posboodskappe word via u eie SMTP-bediener gestuur.",
+      "smtpLabel": "SMTP",
+      "upgradeNotice": "Bestuurde e-posdomeine is nie op u huidige plan beskikbaar nie. Gradeer op om pasgemaakte domeine te gebruik met die infrastruktuur wat Nine Minds vir uitgaande e-pos bestuur.",
+      "domainsTitle": "Bestuurde domeine",
+      "domainsDescription": "Voeg ’n pasgemaakte domein by en volg die DNS-instruksies om te bevestig dat u die domein besit.",
+      "domainLabel": "Domein",
+      "domainPlaceholder": "example.com",
+      "addDomainButton": "Voeg domein by",
+      "smtpConfigTitle": "SMTP-opstelling",
+      "smtpConfigDescription": "Voer u SMTP-bediener se besonderhede in om uitgaande e-pos te stuur.",
+      "smtp": {
+        "hostLabel": "SMTP-gasheer",
+        "hostPlaceholder": "smtp.example.com",
+        "portLabel": "Poort",
+        "usernameLabel": "Gebruikersnaam",
+        "usernamePlaceholder": "your-email@example.com",
+        "passwordLabel": "Wagwoord",
+        "passwordPlaceholder": "Voer wagwoord in",
+        "authHint": "Laat die gebruikersnaam en wagwoord leeg as u herleibediener e-pos sonder stawing aanvaar.",
+        "fromLabel": "Afstuuradres",
+        "fromPlaceholder": "noreply@example.com",
+        "ticketIdentityRequired": "Kies hier onder ’n e-posidentiteit vir ondersteuningskaartjies om die afstuurdomein in te stel.",
+        "fromHelp": "Voer die posbusnaam in. Die domein kom van die e-posidentiteit vir ondersteuningskaartjies hier onder.",
+        "security": {
+          "title": "Sekuriteit van die verbinding",
+          "secure": "Gebruik implisiete TLS (SSL wanneer die verbinding gemaak word, gewoonlik op poort 465)",
+          "requireTls": "Vereis opgradering na STARTTLS (poorte 587 / 25)",
+          "verifyCert": "Verifieer bedienersertifikaat",
+          "verifyCertHint": "Deaktiveer dit slegs vir ’n vertroude herleibediener op u eie netwerk wat ’n selfondertekende sertifikaat gebruik."
+        },
+        "savingButton": "Word gestoor...",
+        "saveButton": "Stoor SMTP-instellings",
+        "test": {
+          "title": "Toets uitgaande e-pos",
+          "description": "Die huidige instellings word gestoor en die verbinding met die verskaffer word daarna nagegaan. Voer ’n adres in om ook ’n toetsboodskap te stuur.",
+          "recipientLabel": "Stuur toetsboodskap aan (opsioneel)",
+          "recipientPlaceholder": "you@example.com",
+          "testingButton": "Word getoets...",
+          "runButton": "Toets verbinding"
+        }
+      },
+      "ticketingFrom": {
+        "title": "Afstuuradres vir ondersteuningskaartjies",
+        "description": "Kies die e-posadres wat in die “Van”-veld van kennisgewings oor ondersteuningskaartjies sal verskyn.",
+        "smtpHint": "Die adres behoort ’n domein te gebruik wat aan u SMTP-bediener gekoppel is ({{domain}}). Antwoorde word die betroubaarste verwerk as u ’n gekoppelde inkassie gebruik.",
+        "managedHint": "Die adres moet u afstuurdomein ({{domain}}) gebruik. Antwoorde word die betroubaarste verwerk as u ’n gekoppelde inkassie gebruik.",
+        "domainNotSet": "nie ingestel nie",
+        "outboundRequiredTitle": "Afstuurdomein vereis",
+        "smtpRequiredMessage": "Stoor u SMTP-opstelling met ’n afstuuradres voordat u ’n afstuuradres vir ondersteuningskaartjies kies.",
+        "managedRequiredMessage": "Voeg ’n bestuurde domein by en verifieer dit voordat u ’n afstuuradres vir ondersteuningskaartjies kies.",
+        "connectedInboxLabel": "Gekoppelde inkassie",
+        "customOptionLabel": "Ander adres op {{domain}}",
+        "selectPlaceholder": "Kies afstuuradres",
+        "connectedInboxHelp": "Kies ’n gekoppelde inkassie om inkomende antwoorde by die regte gesprek te hou.",
+        "customLabel": "Afstuuradres",
+        "customPlaceholder": "support@{{domain}}",
+        "customSmtpHelp": "Gebruik ’n domein waarvandaan u SMTP-bediener gemagtig is om e-pos te stuur. As die domein nie ooreenstem nie, kan aflewering misluk of kan boodskappe as gemorspos uitgefiltreer word.",
+        "customManagedHelp": "Die domein moet met {{domain}} ooreenstem. As hierdie adres nie aan een van u inkassies vir inkomende e-pos behoort nie, word inkomende ondersteuningskaartjies moontlik nie verwerk nie.",
+        "nameLabel": "Afsender se vertoonnaam",
+        "namePlaceholder": "Ondersteuning",
+        "nameHelp": "Hierdie naam verskyn as die afsender se naam op kennisgewings oor ondersteuningskaartjies. Laat die veld leeg om die posbus se ingestelde naam of die bordnaam te gebruik.",
+        "warningTitle": "Let wel",
+        "errorTitle": "Stel die afstuuradres reg",
+        "clearButton": "Vee afstuuradres uit",
+        "savingButton": "Word gestoor...",
+        "saveButton": "Stoor afstuuradres"
+      },
+      "microsoft": {
+        "configTitle": "Opstelling van Microsoft 365",
+        "configDescription": "Kies watter gemagtigde Microsoft 365-posbus uitgaande e-pos stuur.",
+        "mailboxLabel": "Afstuurposbus",
+        "mailboxPlaceholder": "Kies ’n gekoppelde Microsoft 365-posbus",
+        "help": "Microsoft Graph stuur boodskappe met hierdie posbus as afsender en stoor dit in “Sent Items”. Herkoppel bestaande posbusse om die Mail.Send-toestemming te verleen.",
+        "none": "Voeg eers ’n Microsoft 365-verskaffer op die “Inkomende e-pos”-oortjie by en magtig dit.",
+        "noneConnected": "Magtig eers ’n Microsoft 365-posbus op die “Inkomende e-pos”-oortjie.",
+        "description": "Microsoft Graph stuur boodskappe met die geselekteerde posbus as afsender en stoor dit in “Sent Items”.",
+        "loadFailed": "Die Microsoft 365-posbusse kon nie gelaai word nie.",
+        "saved": "Die posbus vir uitgaande e-pos is bygewerk."
+      },
+      "diagnosticsButton": "Begin diagnostiek vir uitgaande e-pos",
+      "saveSettings": "Stoor instellings vir uitgaande e-pos",
+      "discardChanges": "Verwerp wysigings",
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "noPendingChanges": "Geen wysigings om te stoor nie",
+      "saving": "Instellings vir uitgaande e-pos word gestoor…",
+      "saved": "Die instellings vir uitgaande e-pos is gestoor.",
+      "saveFailed": "Die instellings vir uitgaande e-pos kon nie gestoor word nie. U wysigings is steeds hier. Probeer weer.",
+      "diagnosticsSaveHelp": "Stoor of verwerp u wysigings voordat u die instellings vir uitgaande e-pos nagaan.",
+      "saveBeforeDomainRemoval": "Stoor of verwerp u wysigings aan die instellings vir uitgaande e-pos voordat u ’n domein verwyder.",
+      "senderAddressAfterSave": "Verskyn nadat u gestoor het."
+    },
+    "inbound": {
+      "intro": "Stel roetering vir inkomende e-pos en outomatisering vir elke verskaffer op."
+    },
+    "dialogs": {
+      "clearTicketingFrom": {
+        "title": "Vee e-posidentiteit vir ondersteuningskaartjies uit",
+        "message": "Wil u hierdie e-posidentiteit vir ondersteuningskaartjies uit die vorm verwyder? Die wysiging tree in werking sodra u die instellings vir uitgaande e-pos stoor.",
+        "confirm": "Vee identiteit uit"
+      },
+      "removeDomain": {
+        "title": "Verwyder bestuurde domein",
+        "messageWithClear": "Wil u {{domain}} verwyder? Dit sal ook die instelling vir die aktiewe afstuurdomein uitvee.",
+        "message": "Wil u {{domain}} verwyder?",
+        "fallbackDomain": "hierdie domein",
+        "confirm": "Verwyder domein"
+      },
+      "cancel": "Kanselleer"
+    },
+    "validation": {
+      "enterFromAddress": "Voer ’n afstuuradres in.",
+      "saveSmtpFirst": "Stoor eers u SMTP-opstelling met ’n afstuuradres.",
+      "addOutboundFirst": "Voeg ’n afstuurdomein by en verifieer dit voordat u ’n afstuuradres kies.",
+      "invalidEmail": "Voer ’n geldige e-posadres in.",
+      "mustMatchDomain": "Die afstuuradres moet op @{{domain}} eindig.",
+      "customAddressThreadWarning": "As u ’n pasgemaakte adres gebruik, word inkomende antwoorde op ondersteuningskaartjies moontlik nie by die regte gesprek gevoeg nie.",
+      "smtpDomainMismatchWarning": "Hierdie domein stem nie met die domein van u SMTP-afstuuradres ({{domain}}) ooreen nie. As u SMTP-bediener nie gemagtig is om e-pos vanaf hierdie domein te stuur nie, kan aflewering misluk of kan e-posboodskappe as gemorspos gemerk word.",
+      "notConnectedWarning": "Inkomende ondersteuningskaartjies word moontlik nie verwerk nie omdat hierdie adres nie aan een van u gekoppelde inkassies behoort nie.",
+      "microsoftMustMatchMailbox": "Die e-posadres vir ondersteuningskaartjies moet met die geselekteerde Microsoft 365-posbus ({{mailbox}}) ooreenstem."
+    },
+    "domainList": {
+      "loading": "Domeine word gelaai…",
+      "empty": "Daar is nog geen bestuurde domeine nie. Voeg een by om te begin.",
+      "providerDomainId": "Domein-ID by verskaffer: {{id}}",
+      "providerFallback": "Via Resend bestuur",
+      "failureReason": "Rede vir mislukking: {{reason}}",
+      "recheckButton": "Gaan DNS weer na",
+      "removeButton": "Verwyder domein",
+      "dnsRecordsHeading": "DNS-rekords",
+      "dnsRecordsHelp": "Kopieer elke rekord hier onder na u DNS-verskaffer se instellings (GoDaddy, Cloudflare, ens.). Ons kan nie u DNS-instellings namens u verander nie.",
+      "dnsEmpty": {
+        "pending": "Ons het Resend gevra om die DNS-rekords vir hierdie domein te skep. Kopieer hulle na u DNS-verskaffer se instellings sodra hulle verskyn. Ons kan nie die instellings outomaties bywerk nie.",
+        "failed": "Ons wag nog op DNS-instruksies van Resend. Klik op “Gaan DNS weer na” en publiseer die rekords by u DNS-verskaffer sodra hulle gelaai is.",
+        "default": "DNS-instruksies is nog nie beskikbaar nie. Gaan DNS weer na en kopieer elke rekord na u DNS-verskaffer se instellings sodra dit verskyn."
+      }
+    },
+    "dnsRecords": {
+      "status": {
+        "matched": "Bespeur",
+        "mismatch": "Stem nie ooreen nie",
+        "missing": "Nie gevind nie",
+        "unknown": "Wag op kontrole"
+      },
+      "detectedValues": "Waardes wat bespeur is",
+      "defaultEmpty": "Ons berei die DNS-rekords vir hierdie domein voor. Kopieer hulle na u DNS-verskaffer se instellings sodra hulle verskyn. Ons kan nie die instellings namens u bywerk nie.",
+      "summary": "Vereiste DNS-rekords wat ooreenstem: {{matched}} van {{total}}",
+      "summaryWithCheckedAt": "Vereiste DNS-rekords wat ooreenstem: {{matched}} van {{total}} • Laas nagegaan: {{checkedAt}}.",
+      "lastCheckedNoRecords": "Laas nagegaan: {{checkedAt}}. Ons het nog geen rekords bespeur nie.",
+      "copyButton": "Kopieer",
+      "copyAriaLabel": "Kopieer DNS-waarde",
+      "copied": "Na knipbord gekopieer",
+      "copyFailed": "Kon nie kopieer nie",
+      "checkedAt": "Nagegaan: {{checkedAt}}",
+      "ttlLabel": "TTL:",
+      "priorityLabel": "Prioriteit:",
+      "missingHelp": "Ons het hierdie rekord nog nie in DNS bespeur nie. Maak seker dat die rekord by u DNS-verskaffer bestaan en dat die waarde presies met dié hier bo ooreenstem.",
+      "mismatchHelp": "Die DNS-rekord bestaan, maar die waarde stem nie ooreen met wat Resend verwag nie.",
+      "matchedHelp": "Die waarde wat bespeur is, stem met die verwagte waarde ooreen.",
+      "unknownHelp": "Ons het DNS nog nie nagegaan nie. Kies “Gaan DNS weer na” om die rekords te verifieer.",
+      "hostLabel": "Gasheer",
+      "fqdnLabel": "Volle naam",
+      "valueLabel": "Waarde",
+      "copyHostAriaLabel": "Kopieer gasheer",
+      "copyFqdnAriaLabel": "Kopieer volle naam",
+      "hostHint": "Wenk: Voer by u DNS-verskaffer slegs die waarde onder “Gasheer” hier bo in. Die meeste verskaffers (Namecheap, GoDaddy, Cloudflare en ander) voeg “{{domain}}” outomaties by. As u die volle naam plak, word die domein herhaal (…{{domain}}.{{domain}}) en kan die rekord nooit geverifieer word nie."
+    },
+    "dnsRecordInstructions": {
+      "proFeature": {
+        "title": "Pro-funksie",
+        "description": "Pro word vir instruksies oor DNS-rekords vereis."
+      }
+    }
+  },
+  "inboundRules": {
+    "actions": {
+      "addRule": "Voeg reël by",
+      "aiClassify": "Klassifiseer met AI",
+      "aiClassifyUpsell": "Vereis die AI Assistant-byvoeging",
+      "extractAssign": "Wys kliënt op grond van onttrekte teks toe",
+      "setDestination": "Roeteer na bestemming",
+      "skip": "Slaan e-posboodskap oor (geen ondersteuningskaartjie)"
+    },
+    "badges": {
+      "allMailboxes": "Alle posbusse"
+    },
+    "empty": {
+      "description": "Skep ’n reël om e-posboodskappe oor statuswysigings oor te slaan of om ondersteuningskaartjies toe te wys aan kliënte wat in die onderwerpreël genoem word.",
+      "title": "Geen reëls vir inkomende e-pos opgestel nie"
+    },
+    "errors": {
+      "aliasAdd": "Die alias kon nie bygevoeg word nie.",
+      "delete": "Die reël kon nie geskrap word nie.",
+      "load": "Die reëls vir inkomende e-pos kon nie gelaai word nie.",
+      "reorder": "Die volgorde van die reëls kon nie verander word nie.",
+      "save": "Die reël kon nie gestoor word nie.",
+      "test": "Die reël kon nie getoets word nie.",
+      "update": "Die reël kon nie bygewerk word nie."
+    },
+    "extraction": {
+      "after": "Teks ná die merker",
+      "before": "Teks voor die merker",
+      "between": "Teks tussen skeidingstekens",
+      "regex": "Regulêre uitdrukking (gevorderd)"
+    },
+    "fields": {
+      "bodyText": "Boodskapteks",
+      "fromAddress": "Afstuuradres",
+      "fromDomain": "Afstuurdomein",
+      "subject": "Onderwerp",
+      "toAddress": "Adres in “Aan” of “CC”"
+    },
+    "form": {
+      "action": "Aksie",
+      "active": "Aktief",
+      "addCondition": "Voeg voorwaarde by",
+      "aiAllowAssign": "Mag kliënte toewys",
+      "aiAllowSkip": "Mag e-posboodskappe oorslaan",
+      "aiInstruction": "Instruksie",
+      "aiInstructionPlaceholder": "bv. Bepaal oor watter kliënt hierdie moniteringswaarskuwing gaan.",
+      "aiUpsell": "“Klassifiseer met AI” is met die Enterprise AI Assistant-byvoeging beskikbaar. E-posboodskappe word volgens die afsender se bedoeling geklassifiseer sonder dat u patrone hoef te onderhou.",
+      "cancel": "Kanselleer",
+      "conditions": "Die boodskap moet aan al die voorwaardes voldoen",
+      "create": "Skep reël",
+      "createTitle": "Skep reël vir inkomende e-pos",
+      "description": "Bepaal wanneer die reël geld en wat dan met die e-posboodskap gebeur. Toets die reël hier onder met ’n voorbeeld voordat u dit stoor.",
+      "destination": "Bestemming (verstekinstellings vir ondersteuningskaartjies)",
+      "destinationPlaceholder": "Kies ’n stel verstekinstellings",
+      "editTitle": "Wysig reël vir inkomende e-pos",
+      "endDelimiter": "Eindskeidingsteken",
+      "extractFrom": "Onttrek uit",
+      "extractionTemplate": "Onttrekking",
+      "fallbackDestination": "Alternatiewe bestemming",
+      "first": "Eerste",
+      "last": "Laaste",
+      "mailboxes": "Pas op posbusse toe",
+      "mailboxesHint": "Laat al die merkblokkies leeg om hierdie reël op alle posbusse toe te pas.",
+      "marker": "Merkerteks",
+      "markerPlaceholder": "bv. Kliënt:",
+      "matchHint": "Die onttrekte waarde word met die geselekteerde velde vergelyk. Vir ’n kontakpersoon se e-posadres word ’n adres met ’n vertoonnaam ook aanvaar.",
+      "name": "Reëlnaam",
+      "namePlaceholder": "bv. Roetering vir Huntress-kliënte",
+      "noMailboxes": "Geen posbusse is nog opgestel nie.",
+      "noMatchFallback": "Roeteer na ’n alternatiewe bestemming",
+      "noMatchProceed": "Gaan voort met die volgende reëls of normale verwerking",
+      "noMatchSkip": "Slaan die e-posboodskap oor",
+      "occurrence": "Voorkoms",
+      "onNoMatch": "As geen kliënt ooreenstem nie",
+      "pattern": "Patroon (vasleggingsgroep 1 bevat die kliëntnaam)",
+      "regexPlaceholder": "Regulêre uitdrukking",
+      "saving": "Word gestoor…",
+      "startDelimiter": "Beginskeidingsteken",
+      "update": "Werk reël by",
+      "valuePlaceholder": "Waarde",
+      "matchTargets": "Vergelyk die onttrekte waarde met",
+      "matchClientName": "Kliëntnaam of alias",
+      "matchContactEmail": "Kontakpersoon se e-posadres",
+      "matchAssetName": "Toestelnaam (batenaam)",
+      "matchTargetRequired": "Kies minstens een veld vir vergelyking."
+    },
+    "header": {
+      "description": "Gebruik die afsender of onderwerp van inkomende e-pos om onnodige boodskappe oor te slaan, die regte kliënt toe te wys of die boodskap na ’n bestemming te roeteer. Die stelsel toets die reëls in volgorde en pas die eerste een toe wat ooreenstem.",
+      "title": "Reëls vir inkomende e-pos"
+    },
+    "help": {
+      "items": {
+        "aliases": "• Onttrekte name word met kliëntname en aliasse vergelyk. Bestuur aliasse in die kliëntrekord of voeg hulle by wanneer u die reël toets.",
+        "audit": "• U kan oorgeslane e-posboodskappe steeds in die diagnostiese besonderhede van e-posverwerking oudit. Elke boodskap is gemerk met die reël wat dit oorgeslaan het.",
+        "order": "• Die stelsel toets die reëls van bo na onder vir elke nuwe inkomende e-posboodskap. Die eerste reël wat ooreenstem, geld.",
+        "replies": "• Antwoorde op bestaande ondersteuningskaartjies word altyd as opmerkings bygevoeg. Die reëls geld nooit vir dié antwoorde nie."
+      },
+      "title": "Hoe dit werk"
+    },
+    "loading": "Reëls vir inkomende e-pos word gelaai...",
+    "menu": {
+      "delete": "Skrap",
+      "deleting": "Word geskrap…",
+      "edit": "Wysig"
+    },
+    "operators": {
+      "contains": "bevat",
+      "endsWith": "eindig op",
+      "equals": "is gelyk aan",
+      "matchesRegex": "pas by die regulêre uitdrukking",
+      "startsWith": "begin met"
+    },
+    "summary": {
+      "aiClassify": "Klassifiseer met AI",
+      "extractAssign": "Wys kliënt toe op grond van “{{source}}”",
+      "setDestination": "Roeteer na bestemming",
+      "skip": "Slaan e-posboodskap oor (geen ondersteuningskaartjie)"
+    },
+    "tester": {
+      "alias": "kliëntalias",
+      "aliasAdd": "Voeg alias by",
+      "aliasAdded": "Die alias is bygevoeg. Voer die toets weer uit om te sien of dit ooreenstem.",
+      "aliasAdding": "Word bygevoeg…",
+      "aliasClientPlaceholder": "Kies ’n kliënt",
+      "aliasLabel": "Voeg “{{value}}” by as ’n alias vir",
+      "body": "Boodskapteks",
+      "clientMatched": "Kliënt volgens {{source}} gevind",
+      "clientName": "kliëntnaam",
+      "extracted": "Onttrekte waarde:",
+      "from": "Van",
+      "noClient": "Geen ooreenstemmende kliënt gevind nie",
+      "outcome": {
+        "assignClient": "Ondersteuningskaartjie aan {{client}} toegewys",
+        "matchedClient": "die ooreenstemmende kliënt",
+        "fallback": "Geen ooreenstemmende kliënt gevind nie — ondersteuningskaartjie na die alternatiewe bestemming geroeteer",
+        "none": "Die reël het geen uitkoms opgelewer nie. Normale verwerking gaan voort.",
+        "setDestination": "Ondersteuningskaartjie na die geselekteerde bestemming geroeteer",
+        "skip": "E-posboodskap oorgeslaan — geen ondersteuningskaartjie geskep nie"
+      },
+      "run": "Voer toets uit",
+      "running": "Word getoets…",
+      "subject": "Onderwerp",
+      "title": "Toets hierdie reël",
+      "to": "Aan",
+      "contactEmail": "kontakpersoon se e-posadres",
+      "deviceName": "toestelnaam",
+      "ambiguous": "Die soektog volgens {{target}} het {{count}} kliënte opgelewer. Geen kliënt is toegewys nie."
+    }
+  },
+  "errors": {
+    "domain": {
+      "fetchFailed": "Die domeine kon nie opgehaal word nie.",
+      "invalidFormat": "Ongeldige domeinformaat",
+      "duplicate": "Die domein bestaan reeds.",
+      "addFailed": "Die domein kon nie bygevoeg word nie. Probeer weer.",
+      "notFound": "Domein nie gevind nie",
+      "verifyFailed": "Die domein kon nie geverifieer word nie. Probeer weer.",
+      "stillReferenced": "Daar word steeds na die domein verwys. Dit kan dus nie geskrap word nie.",
+      "deleteFailed": "Die domein kon nie geskrap word nie. Probeer weer."
+    },
+    "provider": {
+      "saveFailed": "Die e-posverskaffer kon nie gestoor word nie. Gaan die instellings na en probeer weer.",
+      "updateFailed": "Die e-posverskaffer kon nie bygewerk word nie. Gaan die instellings na en probeer weer.",
+      "notFound": "E-posverskaffer nie gevind nie",
+      "deleteFailed": "Die e-posverskaffer kon nie geskrap word nie."
+    },
+    "settings": {
+      "fetchFailed": "Die e-posinstellings kon nie opgehaal word nie.",
+      "mailboxRequired": "Kies ’n Microsoft 365-posbus vir uitgaande e-pos.",
+      "mailboxInactive": "Die geselekteerde Microsoft 365-posbus is onaktief of bestaan nie meer nie.",
+      "mailboxReconnect": "Herkoppel die geselekteerde Microsoft 365-posbus voordat u dit vir uitgaande e-pos gebruik.",
+      "ticketIdentityMustMatchMailbox": "Die e-posidentiteit vir ondersteuningskaartjies moet die geselekteerde Microsoft 365-posbus ({{mailbox}}) gebruik. Werk die e-posadres vir ondersteuningskaartjies by voordat u stoor.",
+      "providerFromAddressInvalid": "Die afstuuradres vir {{provider}} moet ’n geldige e-posadres wees.",
+      "secretRequiredAfterConnectionChange": "Voer die wagwoord vir {{provider}} weer in. Die bedieneradres of aanmeldbesonderhede het verander.",
+      "ticketingFromInvalid": "Die afstuuradres vir ondersteuningskaartjies moet ’n geldige e-posadres wees.",
+      "outboundDomainInvalid": "Die afstuurdomein moet ’n geldige domein wees (bv. example.com).",
+      "outboundDomainRequired": "Stel ’n afstuurdomein op voordat u ’n afstuuradres vir ondersteuningskaartjies kies.",
+      "ticketingFromDomainMismatch": "Die afstuuradres vir ondersteuningskaartjies moet die ingestelde afstuurdomein gebruik.",
+      "refreshFailed": "Die bygewerkte instellings kon nie opgehaal word nie.",
+      "updateFailed": "Die e-posinstellings kon nie bygewerk word nie.",
+      "mailboxesLoadFailed": "Die Microsoft 365-posbusse kon nie gelaai word nie."
+    },
+    "inboundRules": {
+      "notFound": "Reël vir inkomende e-pos nie gevind nie",
+      "invalidOrdering": "Ongeldige datalading vir die volgorde van reëls",
+      "aliasRequired": "’n Alias word vereis.",
+      "aliasTooLong": "Die alias is te lank.",
+      "clientRequired": "’n Kliënt word vereis.",
+      "invalidSampleEmail": "Ongeldige voorbeeld van ’n e-posboodskap",
+      "permissionDenied": "U het nie toestemming om reëls vir inkomende e-pos te bestuur nie.",
+      "ticketDefaultsUnavailable": "Die stel verstekinstellings vir ondersteuningskaartjies waarna verwys word, is onaktief of bestaan nie meer nie.",
+      "orderingMismatch": "Die volgorde van die reëls stem nie met die huidige stel reëls ooreen nie.",
+      "clientNotFound": "Die kliënt is nie gevind nie.",
+      "aliasAlreadyAssigned": "Die alias “{{alias}}” is reeds aan ’n kliënt toegewys.",
+      "invalidRegex": "Ongeldige regulêre uitdrukking.",
+      "fallbackDestinationRequired": "Kies ’n alternatiewe bestemming as die reël boodskappe daarheen moet stuur wanneer geen kliënt ooreenstem nie."
+    },
+    "inboundDefaults": {
+      "duplicateShortName": "’n Opstelling met hierdie kort naam bestaan reeds.",
+      "createFailed": "Die verstekinstellings vir inkomende ondersteuningskaartjies kon nie geskep word nie. Probeer weer.",
+      "notFound": "Verstekinstellings nie gevind nie",
+      "updateFailed": "Die verstekinstellings vir inkomende ondersteuningskaartjies kon nie bygewerk word nie. Probeer weer.",
+      "locationRequiresClient": "Kies ’n kliënt voordat u ’n ligging kies.",
+      "locationClientMismatch": "Die geselekteerde ligging behoort nie aan die geselekteerde kliënt nie.",
+      "referencedByProviders": "Die volgende e-posverskaffers gebruik steeds hierdie opstelling: {{providers}}. Kies ander verstekinstellings vir inkomende ondersteuningskaartjies by dié verskaffers voordat u die opstelling skrap.",
+      "priorityNotValidForBoard": "Die geselekteerde prioriteit is nie geldig vir die geselekteerde bord nie."
+    },
+    "ticketFieldOptions": {
+      "permissionDenied": "Toegang geweier. U kan nie die veldopsies vir ondersteuningskaartjies lees nie.",
+      "loadFailed": {
+        "ticketFieldOptions": "Die veldopsies vir ondersteuningskaartjies kon nie gelaai word nie. Probeer weer.",
+        "boards": "Die borde kon nie gelaai word nie. Probeer weer.",
+        "statuses": "Die statusse kon nie gelaai word nie. Probeer weer.",
+        "priorities": "Die prioriteite kon nie gelaai word nie. Probeer weer.",
+        "categories": "Die kategorieë kon nie gelaai word nie. Probeer weer.",
+        "clients": "Die kliënte kon nie gelaai word nie. Probeer weer.",
+        "users": "Die gebruikers kon nie gelaai word nie. Probeer weer."
+      }
+    }
+  },
+  "quarantine": {
+    "title": "Inkomende e-pos in kwarantyn",
+    "description": "Hierdie inkomende boodskappe is geweier en is dus nie by ’n ondersteuningskaartjie gevoeg nie. Gaan die boodskappe na. Kies “Merk as afgehandel” vir elke boodskap wat u reeds hanteer het.",
+    "backToSettings": "Terug na e-posinstellings",
+    "openQueue": "E-pos in kwarantyn",
+    "empty": "Geen e-pos in kwarantyn stem met hierdie filters ooreen nie.",
+    "loadError": "Die e-pos in kwarantyn kon nie gelaai word nie.",
+    "dismissError": "Die inskrywing kon nie as afgehandel gemerk word nie.",
+    "dismissed": "Inskrywing as afgehandel gemerk",
+    "noSubject": "(geen onderwerp)",
+    "dismiss": "Merk as afgehandel",
+    "filters": {
+      "mailbox": "Posbus",
+      "reason": "Rede",
+      "status": "Status",
+      "allMailboxes": "Alle posbusse",
+      "allReasons": "Alle redes",
+      "allStatuses": "Alle statusse",
+      "ticket": "Gefiltreer volgens een ondersteuningskaartjie",
+      "clearTicket": "Wys alle ondersteuningskaartjies"
+    },
+    "status": {
+      "open": "Oop",
+      "dismissed": "Afgehandel"
+    },
+    "columns": {
+      "mailbox": "Posbus",
+      "sender": "Afsender",
+      "subject": "Onderwerp",
+      "reason": "Rede",
+      "ticket": "Ondersteuningskaartjie",
+      "received": "Ontvang",
+      "status": "Status",
+      "actions": "Aksies"
+    },
+    "reasons": {
+      "unauthorized_thread_header_sender": "Die afsender mag nie op hierdie ondersteuningskaartjie antwoord nie.",
+      "reply_outside_sender_audience": "Die antwoord kom van iemand wat nie onder die ontvangers van die kennisgewing was nie.",
+      "co_managed_token_refused": "Gesamentlike bestuur – antwoordskakel geweier",
+      "co_managed_token_unserved": "Gesamentlike bestuur – gesprek word nie hier aanvaar nie",
+      "co_managed_sender_unauthenticated": "Gesamentlike bestuur – afsender nie geverifieer nie"
+    },
+    "banner_one": "{{count}} inkomende e-posboodskap vir hierdie ondersteuningskaartjie is in kwarantyn geplaas.",
+    "banner_other": "{{count}} inkomende e-posboodskappe vir hierdie ondersteuningskaartjie is in kwarantyn geplaas.",
+    "bannerLink": "Gaan e-pos in kwarantyn na",
+    "bannerAskAdmin_one": "Vra ’n e-posadministrateur om dit na te gaan.",
+    "bannerAskAdmin_other": "Vra ’n e-posadministrateur om die boodskappe na te gaan."
+  }
+}
