@@ -537,6 +537,7 @@
         "warrantyEnd": "de einddatum van de garantie van het asset",
         "licenseExpiration": "de vervaldatum van de licentie (of de herinneringsdatum)",
         "maintenanceDue": "de vervaldatum van het onderhoud van het asset",
+        "checkinDue": "de verwachte terugnamedatum van de asset",
         "ticketDueDate": "de vervaldatum van het ticket",
         "ticketStatusAge": "de dag waarop het ticket het aantal dagen in de status bereikt"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Einde garantie asset",
       "dateSourceLicenseExpiration": "Verlopen van licentie",
       "dateSourceMaintenanceDue": "Onderhoud asset vervallen",
+      "dateSourceCheckinDue": "Terugname van asset vervalt",
       "dateOffset": "Dagen",
       "dateDirection": "Tijdstip",
       "before": "Voor",

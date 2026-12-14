@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import useSWR from 'swr';
-import { ArrowLeftRight, LogIn, LogOut } from 'lucide-react';
+import { ArrowLeftRight, LogIn, LogOut, Pencil } from 'lucide-react';
 import type { AssetCheckoutRecord, AssetCheckoutViewer } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -13,6 +13,7 @@ import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext
 import { CheckoutHolderChip } from './CheckoutHolderChip';
 import { CheckInDialog } from './CheckInDialog';
 import { CheckOutDialog } from './CheckOutDialog';
+import { EditExpectedCheckinDialog } from './EditExpectedCheckinDialog';
 import { RequestCheckinButton, RequestedCheckoutControls } from './CheckoutRequestControls';
 import {
   acceptanceBadgeVariant,
@@ -63,6 +64,7 @@ export function AssetHolderRow({
   const [checkOutOpen, setCheckOutOpen] = useState(false);
   const [checkOutTransfer, setCheckOutTransfer] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
+  const [editDueOpen, setEditDueOpen] = useState(false);
 
   const shouldFetch = Boolean(assetId) && !sharedWorkspace && openCheckoutOverride === undefined;
   const { data } = useSWR(
@@ -257,7 +259,7 @@ export function AssetHolderRow({
               </div>
             ) : null}
 
-            {openCheckout && (formattedDueDate || openCheckout.is_overdue || acceptanceVariant) ? (
+            {openCheckout && (formattedDueDate || openCheckout.is_overdue || acceptanceVariant || canUpdate) ? (
               <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
                 {formattedDueDate ? (
                   <span
@@ -273,6 +275,23 @@ export function AssetHolderRow({
                       date: formattedDueDate,
                     })}
                   </span>
+                ) : null}
+
+                {canUpdate ? (
+                  <Button
+                    id="asset-edit-expected-checkin-button"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 px-1.5 text-xs"
+                    aria-label={t('assetCheckouts.holderRow.editDueDate', { defaultValue: 'Edit expected check-in date' })}
+                    onClick={() => setEditDueOpen(true)}
+                  >
+                    <Pencil className="h-3 w-3 mr-1" aria-hidden="true" />
+                    {formattedDueDate
+                      ? t('assetCheckouts.holderRow.editDueDateShort', { defaultValue: 'Edit' })
+                      : t('assetCheckouts.holderRow.setDueDate', { defaultValue: 'Set due date' })}
+                  </Button>
                 ) : null}
 
                 {openCheckout.is_overdue ? (
@@ -304,6 +323,31 @@ export function AssetHolderRow({
           transfer={checkOutTransfer}
           showInternalHolders
           itemSummary={itemSummary}
+        />
+      ) : null}
+
+      {canUpdate && openCheckout ? (
+        <EditExpectedCheckinDialog
+          id="asset-edit-expected-checkin-dialog"
+          isOpen={editDueOpen}
+          onClose={() => setEditDueOpen(false)}
+          assetId={assetId}
+          checkoutId={openCheckout.checkout_id}
+          currentExpectedCheckinAt={openCheckout.expected_checkin_at}
+          holderSummary={
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[rgb(var(--color-text-500))]">
+                {t('assetCheckouts.editExpectedCheckin.heldBy', { defaultValue: 'Held by:' })}
+              </span>
+              <CheckoutHolderChip
+                id="asset-edit-expected-checkin-holder-chip"
+                holderKind={openCheckout.holder_kind}
+                holderId={openCheckout.holder_id}
+                holderName={openCheckout.holder_name}
+                holderClientId={openCheckout.holder_client_id}
+              />
+            </div>
+          }
         />
       ) : null}
 

@@ -86,6 +86,7 @@ const SOURCE_DATE_NAMES: Record<WorkflowDateTriggerSourceId, { key: string; defa
   'asset.warranty_end': { key: 'runDialog.dateTrigger.dateNames.warrantyEnd', defaultValue: "the asset's warranty end date" },
   'license.expiration': { key: 'runDialog.dateTrigger.dateNames.licenseExpiration', defaultValue: "the license's expiration date (or its reminder date)" },
   'asset.maintenance_due': { key: 'runDialog.dateTrigger.dateNames.maintenanceDue', defaultValue: "the asset maintenance due date" },
+  'asset.checkin_due': { key: 'runDialog.dateTrigger.dateNames.checkinDue', defaultValue: "the asset's expected check-in date" },
   'ticket.due_date': { key: 'runDialog.dateTrigger.dateNames.ticketDueDate', defaultValue: "the ticket's due date" },
   'ticket.status_age': { key: 'runDialog.dateTrigger.dateNames.ticketStatusAge', defaultValue: 'the day the ticket reaches the number of days in status' },
 };
