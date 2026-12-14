@@ -5,6 +5,8 @@ import { withTransaction } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { createInstance } from 'i18next';
+import projectMessages from '../../../../server/public/locales/en/projects.json';
 
 const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
@@ -27,7 +29,21 @@ vi.mock('@alga-psa/authorization/kernel', async original => ({
   createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: auth.projectAllowed }) }),
 }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn() }));
-vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args), localizeActionError: (error: unknown) => error, withOptionalAuth: (fn: any) => fn }));
+// CSV imports localize row errors before returning them. Exercise that boundary
+// with real translations instead of exposing the generic fallback via a no-op.
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: 'en', fallbackLng: false, interpolation: { escapeValue: false },
+      resources: { en: { projects: projectMessages } } });
+    return { t: i18n.getFixedT('en', namespace) };
+  },
+}));
+vi.mock('@alga-psa/auth', async () => ({
+  withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args),
+  localizeActionError: (await import('@alga-psa/auth/lib/localizeActionError')).localizeActionError,
+  withOptionalAuth: (fn: any) => fn,
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async () => async () => auth.projectAllowed,
@@ -975,22 +991,30 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
             const action = getActionRegistryV2().get('projects.duplicate_task', 1)!;
             await action.handler({ source_task_id: taskId, target_phase_id: destinationPhase } as any, {} as any);
           } else {
-            const result = await importPhasesAndTasks(destinationProject, [{ phase_name: 'Phase', tasks: [{
+            return await importPhasesAndTasks(destinationProject, [{ phase_name: 'Phase', tasks: [{
               task_name: 'Imported', description: serializeTaskDescriptions(blocks).description,
               assigned_to: null, tags: [], additional_agent_ids: [], task_type_key: 'task',
               status_mapping_id: statusId,
             }] }] as any);
-            if (!result.success) throw new Error(result.errors.join('; '));
-            expect(result.tasksCreated).toBe(1);
           }
         };
         if (scenario !== 'allowed') {
-          await expect(run()).rejects.toThrow(/Permission denied|no longer available/);
+          if (writer === 'workflow') {
+            await expect(run()).rejects.toThrow(/Permission denied|no longer available/);
+          } else {
+            const reason = scenario === 'foreign'
+              ? projectMessages.errors.taskImport.imageUnavailable
+              : projectMessages.errors.permissions.descriptionImages;
+            expect(await run()).toMatchObject({ success: false, tasksCreated: 0, errors: [
+              projectMessages.errors.taskImport.taskFailed.replace('{{taskName}}', 'Imported').replace('{{error}}', reason),
+            ] });
+          }
           expect(await db('project_tasks').where({ phase_id: destinationPhase })).toHaveLength(0);
           expect(publishEvent).not.toHaveBeenCalled();
           expect(publishWorkflowEvent).not.toHaveBeenCalled();
         } else {
-          await run();
+          const result = await run();
+          if (writer === 'CSV') expect(result).toMatchObject({ success: true, tasksCreated: 1, errors: [] });
           const [copied] = await db('project_tasks').where({ phase_id: destinationPhase });
           expect(copied.description).toBe(serializeTaskDescriptions(blocks).description);
           if (writer === 'workflow') expect(JSON.parse(copied.description_rich_text)).toEqual(blocks);
