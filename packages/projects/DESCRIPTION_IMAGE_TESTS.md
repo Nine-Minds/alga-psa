@@ -1,5 +1,29 @@
 Task description image verification
 
+Destination ownership fixes (mc15)
+
+- Task/template promotion now removes the association inherited from the source
+  comment when releasing comment ownership. A private source ticket can no
+  longer bypass destination project access. Destination and unrelated durable
+  associations remain intact; document/file contents and URLs are unchanged.
+- Ticket creation and duplication acquire independent ownership of comment-owned
+  images through the same transaction helper. Source audience/read/update and
+  destination sharing checks precede promotion. Ownership locks serialize it
+  with withdrawal; failed transactions restore source ownership and associations.
+- 354 tests passed across ten focused suites, including 170 isolated PostgreSQL
+  cases. New coverage checks private source-ticket access after task/template
+  promotion, ticket and task comment handoffs, legacy attachments, source
+  withdrawal, cancellation, independent associations, denials, rollback and
+  competing save/withdrawal transactions. Description/form/comment paste,
+  shared uploads, ticket creation/duplication and translation regressions pass.
+- The database suite uses real transactions, ownership lifecycle and parent-read
+  helpers with mocked policy decisions and storage. Migration up/down/repeated-up
+  tests pass; `node scripts/ci/migration-lint.mjs --base origin/main` reports zero
+  violations. Browser clipboard/image rendering remains blocked by the absence
+  of an authorized isolated runtime. No application browser was launched.
+- Removed the disposable `description-ownership-fix-mc15` PostgreSQL container
+  and its storage, and verified that the container no longer exists.
+
 Ticket-comment ownership and handoff verification (mc15)
 
 - Description saves now release both ticket-comment ownership records after

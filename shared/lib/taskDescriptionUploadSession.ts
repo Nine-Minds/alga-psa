@@ -229,6 +229,47 @@ export class TaskDescriptionImageError extends Error {
   }
 }
 
+async function lockCommentImageOwners(trx: Knex.Transaction, tenant: string, documentId: string) {
+  const db = tenantDb(trx, tenant);
+  // Match ticket comment withdrawal's lock order before checking the audience.
+  const ticketCommentOwner = await db.table('ticket_comment_attachments')
+    .where({ document_id: documentId }).forUpdate().first();
+  const commentOwner = await db.table('comment_attachment_drafts')
+    .where({ document_id: documentId }).forUpdate().first();
+  return { ticketCommentOwner, commentOwner };
+}
+
+/** Call only after source read/update and destination sharing authorization. */
+async function releaseCommentImageOwnership(
+  trx: Knex.Transaction, tenant: string, user: IUser, documentId: string,
+  owners: Awaited<ReturnType<typeof lockCommentImageOwners>>,
+  destination: { entityType: 'project_task' | 'ticket' | 'template'; entityId: string },
+) {
+  const { ticketCommentOwner, commentOwner } = owners;
+  if (!ticketCommentOwner && !commentOwner) return;
+  const db = tenantDb(trx, tenant);
+  // The source association was protected by the comment audience. Releasing
+  // that gate must not turn the source ticket/task into an independent grant.
+  // Keep the destination and unrelated, independently acquired associations.
+  const sources = [
+    ...(ticketCommentOwner ? [{ entity_type: 'ticket', entity_id: ticketCommentOwner.ticket_id }] : []),
+    ...(commentOwner ? [{ entity_type: commentOwner.entity_type, entity_id: commentOwner.entity_id }] : []),
+  ];
+  for (const source of sources) {
+    if (source.entity_type !== destination.entityType || source.entity_id !== destination.entityId) {
+      await db.table('document_associations').where({ document_id: documentId, ...source }).delete();
+    }
+  }
+  if (ticketCommentOwner) await db.table('ticket_comment_attachments')
+    .where({ attachment_id: ticketCommentOwner.attachment_id }).delete();
+  if (commentOwner) await db.table('comment_attachment_drafts').where({ draft_id: commentOwner.draft_id }).delete();
+  const occurredAt = new Date().toISOString();
+  registerAfterCommit(trx, () => publishEvent({ eventType: 'DOCUMENT_UPDATED', payload: {
+    tenantId: tenant, occurredAt, documentId, updatedByUserId: user.user_id,
+    updatedAt: occurredAt, changedFields: ['document_associations'],
+  } }), 'taskDescriptionImages: released comment ownership');
+}
+
 /** Copying an inline URL also grants destination access, so authorize it as sharing. */
 export async function associateCopiedTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser | undefined, taskId: string,
@@ -260,12 +301,8 @@ export async function associateCopiedTaskDescriptionImages(
   for (const doc of documents) {
     const pending = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
-    // Lock ticket ownership before checking its audience: comment withdrawal
-    // reconciles these rows in the same order.
-    const ticketCommentOwner = await db.table('ticket_comment_attachments')
-      .where({ document_id: doc.document_id }).forUpdate().first();
-    const commentOwner = await db.table('comment_attachment_drafts')
-      .where({ document_id: doc.document_id }).forUpdate().first();
+    const owners = await lockCommentImageOwners(trx, tenant, doc.document_id);
+    const { ticketCommentOwner, commentOwner } = owners;
     if (pending || !doc.mime_type?.startsWith('image/') ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', identify)) {
       throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share this description image');
@@ -303,19 +340,9 @@ export async function associateCopiedTaskDescriptionImages(
     } else {
       await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
     }
-    if (commentOwner || ticketCommentOwner) {
-      // The authorized description now owns the durable association. Release
-      // the exclusive comment lifecycle only after its read/audience and sharing
-      // checks succeed; comment-only images retain their existing privacy gate.
-      if (ticketCommentOwner) await db.table('ticket_comment_attachments')
-        .where({ attachment_id: ticketCommentOwner.attachment_id }).delete();
-      if (commentOwner) await db.table('comment_attachment_drafts').where({ draft_id: commentOwner.draft_id }).delete();
-      const occurredAt = new Date().toISOString();
-      registerAfterCommit(trx, () => publishEvent({ eventType: 'DOCUMENT_UPDATED', payload: {
-        tenantId: tenant, occurredAt, documentId: doc.document_id, updatedByUserId: user.user_id,
-        updatedAt: occurredAt, changedFields: ['document_associations'],
-      } }), 'taskDescriptionImages: released comment ownership');
-    }
+    await releaseCommentImageOwnership(trx, tenant, user, doc.document_id, owners, {
+      entityType: destination === 'template' ? 'template' : 'project_task', entityId: taskId,
+    });
   }
 }
 
@@ -401,8 +428,11 @@ async function transferDescriptionImages(
     const owner = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
     if (pendingOnly && !owner) continue;
+    const commentOwners = !pendingOnly ? await lockCommentImageOwners(trx, tenant, doc.document_id) : undefined;
     if ((owner && (!sessions.some(session => session.session_id === owner.session_id) ||
         owner.created_by !== user.user_id || owner.state === 'discarded' || doc.created_by !== user.user_id)) ||
+        (commentOwners?.commentOwner && commentOwners.commentOwner.state !== 'attached') ||
+        (commentOwners?.ticketCommentOwner && commentOwners.ticketCommentOwner.state !== 'attached') ||
         !doc.mime_type?.startsWith('image/') ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
@@ -418,6 +448,7 @@ async function transferDescriptionImages(
       });
     }
     await associateDescriptionImage(trx, tenant, user, doc.document_id, entityId, Boolean(owner), entityType);
+    if (commentOwners) await releaseCommentImageOwnership(trx, tenant, user, doc.document_id, commentOwners, { entityType, entityId });
     if (owner) {
       // The saved destination now owns this image. Cancel may discard the other uploads,
       // while a later task save can associate this same durable document.
