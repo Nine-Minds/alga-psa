@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   translate: (key: string, defOrOpts?: string | Record<string, unknown>) => {
     const opts = typeof defOrOpts === "object" ? defOrOpts : undefined;
     if (opts && "estimated" in opts) return `${opts.estimated} estimated · ${opts.actual} logged`;
+    if (key === "description.loadingDescription") return "Chargement de la description…";
     return key;
   },
 }));
@@ -149,14 +150,18 @@ describe("ProjectTaskDetailScreen", () => {
     ] } });
   });
 
-  it('renders description images in order through the authenticated rich-text viewer', async () => {
+  it.each(['', 'https://algapsa.com'])('renders description images from %s in order through the authenticated rich-text viewer', async origin => {
     const url = '/api/documents/view/10000000-0000-4000-8000-000000000001';
-    mocks.getProjectTask.mockResolvedValue({ ok: true, data: { data: { ...task, description: `Before\n\n![Shot](${url})\n\nAfter` } } });
+    mocks.getProjectTask.mockResolvedValue({ ok: true, data: { data: { ...task, description: `Before\n\n![Shot](${origin}${url})\n\nAfter` } } });
     const renderer = await renderScreen();
     const viewer = renderer.root.findByType(TicketRichTextEditor);
     expect(viewer.props.editable).toBe(false);
     expect(viewer.props.imageAuth).toEqual({ baseUrl: 'https://algapsa.com', apiKey: 'api-key' });
     expect(JSON.parse(viewer.props.content).map((block: any) => block.type)).toEqual(['paragraph', 'image', 'paragraph']);
+    expect(JSON.parse(viewer.props.content)[1].props.url).toBe(url);
+    expect(viewer.props.loadingLabel).toBe('Chargement de la description…');
+    expect(texts(renderer)).toContain('Chargement de la description…');
+    expect(texts(renderer)).not.toContain('Loading editor...');
   });
 
   it("loads the task by id and shows project, estimate and logged time", async () => {

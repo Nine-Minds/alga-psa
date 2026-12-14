@@ -550,8 +550,9 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
 
         <Text style={{ ...typography.caption, color: colors.textSecondary, marginTop: spacing.lg }}>{t("projectTask.descriptionLabel")}</Text>
         {description ? <TicketRichTextEditor
-          content={taskDescriptionContent(description)}
+          content={taskDescriptionContent(description, config.ok ? config.baseUrl : undefined)}
           editable={false}
+          loadingLabel={tTickets("description.loadingDescription")}
           height={descriptionHeight}
           scrollEnabled={false}
           imageAuth={imageAuth}
