@@ -25,7 +25,8 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     'scripts/lib/flaky-policy.mjs', 'scripts/lib/flaky-error.mjs', 'scripts/lib/test-discovery.mjs',
     'scripts/lib/candidate-execution-artifacts.mjs', 'scripts/lib/candidate-execution-gate.mjs',
     'scripts/lib/node-test-execution.mjs', 'scripts/lib/playwright-execution-evidence.mjs',
-    'scripts/lib/jsdom-test-globs.mjs', 'scripts/lib/vitest-coverage-provider.mjs', 'scripts/lib/impact-inputs.mjs', 'scripts/lib/server-unit-durations.mjs',
+    'scripts/lib/jsdom-test-globs.mjs', 'scripts/lib/vitest-coverage-provider.mjs',
+    'scripts/lib/impact-inputs.mjs', 'scripts/lib/impact-child.mjs', 'scripts/lib/server-unit-durations.mjs',
     'server/vitest.server-unit-shard.config.ts',
   ]) cpSync(path.join(repository, file), path.join(root, file));
   symlinkSync(path.join(repository, 'server/node_modules'), path.join(root, 'server/node_modules'), 'dir');
@@ -56,15 +57,25 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   // Loaded by no test: only the merge job's crawl can put it in the report.
   writeFileSync(path.join(root, 'server/src/untested.ts'), 'export const triple = (value: number) => value * 3;\n');
   writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":true}');
+  writeFileSync(path.join(root, 'server/audit.cjs'), [
+    "const { execFileSync } = require('node:child_process');",
+    "process.stdout.write(execFileSync(process.execPath, ['read.cjs'], { cwd: 'src' }));",
+  ].join('\n'));
+  writeFileSync(path.join(root, 'server/src/read.cjs'), [
+    "const fs = require('node:fs');",
+    "fs.readdirSync('.');",
+    "process.stdout.write(fs.readFileSync('../policy.json'));",
+    "if (!JSON.parse(fs.readFileSync('../policy.json')).allowed) process.exitCode = 2;",
+  ].join('\n'));
   for (const [index, behavior] of ['creates', 'updates', 'deletes'].entries()) {
     writeFileSync(path.join(root, `server/src/test/unit/${behavior}.test.ts`),
       (index === 0 ? [
         '// @vitest-environment jsdom',
-        "import { readFileSync } from 'node:fs';",
+        "import { execSync } from 'node:child_process';",
         "import { readdir } from 'node:fs/promises';",
         "test('reads policy in a DOM worker', async () => {",
         "  expect(document.body).toBeDefined();",
-        "  expect(JSON.parse(readFileSync('policy.json', 'utf8')).allowed).toBe(true);",
+        "  expect(JSON.parse(execSync('node audit.cjs', { encoding: 'utf8' })).allowed).toBe(true);",
         "  expect(await readdir('src')).toContain('lib.ts');",
         '});',
         '',
@@ -128,7 +139,13 @@ test('server unit shards partition, reunite and verify as one full-selection bun
       .trim().split('\n').map(line => JSON.parse(line));
     assert.deepEqual(trace.map(row => row.test).sort(), shard.assigned);
     for (const { test, hits, inputs } of trace) {
-      assert.equal(inputs.files.includes('server/policy.json'), test.endsWith('creates.test.ts'));
+      assert.ok(!inputs.files.includes('server/policy.json'));
+      assert.equal(!!inputs.child?.files.includes('server/policy.json'), test.endsWith('creates.test.ts'));
+      if (test.endsWith('creates.test.ts')) {
+        assert.ok(inputs.child.files.includes('server/audit.cjs'));
+        assert.ok(inputs.child.files.includes('server/src/read.cjs'));
+        assert.ok(inputs.child.directories.includes('server/src'));
+      }
       if (test.endsWith('creates.test.ts')) assert.ok(inputs.directories.includes('server/src'));
       assert.equal(hits.some(([file]) => file === 'server/src/untested.ts'), false);
       if (!test.endsWith('recovers.test.ts')) {
@@ -175,7 +192,7 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   const state = readJson('test-results/test-impact/state.json');
   assert.equal(state.revision, revision);
   assert.equal(Object.keys(state.hits).length, 4);
-  assert.ok(state.inputs['server/src/test/unit/creates.test.ts'].files.includes('server/policy.json'));
+  assert.ok(state.inputs['server/src/test/unit/creates.test.ts'].child.files.includes('server/policy.json'));
   // The same retry-only pass on a push to main fails the shard's own execution
   // verification instead of warning (PRD.md:99, flaky-retry-policy.md).
   rmSync(path.join(root, 'test-results/flaky-marker'));
@@ -288,6 +305,7 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   assert.equal(replayPolicy.status, 0, replayPolicy.stdout + replayPolicy.stderr);
   const { results } = readJson('test-results/policy-impact/observation.json');
   assert.equal(results.combinedWithoutInputs.detected, false);
+  assert.equal(results.combinedWithoutChildren.detected, false);
   assert.equal(results.inputs.detected, true);
   assert.equal(results.combined.detected, true);
   assert.equal(results.combined.files, 1);

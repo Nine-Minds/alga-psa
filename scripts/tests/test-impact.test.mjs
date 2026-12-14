@@ -136,7 +136,8 @@ test('runtime floor covers module-level changes even when the nearest consumer e
   inputs.prior.hits[indirect] = [[inputs.changed[0], 'other']];
   inputs.fraction = 0.01;
   const { plans } = await predict(inputs);
-  assert.deepEqual(plans.combined, []);
+  assert.deepEqual(plans.combinedWithoutFloor, []);
+  assert.deepEqual(plans.combined, [direct]);
   assert.deepEqual(plans.runtimeFloor, [direct]);
 });
 
@@ -177,4 +178,49 @@ test('uses the previous observation for a reader missing from the committed timi
   assert.equal(rows[0].ms, 10);
   assert.equal(rows[1].ms, 500);
   assert.deepEqual(plans.combined, [reader]);
+});
+
+test('sibling reads provide retrieval context without making the reader mandatory', async t => {
+  const inputs = fixture(t);
+  const reader = inputs.tests.at(-1);
+  inputs.prior.inputs = { [reader]: { files: [], directories: [], child: { files: ['server/src/other.ts'], directories: [] } } };
+  const { rows, plans } = await predict(inputs);
+  assert.ok(rows.find(row => row.test === reader).relatedInput);
+  assert.ok(!plans.inputs.includes(reader));
+  assert.ok(!plans.combined.includes(reader));
+});
+
+test('removing child evidence in a control still preserves a runtime consumer', async t => {
+  const inputs = fixture(t);
+  const [, direct, indirect] = inputs.tests;
+  inputs.prior.failures = [];
+  inputs.prior.hits[indirect] = [[inputs.changed[0], 'other']];
+  inputs.prior.inputs = { [indirect]: { files: [], directories: [], child: { files: inputs.changed, directories: [] } } };
+  const { plans } = await predict({ ...inputs, fraction: 0.01 });
+  assert.deepEqual(plans.combined, [indirect]);
+  assert.deepEqual(plans.combinedWithoutChildren, [direct]);
+  assert.deepEqual(plans.combinedWithoutInputs, [direct]);
+});
+
+test('failed Node subprocesses preserve exit status, collect reads and restore the inherited environment', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { existsSync } = await import('node:fs');
+  const { traceSuite } = await import('../lib/impact-inputs.mjs');
+  const before = { ...process.env };
+  const stop = traceSuite(process.cwd());
+  const dir = process.env.TEST_IMPACT_CHILD_DIR;
+  let trace;
+  try {
+    const result = spawnSync(process.execPath, ['-e',
+      "require('node:fs').readFileSync('package.json'); process.stdout.write('checked'); process.exit(7)"],
+    { encoding: 'utf8' });
+    assert.equal(result.status, 7, result.stderr);
+    assert.equal(result.stdout, 'checked');
+  } finally {
+    trace = stop();
+  }
+  assert.ok(trace.child.files.includes('package.json'));
+  assert.equal(process.env.NODE_OPTIONS, before.NODE_OPTIONS);
+  assert.equal(process.env.TEST_IMPACT_CHILD_DIR, before.TEST_IMPACT_CHILD_DIR);
+  assert.equal(existsSync(dir), false);
 });
