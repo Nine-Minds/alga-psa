@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { Label } from '@alga-psa/ui/components/Label';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { paymentTermsLabels, paymentTermsOptions } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
@@ -69,9 +71,11 @@ export function InvoiceTermPicker({ clientId, profileId, snapshot, issue, select
       options={[{ value: 'inherit', label: t('namedTerms.inherit') + ' (' + inheritedName + ')' }, ...options]}
       onValueChange={value => onChange(value === 'inherit' ? null : value)} />
     {date && rule && <p className="text-sm text-muted-foreground">{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule)}</p>}
-    {onManualDate && <label className="block">{t('invoice.dueDate')}
-      <Input id="manual-invoice-due-date" type="date" value={manualDate ?? ''} onChange={event => onManualDate(event.target.value)} />
-    </label>}
+    {onManualDate && <div className="space-y-1">
+      <Label className="block mb-1" htmlFor="manual-invoice-due-date">{t('invoice.dueDate')}</Label>
+      <DatePicker id="manual-invoice-due-date" label={t('invoice.dueDate')} clearable className="w-full"
+        value={dateFromString(manualDate)} onChange={value => onManualDate(dateToString(value))} />
+    </div>}
     {manualDate !== undefined && (snapshot || manualDate) &&
       <Button id="restore-invoice-due-date" type="button" variant="outline" onClick={onRestore}>{t('namedTerms.restore')}</Button>}
   </div>;
