@@ -111,6 +111,8 @@ export function parseRmmConnectionType(raw: unknown): RmmRemoteConnectionType | 
 const PROVIDER_CONNECTION_ORDER: Readonly<Record<string, readonly KnownRmmRemoteConnectionType[]>> = {
   tacticalrmm: ['splashtop', 'shell'], // Tactical's `control` URL is its desktop session.
   datto: ['splashtop'], // Datto Web Remote, shown as Remote Desktop.
+  xcitium: ['splashtop'], // Opens the installed Xcitium desktop client.
+  action1: ['splashtop'], // Action1 browser remote desktop, Windows endpoints only.
 };
 
 /**

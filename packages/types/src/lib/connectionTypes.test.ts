@@ -62,15 +62,22 @@ describe('parseRmmConnectionType', () => {
 });
 
 describe('rmmConnectionTypesForProvider', () => {
-  it('returns an ordering hint for Tactical and Datto and an empty hint otherwise', () => {
+  it('returns an ordering hint for Tactical, Datto, Xcitium and Action1 and an empty hint otherwise', () => {
     expect(rmmConnectionTypesForProvider('tacticalrmm')).toEqual(['splashtop', 'shell']);
     expect(rmmConnectionTypesForProvider('datto')).toEqual(['splashtop']);
+    expect(rmmConnectionTypesForProvider('xcitium')).toEqual(['splashtop']);
+    expect(rmmConnectionTypesForProvider('action1')).toEqual(['splashtop']);
     expect(rmmConnectionTypesForProvider('ninjaone')).toEqual([]);
     expect(rmmConnectionTypesForProvider(null)).toEqual([]);
   });
 });
 
 describe('orderRmmConnectionTypes', () => {
+  it('an Action1 hint orders but never filters: a type the adapter reports is kept', () => {
+    expect(orderRmmConnectionTypes('action1', ['splashtop'])).toEqual(['splashtop']);
+    expect(orderRmmConnectionTypes('action1', ['shell', 'splashtop'])).toEqual(['splashtop', 'shell']);
+  });
+
   it('keeps every reported type, known ones in registry order and unknown ones after in provider order', () => {
     expect(orderRmmConnectionTypes('ninjaone', ['zeta_remote', 'shell', 'ninjaone_remote', 'alpha_remote', 'splashtop', 'shell']))
       .toEqual(['splashtop', 'shell', 'ninjaone_remote', 'zeta_remote', 'alpha_remote']);
