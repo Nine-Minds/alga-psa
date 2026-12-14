@@ -8,10 +8,11 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 
 import React from 'react';
 import toast from 'react-hot-toast';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ScheduleCalendar from '../src/components/schedule/ScheduleCalendar';
+import { parseScheduleEntryUrl, writeScheduleEntryUrl } from '../src/lib/scheduleEntryUrl';
 
 /**
  * Behavioral coverage of ScheduleCalendar's side of the Teams-meeting refresh
@@ -27,6 +28,7 @@ import ScheduleCalendar from '../src/components/schedule/ScheduleCalendar';
 
 const {
   getScheduleEntries,
+  getScheduleEntryById,
   addScheduleEntry,
   updateScheduleEntry,
   deleteScheduleEntry,
@@ -43,6 +45,7 @@ const {
   getShareableUsers,
 } = vi.hoisted(() => ({
   getScheduleEntries: vi.fn(),
+  getScheduleEntryById: vi.fn(),
   addScheduleEntry: vi.fn(),
   updateScheduleEntry: vi.fn(),
   deleteScheduleEntry: vi.fn(),
@@ -85,6 +88,7 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   archiveGroupCalendar: vi.fn(),
   restoreGroupCalendar: vi.fn(),
   getScheduleEntries,
+  getScheduleEntryById,
   addScheduleEntry,
   updateScheduleEntry,
   deleteScheduleEntry,
@@ -97,13 +101,19 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   declineAppointmentRequest,
 }));
 
+const preferenceActions = vi.hoisted(() => ({
+  getUserPreference: vi.fn(),
+  setUserPreference: vi.fn(),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
+  ...preferenceActions,
   getCurrentUser,
   getCurrentUserPermissions,
   getUserAvatarUrlsBatchAction,
 }));
 
-vi.mock('@alga-psa/user-composition/hooks', () => {
+vi.mock('@alga-psa/user-composition/hooks', async () => {
   // Stable references: ScheduleCalendar feeds hook results into memo/effect
   // dependency chains (fetchEvents depends on them transitively), so a mock
   // returning fresh objects per render would refetch in an infinite loop.
@@ -114,10 +124,9 @@ vi.mock('@alga-psa/user-composition/hooks', () => {
     loading: false,
     error: null,
   };
-  const preferenceResult = { value: 'week', setValue: vi.fn(), isLoading: false };
   return {
     useUsers: () => usersResult,
-    useUserPreference: () => preferenceResult,
+    useUserPreference: (await import('../../user-composition/src/hooks/useUserPreference')).useUserPreference,
   };
 });
 
@@ -187,7 +196,9 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ children }: any) => <div>{children}</div>,
+  Dialog: ({ children, footer, id, isOpen }: any) => id === 'busy-entry-dialog' && isOpen === false
+    ? null
+    : <div>{children}{id === 'busy-entry-dialog' ? footer : null}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -348,7 +359,7 @@ vi.mock('../src/components/schedule/CalendarStyleProvider', () => ({
 }));
 
 vi.mock('../src/components/schedule/TechnicianSidebar', () => ({
-  default: () => null,
+  default: (props: any) => <button data-testid="test-calendar-filter" onClick={() => props.onSetFocus('tech-2')}>Filter</button>,
 }));
 
 vi.mock('../src/components/schedule/WeeklyScheduleEvent', () => ({
@@ -393,6 +404,9 @@ const notesField = () => document.getElementById('notes') as HTMLTextAreaElement
 
 describe('ScheduleCalendar refreshes its events after a Teams meeting is created', () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    preferenceActions.getUserPreference.mockReset().mockResolvedValue(null);
+    preferenceActions.setUserPreference.mockReset().mockResolvedValue(undefined);
     serverEvents = [];
     serverMeetings = {};
     getCurrentUser.mockResolvedValue({ user_id: 'tech-1' });
@@ -401,6 +415,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
       success: true,
       entries: serverEvents.map((ev) => ({ ...ev })),
     }));
+    getScheduleEntryById.mockResolvedValue(null);
     updateScheduleEntry.mockImplementation(async (entryId: string, data: any) => {
       const index = serverEvents.findIndex((ev) => ev.entry_id === entryId);
       if (index >= 0) {
@@ -420,8 +435,23 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
   });
 
   afterEach(() => {
+    cleanup();
     vi.clearAllMocks();
   });
+
+  it('continues an empty authorization-filtered page with the same calendar filters and cursor', async () => {
+    getScheduleEntries
+      .mockResolvedValueOnce({ success: true, entries: [], hasMore: true, nextCursor: 'cursor-500' })
+      .mockResolvedValueOnce({ success: true, entries: [], hasMore: false, nextCursor: null });
+    render(<ScheduleCalendar />);
+    const loadMore = await screen.findByRole('button', { name: 'Load more schedules' });
+    fireEvent.click(loadMore);
+    await waitFor(() => expect(getScheduleEntries).toHaveBeenCalledTimes(2));
+    expect(getScheduleEntries.mock.calls[1].slice(0, 4)).toEqual(getScheduleEntries.mock.calls[0].slice(0, 4));
+    expect(getScheduleEntries.mock.calls[1][4]).toBe('cursor-500');
+    expect(screen.queryByRole('button', { name: 'Load more schedules' })).toBeNull();
+  });
+
 
   it.each(['save', 'resize', 'drop'] as const)('surfaces a provider warning after a successful local %s without reverting it', async (gesture) => {
     const warning = 'Entry moved, but the Microsoft Teams meeting could not be rescheduled. Please update it manually in Teams.';
@@ -657,4 +687,267 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
       }),
     ]);
   });
+  it.each(['navigation', 'filter', 'refresh'] as const)('discards a pending page after %s changes the query', async (change) => {
+    let resolveOldPage!: (value: any) => void;
+    const oldPage = new Promise<any>(resolve => { resolveOldPage = resolve; });
+    let pageCall = 0;
+    getScheduleEntries.mockImplementation(async (...args: any[]) => {
+      if (args[4]) return oldPage;
+      pageCall++;
+      return { success: true, entries: change === 'refresh' ? [baseEntry({ entry_id: 'refresh-trigger', is_recurring: true, recurrence_pattern: { frequency: 'daily', interval: 1, startDate: new Date('2026-09-04') } })] : [], hasMore: pageCall === 1, nextCursor: pageCall === 1 ? 'page-a' : null };
+    });
+    render(<ScheduleCalendar />);
+    const loadMore = await screen.findByRole('button', { name: 'Load more schedules' });
+    fireEvent.click(loadMore);
+    // A filter update can start its replacement request before React flushes
+    // the pending page request. Wait for the cursor request itself rather than
+    // relying on the total number of fetches.
+    await waitFor(() => expect(getScheduleEntries.mock.calls.some(args => args[4] === 'page-a')).toBe(true));
+
+    if (change === 'navigation') await act(async () => calendarSurface.props.onNavigate(new Date('2026-11-15T00:00:00Z'), calendarSurface.props.view, 'NEXT'));
+    else if (change === 'filter') fireEvent.click(screen.getByTestId('test-calendar-filter'));
+    else await act(async () => calendarSurface.props.onEventDrop({ event: calendarSurface.props.events[0], start: new Date('2026-09-04T15:00:00Z'), end: new Date('2026-09-04T16:00:00Z') }));
+
+    await waitFor(() => expect(getScheduleEntries).toHaveBeenCalledTimes(3));
+    await act(async () => {
+      resolveOldPage({ success: true, entries: [baseEntry({ entry_id: 'stale-page-a' })], hasMore: true, nextCursor: 'stale-cursor' });
+      await oldPage;
+    });
+    expect(screen.queryByTestId('calendar-event-stale-page-a')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load more schedules' })).toBeNull();
+  });
+
+  it('discards a pending URL selection after navigation changes the date', async () => {
+    let resolveSelection!: (value: any) => void;
+    const pendingSelection = new Promise<any>(resolve => { resolveSelection = resolve; });
+    getScheduleEntryById.mockReturnValue(pendingSelection);
+    const selection = {
+      entryId: '00000000-0000-4000-8000-000000000123',
+      date: '2026-09-04',
+      view: 'week' as const,
+    };
+    const onEntrySelectionChange = vi.fn();
+    render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={onEntrySelectionChange} />);
+    await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(selection.entryId, undefined));
+
+    await act(async () => calendarSurface.props.onNavigate(new Date('2026-09-11T00:00:00Z'), calendarSurface.props.view, 'NEXT'));
+    expect(onEntrySelectionChange).toHaveBeenCalledWith(null);
+    await act(async () => {
+      resolveSelection(baseEntry({ entry_id: selection.entryId }));
+      await pendingSelection;
+    });
+
+    // Keep the old URL props through both navigation and resolution: the
+    // parent has not committed the replaceState yet.
+    expect(calendarSurface.props.date.toISOString().slice(0, 10)).toBe('2026-09-11');
+    expect(document.getElementById('save-entry-btn')).toBeNull();
+  });
+
+  it.each(['before', 'after'] as const)('keeps the linked day when saved preferences arrive %s the entry response', async (preferenceOrder) => {
+    const selection = {
+      entryId: '00000000-0000-4000-8000-000000000306',
+      date: '2026-09-04',
+      view: 'day' as const,
+    };
+    let resolvePreference!: (value: string) => void;
+    const pendingPreference = new Promise<string>(resolve => { resolvePreference = resolve; });
+    preferenceActions.getUserPreference.mockImplementation((_userId: string, key: string) =>
+      key === 'defaultScheduleView' ? pendingPreference : Promise.resolve(null));
+    let resolveEntry!: (value: any) => void;
+    const pendingEntry = new Promise(resolve => { resolveEntry = resolve; });
+    getScheduleEntryById.mockReturnValue(pendingEntry);
+
+    render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={vi.fn()} />);
+    await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(selection.entryId, undefined));
+    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+
+    const finishPreference = () => act(async () => { resolvePreference('week'); await pendingPreference; });
+    const finishEntry = () => act(async () => {
+      resolveEntry(baseEntry({ entry_id: selection.entryId, title: 'Linked day appointment' }));
+      await pendingEntry;
+    });
+    if (preferenceOrder === 'before') {
+      await finishPreference();
+      await finishEntry();
+    } else {
+      await finishEntry();
+      await finishPreference();
+    }
+
+    expect(calendarSurface.props.view).toBe('day');
+    expect(calendarSurface.props.date.toISOString().slice(0, 10)).toBe(selection.date);
+    await screen.findByDisplayValue('Linked day appointment');
+    expect(preferenceActions.setUserPreference).not.toHaveBeenCalled();
+  });
+
+  it('uses the saved view when there is no explicit navigation', async () => {
+    preferenceActions.getUserPreference.mockImplementation(async (_userId: string, key: string) =>
+      key === 'defaultScheduleView' ? 'month' : null);
+
+    render(<ScheduleCalendar />);
+
+    await waitFor(() => expect(calendarSurface.props.view).toBe('month'));
+  });
+
+  it('keeps an explicit view change when the saved preference arrives later', async () => {
+    let resolvePreference!: (value: string) => void;
+    const pendingPreference = new Promise<string>(resolve => { resolvePreference = resolve; });
+    preferenceActions.getUserPreference.mockImplementation((_userId: string, key: string) =>
+      key === 'defaultScheduleView' ? pendingPreference : Promise.resolve(null));
+    render(<ScheduleCalendar />);
+    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+
+    act(() => calendarSurface.props.onView('day'));
+    await act(async () => { resolvePreference('week'); await pendingPreference; });
+
+    expect(calendarSurface.props.view).toBe('day');
+  });
+
+  it.each([
+    ['ordinary', { entryId: '00000000-0000-4000-8000-000000000301', date: '2026-09-04', view: 'week' as const }, undefined],
+    ['recurring occurrence', { entryId: '00000000-0000-4000-8000-000000000302', occurrenceStart: '2026-09-04T14:00:00.000Z', date: '2026-09-04', view: 'week' as const }, '2026-09-04T14:00:00.000Z'],
+  ])('restores a real calendar popup from %s URL state', async (_label, selection, occurrenceStart) => {
+    const entryId = selection.entryId;
+    const resultEntry = baseEntry({
+      entry_id: occurrenceStart ? `${entryId}_${Date.parse(occurrenceStart)}` : entryId,
+      ...(occurrenceStart ? { original_entry_id: entryId, scheduled_start: occurrenceStart, scheduled_end: '2026-09-04T15:00:00.000Z', is_recurring: true } : {}),
+      title: `Restored ${_label}`,
+    });
+    getScheduleEntryById.mockResolvedValue(resultEntry);
+
+    render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={vi.fn()} />);
+
+    await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(entryId, occurrenceStart));
+    await screen.findByDisplayValue(`Restored ${_label}`);
+    expect(document.getElementById('save-entry-btn')).not.toBeNull();
+  });
+
+  it('closes a busy URL selection when URL state disappears and clears selection on dismissal', async () => {
+    const selection = {
+      entryId: '00000000-0000-4000-8000-000000000303',
+      date: '2026-09-04',
+      view: 'week' as const,
+    };
+    getScheduleEntryById.mockResolvedValue(baseEntry({ entry_id: selection.entryId, access: 'busy' }));
+    const onEntrySelectionChange = vi.fn();
+    const { rerender } = render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={onEntrySelectionChange} />);
+
+    await screen.findByText('14:00 – 15:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onEntrySelectionChange).toHaveBeenCalledWith(null);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    rerender(<ScheduleCalendar entrySelection={null} onEntrySelectionChange={onEntrySelectionChange} />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).toBeNull());
+  });
+
+  it.each(['full', 'busy'] as const)('does not reopen a dismissed %s selection when a filter lookup resolves before URL props update', async (access) => {
+    const selection = {
+      entryId: '00000000-0000-4000-8000-000000000304',
+      date: '2026-09-04',
+      view: 'week' as const,
+    };
+    let resolveSelection!: (value: any) => void;
+    const pending = new Promise<any>(resolve => { resolveSelection = resolve; });
+    const initialEntry = baseEntry({ entry_id: selection.entryId, access: access === 'busy' ? 'busy' : undefined });
+    let filterStarted = false;
+    getScheduleEntryById.mockImplementation(() => filterStarted ? pending : Promise.resolve(initialEntry));
+    const onEntrySelectionChange = vi.fn();
+    const { rerender } = render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={onEntrySelectionChange} />);
+    if (access === 'busy') await screen.findByText('14:00 – 15:00');
+    else await screen.findByDisplayValue('Kickoff');
+
+    const lookupsBeforeFilter = getScheduleEntryById.mock.calls.length;
+    filterStarted = true;
+    fireEvent.click(screen.getByTestId('test-calendar-filter'));
+    await waitFor(() => expect(getScheduleEntryById.mock.calls.length).toBeGreaterThan(lookupsBeforeFilter));
+    if (access === 'busy') fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    else fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await act(async () => {
+      resolveSelection(baseEntry({ entry_id: selection.entryId, access: access === 'busy' ? 'busy' : undefined }));
+      await pending;
+    });
+    // A later URL update is intentionally delayed until after the old response.
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(document.getElementById('save-entry-btn')).toBeNull();
+    rerender(<ScheduleCalendar entrySelection={null} onEntrySelectionChange={onEntrySelectionChange} />);
+  });
+
+  it('supports browser Back and Forward for entry selection using the real calendar', async () => {
+    const entryId = '00000000-0000-4000-8000-000000000305';
+    serverEvents = [baseEntry({ entry_id: entryId, title: 'History appointment' })];
+    getScheduleEntryById.mockResolvedValue(baseEntry({ entry_id: entryId, title: 'History appointment' }));
+
+    function CalendarWithBrowserUrl() {
+      const [selection, setSelection] = React.useState(() => parseScheduleEntryUrl(new URLSearchParams(window.location.search)));
+      React.useEffect(() => {
+        const onPopState = () => setSelection(parseScheduleEntryUrl(new URLSearchParams(window.location.search)));
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+      }, []);
+      const changeSelection = (next: any) => {
+        const params = writeScheduleEntryUrl(new URLSearchParams(window.location.search), next);
+        const query = params.toString();
+        window.history.pushState({}, '', `/msp/schedule${query ? `?${query}` : ''}`);
+        setSelection(next);
+      };
+      return <ScheduleCalendar entrySelection={selection} onEntrySelectionChange={changeSelection} />;
+    }
+
+    window.history.replaceState({}, '', '/msp/schedule');
+    const { unmount } = render(<CalendarWithBrowserUrl />);
+    await screen.findByTestId(`calendar-event-${entryId}`);
+    openEntry(entryId);
+    await screen.findByDisplayValue('History appointment');
+    expect(window.location.search).toContain(`entryId=${entryId}`);
+
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toBe(''));
+    await waitFor(() => expect(document.getElementById('save-entry-btn')).toBeNull());
+
+    window.history.forward();
+    await waitFor(() => expect(window.location.search).toContain(`entryId=${entryId}`));
+    await screen.findByDisplayValue('History appointment');
+    unmount();
+  });
+
+  it('uses generic unavailable behavior when a linked record no longer resolves', async () => {
+    const selection = {
+      entryId: '00000000-0000-4000-8000-000000000124',
+      date: '2026-09-04',
+      view: 'week' as const,
+    };
+    getScheduleEntryById.mockResolvedValue(null);
+
+    render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={vi.fn()} />);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This schedule entry is unavailable.'));
+    expect(document.body.textContent).not.toContain(selection.entryId);
+  });
+
+  it('writes stable entry and exact occurrence identities when calendar records are selected', async () => {
+    const ordinaryId = '00000000-0000-4000-8000-000000000201';
+    const recurringId = '00000000-0000-4000-8000-000000000202';
+    const occurrenceStart = '2026-09-04T14:00:00.000Z';
+    serverEvents = [
+      baseEntry({ entry_id: ordinaryId, title: 'Ordinary review link' }),
+      baseEntry({ entry_id: `${recurringId}_${Date.parse(occurrenceStart)}`, original_entry_id: recurringId,
+        title: 'Recurring review link', scheduled_start: occurrenceStart, scheduled_end: '2026-09-04T15:00:00.000Z', is_recurring: true }),
+    ];
+    const onEntrySelectionChange = vi.fn();
+    render(<ScheduleCalendar onEntrySelectionChange={onEntrySelectionChange} />);
+
+    await screen.findByTestId(`calendar-event-${ordinaryId}`);
+    openEntry(ordinaryId);
+    await waitFor(() => expect(onEntrySelectionChange).toHaveBeenLastCalledWith({
+      entryId: ordinaryId, date: expect.any(String), view: 'week',
+    }));
+    closePopup();
+    openEntry(`${recurringId}_${Date.parse(occurrenceStart)}`);
+    await waitFor(() => expect(onEntrySelectionChange).toHaveBeenLastCalledWith({
+      entryId: recurringId, occurrenceStart, date: expect.any(String), view: 'week',
+    }));
+  });
+
+
 });

@@ -22,6 +22,7 @@ export default defineConfig({
     // whole file is reported as failed having run nothing — the marketing and
     // opportunity suites were dead for exactly this reason.
     alias: [
+      { find: /^@alga-psa\/core\/capability$/, replacement: path.resolve(__dirname, '../core/src/lib/capability.ts') },
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
       { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/types\/(.*)$/, replacement: `${path.resolve(__dirname, '../types/src')}/$1` },

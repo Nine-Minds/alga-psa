@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Aggiorna",
-      "print": "Stampa"
+      "print": "Stampa",
+      "loadingMore": "Caricamento…",
+      "loadMoreSchedule": "Carica altre attività di pianificazione"
     },
     "viewSwitcher": {
       "flat": "Piatta",
@@ -158,7 +160,8 @@
     "contact": "Contatto",
     "linkedQuotes": "Preventivi collegati",
     "openOpportunity": "Apri opportunità",
-    "opportunityNotFound": "Opportunità non trovata."
+    "opportunityNotFound": "Opportunità non trovata.",
+    "scheduleEntrySearchTruncated": "I risultati del calendario sono incompleti. Apri il calendario per trovare questa voce."
   },
   "groupedView": {
     "addGroup": "Aggiungi gruppo",

@@ -28,15 +28,7 @@ export function coManagedEditFieldPaths(field: string): string[] {
 // Do not include resource parents here: tasks.description must not hide task_name.
 export const CO_MANAGED_TASK_NAME_ALIASES = coManagedEditFieldPaths('task_name');
 export const CO_MANAGED_PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
-/** Every spelling the organization's display name is stored, queried or projected under: the snapshot column, the raw provider value, the live `tenants.client_name` read and the response key. */
-export const CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES = [
-  'organization_name', 'values.organization_name',
-  'client_name', 'organizationName', 'tenants',
-  'organizations.organization_name', 'project_tasks.organization_name',
-  'co_managed_project_task_references.organization_name',
-] as const;
-/** The organization name's aliases; one set drives both the cached-reference mask and the live `readCoManagedCustomerOrganizationName` check. */
-export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = CO_MANAGED_ORGANIZATION_NAME_FIELD_NAMES;
+export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = ['client_name', 'organization_name', 'organizationName', 'values.organization_name', 'tenants'] as const;
 /** The assignee display name; same aliases the ticket assignment surface uses for the assignee (users/teams are its sources). */
 export const CO_MANAGED_ASSIGNEE_NAME_ALIASES = ['assignee_name', 'values.assignee_name', 'assignee', 'users', 'teams'] as const;
 /** Reader aliases for stored values whose source is represented by a derived display field. */

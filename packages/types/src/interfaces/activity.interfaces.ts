@@ -103,6 +103,10 @@ export interface ScheduleActivity extends ActivityBase {
   workItemId?: string;
   workItemType?: string;
   isRecurring?: boolean;
+  /** Stored UUID for a virtual recurrence occurrence; distinct from its activity id. */
+  originalEntryId?: string;
+  /** Validated occurrence start represented by this activity. */
+  occurrenceStart?: ISO8601String;
 }
 
 /**
@@ -271,6 +275,16 @@ export interface ActivityFilters {
    * contents count series rather than occurrences.
    */
   collapseRecurringSeries?: boolean;
+  /** Opaque continuation for the bounded schedule portion of an Activities read. */
+  scheduleContinuation?: string;
+  /** Opaque continuation for supplemental ad-hoc schedule items. */
+  adHocContinuation?: string;
+  /** Snapshot of the effective schedule range, including defaults, for cursor resumes. */
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  /** Explicit source completion state so an exhausted source does not restart. */
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**
@@ -287,6 +301,14 @@ export interface ActivityResponse {
   pageCount: number;
   pageSize: number;
   pageNumber: number;
+  scheduleContinuation?: string | null;
+  adHocContinuation?: string | null;
+  scheduleRangeStart?: ISO8601String;
+  scheduleRangeEnd?: ISO8601String;
+  scheduleHasMore?: boolean;
+  adHocHasMore?: boolean;
+  scheduleSourceComplete?: boolean;
+  adHocSourceComplete?: boolean;
 }
 
 /**
@@ -314,6 +336,10 @@ export function scheduleEntryToActivity(entry: IScheduleEntry): ScheduleActivity
     workItemId: entry.work_item_id || undefined,
     workItemType: entry.work_item_type,
     isRecurring: entry.is_recurring,
+    ...(entry.original_entry_id ? {
+      originalEntryId: entry.original_entry_id,
+      occurrenceStart: entry.scheduled_start.toISOString(),
+    } : {}),
     actions: [
       { id: 'view', label: 'View Details' },
       { id: 'edit', label: 'Go to page' }

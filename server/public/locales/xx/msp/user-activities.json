@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "⟦Řḗƒřḗşħ⟧",
-      "print": "⟦Ƥřīƞŧ⟧"
+      "print": "⟦Ƥřīƞŧ⟧",
+      "loadingMore": "⟦Ŀȯȧḓīƞɠ…⟧",
+      "loadMoreSchedule": "⟦Ŀȯȧḓ ḿȯřḗ şƈħḗḓŭŀḗ ȧƈŧīṽīŧīḗş⟧"
     },
     "viewSwitcher": {
       "flat": "⟦Ƒŀȧŧ⟧",
@@ -158,7 +160,8 @@
     "contact": "⟦Ƈȯƞŧȧƈŧ⟧",
     "linkedQuotes": "⟦Ŀīƞķḗḓ ʠŭȯŧḗş⟧",
     "openOpportunity": "⟦Ȯƥḗƞ Ȯƥƥȯřŧŭƞīŧẏ⟧",
-    "opportunityNotFound": "⟦Ȯƥƥȯřŧŭƞīŧẏ ƞȯŧ ƒȯŭƞḓ.⟧"
+    "opportunityNotFound": "⟦Ȯƥƥȯřŧŭƞīŧẏ ƞȯŧ ƒȯŭƞḓ.⟧",
+    "scheduleEntrySearchTruncated": "⟦Şƈħḗḓŭŀḗ řḗşŭŀŧş ȧřḗ īƞƈȯḿƥŀḗŧḗ. Ȯƥḗƞ ŧħḗ şƈħḗḓŭŀḗ ŧȯ ƒīƞḓ ŧħīş ḗƞŧřẏ.⟧"
   },
   "groupedView": {
     "addGroup": "⟦Ȧḓḓ Ɠřȯŭƥ⟧",
