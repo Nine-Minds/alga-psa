@@ -2036,7 +2036,7 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sinchroniseer bywerkings” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Koppel slegs” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
+      "childrenDescription": "Ondergeskikte ondersteuningskaartjies behou hul huidige status wanneer hulle gebundel word. In die modus “Sync Updates” word hulle almal gesluit of heropen wanneer die hoofondersteuningskaartjie gesluit of heropen word. Wysigings aan die hoofondersteuningskaartjie se status, toegewysde persoon en prioriteit geld ook vir die ondergeskikte ondersteuningskaartjies. U kan nie die werkvloeivelde op dié ondersteuningskaartjies wysig nie. In die modus “Link Only” kan u dié drie waardes vir elke ondergeskikte ondersteuningskaartjie afsonderlik bestuur. Interne notas bly op die hoofondersteuningskaartjie.",
       "title": "Bundel",
       "masterBanner": "Dit is die hoofondersteuningskaartjie van die bundel. Ondergeskikte ondersteuningskaartjies: {{count}}. Modus: {{mode}}.",
       "childLockedNotice": "U kan nie die werkvloeivelde hier wysig nie. Maak die wysigings op die hoofondersteuningskaartjie.",
@@ -2077,8 +2077,8 @@
       "reopenMasterLabel": "Voeg by en heropen die hoofondersteuningskaartjie",
       "reopenMasterHelp": "Heropen net die hoofondersteuningskaartjie. Die ondergeskikte ondersteuningskaartjies in hierdie bundel wat reeds gesluit is, bly gesluit. Kennisgewings oor heropening en die SLA geld vir die hoofondersteuningskaartjie.",
       "closedMasterGating": "Die bord se sluitingsreëls laat nie oop ondergeskikte ondersteuningskaartjies onder ’n geslote hoofondersteuningskaartjie toe nie. U kan dus nie die hoofondersteuningskaartjie gesluit hou nie.",
-      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sinchroniseer bywerkings” oorskakel.",
-      "modeSwitchConfirm": "Skakel oor na “Sinchroniseer bywerkings”",
+      "modeSwitchDialogIntro": "Die hoofondersteuningskaartjie is gesluit. Kies wat met die oop ondergeskikte ondersteuningskaartjies moet gebeur wanneer die bundel na “Sync Updates” oorskakel.",
+      "modeSwitchConfirm": "Skakel oor na “Sync Updates”",
       "keepClosedSwitchLabel": "Skakel oor en hou die hoofondersteuningskaartjie gesluit",
       "keepClosedSwitchHelp": "Oop ondergeskikte ondersteuningskaartjies bly oop met hul eie SLA-tydhouers. Die bundel sal as inkonsekwent vertoon word totdat die probleme op dié ondersteuningskaartjies opgelos is.",
       "applyResolutionSwitchLabel": "Skakel oor en pas die hoofondersteuningskaartjie se oplossing toe",
