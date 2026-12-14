@@ -11,11 +11,14 @@ import {
   AlgaPayConnectionError,
   type AlgaPayApproval,
   type AlgaPayConnectionView,
+  type AlgaPayMerchantMappingView,
+  type AlgaPayTransferReconciliationResult,
 } from '../services/algapay/connectionService';
 import { createServerAlgaPayConnectionService } from '../services/algapay/serverFactory';
 
 /**
- * AlgaPay connection lifecycle actions (plan pl-9b55ce36, S3). Dark: no UI, route or menu imports these.
+ * AlgaPay connection lifecycle, merchant default & transfer actions (plan pl-9b55ce36, S3 + S4).
+ * Dark: no UI, route or menu imports these.
  *
  * Every action checks, in order: the `alga-pay` flag, `algapay:manage_connection`, then a tenant-scoped
  * lookup (inside the service). Inputs are strict: tier, merchant, scope, tenant or installation fields
@@ -29,6 +32,13 @@ const KEY = 'msp/billing-settings:algapay.errors';
 const connectionIdInput = z.object({ connectionId: z.string().uuid().optional() }).strict();
 const revokeInput = z.object({ connectionId: z.string().uuid().optional(), confirm: z.literal(true) }).strict();
 const startInput = z.object({}).strict();
+const setDefaultMerchantInput = z.object({ mappingId: z.string().uuid() }).strict();
+const initiateTransferInput = z
+  .object({
+    connectionId: z.string().uuid().optional(),
+    reason: z.enum(['transfer', 'writer_rotation']).optional(),
+  })
+  .strict();
 
 async function gate(
   user: { user_id: string },
@@ -54,6 +64,14 @@ function failure(error: unknown): AlgaPayConnectionActionError {
       not_connected: 'AlgaPay is not connected.',
       connection_unusable: error.message,
       remote_revoke_pending: error.message,
+      no_default_merchant: 'No active default AlgaPay merchant is configured for this account.',
+      mapping_not_active: error.message,
+      transfer_reconciliation_pending: error.message,
+      immutable_routing: 'Existing delegated invoices cannot be re-routed to another merchant or connection.',
+      missing_grant: 'The AlgaPay connection does not hold the required permission grant.',
+      capability_disabled: 'The requested AlgaPay capability is not enabled for this merchant.',
+      stale_writer_generation: 'This installation has been superseded by a newer authorized writer. Complete installation transfer and reconciliation.',
+      connection_revoked: 'This AlgaPay connection has been revoked.',
     };
     return actionError(messages[error.code] ?? 'The AlgaPay action failed.', `${KEY}.${error.code}`);
   }
@@ -189,6 +207,89 @@ export const retryAlgaPayRemoteRevokeAction = withAuth(
     if (!parsed.success) return invalidInput();
     try {
       return await (await createServerAlgaPayConnectionService()).retryRemoteRevoke(tenant, parsed.data.connectionId);
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+/** Lists all AlgaPay merchant mappings for the caller's tenant. Dark action (S4). */
+export const listAlgaPayMerchantMappingsAction = withAuth(
+  async (
+    user,
+    { tenant },
+    input?: Record<string, never>,
+  ): Promise<AlgaPayMerchantMappingView[] | AlgaPayConnectionActionError> => {
+    const denied = await gate(user, tenant);
+    if (denied) return denied;
+    if (!startInput.safeParse(input ?? {}).success) return invalidInput();
+    try {
+      return await (await createServerAlgaPayConnectionService()).listMerchantMappings(tenant);
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+/** Switches the tenant's active default AlgaPay merchant for future obligations only. Dark action (S4). */
+export const setDefaultAlgaPayMerchantAction = withAuth(
+  async (
+    user,
+    { tenant },
+    input?: { mappingId: string },
+  ): Promise<AlgaPayMerchantMappingView | AlgaPayConnectionActionError> => {
+    const denied = await gate(user, tenant);
+    if (denied) return denied;
+    const parsed = setDefaultMerchantInput.safeParse(input ?? {});
+    if (!parsed.success) return invalidInput();
+    try {
+      return await (await createServerAlgaPayConnectionService()).setDefaultMerchant(tenant, parsed.data.mappingId);
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+/**
+ * Initiates an authorized installation transfer or writer rotation for the caller's tenant.
+ * Target installation identity is always derived server-side from server config. Dark action (S4).
+ */
+export const initiateAlgaPayTransferAction = withAuth(
+  async (
+    user,
+    { tenant },
+    input?: { connectionId?: string; reason?: 'transfer' | 'writer_rotation' },
+  ): Promise<{ status: AlgaPayConnectionView['status']; approval: AlgaPayApproval } | AlgaPayConnectionActionError> => {
+    const denied = await gate(user, tenant);
+    if (denied) return denied;
+    const parsed = initiateTransferInput.safeParse(input ?? {});
+    if (!parsed.success) return invalidInput();
+    try {
+      const { view, approval } = await (await createServerAlgaPayConnectionService()).initiateTransfer(
+        tenant,
+        parsed.data.connectionId,
+        { reason: parsed.data.reason },
+      );
+      return { status: view.status, approval };
+    } catch (error) {
+      return failure(error);
+    }
+  },
+);
+
+/** Reconciles an exchanged transfer via GET /v1/snapshot and unblocks the rotated writer. Dark action (S4). */
+export const reconcileAlgaPayTransferAction = withAuth(
+  async (
+    user,
+    { tenant },
+    input?: { connectionId?: string },
+  ): Promise<AlgaPayTransferReconciliationResult | AlgaPayConnectionActionError> => {
+    const denied = await gate(user, tenant);
+    if (denied) return denied;
+    const parsed = connectionIdInput.safeParse(input ?? {});
+    if (!parsed.success) return invalidInput();
+    try {
+      return await (await createServerAlgaPayConnectionService()).reconcileTransfer(tenant, parsed.data.connectionId);
     } catch (error) {
       return failure(error);
     }

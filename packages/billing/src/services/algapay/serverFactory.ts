@@ -1,8 +1,10 @@
 import { createTenantKnex } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { loadAlgaPayServerConfig } from './connectionConfig';
-import { AlgaPayConnectionService, type AlgaPaySecretStore } from './connectionService';
+import { AlgaPayConnectionService } from './connectionService';
 import { createKnexAlgaPayConnectionStore } from './connectionStore';
+import { AlgaPayPublishGate } from './publishGate';
+import type { AlgaPaySecretStore } from './types';
 
 /** Installation secret store adapter: tenant secrets keyed by connection id. */
 export async function createAlgaPaySecretStore(): Promise<AlgaPaySecretStore> {
@@ -19,6 +21,17 @@ export async function createServerAlgaPayConnectionService(): Promise<AlgaPayCon
   const config = loadAlgaPayServerConfig();
   const { knex } = await createTenantKnex();
   return new AlgaPayConnectionService({
+    config,
+    store: createKnexAlgaPayConnectionStore(knex),
+    secrets: await createAlgaPaySecretStore(),
+  });
+}
+
+/** Server-only composition for the single canonical outbound publish gate (S5/S7). */
+export async function createServerAlgaPayPublishGate(): Promise<AlgaPayPublishGate> {
+  const config = loadAlgaPayServerConfig();
+  const { knex } = await createTenantKnex();
+  return new AlgaPayPublishGate({
     config,
     store: createKnexAlgaPayConnectionStore(knex),
     secrets: await createAlgaPaySecretStore(),

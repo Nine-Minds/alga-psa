@@ -80,6 +80,27 @@ export interface AlgapayConnectionStateJson {
   } | null;
   /** Written once AlgaPay confirmed the revoke; survives clearing `remote_revoke_pending`. */
   remote_revoke_confirmation?: { remote_revoked_at: string; confirmed_at: string } | null;
+  /** Last known remote writer generation aligned with `algapay_merchant_mappings.writer_generation`. */
+  writer_generation?: number | null;
+  /**
+   * Non-secret bookkeeping for an authorized installation transfer or writer rotation (slice S4).
+   * While set, outbound publishes are fenced until exchange AND snapshot reconciliation complete.
+   */
+  transfer?: {
+    state: 'awaiting_approval' | 'reconciliation_pending';
+    reason: 'transfer' | 'writer_rotation';
+    target_installation_ref: string;
+    previous_writer_generation: number;
+    rotated_writer_generation?: number | null;
+    started_at: string;
+    exchanged_at?: string | null;
+  } | null;
+  /** Set when AlgaPay or a sync detects this installation is a stale writer (slice S4). */
+  writer_fenced?: {
+    reason: 'stale_writer_generation';
+    detected_at: string;
+    local_writer_generation: number;
+  } | null;
   /** Fee schedule last advertised by AlgaPay (contract v1). Absent until approval completes. */
   fee_schedule?: {
     version: string;
