@@ -109,7 +109,7 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider();
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
     // RootLayout bootstraps the asset-checkout rollout flag, never a closed capability's release flag.
-    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout')).toBe(true);
+    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout' || flagKey === 'alga-pay')).toBe(true);
   });
 
   it('FORCE_CAPABILITIES=co-managed:on reaches the client hook through the layout', async () => {
@@ -131,6 +131,6 @@ describe('root layout -> PostHogProvider bootstrap wiring', () => {
     const state = await renderLayoutProvider('de');
     expect(resolvePublicQuoteRequest).toHaveBeenCalledWith(token);
     expect(state.capability).toEqual({ enabled: false, admitted: false, resolved: true });
-    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout')).toBe(true);
+    expect(flagChecker.mock.calls.every(([flagKey]) => flagKey === 'asset-checkout' || flagKey === 'alga-pay')).toBe(true);
   });
 });

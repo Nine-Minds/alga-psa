@@ -917,6 +917,25 @@ describe('AlgaPay connection lifecycle (S3) against the S1 simulator', () => {
       expect(refreshed.feeSchedule?.version).not.toBe(approved.feeSchedule?.version);
       expect(s.db.rows()[0].capabilities.fee_schedule?.dispute_fee).toBe(3000);
     });
+
+    it('projects consoleUrl from ConnectionCurrent to AlgaPayConnectionView and persists it in capabilities', async () => {
+      const patch = mapConnectionCurrentToPatch(
+        { ...baseCurrent, console_url: 'https://console.algapay.example/merchants/merch_1' },
+        {},
+      );
+      expect(patch.capabilities?.console_url).toBe('https://console.algapay.example/merchants/merch_1');
+      const view = toConnectionView({ capabilities: patch.capabilities, grants: {} } as any);
+      expect(view.consoleUrl).toBe('https://console.algapay.example/merchants/merch_1');
+
+      // Also verify round-trip through simulator onboarding + getStatus
+      const s = build();
+      const started = await s.service.start(TENANT_A);
+      expect(started.view.consoleUrl).toBeNull();
+      await control('algapay/actions/approve-onboarding', { pollHandle: await handleOf(s, TENANT_A) });
+      const approved = await s.service.poll(TENANT_A);
+      expect(approved.consoleUrl).toMatch(/^https?:\/\/.+\/merchants\//);
+      expect((await s.service.getStatus(TENANT_A))?.consoleUrl).toBe(approved.consoleUrl);
+    });
   });
 
   it('guard refuses when no connection exists', async () => {

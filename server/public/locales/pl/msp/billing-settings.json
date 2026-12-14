@@ -2093,5 +2093,31 @@
       "reactivated": "Cennik utworzony.",
       "withdrawn": "Cennik wycofany."
     }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "Usługa AlgaPay nie jest włączona dla tego konta.",
+      "permissionDenied": "Brak uprawnień: wymagane jest uprawnienie algapay:manage_connection.",
+      "invalidInput": "Nieprawidłowe żądanie.",
+      "not_found": "Nie znaleziono połączenia AlgaPay.",
+      "no_credentials": "Połączenie AlgaPay nie zawiera danych uwierzytelniających. Uruchom lub ponownie autoryzuj połączenie.",
+      "credentials_rejected": "Usługa AlgaPay odrzuciła zapisane dane uwierzytelniające. Ponownie autoryzuj połączenie.",
+      "invalid_state": "Ta czynność jest niedozwolona w bieżącym stanie połączenia.",
+      "identity_mismatch": "Połączenie AlgaPay nie odpowiada tej instalacji.",
+      "not_connected": "Usługa AlgaPay nie jest połączona.",
+      "connection_unusable": "Połączenie AlgaPay nie nadaje się do wykonania tej operacji.",
+      "remote_revoke_pending": "Poprzednie połączenie AlgaPay wciąż oczekuje na zdalne rozłączenie.",
+      "no_default_merchant": "Dla tego konta nie skonfigurowano aktywnego domyślnego sprzedawcy AlgaPay.",
+      "mapping_not_active": "To mapowanie sprzedawcy nie jest aktywne.",
+      "transfer_reconciliation_pending": "Transfer instalacji oczekuje na uzgodnienie.",
+      "immutable_routing": "Istniejących delegowanych faktur nie można przekierować do innego sprzedawcy ani połączenia.",
+      "missing_grant": "Połączenie AlgaPay nie posiada wymaganego zakresu uprawnień.",
+      "capability_disabled": "Żądana funkcja AlgaPay nie jest włączona dla tego sprzedawcy.",
+      "stale_writer_generation": "Ta instalacja została zastąpiona nowszym autoryzowanym nadawcą zapisów. Zakończ transfer instalacji i uzgodnienie.",
+      "connection_revoked": "To połączenie AlgaPay zostało unieważnione.",
+      "notConfigured": "Usługa AlgaPay nie jest skonfigurowana dla tej instalacji.",
+      "remote": "Nie udało się połączyć z AlgaPay lub żądanie zostało odrzucone. Nie wprowadzono żadnych zmian.",
+      "failed": "Nie udało się wykonać czynności AlgaPay."
+    }
   }
 }
