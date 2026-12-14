@@ -3954,7 +3954,12 @@ export const getConsolidatedTicketListData = withAuth(async (
           return ticketsData;
         }
 
-        return consolidateTicketListDataResponse(formOptions, ticketsData);
+        return {
+          options: formOptions,
+          tickets: ticketsData.tickets,
+          totalCount: ticketsData.totalCount,
+          metadata: ticketsData.metadata,
+        };
       } catch (error) {
         const expected = ticketListActionErrorFrom(error);
         if (expected) {
@@ -3972,21 +3977,6 @@ export const getConsolidatedTicketListData = withAuth(async (
     throw error;
   }
 });
-
-/** Shared response boundary used after the list refresh triggered by ticket/client mutations. */
-export function consolidateTicketListDataResponse(
-  formOptions: Awaited<ReturnType<typeof getTicketFormOptions>>,
-  ticketsData: Awaited<ReturnType<typeof getTicketsForList>>,
-) {
-  if (isTicketActionError(formOptions)) return formOptions;
-  if (isTicketActionError(ticketsData)) return ticketsData;
-  return {
-    options: formOptions,
-    tickets: ticketsData.tickets,
-    totalCount: ticketsData.totalCount,
-    metadata: ticketsData.metadata,
-  };
-}
 
 /**
  * Fetch tickets with pagination

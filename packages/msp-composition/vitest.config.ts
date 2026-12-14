@@ -20,6 +20,9 @@ export default defineConfig({
       { find: /^@alga-psa\/clients\/components\/clients\/ClientLocations$/, replacement: path.resolve(__dirname, '../clients/src/components/clients/ClientLocations.tsx') },
       { find: /^@alga-psa\/clients\/actions\/clientBillingProfileActions$/, replacement: path.resolve(__dirname, '../clients/src/actions/clientBillingProfileActions.ts') },
       { find: /^@alga-psa\/clients\/lib\/billingHelpers$/, replacement: path.resolve(__dirname, '../clients/src/lib/billingHelpers.ts') },
+      { find: /^@alga-psa\/clients\/(.*)$/, replacement: path.resolve(__dirname, '../clients/src/$1') },
+      { find: /^@alga-psa\/tags\/(.*)$/, replacement: path.resolve(__dirname, '../tags/src/$1') },
+      { find: /^@alga-psa\/user-composition\/(.*)$/, replacement: path.resolve(__dirname, '../user-composition/src/$1') },
       // The clients context subpath's package exports point its "import"
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
