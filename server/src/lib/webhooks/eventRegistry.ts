@@ -24,7 +24,7 @@
  * `classifyEventTypes` / `assertEventTypesAllowed`.
  */
 
-export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote';
+export type WebhookEntity = 'ticket' | 'project' | 'client' | 'contact' | 'client_location' | 'quote' | 'asset' | 'checkout';
 
 export interface WebhookEventDefinition {
   readonly name: string;
@@ -126,6 +126,28 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'quote.conversion_reverted', entity: 'quote', sourceEvents: ['QUOTE_CONVERSION_REVERTED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.superseded', entity: 'quote', sourceEvents: ['QUOTE_SUPERSEDED'], entityIdKeys: ['quote_id', 'client_id'] }),
   def({ name: 'quote.cancelled', entity: 'quote', sourceEvents: ['QUOTE_CANCELLED'], entityIdKeys: ['quote_id', 'client_id'] }),
+
+  // ---- asset -------------------------------------------------------------
+  def({ name: 'asset.created', entity: 'asset', sourceEvents: ['ASSET_CREATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.updated', entity: 'asset', sourceEvents: ['ASSET_UPDATED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.deleted', entity: 'asset', sourceEvents: ['ASSET_DELETED'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_out', entity: 'asset', sourceEvents: ['ASSET_CHECKED_OUT'], entityIdKeys: ['asset_id', 'client_id'] }),
+  def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
+
+  // ---- checkout ----------------------------------------------------------
+  // ASSET_CHECKIN_DUE is emitted per checkout by the `asset.checkin_due` date source in `reminder`, `due` and `overdue`
+  // phases; webhookEntityPayload.ts delivers only the `overdue` phase, so checkout.overdue fires once, when the checkout
+  // is actually overdue and still open (not on its due date).
+  def({
+    name: 'checkout.overdue',
+    entity: 'checkout',
+    sourceEvents: ['ASSET_CHECKIN_DUE'],
+    entityIdKeys: ['checkout_id', 'asset_id', 'client_id'],
+  }),
+  def({ name: 'checkout.requested', entity: 'checkout', sourceEvents: ['CHECKOUT_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.approved', entity: 'checkout', sourceEvents: ['CHECKOUT_APPROVED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.rejected', entity: 'checkout', sourceEvents: ['CHECKOUT_REJECTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.checkin_requested', entity: 'checkout', sourceEvents: ['CHECKOUT_CHECKIN_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];
@@ -184,6 +206,7 @@ export const LEGACY_WEBHOOK_EVENT_PREFIXES = ['time.entry.', 'invoice.', 'asset.
 export const LEGACY_WEBHOOK_EVENT_NAMES = ['custom.event'] as const;
 
 export function isKnownLegacyWebhookEvent(name: string): boolean {
+  if (isRegisteredWebhookEvent(name)) return false;
   return (
     (LEGACY_WEBHOOK_EVENT_NAMES as readonly string[]).includes(name) ||
     LEGACY_WEBHOOK_EVENT_PREFIXES.some((p) => name.startsWith(p))

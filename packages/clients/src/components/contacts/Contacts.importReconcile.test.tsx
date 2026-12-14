@@ -31,6 +31,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
+  checkTagPermissions: vi.fn(async () => undefined),
   findTagsByEntityIds: vi.fn(async () => []),
   findAllTagsByType: vi.fn(async () => []),
   isTagActionError: () => false,
@@ -57,7 +58,7 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => 
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</> }));
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuItem: ({ children, onSelect }: any) => <button type="button" onClick={onSelect}>{children}</button>,
   DropdownMenuSeparator: () => null,
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
@@ -172,9 +173,8 @@ describe('Contacts — CSV import reconciliation', () => {
       contact('ada', 'Ada King, Countess of Lovelace'),
       contact('linus', 'Linus Torvalds'),
     ];
-    await act(async () => {
-      fireEvent.click(screen.getByText('finish-import'));
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
 
     expect(screen.getAllByTestId('row-ada')).toHaveLength(1);
     expect(screen.getByTestId('row-ada')).toHaveTextContent('Ada King, Countess of Lovelace');
@@ -210,9 +210,8 @@ describe('Contacts — CSV import reconciliation', () => {
       contact('grace', 'Grace Hopper', { client_id: 'client-globex', client_name: 'Globex' }),
       contact('linus', 'Linus Torvalds', { client_id: 'client-globex', client_name: 'Globex' }),
     ];
-    await act(async () => {
-      fireEvent.click(screen.getByText('finish-import'));
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
 
     expect(screen.getByTestId('row-ada')).toHaveTextContent('Ada King');
     expect(screen.getByTestId('row-ada')).toHaveAttribute('data-avatar', '/avatars/ada.png');
@@ -240,7 +239,8 @@ describe('Contacts — CSV import reconciliation', () => {
     render(<Contacts initialContacts={[listedAda]} />);
     await waitFor(() => expect(screen.getByTestId('row-ada')).toBeInTheDocument());
     hoisted.importedContacts = [contact('ada', 'Ada King')];
-    fireEvent.click(screen.getByText('finish-import'));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
     await waitFor(() => expect(screen.getByTestId('row-ada')).toHaveAttribute('data-client-name', ''));
   });
 });

@@ -16,9 +16,11 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, opts?: string | { defaultValue?: string }) => {
+  const t = (key: string, opts?: string | { defaultValue?: string; [key: string]: unknown }) => {
     if (typeof opts === 'string') return opts;
-    return typeof opts?.defaultValue === 'string' ? opts.defaultValue : key;
+    return typeof opts?.defaultValue === 'string'
+      ? opts.defaultValue.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(opts[name] ?? ''))
+      : key;
   };
   const translation = { t };
   const formatters = {
@@ -51,23 +53,28 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
-  WizardProgress: ({ currentStep }: { currentStep: number }) => (
-    <div data-testid="wizard-progress" data-current-step={String(currentStep)} />
+  WizardProgress: ({ currentStep, onStepClick }: { currentStep: number; onStepClick: (step: number) => void }) => (
+    <div data-testid="wizard-progress" data-current-step={String(currentStep)}>
+      <button onClick={() => onStepClick(0)}>Go to basics</button>
+      <button onClick={() => onStepClick(1)}>Go to services</button>
+    </div>
   ),
 }));
 
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onNext,
+    isNextDisabled,
     onSaveDraft,
     onFinish,
   }: {
     onNext: () => void;
+    isNextDisabled: boolean;
     onSaveDraft: () => void;
     onFinish: () => void;
   }) => (
     <div>
-      <button type="button" onClick={onNext}>
+      <button type="button" onClick={onNext} disabled={isNextDisabled}>
         Next
       </button>
       <button type="button" onClick={onSaveDraft}>
@@ -110,7 +117,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
       type="button"
       data-testid="client-picker-trigger"
       data-selected={selectedClientId ?? ''}
-      onClick={() => onSelect('client-cool')}
+      onClick={() => onSelect(selectedClientId === 'client-cool' ? 'client-quarterly' : 'client-cool')}
     >
       pick client
     </button>
@@ -161,7 +168,7 @@ describe('ContractWizard client identity', () => {
     document.body.removeAttribute('style');
     cleanup();
     vi.clearAllMocks();
-    billingClients.getClientByIdForBilling.mockResolvedValue({ client_name: 'Cool Cars' });
+    billingClients.getClientByIdForBilling.mockResolvedValue({ client_id: 'client-cool', client_name: 'Cool Cars', billing_cycle: 'monthly' });
   });
 
   afterEach(() => {
@@ -216,43 +223,65 @@ describe('ContractWizard client identity', () => {
     expect(options).toEqual({ isDraft: true });
   });
 
-  it('never projects the unselected fallback for a chosen client while the review lookup is pending', async () => {
-    billingClients.getClientByIdForBilling.mockReturnValue(new Promise(() => {}));
+  it('waits for a quarterly client lookup before leaving Basics and submits its cycle', async () => {
+    let resolveClient!: (client: unknown) => void;
+    billingClients.getClientByIdForBilling.mockReturnValue(new Promise(resolve => { resolveClient = resolve; }));
     const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
     (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-2' });
+    render(<ContractWizard open onOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('client-picker-trigger'));
+    fireEvent.change(document.getElementById('contract_name')!, { target: { value: 'Quarterly Support' } });
+    fireEvent.change(document.getElementById('start-date')!, { target: { value: '2026-09-01' } });
+    expect(screen.getByText('Next')).toBeDisabled();
+    fireEvent.click(screen.getByText('Next'));
+    fireEvent.click(screen.getByText('Save Draft'));
+    expect(screen.getByTestId('wizard-progress')).toHaveAttribute('data-current-step', '0');
+    expect(createClientContractFromWizard).not.toHaveBeenCalled();
 
-    render(<ContractWizard open={true} onOpenChange={vi.fn()} />);
+    await act(async () => resolveClient({ client_id: 'client-cool', client_name: 'Cool Cars', billing_cycle: 'quarterly' }));
+    expect(screen.getByText('Next')).toBeEnabled();
+    expect(screen.getByText("Lines follow the client's billing schedule (quarterly).")).toBeInTheDocument();
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByText('Next'));
+    fireEvent.click(screen.getByText('Save Draft'));
+    await waitFor(() => expect(createClientContractFromWizard).toHaveBeenCalledTimes(1));
+    expect((createClientContractFromWizard as any).mock.calls[0][0]).toMatchObject({ client_id: 'client-cool', billing_frequency: 'quarterly' });
+  });
 
-    const user = userEvent.setup();
-    await act(async () => {
-      await user.click(await screen.findByTestId('client-picker-trigger'));
-    });
+  it('blocks revisiting a completed step until the newly selected client resolves', async () => {
+    render(<ContractWizard open onOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('client-picker-trigger'));
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    fireEvent.change(document.getElementById('contract_name')!, { target: { value: 'Support' } });
+    fireEvent.change(document.getElementById('start-date')!, { target: { value: '2026-09-01' } });
+    fireEvent.click(screen.getByText('Next'));
+    expect(screen.getByTestId('wizard-progress')).toHaveAttribute('data-current-step', '1');
+    fireEvent.click(screen.getByText('Go to basics'));
+    let resolveClient!: (client: unknown) => void;
+    billingClients.getClientByIdForBilling.mockReturnValue(new Promise(resolve => { resolveClient = resolve; }));
+    fireEvent.click(screen.getByTestId('client-picker-trigger'));
+    fireEvent.click(screen.getByText('Go to services'));
+    expect(screen.getByTestId('wizard-progress')).toHaveAttribute('data-current-step', '0');
+    await act(async () => resolveClient({ client_id: 'client-quarterly', billing_cycle: 'quarterly' }));
+    fireEvent.click(screen.getByText('Go to services'));
+    expect(screen.getByTestId('wizard-progress')).toHaveAttribute('data-current-step', '1');
+  });
 
-    const contractName = document.getElementById('contract_name') as HTMLInputElement;
-    const startDate = document.getElementById('start-date') as HTMLInputElement;
-    fireEvent.change(contractName, { target: { value: 'Cool Cars Support' } });
-    fireEvent.change(startDate, { target: { value: '2026-09-01' } });
-
-    for (let i = 0; i < 5; i += 1) {
-      await act(async () => {
-        await user.click(screen.getByText('Next'));
-      });
+  it.each(['pending', 'forbidden', 'failed'])('clears the previous cycle on a client switch with a %s lookup', async (outcome) => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    render(<ContractWizard open onOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('client-picker-trigger'));
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    if (outcome === 'pending') billingClients.getClientByIdForBilling.mockReturnValue(new Promise(() => {}));
+    if (outcome === 'forbidden') billingClients.getClientByIdForBilling.mockResolvedValue({ client_id: 'client-quarterly', client_name: 'Quarterly Client' });
+    if (outcome === 'failed') billingClients.getClientByIdForBilling.mockRejectedValue(new Error('Lookup failed'));
+    fireEvent.click(screen.getByTestId('client-picker-trigger'));
+    expect(screen.queryByText("Lines follow the client's billing schedule (monthly).")).not.toBeInTheDocument();
+    expect(screen.getByText('Next')).toBeDisabled();
+    fireEvent.click(screen.getByText('Save Draft'));
+    expect(createClientContractFromWizard).not.toHaveBeenCalled();
+    if (outcome !== 'pending') {
+      expect(await screen.findByText(/billing schedule could not be read/)).toBeInTheDocument();
+      expect(screen.getByText('Next')).toBeDisabled();
     }
-
-    // The canonical id stands in until the name resolves; "Not selected" must
-    // never describe a client the author has chosen.
-    expect(await screen.findByText('client-cool')).toBeInTheDocument();
-    expect(screen.queryByText('Not selected')).not.toBeInTheDocument();
-
-    await act(async () => {
-      await user.click(screen.getByText('Save Draft'));
-    });
-
-    await waitFor(() => {
-      expect(createClientContractFromWizard).toHaveBeenCalledTimes(1);
-    });
-
-    const [submission] = (createClientContractFromWizard as any).mock.calls[0];
-    expect(submission.client_id).toBe('client-cool');
   });
 });

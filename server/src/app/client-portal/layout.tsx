@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getSession, getSessionWithRevocationCheck } from "@alga-psa/auth";
 import { ClientPortalLayoutClient } from "./ClientPortalLayoutClient";
-import { getTenantBrandingByTenantId } from "@alga-psa/tenancy/actions";
+import { getClientPortalBrandingByTenantId } from "@alga-psa/tenancy/server/clientPortalBranding";
 import { getHierarchicalLocaleAction } from "@alga-psa/tenancy/actions";
 import { getCurrentTenantProduct } from "@/lib/productAccess";
 import { getTenantDefaultCurrencyCode } from "@alga-psa/billing/actions/billingCurrencyActions";
@@ -16,7 +16,7 @@ import { getClientPortalFeatureSettings } from '@alga-psa/client-portal/actions/
 const CLIENT_SIDEBAR_COOKIE = 'client_portal_sidebar_collapsed';
 
 /** generateMetadata and the layout body share one branding round trip. */
-const loadPortalBranding = cache((tenantId: string) => getTenantBrandingByTenantId(tenantId));
+const loadPortalBranding = cache((tenantId: string) => getClientPortalBrandingByTenantId(tenantId));
 
 // This template overrides the root layout's template for all /client-portal/* pages.
 // The default includes the suffix because defaults bypass their own template.

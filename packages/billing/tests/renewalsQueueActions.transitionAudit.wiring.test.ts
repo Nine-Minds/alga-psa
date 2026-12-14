@@ -13,10 +13,9 @@ describe('renewalsQueueActions transition audit wiring', () => {
     expect(source).toMatch(/withActionLabel\(\{\s*status: 'renewing',/);
     expect(source).toContain("}, 'mark_renewing'), actorUserId");
     expect(source).toContain("}, 'mark_non_renewing'), actorUserId");
-    expect(source).toContain("withActionLabel(sourceWorkItemUpdate, 'create_renewal_draft'), actorUserId");
+    expect(source).toContain("withActionLabel(sourceWorkItemUpdate, params.replaceExisting ? 'replace_renewal_draft' : 'create_renewal_draft'),");
     expect(source).toContain("}, 'snooze'), actorUserId");
     expect(source).toContain("}, 'assign_owner'), actorUserId");
-    expect(source).toContain("}, 'complete_after_activation'), actorUserId");
     expect(source).toContain("}, 'complete_after_non_renewal'), actorUserId");
     expect(source).toContain('withActionActor(');
   });

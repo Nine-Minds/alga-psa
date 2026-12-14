@@ -53,6 +53,13 @@ export interface ResourceParentRef {
 /** Where, in the outer (polymorphic) query, the SQL facet finds the row's tenant and id. */
 export interface PolymorphicRowRefs {
   tenantRef: string;
+  /**
+   * The tenant being read, as a constant. When given, the subquery also pins its first relation to it besides
+   * correlating on `tenantRef`. Citus plans a query on one shard only when it sees every relation restricted to the
+   * same tenant value, and it does not carry the correlation into a subquery nested under an OR beside other
+   * subqueries (a co-managed seat's document scope); without the constant such a query fails to plan.
+   */
+  tenant?: string;
   idRef: string;
 }
 
@@ -72,6 +79,8 @@ export interface DiscriminatorClientResolver {
   resolveParent(db: Knex | Knex.Transaction, tenant: string, id: string): Promise<ResourceParentRef | null>;
   /** The kernel resource type `resolveParent` answers with, known without reading anything. */
   readonly parentResource: string | null;
+  /** Scalar SQL facet of the same path; absent for custom resolvers without SQL projection. */
+  clientSql?(db: Knex, refs: PolymorphicRowRefs): Knex.QueryBuilder;
   /**
    * SQL facet: fill `subquery` (the body of an `EXISTS`) so that it matches only
    * when the record the outer row points at belongs to one of `clientIds`.
@@ -103,6 +112,7 @@ function pointedAt(subquery: Knex.QueryBuilder, path: ClientPath, refs: Polymorp
   subquery
     .whereRaw('?? = ??', ['p0.tenant', refs.tenantRef])
     .whereRaw('?? = ??', [`p0.${path.idColumn}`, refs.idRef]);
+  if (refs.tenant) subquery.where('p0.tenant', refs.tenant);
   return last;
 }
 
@@ -110,6 +120,11 @@ function pointedAt(subquery: Knex.QueryBuilder, path: ClientPath, refs: Polymorp
 export function clientPath(path: ClientPath): DiscriminatorClientResolver {
   return {
     parentResource: path.parent?.resource ?? null,
+    clientSql(db, refs) {
+      const query = db.queryBuilder();
+      const last = pointedAt(query, path, refs);
+      return query.clearSelect().select(`${last}.${path.clientColumn}`).limit(1);
+    },
     async resolveParent(db, tenant, id) {
       if (!id || !path.parent) return null;
       const query = db.queryBuilder().from(`${path.table} as p0`);

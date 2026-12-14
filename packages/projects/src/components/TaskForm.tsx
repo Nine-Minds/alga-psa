@@ -12,7 +12,7 @@ import { getProjectDetails } from '../actions/projectActions';
 import { getAllPriorities } from '@alga-psa/reference-data/actions';
 import { loadServiceOptions } from '@alga-psa/projects/lib/serviceOptions';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { timeEntryServiceChoices } from '@alga-psa/core';
+import { generateUUID, timeEntryServiceChoices } from '@alga-psa/core';
 import { IService } from '@alga-psa/types';
 import {
   updateTaskWithChecklist,
@@ -1006,7 +1006,7 @@ export default function TaskForm({
 
         const signature = taskEditSignature(task.task_id, changes);
         if (editOperationRef.current?.signature !== signature) {
-          editOperationRef.current = { signature, operationId: crypto.randomUUID() };
+          editOperationRef.current = { signature, operationId: generateUUID() };
         }
         const operationId = editOperationRef.current.operationId;
 
@@ -2304,6 +2304,10 @@ export default function TaskForm({
                 initialTags={taskTags}
                 onTagsChange={setTaskTags}
                 useInlineInput={true}
+                // The screen says whether tags are writable (a seat technician applies existing tags; a read-only task
+                // only displays them); the tag actions decide the rest, the same way the server does.
+                readOnly={frozen('tags')}
+                emptyChoicesMessage={taskFormT('noTagsAvailable', 'No project-task tags available')}
               />
             </div>
           )) : mode === 'create' && (

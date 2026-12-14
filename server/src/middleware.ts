@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 import { auth } from './app/api/auth/[...nextauth]/edge-auth';
 import { bodySizeGuardResponse } from './middleware/bodySizeGuard';
+import { principalApiSurfaceResponse } from './middleware/principalApiSurface';
 import { getSessionCookieName } from './lib/auth/sessionCookies';
 import { i18nMiddleware, shouldSkipI18n } from './middleware/i18n';
 import { resolveDeploymentCapabilities, type DeploymentCapabilities } from './lib/deployment/deploymentProfile';
@@ -12,6 +13,7 @@ import {
   PUBLIC_QUOTE_PAGE_PATTERN,
   PUBLIC_QUOTE_PDF_PATTERN,
 } from './lib/quote/publicQuotePaths';
+import { CAPABILITY_PROBE_PATHS } from './lib/capability/probePaths';
 import { resolveHostSurface } from './lib/portal-domains/hostSurface';
 import { portalDomainServes, surfaceForPath, type PortalDomainSurface } from '@alga-psa/shared/core/portalDomainSurface';
 
@@ -163,6 +165,7 @@ const apiKeySkipPaths = [
   '/api/teams/webhooks/',  // Microsoft Graph change notifications; authenticated via clientState secret in the route
   '/api/telephony/webhooks/',  // Microsoft Graph callRecords notifications; authenticated via clientState secret in the route
   '/api/telephony/3cx/',  // 3CX CRM template calls; authenticated via per-tenant Bearer ApiKey verified in the route
+  '/api/telephony/yeastar/',  // Yeastar Webhook Event Push; authenticated via the X-Signature HMAC verified in the route
   '/api/teams/package/download',
   '/api/online-meetings/recordings/',
   '/api/client-portal/domain-session',
@@ -261,17 +264,21 @@ const exactApiKeySkipPaths = [
   // so `/api/webhooks/dattoevil` and deeper routes stay behind the API-key gate.
   '/api/webhooks/datto',
   '/api/webhooks/datto/',
-  // The co-managed capability probe: a read-only GET that authenticates the
-  // session in-route (tenant from the session, never the request). Exact match
-  // only, so any future route under /api/v1/capabilities/ stays behind the
-  // API-key gate until it is exempted by name.
-  '/api/v1/capabilities/co-managed',
-  '/api/v1/capabilities/co-managed/',
+  // The capability probes, generated from the capability registry (one per
+  // CAPABILITY_KEYS entry): a read-only GET that authenticates the session
+  // in-route (tenant from the session, never the request). Exact match only, so
+  // `/api/v1/capabilities`, deeper paths and lookalikes stay behind the API-key
+  // gate. Never hand-list a probe here (probeExemption.contract.test.ts).
+  ...CAPABILITY_PROBE_PATHS,
   // Notification live-stream token: the MSP shell and the client portal both
   // mint a short-lived Hocuspocus token from their browser session (no
   // x-api-key). The route re-checks the session itself, and
   // `/api/notifications` has no other route to exempt.
   '/api/notifications/live-token',
+  // IMAP maintenance routes authenticate the browser session in-handler and
+  // require ticket_settings:update. Header presence is never API-key auth.
+  '/api/email/imap/resync',
+  '/api/email/imap/reconnect',
   // Customer-admin workspace export: a browser form POST from the session-authenticated export page (no
   // x-api-key). The route re-checks the session, the co-managed capability and the export permission itself.
   // Exact match only, so nothing else under /api/co-management is exempted by this entry.
@@ -486,6 +493,9 @@ const _middleware = auth(async (request) => {
     }
     return corsPreflightResponse(origin);
   }
+
+  const principalApiRefusal = principalApiSurfaceResponse(request);
+  if (principalApiRefusal) return applyCorsHeaders(principalApiRefusal, origin);
 
   // Dev-only guard: prevent noisy stack traces from stale Server Action IDs after refactors/restarts.
   // If the browser is running an older bundle, it can keep POSTing an action id that no longer exists.

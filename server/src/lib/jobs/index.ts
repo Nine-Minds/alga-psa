@@ -20,7 +20,7 @@ import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './ha
 import { ReconcileBucketUsageJobData } from '@alga-psa/jobs/handlers/reconcileBucketUsageHandler';
 import { ReconcileHourBlockAllocationsJobData } from '@alga-psa/jobs/handlers/reconcileHourBlockAllocationsHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { EmailWebhookMaintenanceJobData } from './handlers/emailWebhookMaintenanceHandler';
 import { GoogleGmailWatchRenewalJobData } from '@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler';
 import { RenewalQueueProcessorJobData } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
@@ -32,7 +32,7 @@ import {
   projectDateReadinessHandler,
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
-import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from './handlers/cleanupAiSessionKeysHandler';
 import {
   MicrosoftWebhookRenewalJobData,
   GooglePubSubVerificationJobData

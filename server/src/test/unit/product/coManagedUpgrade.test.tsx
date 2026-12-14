@@ -84,7 +84,7 @@ describe('co-managed independent upgrade UI', () => {
   });
 
   describe('access: the page exists only for customers and former customers', () => {
-    // The gate itself (kill switch, malformed value, release flag, serves, relationship, upgrade row) is
+    // The gate itself (kill switch, malformed value, serves, relationship, upgrade row) is
     // resolveCoManagedUpgradeAccess, covered in packages/co-managed upgradeAccess.test.ts; the page maps its answer.
     const closed = (why: string) => it(`${why}: 404 and neutral metadata`, async () => {
       mocks.access.mockResolvedValue({ access: 'closed' });
@@ -94,8 +94,7 @@ describe('co-managed independent upgrade UI', () => {
     closed('a sponsor (serves, not a customer, no upgrade row)');
     closed('kill switch on, former customer with an upgrade row');
     closed('malformed FORCE_CAPABILITIES');
-    closed('release flag off, former customer');
-    closed('flag off');
+    closed('a former customer whose upgrade row is gone');
     it('a customer renders and gets the real title', async () => {
       await expect(CoManagedUpgradePage()).resolves.toBeTruthy();
       expect(await generateMetadata()).toEqual({ title: 'Upgrade to AlgaPSA' });

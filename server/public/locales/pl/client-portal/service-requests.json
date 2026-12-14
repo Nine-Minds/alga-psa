@@ -17,7 +17,19 @@
     "datePlaceholder": "Wybierz datę",
     "optionLabel": "Opcja {{index}}",
     "submit": "Prześlij zgłoszenie",
-    "requiredField": "To pole jest wymagane."
+    "requiredField": "To pole jest wymagane.",
+    "validation": {
+      "type": "Ta odpowiedź nie ma oczekiwanej postaci.",
+      "pattern": "Ta odpowiedź nie ma oczekiwanej postaci.",
+      "minLength": "Użyj co najmniej {{minLength}} znaków.",
+      "maxLength": "Użyj najwyżej {{maxLength}} znaków.",
+      "min": "Wpisz {{min}} lub więcej.",
+      "max": "Wpisz {{max}} lub mniej.",
+      "minDate": "Wybierz {{minDate}} lub później.",
+      "maxDate": "Wybierz {{maxDate}} lub wcześniej.",
+      "minSelected": "Wybierz co najmniej {{minSelected}}.",
+      "maxSelected": "Wybierz najwyżej {{maxSelected}}."
+    }
   },
   "myRequests": {
     "title": "Moje zgłoszenia",
@@ -35,7 +47,8 @@
     "statuses": {
       "pending": "Oczekuje",
       "succeeded": "Zakończone",
-      "failed": "Nieudane"
+      "failed": "Nieudane",
+      "cancelled": "Anulowane"
     },
     "noTicket": "Brak zgłoszenia"
   },
@@ -54,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Zgłoszenie wysłane",
       "service_request_submission_execution_succeeded": "Przetwarzanie zakończone",
-      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się"
+      "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się",
+      "service_request_submission_cancelled": "Zgłoszenie anulowane"
     },
     "unnamedAttachment": "Załącznik"
   },

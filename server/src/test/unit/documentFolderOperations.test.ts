@@ -486,9 +486,8 @@ describe('Document Folder Operations', () => {
 
       await getDocumentsByFolder(null, false, 1, 15);
 
-      // Should query for documents with null folder_path
-      // This is verified by the mock being called
-      expect(mockKnex.where).toHaveBeenCalled();
+      // The root folder holds the documents with no folder_path.
+      expect(mockKnex.whereNull).toHaveBeenCalledWith('d.folder_path');
     });
 
     it('should support sorting by document_name', async () => {

@@ -283,7 +283,8 @@
       "titleDelete": "Wystąpiły błędy podczas usuwania faktur:",
       "titleReverse": "Wystąpiły błędy podczas cofania faktur:",
       "loadReady": "Nie udało się wczytać okresów rozliczeniowych. Spróbuj ponownie.",
-      "loadHistory": "Nie udało się wczytać historii faktur cyklicznych. Spróbuj ponownie."
+      "loadHistory": "Nie udało się wczytać historii faktur cyklicznych. Spróbuj ponownie.",
+      "noInvoicesCreated": "Nie utworzono faktury. Odśwież listę i sprawdź, czy ten okres został już zafakturowany lub nie zawiera pozycji do zafakturowania."
     },
     "loading": {
       "billingData": "Ładowanie danych rozliczeniowych",
@@ -359,6 +360,10 @@
       },
       "nextInvoice": "Zostanie rozliczony na następnej fakturze",
       "outsideLookback": "Poza okresem wstecznym — nie rozliczono"
+    },
+    "billingProfile": {
+      "label": "Profil rozliczeniowy — {{client}}, faktura {{index}}",
+      "automatic": "Użyj profilu przypisanego do wybranych prac"
     }
   },
   "manualInvoices": {
@@ -450,12 +455,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Pozycja umowy ze stałą opłatą {{lines}} nie ma stawki. Ustaw stawkę dla pozycji umowy (lub cenę jej usług w walucie umowy) i spróbuj ponownie.",
       "FIXED_LINE_NO_SERVICES": "Pozycja o stałej opłacie {{lines}} ma stawkę, ale brak usługi, na której można ją rozliczyć. Dodaj usługę do pozycji umowy i spróbuj ponownie.",
       "SOURCE_ALREADY_BILLED": "Niektóre wybrane pozycje nie są już rozliczalne (już rozliczone, niezatwierdzone lub usunięte). Odśwież i spróbuj ponownie.",
+      "SOURCE_CHANGED": "Produkt lub usługa o stałej opłacie zostały zmienione lub już zafakturowane. Odśwież pozycje i spróbuj ponownie.",
       "SOURCE_NOT_ELIGIBLE": "Wybrana pozycja nie należy do tego zgłoszenia lub nie jest już kwalifikowalna. Odśwież i spróbuj ponownie.",
       "SOURCE_CURRENCY_MISMATCH": "Niektóre wybrane produkty są wycenione w innej walucie niż waluta fakturowania tego klienta, więc nie można ich dodać. Rozlicz je osobno w ich własnej walucie.",
       "SERVICE_REQUIRED": "Przypisz usługę do tej pozycji przed zapisaniem.",
       "BILLING_PROFILE_NOT_FOUND": "Wybrany profil rozliczeniowy nie jest dostępny dla tego klienta. Odśwież stronę i spróbuj ponownie.",
       "sessionExpired": "Sesja wygasła. Twoje zmiany nadal są tutaj, ale nie zostały zapisane. Zaloguj się ponownie w nowej karcie, a następnie ponów zapis.",
-      "saveRefreshFailed": "Zmiany zostały zapisane, ale strona faktury nie odświeżyła się w pełni. Odśwież stronę, aby wyświetlić zapisaną fakturę."
+      "saveRefreshFailed": "Zmiany zostały zapisane, ale strona faktury nie odświeżyła się w pełni. Odśwież stronę, aby wyświetlić zapisaną fakturę.",
+      "BILLING_PROFILE_MISMATCH": "Wybrany profil rozliczeniowy spowodowałby pominięcie opłat. Liczba opłat: {{count}}. Wybierz profil rozliczeniowy przypisany do tych prac lub wybierz pozycje każdego profilu osobno."
     },
     "warnings": {
       "noBillingEmail": "Ten klient nie ma adresu e-mail do rozliczeń. Fakturę można wygenerować, ale nie będzie można jej wysłać e-mailem ani opłacić online, dopóki nie ustawisz kontaktu rozliczeniowego, adresu e-mail do rozliczeń klienta lub adresu e-mail w lokalizacji rozliczeniowej lub domyślnej."
@@ -514,6 +521,11 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Usługi",
+    "excludedFixedFees_one": "Wykluczono {{count}} pozycję usługi ze stałą opłatą, ponieważ jej waluta różni się od waluty faktury.",
+    "excludedFixedFees_few": "Wykluczono {{count}} pozycje usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
+    "excludedFixedFees_many": "Wykluczono {{count}} pozycji usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
+    "excludedFixedFees_other": "Wykluczono {{count}} pozycji usług ze stałą opłatą, ponieważ ich waluta różni się od waluty faktury.",
     "currencyExcluded": "Wykluczono {{count}} produkt(y), ponieważ ich waluta różni się od {{currency}}.",
     "action": "Szybka faktura",
     "title": "Szybka faktura dla tego zgłoszenia",
@@ -633,7 +645,9 @@
       "unfinalizeSelected": "Cofnij finalizację wybranych",
       "downloadPdf": "Pobierz PDF",
       "sendEmail": "Wyślij e-mail",
-      "unfinalize": "Cofnij finalizację"
+      "unfinalize": "Cofnij finalizację",
+      "recordPayment": "Zarejestruj płatność",
+      "viewPayments": "Płatności"
     },
     "status": {
       "finalized": "Sfinalizowana"
@@ -921,7 +935,9 @@
       "reasonPlaceholder": "Powód anulowania...",
       "cancel": "Anuluj",
       "confirm": "Anuluj fakturę",
-      "voiding": "Anulowanie…"
+      "voiding": "Anulowanie…",
+      "algaOnly": "Anuluj tylko w AlgaPSA (odłącz od {{provider}})",
+      "algaOnlyWarning": "Dokument w {{provider}} pozostaje bez zmian, a ta faktura zostaje od niego odłączona, więc AlgaPSA i {{provider}} nie będą co do niej zgodne."
     },
     "history": {
       "title": "Historia",
@@ -952,6 +968,23 @@
       "refusedCancelled": "Unieważnione lub anulowane faktury nie są synchronizowane z {{provider}}.",
       "cycleFailed": "Synchronizacja z {{provider}} nie powiodła się: {{reason}} Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
       "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji."
+    },
+    "paymentLink": {
+      "copy": "Kopiuj link do płatności",
+      "copied": "Skopiowano link do płatności",
+      "manualCopy": "Przeglądarka zablokowała kopiowanie. Skopiuj link do płatności stąd:",
+      "reasons": {
+        "invoice-not-found": "Nie znaleziono tej faktury.",
+        "invoice-voided": "Ta faktura została anulowana, więc nie ma linku do płatności.",
+        "invoice-paid": "Ta faktura jest już opłacona, więc nie ma linku do płatności.",
+        "invoice-not-finalized": "Ta faktura nie została jeszcze sfinalizowana, więc nie ma linku do płatności.",
+        "credit-note": "Nota kredytowa nie ma nic do zapłaty, więc nie ma linku do płatności.",
+        "nothing-due": "Ta faktura nie ma salda do zapłaty, więc nie ma linku do płatności.",
+        "offline-payment-method": "Ta faktura jest rozliczana metodą, której nie płaci się online, więc nie ma linku do płatności.",
+        "online-payments-off": "Płatności online nie są włączone dla tego konta, więc nie ma linku do płatności.",
+        "no-public-origin": "Dla portalu klienta nie skonfigurowano publicznego adresu internetowego, więc nie można utworzyć linku do płatności.",
+        "link-unavailable": "Nie udało się teraz utworzyć linku do płatności. Spróbuj ponownie."
+      }
     }
   },
   "templateEditor": {
@@ -1211,7 +1244,9 @@
       "send_few": "Wyślij {{count}} e-maile",
       "send_many": "Wyślij {{count}} e-maili",
       "sending_few": "Wysyłanie {{count}} faktur...",
-      "sending_many": "Wysyłanie {{count}} faktur..."
+      "sending_many": "Wysyłanie {{count}} faktur...",
+      "schedule": "Zaplanuj",
+      "scheduling": "Planowanie..."
     },
     "toasts": {
       "noValidRecipients": "Nie znaleziono prawidłowych odbiorców",
@@ -1223,12 +1258,16 @@
       "sentFailure_few": "Nie udało się wysłać {{count}} faktur",
       "sentFailure_many": "Nie udało się wysłać {{count}} faktur",
       "sentSuccess_few": "{{count}} faktury zostały wysłane pomyślnie",
-      "sentSuccess_many": "{{count}} faktur zostało wysłanych pomyślnie"
+      "sentSuccess_many": "{{count}} faktur zostało wysłanych pomyślnie",
+      "scheduled": "Zaplanowano wiadomość e-mail z fakturą"
     },
     "errors": {
       "loadRecipients": "Nie udało się załadować informacji o odbiorcy",
-      "sendFailed": "Nie udało się wysłać e-maili"
-    }
+      "sendFailed": "Nie udało się wysłać e-maili",
+      "scheduleFailed": "Nie udało się zaplanować wiadomości e-mail z fakturą"
+    },
+    "invoiceCancelledRefusal": "Ta faktura została anulowana, więc nie można jej wysłać e-mailem.",
+    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty."
   },
   "generateTab": {
     "fields": {
@@ -1446,7 +1485,9 @@
           "quote-totals": "Sumy oferty",
           "invoice": "Faktura",
           "customer": "Klient",
-          "tenant": "Organizacja"
+          "tenant": "Organizacja",
+          "work-tag": "Etykieta robocza",
+          "asset": "Zasób"
         }
       },
       "noFieldsMatch": "Brak pasujących pól.",
@@ -1505,6 +1546,11 @@
       "insertDataField": "+ Wstaw pole danych…",
       "searchDataFields": "Szukaj pól danych…",
       "dataFields": "Pola danych",
+      "bindingPathHint": "Wpisz ścieżkę powiązania, jeśli potrzebnego pola nie ma na liście.",
+      "useFieldPicker": "Użyj selektora pól",
+      "currentField": "Bieżące",
+      "unbound": "Niepowiązane",
+      "useCustomPath": "Użyj ścieżki niestandardowej",
       "box": {
         "top": "Góra",
         "right": "Prawo",
@@ -1837,7 +1883,9 @@
           "actual": "100%",
           "label": "Powiększenie podglądu",
           "fitWithScale": "Dopasuj ({{percent}}%)"
-        }
+        },
+        "pageCaption": "Strona {{page}} z {{total}}",
+        "frameTitle": "Podgląd faktury"
       },
       "tabs": {
         "design": "Projektowanie",
@@ -1933,6 +1981,10 @@
       "spacer": {
         "label": "Odstęp",
         "description": "Puste miejsce do regulacji układu."
+      },
+      "page-break": {
+        "label": "Podział strony",
+        "description": "Rozpoczyna następny blok na nowej stronie."
       },
       "container": {
         "label": "Kontener",
@@ -2256,6 +2308,17 @@
               "label": "Kolor"
             }
           }
+        },
+        "pagination": {
+          "title": "Podział na strony",
+          "fields": {
+            "breakBefore": {
+              "label": "Rozpocznij na nowej stronie"
+            },
+            "breakInside": {
+              "label": "Utrzymaj razem na jednej stronie"
+            }
+          }
         }
       }
     },
@@ -2355,6 +2418,98 @@
       "tenantClient_address": {
         "label": "Adres organizacji",
         "description": "Adres Twojej firmy."
+      },
+      "label_recordUrl": {
+        "label": "Link do rekordu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identyfikator",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Wartość kodu kreskowego",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_title": {
+        "label": "Tytuł",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Nazwa klienta",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_detail": {
+        "label": "Szczegóły / powód",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Identyfikator dodatkowy",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Końcówka numeru seryjnego",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Pełny numer seryjny zasobu",
+        "description": "Pełny numer seryjny wybranego zasobu, dostępny tylko na kartach pracy klienta w orientacji pionowej o szerokości co najmniej 210 mm."
+      },
+      "label_ticketDescription": {
+        "label": "Opis zgłoszenia",
+        "description": "Opis zgłoszenia jako zwykły tekst, dostępny tylko na kartach pracy klienta w orientacji pionowej o szerokości co najmniej 210 mm."
+      },
+      "label_contactName": {
+        "label": "Nazwa kontaktu",
+        "description": "Nazwa kontaktu przypisanego do zgłoszenia."
+      },
+      "label_contactPhone": {
+        "label": "Telefon kontaktu",
+        "description": "Główny numer telefonu kontaktu przypisanego do zgłoszenia."
+      },
+      "label_contactEmail": {
+        "label": "E-mail kontaktu",
+        "description": "Adres e-mail kontaktu przypisanego do zgłoszenia."
+      },
+      "label_custodyLocation": {
+        "label": "Miejsce przechowywania",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Następne działanie",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Nazwa zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Producent zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Model zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "System operacyjny zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Procesor zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Dysk zasobu",
+        "description": "Ścieżka danych: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Nazwa firmy bez logo",
+        "description": "Ścieżka danych: {{path}}"
       }
     },
     "canvas": {
@@ -2369,6 +2524,8 @@
       "signatureLabel": "Podpis",
       "attachmentsLabel": "Załączniki",
       "spacerLabel": "Odstęp",
+      "pageBreakLabel": "Podział strony",
+      "pageBreakBefore": "Rozpoczyna się na nowej stronie",
       "companyLogo": "Logotyp firmy",
       "insertionMarker": "Następny dodany blok trafi tutaj",
       "emptyContainer": "Pusty — zaznacz go i dodaj bloki z lewego panelu",
@@ -2725,6 +2882,15 @@
         "clearLines": "Pojedynczy wiersz",
         "stackedLinesHint": "Każdy niepusty wiersz jest wyświetlany w osobnym wierszu. Gdy wszystkie wiersze są puste, wyświetlany jest klucz powiązania kolumny podany powyżej.",
         "removeLine": "Usuń wiersz {{index}}",
+        "valueLabels": "Brzmienie wartości",
+        "addKnownValues": "+ Znane wartości",
+        "addValueLabel": "+ Wartość",
+        "valueLabelsHint": "Wybierz słowa drukowane dla wartości, np. true → Wliczone. Pusta etykieta nic nie drukuje.",
+        "valueLabelKey": "Wartość",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Drukowany tekst",
+        "valueLabelTextPlaceholder": "Puste",
+        "removeValueLabel": "Usuń brzmienie",
         "align": "Wyrównanie",
         "widthPlaceholder": "auto | 50% | 120px"
       },
@@ -2851,29 +3017,26 @@
     "editor": {
       "titles": {
         "create": "Nowy układ dokumentu typu „{{type}}”",
-        "edit": "Edytuj układ dokumentu typu „{{type}}”"
-      },
-      "description": "Zaprojektuj układ dokumentu typu „{{type}}” w edytorze wizualnym, a następnie wyświetl podgląd z danymi przykładowymi.",
-      "errorTitle": "Edytor układu dokumentu typu „{{type}}”",
-      "sections": {
-        "details": "Szczegóły układu"
+        "edit": "Edytuj układ: {{name}}"
       },
       "fields": {
-        "version": "Wersja",
+        "created": "Utworzono {{time}}",
         "labelClass": "Klasa etykiety",
         "labelFields": "Pola wyświetlane na etykiecie",
-        "labelFieldsHint": "Link do rekordu (kod QR) i identyfikator są zawsze wyświetlane."
+        "labelFieldsHint": "Link do rekordu (kod QR) i identyfikator są zawsze wyświetlane.",
+        "worksheetPageHint": "Etykieta robocza zgłoszenia z pionową stroną o szerokości co najmniej 210 mm (A4, Letter, Legal lub odpowiedni papier niestandardowy) jest drukowana jako pełnostronicowa karta pracy klienta z pełnym numerem seryjnym zasobu i opisem zgłoszenia. Mniejsze strony drukują się jako etykiety.",
+        "worksheetFieldsHint": "Ukrycie końcówki numeru seryjnego ukrywa też pełny numer; ukrycie szczegółów ukrywa też opis zgłoszenia.",
+        "notSaved": "Jeszcze nie zapisano",
+        "savedAt": "Zapisano {{time}}",
+        "version": "Wersja"
       },
       "placeholders": {
         "templateName": "Szablon dokumentu typu „{{type}}”"
       },
       "actions": {
-        "back": "Wróć do układów",
+        "back": "Powrót do układów: {{type}}",
+        "labelSettings": "Ustawienia etykiety",
         "save": "Zapisz układ"
-      },
-      "labels": {
-        "created": "Utworzono: {{date}}",
-        "lastUpdated": "Ostatnia aktualizacja: {{date}}"
       },
       "preview": {
         "sampleNote": "Wygenerowano przy użyciu reprezentatywnych danych przykładowych dla dokumentu typu „{{type}}”.",
@@ -2903,15 +3066,45 @@
       "workTag": "Etykieta robocza / Etykieta",
       "stagingManifest": "Lista pakowa",
       "rmaReturnSlip": "Dokument zwrotu RMA"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Etykieta robocza zgłoszenia",
+      "asset-identity": "Etykieta zasobu",
+      "stock-unit-identity": "Etykieta jednostki magazynowej",
+      "staging-container": "Etykieta pojemnika kompletacyjnego",
+      "rma-work-tag": "Etykieta RMA",
+      "product-identity": "Etykieta produktu"
+    },
+    "labelFields": {
+      "clientName": "Nazwa klienta",
+      "title": "Tytuł",
+      "detail": "Szczegóły / powód",
+      "secondaryIdentifier": "Identyfikator dodatkowy",
+      "serialSuffix": "Końcówka numeru seryjnego",
+      "assetSerialNumber": "Pełny numer seryjny zasobu",
+      "ticketDescription": "Opis zgłoszenia",
+      "custodyLocation": "Miejsce przechowywania",
+      "nextAction": "Następne działanie",
+      "tenantLogo": "Logo firmy",
+      "tenantName": "Nazwa firmy",
+      "productPrice": "Cena",
+      "productStorageLocation": "Lokalizacja magazynowa",
+      "productForLine": "Dla (klient / zamówienie)",
+      "productManufacturerBarcode": "Kod kreskowy producenta",
+      "productVendor": "Dostawca",
+      "productCategory": "Kategoria produktu",
+      "productUnitOfMeasure": "Jednostka miary"
     }
   },
   "errors": {
     "permissions": {
       "invoiceUpdate": "Odmowa uprawnień: wymagane uprawnienie aktualizacji faktur",
+      "invoiceFinalize": "Odmowa uprawnień: wymagane uprawnienie finalizowania faktur",
       "invoiceDelete": "Odmowa uprawnień: wymagane uprawnienie usuwania faktur",
       "invoiceAccess": "Odmowa uprawnień: odmowa dostępu do faktury",
       "otherClientInvoices": "Odmowa uprawnień: brak dostępu do faktur innego klienta",
-      "invoiceRead": "Odmowa dostępu: wymagane uprawnienie do odczytu faktur"
+      "invoiceRead": "Odmowa dostępu: wymagane uprawnienie do odczytu faktur",
+      "invoiceSend": "Odmowa dostępu: wymagane jest uprawnienie do wysyłania faktur"
     },
     "invoice": {
       "notFound": "Nie znaleziono faktury",
@@ -2963,6 +3156,36 @@
       "missingField": "Brakuje wymaganego pola szablonu faktury.",
       "missingFieldNamed": "Brakuje wymaganego pola szablonu faktury: {{field}}.",
       "evaluationFailed": "Powiązanie danych szablonu nie powiodło się: {{details}}"
+    },
+    "recordPayment": {
+      "permissionDenied": "Brak uprawnień: rejestrowanie płatności faktur wymaga uprawnienia do płatności faktur.",
+      "invoiceNotFound": "Nie znaleziono faktury. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
+      "amountPositive": "Wprowadź kwotę płatności większą od zera.",
+      "methodRequired": "Wybierz metodę płatności.",
+      "invalidDate": "Wprowadź prawidłową datę płatności.",
+      "noBalanceDue": "Ta faktura nie ma kwoty do zapłaty.",
+      "statusNotPayable": "Nie można zarejestrować płatności dla faktury o statusie: {{status}}.",
+      "overpaymentNotConfirmed": "Ta płatność jest wyższa niż pozostała kwota do zapłaty. Potwierdź nadpłatę, aby ją zarejestrować.",
+      "recordFailed": "Nie udało się zarejestrować płatności. Spróbuj ponownie."
+    },
+    "void": {
+      "paymentsRecorded": "Wycofaj płatności przed anulowaniem.",
+      "paymentsRecordedManual": "Wycofaj płatności zarejestrowane w AlgaPSA ({{sources}}) przed anulowaniem tej faktury.",
+      "paymentsRecordedIntegration": "Ta faktura ma płatności z Twojego systemu księgowego ({{sources}}). Usuń je lub edytuj tam, a następna synchronizacja wycofa je tutaj, albo wycofaj je tylko w AlgaPSA.",
+      "paymentsRecordedGateway": "Ta faktura ma płatności pobrane przez dostawcę płatności ({{sources}}). Zwróć je tam przed anulowaniem.",
+      "paymentsRecordedMixed": "Wycofaj płatności na tej fakturze ({{sources}}) przed jej anulowaniem.",
+      "creditNoteCreditApplied": "Ta nota kredytowa ma zastosowany kredyt. Cofnij zastosowanie kredytu przed anulowaniem."
+    },
+    "reversePayment": {
+      "permissionDenied": "Brak uprawnień: wycofywanie płatności faktur wymaga uprawnienia do płatności faktur.",
+      "reasonRequired": "Wycofanie płatności wymaga podania powodu.",
+      "paymentNotFound": "Nie znaleziono płatności. Mogła zostać zaktualizowana lub usunięta. Odśwież stronę i spróbuj ponownie.",
+      "notReversible": "Tej płatności nie można wycofać.",
+      "alreadyReversed": "Ta płatność została już wycofana.",
+      "gatewayRefundRequired": "Ta płatność została pobrana przez dostawcę płatności ({{method}}). Zamiast tego zwróć ją tam.",
+      "integrationOwned": "Ta płatność pochodzi z płatności {{reference}} w {{provider}}. Usuń ją lub edytuj w {{provider}}, a następna synchronizacja wycofa ją tutaj.",
+      "remoteMutateRequired": "Brak uprawnień: wycofanie zsynchronizowanej płatności tylko w AlgaPSA wymaga uprawnienia do zdalnych zmian w księgowości.",
+      "reverseFailed": "Nie udało się wycofać płatności. Spróbuj ponownie."
     }
   },
   "periodTotal": {
@@ -2986,5 +3209,77 @@
       "exported": "Ta faktura jest zsynchronizowana z systemem księgowym. Unieważnij ją lub wystaw osobny kredyt, zamiast edytować jej pozycje.",
       "exporting": "Trwa przygotowywanie eksportu księgowego tej faktury. Poczekaj na jego zakończenie przed zmianą faktury."
     }
+  },
+  "recordPayment": {
+    "title": "Zarejestruj płatność",
+    "titleForInvoice": "Zarejestruj płatność — {{invoiceNumber}}",
+    "loading": "Wczytywanie salda faktury...",
+    "summary": {
+      "balanceDue": "Pozostało do zapłaty",
+      "alreadyPaid": "Już zapłacono"
+    },
+    "fields": {
+      "amount": "Kwota",
+      "paymentDate": "Data płatności",
+      "method": "Metoda płatności",
+      "reference": "Numer referencyjny",
+      "notes": "Notatki"
+    },
+    "placeholders": {
+      "reference": "Numer czeku lub transakcji"
+    },
+    "methods": {
+      "manual": "Ręcznie",
+      "check": "Czek",
+      "bank_transfer": "Przelew bankowy",
+      "cash": "Gotówka",
+      "other": "Inne"
+    },
+    "overpayment": {
+      "warning": "Ta płatność przekracza o {{excess}} pozostałą kwotę do zapłaty wynoszącą {{balanceDue}}.",
+      "confirm": "Zarejestruj mimo to tę nadpłatę"
+    },
+    "actions": {
+      "cancel": "Anuluj",
+      "record": "Zarejestruj płatność"
+    },
+    "toasts": {
+      "recorded": "Płatność zarejestrowana"
+    }
+  },
+  "invoicePayments": {
+    "title": "Płatności",
+    "titleForInvoice": "Płatności — {{invoiceNumber}}",
+    "loading": "Wczytywanie płatności...",
+    "empty": "Dla tej faktury nie zarejestrowano żadnych płatności.",
+    "sources": {
+      "manual": "Zarejestrowano w AlgaPSA",
+      "quickbooks": "QuickBooks",
+      "xero": "Xero",
+      "gateway": "Dostawca płatności"
+    },
+    "fields": {
+      "reason": "Powód"
+    },
+    "actions": {
+      "reverse": "Wycofaj płatność",
+      "confirmReverse": "Wycofaj płatność",
+      "algaOnly": "Wycofaj tylko w AlgaPSA",
+      "cancel": "Anuluj",
+      "close": "Zamknij"
+    },
+    "notes": {
+      "gatewayRefund": "Pobrano przez dostawcę płatności ({{method}}): zwróć ją tam.",
+      "alreadyReversed": "Już wycofano.",
+      "providerOwned": "Ta płatność pochodzi z płatności {{reference}} w {{provider}}. Usuń ją lub edytuj tam, a następna synchronizacja wycofa ją tutaj.",
+      "algaOnlyWarning": "AlgaPSA i {{provider}} nie będą zgodne co do tej płatności: zapis w {{provider}} pozostaje bez zmian, a płatność zostaje tutaj odłączona."
+    },
+    "toasts": {
+      "reversed": "Płatność wycofana"
+    }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Dla tej faktury zarejestrowano płatności na kwotę {{amount}}.",
+    "overpaidWarning": "Suma wersji roboczej jest niższa niż kwota już zapłacona ({{paid}}). Sfinalizowanie spowoduje nadpłatę tej faktury."
   }
 }

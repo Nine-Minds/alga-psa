@@ -29,7 +29,7 @@
     }
   },
   "archive": {
-    "loading": "Ładowanie…",
+    "loading": "Ładowanie archiwów…",
     "denied": "Nie masz uprawnień do wyświetlenia tego archiwum.",
     "empty": "Brak archiwów. Archiwum powstaje po zakończeniu relacji.",
     "unknownClient": "Klient bez nazwy",
@@ -63,7 +63,36 @@
       "integrityFailed": "Weryfikacja integralności oryginalnego załącznika nie powiodła się"
     },
     "retentionFailuresHeading": "Niezachowane załączniki",
-    "retentionFailed": "Załącznik nie został zachowany: {{reason}}"
+    "retentionFailed": "Załącznik nie został zachowany: {{reason}}",
+    "title": "Archiwum współzarządzania",
+    "description": "Rejestr tylko do odczytu zakończonych relacji współzarządzania: co udostępniono każdemu klientowi, przechowywany po zamknięciu dostępu.",
+    "backToOverview": "IT we współzarządzaniu",
+    "backToList": "Wszystkie archiwa",
+    "opening": "Otwieranie…",
+    "loadingMore": "Ładowanie…",
+    "emptyTitle": "Brak jeszcze archiwów",
+    "notRetainedHeading": "Nieuwzględnione w tym archiwum",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Komentarz",
+      "privateConversation": "Komentarz prywatny",
+      "handoff": "Eskalacja",
+      "time": "Wpis czasu",
+      "workAudit": "Zmiana",
+      "workSnapshot": "Migawka"
+    },
+    "recordSubtitle": "Zarchiwizowano {{sealed}} · Wpisy do {{date}} · Tylko do odczytu",
+    "recordSubtitleSameDay": "Zarchiwizowano {{sealed}} · Tylko do odczytu",
+    "untitledTicket": "Zgłoszenie",
+    "groupCount_one": "{{count}} wpis",
+    "groupCount_few": "{{count}} wpisy",
+    "groupCount_many": "{{count}} wpisów",
+    "groupCount_other": "{{count}} wpisu",
+    "missingTitle": "Nie znaleziono rekordu archiwum",
+    "missing": "Ten rekord archiwum nie istnieje lub nie jest dostępny dla tego obszaru roboczego.",
+    "loadError": "Nie udało się wczytać archiwum. Odśwież stronę, aby spróbować ponownie."
   },
   "seatEnd": {
     "title": "Zakończyć umowę stanowisk dla {{name}}?",

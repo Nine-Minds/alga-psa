@@ -29,6 +29,23 @@ export function BrandingProvider({
   const [isLoading, setIsLoading] = useState(!initialBranding);
   const [styleElement, setStyleElement] = useState<HTMLStyleElement | null>(null);
 
+  // Whatever the server rendered last wins. useState only reads its argument on
+  // mount, so without this an open tab keeps the branding it was opened with:
+  // the client portal's "Need help?" panel would still show the support contact
+  // (or no panel at all) from mount time after the tenant's own company, its
+  // location or the branding settings changed, however often the page was
+  // revalidated. Adjusting state during render is React's documented answer to a
+  // prop the component also owns; no extra paint, and a refreshBranding() result
+  // survives until the next server payload arrives.
+  const [serverBranding, setServerBranding] = useState<TenantBranding | null>(initialBranding);
+  if (initialBranding !== serverBranding) {
+    setServerBranding(initialBranding);
+    setBranding(initialBranding);
+    if (initialBranding) {
+      setIsLoading(false);
+    }
+  }
+
   const loadBranding = async () => {
     try {
       const brandingData = await getTenantBrandingAction();

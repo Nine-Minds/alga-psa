@@ -16,6 +16,7 @@ import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
 import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
 import {
@@ -176,13 +177,12 @@ export const generateManualInvoice = withAuth(async (
     context.userId = session.user.id;
     const client = await invoiceService.getClientDetails(knex, tenant, clientId);
 
-    let currencyCode = request.currency_code || client.default_currency_code;
-    if (!currencyCode) {
-      const billingSettings = await tenantDb(knex, tenant).table('default_billing_settings')
-        .select('default_currency_code')
-        .first();
-      currencyCode = billingSettings?.default_currency_code || 'USD';
-    }
+    const currencyCode = await resolveManualInvoiceCurrency(
+      knex,
+      tenant,
+      client.default_currency_code,
+      request.currency_code,
+    );
 
     const currentDate = (await resolveTenantToday(knex, tenant)).toString();
     // Which profile this invoice bills (F095). The pick is validated against the

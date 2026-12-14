@@ -10,6 +10,7 @@ type MockedBuilder = {
   select: ReturnType<typeof vi.fn>;
   innerJoin: ReturnType<typeof vi.fn>;
   where: ReturnType<typeof vi.fn>;
+  orderBy: ReturnType<typeof vi.fn>;
   first: ReturnType<typeof vi.fn>;
 };
 
@@ -85,6 +86,7 @@ describe('surveyTokenService', () => {
       invitation_id: '5c31f824-2225-4f4d-9f4f-9f8804e6a1af',
       tenant: '9f8c6b4d-7b2e-4b5d-9a28-37a1c7dbe0c1',
       template_id: '198de41a-a40c-44e3-a818-62fb6770c6ac',
+      form_version_id: 'f2a1c0de-55aa-4c0b-9b3a-0d6e1f5c7b88',
       ticket_id: subject === 'ticket' ? '3bcd5a66-0f5f-4a9b-8e41-2b7cebb0d5e4' : null,
       project_id: subject === 'project' ? '4bcd5a66-0f5f-4a9b-8e41-2b7cebb0d5e4' : null,
       client_id: 'd661de94-8e87-4c02-95dd-8f7f231f9b73',
@@ -101,7 +103,36 @@ describe('surveyTokenService', () => {
       rating_labels: { 1: 'Bad', 5: 'Great' },
     } as const;
 
-    const tenantBuilder = buildTenantBuilder(invitationRow);
+    // The pinned version says something different from the template columns, so
+    // the assertions below show which one the respond page is handed (A1).
+    const pinnedLabels = { 1: 'Awful', 2: 'Poor', 3: 'Fine', 4: 'Good', 5: 'Superb' };
+    const tenantBuilder = buildTenantBuilder({
+      survey_invitations: invitationRow,
+      survey_form_versions: {
+        version_id: invitationRow.form_version_id,
+        version_number: 3,
+        form_schema_snapshot: {
+          fields: [
+            {
+              key: 'rating',
+              type: 'rating',
+              label: 'Pinned question',
+              required: true,
+              rating: { type: 'emojis', scale: 5, labels: pinnedLabels },
+            },
+          ],
+          settings: {},
+        },
+      },
+      [subject === 'project' ? 'projects as t' : 'tickets as t']: {
+        subject_number: 'TIC-1',
+        subject_title: 'Printer on fire',
+        client_name: 'Wonderland Ltd',
+        contact_name: 'Alice Liddell',
+        technician_first_name: 'March',
+        technician_last_name: 'Hare',
+      },
+    });
     createTenantKnexMock.mockResolvedValue({ knex: tenantBuilder.knex });
 
     const result = await resolveSurveyTenantFromToken(plainToken);
@@ -112,7 +143,12 @@ describe('surveyTokenService', () => {
 
     expect(result.tenant).toBe(invitationRow.tenant);
     expect(result.invitation.invitationId).toBe(invitationRow.invitation_id);
-    expect(result.invitation.template.ratingLabels).toEqual(invitationRow.rating_labels);
+    expect(result.invitation.form?.versionId).toBe(invitationRow.form_version_id);
+    expect(result.invitation.form?.versionNumber).toBe(3);
+    expect(result.invitation.template.ratingLabels).toEqual(pinnedLabels);
+    expect(result.invitation.template.ratingType).toBe('emojis');
+    expect(result.invitation.template.promptText).toBe('Pinned question');
+    expect(result.invitation.subject?.technicianName).toBe('March Hare');
     if (subject === 'project') {
       expect(result.invitation.projectId).toBe(invitationRow.project_id);
       expect(result.invitation).not.toHaveProperty('ticketId');
@@ -151,10 +187,13 @@ describe('surveyTokenService', () => {
       rating_labels: {},
     } as const;
 
-    const tenantBuilder = buildTenantBuilder(invitationRow);
+    // No version row and no subject row: an expired invitation is refused before
+    // either is read, so the expiry is what the visitor hears about.
+    const tenantBuilder = buildTenantBuilder({ survey_invitations: invitationRow });
     createTenantKnexMock.mockResolvedValue({ knex: tenantBuilder.knex });
 
     await expect(resolveSurveyTenantFromToken(plainToken)).rejects.toThrow('Survey token has expired.');
+    expect(tenantBuilder.knex).not.toHaveBeenCalledWith('survey_form_versions');
     expect(publishWorkflowEventMock).toHaveBeenCalledOnce();
     const event = publishWorkflowEventMock.mock.calls[0][0] as any;
     expect(event.eventType).toBe('SURVEY_EXPIRED');
@@ -169,6 +208,7 @@ function buildAdminBuilder(row: { tenant: string; invitation_id: string }) {
     select: vi.fn().mockImplementation(() => builder),
     innerJoin: vi.fn().mockImplementation(() => builder),
     where: vi.fn().mockImplementation(() => builder),
+    orderBy: vi.fn().mockImplementation(() => builder),
     first: vi.fn().mockResolvedValue(row),
   };
 
@@ -181,15 +221,25 @@ function buildAdminBuilder(row: { tenant: string; invitation_id: string }) {
   };
 }
 
-function buildTenantBuilder<T>(row: T) {
+/**
+ * The tenant side reads three tables now — the invitation, the form version it
+ * pinned and the ticket or project it is about — so the stub answers by table
+ * rather than handing the same row to every query.
+ */
+function buildTenantBuilder(rows: Record<string, unknown>) {
+  let table = '';
   const builder: MockedBuilder = {
     select: vi.fn().mockImplementation(() => builder),
     innerJoin: vi.fn().mockImplementation(() => builder),
     where: vi.fn().mockImplementation(() => builder),
-    first: vi.fn().mockResolvedValue(row),
+    orderBy: vi.fn().mockImplementation(() => builder),
+    first: vi.fn().mockImplementation(async () => rows[table]),
   };
 
-  const knexFn = vi.fn().mockImplementation(() => builder) as MockedKnex;
+  const knexFn = vi.fn().mockImplementation((requested: string) => {
+    table = String(requested);
+    return builder;
+  }) as MockedKnex;
   knexFn.raw = vi.fn();
 
   return {

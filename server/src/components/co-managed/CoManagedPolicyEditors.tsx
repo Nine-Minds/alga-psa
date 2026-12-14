@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -70,9 +70,12 @@ function EntryEditor({ id, title, relationshipId, kind, entries, accessOptions, 
       : <p id={`${id}-none`} className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.policy.noneSelected', { defaultValue: 'Nothing selected.' })}</p>}
     <div className="flex flex-wrap items-end gap-2 border-t pt-3">
       <div className="min-w-[12rem] flex-1">
-        <Input id={`${id}-search`} aria-label={t('coManaged.policy.search', { defaultValue: 'Search' })} maxLength={100} value={search} disabled={disabled}
+        <SearchInput id={`${id}-search`} aria-label={t('coManaged.policy.search', { defaultValue: 'Search' })} maxLength={100} value={search} disabled={disabled}
           placeholder={t('coManaged.policy.search', { defaultValue: 'Search' })}
-          onChange={event => { setSearch(event.target.value); setPage(0); setSelected(''); }} />
+          onChange={event => { setSearch(event.target.value); setPage(0); setSelected(''); }}
+          onClear={() => { setSearch(''); setPage(0); setSelected(''); }}
+          className="w-full h-9 text-sm"
+        />
       </div>
       <CustomSelect id={`${id}-select`} label={t('coManaged.policy.choose', { defaultValue: 'Choose' })} value={selected} disabled={disabled}
         options={addable.map(option => ({ value: option.id, label: option.name }))} onValueChange={setSelected} />

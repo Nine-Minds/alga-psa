@@ -20,6 +20,7 @@ import {
   USAGE_RECORDS_MISSING_ACK_REQUIRED_MESSAGE_KEY,
   USAGE_PERIOD_TOTAL_STALE_MESSAGE_KEY,
   RECURRING_PRICING_STALE_MESSAGE_KEY,
+  SOURCE_CHANGED_MESSAGE_KEY,
   USAGE_CALCULATION_ERROR_MESSAGE_KEY,
   FIXED_LINE_RATE_UNRESOLVED_MESSAGE_KEY,
   FIXED_LINE_NO_SERVICES_MESSAGE_KEY,
@@ -96,6 +97,9 @@ export function manualInvoiceErrorMessageKey(
   code: HandledManualInvoiceErrorCode,
 ): string | undefined {
   switch (code) {
+    case 'BILLING_PROFILE_MISMATCH':
+    case 'BILLING_PROFILE_NOT_FOUND':
+      return `msp/invoicing:manualInvoices.errors.${code}`;
     case 'NO_BILLING_EMAIL':
       return NO_BILLING_EMAIL_MESSAGE_KEY;
     case 'TIME_APPROVAL_REQUIRED':
@@ -108,6 +112,8 @@ export function manualInvoiceErrorMessageKey(
       return USAGE_PERIOD_TOTAL_STALE_MESSAGE_KEY;
     case 'RECURRING_PRICING_STALE':
       return RECURRING_PRICING_STALE_MESSAGE_KEY;
+    case 'SOURCE_CHANGED':
+      return SOURCE_CHANGED_MESSAGE_KEY;
     case 'USAGE_CALCULATION_ERROR':
       return USAGE_CALCULATION_ERROR_MESSAGE_KEY;
     case 'FIXED_LINE_RATE_UNRESOLVED':
@@ -162,7 +168,6 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
     }
     if (
       error.message === 'No recurring execution windows selected' ||
-      error.message === 'No billing settings found' ||
       error.message === 'Project billing configuration not found' ||
       error.message === 'Project is configured for recurring invoice generation' ||
       error.message === 'Recurring selector input execution window kind is not supported.' ||
@@ -203,4 +208,3 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
 
   return null;
 }
-

@@ -24,7 +24,6 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db/tenantDb';
 import { invalidateWriteAdmission, registerWriteAdmissionResolver, type WriteAdmissionResolver } from '@alga-psa/db/writeAdmission';
 import { admits, forcedValue } from '@alga-psa/core/capability';
-import { resolveFlagTargeting } from '@alga-psa/core/features';
 import { CoManagedLifecycleError, type CoManagedOperationalState } from './co-managed-lifecycle-error';
 
 export type CoManagedLifecycleReader = (db: Knex | Knex.Transaction, tenant: string) => Promise<CoManagedOperationalState>;
@@ -44,17 +43,15 @@ async function lifecycleModule() {
 
 /** Durable participant check shared by the worker-safe and server lifecycle readers. */
 async function lifecycleSponsor(db: Knex | Knex.Transaction, tenant: string): Promise<string | null> {
-  // Workers share this reader and must never evaluate PostHog. An explicit tenant targeting
-  // decision can still close the rollout; otherwise durable relationship participation plus the
-  // sponsor's entitlement row decides whether lifecycle admission applies. The entitlement row is
-  // deliberately retained through lapse, so checker outages cannot reopen writes for an ended or
-  // lapsed workspace.
+  // Workers share this reader and must never evaluate PostHog. Durable relationship participation
+  // plus the sponsor's entitlement row decides whether lifecycle admission applies, and the kill
+  // switch closes it. The entitlement row is deliberately retained through lapse, so checker
+  // outages cannot reopen writes for an ended or lapsed workspace.
   const customer = tenantDb(db, tenant);
   const relationship = await customer.table('co_management_relationships').whereNull('ended_at').first('sponsor_tenant')
     ?? await customer.table('co_management_relationships').orderBy('ended_at', 'desc').first('sponsor_tenant');
   const forced = forcedValue(typeof process !== 'undefined' ? process.env.FORCE_CAPABILITIES : undefined, 'co-managed');
-  if (!relationship?.sponsor_tenant || forced === 'off' || forced === 'malformed' ||
-      (forced !== 'on' && resolveFlagTargeting('release-v2-0-feature', relationship.sponsor_tenant) === false)) return null;
+  if (!relationship?.sponsor_tenant || forced === 'off' || forced === 'malformed') return null;
   const entitlement = await tenantDb(db, relationship.sponsor_tenant).table('co_managed_entitlements').first('tenant');
   if (!entitlement) return null;
   return relationship.sponsor_tenant;
@@ -68,16 +65,16 @@ const lifecycleReader: CoManagedLifecycleReader = async (db, tenant) => {
   return lifecycle.readCoManagedLifecycleLockFree(db as Knex, tenant);
 };
 
-/** Server composition applies the release gate when it is available. A known flag-off or missing
- * entitlement preserves baseline behavior; an unavailable flag/eligibility check falls back to
- * the same durable lifecycle enforcement used in workers. */
+/** Server composition applies the admission gate when it is available. A missing entitlement
+ * preserves baseline behavior; an unavailable eligibility check falls back to the same durable
+ * lifecycle enforcement used in workers. */
 export const readCoManagedLifecycleForServer: CoManagedLifecycleReader = async (db, tenant) => {
   const lifecycle = await lifecycleModule();
   if (!lifecycle) return INDEPENDENT;
   const sponsor = await lifecycleSponsor(db, tenant);
   if (!sponsor) return INDEPENDENT;
   const admission = await admits('co-managed', sponsor);
-  if (admission.reasons.admitted === 'flag-off' || admission.reasons.admitted === 'not-eligible' ||
+  if (admission.reasons.admitted === 'not-eligible' ||
       admission.reasons.admitted === 'resolver-unregistered') return INDEPENDENT;
   return lifecycle.readCoManagedLifecycleLockFree(db as Knex, tenant);
 };

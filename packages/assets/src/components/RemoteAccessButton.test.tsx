@@ -105,6 +105,22 @@ describe('RemoteAccessButton availability', () => {
     open.mockRestore();
   });
 
+  it('offers Remote Desktop for Action1 assets (provider adapter reports only that type) and opens the session URL', async () => {
+    mockGetLinks.mockResolvedValue([]);
+    mockRmm.getAssetRemoteControlTypes.mockResolvedValue(['splashtop']);
+    mockRmm.getAssetRemoteControlUrl.mockResolvedValue('https://remote.action1.com/remote?id=a~b~c');
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(<RemoteAccessButton asset={asset({ rmm_provider: 'action1', rmm_device_id: 'endpoint-1' })} />);
+    fireEvent.click(screen.getByTestId('open-menu'));
+
+    const desktop = await screen.findByText('remoteAccess.remoteDesktop');
+    expect(screen.queryByText('remoteAccess.remoteShell')).toBeNull();
+    desktop.closest('button')?.click();
+    await vi.waitFor(() => expect(mockRmm.getAssetRemoteControlUrl).toHaveBeenCalledWith('asset-1', 'splashtop'));
+    expect(open).toHaveBeenCalledWith('https://remote.action1.com/remote?id=a~b~c', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
+
   it('shows an error when the provider cannot resolve a session URL', async () => {
     mockRmm.getAssetRemoteControlTypes.mockResolvedValue(['shell']);
     mockRmm.getAssetRemoteControlUrl.mockResolvedValue(null);

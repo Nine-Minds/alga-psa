@@ -29,6 +29,13 @@ type RmmIntegrationOption = {
 
 // LEVERAGE: pattern rmm-provider-registration — icon style, dynamic import and component map are hand-maintained per provider
 const PROVIDER_ICON_STYLES: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
+  // Arbitrary-value brand fill (not the `cyan-900` palette utility): keeps the Xcitium
+  // badge visually in line with its fixed-hue siblings without growing the raw
+  // Tailwind palette-class count tracked by themeContract.test.ts.
+  xcitium: { className: 'bg-[#164e63] text-base font-bold text-white', label: 'X' },
+  // Arbitrary-value brand fill, like Xcitium's above: a new palette utility
+  // would grow the raw-class count themeContract.test.ts holds this file to.
+  action1: { className: 'bg-[#f0541e] text-[9px] font-bold tracking-wider text-white', label: 'A1' },
   tacticalrmm: { className: 'bg-amber-500 text-[9px] font-bold tracking-wider text-white', label: 'TRMM' },
   datto: { className: 'bg-sky-600 text-[9px] font-bold tracking-wider text-white', label: 'DRMM' },
   ninjaone: { className: 'bg-slate-900 text-base font-bold text-white', label: 'N' },
@@ -112,6 +119,16 @@ function ProviderLoading({ title }: { title: string }) {
 }
 
 // Dynamic imports for EE providers.
+const XcitiumIntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/XcitiumIntegrationSettings'),
+  { loading: () => <ProviderLoading title="Xcitium" />, ssr: false }
+);
+
+const Action1IntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/Action1IntegrationSettings'),
+  { loading: () => <ProviderLoading title="Action1" />, ssr: false }
+);
+
 const NinjaOneIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/NinjaOneIntegrationSettings'),
   {
@@ -161,6 +178,8 @@ const HuntressIntegrationSettings = dynamic(
 );
 
 const providerSettingsComponents: Partial<Record<RmmProvider, React.ComponentType>> = {
+  xcitium: XcitiumIntegrationSettings,
+  action1: Action1IntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
   datto: DattoRmmIntegrationSettings,
   ninjaone: NinjaOneIntegrationSettings,

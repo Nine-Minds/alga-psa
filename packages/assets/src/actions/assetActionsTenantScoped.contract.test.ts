@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(__dirname, 'assetActions.ts'), 'utf8');
+const core = readFileSync(resolve(__dirname, '../lib/assetCreateCore.ts'), 'utf8');
 // Subject / record resolution for asset read authorization was extracted from assetActions.ts
 // (alga-2026-0002683 C2) so the label code paths share it. It is tenant-scoped structurally through
 // tenantDb(trx, tenant).table(...), which is the same guarantee tenantScopedTable gives the actions.
@@ -23,23 +24,26 @@ function sourceBetween(start: string, end: string): string {
 describe('asset action helper tenant-scoped query contract', () => {
     it('uses structural tenant scoping for authorization, location, and extension helper roots', () => {
         const helperSection = sourceBetween(
-            'async function resolveValidatedAssetLocation',
+            'async function resolveAuthorizationSubjectForUser',
             '// Export getAsset',
         );
 
         expect(source).toContain("import { createTenantKnex, tenantDb } from '@alga-psa/db'");
-        expect(source).toContain('function tenantScopedTable(');
+        expect(core).toContain('function tenantScopedTable(');
         expect(source).not.toContain('createTenantScopedQuery');
-        expect(helperSection).toContain("tenantScopedTable(trx, 'client_locations', tenant)");
+        expect(core).toContain("tenantScopedTable(trx, 'client_locations', tenant)");
         // The authorization helper tables no longer live in assetActions.ts; they must not creep back.
         for (const table of ['user_roles', 'team_members', 'users', 'asset_associations']) {
             expect(helperSection).not.toContain(`'${table}'`);
+            expect(core).not.toContain(`'${table}'`);
         }
         expect(helperSection).toContain('resolveSharedAuthorizationSubject(trx, tenant, user, undefined, requestCache)');
         expect(helperSection).toContain('resolveSharedAssetAuthorizationRecords(trx, tenant, assets)');
         expect(helperSection).toContain("tenantScopedTable(trx, 'assets', tenant)");
-        expect(helperSection).toContain("tenantScopedTable(knex, 'workstation_assets', tenant)");
-        expect(helperSection).toContain("tenantScopedTable(knex, table, tenant)");
+        expect(core).toContain("tenantScopedTable(knex, 'workstation_assets', tenant)");
+        expect(core).toContain("tenantScopedTable(knex, table, tenant)");
+        expect(core).not.toMatch(/\b(trx|knex)\(\s*['"`a-z_]/);
+        expect(core).not.toContain('createTenantScopedQuery');
         expect(helperSection).not.toContain('await knex(table).insert');
         expect(helperSection).not.toContain('.where({ tenant, user_id: user.user_id');
         expect(helperSection).not.toContain('.where({ tenant, reports_to: user.user_id');

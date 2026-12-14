@@ -74,4 +74,25 @@ describe('MspCallLinkProvider', () => {
     await Promise.resolve();
     expect(hoisted.getState).not.toHaveBeenCalled();
   });
+
+  it('uses the shell seed without a browser call, and asks only when the seed is missing', async () => {
+    const seed = Promise.resolve({ success: true as const, teamsIntegrationActive: true, teamsPhoneConnected: false });
+    const { unmount } = render(
+      <MspCallLinkProvider initialState={seed as never}>
+        <StateProbe />
+      </MspCallLinkProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('teams-active')).toBeTruthy());
+    expect(hoisted.getState).not.toHaveBeenCalled();
+    unmount();
+
+    hoisted.getState.mockResolvedValue({ success: true, teamsIntegrationActive: true, teamsPhoneConnected: true });
+    render(
+      <MspCallLinkProvider initialState={Promise.resolve(null)}>
+        <StateProbe />
+      </MspCallLinkProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('phone-connected')).toBeTruthy());
+    expect(hoisted.getState).toHaveBeenCalledTimes(1);
+  });
 });
