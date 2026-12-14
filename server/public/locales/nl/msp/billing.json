@@ -830,220 +830,220 @@
   },
   "payments": {
     "header": {
-      "title": "AlgaPay payments",
-      "description": "Manage your AlgaPay merchant connection, review capabilities and processing fees, and select the default merchant for future obligations."
+      "title": "AlgaPay-betalingen",
+      "description": "Beheer uw AlgaPay-handelaarsverbinding, bekijk mogelijkheden en verwerkingskosten en kies de standaardhandelaar voor toekomstige verplichtingen."
     },
     "states": {
-      "accessDeniedTitle": "Access denied",
-      "accessDeniedDescription": "You do not have permission to manage AlgaPay payment connections."
+      "accessDeniedTitle": "Toegang geweigerd",
+      "accessDeniedDescription": "U heeft geen toestemming om AlgaPay-betalingsverbindingen te beheren."
     },
     "status": {
-      "ready": "Ready",
-      "pendingAuthorization": "Pending authorization",
-      "pendingRequirements": "Pending requirements",
-      "restricted": "Restricted",
-      "offline": "Offline",
-      "disconnected": "Disconnected"
+      "ready": "Gereed",
+      "pendingAuthorization": "Autorisatie in behandeling",
+      "pendingRequirements": "Vereisten in behandeling",
+      "restricted": "Beperkt",
+      "offline": "Niet verbonden",
+      "disconnected": "Ontkoppeld"
     },
     "verificationState": {
-      "unverified": "Unverified",
-      "pending": "Pending verification",
-      "verified": "Verified",
-      "restricted": "Restricted",
-      "rejected": "Rejected"
+      "unverified": "Niet geverifieerd",
+      "pending": "Verificatie in behandeling",
+      "verified": "Geverifieerd",
+      "restricted": "Beperkt",
+      "rejected": "Afgewezen"
     },
     "badges": {
-      "stale": "Stale"
+      "stale": "Verouderd"
     },
     "meta": {
-      "lastSync": "Last synced {{date}}",
-      "neverSynced": "Not synced yet",
-      "revokedAt": "Disconnected {{date}}",
-      "supportedCurrencies": "Currencies: {{currencies}}"
+      "lastSync": "Laatst gesynchroniseerd op {{date}}",
+      "neverSynced": "Nog niet gesynchroniseerd",
+      "revokedAt": "Ontkoppeld op {{date}}",
+      "supportedCurrencies": "Valuta's: {{currencies}}"
     },
     "actions": {
-      "startOnboarding": "Start hosted onboarding",
-      "connectAlgaPay": "Connect AlgaPay",
-      "starting": "Starting onboarding...",
-      "checkStatus": "Check status",
-      "checkTransferStatus": "Check transfer status",
-      "restartOnboarding": "Restart onboarding",
-      "startNewOnboardingLink": "Generate new approval link",
-      "refreshStatus": "Refresh status",
-      "openMerchantConsole": "Open Merchant Console",
-      "disconnect": "Disconnect",
-      "resumeVerification": "Resume verification",
-      "resolveRequirements": "Reauthorize and resolve requirements",
-      "reauthorize": "Reauthorize connection",
-      "startWriterRotation": "Start transfer / writer rotation",
-      "restartTransfer": "Restart transfer",
-      "reconcileTransfer": "Reconcile transfer",
-      "reconciling": "Reconciling..."
+      "startOnboarding": "Gehoste onboarding starten",
+      "connectAlgaPay": "AlgaPay verbinden",
+      "starting": "Onboarding starten...",
+      "checkStatus": "Status controleren",
+      "checkTransferStatus": "Overdrachtsstatus controleren",
+      "restartOnboarding": "Onboarding opnieuw starten",
+      "startNewOnboardingLink": "Nieuwe goedkeuringslink genereren",
+      "refreshStatus": "Status vernieuwen",
+      "openMerchantConsole": "Handelaarsconsole openen",
+      "disconnect": "Ontkoppelen",
+      "resumeVerification": "Verificatie hervatten",
+      "resolveRequirements": "Opnieuw autoriseren en vereisten oplossen",
+      "reauthorize": "Verbinding opnieuw autoriseren",
+      "startWriterRotation": "Overdracht / schrijverrotatie starten",
+      "restartTransfer": "Overdracht opnieuw starten",
+      "reconcileTransfer": "Overdracht afstemmen",
+      "reconciling": "Afstemmen..."
     },
     "onboarding": {
-      "title": "Connect AlgaPay",
-      "reconnectTitle": "Connect AlgaPay",
-      "subtitle": "Review scope, data sharing, and payment methods before starting hosted onboarding with AlgaPay.",
+      "title": "AlgaPay verbinden",
+      "reconnectTitle": "AlgaPay verbinden",
+      "subtitle": "Bekijk bereik, gegevensdeling en betaalmethoden voordat u gehoste onboarding bij AlgaPay start.",
       "terms": {
-        "title": "Terms and scope",
-        "body": "AlgaPay handles post-invoice payment collection while AlgaPSA remains the sole invoice author. No processor keys or public appliance URL are required. Enrollment is opt-in with no retroactive invoice publication."
+        "title": "Voorwaarden en bereik",
+        "body": "AlgaPay verzorgt de incasso na facturatie, terwijl AlgaPSA de enige opsteller van facturen blijft. Er zijn geen verwerkerssleutels of openbare appliance-URL vereist. Deelname is vrijwillig zonder publicatie met terugwerkende kracht."
       },
       "dataSharing": {
-        "title": "Data sharing",
-        "body": "Only the minimum invoice summary is shared by default. Contact details and invoice descriptions are configured separately, PDF transfer requires explicit opt-in, and structured line items are never shared."
+        "title": "Gegevensdeling",
+        "body": "Standaard wordt alleen het minimale factuuroverzicht gedeeld. Contactgegevens en factuuromschrijvingen worden afzonderlijk ingesteld, PDF-overdracht vereist expliciete toestemming en gestructureerde factuurregels worden nooit gedeeld."
       },
       "methods": {
-        "title": "Payment methods and fees",
-        "body": "Supports online ACH debit and card collection. Merchant-specific processing rates and supported currencies are loaded from AlgaPay once your connection is approved."
+        "title": "Betaalmethoden en kosten",
+        "body": "Ondersteunt online ACH-incasso en kaartbetalingen. Handelaarsspecifieke tarieven en ondersteunde valuta's worden vanuit AlgaPay geladen zodra uw verbinding is goedgekeurd."
       }
     },
     "approval": {
-      "onboardingTitle": "Complete hosted onboarding in AlgaPay",
-      "reauthorizeTitle": "Complete authorization in AlgaPay",
-      "transferTitle": "Approve installation transfer in AlgaPay",
-      "description": "Open the single-use AlgaPay approval link in a new tab to approve this connection. This screen checks for updates automatically.",
-      "expiresAt": "Link expires {{date}}",
-      "openLink": "Open AlgaPay approval"
+      "onboardingTitle": "Voltooi gehoste onboarding in AlgaPay",
+      "reauthorizeTitle": "Voltooi autorisatie in AlgaPay",
+      "transferTitle": "Keur installatieoverdracht goed in AlgaPay",
+      "description": "Open de eenmalige goedkeuringslink van AlgaPay in een nieuw tabblad om deze verbinding goed te keuren. Dit scherm controleert automatisch op updates.",
+      "expiresAt": "Link verloopt op {{date}}",
+      "openLink": "AlgaPay-goedkeuring openen"
     },
     "pendingAuthorization": {
-      "title": "AlgaPay onboarding",
-      "awaitingTitle": "Awaiting merchant approval",
-      "awaitingBody": "Finish approving the connection in AlgaPay, then select Check status to complete setup.",
-      "expiredTitle": "Onboarding link expired",
-      "expiredBody": "The previous AlgaPay approval link expired before authorization completed. Restart onboarding to generate a fresh single-use link.",
-      "abandonedTitle": "Onboarding was cancelled",
-      "abandonedBody": "The previous onboarding session was abandoned before approval. Restart onboarding whenever you are ready to connect."
+      "title": "AlgaPay-onboarding",
+      "awaitingTitle": "Wachten op goedkeuring door handelaar",
+      "awaitingBody": "Rond de goedkeuring van de verbinding in AlgaPay af en kies daarna Status controleren om de configuratie te voltooien.",
+      "expiredTitle": "Onboardinglink verlopen",
+      "expiredBody": "De vorige goedkeuringslink van AlgaPay is verlopen voordat de autorisatie was voltooid. Start onboarding opnieuw om een nieuwe eenmalige link te maken.",
+      "abandonedTitle": "Onboarding geannuleerd",
+      "abandonedBody": "De vorige onboardingsessie is afgebroken vóór goedkeuring. Start onboarding opnieuw wanneer u klaar bent om te verbinden."
     },
     "pendingRequirements": {
-      "title": "Additional verification required",
-      "description": "Complete the remaining verification requirements in AlgaPay before live payment collection can begin."
+      "title": "Aanvullende verificatie vereist",
+      "description": "Voltooi de resterende verificatievereisten in AlgaPay voordat live betalingsincasso kan starten."
     },
     "restricted": {
-      "title": "Merchant account restricted",
-      "description": "New payment collection attempts are paused while this merchant connection is restricted."
+      "title": "Handelaarsaccount beperkt",
+      "description": "Nieuwe incassopogingen zijn gepauzeerd zolang deze handelaarsverbinding beperkt is."
     },
     "offline": {
-      "title": "AlgaPay connection is offline",
-      "description": "This installation cannot currently reach AlgaPay or its credentials need reauthorization. Displayed capabilities and fees are stale.",
-      "writerFencedTitle": "Installation superseded by a newer writer",
-      "writerFencedBody": "This installation was fenced because a newer authorized writer is active for this merchant. Start writer rotation and reconcile existing references before publishing new requests."
+      "title": "AlgaPay-verbinding is niet bereikbaar",
+      "description": "Deze installatie kan AlgaPay momenteel niet bereiken of de inloggegevens moeten opnieuw worden geautoriseerd. Weergegeven mogelijkheden en tarieven zijn verouderd.",
+      "writerFencedTitle": "Installatie vervangen door een nieuwere schrijver",
+      "writerFencedBody": "Deze installatie is afgeschermd omdat er een nieuwere geautoriseerde schrijver actief is voor deze handelaar. Start schrijverrotatie en stem bestaande referenties af voordat u nieuwe verzoeken publiceert."
     },
     "transfer": {
-      "awaitingApprovalTitle": "Installation transfer awaiting approval",
-      "awaitingApprovalBody": "Approve the installation transfer in AlgaPay, then check transfer status to proceed to reconciliation.",
-      "reconciliationPendingTitle": "Transfer reconciliation required",
-      "reconciliationPendingBody": "Installation transfer approval is complete. Reconcile existing payment requests from AlgaPay before allowing outbound writes."
+      "awaitingApprovalTitle": "Installatieoverdracht wacht op goedkeuring",
+      "awaitingApprovalBody": "Keur de installatieoverdracht goed in AlgaPay en controleer daarna de overdrachtsstatus om door te gaan naar afstemming.",
+      "reconciliationPendingTitle": "Afstemming van overdracht vereist",
+      "reconciliationPendingBody": "De goedkeuring van de installatieoverdracht is voltooid. Stem bestaande betaalverzoeken uit AlgaPay af voordat uitgaande schrijfbewerkingen worden toegestaan."
     },
     "disconnected": {
-      "title": "AlgaPay connection",
-      "historyPreserved": "New AlgaPay collection attempts are blocked. Existing financial history, invoices, and allocations are preserved."
+      "title": "AlgaPay-verbinding",
+      "historyPreserved": "Nieuwe AlgaPay-incassopogingen zijn geblokkeerd. Bestaande financiële historie, facturen en toewijzingen blijven behouden."
     },
     "remoteRevoke": {
-      "pendingTitle": "Remote disconnect pending confirmation",
-      "pendingBody": "Local access is blocked while waiting for AlgaPay to confirm revocation. Reconnecting is blocked until disconnect completes.",
-      "reconciliationTitle": "Remote disconnect needs reconciliation",
-      "reconciliationBody": "Local access is blocked, but remote revocation at AlgaPay is unconfirmed. Reconnecting is blocked until disconnect is reconciled.",
-      "reconciliationGuidance": "Verify the connection status in the AlgaPay Merchant Console as an authorized administrator, then retry verification.",
-      "cleanupTitle": "Disconnect confirmed — credential cleanup pending",
-      "cleanupBody": "AlgaPay confirmed this connection is revoked. Finish removing the local credentials before reconnecting.",
-      "retryDisconnect": "Retry disconnect",
-      "retryVerification": "Retry verification",
-      "finishCleanup": "Finish cleanup"
+      "pendingTitle": "Externe ontkoppeling wacht op bevestiging",
+      "pendingBody": "Lokale toegang is geblokkeerd terwijl wordt gewacht tot AlgaPay de intrekking bevestigt. Opnieuw verbinden blijft geblokkeerd totdat ontkoppeling is voltooid.",
+      "reconciliationTitle": "Externe ontkoppeling vereist afstemming",
+      "reconciliationBody": "Lokale toegang is geblokkeerd, maar de externe intrekking bij AlgaPay is niet bevestigd. Opnieuw verbinden blijft geblokkeerd totdat de ontkoppeling is afgestemd.",
+      "reconciliationGuidance": "Controleer de verbindingsstatus in de AlgaPay-handelaarsconsole als geautoriseerd beheerder en probeer verificatie daarna opnieuw.",
+      "cleanupTitle": "Ontkoppeling bevestigd — opschonen van inloggegevens in behandeling",
+      "cleanupBody": "AlgaPay heeft bevestigd dat deze verbinding is ingetrokken. Rond het verwijderen van de lokale inloggegevens af voordat u opnieuw verbindt.",
+      "retryDisconnect": "Ontkoppelen opnieuw proberen",
+      "retryVerification": "Verificatie opnieuw proberen",
+      "finishCleanup": "Opschonen voltooien"
     },
     "revokeDetails": {
-      "remote_not_found": "AlgaPay did not recognize the connection identifier during disconnect verification.",
-      "remote_refused_connection_revoked": "AlgaPay refused access because the connection appears revoked, but did not return a signed confirmation.",
-      "credentials_missing": "Local credentials are missing, so this installation cannot verify remote revocation automatically.",
-      "refresh_failed": "Stored credentials could not be refreshed to confirm disconnect with AlgaPay.",
-      "transport_failure": "AlgaPay could not be reached while confirming the disconnect.",
-      "malformed_response": "AlgaPay returned an unexpected response while verifying disconnect.",
-      "identity_mismatch": "The remote disconnect response did not match this installation and tenant identity.",
-      "not_revoked": "AlgaPay did not confirm a revoked state with a valid revocation timestamp.",
-      "remote_rejected": "AlgaPay rejected the disconnect confirmation request.",
-      "unknown": "Remote disconnect could not be confirmed automatically. Reconcile directly in the Merchant Console before retrying."
+      "remote_not_found": "AlgaPay herkende de verbindings-id niet tijdens de verificatie van het ontkoppelen.",
+      "remote_refused_connection_revoked": "AlgaPay weigerde toegang omdat de verbinding ingetrokken lijkt, maar gaf geen ondertekende bevestiging terug.",
+      "credentials_missing": "Lokale inloggegevens ontbreken, waardoor deze installatie externe intrekking niet automatisch kan verifiëren.",
+      "refresh_failed": "Opgeslagen inloggegevens konden niet worden vernieuwd om ontkoppeling met AlgaPay te bevestigen.",
+      "transport_failure": "AlgaPay kon niet worden bereikt tijdens het bevestigen van de ontkoppeling.",
+      "malformed_response": "AlgaPay gaf een onverwacht antwoord tijdens het verifiëren van de ontkoppeling.",
+      "identity_mismatch": "Het externe ontkoppelingsantwoord kwam niet overeen met deze installatie en accountidentiteit.",
+      "not_revoked": "AlgaPay heeft geen ingetrokken status met een geldig intrekkingstijdstip bevestigd.",
+      "remote_rejected": "AlgaPay heeft het verzoek om bevestiging van ontkoppeling afgewezen.",
+      "unknown": "Externe ontkoppeling kon niet automatisch worden bevestigd. Stem rechtstreeks af in de handelaarsconsole voordat u het opnieuw probeert."
     },
     "degradedReasons": {
-      "stale_writer_generation": "This installation was superseded by a newer authorized writer.",
-      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
-      "connection_revoked": "This connection was revoked at AlgaPay.",
-      "verification_required": "Additional merchant verification is required.",
-      "account_restricted": "The merchant account is currently restricted.",
-      "compliance_hold": "The merchant account is under compliance review.",
-      "service_unavailable": "AlgaPay is temporarily unavailable.",
-      "network_error": "Could not reach AlgaPay over the network."
+      "stale_writer_generation": "Deze installatie is vervangen door een nieuwere geautoriseerde schrijver.",
+      "credentials_rejected": "AlgaPay heeft de opgeslagen inloggegevens geweigerd. Autoriseer de verbinding opnieuw.",
+      "connection_revoked": "Deze verbinding is ingetrokken bij AlgaPay.",
+      "verification_required": "Aanvullende handelaarsverificatie is vereist.",
+      "account_restricted": "Het handelaarsaccount is momenteel beperkt.",
+      "compliance_hold": "Het handelaarsaccount wordt onderzocht op naleving.",
+      "service_unavailable": "AlgaPay is tijdelijk niet beschikbaar.",
+      "network_error": "AlgaPay kon niet via het netwerk worden bereikt."
     },
     "requirements": {
-      "bank_account": "Connect a settlement bank account",
-      "business_verification": "Complete business verification",
-      "tax_id": "Verify tax identification details",
-      "beneficial_owners": "Confirm beneficial owners",
-      "identity_document": "Provide identity verification",
-      "terms_acceptance": "Accept updated merchant terms"
+      "bank_account": "Koppel een bankrekening voor uitbetalingen",
+      "business_verification": "Voltooi de bedrijfsverificatie",
+      "tax_id": "Verifieer de fiscale identificatiegegevens",
+      "beneficial_owners": "Bevestig de uiteindelijk belanghebbenden",
+      "identity_document": "Verstrek identiteitsverificatie",
+      "terms_acceptance": "Accepteer de bijgewerkte handelaarsvoorwaarden"
     },
     "capabilities": {
-      "title": "Enabled capabilities and terms",
-      "achDebit": "Online ACH debit",
-      "card": "Card payments",
-      "autopay": "Autopay",
-      "delegatedDelivery": "Delegated invoice delivery",
-      "pdfTransfer": "Invoice PDF transfer",
-      "refunds": "Refunds",
-      "enabled": "Enabled",
-      "disabled": "Disabled"
+      "title": "Ingeschakelde mogelijkheden en voorwaarden",
+      "achDebit": "Online ACH-incasso",
+      "card": "Kaartbetalingen",
+      "autopay": "Automatisch betalen",
+      "delegatedDelivery": "Gedelegeerde factuurbezorging",
+      "pdfTransfer": "Overdracht van factuur-PDF",
+      "refunds": "Terugbetalingen",
+      "enabled": "Ingeschakeld",
+      "disabled": "Uitgeschakeld"
     },
     "terms": {
-      "version": "Terms {{version}}",
-      "acceptedAt": "Accepted {{date}}"
+      "version": "Voorwaarden {{version}}",
+      "acceptedAt": "Geaccepteerd op {{date}}"
     },
     "fees": {
-      "title": "Fee schedule",
-      "unavailable": "Fees unavailable. Rates will appear once AlgaPay publishes an active fee schedule.",
-      "staleNotice": "Showing the last synced fee schedule. Refresh when the connection is back online.",
-      "cardLabel": "Card processing",
+      "title": "Tariefoverzicht",
+      "unavailable": "Tarieven niet beschikbaar. Tarieven verschijnen zodra AlgaPay een actief tariefoverzicht publiceert.",
+      "staleNotice": "Het laatst gesynchroniseerde tariefoverzicht wordt getoond. Vernieuw zodra de verbinding weer online is.",
+      "cardLabel": "Kaartverwerking",
       "cardRateFormat": "{{percentage}} + {{fixed}}",
-      "achDebitLabel": "ACH debit",
-      "returnFeeLabel": "Return fee",
-      "disputeFeeLabel": "Dispute fee",
-      "zeroFeeFormatted": "{{amount}} (no fee)",
-      "version": "Schedule {{version}}",
-      "effectiveAt": "Effective {{date}}"
+      "achDebitLabel": "ACH-incasso",
+      "returnFeeLabel": "Storneringskosten",
+      "disputeFeeLabel": "Geschilkosten",
+      "zeroFeeFormatted": "{{amount}} (geen kosten)",
+      "version": "Tarief {{version}}",
+      "effectiveAt": "Geldig vanaf {{date}}"
     },
     "merchants": {
-      "title": "Default merchant",
-      "futureOnlyNote": "Switching the default merchant applies to future obligations only. Existing delegated invoices stay pinned to their original merchant and connection.",
-      "unnamedMerchant": "Connected merchant",
-      "defaultBadge": "Default",
-      "selectorAriaLabel": "Select default AlgaPay merchant",
-      "saveDefault": "Set as default merchant",
+      "title": "Standaardhandelaar",
+      "futureOnlyNote": "Het wijzigen van de standaardhandelaar geldt alleen voor toekomstige verplichtingen. Bestaande gedelegeerde facturen blijven gekoppeld aan hun oorspronkelijke handelaar en verbinding.",
+      "unnamedMerchant": "Verbonden handelaar",
+      "defaultBadge": "Standaard",
+      "selectorAriaLabel": "Selecteer standaard AlgaPay-handelaar",
+      "saveDefault": "Instellen als standaardhandelaar",
       "status": {
-        "active": "Active",
-        "transferring": "Transferring",
-        "retired": "Retired",
-        "unavailable": "Unavailable"
+        "active": "Actief",
+        "transferring": "In overdracht",
+        "retired": "Buiten gebruik",
+        "unavailable": "Niet beschikbaar"
       }
     },
     "console": {
-      "independentNote": "The independent Merchant Console uses its own sign-in and access checks."
+      "independentNote": "De onafhankelijke handelaarsconsole gebruikt een eigen aanmelding en toegangscontroles."
     },
     "disconnectDialog": {
-      "title": "Disconnect AlgaPay?",
-      "description": "Disconnecting immediately blocks new AlgaPay collection attempts from this installation.",
-      "descriptionNamed": "Disconnecting {{merchant}} immediately blocks new AlgaPay collection attempts from this installation.",
-      "historyPreserved": "Existing financial history, invoice records, and allocations are preserved. Any in-flight payments remain available for reconciliation.",
-      "cancel": "Cancel",
-      "confirm": "Disconnect AlgaPay",
-      "disconnecting": "Disconnecting..."
+      "title": "AlgaPay ontkoppelen?",
+      "description": "Ontkoppelen blokkeert direct alle nieuwe AlgaPay-incassopogingen vanaf deze installatie.",
+      "descriptionNamed": "Het ontkoppelen van {{merchant}} blokkeert direct alle nieuwe AlgaPay-incassopogingen vanaf deze installatie.",
+      "historyPreserved": "Bestaande financiële historie, factuurgegevens en toewijzingen blijven behouden. Lopende betalingen blijven beschikbaar voor afstemming.",
+      "cancel": "Annuleren",
+      "confirm": "AlgaPay ontkoppelen",
+      "disconnecting": "Ontkoppelen..."
     },
     "notices": {
-      "refreshed": "Connection status refreshed.",
-      "staleSnapshot": "The latest refresh failed. Showing the last synced capabilities and fee schedule as stale.",
-      "transferReconciled": "Installation transfer reconciled. Outbound collection is unblocked.",
-      "disconnectCompleted": "Disconnect confirmed and local credentials cleaned up.",
-      "defaultMerchantUpdated": "Default merchant updated for future obligations."
+      "refreshed": "Verbindingsstatus vernieuwd.",
+      "staleSnapshot": "De laatste vernieuwing is mislukt. De laatst gesynchroniseerde mogelijkheden en tarieven worden als verouderd weergegeven.",
+      "transferReconciled": "Installatieoverdracht afgestemd. Uitgaande incasso is weer vrijgegeven.",
+      "disconnectCompleted": "Ontkoppeling bevestigd en lokale inloggegevens opgeschoond.",
+      "defaultMerchantUpdated": "Standaardhandelaar bijgewerkt voor toekomstige verplichtingen."
     },
     "errors": {
-      "title": "Action could not be completed",
-      "generic": "The AlgaPay action could not be completed. Please try again."
+      "title": "Actie kon niet worden voltooid",
+      "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw."
     }
   }
 }
