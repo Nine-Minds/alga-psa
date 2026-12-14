@@ -3,21 +3,39 @@
 const terms = value => new Set(value.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/)
   .filter(word => word.length > 3 && !['server', 'test', 'tests', 'unit', 'packages', 'shared', 'index', 'components', 'actions'].includes(word)));
 
-export function rankTests({ tests, changed, names, distances, prior, durations }) {
+export function rankTests({ tests, changed, names, distances, directories = new Set(), prior, durations }) {
   const touched = new Set(changed);
   const vocabulary = terms([...changed, ...[...names.values()].flatMap(set => [...set])].join(' '));
   const previousFailures = new Set((prior?.failures ?? []).filter(row => row.changed.some(file => touched.has(file)))
     .flatMap(row => row.failed));
   const weights = Object.values(durations).sort((a, b) => a - b);
   const median = weights[Math.floor(weights.length / 2)] || 1;
-  return tests.map(test => {
+  const consumers = new Map();
+  const rows = tests.map(test => {
     const distance = distances.get(test);
     const hits = prior?.hits[test]?.filter(([file]) => touched.has(file)) ?? [];
+    const reads = prior?.inputs?.[test];
+    const input = reads && (reads.files.some(file => touched.has(file))
+      || reads.directories.some(dir => directories.has(dir)));
     const called = hits.some(([file, ...functions]) => functions.some(fn => names.get(file)?.has(fn)));
     const overlap = [...terms(test)].filter(term => vocabulary.has(term)).length;
-    return { test, ms: Math.max(1, durations[test] ?? median), changed: touched.has(test),
-      distance, loaded: hits.length > 0, called, previousFailure: previousFailures.has(test), overlap };
+    const row = { test, ms: Math.max(1, durations[test] ?? prior?.durations?.[test] ?? median), changed: touched.has(test),
+      distance, input, loaded: hits.length > 0, called, previousFailure: previousFailures.has(test), overlap };
+    for (const [file] of hits) {
+      if (!consumers.has(file)) consumers.set(file, []);
+      consumers.get(file).push(row);
+    }
+    return row;
   });
+  // Counterfactual only. Top-level data changes have no function name.
+  // Cover every observed module, reusing already protected tests first.
+  for (const candidates of consumers.values()) {
+    if (candidates.some(row => row.changed || row.called || row.input || row.previousFailure || row.runtimeFloor)) continue;
+    const [best] = candidates.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity)
+      || a.ms - b.ms || a.test.localeCompare(b.test));
+    best.runtimeFloor = true;
+  }
+  return rows;
 }
 
 // Keep bounded, structured evidence separate from outcomes. Prioritize source
@@ -28,12 +46,12 @@ export function changeContext(changed, names) {
     .map(file => ({ file, functions: [...names.get(file) ?? []].slice(0, 15) }));
 }
 
-const lexicalOnly = row => !row.changed && !row.loaded && !row.distance && !row.previousFailure;
+const lexicalOnly = row => !row.changed && !row.input && !row.loaded && !row.distance && !row.previousFailure;
 
 export async function scoreWithJev(client, changes, rows) {
   // Spend the first questions on the weakest evidence. Never pay to score
   // mandatory files. Keep the same retrieval set for the no-model control.
-  const candidates = rows.filter(row => !row.changed && !row.called && !row.previousFailure
+  const candidates = rows.filter(row => !row.changed && !row.input && !row.called && !row.previousFailure
       && (row.overlap || row.loaded || row.distance))
     .sort((a, b) => Number(lexicalOnly(b)) - Number(lexicalOnly(a)) || b.overlap - a.overlap
       || a.test.localeCompare(b.test)).slice(0, 100);
@@ -85,16 +103,25 @@ export function strategies(rows, fraction, fallback) {
     row.score = (row.called ? 12 : row.loaded ? 4 : 0) + (row.previousFailure ? 6 : 0)
       + (row.distance ? 6 / row.distance : 0) + Math.min(row.overlap, 3) + 5 * (row.jev ?? 0);
   }
-  const combined = new Set(select(row => row.called || row.previousFailure));
-  let remaining = budget - rows.reduce((sum, row) => sum + (combined.has(row.test) ? row.ms : 0), 0);
   const priority = row => row.score / Math.sqrt(row.ms);
-  for (const row of [...rows].sort((a, b) => priority(b) - priority(a) || a.test.localeCompare(b.test))) {
-    if (!combined.has(row.test) && row.score > 0 && row.ms <= remaining) {
-      combined.add(row.test);
-      remaining -= row.ms;
+  const ranked = [...rows].sort((a, b) => priority(b) - priority(a) || a.test.localeCompare(b.test));
+  function allocate(mandatory) {
+    const combined = new Set(select(mandatory));
+    let remaining = budget - rows.reduce((sum, row) => sum + (combined.has(row.test) ? row.ms : 0), 0);
+    for (const row of ranked) {
+      if (!combined.has(row.test) && row.score > 0 && row.ms <= remaining) {
+        combined.add(row.test);
+        remaining -= row.ms;
+      }
     }
+    return [...combined].sort();
   }
-  const plans = { imports: select(row => row.distance), combined: [...combined].sort() };
-  if (rows.some(row => row.jev !== undefined)) plans.jevShortlist = select(row => row.jev >= 0.5);
+  const protectedByHistory = row => row.called || row.previousFailure;
+  const plans = { imports: select(row => row.distance), combined: allocate(row => row.input || protectedByHistory(row)) };
+  if (rows.some(row => row.runtimeFloor)) {
+    plans.runtimeFloor = allocate(row => row.input || row.runtimeFloor || protectedByHistory(row));
+  }
+  if (rows.some(row => row.input !== undefined)) plans.combinedWithoutInputs = allocate(protectedByHistory);
+  if (rows.some(row => row.jev !== undefined)) plans.jevShortlist = select(row => row.input || row.jev >= 0.5);
   return plans;
 }

@@ -277,6 +277,22 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
 - Backend checkout tables (including `asset_checkout_settings`), engine, server actions, and derived asset API fields (`owner`, `holder`, and `physical_location` on `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `getAsset`, and `getAssetDetailBundle`) remain active regardless of flag state.
 - S37 also adds `holder_name` and `holder_client_id` to `listAssets` rows and `holder_kind`, `holder_id`, `holder_name` and `holder_client_id` to held-asset rows of `getHolderEquipment`; these are returned regardless of flag state.
 
+### 15. `alga-pay`
+Controls access to the AlgaPay payment connection and collection integration across Essentials (CE) and Pro (EE).
+
+**Affected Areas:**
+- **MSP Portal:**
+  - Billing sidebar → Invoicing → Payments link (`/msp/billing?tab=payments`, hidden when disabled or without `algapay:manage_connection`)
+  - Billing dashboard → Payments tab (`/msp/billing?tab=payments`, hidden when disabled; direct navigation falls back to the default billing tab without rendering any AlgaPay UI)
+- **Server Actions:**
+  - `packages/billing/src/actions/algapayConnectionActions.ts` (`startAlgaPayConnectionAction`, `pollAlgaPayConnectionAction`, `getAlgaPayConnectionStatusAction`, `refreshAlgaPayConnectionAction`, `reauthorizeAlgaPayConnectionAction`, `revokeAlgaPayConnectionAction`, `retryAlgaPayRemoteRevokeAction`, `listAlgaPayMerchantMappingsAction`, `setDefaultAlgaPayMerchantAction`, `initiateAlgaPayTransferAction`, `reconcileAlgaPayTransferAction`)
+
+**Behavior:**
+- Default is off (`'alga-pay': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('alga-pay', { tenantId })` so `FEATURE_FLAG_TENANTS__ALGA_PAY`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while still honoring `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=alga-pay:true` in `useFeatureFlag`.
+- When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection server action refuses before checking permissions or touching persistence.
+- When enabled: Users with `algapay:manage_connection` can access Billing → Payments in both Essentials (CE) and Pro (EE) to review terms/data sharing/fees, onboard and manage AlgaPay connections, select default merchants, handle transfer/reconciliation, and disconnect. Users without `algapay:manage_connection` do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
+
 ## Capabilities
 
 `@alga-psa/core/capability` is a registry of capability gates. `co-managed` and

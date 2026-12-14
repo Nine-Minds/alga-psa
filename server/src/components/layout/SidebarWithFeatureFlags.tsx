@@ -33,6 +33,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 const CO_MANAGED_ROOT_HREF = '/msp/co-managed';
 const CO_MANAGED_ADMINISTRATION_HREF = '/msp/co-management/administration';
+const ALGA_PAY_BILLING_HREF = '/msp/billing?tab=payments';
 /** Menu rows that exist only while the co-managed capability is served. */
 export const CO_MANAGED_GATED_HREFS: ReadonlySet<string> = new Set([CO_MANAGED_ADMINISTRATION_HREF, '/msp/tickets/customer']);
 
@@ -196,6 +197,9 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
   const marketingFlag = useFeatureFlag('marketing-module', { defaultValue: false });
   const marketingEnabled =
     typeof marketingFlag === 'boolean' ? marketingFlag : marketingFlag?.enabled ?? false;
+  const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayEnabled =
+    typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [selfHostMode, setSelfHostMode] = useState(false);
   const { hasFeature } = useTier();
@@ -342,11 +346,21 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
   );
 
   const billingSections = useMemo(
-    () => filterNavigationSectionsByPermission(
-      filterNavigationSectionsByEdition(billingNavigationSections, edition),
-      userPermissions,
-    ),
-    [edition, userPermissions],
+    () => {
+      const flagFiltered = algaPayEnabled
+        ? billingNavigationSections
+        : billingNavigationSections
+            .map((section) => ({
+              ...section,
+              items: section.items.filter((item) => item.href !== ALGA_PAY_BILLING_HREF),
+            }))
+            .filter((section) => section.items.length > 0);
+      return filterNavigationSectionsByPermission(
+        filterNavigationSectionsByEdition(flagFiltered, edition),
+        userPermissions,
+      );
+    },
+    [algaPayEnabled, edition, userPermissions],
   );
   const extensionsSections = useMemo(
     () => filterNavigationSectionsByEdition(extensionsNavigationSections, edition),

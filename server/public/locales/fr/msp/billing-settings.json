@@ -2091,5 +2091,31 @@
       "reactivated": "Liste de prix créée.",
       "withdrawn": "Liste de prix retirée."
     }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay n'est pas activé pour ce compte.",
+      "permissionDenied": "Autorisation refusée : algapay:manage_connection est requis.",
+      "invalidInput": "Requête invalide.",
+      "not_found": "Connexion AlgaPay introuvable.",
+      "no_credentials": "La connexion AlgaPay ne dispose d'aucun identifiant. Démarrez ou réautorisez la connexion.",
+      "credentials_rejected": "AlgaPay a rejeté les identifiants enregistrés. Réautorisez la connexion.",
+      "invalid_state": "Cette action n'est pas autorisée dans l'état actuel de la connexion.",
+      "identity_mismatch": "La connexion AlgaPay ne correspond pas à cette installation.",
+      "not_connected": "AlgaPay n'est pas connecté.",
+      "connection_unusable": "La connexion AlgaPay est inutilisable pour cette opération.",
+      "remote_revoke_pending": "La connexion AlgaPay précédente a toujours une déconnexion distante en attente.",
+      "no_default_merchant": "Aucun marchand AlgaPay par défaut actif n'est configuré pour ce compte.",
+      "mapping_not_active": "Cette correspondance marchand n'est pas active.",
+      "transfer_reconciliation_pending": "Un transfert d'installation est en attente de rapprochement.",
+      "immutable_routing": "Les factures déléguées existantes ne peuvent pas être redirigées vers un autre marchand ou une autre connexion.",
+      "missing_grant": "La connexion AlgaPay ne dispose pas de l'autorisation requise.",
+      "capability_disabled": "La fonctionnalité AlgaPay demandée n'est pas activée pour ce marchand.",
+      "stale_writer_generation": "Cette installation a été remplacée par une instance d'écriture autorisée plus récente. Terminez le transfert d'installation et le rapprochement.",
+      "connection_revoked": "Cette connexion AlgaPay a été révoquée.",
+      "notConfigured": "AlgaPay n'est pas configuré pour cette installation.",
+      "remote": "AlgaPay n'a pas pu être joint ou a refusé la demande. Aucune modification n'a été effectuée.",
+      "failed": "L'action AlgaPay a échoué."
+    }
   }
 }

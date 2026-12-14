@@ -35,6 +35,7 @@ export async function runShadow(prediction, readObservation, client) {
       && Number.isFinite(row.ms) && row.ms > 0 && Number.isInteger(row.overlap) && row.overlap >= 0
       && (row.distance === undefined || Number.isInteger(row.distance))
       && [row.changed, row.loaded, row.called, row.previousFailure].every(value => typeof value === 'boolean')
+      && (row.input === undefined || typeof row.input === 'boolean')
       && row.jev === undefined)) throw new Error('Invalid candidate evidence');
   const paths = new Set(changed);
   const changes = prediction.changes ?? changeContext(changed, new Map());
