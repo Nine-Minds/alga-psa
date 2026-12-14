@@ -177,9 +177,36 @@ export function assetActionErrorFrom(error: unknown): AssetActionError | null {
       if (code === 'checkout_not_found') {
         return actionError('Checkout record not found. Please refresh and try again.');
       }
+      if (code === 'checkout_not_requested') {
+        return actionError('This checkout is no longer awaiting approval. Please refresh and try again.');
+      }
+      if (code === 'approver_required') {
+        return actionError('An approving user is required to approve this checkout.');
+      }
+      if (code === 'self_approval_forbidden') {
+        return actionError('You cannot approve a checkout that you requested.');
+      }
+      if (code === 'self_custody_forbidden') {
+        return actionError('You cannot perform this action on a checkout you hold.');
+      }
+      if (code === 'checkout_not_open') {
+        return actionError('This checkout is no longer open. Please refresh and try again.');
+      }
+      if (code === 'checkin_request_forbidden') {
+        return actionError('Only the user holding this checkout can request its check-in.');
+      }
+      if (code === 'checkin_approver_required') {
+        return actionError('A check-in request is pending. A different user with checkout approval permission must complete it.');
+      }
+      if (code === 'strict_custody_disabled') {
+        return actionError('Check-in requests are only available when strict custody is on.');
+      }
       if (code === 'holder_not_found') {
         return actionError('Selected holder was not found. Please choose another holder.');
       }
+      return actionError(message);
+    }
+    if (error.name === 'LicenseServiceError' && typeof (error as { code?: unknown }).code === 'string') {
       return actionError(message);
     }
     if (message === 'Asset not found') {

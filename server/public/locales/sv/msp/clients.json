@@ -1768,7 +1768,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",

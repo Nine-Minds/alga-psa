@@ -43,6 +43,7 @@ export {
   AMP_EXCLUSION_REASONS,
   AMP_CHECKOUT_ITEM_KINDS,
   AMP_CHECKOUT_HOLDER_KINDS,
+  AMP_STOCK_ROLES,
 } from './types';
 export type {
   AmpExclusionReason,
@@ -64,6 +65,10 @@ export type {
   AmpCatalogPriceRecord,
   AmpVendorProductRecord,
   AmpCheckoutRecord,
+  AmpLicenseRecord,
+  AmpStockLocationRecord,
+  AmpProductStockRecord,
+  AmpStockRole,
   AmpExternalIdentifierRecord,
   AmpCustomFieldValueRecord,
   AmpPackageDiagnosticRecord,

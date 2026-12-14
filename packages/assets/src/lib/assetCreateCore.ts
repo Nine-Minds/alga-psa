@@ -14,6 +14,7 @@ import { getAuthorizedAssetGroupSummary, getAssetGroupSummary } from './assetGro
 import { assertBillingProfileForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import { ASSET_CONTACT_UNAVAILABLE_MESSAGE, ASSET_VENDOR_UNAVAILABLE_MESSAGE } from './assetValidationMessages';
 import { getAssetImportSources } from './assetImportSources';
+import { hydrateAssetIdentityDetails } from './assetIdentityDerivation';
 import { resolveEffectiveAssetClientIdForWrite } from './tenantOwnClient';
 
 export type AssetExtensionType = WorkstationAsset | NetworkDeviceAsset | ServerAsset | MobileDeviceAsset | PrinterAsset;
@@ -313,6 +314,13 @@ export function formatAssetForOutput(asset: any): Asset {
         } : undefined,
         // Ensure relationships is always an array
         relationships: Array.isArray(asset.relationships) ? asset.relationships : [],
+        // Preserve derived identity fields when loaded (FR-M M3)
+        ...(asset.ownership !== undefined ? { ownership: asset.ownership } : {}),
+        ...(asset.owner !== undefined ? { owner: asset.owner } : {}),
+        ...(asset.holder_kind !== undefined ? { holder_kind: asset.holder_kind ?? null } : {}),
+        ...(asset.holder_id !== undefined ? { holder_id: asset.holder_id ?? null } : {}),
+        ...(asset.holder !== undefined ? { holder: asset.holder } : {}),
+        ...(asset.physical_location !== undefined ? { physical_location: asset.physical_location } : {}),
         // Preserve import provenance when loaded
         ...(Array.isArray(asset.import_sources) ? { import_sources: asset.import_sources } : {}),
 
@@ -603,6 +611,14 @@ export async function getAssetWithExtensions(
     // FR-K K7 / FR-J J8: import provenance from migration_identity_mappings.
     const importSources = await getAssetImportSources(knex, tenant, asset_id);
 
+    // FR-M M3: derive owner, accountable holder, and physical location separately.
+    const identityByAsset = await hydrateAssetIdentityDetails(knex, tenant, [asset], {
+        authUser: groupSummaryUser ?? null,
+        trustedAssetHolderRead: trustedGroupSummaryRead,
+        closedFields,
+    });
+    const derivedIdentity = identityByAsset.get(asset.asset_id) ?? {};
+
     // Get extension table data if applicable
     const extensionData = await getExtensionData(knex, tenant, asset_id, asset.asset_type);
 
@@ -640,6 +656,7 @@ export async function getAssetWithExtensions(
     // Transform the data
     const transformedAsset: Asset = {
         ...asset,
+        ...derivedIdentity,
         client: {
             client_id: asset.client_id,
             client_name: asset.client_name || ''

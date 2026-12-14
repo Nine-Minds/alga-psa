@@ -425,7 +425,8 @@
       "group": "Grupa",
       "groupSharedWorkspace": "{{name}} · wspólne stanowisko",
       "groupBundle": "{{name}} · zestaw",
-      "importedFrom": "Zaimportowano z"
+      "importedFrom": "Zaimportowano z",
+      "heldBy": "Posiadacz"
     },
     "typeDetails": {
       "workstation": "Szczegóły stacji roboczej",
@@ -653,13 +654,16 @@
       "validation": "Popraw wyróżnione pola przed zapisaniem.",
       "contactsLoadFailed": "Nie można załadować kontaktów tego klienta",
       "mspDefaultCompanyMissing": "Dla Twojej organizacji nie skonfigurowano domyślnej firmy. Ustaw domyślną firmę w ustawieniach przed zapisaniem zasobu należącego do MSP.",
-      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy."
+      "mspDefaultCompanyLoadFailed": "Nie udało się wczytać rekordu domyślnej firmy.",
+      "holderSaveFailed": "Zasób zapisano, ale posiadacz nie został zmieniony: {{message}}",
+      "holderSaveFailedCreate": "Zasób {{tag}} został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "actions": {
       "viewClient": "Zobacz klienta",
       "manageClientLocations": "Zarządzaj lokalizacjami klientów",
       "saveChanges": "Zapisz zmiany",
-      "createVendor": "Utwórz dostawcę"
+      "createVendor": "Utwórz dostawcę",
+      "clearHolder": "Wyczyść posiadacza"
     },
     "alerts": {
       "noLocationsSaved": "Ten klient nie ma jeszcze żadnych zapisanych lokalizacji. Użyj wpisu niestandardowego lub utwórz go na podstawie rekordu klienta."
@@ -715,7 +719,8 @@
       "purchaseCost": "Koszt zakupu",
       "orderNumber": "Nr zamówienia",
       "billingProfile": "Profil rozliczeniowy",
-      "ownership": "Własność"
+      "ownership": "Własność",
+      "heldBy": "Posiadacz"
     },
     "placeholders": {
       "loadingClients": "Ładowanie klientów…",
@@ -771,7 +776,8 @@
     "additionalFields": "Pola dodatkowe",
     "help": {
       "assignedTo": "W portalu klienta osoby z ograniczoną widocznością widzą to urządzenie tylko wtedy, gdy jest przypisane do nich lub do osoby im podlegającej.",
-      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}})."
+      "mspOwnedClient": "Zasoby należące do MSP są przypisane do Twojej firmy ({{companyName}}).",
+      "heldBy": "Zapisanie wydaje zasób temu posiadaczowi. Wyczyść pole, aby przyjąć zasób z powrotem."
     },
     "ownership": {
       "client": "Własność klienta",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Nie udało się pobrać klientów",
-      "createFailed": "Nie udało się utworzyć zasobu"
+      "createFailed": "Nie udało się utworzyć zasobu",
+      "holderCheckoutFailed": "Zasób został utworzony, ale nie udało się go wydać: {{message}}"
     },
     "validation": {
       "client": "Klient",
@@ -1928,7 +1935,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} osób",
     "billingProfile": "Profil rozliczeniowy",
     "lastAudited": "Ostatni audyt",
-    "importedFrom": "Zaimportowano z"
+    "importedFrom": "Zaimportowano z",
+    "owner": "Właściciel",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Lokalizacja fizyczna",
+    "inCustody": "W przechowaniu"
   },
   "assetTimeline": {
     "title": "Oś czasu",
@@ -2414,7 +2425,9 @@
       "printLabel": "Drukuj etykietę zasobu",
       "openAsset": "Otwórz zasób",
       "close": "Zamknij",
-      "inCustodyOption": "{{asset}} — W przechowaniu: {{location}}"
+      "inCustodyOption": "{{asset}} — W przechowaniu: {{location}}",
+      "transferPrompt": "Możesz przenieść ten zasób do klienta tego zgłoszenia i go przyjąć. Klient zasobu zmieni się, a zmiana zostanie zapisana w jego historii. Wymagane jest uprawnienie do aktualizacji zasobu.",
+      "transferConfirm": "Przenieś do tego klienta i przyjmij"
     },
     "photos": {
       "limit": "Do 20 zdjęć, łącznie 10 MB. Zdjęcia są ukryte przed klientami.",
@@ -2579,7 +2592,8 @@
       "user": "Użytkownik",
       "location": "Lokalizacja",
       "asset": "Zasób",
-      "client": "Klient"
+      "client": "Klient",
+      "internal": "Wewnętrzni"
     },
     "acceptance": {
       "pending": "Oczekuje na akceptację",
@@ -2606,7 +2620,9 @@
       "transfer": "Przekaż"
     },
     "badges": {
-      "overdue": "Po terminie"
+      "overdue": "Po terminie",
+      "requested": "Zgłoszono wniosek",
+      "rejected": "Odrzucone"
     },
     "states": {
       "open": "Otwarte"
@@ -2624,6 +2640,7 @@
       "submit": "Wydaj",
       "submitting": "Wydawanie...",
       "success": "Zasób został wydany",
+      "requested": "Wydanie zgłoszone – oczekuje na zatwierdzenie",
       "emptyAssets": "Brak innych zasobów dostępnych dla tego klienta",
       "placeholders": {
         "selectUser": "Wybierz użytkownika",
@@ -2644,7 +2661,9 @@
       "transferSubmit": "Przekaż",
       "transferring": "Przekazywanie...",
       "transferSuccess": "Zasób przekazany",
-      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi."
+      "clientOwnedClientHint": "Zasoby należące do klienta mogą być wydawane wyłącznie ich własnemu klientowi.",
+      "emailHolderLabel": "Wyślij e-mail do posiadacza",
+      "checkOutToOwnClient": "Wydaj dla {{client}}"
     },
     "checkIn": {
       "title": "Przyjmij zwrot zasobu",
@@ -2661,7 +2680,8 @@
       },
       "errors": {
         "failed": "Nie udało się przyjąć zwrotu zasobu."
-      }
+      },
+      "emailHolderLabel": "Wyślij e-mail do posiadacza"
     },
     "panel": {
       "title": "Wydania",
@@ -2679,6 +2699,33 @@
         "checkedIn": "Zwrócono",
         "details": "Szczegóły"
       }
+    },
+    "internal": {
+      "usersGroup": "Użytkownicy MSP",
+      "contactsGroup": "Kontakty firmy",
+      "placeholder": "Wybierz użytkownika MSP lub kontakt firmy",
+      "search": "Szukaj osób...",
+      "empty": "Nie znaleziono osób wewnętrznych"
+    },
+    "requests": {
+      "pendingApproval": "Wniosek złożony, oczekuje na zatwierdzenie",
+      "requestedBy": "Wnioskujący: {{name}}",
+      "approve": "Zatwierdź",
+      "reject": "Odrzuć",
+      "approveSuccess": "Wydanie zatwierdzone",
+      "approveFailed": "Nie udało się zatwierdzić wydania.",
+      "rejectTitle": "Odrzuć wniosek o wydanie",
+      "rejectNoteLabel": "Powód odrzucenia",
+      "rejectNoteRequired": "Podaj powód odrzucenia wniosku.",
+      "rejectConfirm": "Odrzuć wniosek",
+      "rejectSuccess": "Wniosek odrzucony",
+      "rejectFailed": "Nie udało się odrzucić wniosku.",
+      "requestCheckin": "Poproś o zwrot",
+      "checkinRequestSuccess": "Zgłoszono prośbę o zwrot",
+      "checkinRequestFailed": "Nie udało się zgłosić prośby o zwrot.",
+      "checkinPending": "Prośba o zwrot zgłoszona, oczekuje na zatwierdzającego",
+      "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}",
+      "rejectionReason": "Powód: {{note}}"
     }
   },
   "holderEquipment": {
@@ -2755,6 +2802,144 @@
         "accessories": "Brak obecnie posiadanych akcesoriów.",
         "components": "Brak komponentów zainstalowanych w posiadanych zasobach."
       }
+    },
+    "heldBy": "Posiadacz"
+  },
+  "licenses": {
+    "title": "Licencje",
+    "mspInternal": "Wewnętrzna MSP",
+    "loading": "Ładowanie licencji...",
+    "backToList": "Wszystkie licencje",
+    "search": "Szukaj licencji",
+    "empty": "Nie znaleziono licencji.",
+    "noExpiry": "Brak daty wygaśnięcia",
+    "yes": "Tak",
+    "no": "Nie",
+    "seatsUsedTitle": "Wykorzystane stanowiska: {{used}} z {{total}}",
+    "filters": {
+      "client": "Klient"
+    },
+    "columns": {
+      "name": "Licencja",
+      "client": "Klient",
+      "seats": "Stanowiska",
+      "expires": "Wygasa",
+      "actions": "Akcje"
+    },
+    "expiry": {
+      "expired": "Wygasła",
+      "expiringSoon": "Wkrótce wygasa"
+    },
+    "actions": {
+      "create": "Utwórz licencję",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "cancel": "Anuluj",
+      "checkOutSeat": "Wydaj stanowisko",
+      "checkInSeat": "Przyjmij zwrot"
+    },
+    "errors": {
+      "deleteFailed": "Nie udało się usunąć licencji.",
+      "loadFailed": "Nie można załadować licencji.",
+      "seatsLoadFailed": "Nie można załadować posiadaczy stanowisk."
+    },
+    "delete": {
+      "title": "Usuń licencję",
+      "message": "Usunąć „{{name}}”? Tej operacji nie można cofnąć. Nie można usuwać licencji z wydanymi stanowiskami."
+    },
+    "toast": {
+      "created": "Licencja utworzona",
+      "updated": "Licencja zaktualizowana",
+      "deleted": "Licencja usunięta",
+      "seatCheckedOut": "Stanowisko wydane",
+      "seatCheckedIn": "Zwrot stanowiska przyjęty"
+    },
+    "form": {
+      "createTitle": "Utwórz licencję",
+      "editTitle": "Edytuj licencję",
+      "create": "Utwórz licencję",
+      "save": "Zapisz zmiany",
+      "saving": "Zapisywanie...",
+      "name": "Nazwa licencji",
+      "client": "Klient",
+      "clientPlaceholder": "Wewnętrzna MSP (brak klienta)",
+      "seats": "Stanowiska",
+      "manufacturer": "Producent",
+      "vendor": "Dostawca",
+      "noVendor": "Brak dostawcy",
+      "licensedToName": "Licencjobiorca (nazwa)",
+      "licensedToEmail": "Licencjobiorca (e-mail)",
+      "purchaseDate": "Data zakupu",
+      "orderNumber": "Numer zamówienia",
+      "purchaseCost": "Koszt zakupu",
+      "currency": "Waluta",
+      "expirationDate": "Data wygaśnięcia",
+      "reassignable": "Stanowiska można przypisać ponownie (po przyjęciu zwrotu)",
+      "notes": "Notatki",
+      "productKey": "Klucz produktu",
+      "newProductKey": "Zastąp klucz produktu (pozostaw puste, aby zachować)",
+      "currentKey": "Bieżący klucz produktu:",
+      "removeKey": "Usuń zapisany klucz produktu",
+      "errors": {
+        "nameRequired": "Wpisz nazwę licencji.",
+        "seatsInvalid": "Liczba stanowisk musi być liczbą całkowitą nie mniejszą niż 1.",
+        "saveFailed": "Nie udało się zapisać licencji."
+      }
+    },
+    "productKey": {
+      "reveal": "Pokaż",
+      "hide": "Ukryj",
+      "none": "Brak zapisanego klucza produktu",
+      "revealFailed": "Nie można wyświetlić klucza produktu."
+    },
+    "fields": {
+      "seats": "Stanowiska",
+      "expires": "Wygasa",
+      "reassignable": "Można przypisać ponownie",
+      "purchaseCost": "Koszt zakupu",
+      "manufacturer": "Producent",
+      "vendor": "Dostawca",
+      "software": "Oprogramowanie",
+      "orderNumber": "Numer zamówienia",
+      "purchaseDate": "Data zakupu",
+      "licensedTo": "Licencjobiorca",
+      "productKey": "Klucz produktu",
+      "notes": "Notatki"
+    },
+    "seatTable": {
+      "title": "Posiadacze stanowisk",
+      "holder": "Posiadacz",
+      "checkedOut": "Wydano",
+      "expectedCheckin": "Planowany zwrot",
+      "note": "Notatka",
+      "actions": "Akcje",
+      "empty": "Żadne stanowisko nie jest wydane.",
+      "consumedNote": "Ta licencja nie może być przypisana ponownie: stanowisko jest zużywane w momencie wydania i nie można przyjąć jego zwrotu."
+    },
+    "checkOut": {
+      "title": "Wydaj stanowisko",
+      "submit": "Wydaj stanowisko",
+      "noSeatsTooltip": "Wszystkie stanowiska są wydane. Najpierw przyjmij zwrot stanowiska.",
+      "errors": {
+        "holderKind": "Stanowiska można wydawać tylko kontaktowi, użytkownikowi lub zasobowi."
+      }
+    },
+    "checkIn": {
+      "title": "Przyjmij zwrot stanowiska",
+      "submit": "Przyjmij zwrot stanowiska",
+      "submitting": "Przyjmowanie zwrotu...",
+      "summary": "Zwróć stanowisko licencji {{license}}.",
+      "summaryWithHolder": "Przyjmij zwrot stanowiska licencji {{license}} należącego do: {{holder}}.",
+      "noteLabel": "Notatka",
+      "notePlaceholder": "Opcjonalna notatka o zwrocie",
+      "errors": {
+        "failed": "Nie udało się przyjąć zwrotu stanowiska."
+      }
+    },
+    "assetCard": {
+      "title": "Stanowiska licencji",
+      "checkedOut": "Wydano {{date}}",
+      "expectedCheckin": "termin zwrotu: {{date}}"
     }
   }
 }

@@ -3239,7 +3239,10 @@
         "service_categories": "Catégories de service",
         "document_folder_rules": "Règles des dossiers de documents",
         "knowledge_article_clients": "Restrictions de clients des articles de la base de connaissances",
-        "checkouts": "Attributions"
+        "checkouts": "Attributions",
+        "licenses": "Licences",
+        "stock_locations": "Emplacements de stock",
+        "product_stock": "Stock de produits"
       },
       "states": {
         "uploaded": "Téléversée",
@@ -3287,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Certains montants de produits n’ont pas de devise et ce locataire n’a pas de devise de facturation par défaut ; définissez-en une dans les paramètres de facturation ou ajoutez une colonne de devise.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Le client par défaut configuré n’existe pas dans ce locataire.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produits correspondant à un SKU existant : {{count}}. Ils seront associés et conservés sans modification, sans nouvelle création.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Produits existants qui seront suivis en stock avec le rôle Snipe-IT : {{count}}. Leur stock à l'emplacement associé est fixé à la quantité Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Lignes du tarif fournisseur sans produit existant ou préparé correspondant à leur SKU : {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Enregistrements sans organisation ({{entity}}) : {{count}}. Configurez un client par défaut pour ces enregistrements.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Sites ignorés faute de ligne d’adresse, de ville ou de code pays à deux lettres : {{count}}. Leurs clients, contacts, tickets et actifs sont tout de même importés.",
@@ -3314,7 +3318,7 @@
         "unknown": "Cet import n’a pas pu être préparé."
       },
       "snipeIt": {
-        "instructions": "Connectez-vous à Snipe-IT via l'API en lecture seule pour récupérer les sociétés, sites, utilisateurs, catégories, fabricants, modèles, statuts, fournisseurs, matériels avec champs personnalisés, attributions ouvertes et historique d'activité — ou importez les fichiers JSON enregistrés avec alga-migrate snipeit pull.",
+        "instructions": "Connectez-vous à Snipe-IT via l'API en lecture seule pour récupérer les sociétés, sites, utilisateurs, catégories, fabricants, modèles, statuts, fournisseurs, matériels avec champs personnalisés, attributions ouvertes, historique d'activité, licences avec leurs postes, accessoires, consommables et composants — ou importez les fichiers JSON enregistrés avec alga-migrate snipeit pull.",
         "modeLabel": "Méthode d'importation",
         "modeApi": "Se connecter à l'API Snipe-IT (lecture seule)",
         "modeFiles": "Téléverser des fichiers JSON Snipe-IT extraits",
@@ -3322,7 +3326,7 @@
         "apiTokenLabel": "Jeton API",
         "tokenSecurityHint": "Utilisé une seule fois pour des requêtes GET en lecture seule lors de cette extraction. Jamais stocké, journalisé ni inclus dans le paquet de migration.",
         "accountHelp": "Conservez la même clé lors des réimportations depuis cette instance Snipe-IT afin que les actifs appariés gardent leur identité source.",
-        "omissions": "Le matériel est rapproché des appareils synchronisés par RMM existants avant toute écriture. Les licences, accessoires, consommables et composants sont importés séparément.",
+        "omissions": "Le matériel est rapproché des appareils synchronisés par RMM existants avant toute écriture. Les licences sont importées avec les détenteurs de leurs postes ; les accessoires, consommables et composants sont importés comme stock dans un emplacement de stock par site Snipe-IT. Les clés de produit ne sont jamais récupérées.",
         "pulling": "Récupération depuis Snipe-IT…",
         "connectSubmit": "Récupérer et lancer l'importation"
       }
@@ -5221,6 +5225,42 @@
       "noPrefixes": "Aucun préfixe client pour l’instant.",
       "openMenu": "Ouvrir le menu",
       "inactive": "Inactif"
+    },
+    "checkout": {
+      "title": "Paramètres d’attribution",
+      "description": "Configurez les durées d’emprunt par défaut, les notifications aux détenteurs et l’accord d’acceptation versionné pour les attributions d’actifs.",
+      "loadFailed": "Impossible de charger les paramètres d’attribution des actifs.",
+      "saveFailed": "Impossible d’enregistrer les paramètres d’attribution des actifs.",
+      "saved": "Paramètres d’attribution enregistrés",
+      "readOnly": "Vous pouvez consulter les paramètres d’attribution. Les modifier nécessite l’autorisation de mettre à jour les paramètres système.",
+      "defaultPeriodLabel": "Durée d’attribution par défaut (jours)",
+      "defaultPeriodPlaceholder": "Durée illimitée",
+      "defaultPeriodHelp": "Laissez vide pour des attributions sans date de retour par défaut.",
+      "reminderLeadLabel": "Délai de rappel (jours avant l’échéance)",
+      "reminderLeadPlaceholder": "Désactivé",
+      "reminderLeadHelp": "Envoie des rappels de retour ce nombre de jours avant la date d’échéance. Laissez vide pour désactiver les rappels.",
+      "defaultRequiresAcceptanceLabel": "Activer « Acceptation requise » par défaut",
+      "defaultRequiresAcceptanceHelp": "Lorsqu’activé, les nouvelles attributions exigent par défaut que le détenteur accepte l’accord.",
+      "emailOnCheckoutLabel": "Envoyer un e-mail aux détenteurs à l’attribution",
+      "emailOnCheckoutHelp": "Envoie un accusé par e-mail aux contacts et membres du personnel lorsqu’un équipement est attribué.",
+      "emailOnCheckinLabel": "Envoyer un e-mail aux détenteurs au retour",
+      "emailOnCheckinHelp": "Envoie un accusé par e-mail aux contacts et membres du personnel lorsqu’un équipement est restitué.",
+      "notifyEffectiveHolderLabel": "Notifier le détenteur effectif",
+      "notifyEffectiveHolderHelp": "S’applique aux équipements détenus par un actif ou un site : notifie également le contact effectif résolu lorsqu’il existe.",
+      "agreementTextLabel": "Texte de l’accord d’acceptation",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Mis à jour le {{date}}",
+      "agreementTextPlaceholder": "Saisissez le texte de l’accord affiché aux détenteurs lorsqu’une acceptation est requise...",
+      "agreementTextHelp": "Modifier le texte de l’accord incrémente sa version. Chaque demande d’acceptation enregistre la version et le texte exacts affichés.",
+      "validation": {
+        "defaultPeriodRange": "La durée d’attribution par défaut doit être un entier compris entre 1 et 3650 jours, ou rester vide.",
+        "reminderLeadRange": "Le délai de rappel doit être un entier compris entre 1 et 365 jours, ou rester vide.",
+        "agreementTooLong": "Le texte de l’accord d’acceptation ne peut pas dépasser 50 000 caractères."
+      },
+      "errors": {
+        "readDenied": "Autorisation refusée : impossible d’afficher les paramètres d’attribution des actifs",
+        "updateDenied": "Autorisation refusée : impossible de mettre à jour les paramètres d’attribution des actifs"
+      }
     }
   },
   "managedRole": {

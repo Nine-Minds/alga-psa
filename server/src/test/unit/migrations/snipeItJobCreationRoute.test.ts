@@ -224,7 +224,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     expect(await rateLimitedResp.json()).toEqual({ error: 'AMP_SNIPEIT_RATE_LIMITED' });
   }, 15_000);
 
-  it('pulls all 10 feeds via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
+  it('pulls every Snipe-IT feed via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
     const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
     const seenHeaders: string[] = [];
     const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -252,11 +252,15 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     );
 
     expect(created).toEqual({ migrationJobId: 'job-snipeit-1', state: 'uploaded' });
-    expect(seenHeaders).toHaveLength(10);
+    // 14 top-level list requests; the per-license/accessory/consumable/component child lists
+    // are only requested for parents that exist, and this instance has none.
+    expect(seenHeaders).toHaveLength(14);
     expect(seenHeaders.every((h) => h === `Bearer ${SECRET_TOKEN}`)).toBe(true);
 
-    // All 10 feeds stored as system-artifact JSON with ZERO credential leakage
-    expect(hoisted.uploadedFeeds).toHaveLength(10);
+    // All 18 feeds (part 1 and part 2) stored as system-artifact JSON with ZERO credential leakage
+    expect(hoisted.uploadedFeeds).toHaveLength(18);
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('licenses.json');
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('component_assets.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('hardware.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('activity.json');
     for (const feed of hoisted.uploadedFeeds) {
@@ -311,5 +315,37 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
         update: expect.objectContaining({ state: 'failed', failure_code: 'scheduling_failed' }),
       },
     ]);
+  });
+
+  it('produces identical deterministic source_account_key and namespace across two pulls of the same Snipe-IT instance', async () => {
+    const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
+    const { mspManagerImportNamespace } = await import('@alga-psa/jobs/lib/migrations/mspManagerUpload');
+    const mockFetch = (async () =>
+      new Response(JSON.stringify({ total: 0, rows: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+
+    await createSnipeItApiMigrationJob(
+      { fn: { now: () => 'now()' } } as never,
+      'tenant-snipeit',
+      'user-snipeit',
+      { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
+    );
+    await createSnipeItApiMigrationJob(
+      { fn: { now: () => 'now()' } } as never,
+      'tenant-snipeit',
+      'user-snipeit',
+      { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
+    );
+
+    expect(hoisted.inserted).toHaveLength(2);
+    const key1 = String(hoisted.inserted[0].source_account_key);
+    const key2 = String(hoisted.inserted[1].source_account_key);
+    expect(key1).toBe('default');
+    expect(key2).toBe(key1);
+    expect(mspManagerImportNamespace('tenant-snipeit', key1)).toBe(
+      mspManagerImportNamespace('tenant-snipeit', key2),
+    );
   });
 });

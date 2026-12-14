@@ -797,3 +797,90 @@ describe('AMP services and catalog_prices entities', () => {
     expect(dangling.valid).toBe(false);
   });
 });
+
+describe('AMP licenses, stock_locations and product_stock entities (S21)', () => {
+  const ids = { source_record_id: 's', external_identifier_namespace: 'snipeit:demo' };
+  const org = { package_record_id: 'org-1', ...ids, name: 'Acme' };
+  const product = { package_record_id: 'prod-1', ...ids, name: 'USB Mouse' };
+  const location = { package_record_id: 'stock-1', ...ids, organization_package_record_id: 'org-1', name: 'Acme HQ' };
+  const license = { package_record_id: 'lic-1', ...ids, organization_package_record_id: 'org-1', name: 'Office', seats: 5, expiration_date: '2027-01-01' };
+  const baseCheckout = {
+    ...ids,
+    holder_kind: 'user',
+    holder_user_email: 'tech@msp.example',
+    checked_out_at: '2026-01-01T00:00:00Z',
+    is_open: 1,
+  };
+
+  function build(rows: Record<string, unknown[]>, mutate?: (dbPath: string) => void) {
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest(), rows as never);
+    if (mutate) {
+      const zip = new AdmZip(path);
+      const dbPath = join(workDir, `mutate-${++fileCounter}.sqlite`);
+      writeFileSync(dbPath, zip.readFile('data.sqlite')!);
+      mutate(dbPath);
+      zip.updateFile('data.sqlite', readFileSync(dbPath));
+      zip.writeZip(path);
+      unlinkSync(dbPath);
+    }
+    return validateAmpPackage(path);
+  }
+
+  it('validates licenses, stock locations, product stock and kind-aware checkout items', () => {
+    const result = build({
+      organizations: [org],
+      products: [product],
+      licenses: [license],
+      stock_locations: [location],
+      product_stock: [{ package_record_id: 'ps-1', ...ids, product_package_record_id: 'prod-1', stock_location_package_record_id: 'stock-1', stock_role: 'accessory', quantity_on_hand: 4 }],
+      checkouts: [
+        { package_record_id: 'co-lic', ...baseCheckout, item_kind: 'license', item_package_record_id: 'lic-1' },
+        { package_record_id: 'co-prod', ...baseCheckout, item_kind: 'product', item_package_record_id: 'prod-1', stock_location_package_record_id: 'stock-1', quantity: 2 },
+      ],
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.rowCounts.licenses).toBe(1);
+    expect(result.rowCounts.product_stock).toBe(1);
+  });
+
+  it('rejects a checkout item that resolves in the wrong table, a product checkout without a stock location, and bad stock values', () => {
+    const result = build({
+      organizations: [org],
+      products: [product],
+      licenses: [license],
+      stock_locations: [location],
+      product_stock: [{ package_record_id: 'ps-1', ...ids, product_package_record_id: 'prod-1', stock_location_package_record_id: 'stock-1', stock_role: 'gadget', quantity_on_hand: -1 }],
+      checkouts: [
+        // a license id used as an asset item
+        { package_record_id: 'co-wrong', ...baseCheckout, item_kind: 'asset', item_package_record_id: 'lic-1' },
+        { package_record_id: 'co-nostock', ...baseCheckout, item_kind: 'product', item_package_record_id: 'prod-1' },
+      ],
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', table: 'checkouts', recordId: 'co-wrong', field: 'item_package_record_id' }));
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ table: 'checkouts', recordId: 'co-nostock', field: 'stock_location_package_record_id' }));
+    expect(result.diagnostics.filter((d) => d.table === 'product_stock').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('still validates a checkouts table written before the stock_location column existed', () => {
+    const result = build(
+      {
+        organizations: [org],
+        assets: [{ package_record_id: 'asset-1', ...ids, name: 'Laptop' }],
+        checkouts: [{ package_record_id: 'co-1', ...baseCheckout, item_kind: 'asset', item_package_record_id: 'asset-1' }],
+      },
+      (dbPath) => {
+        const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
+          DatabaseSync: new (p: string) => { exec(sql: string): void; close(): void };
+        };
+        const sqlite = new DatabaseSync(dbPath);
+        sqlite.exec('ALTER TABLE checkouts DROP COLUMN stock_location_package_record_id');
+        sqlite.close();
+      },
+    );
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+});

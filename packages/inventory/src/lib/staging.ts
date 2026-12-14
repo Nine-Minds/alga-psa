@@ -706,7 +706,7 @@ export async function releaseAllProjectClaims(
 // Install
 
 export type InstallLineResult =
-  | { staging_line_id: string; ok: true; project_material_id: string | null }
+  | { staging_line_id: string; ok: true; project_material_id: string | null; warnings?: string[] }
   | { staging_line_id: string; ok: false; message: string; stockConflict?: StockConflictResult['stockConflict'] };
 
 /**
@@ -764,11 +764,21 @@ export async function installLines(
       // Each line is atomic on its own. Handed a transaction (tests, composed callers), the line runs
       // in a savepoint of it; handed a knex instance, addMaterial opens the line's own transaction.
       const isTransaction = typeof (db as unknown as { commit?: unknown }).commit === 'function';
+      // Asset-link problems land here from addMaterial's after-commit hook. With a knex instance the hook has
+      // run once withTransaction resolves; in a savepoint it defers to the owning transaction, so the array is
+      // attached by reference and is complete only after that transaction commits.
+      const assetWarnings: string[] = [];
+      const internal = { fromStagingLineId: id, assetWarnings };
       const material = isTransaction
         ? await (db as unknown as Knex.Transaction).transaction((sp) =>
-            addMaterial(sp as unknown as Knex, tenant, materialInput, performedBy, { fromStagingLineId: id }))
-        : await withTransaction(db, (trx) => addMaterial(trx, tenant, materialInput, performedBy, { fromStagingLineId: id }));
-      results.push({ staging_line_id: id, ok: true, project_material_id: (material as { project_material_id: string }).project_material_id });
+            addMaterial(sp as unknown as Knex, tenant, materialInput, performedBy, internal))
+        : await withTransaction(db, (trx) => addMaterial(trx, tenant, materialInput, performedBy, internal));
+      results.push({
+        staging_line_id: id,
+        ok: true,
+        project_material_id: (material as { project_material_id: string }).project_material_id,
+        ...(isTransaction || assetWarnings.length ? { warnings: assetWarnings } : {}),
+      });
     } catch (error) {
       const conflict = stockConflictResultFrom(error);
       if (conflict) {

@@ -6,23 +6,22 @@ import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
+import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import { getInvoiceAutopayContextsForTenant, chargeInvoiceWithAutopayNow, type InvoiceAutopayContext } from '../services/autopayBridge';
 
 export type { PaymentLinkErrorCode } from './paymentLinkError';
-
-function isEnterpriseBuild(): boolean {
-  return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-}
 
 async function loadEnterprisePayments(): Promise<{
   PaymentService: any;
   createStripePaymentProvider: any;
 } | null> {
   try {
-    const mod = await import('@enterprise/lib/payments');
+    const mod = await loadEnterprisePaymentsModule();
+    if (!mod) return null;
     return {
-      PaymentService: (mod as any).PaymentService,
-      createStripePaymentProvider: (mod as any).createStripePaymentProvider,
+      PaymentService: mod.PaymentService,
+      createStripePaymentProvider: mod.createStripePaymentProvider,
     };
   } catch (error) {
     if (isEnterpriseBuild()) {
@@ -153,6 +152,16 @@ export async function hasEnabledPaymentProvider(): Promise<boolean> {
   );
 }
 
+/**
+ * One collector per invoice: a delegated (algapay) invoice never gets a direct
+ * Checkout session. No invoice fields are passed, so only the delegation guard
+ * applies and today's eligibility behavior is untouched.
+ */
+async function directCheckoutAllowed(tenantId: string, invoiceId: string): Promise<boolean> {
+  const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, skipProviderProbe: true });
+  return owner !== 'algapay';
+}
+
 export async function getOrCreateInvoicePaymentLink(
   invoiceId: string
 ): Promise<PaymentLinkResult | null> {
@@ -160,6 +169,7 @@ export async function getOrCreateInvoicePaymentLink(
   if (!tenantId) return null;
   const configured = await getConfiguredPaymentService(tenantId);
   if (!configured) return null;
+  if (!await directCheckoutAllowed(tenantId, invoiceId)) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
     configured.service.getOrCreatePaymentLink(invoiceId)
@@ -211,6 +221,7 @@ export async function getInvoicePaymentLinkUrlForEmail(
     configured.service.getPaymentSettings()
   );
   if (!settings?.paymentLinksInEmails) return null;
+  if (!await directCheckoutAllowed(tenantId, invoiceId)) return null;
 
   const link = await runPaymentServiceCall('Failed to create payment link', () =>
     configured.service.getOrCreatePaymentLink(invoiceId)

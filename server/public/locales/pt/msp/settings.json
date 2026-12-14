@@ -3239,7 +3239,10 @@
         "service_categories": "Categorias de serviço",
         "document_folder_rules": "Regras de pastas de documentos",
         "knowledge_article_clients": "Restrições de clientes dos artigos da base de conhecimento",
-        "checkouts": "Empréstimos"
+        "checkouts": "Empréstimos",
+        "licenses": "Licenças",
+        "stock_locations": "Locais de estoque",
+        "product_stock": "Estoque de produtos"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3287,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Alguns valores de produtos não têm moeda e este tenant não tem uma moeda de faturamento padrão; defina uma nas configurações de faturamento ou adicione uma coluna de moeda.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "O cliente padrão configurado não existe neste tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produtos correspondentes a um SKU existente: {{count}}. Eles serão vinculados e mantidos sem alterações, sem nova criação.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Produtos existentes que passarão a ter estoque controlado com a função do Snipe-IT: {{count}}. O estoque deles no local vinculado é definido para a quantidade do Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Linhas da lista de preços do fornecedor sem produto existente ou preparado correspondente ao SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locais ignorados por não terem linha de endereço, cidade ou código de país de duas letras: {{count}}. Os clientes, contatos, tickets e ativos deles são importados mesmo assim.",
@@ -3314,7 +3318,7 @@
         "unknown": "Não foi possível preparar esta importação."
       },
       "snipeIt": {
-        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos e histórico de atividades — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
+        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos, histórico de atividades, licenças com assentos, acessórios, consumíveis e componentes — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
         "modeLabel": "Método de importação",
         "modeApi": "Conectar à API do Snipe-IT (somente leitura)",
         "modeFiles": "Enviar arquivos JSON do Snipe-IT baixados",
@@ -3322,7 +3326,7 @@
         "apiTokenLabel": "Token de API",
         "tokenSecurityHint": "Usado uma única vez para requisições GET somente leitura durante esta coleta. Nunca é armazenado, registrado nem incluído no pacote de migração.",
         "accountHelp": "Mantenha a mesma chave ao reimportar desta instância do Snipe-IT para que os ativos correspondidos preservem sua identidade de origem.",
-        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. Licenças, acessórios, consumíveis e componentes são importados separadamente.",
+        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. As licenças são importadas com os titulares dos assentos; acessórios, consumíveis e componentes são importados como estoque em um local de estoque por local do Snipe-IT. As chaves de produto nunca são buscadas.",
         "pulling": "Buscando dados do Snipe-IT…",
         "connectSubmit": "Buscar e iniciar importação"
       }
@@ -5221,6 +5225,42 @@
       "noPrefixes": "Nenhum prefixo de cliente ainda.",
       "openMenu": "Abrir menu",
       "inactive": "Inativo"
+    },
+    "checkout": {
+      "title": "Configurações de empréstimo",
+      "description": "Configure prazos padrão de devolução, notificações aos detentores e o termo de aceitação versionado para empréstimos de ativos.",
+      "loadFailed": "Não foi possível carregar as configurações de empréstimo de ativos.",
+      "saveFailed": "Não foi possível salvar as configurações de empréstimo de ativos.",
+      "saved": "Configurações de empréstimo salvas",
+      "readOnly": "Você pode visualizar as configurações de empréstimo. Alterá-las requer permissão para atualizar as configurações do sistema.",
+      "defaultPeriodLabel": "Período padrão de empréstimo (dias)",
+      "defaultPeriodPlaceholder": "Indeterminado",
+      "defaultPeriodHelp": "Deixe em branco para empréstimos sem data padrão de devolução.",
+      "reminderLeadLabel": "Antecedência do lembrete (dias antes do vencimento)",
+      "reminderLeadPlaceholder": "Desativado",
+      "reminderLeadHelp": "Envia lembretes de devolução com essa antecedência antes da data prevista. Deixe em branco para desativar lembretes.",
+      "defaultRequiresAcceptanceLabel": "Padrão \"Requer aceitação\"",
+      "defaultRequiresAcceptanceHelp": "Quando ativado, novos empréstimos exigem por padrão que o detentor aceite o termo.",
+      "emailOnCheckoutLabel": "Enviar e-mail aos detentores no empréstimo",
+      "emailOnCheckoutHelp": "Envia um recibo por e-mail aos contatos e colaboradores quando um item é emprestado.",
+      "emailOnCheckinLabel": "Enviar e-mail aos detentores na devolução",
+      "emailOnCheckinHelp": "Envia um recibo por e-mail aos contatos e colaboradores quando um item é devolvido.",
+      "notifyEffectiveHolderLabel": "Notificar o detentor efetivo",
+      "notifyEffectiveHolderHelp": "Aplica-se a itens vinculados a ativos ou locais: notifica também o contato efetivo resolvido quando existir.",
+      "agreementTextLabel": "Texto do termo de aceitação",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Atualizado em {{date}}",
+      "agreementTextPlaceholder": "Digite o texto do termo exibido aos detentores quando a aceitação for obrigatória...",
+      "agreementTextHelp": "Editar o texto do termo incrementa sua versão. Cada solicitação de aceitação registra a versão e a redação exatas exibidas.",
+      "validation": {
+        "defaultPeriodRange": "O período padrão de empréstimo deve ser um número inteiro entre 1 e 3650 dias ou ficar em branco.",
+        "reminderLeadRange": "A antecedência do lembrete deve ser um número inteiro entre 1 e 365 dias ou ficar em branco.",
+        "agreementTooLong": "O texto do termo de aceitação não pode exceder 50.000 caracteres."
+      },
+      "errors": {
+        "readDenied": "Permissão negada: não é possível visualizar as configurações de empréstimo de ativos",
+        "updateDenied": "Permissão negada: não é possível atualizar as configurações de empréstimo de ativos"
+      }
     }
   },
   "managedRole": {

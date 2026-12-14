@@ -329,7 +329,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines',
     summary: 'List contract lines',
     description:
-      'Lists contract lines with pagination/filtering and optional include flags. Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.',
+      'Lists non-template contract lines with pagination/filtering and optional include flags (shadow rows belonging to contract_template_lines are excluded; use GET /api/v1/contract-templates instead). Authenticated and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses contractLineListQuerySchema, then listWithOptions reads from contract_lines for the tenant context.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContractLineListQuery },
@@ -368,7 +368,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}',
     summary: 'Get contract line',
-    description: 'Returns one contract line by contract_line_id, including optional related data through include query flags.',
+    description: 'Returns one non-template contract line by contract_line_id, including optional related data through include query flags. Template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
@@ -376,6 +376,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Contract line returned.', schema: ContractLineApiSuccess },
       401: { description: 'x-api-key missing at middleware.', schema: ContractLineApiError },
       404: { description: 'Contract line not found.', schema: ContractLineApiError },
+      409: { description: 'Target ID belongs to a contract template line; use /api/v1/contract-templates/{templateId}/lines/{templateLineId}.', schema: ContractLineApiError },
       500: { description: 'Request context missing or unhandled service failure.', schema: ContractLineApiError },
     },
     extensions: commonExtensions,
@@ -387,7 +388,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/contract-lines/{id}',
     summary: 'Update contract line',
     description:
-      'Updates a contract line by contract_line_id using updateContractLineSchema validation. '
+      'Updates a non-template contract line by contract_line_id using updateContractLineSchema validation (template line IDs are rejected with 409 directing callers to /api/v1/contract-templates/{templateId}/lines/{templateLineId}). '
       + 'A line that invoices on the client billing schedule (cadence_owner `client`) is billed once per client '
       + 'billing cycle and its billing_frequency is never read, so a request that SETS a billing_frequency other '
       + 'than the owning client billing cycle — or switches cadence_owner to `client` while a divergent frequency '
@@ -691,7 +692,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contract-lines/{id}/fixed-config',
     summary: 'Get fixed contract line config',
-    description: 'Returns fixed-plan configuration for a contract line; returns 404 when not found.',
+    description: 'Returns fixed-plan configuration for a non-template contract line; returns 404 when not found and 409 for contract template line IDs (use /api/v1/contract-templates/{templateId}/lines/{templateLineId}).',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam },
@@ -709,7 +710,7 @@ export function registerContractLineRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contract-lines/{id}/fixed-config',
     summary: 'Upsert fixed contract line config',
-    description: 'Creates or updates fixed-plan configuration for a contract line.',
+    description: 'Creates or updates fixed-plan configuration for a non-template contract line. Rejects contract template line IDs with 409 pointing to /api/v1/contract-templates/{templateId}/lines/{templateLineId}.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContractLineIdParam, body: { schema: FixedConfigBody } },

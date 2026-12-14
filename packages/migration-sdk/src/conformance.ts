@@ -189,6 +189,45 @@ export function sampleEntityRows(): AmpPackageRows {
         is_open: 1,
       },
     ],
+    licenses: [
+      {
+        package_record_id: 'license-office',
+        source_record_id: 'src-license-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        organization_package_record_id: 'org-acme',
+        name: 'Office Suite Business',
+        manufacturer: 'Microsoft',
+        vendor_name: 'Ingram Micro',
+        seats: 25,
+        purchase_date: '2026-01-15',
+        purchase_cost_minor: 375000,
+        purchase_cost_currency: 'USD',
+        order_number: 'PO-1001',
+        expiration_date: '2027-01-14',
+        reassignable: 1,
+      },
+    ],
+    stock_locations: [
+      {
+        package_record_id: 'stock-location-acme-hq',
+        source_record_id: 'src-stock-location-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        organization_package_record_id: 'org-acme',
+        location_package_record_id: 'loc-acme-hq',
+        name: 'Acme HQ',
+      },
+    ],
+    product_stock: [
+      {
+        package_record_id: 'product-stock-1',
+        source_record_id: 'src-product-stock-1',
+        external_identifier_namespace: 'fixture:instance-1',
+        product_package_record_id: 'product-fw-license',
+        stock_location_package_record_id: 'stock-location-acme-hq',
+        stock_role: 'accessory',
+        quantity_on_hand: 12,
+      },
+    ],
     external_identifiers: [
       {
         package_record_id: 'ext-1',

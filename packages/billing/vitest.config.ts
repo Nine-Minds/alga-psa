@@ -284,6 +284,11 @@ export default defineConfig({
   resolve: {
     alias: [
       serverOnlyAlias,
+      // AlgaPay connection tests run the S1 simulator in-process (emulator packages are not linked/built).
+      {
+        find: /^@alga-psa\/emulator-host$/,
+        replacement: path.resolve(__dirname, '../emulators/host/src/index.ts'),
+      },
       {
         find: /^@alga-psa\/core\/net\/safeFetch$/,
         replacement: path.resolve(__dirname, '../core/src/lib/net/safeFetch.ts'),
