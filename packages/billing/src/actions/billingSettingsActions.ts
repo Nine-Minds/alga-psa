@@ -21,7 +21,9 @@ import {
   InvalidDefaultTimeEntryServiceError,
 } from '@shared/billingClients/defaultTimeEntryServiceValidation';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
-import { readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
+import { paymentTermDefinitionSchema, paymentTermIdSchema, type PaymentTermRule } from '@shared/billingClients/paymentTermRules';
+import { isPaymentTerms } from '@shared/billingClients/paymentPreferences';
+import { listPaymentTerms, readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
 import type { CadenceOwner } from '@alga-psa/types';
 import { DEFAULT_QUOTE_VALIDITY_DAYS, isValidQuoteValidityDays } from '../constants/billing';
 
@@ -494,4 +496,45 @@ export const updateClientContractLineSettings = withAuth(async (
   }
 
   return { success: true };
+});
+
+export const getBillingPaymentTerms = withAuth(async (user, { tenant }) => {
+  if (!await hasPermission(user as any, 'billing_settings', 'read')) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  const { knex } = await createTenantKnex();
+  return listPaymentTerms(knex, tenant, true);
+});
+
+type TermChange = { id?: string; name: string; rule: PaymentTermRule } | { id: string; archive: true };
+
+export const saveBillingPaymentTerm = withAuth(async (user, { tenant }, input: TermChange) => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  const invalid = () => actionError('Choose a valid, unique term name and rule.', 'features/billing:namedTerms.invalid');
+  const id = input.id;
+  if (id !== undefined && (isPaymentTerms(id) || !paymentTermIdSchema.safeParse(id).success)) return invalid();
+  const archive = 'archive' in input && input.archive === true;
+  const definition = paymentTermDefinitionSchema.safeParse(input);
+  if (archive ? !id : !definition.success) return invalid();
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const table = tenantDb(trx, tenant).table('tenant_payment_terms');
+      const values = archive ? { is_active: false } : {
+        name: definition.data!.name, ...definition.data!.rule,
+      };
+      if (id) {
+        const changed = await table.where({ payment_term_id: id, is_active: true })
+          .update({ ...values, updated_at: new Date() });
+        if (!changed) return invalid();
+      } else {
+        await table.insert({ tenant, ...values });
+      }
+      return listPaymentTerms(trx, tenant, true);
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') return invalid();
+    throw error;
+  }
 });

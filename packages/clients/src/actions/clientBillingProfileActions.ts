@@ -12,7 +12,8 @@ import {
   resolveEffectiveBillingIdentity,
   type EffectiveBillingIdentity,
 } from '@alga-psa/shared/billingClients/billingProfileSettings';
-import { findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { listPaymentMethods } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import {
   isPreferredPaymentMethod,
@@ -608,6 +609,7 @@ export interface ClientBillingProfileInheritedValues {
   preferredPaymentMethod: PreferredPaymentMethod | null;
   /** What an unset client resolves to: the tenant default, else Net 30. */
   tenantDefaultPaymentTerms: string;
+  terms?: PaymentTerm[];
 }
 
 /**
@@ -630,6 +632,12 @@ export const getTenantDefaultPaymentTerms = withAuth(async (
     if (expected) return expected;
     throw error;
   }
+});
+
+export const getClientPaymentTerms = withAuth(async (user, { tenant }) => {
+  await assertCanRead(user);
+  const { knex } = await createTenantKnex();
+  return listPaymentTerms(knex, tenant, true);
 });
 
 /** The profile's stored settings alongside the values actually in force. */
@@ -673,6 +681,7 @@ export const getClientBillingProfileSettings = withAuth(async (
         // What "inherit" would resolve to, even while the profile overrides it,
         // so the inherit option can name the value it falls back to.
         clientValues: {
+          terms: await listPaymentTerms(trx, tenant, true),
           paymentTerms: (await findPaymentTerm(trx, tenant, client?.payment_terms))?.id ?? null,
           preferredPaymentMethod: normalizePreferredPaymentMethod(client?.preferred_payment_method),
           tenantDefaultPaymentTerms: await resolveTenantDefaultPaymentTerms(trx, tenant),

@@ -14,10 +14,9 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import {
   DEFAULT_PAYMENT_TERMS,
-  isPaymentTerms,
-  normalizePaymentTerms,
   normalizePreferredPaymentMethod,
 } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
@@ -100,13 +99,13 @@ export function ClientBillingProfileSettings({
       // is cleared on the next save rather than being re-sent and rejected.
       const storedTerms = result.stored.payment_terms ?? null;
       const unrecognizedTerms =
-        storedTerms !== null && storedTerms.trim() !== '' && !isPaymentTerms(storedTerms)
+        storedTerms !== null && storedTerms.trim() !== '' && !paymentTermIdSchema.safeParse(storedTerms).success
           ? storedTerms
           : null;
       setLegacyPaymentTerms(unrecognizedTerms);
       setDraft({
         ...(result.stored as Draft),
-        payment_terms: normalizePaymentTerms(storedTerms),
+        payment_terms: unrecognizedTerms ? null : storedTerms || null,
         preferred_payment_method: normalizePreferredPaymentMethod(
           result.stored.preferred_payment_method,
         ),
@@ -213,7 +212,7 @@ export function ClientBillingProfileSettings({
   );
 
   const methodLabels = paymentMethodLabels(tBilling);
-  const termsLabels = paymentTermsLabels(tBilling);
+  const termsLabels = paymentTermsLabels(tBilling, clientValues.terms);
 
   const cardOnFileText = cardOnFile
     ? t('clientBillingProfileSettings.cardOnFile', {
@@ -299,7 +298,7 @@ export function ClientBillingProfileSettings({
         {selectField(
           'payment_terms',
           t('clientBillingProfileSettings.paymentTerms', { defaultValue: 'Payment terms' }),
-          paymentTermsOptions(tBilling),
+          paymentTermsOptions(tBilling, clientValues.terms, draft.payment_terms),
           // With no client terms an invoice under this profile falls back to
           // the tenant default (Billing Settings), then Net 30.
           t('clientBillingProfileSettings.inheritFromClient', {

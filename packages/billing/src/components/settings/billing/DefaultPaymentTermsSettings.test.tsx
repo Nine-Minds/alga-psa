@@ -11,6 +11,7 @@ const handleError = vi.fn();
 const toastSuccess = vi.fn();
 
 vi.mock('../../../actions/billingSettingsActions', () => ({
+  getBillingPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
   getDefaultBillingSettings: (...args: unknown[]) => getDefaultBillingSettings(...(args as [])),
   updateDefaultBillingSettings: (...args: unknown[]) => updateDefaultBillingSettings(...(args as [])),
 }));
@@ -57,6 +58,17 @@ describe('DefaultPaymentTermsSettings', () => {
     render(<DefaultPaymentTermsSettings />);
     await waitFor(() => expect(getDefaultBillingSettings).toHaveBeenCalled());
     expect((screen.getByTestId('default-payment-terms-select') as HTMLSelectElement).value).toBe('net_30');
+  });
+
+  it('previews calendar rules before saving', async () => {
+    getDefaultBillingSettings.mockResolvedValue({ defaultPaymentTerms: null });
+    render(<DefaultPaymentTermsSettings />);
+    await userEvent.click(screen.getByText('namedTerms.add'));
+    await userEvent.selectOptions(screen.getByTestId('payment-term-kind'), 'next_month_day');
+    const date = document.getElementById('payment-term-example') as HTMLInputElement;
+    const [year, month] = date.value.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month, 20)).toISOString().slice(0, 10);
+    expect(screen.getByText('namedTerms.calculated ' + next)).toBeTruthy();
   });
 
   it('ignores a load that resolves after unmount', async () => {
