@@ -15,6 +15,7 @@ const xeroListTaxRatesMock = vi.hoisted(() => vi.fn());
 const xeroListAccountsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/auth', () => ({
+  localizeActionError: async (error: unknown) => error,
   withAuth: (fn: (...args: any[]) => any) => async (...args: any[]) => fn(...args),
 }));
 

@@ -287,7 +287,7 @@ export function AccountingMappingModuleView({
             record.externalName ?? record.external_entity_id ??
             t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' });
           if (record.incompatibleTerm) {
-            return <div>{name}<p className="text-xs text-[rgb(var(--badge-warning-text))]">{tBilling('namedTerms.incompatible', { defaultValue: 'The mapped term has a different or unknown rule. Only the due date will be exported.' })}</p></div>;
+            return <div>{name}<p className="text-xs text-[rgb(var(--badge-warning-text))]">{tBilling('namedTerms.incompatible', { defaultValue: 'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.' })}</p></div>;
           }
           if (record.externalTargetMissing && module.externalTarget) {
             return (

@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/auth', () => ({
+  localizeActionError: async (error: Row) => error.messageKey === 'features/billing:namedTerms.incompatible'
+    ? { ...error, actionError: 'La règle associée est différente ou inconnue.' } : error,
   withAuth: (fn: (...args: any[]) => any) => async (...args: any[]) => fn(...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
@@ -237,6 +239,20 @@ describe('createExternalEntityMappings', () => {
     await single('svc-x');
     await single('svc-y');
     expect(mocks.listItems).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a localized payment term conflict and continues with compatible rows', async () => {
+    mocks.qboRead.mockResolvedValue({ Type: 'STANDARD', DueDays: 30 });
+    const results = await call(['net_14', 'net_30'].map(id => ({
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term',
+      alga_entity_id: id, external_entity_id: '30', external_realm_id: 'qbo-realm',
+    })));
+    expect(results).toMatchObject([
+      { alga_entity_id: 'net_14', ok: false, messageKey: 'features/billing:namedTerms.incompatible',
+        error: 'La règle associée est différente ou inconnue.' },
+      { alga_entity_id: 'net_30', ok: true, mapping: { metadata: { paymentTermRule: { kind: 'days', days: 30 } } } },
+    ]);
+    expect(store.mappings).toHaveLength(1);
   });
 
   it('creates the QBO client once per batch and keeps per-row existence errors', async () => {

@@ -18,7 +18,7 @@ import {
   lockQboItemTargets,
 } from '@alga-psa/db';
 import type { AccountingAuditProvider } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -29,6 +29,7 @@ import {
 } from '../lib/externalMappingWorkflowEvents';
 import {
   actionError,
+  getActionErrorMessageKey,
   isActionMessageError,
   permissionError,
   type ActionMessageError,
@@ -494,7 +495,7 @@ async function paymentMappingMetadata(
     : fileTermRule(external, term.rule);
   if (!external.trim() || paymentTermIdSchema.safeParse(external.trim()).success || !samePaymentRule(term.rule, remote)) {
     throw new MappingConflictError(actionError(
-      'The mapped term has a different or unknown rule. Only the due date will be exported.',
+      'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.',
       'features/billing:namedTerms.incompatible',
     ));
   }
@@ -1293,6 +1294,7 @@ export interface BulkCreateMappingRowResult {
   ok: boolean;
   mapping?: ExternalEntityMapping;
   error?: string;
+  messageKey?: string;
 }
 
 /**
@@ -1366,7 +1368,13 @@ export const createExternalEntityMappings = withAuth(async (
         catalogs,
       });
       if (isActionMessageError(result)) {
-        results.push({ alga_entity_id: row.alga_entity_id, ok: false, error: result.actionError });
+        // withAuth only localizes a top-level error. Translate each rejected
+        // row before the bulk grid receives its error string.
+        const localized = await localizeActionError(result);
+        results.push({
+          alga_entity_id: row.alga_entity_id, ok: false,
+          error: localized.actionError, messageKey: getActionErrorMessageKey(localized),
+        });
       } else {
         results.push({ alga_entity_id: row.alga_entity_id, ok: true, mapping: result });
       }
