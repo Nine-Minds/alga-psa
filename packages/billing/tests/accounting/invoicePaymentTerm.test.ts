@@ -1,6 +1,9 @@
+import logger from '@alga-psa/core/logger';
 import { expect, it, vi } from 'vitest';
 import { mappedInvoiceTerm } from '../../src/adapters/accounting/invoicePaymentTerm';
 import { quickBooksTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+
+vi.mock('@alga-psa/core/logger', () => ({ default: { warn: vi.fn() } }));
 
 const scope = { tenantId: 'tenant-a', adapterType: 'quickbooks_online', targetRealm: 'realm-a' };
 const invoice = {
@@ -51,4 +54,20 @@ it.each(['quickbooks_csv', 'quickbooks_desktop'])('only exports compatible label
     expect(await mappedInvoiceTerm({ resolvePaymentTermMapping }, { ...scope, adapterType })(invoice))
       .toBe(label === 'Net 20' ? label : '');
   }
+});
+
+it.each(['mapping', 'provider'])('logs and retries a failed %s lookup on the next invoice', async failure => {
+  const error = new Error('Temporarily unavailable');
+  const resolvePaymentTermMapping = vi.fn(async () => ({ external_entity_id: '13', source: 'payment_term' as const }));
+  const read = vi.fn(async () => invoice.payment_term_rule);
+  if (failure === 'mapping') resolvePaymentTermMapping.mockRejectedValueOnce(error);
+  else read.mockRejectedValueOnce(error);
+  const getTerm = mappedInvoiceTerm({ resolvePaymentTermMapping }, scope, read);
+  expect(await getTerm(invoice)).toBe('');
+  expect(logger.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    tenantId: scope.tenantId, adapterType: scope.adapterType, paymentTermId: invoice.payment_term_id, error,
+  }));
+  expect(await getTerm({ ...invoice })).toBe('13');
+  expect(resolvePaymentTermMapping).toHaveBeenCalledTimes(failure === 'mapping' ? 2 : 1);
+  expect(read).toHaveBeenCalledTimes(failure === 'provider' ? 2 : 1);
 });

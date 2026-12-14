@@ -354,12 +354,12 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const linesByInvoice = groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
     const taxCodeCache = new Map<string, string | null>();
-    let termClient: Promise<QboClientService> | undefined;
+    let termClient: QboClientService | undefined;
     const getTerm = mappedInvoiceTerm(resolver, {
       tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
     }, async id => {
-      termClient ??= QboClientService.create(tenantId, context.batch.target_realm ?? null);
-      return quickBooksTermRule(await (await termClient).read<QuickBooksTermFields>('Term', id));
+      termClient ??= await QboClientService.create(tenantId, context.batch.target_realm ?? null);
+      return quickBooksTermRule(await termClient.read<QuickBooksTermFields>('Term', id));
     });
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {

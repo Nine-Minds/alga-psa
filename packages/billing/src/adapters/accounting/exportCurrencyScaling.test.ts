@@ -276,6 +276,28 @@ describe('QuickBooks Online adapter scales money by the document currency', () =
     expect(changed.DueDate).toBe('2026-02-04');
   });
 
+  it('retries a failed QuickBooks connection for the next invoice in the batch', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    vi.mocked(QboClientService.create).mockRejectedValueOnce(new Error('Connection failed'))
+      .mockResolvedValueOnce({ read: async () => ({ Type: 'STANDARD', DueDays: 30 }) } as any);
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    const first = Object.assign(harness.rows.invoices[0], {
+      payment_term_source: 'profile', payment_term_name: 'Net 30', payment_term_id: 'net_30',
+      payment_term_rule: { kind: 'days', days: 30 }, due_date_overridden: false,
+    });
+    harness.rows.invoices.push({ ...first, invoice_id: 'invoice-2', invoice_number: 'INV-0002' });
+    harness.rows.invoice_charges.push({ ...harness.rows.invoice_charges[0], invoice_id: 'invoice-2', item_id: 'charge-2' });
+    lines.push({ ...lines[0], document_id: 'invoice-2', document_line_id: 'charge-2' });
+
+    const result = await adapter.transform(context('invoice', adapter.type, lines));
+    const invoices = result.documents.map(doc => (doc.payload as any).invoice);
+    expect(invoices[0].DueDate).toBe('2026-02-04');
+    expect(invoices[0]).not.toHaveProperty('SalesTermRef');
+    expect(invoices[1]).toMatchObject({ DueDate: '2026-02-04', SalesTermRef: { value: '42' } });
+  });
+
   it('exports a cached QuickBooks term only on invoices where both rules give the stored due date', async () => {
     const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
     const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');

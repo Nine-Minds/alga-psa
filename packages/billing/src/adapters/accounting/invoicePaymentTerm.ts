@@ -1,3 +1,4 @@
+import logger from '@alga-psa/core/logger';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
 import { paymentTermIdSchema, paymentTermRuleSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
@@ -18,7 +19,10 @@ export function mappedInvoiceTerm(
   const remoteRules = new Map<string, Promise<unknown>>();
   const lookup = (paymentTermId: string) => {
     if (!mappings.has(paymentTermId)) {
-      mappings.set(paymentTermId, resolver.resolvePaymentTermMapping({ ...scope, paymentTermId }));
+      mappings.set(paymentTermId, resolver.resolvePaymentTermMapping({ ...scope, paymentTermId }).catch(error => {
+        mappings.delete(paymentTermId);
+        throw error;
+      }));
     }
     return mappings.get(paymentTermId);
   };
@@ -41,13 +45,20 @@ export function mappedInvoiceTerm(
       const mapping = await lookup(id);
       const externalId = mapping?.external_entity_id?.trim();
       if (!externalId || paymentTermIdSchema.safeParse(externalId).success) return '';
-      if (remoteRule && !remoteRules.has(id)) remoteRules.set(id, remoteRule(externalId));
+      if (remoteRule && !remoteRules.has(id)) {
+        remoteRules.set(id, remoteRule(externalId).catch(error => {
+          remoteRules.delete(id);
+          throw error;
+        }));
+      }
       const externalRule = paymentTermRuleSchema.safeParse(remoteRule
         ? await remoteRules.get(id)
         : fileTermRule(externalId, mapping?.metadata?.paymentTermRule, id)).data;
       return externalRule && dueDateForPaymentTerms(issue, externalRule) === due ? externalId : '';
-    } catch {
-      // Optional enrichment must never prevent export, even if QuickBooks is unavailable.
+    } catch (error) {
+      logger.warn('Payment term lookup failed, exporting the stored due date only', {
+        tenantId: scope.tenantId, adapterType: scope.adapterType, paymentTermId: invoice.payment_term_id ?? legacyTermId, error,
+      });
       return '';
     }
   };
