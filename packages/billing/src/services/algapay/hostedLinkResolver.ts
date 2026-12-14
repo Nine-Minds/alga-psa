@@ -40,6 +40,12 @@ export async function isAlgaPayFlagEnabled(context: {
   });
 }
 
+/**
+ * Terminal or non-payable delegation states that must never return a `ready` or `pending`
+ * hosted checkout link.
+ */
+const NON_PAYABLE_DELEGATION_STATES = new Set(['paid', 'withdrawn', 'expired']);
+
 export async function lookupAlgaPayInvoiceHostedLink(
   tenantId: string,
   invoiceId: string,
@@ -54,12 +60,25 @@ export async function lookupAlgaPayInvoiceHostedLink(
     .first<{
       delegation_id: string;
       connection_id: string;
+      state?: string | null;
       remote_request_id?: string | null;
       hosted_url?: string | null;
       authority_expires_at?: Date | string | null;
-    }>('delegation_id', 'connection_id', 'remote_request_id', 'hosted_url', 'authority_expires_at');
+    }>(
+      'delegation_id',
+      'connection_id',
+      'state',
+      'remote_request_id',
+      'hosted_url',
+      'authority_expires_at',
+    );
 
   if (!row) {
+    return { status: 'not_found' };
+  }
+
+  const normalizedState = typeof row.state === 'string' ? row.state.trim().toLowerCase() : '';
+  if (NON_PAYABLE_DELEGATION_STATES.has(normalizedState)) {
     return { status: 'not_found' };
   }
 

@@ -3,15 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   flagEnabled: false,
   origin: null as string | null,
+  currentUser: {
+    user_id: 'user-1',
+    tenant: '11111111-1111-4111-8111-111111111111',
+    user_type: 'internal' as 'internal' | 'client',
+    contact_id: undefined as string | undefined,
+  },
+  contactClientId: 'client-owner-1' as string | null,
   invoice: {
     invoice_id: '22222222-2222-4222-8222-222222222222',
+    client_id: 'client-owner-1',
     status: 'sent',
     finalized_at: '2026-12-14T00:00:00Z',
     invoice_type: 'standard',
     total_amount: 12500,
     credit_applied: 0,
     payment_method: null as string | null,
-  },
+  } as Record<string, unknown> | undefined,
   delegation: null as null | Record<string, unknown>,
   outboxUpdateCalled: false,
   dispatchOutbox: vi.fn(async () => ({ succeeded: 1 })),
@@ -43,7 +51,13 @@ vi.mock('@alga-psa/db', () => ({
     table: (name: string) => ({
       where: () => ({
         whereIn: () => ({ first: async () => undefined }),
-        first: async () => (name === 'invoices' ? state.invoice : undefined),
+        first: async () => {
+          if (name === 'invoices') return state.invoice;
+          if (name === 'contacts') {
+            return state.contactClientId ? { client_id: state.contactClientId } : undefined;
+          }
+          return undefined;
+        },
       }),
     }),
   })),
@@ -72,10 +86,7 @@ vi.mock('../../src/services/enterprisePaymentsBridge', () => ({
   loadEnterprisePaymentsModule: async () => null,
 }));
 vi.mock('../../src/lib/authHelpers', () => ({
-  getCurrentUserAsync: vi.fn(async () => ({
-    user_id: 'user-1',
-    tenant: '11111111-1111-4111-8111-111111111111',
-  })),
+  getCurrentUserAsync: vi.fn(async () => state.currentUser),
 }));
 vi.mock('../../src/services/algapay/serverFactory', () => ({
   createServerAlgaPaySyncEngine: vi.fn(async () => ({
@@ -95,6 +106,7 @@ import {
   getOrCreateInvoicePaymentLink,
 } from '../../src/actions/paymentActions';
 import { PaymentLinkError } from '../../src/actions/paymentLinkError';
+import { lookupAlgaPayInvoiceHostedLink } from '../../src/services/algapay/hostedLinkResolver';
 import { issuePaymentLinkToken } from '../../src/lib/payments/paymentLinkToken';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -109,11 +121,29 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     process.env.ALGAPAY_INSTALLATION_ID = 'install-read-seam-test';
     state.flagEnabled = true;
     state.origin = null; // Essentials appliance with NO public PSA origin
+    state.currentUser = {
+      user_id: 'user-1',
+      tenant: TENANT,
+      user_type: 'internal',
+      contact_id: undefined,
+    };
+    state.contactClientId = 'client-owner-1';
+    state.invoice = {
+      invoice_id: INVOICE,
+      client_id: 'client-owner-1',
+      status: 'sent',
+      finalized_at: '2026-12-14T00:00:00Z',
+      invoice_type: 'standard',
+      total_amount: 12500,
+      credit_applied: 0,
+      payment_method: null,
+    };
     state.outboxUpdateCalled = false;
     state.dispatchOutbox.mockReset().mockResolvedValue({ succeeded: 1 });
     state.delegation = {
       delegation_id: 'del-1',
       connection_id: 'conn-1',
+      state: 'open',
       remote_request_id: 'pr_1',
       hosted_url: HOSTED_URL,
       authority_expires_at: new Date('2026-12-15T00:00:00Z'),
@@ -266,5 +296,100 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     // Sanity check PaymentLinkError class export
     const err = new PaymentLinkError('algapay_provisioning_pending', 'pending');
     expect(err.code).toBe('algapay_provisioning_pending');
+  });
+
+  it.each(['paid', 'withdrawn', 'expired'])(
+    'never returns ready or pending when delegation state is terminal (%s)',
+    async (terminalState) => {
+      // With a stored hosted_url
+      state.delegation = {
+        delegation_id: 'del-1',
+        connection_id: 'conn-1',
+        state: terminalState,
+        remote_request_id: 'pr_1',
+        hosted_url: HOSTED_URL,
+        authority_expires_at: new Date('2026-12-15T00:00:00Z'),
+      };
+      expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toEqual({
+        status: 'not_found',
+      });
+      expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+      expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+      expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+      expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
+        reason: 'link-unavailable',
+      });
+
+      const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
+      expect(emailCtx.paymentUrl).toBeUndefined();
+      expect(emailCtx.paymentLinkPending).toBeUndefined();
+
+      // Even with hosted_url: null, terminal states must NOT report pending
+      state.delegation = {
+        delegation_id: 'del-1',
+        connection_id: 'conn-1',
+        state: terminalState,
+        remote_request_id: null,
+        hosted_url: null,
+      };
+      expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toEqual({
+        status: 'not_found',
+      });
+      expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['paid', { status: 'paid' }],
+    ['cancelled', { status: 'cancelled' }],
+    ['void', { status: 'void' }],
+    ['draft', { status: 'draft', finalized_at: null }],
+    ['credit_note', { invoice_type: 'credit_note' }],
+    ['zero balance', { total_amount: 10000, credit_applied: 10000 }],
+  ])(
+    'refuses direct paymentActions server-action calls for an ineligible (%s) invoice',
+    async (_label, patch) => {
+      state.invoice = { ...state.invoice, ...patch };
+      expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+      expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+      expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+    },
+  );
+
+  it('refuses cross-client and missing-contact client-portal callers in paymentActions while permitting the owning client', async () => {
+    // Different client in same tenant -> refused
+    state.currentUser = {
+      user_id: 'portal-user-2',
+      tenant: TENANT,
+      user_type: 'client',
+      contact_id: 'contact-other',
+    };
+    state.contactClientId = 'client-other-2';
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+
+    // Client user missing contact_id -> refused
+    state.currentUser = {
+      user_id: 'portal-user-no-contact',
+      tenant: TENANT,
+      user_type: 'client',
+      contact_id: undefined,
+    };
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+
+    // Owning client -> permitted and returns hosted_url
+    state.currentUser = {
+      user_id: 'portal-user-1',
+      tenant: TENANT,
+      user_type: 'client',
+      contact_id: 'contact-owner',
+    };
+    state.contactClientId = 'client-owner-1';
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toMatchObject({
+      url: HOSTED_URL,
+      provider: 'algapay',
+    });
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBe(HOSTED_URL);
   });
 });

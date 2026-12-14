@@ -153,7 +153,8 @@
     "backToBilling": "Voltar para cobrança",
     "retryFailed": "Ainda não foi possível iniciar o pagamento. Tente novamente em instantes.",
     "loading": "Carregando...",
-    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura."
+    "offlinePaymentMethod": "Esta fatura é paga por cheque ou transferência bancária, portanto o pagamento online não está disponível. Siga as instruções de pagamento da fatura.",
+    "provisioningPending": "Seu link de pagamento ainda está sendo preparado. Tente novamente em instantes."
   },
   "quotes": {
     "pendingQuotes": "Cotações pendentes",

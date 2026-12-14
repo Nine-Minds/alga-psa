@@ -1,7 +1,7 @@
 'use server';
 
 import logger from '@alga-psa/core/logger';
-import type { PaymentDetails, PaymentLinkResult } from '@alga-psa/types';
+import type { IUserWithRoles, PaymentDetails, PaymentLinkResult } from '@alga-psa/types';
 import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -13,6 +13,10 @@ import {
   lookupAlgaPayInvoiceHostedLink,
 } from '../services/algapay/hostedLinkResolver';
 import { ALGAPAY_PROVIDER } from '../services/algapay/types';
+import {
+  isInvoiceLinkEligible,
+  type InvoiceLinkEligibilityFields,
+} from '../lib/payments/invoiceLinkEligibility';
 import { getInvoiceAutopayContextsForTenant, chargeInvoiceWithAutopayNow, type InvoiceAutopayContext } from '../services/autopayBridge';
 
 export type { PaymentLinkErrorCode } from './paymentLinkError';
@@ -157,37 +161,89 @@ export async function hasEnabledPaymentProvider(): Promise<boolean> {
   );
 }
 
-async function getAuthenticatedUserContext(): Promise<{ tenantId: string; userId?: string } | null> {
-  const currentUser = await getCurrentUserAsync();
-  if (!currentUser) {
-    return null;
-  }
-  return { tenantId: currentUser.tenant, userId: currentUser.user_id };
-}
-
 /**
  * Resolves an AlgaPay-owned invoice's stored hosted payment link before any
  * direct EE provider check runs so Essentials (CE) and no-public-origin
  * deployments work identically without ever creating a direct Stripe session.
+ *
+ * Enforces tenant-scoped invoice loading, invoice link eligibility, and
+ * client-portal ownership (`user_type === 'client'`) so direct `'use server'`
+ * calls can never disclose a `hosted_url` for an ineligible or another client's
+ * invoice.
  */
 async function resolveAlgaPayPaymentLink(
   tenantId: string,
   invoiceId: string,
-  options: { userId?: string; throwOnPending: boolean },
+  options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean },
 ): Promise<{ handled: false } | { handled: true; result: PaymentLinkResult | null }> {
+  const { knex } = await createTenantKnex(tenantId);
+  const db = tenantDb(knex, tenantId);
+  const invoice = await db
+    .table('invoices')
+    .where({ invoice_id: invoiceId })
+    .first<
+      (InvoiceLinkEligibilityFields & { client_id?: string | null }) | undefined
+    >(
+      'invoice_id',
+      'client_id',
+      'status',
+      'finalized_at',
+      'invoice_type',
+      'total_amount',
+      'credit_applied',
+      'payment_method',
+    );
+
+  if (!invoice) {
+    // Missing invoice: never serve an AlgaPay link; if delegated, refuse without
+    // falling through to direct Stripe. Non-delegated calls preserve legacy behavior.
+    const { owner } = await resolveInvoiceCollectionOwner({
+      tenantId,
+      invoiceId,
+      knex,
+      skipProviderProbe: true,
+    });
+    return owner === 'algapay' ? { handled: true, result: null } : { handled: false };
+  }
+
+  // Client-portal callers may only access invoices belonging to their own client.
+  if (options.currentUser?.user_type === 'client') {
+    if (!options.currentUser.contact_id) {
+      return { handled: true, result: null };
+    }
+    const contact = await db
+      .table('contacts')
+      .where({ contact_name_id: options.currentUser.contact_id })
+      .first<{ client_id?: string | null } | undefined>('client_id');
+    if (!contact?.client_id || invoice.client_id !== contact.client_id) {
+      return { handled: true, result: null };
+    }
+  }
+
+  // Ineligible invoices (draft, paid, cancelled, void, credit note, nothing due)
+  // never receive a payment link.
+  if (!isInvoiceLinkEligible(invoice)) {
+    return { handled: true, result: null };
+  }
+
   const { owner } = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId,
+    invoice,
+    knex,
     skipProviderProbe: true,
   });
   if (owner !== 'algapay') {
     return { handled: false };
   }
-  const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId, userId: options.userId });
+  const algaPayEnabled = await isAlgaPayFlagEnabled({
+    tenantId,
+    userId: options.currentUser?.user_id,
+  });
   if (!algaPayEnabled) {
     return { handled: true, result: null };
   }
-  const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId);
+  const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId, knex);
   if (lookup.status === 'ready') {
     return {
       handled: true,
@@ -212,18 +268,18 @@ async function resolveAlgaPayPaymentLink(
 export async function getOrCreateInvoicePaymentLink(
   invoiceId: string
 ): Promise<PaymentLinkResult | null> {
-  const auth = await getAuthenticatedUserContext();
-  if (!auth) return null;
+  const currentUser = await getCurrentUserAsync();
+  if (!currentUser) return null;
 
-  const algaPay = await resolveAlgaPayPaymentLink(auth.tenantId, invoiceId, {
-    userId: auth.userId,
+  const algaPay = await resolveAlgaPayPaymentLink(currentUser.tenant, invoiceId, {
+    currentUser,
     throwOnPending: true,
   });
   if (algaPay.handled) {
     return algaPay.result;
   }
 
-  const configured = await getConfiguredPaymentService(auth.tenantId);
+  const configured = await getConfiguredPaymentService(currentUser.tenant);
   if (!configured) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
@@ -254,18 +310,18 @@ export async function getInvoicePaymentStatus(
 export async function getActiveInvoicePaymentLinkUrl(
   invoiceId: string
 ): Promise<string | null> {
-  const auth = await getAuthenticatedUserContext();
-  if (!auth) return null;
+  const currentUser = await getCurrentUserAsync();
+  if (!currentUser) return null;
 
-  const algaPay = await resolveAlgaPayPaymentLink(auth.tenantId, invoiceId, {
-    userId: auth.userId,
+  const algaPay = await resolveAlgaPayPaymentLink(currentUser.tenant, invoiceId, {
+    currentUser,
     throwOnPending: false,
   });
   if (algaPay.handled) {
     return algaPay.result?.url ?? null;
   }
 
-  const configured = await getConfiguredPaymentService(auth.tenantId);
+  const configured = await getConfiguredPaymentService(currentUser.tenant);
   if (!configured) return null;
 
   const link = await runPaymentServiceCall('Failed to get active payment link', () =>
