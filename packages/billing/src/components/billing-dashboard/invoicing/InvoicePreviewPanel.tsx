@@ -594,6 +594,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         {!readOnly && !isFinalized && draftInvoiceSummary && draftInvoiceSummary.status === 'draft' ? (
           <DraftInvoiceAdjustmentsCard
             invoice={draftInvoiceSummary}
+            refreshKey={previewRefreshCounter}
             blockedReason={
               syncStatus?.state === 'synced'
                 ? t('draftInvoiceAdjustments.blocked.exported', {

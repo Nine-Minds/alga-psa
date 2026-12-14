@@ -48,7 +48,7 @@ export function coManagedSeatMessage(code: string | null | undefined, t: Transla
       return t('coManaged.seat.error.emailInvited', { defaultValue: 'This email already has a pending invitation.' });
     case 'SEAT_LIMIT':
     case 'CO_MANAGED_SEAT_LIMIT':
-      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use. Add seats, or withdraw an invitation, first.' });
+      return t('coManaged.seat.error.seatLimit', { defaultValue: 'Every seat is in use and your pool has none free. Buy more co-managed seats, or withdraw an invitation, first.' });
     case 'CO_MANAGED_POOL_LIMIT':
       return t('coManaged.seat.error.poolLimit', { defaultValue: 'The pool does not have that many seats available.' });
     case 'CO_MANAGED_LICENSE_LAPSED':

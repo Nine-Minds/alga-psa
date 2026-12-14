@@ -1,3 +1,6 @@
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import {
@@ -256,7 +259,7 @@ async function collectProcessedActivities(
     promises.push(fetchProjectActivities(effectiveUserId, tenantId, filters));
   }
   if (typesToFetch.includes(ActivityType.TICKET)) {
-    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters));
+    promises.push(fetchTicketActivities(effectiveUserId, tenantId, filters, user));
   }
   if (typesToFetch.includes(ActivityType.TIME_ENTRY)) {
     promises.push(fetchTimeEntryActivities(effectiveUserId, tenantId, filters));
@@ -962,7 +965,8 @@ export async function fetchProjectActivities(
 export async function fetchTicketActivities(
   userId: string,
   tenantId: string,
-  filters: ActivityFilters
+  filters: ActivityFilters,
+  viewer?: SubjectUserInput
 ): Promise<Activity[]> {
   try {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
@@ -973,6 +977,9 @@ export async function fetchTicketActivities(
     // Query for tickets assigned to the user
     const tickets = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
+      // Use the viewer's policy when an operator is viewing someone else's activities.
+      const searchOrigins = (filters.search || filters.ticketNumber)
+        ? await canSearchTicketOrigins(trx, tenant, viewer ?? { user_id: userId }) : false;
       const ticketsQuery = scopedDb.table("tickets")
         .select(
           "tickets.*",
@@ -1055,7 +1062,10 @@ export async function fetchTicketActivities(
 
         // Ticket number filter
         if (filters.ticketNumber) {
-          queryBuilder.where("tickets.ticket_number", 'ilike', `%${filters.ticketNumber}%`);
+          queryBuilder.where(function() {
+            this.where("tickets.ticket_number", 'ilike', `%${filters.ticketNumber}%`);
+            if (searchOrigins) this.orWhereExists(ticketOriginSearch(trx, tenant, `%${filters.ticketNumber}%`, false, 'tickets'));
+          });
         }
 
         // Tag filter: ticket must have at least one of the requested tags
@@ -1075,6 +1085,7 @@ export async function fetchTicketActivities(
           queryBuilder.where(function() {
             this.where("tickets.title", 'ilike', searchTerm)
               .orWhere("tickets.ticket_number", 'ilike', searchTerm);
+            if (searchOrigins) this.orWhereExists(ticketOriginSearch(trx, tenant, searchTerm, false, 'tickets'));
           });
         }
       });

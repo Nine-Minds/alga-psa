@@ -331,7 +331,8 @@
       "retry": "Försök igen"
     },
     "audits": "Inventeringar",
-    "submitServiceRequest": "Skicka in servicebegäran"
+    "submitServiceRequest": "Skicka in servicebegäran",
+    "editDetails": "Redigera detaljer"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Kundansvarig",
       "additionalInfo": "Ytterligare information",
+      "clientName": "Kundnamn",
       "clientSince": "Kund sedan",
       "defaultContact": "Standardkontakt",
       "edit": "Redigera",
@@ -752,7 +754,9 @@
       "periods": "Kommande debiteringsperioder som återskapas enligt det nya schemat: {{count}} (antal berörda avtalsrader: {{lines}}).",
       "from": "Återskapas från {{date}} och framåt.",
       "billedPreserved": "Debiteringar som redan har fakturerats bevaras och ändras inte.",
-      "confirmHint": "Välj ”Bekräfta och spara” för att tillämpa."
+      "confirmHint": "Välj ”Bekräfta och spara” för att tillämpa.",
+      "perPeriodRates": "{{count}} avtalsrad(er) faktureras per kundens faktureringsperiod. Priset räknas inte om: varje rad debiterar nu hela beloppet varje {{cycle}} period.",
+      "perPeriodExample": "Till exempel: en rad på {{amount}} debiterar {{amount}} varje {{cycle}} period."
     }
   },
   "clientContractAssignment": {
@@ -1041,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
+    "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
     "unknownError": "Något gick fel"
   },
   "clientServiceOverlapMatrix": {
@@ -1386,7 +1391,8 @@
         "unnamed": "Plats utan namn",
         "contactCount_one": "1 kontakt",
         "contactCount_other": "{{count}} kontakter",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Utrustning"
       },
       "dialog": {
         "addTitle": "Lägg till ny plats",
@@ -1762,7 +1768,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",

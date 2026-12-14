@@ -139,7 +139,8 @@
     "more": "Meer",
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
-    "clearSearch": "Zoekopdracht wissen"
+    "clearSearch": "Zoekopdracht wissen",
+    "exportCsv": "CSV exporteren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -933,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail verzonden! Controleer uw inbox.",
       "resendFailed": "E-mail opnieuw verzenden is mislukt. Probeer het opnieuw.",
+      "rateLimited_one": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuut en probeer het opnieuw.",
+      "rateLimited_other": "Te veel verzoeken om opnieuw in te stellen voor dit adres. Er is dit keer niets verzonden. Wacht {{count}} minuten en probeer het opnieuw.",
       "whatsNext": "Wat nu?",
       "didntReceive": "E-mail niet ontvangen?"
     },
@@ -1703,8 +1706,17 @@
       "useTemplate": "{{template}} gebruiken",
       "copiesPerAsset": "Exemplaren per asset",
       "adjacentCopies": "De exemplaren van elke asset worden samen afgedrukt.",
+      "productTitle": "Productlabels afdrukken",
+      "quantityPerProduct": "Aantal labels per product",
+      "quantityPerRow": "Of stel een aantal per product in",
+      "adjacentQuantities": "De labels van elk product worden samen afgedrukt.",
+      "batches": "{{total}} labels worden afgedrukt in {{batches}} batches van maximaal {{max}}, elk een eigen PDF, op volgorde.",
+      "confirmLargeJob": "Ja, alle {{total}} labels afdrukken",
+      "openEachBatch": "Elke batch is een eigen PDF en alleen de eerste is automatisch geopend. Open de andere om ze af te drukken.",
+      "openBatch": "Batch {{index}} van {{total}} openen",
       "templatePaperWarning": "Deze sjabloon wordt op een volledig vel afgedrukt. Kies „Sjabloonformaat gebruiken“ (of een indeling voor een volledig vel), anders past de inhoud niet op het label.",
       "paperMismatchWarning": "Deze sjabloon is ontworpen voor {{template}}, maar de geselecteerde indeling print op {{layout}}. Kies „Sjabloonformaat gebruiken“ of de passende indeling voor volle vellen, anders past de inhoud niet.",
+      "smallerThanLayoutWarning": "Deze sjabloon is ontworpen voor labels van {{template}}, maar de geselecteerde indeling print labels van {{layout}}. Elk label zou in de hoek van zijn vak worden afgedrukt en op geen enkel label van het materiaal uitkomen. Kies „Sjabloonformaat gebruiken“ om op het eigen formaat van de sjabloon af te drukken.",
       "worksheetPageSizeError": "Het werkblad past niet bij de geselecteerde printindeling. Gebruik „Sjabloonformaat gebruiken“ of een indeling met hetzelfde papier als de sjabloon.",
       "worksheetTextOverflowError": "Dit werkblad bevat tekst die niet past. Pas de indeling aan of verkort de inhoud voordat u afdrukt.",
       "worksheetMixedBatchError": "Klantenwerkbladen kunnen niet samen met andere labels worden afgedrukt. Druk ze afzonderlijk af."
@@ -1722,16 +1734,6 @@
       "letter": "Letter-vel",
       "legal": "Legal-vel",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standaard ticketwerklabel",
-      "standard-asset-label": "Standaard assetlabel",
-      "standard-asset-label-code128": "Standaard assetlabel met Code 128",
-      "standard-stock-unit-label": "Standaard voorraadunitlabel",
-      "standard-staging-container-label": "Standaard verzamelcontainerlabel",
-      "standard-rma-label": "Standaard RMA-retourlabel",
-      "standard-ticket-customer-worksheet-a4": "Standaard klantenwerkblad (A4)",
-      "standard-ticket-customer-worksheet": "Standaard klantenwerkblad"
     }
   },
   "deleteEntity": {
@@ -1794,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "toastOpen": "Openen",
+    "unreadDot": "Ongelezen notificaties",
+    "reconnecting": "Opnieuw verbinden...",
+    "unreadCount_one": "{{count}} ongelezen notificatie",
+    "unreadCount_other": "{{count}} ongelezen notificaties",
+    "unreadCount_few": "{{count}} ongelezen notificaties",
+    "unreadCount_many": "{{count}} ongelezen notificaties",
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "detail": {
@@ -1945,7 +1955,10 @@
     "teamsCall": "Bellen in Microsoft Teams",
     "threecxCall": "Bellen via 3CX",
     "threecxDialing": "Bellen vanaf uw 3CX-toestel",
-    "threecxFailed": "De PBX kon de oproep niet plaatsen"
+    "threecxFailed": "De PBX kon de oproep niet plaatsen",
+    "yeastarCall": "Bellen via Yeastar",
+    "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
+    "yeastarFailed": "De PBX kon de oproep niet plaatsen"
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",

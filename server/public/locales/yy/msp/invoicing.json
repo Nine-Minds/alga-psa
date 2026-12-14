@@ -3018,7 +3018,8 @@
       "asset-identity": "〖Ȧşşḗŧ ŀȧƀḗŀ ·····〗",
       "stock-unit-identity": "〖Şŧȯƈķ ŭƞīŧ ŀȧƀḗŀ ·······〗",
       "staging-container": "〖Şŧȧɠīƞɠ ƀȯẋ ŀȧƀḗŀ ·······〗",
-      "rma-work-tag": "〖ŘḾȦ ŧȧɠ ···〗"
+      "rma-work-tag": "〖ŘḾȦ ŧȧɠ ···〗",
+      "product-identity": "〖Ƥřȯḓŭƈŧ ŀȧƀḗŀ ······〗"
     },
     "labelFields": {
       "clientName": "〖Ƈŀīḗƞŧ ƞȧḿḗ ·····〗",
@@ -3031,11 +3032,14 @@
       "custodyLocation": "〖Ƈŭşŧȯḓẏ ŀȯƈȧŧīȯƞ ·······〗",
       "nextAction": "〖Ƞḗẋŧ ȧƈŧīȯƞ ·····〗",
       "tenantLogo": "〖Ƈȯḿƥȧƞẏ ŀȯɠȯ ·····〗",
-      "tenantName": "〖Ƈȯḿƥȧƞẏ ƞȧḿḗ ·····〗"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet": "〖Şŧȧƞḓȧřḓ Ƈŭşŧȯḿḗř Ẇȯřķşħḗḗŧ ···········〗",
-      "standard-ticket-customer-worksheet-a4": "〖Şŧȧƞḓȧřḓ Ƈŭşŧȯḿḗř Ẇȯřķşħḗḗŧ (Ȧ4) ·············〗"
+      "tenantName": "〖Ƈȯḿƥȧƞẏ ƞȧḿḗ ·····〗",
+      "productPrice": "〖Ƥřīƈḗ ··〗",
+      "productStorageLocation": "〖Şŧȯřȧɠḗ ŀȯƈȧŧīȯƞ ·······〗",
+      "productForLine": "〖Ƒȯř (ƈŀīḗƞŧ / ȯřḓḗř) ········〗",
+      "productManufacturerBarcode": "〖Ḿȧƞŭƒȧƈŧŭřḗř ƀȧřƈȯḓḗ ········〗",
+      "productVendor": "〖Ṽḗƞḓȯř ···〗",
+      "productCategory": "〖Ƥřȯḓŭƈŧ ƈȧŧḗɠȯřẏ ·······〗",
+      "productUnitOfMeasure": "〖Ŭƞīŧ ȯƒ ḿḗȧşŭřḗ ······〗"
     }
   },
   "errors": {

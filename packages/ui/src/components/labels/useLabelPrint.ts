@@ -32,6 +32,8 @@ export interface LabelSubject {
   labelClass?: LabelClass;
   recordId: string;
   linkedAssetId?: string;
+  /** `product-identity` only: the stock location these pieces sit at. */
+  locationId?: string;
 }
 
 export interface LabelPrintRequest {
@@ -41,6 +43,8 @@ export interface LabelPrintRequest {
   templateId?: string;
   layout?: unknown;
   overrides?: { title?: string; detail?: string };
+  /** `product-identity` only: where the print comes from, for the optional "For" line. */
+  productContext?: { salesOrderId?: string; transferId?: string };
 }
 
 /** Machine-readable refusal reasons the dialogs act on (never the message text). */
@@ -116,7 +120,16 @@ export function useLabelPrint() {
     return body.assets ?? [];
   }, []);
 
-  const send = useCallback(async (body: LabelPrintRequest): Promise<LabelPrintOutcome> => {
+  /**
+   * `openPdf: false` renders the PDF without reaching for a tab. A browser only honours `window.open`
+   * while a user gesture is still active, so the second and later PDFs of a batched job would be
+   * swallowed silently; those batches are offered as links the user clicks instead. Nothing was
+   * attempted, so `popupBlocked` is false.
+   */
+  const send = useCallback(async (
+    body: LabelPrintRequest,
+    options: { openPdf?: boolean } = {}
+  ): Promise<LabelPrintOutcome> => {
     setIsPrinting(true);
     try {
       const response = await fetch('/api/labels/pdf', {
@@ -134,7 +147,7 @@ export function useLabelPrint() {
       const unavailableImages = Number(response.headers.get('X-Label-Unavailable-Images') ?? '0') || 0;
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
-      const opened = window.open(blobUrl, '_blank');
+      const opened = options.openPdf === false ? true : Boolean(window.open(blobUrl, '_blank'));
       return {
         status: 'printed',
         printed: body.labels.length - skipped,

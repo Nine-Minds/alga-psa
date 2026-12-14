@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense, memo } from 'react';
 import type { DeletionValidationResult, IClient } from '@alga-psa/types';
 import { formatPhoneForDisplay, formatPhoneLabel } from '@alga-psa/validation';
 import { ITag } from '@alga-psa/types';
@@ -23,33 +23,34 @@ import QuickAddClient from './QuickAddClient';
 import { getAllClients, getClientOpenTicketCounts } from '@alga-psa/clients/actions';
 import {
   getAllClientsPaginated,
+  type loadClientsPage,
+  loadClientListPage,
   deleteClient,
   validateClientDeletion,
   exportClientsToCSV,
   markClientInactiveWithContacts,
   markClientActiveWithContacts,
 } from '@alga-psa/clients/actions';
-import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagFilter } from '@alga-psa/ui/components';
+import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { useRouter } from 'next/navigation';
 import { useSearchParams } from 'next/navigation';
 import ClientsGrid from './ClientsGrid';
-import ClientsList from './ClientsList';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { TrashIcon, MoreVertical, CloudDownload, Upload, LayoutGrid, List, XCircle, Power, RotateCcw, Printer, Settings2, Share2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
-import ClientsImportDialog from './ClientsImportDialog';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Drawer from '@alga-psa/ui/components/Drawer';
-import ClientQuickView from './ClientQuickView';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import toast from 'react-hot-toast';
 import { DeleteEntityDialog, handleError, useClientDrawer } from '@alga-psa/ui';
-import { useTagPermissions } from '@alga-psa/tags/hooks';
+import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
+import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -64,11 +65,28 @@ import {
   createClientListViewAdapter,
   type ClientListLiveState,
 } from '../../lib/clientListViewAdapters';
+import { getClientEditHref } from '../../lib/clientRoutes';
 
-const COMPANY_VIEW_MODE_SETTING = 'client_list_view_mode';
-const CLIENTS_GRID_PAGE_SIZE_SETTING = 'clients_grid_page_size';
-const CLIENTS_LIST_PAGE_SIZE_SETTING = 'clients_list_page_size';
+export { getClientEditHref };
+
+import {
+  COMPANY_VIEW_MODE_SETTING,
+  CLIENTS_GRID_PAGE_SIZE_SETTING,
+  CLIENTS_LIST_PAGE_SIZE_SETTING,
+  DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+  DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+} from '../../lib/clientListPreferences';
+
+type ClientListPage = Awaited<ReturnType<typeof loadClientListPage>>;
+type ClientsPageData = Omit<NonNullable<Awaited<ReturnType<typeof loadClientsPage>>>, 'page'> & {
+  page?: ClientListPage;
+};
+type ClientPageLoader = (...args: Parameters<typeof loadClientListPage>) => Promise<ClientListPage>;
+
+
 const CLIENTS_PRINT_PAGE_SIZE = 5000;
+const EMPTY_CLIENTS: IClient[] = [];
+const ClientQuickView = lazy(() => import('./ClientQuickView'));
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -86,6 +104,8 @@ const formatClientPrintAddress = (client: IClient): string => {
 
 // Client results component that handles its own loading state
 interface ClientResultsProps {
+  initial?: ClientsPageData;
+  loadPageAction: ClientPageLoader;
   searchTerm: string;
   filterStatus: 'all' | 'active' | 'inactive';
   clientTypeFilter: 'all' | 'company' | 'individual';
@@ -103,11 +123,11 @@ interface ClientResultsProps {
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
-  onClientTagsLoaded?: (clientTags: Record<string, ITag[]>, allUniqueTags: ITag[]) => void;
+  onClientTagsLoaded: (clientTags: Record<string, ITag[]>) => void;
   onClientsLoaded?: (clients: IClient[]) => void;
-  // Add props to receive parent's tag state
-  clientTags?: Record<string, ITag[]>;
-  allUniqueTagsFromParent?: ITag[];
+  clientTags: Record<string, ITag[]>;
+  tagChoices: SharedTagChoices;
+  tagPermissions: TagManagerPermissions;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
@@ -116,6 +136,8 @@ interface ClientResultsProps {
 }
 
 const ClientResults = memo(({
+  initial,
+  loadPageAction,
   searchTerm,
   filterStatus,
   clientTypeFilter,
@@ -135,8 +157,9 @@ const ClientResults = memo(({
   onPageSizeChange,
   onClientTagsLoaded,
   onClientsLoaded,
-  clientTags: parentClientTags,
-  allUniqueTagsFromParent,
+  clientTags,
+  tagChoices,
+  tagPermissions,
   sortBy,
   sortDirection,
   onSortChange,
@@ -144,126 +167,76 @@ const ClientResults = memo(({
   onColumnSizingChange,
 }: ClientResultsProps) => {
   const { t } = useTranslation('msp/clients');
-  const [clients, setClients] = useState<IClient[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [localClientTags, setLocalClientTags] = useState<Record<string, ITag[]>>({});
-  const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>([]);
+  const [page, setPage] = useState(initial?.page);
+  const clients = page?.clients ?? EMPTY_CLIENTS;
+  const totalCount = page?.totalCount ?? 0;
+  const [isLoading, setIsLoading] = useState(!initial?.page);
   const [openTicketCounts, setOpenTicketCounts] = useState<Record<string, number>>({});
-  
-  // Use parent's tag state if available, otherwise use local state
-  const effectiveClientTags = parentClientTags || localClientTags;
-  const effectiveAllUniqueTags = allUniqueTagsFromParent || allUniqueTags;
 
-  // Load clients when filters change
+  const query = useMemo(() => ({
+    page: currentPage,
+    pageSize,
+    statusFilter: filterStatus,
+    clientTypeFilter,
+    lifecycleFilter,
+    selectedTags,
+    sortBy,
+    sortDirection,
+    searchTerm: searchTerm || undefined,
+  }), [currentPage, pageSize, filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, searchTerm]);
+
+  // The server seed satisfies the initial query, including on Strict Mode's effect replay.
+  const canUseInitialPage = useRef(!!initial?.page);
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  const latestClients = useRef(clients);
+  latestClients.current = clients;
   useEffect(() => {
-    const loadClients = async () => {
-      try {
-        // Only show loading for the first load and page changes, not for sorting
-        const isInitialLoad = clients.length === 0;
-        const isPageChange = currentPage !== 1 && clients.length > 0;
-
-        if (isInitialLoad || isPageChange) {
-          setIsLoading(true);
-        }
-
-        const response = await getAllClientsPaginated({
-          page: currentPage,
-          pageSize,
-          statusFilter: filterStatus,
-          searchTerm: searchTerm || undefined,
-          clientTypeFilter,
-          lifecycleFilter,
-          selectedTags,
-          loadLogos: true,
-          sortBy,
-          sortDirection
-        });
-
-        setClients(response.clients);
-        setTotalCount(response.totalCount);
-        // Notify parent component when clients are loaded
-        onClientsLoaded?.(response.clients);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error loading clients:', error);
-        setIsLoading(false);
-      }
-    };
-
-    loadClients();
-  }, [currentPage, pageSize, filterStatus, searchTerm, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection]);
-
-  // Fetch tags when clients change
-  useEffect(() => {
-    const fetchTags = async () => {
-      if (clients.length === 0) return;
-      
-      try {
-        // Fetch both client-specific tags and all unique tags
-        const [clientTags, allTags] = await Promise.all([
-          findTagsByEntityIds(
-            clients.map((client: IClient): string => client.client_id),
-            'client'
-          ),
-          findAllTagsByType('client')
-        ]);
-
-        const newClientTags: Record<string, ITag[]> = {};
-        if (isTagActionError(clientTags)) {
-          console.error('Error fetching client tags:', clientTags);
-        } else {
-          clientTags.forEach(tag => {
-            if (!newClientTags[tag.tagged_id]) {
-              newClientTags[tag.tagged_id] = [];
-            }
-            newClientTags[tag.tagged_id].push(tag);
-          });
-        }
-
-        setLocalClientTags(newClientTags);
-        const safeAllTags = isTagActionError(allTags) ? [] : allTags;
-        if (isTagActionError(allTags)) {
-          console.error('Error fetching all client tags:', allTags);
-        }
-        setAllUniqueTags(safeAllTags);
-        
-        // Notify parent component about loaded tags
-        if (onClientTagsLoaded) {
-          onClientTagsLoaded(newClientTags, safeAllTags);
-        }
-      } catch (error) {
-        console.error('Error fetching tags:', error);
-      }
-    };
-    fetchTags();
-  }, [clients]);
-
-  // Open-ticket counts are decoration, so they load out of band and the cards
-  // render without them (same shape as the board tab strip's counts). A failure
-  // is not worth a toast — the grid stays fully usable with no count at all.
-  useEffect(() => {
-    if (clients.length === 0) {
-      setOpenTicketCounts({});
-      return;
-    }
+    if (canUseInitialPage.current && JSON.stringify(query) === JSON.stringify(initial?.query)) return;
+    canUseInitialPage.current = false;
     let cancelled = false;
-    void (async () => {
-      try {
-        const counts = await getClientOpenTicketCounts(clients.map((c) => c.client_id));
-        if (!cancelled) {
-          setOpenTicketCounts(counts);
-        }
-      } catch (error) {
-        console.error('Failed to load client open ticket counts:', error);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [clients]);
+    if (latestClients.current.length === 0 || query.page !== 1) setIsLoading(true);
 
-  // No need for client-side filtering anymore since it's done server-side
+    void loadPageAction(query, viewModeRef.current === 'grid').then((response) => {
+      if (cancelled) return;
+      setPage(response);
+      onClientsLoaded?.(response.clients);
+    }).catch((error) => {
+      if (!cancelled) console.error('Error loading clients:', error);
+    }).finally(() => {
+      if (!cancelled) setIsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [query, initial, onClientsLoaded, loadPageAction]);
+
+  useEffect(() => {
+    if (!page) return;
+    let cancelled = false;
+    void Promise.resolve(page.rowTags).then((tags) => {
+      if (cancelled) return;
+      const byClient: Record<string, ITag[]> = {};
+      for (const tag of tags) (byClient[tag.tagged_id] ??= []).push(tag);
+      onClientTagsLoaded(byClient);
+    }).catch((error) => {
+      if (!cancelled) console.error('Error loading client tags:', error);
+    });
+    return () => { cancelled = true; };
+  }, [page, onClientTagsLoaded]);
+
+  // Ticket counts are grid decoration. The rows can render while they load.
+  useEffect(() => {
+    setOpenTicketCounts({});
+    if (viewMode !== 'grid' || clients.length === 0) return;
+    let cancelled = false;
+    const request = page?.openTicketCounts ?? getClientOpenTicketCounts(clients.map((client) => client.client_id));
+    void Promise.resolve(request).then((counts) => {
+      if (!cancelled) setOpenTicketCounts(counts);
+    }).catch((error) => {
+      if (!cancelled) console.error('Failed to load client open ticket counts:', error);
+    });
+    return () => { cancelled = true; };
+  }, [clients, viewMode, page]);
+
   const filteredClients = clients;
 
   if (isLoading) {
@@ -293,12 +266,14 @@ const ClientResults = memo(({
           totalCount={totalCount}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          clientTags={effectiveClientTags}
-          allUniqueTags={effectiveAllUniqueTags}
+          clientTags={clientTags}
+          tagChoices={tagChoices}
+          tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}
           openTicketCounts={openTicketCounts}
         />
       ) : (
+        <Suspense fallback={<LoadingIndicator text={t('clientsPage.loadingClients', { defaultValue: 'Loading clients...' })} />}>
         <ClientsList
           selectedClients={selectedClients}
           filteredClients={filteredClients}
@@ -311,8 +286,9 @@ const ClientResults = memo(({
           totalCount={totalCount}
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
-          clientTags={effectiveClientTags}
-          allUniqueTags={effectiveAllUniqueTags}
+          clientTags={clientTags}
+          tagChoices={tagChoices}
+          tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}
           sortBy={sortBy}
           sortDirection={sortDirection}
@@ -320,6 +296,7 @@ const ClientResults = memo(({
           columnSizing={columnSizing}
           onColumnSizingChange={onColumnSizingChange}
         />
+        </Suspense>
       )}
     </ShortcutActiveRegion>
   );
@@ -327,8 +304,9 @@ const ClientResults = memo(({
 
 ClientResults.displayName = 'ClientResults';
 
-const Clients: React.FC = () => {
-  useTagPermissions(['client']);
+const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPageLoader }> = ({ initial: initialProp, loadPageAction = loadClientListPage }) => {
+  const initial = useRef(initialProp).current;
+  const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
   
 
@@ -405,6 +383,8 @@ const Clients: React.FC = () => {
     {
       defaultValue: 'grid',
       localStorageKey: COMPANY_VIEW_MODE_SETTING,
+      userId: initial?.userId,
+      initialServerValue: initial?.viewMode,
       debounceMs: 300
     }
   );
@@ -417,7 +397,9 @@ const Clients: React.FC = () => {
   } = useUserPreference<number>(
     CLIENTS_GRID_PAGE_SIZE_SETTING,
     {
-      defaultValue: 9,
+      defaultValue: DEFAULT_CLIENTS_GRID_PAGE_SIZE,
+      userId: initial?.userId,
+      initialServerValue: initial?.gridPageSize,
       localStorageKey: CLIENTS_GRID_PAGE_SIZE_SETTING,
       debounceMs: 300
     }
@@ -430,7 +412,9 @@ const Clients: React.FC = () => {
   } = useUserPreference<number>(
     CLIENTS_LIST_PAGE_SIZE_SETTING,
     {
-      defaultValue: 10,
+      defaultValue: DEFAULT_CLIENTS_LIST_PAGE_SIZE,
+      userId: initial?.userId,
+      initialServerValue: initial?.listViews.view ? initial.live.pageSize : initial?.listPageSize,
       localStorageKey: CLIENTS_LIST_PAGE_SIZE_SETTING,
       debounceMs: 300
     }
@@ -442,14 +426,16 @@ const Clients: React.FC = () => {
 
   const [selectedClients, setSelectedClients] = useState<string[]>([]);
   const [isSelectAllMode, setIsSelectAllMode] = useState(false);
-  const [loadedClients, setLoadedClients] = useState<IClient[]>([]);
+  const [loadedClients, setLoadedClients] = useState<IClient[]>(initial?.page?.clients ?? []);
   const [printClients, setPrintClients] = useState<IClient[]>([]);
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const [lifecycleFilter, setLifecycleFilter] = useState<'all' | 'prospect' | 'active' | 'former'>('active');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>(initial?.query.statusFilter ?? 'active');
+  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>(initial?.query.clientTypeFilter ?? 'all');
+  const [lifecycleFilter, setLifecycleFilter] = useState<'all' | 'prospect' | 'active' | 'former'>(initial?.query.lifecycleFilter ?? 'active');
   const [isMultiDeleteDialogOpen, setIsMultiDeleteDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const hasOpenedImportDialog = useRef(false);
+  if (isImportDialogOpen) hasOpenedImportDialog.current = true;
   const [multiDeleteError, setMultiDeleteError] = useState<string | null>(null);
   const [multiDeleteResults, setMultiDeleteResults] = useState<{
     successCount: number;
@@ -466,8 +452,9 @@ const Clients: React.FC = () => {
   // Edit state - removed since edit now navigates directly
 
   // Tag-related state
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [allUniqueTags, setAllUniqueTags] = useState<ITag[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>(initial?.query.selectedTags ?? []);
+  const tagChoices = useListTagChoices('client');
+  const allUniqueTags = tagChoices.tags;
   const [clientTags, setClientTags] = useState<Record<string, ITag[]>>({});
 
   // Track if filters are applied
@@ -477,8 +464,8 @@ const Clients: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Sorting state
-  const [sortBy, setSortBy] = useState<string>('client_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortBy, setSortBy] = useState<string>(initial?.query.sortBy ?? 'client_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(initial?.query.sortDirection ?? 'asc');
   
   // For multi-delete functionality, we need to track clients
   
@@ -637,15 +624,7 @@ const Clients: React.FC = () => {
         [newClient.client_id]: newClient.tags!
       }));
 
-      // Update unique tags list with any new tags
-      setAllUniqueTags(prevTags => {
-        const currentTagTexts = new Set(prevTags.map(t => t.tag_text));
-        const newUniqueTags = newClient.tags!.filter(tag => !currentTagTexts.has(tag.tag_text));
-        if (newUniqueTags.length > 0) {
-          return [...prevTags, ...newUniqueTags];
-        }
-        return prevTags;
-      });
+      tagChoices.invalidate();
     }
 
     // Refresh the list after a client is added
@@ -690,18 +669,10 @@ const Clients: React.FC = () => {
       [clientId]: tags
     }));
     
-    // Update unique tags list if needed
-    setAllUniqueTags(current => {
-      const currentTagTexts = new Set(current.map(t => t.tag_text));
-      const newTags = tags.filter(tag => !currentTagTexts.has(tag.tag_text));
-      return [...current, ...newTags];
-    });
   }, []);
-  
-  const handleClientTagsLoaded = useCallback((loadedClientTags: Record<string, ITag[]>, uniqueTags: ITag[]) => {
-    // Update the main component's tag state when ClientResults loads tags
+
+  const handleClientTagsLoaded = useCallback((loadedClientTags: Record<string, ITag[]>) => {
     setClientTags(loadedClientTags);
-    setAllUniqueTags(uniqueTags);
   }, []);
 
   const handleClientsLoaded = useCallback((clients: IClient[]) => {
@@ -711,8 +682,8 @@ const Clients: React.FC = () => {
   
 
   const handleEditClient = async (clientId: string) => {
-    // Navigate directly to the client page for editing
-    router.push(`/msp/clients/${clientId}`);
+    // Deep-link directly to the editable Details focus view
+    router.push(getClientEditHref(clientId));
   };
 
   const clientDrawer = useClientDrawer();
@@ -1021,7 +992,7 @@ const Clients: React.FC = () => {
   // ── Named list views ──────────────────────────────────────────────────────
   // The filters live in separate pieces of state; they are assembled into one
   // typed live state for capture and spread back out on apply.
-  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(undefined);
+  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -1038,7 +1009,7 @@ const Clients: React.FC = () => {
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
     // Tags arrive after the first page of clients; until then nothing is dropped.
-    knownTags: allUniqueTags.length > 0 ? new Set(allUniqueTags.map((tag) => tag.tag_text)) : undefined,
+    knownTags: allUniqueTags && allUniqueTags.length > 0 ? new Set(allUniqueTags.map((tag) => tag.tag_text)) : undefined,
   }), [allUniqueTags]);
 
   const handleListViewApply = useCallback((next: ClientListLiveState) => {
@@ -1060,6 +1031,7 @@ const Clients: React.FC = () => {
     adapter: clientListViewAdapter,
     live: listViewLive,
     onApply: handleListViewApply,
+    initial: initial?.listViews,
   });
   
   const confirmMultiDelete = async () => {
@@ -1402,6 +1374,7 @@ const Clients: React.FC = () => {
 
   const handleImportComplete = async () => {
     setIsImportDialogOpen(false);
+    tagChoices.invalidate();
     await refreshClients();
     router.refresh();
   };
@@ -1572,7 +1545,8 @@ const Clients: React.FC = () => {
             </div>
 
             <TagFilter
-              tags={allUniqueTags}
+              tags={allUniqueTags ?? []}
+              onOpen={tagChoices.load}
               selectedTags={selectedTags}
               onToggleTag={(tag: string) => {
                 setSelectedTags(prev =>
@@ -1667,7 +1641,9 @@ const Clients: React.FC = () => {
 
       {/* Clients */}
       <ClientResults
+        loadPageAction={loadPageAction}
         key={refreshKey}
+        initial={refreshKey === 0 ? initial : undefined}
         searchTerm={searchTerm}
         filterStatus={filterStatus}
         clientTypeFilter={clientTypeFilter}
@@ -1699,7 +1675,8 @@ const Clients: React.FC = () => {
         onClientTagsLoaded={handleClientTagsLoaded}
         onClientsLoaded={handleClientsLoaded}
         clientTags={clientTags}
-        allUniqueTagsFromParent={allUniqueTags}
+        tagChoices={tagChoices}
+        tagPermissions={tagPermissions}
         sortBy={sortBy}
         sortDirection={sortDirection}
         onSortChange={handleSortChange}
@@ -1858,11 +1835,15 @@ const Clients: React.FC = () => {
       />
 
       {/* CSV Import Dialog */}
-      <ClientsImportDialog
-        isOpen={isImportDialogOpen}
-        onClose={() => setIsImportDialogOpen(false)}
-        onImportComplete={() => void handleImportComplete()}
-      />
+      {hasOpenedImportDialog.current && (
+        <Suspense fallback={null}>
+          <ClientsImportDialog
+            isOpen={isImportDialogOpen}
+            onClose={() => setIsImportDialogOpen(false)}
+            onImportComplete={() => void handleImportComplete()}
+          />
+        </Suspense>
+      )}
       
       <BulkActionBar
         idPrefix="clients-bulk-action-bar"
@@ -1921,16 +1902,20 @@ const Clients: React.FC = () => {
         }}
       >
         {quickViewClient && (
-          <ClientQuickView
-            client={quickViewClient}
-            isInDrawer={true}
-            quickView={true}
-          />
+          <Suspense fallback={<LoadingIndicator text={t('clientsPage.loadingClients', { defaultValue: 'Loading clients...' })} />}>
+            <ClientQuickView client={quickViewClient} isInDrawer={true} quickView={true} />
+          </Suspense>
         )}
       </Drawer>
 
     </div>
   );
 };
+
+// The CSV wizard is only needed once someone opens it; it is kept mounted afterwards so closing and
+// reopening behave exactly as before.
+const ClientsImportDialog = lazy(() => import('./ClientsImportDialog'));
+// The table renderer is only needed in table mode; grid mode (the default) never downloads it.
+const ClientsList = lazy(() => import('./ClientsList'));
 
 export default Clients;

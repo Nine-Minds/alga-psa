@@ -2,14 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 /**
- * GET /api/v1/tickets/{id}/project-links: read on the ticket, then only the
- * links whose projects the caller may read, without the authorization fields.
+ * /api/v1/tickets/{id}/project-links: GET gates read on the ticket and returns
+ * only the links whose projects the caller may read, without the authorization
+ * fields. POST / PATCH / DELETE run the Projects package's own link actions
+ * under the API-key identity, so this suite pins the HTTP contract around them:
+ * the task -> phase/project resolution, the link-belongs-to-this-ticket rule,
+ * the duplicate conflict, and the one shared response shape.
  */
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
 const TICKET = '22222222-2222-2222-2222-222222222222';
+const OTHER_TICKET = '55555555-5555-5555-5555-555555555555';
 const PROJECT_A = '33333333-3333-3333-3333-333333333333';
 const PROJECT_B = '44444444-4444-4444-4444-444444444444';
+const PHASE_A = '66666666-6666-6666-6666-666666666666';
+const PHASE_B = '77777777-7777-7777-7777-777777777777';
+const TASK_A = '88888888-8888-8888-8888-888888888888';
+const LINK_A = '99999999-9999-9999-9999-999999999999';
 
 const state = vi.hoisted(() => ({
   ticket: null as Record<string, unknown> | null,
@@ -18,6 +27,12 @@ const state = vi.hoisted(() => ({
   readable: new Set<string>(),
   ticketHidden: new Set<string>(),
   projectHidden: new Set<string>(),
+  /** task_id -> row, as the getTaskById read action answers. */
+  tasks: new Map<string, Record<string, unknown> | null>(),
+  /** phase_id -> row, as the getProjectPhase read action answers. */
+  phases: new Map<string, Record<string, unknown> | null>(),
+  /** project_id -> row, as ProjectService.getById answers. */
+  projects: new Map<string, Record<string, unknown> | null>(),
 }));
 
 const authorizeResourceMock = vi.hoisted(() => vi.fn(async ({
@@ -34,7 +49,15 @@ const authorizeResourceMock = vi.hoisted(() => vi.fn(async ({
     redactedFields: [...(kind === 'ticket' ? state.ticketHidden : state.projectHidden)],
   };
 }));
-const getTicketProjectLinksMock = vi.hoisted(() => vi.fn(async () => state.links));
+const getTicketProjectLinksMock = vi.hoisted(() => vi.fn(async (ticketId: string) =>
+  state.links.filter((link) => (link.ticket_id ?? undefined) === undefined || link.ticket_id === ticketId)));
+
+const getProjectByIdMock = vi.hoisted(() => vi.fn(async (projectId: string) => state.projects.get(projectId) ?? null));
+const getTaskByIdMock = vi.hoisted(() => vi.fn(async (taskId: string) => state.tasks.get(taskId) ?? null));
+const getProjectPhaseMock = vi.hoisted(() => vi.fn(async (phaseId: string) => state.phases.get(phaseId) ?? null));
+const addTicketLinkMock = vi.hoisted(() => vi.fn(async () => ({ link_id: LINK_A })));
+const setTicketLinkBillingMock = vi.hoisted(() => vi.fn(async () => undefined));
+const deleteTaskTicketLinkMock = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
   ApiKeyServiceForApi: {
@@ -104,10 +127,24 @@ vi.mock('@alga-psa/authorization/subject', async (importOriginal) => ({
 vi.mock('../../../lib/api/services/ProjectService', () => ({
   ProjectService: class {
     getTicketProjectLinks = getTicketProjectLinksMock;
+    getById = getProjectByIdMock;
   },
 }));
 
-import { GET } from '../../../app/api/v1/tickets/[id]/project-links/route';
+// The link rules live in these actions; the controller is only expected to call
+// them and to translate their answers to HTTP.
+vi.mock('@alga-psa/projects/actions/projectTaskActions', () => ({
+  addTicketLinkAction: addTicketLinkMock,
+  deleteTaskTicketLinkAction: deleteTaskTicketLinkMock,
+  getTaskById: getTaskByIdMock,
+  setTicketLinkBillingAction: setTicketLinkBillingMock,
+}));
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
+  getProjectPhase: getProjectPhaseMock,
+}));
+
+import { GET, POST } from '../../../app/api/v1/tickets/[id]/project-links/route';
+import { DELETE, PATCH } from '../../../app/api/v1/tickets/[id]/project-links/[linkId]/route';
 
 function linkRow(projectId: string, taskName: string) {
   return {
@@ -124,6 +161,7 @@ function linkRow(projectId: string, taskName: string) {
     is_closed: false,
     task_updated_at: '2026-10-18T12:00:00.000Z',
     bill_under_project: false,
+    bills_as_project_time: false,
     created_at: '2026-10-01T12:00:00.000Z',
     project_assigned_to: 'user-9',
     project_client_id: 'client-1',
@@ -134,6 +172,37 @@ function linkRow(projectId: string, taskName: string) {
 
 const request = (ticketId = TICKET) =>
   new NextRequest(`http://localhost/api/v1/tickets/${ticketId}/project-links`, { headers: { 'x-api-key': 'test-api-key' } });
+
+/** A link row as ProjectService.getTicketProjectLinks returns it, bound to a ticket. */
+function writtenLinkRow(overrides: Record<string, unknown> = {}) {
+  return {
+    ...linkRow(PROJECT_A, 'CSV export'),
+    link_id: LINK_A,
+    ticket_id: TICKET,
+    phase_id: PHASE_A,
+    task_id: TASK_A,
+    bill_under_project: true,
+    bills_as_project_time: true,
+    ...overrides,
+  };
+}
+
+const writeRequest = (
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+) => new NextRequest(`http://localhost/api/v1/tickets${path}`, {
+  method,
+  headers: { 'x-api-key': 'test-api-key', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+const postLink = (body: unknown, ticketId = TICKET) =>
+  POST(writeRequest('POST', `/${ticketId}/project-links`, body));
+const patchLink = (body: unknown, linkId = LINK_A, ticketId = TICKET) =>
+  PATCH(writeRequest('PATCH', `/${ticketId}/project-links/${linkId}`, body));
+const deleteLink = (linkId = LINK_A, ticketId = TICKET) =>
+  DELETE(writeRequest('DELETE', `/${ticketId}/project-links/${linkId}`));
 
 describe('GET /api/v1/tickets/{id}/project-links', () => {
   beforeEach(() => {
@@ -411,5 +480,222 @@ describe('GET /api/v1/tickets/{id}/project-links', () => {
       phase_name: 'Backlog',
       project_name: 'Project private task',
     });
+  });
+});
+
+describe('project-link writes on /api/v1/tickets/{id}/project-links', () => {
+  beforeEach(() => {
+    state.ticket = { ticket_id: TICKET, entered_by: null, assigned_to: null, client_id: 'client-1', board_id: 'board-1', status_id: 'status-1' };
+    state.links = [];
+    state.permissions = new Set(['project:read', 'project:update', 'ticket:read']);
+    state.readable = new Set([`ticket:${TICKET}`, `ticket:${OTHER_TICKET}`, `project:${PROJECT_A}`, `project:${PROJECT_B}`]);
+    state.ticketHidden = new Set();
+    state.projectHidden = new Set();
+    state.tasks = new Map([[TASK_A, { task_id: TASK_A, phase_id: PHASE_A, task_name: 'CSV export' }]]);
+    state.phases = new Map([
+      [PHASE_A, { phase_id: PHASE_A, project_id: PROJECT_A, phase_name: 'Backlog' }],
+      [PHASE_B, { phase_id: PHASE_B, project_id: PROJECT_B, phase_name: 'Branding' }],
+    ]);
+    state.projects = new Map([
+      [PROJECT_A, { project_id: PROJECT_A, project_name: 'Project CSV export', client_id: 'client-1' }],
+      [PROJECT_B, { project_id: PROJECT_B, project_name: 'Project Branding', client_id: 'client-1' }],
+    ]);
+    // Every per-test override below replaces an implementation, so each one is
+    // re-established here: mockClear alone would leak it into the next test.
+    authorizeResourceMock.mockClear();
+    getTicketProjectLinksMock.mockClear();
+    getProjectByIdMock.mockReset().mockImplementation(async (projectId: string) => state.projects.get(projectId) ?? null);
+    getTaskByIdMock.mockReset().mockImplementation(async (taskId: string) => state.tasks.get(taskId) ?? null);
+    getProjectPhaseMock.mockReset().mockImplementation(async (phaseId: string) => state.phases.get(phaseId) ?? null);
+    addTicketLinkMock.mockReset().mockImplementation(async () => {
+      state.links = [...state.links, writtenLinkRow()];
+      return { link_id: LINK_A };
+    });
+    setTicketLinkBillingMock.mockReset().mockImplementation(async () => undefined);
+    deleteTaskTicketLinkMock.mockReset().mockImplementation(async () => undefined);
+  });
+
+  it('resolves the task to its phase and project, then links through the shared action', async () => {
+    const res = await postLink({ task_id: TASK_A });
+    expect(res.status).toBe(201);
+    expect(getTaskByIdMock).toHaveBeenCalledWith(TASK_A);
+    expect(getProjectPhaseMock).toHaveBeenCalledWith(PHASE_A);
+    // (projectId, taskId, ticketId, phaseId, billUnderProject) - bill_under_project defaults to true.
+    expect(addTicketLinkMock).toHaveBeenCalledWith(PROJECT_A, TASK_A, TICKET, PHASE_A, true);
+
+    const body = await res.json();
+    expect(body.data).toMatchObject({
+      link_id: LINK_A, project_id: PROJECT_A, phase_id: PHASE_A, task_id: TASK_A,
+      task_name: 'CSV export', status_name: 'Backlog', is_closed: false, bill_under_project: true,
+    });
+    // Same contract as the GET item: no authorization-only fields leak.
+    for (const field of ['project_assigned_to', 'project_client_id', 'project_status', 'project_is_closed', 'ticket_id']) {
+      expect(body.data).not.toHaveProperty(field);
+    }
+    const [listed] = (await (await GET(request())).json()).data;
+    expect(Object.keys(body.data).sort()).toEqual(Object.keys(listed).sort());
+  });
+
+  it('honors an explicit bill_under_project false', async () => {
+    addTicketLinkMock.mockImplementation(async () => {
+      state.links = [writtenLinkRow({ bill_under_project: false })];
+      return { link_id: LINK_A };
+    });
+    const res = await postLink({ task_id: TASK_A, bill_under_project: false });
+    expect(res.status).toBe(201);
+    expect(addTicketLinkMock).toHaveBeenCalledWith(PROJECT_A, TASK_A, TICKET, PHASE_A, false);
+    expect((await res.json()).data.bill_under_project).toBe(false);
+  });
+
+  it('reports the effective attribution, not just the flag that was asked for', async () => {
+    // A link into another client's project, or a second billable link, is one the
+    // resolver drops; the service answers that in bills_as_project_time and the
+    // route has to carry it, or an agent would report billing that never happens.
+    addTicketLinkMock.mockImplementation(async () => {
+      state.links = [writtenLinkRow({ bill_under_project: true, bills_as_project_time: false })];
+      return { link_id: LINK_A };
+    });
+    const res = await postLink({ task_id: TASK_A });
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toMatchObject({ bill_under_project: true, bills_as_project_time: false });
+  });
+
+  it('refuses a link with no task, which no surface could show', async () => {
+    // A task-less row is dropped by both readers but still counted by billing,
+    // so the API never writes one: phase_id alone is not a link.
+    expect((await postLink({ phase_id: PHASE_A })).status).toBe(400);
+    expect((await postLink({})).status).toBe(400);
+    expect((await postLink({ bill_under_project: false })).status).toBe(400);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a phase_id that is not the phase of task_id', async () => {
+    const res = await postLink({ task_id: TASK_A, phase_id: PHASE_B });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toBeTruthy();
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the ticket is already linked to that task', async () => {
+    addTicketLinkMock.mockRejectedValue(new Error('This ticket is already linked to this task'));
+    const res = await postLink({ task_id: TASK_A });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('passes an action error result through with its own status', async () => {
+    addTicketLinkMock.mockResolvedValue({ permissionError: 'Permission denied: Cannot update project' });
+    expect((await postLink({ task_id: TASK_A })).status).toBe(403);
+    addTicketLinkMock.mockResolvedValue({ actionError: 'Project not found for task' });
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+  });
+
+  it('refuses every write without project:update, and without ticket:read', async () => {
+    state.permissions = new Set(['project:read', 'ticket:read']);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(403);
+    expect((await patchLink({ bill_under_project: false })).status).toBe(403);
+    expect((await deleteLink()).status).toBe(403);
+
+    state.permissions = new Set(['project:read', 'project:update']);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(403);
+    expect((await patchLink({ bill_under_project: false })).status).toBe(403);
+    expect((await deleteLink()).status).toBe(403);
+
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+    expect(setTicketLinkBillingMock).not.toHaveBeenCalled();
+    expect(deleteTaskTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('404s a ticket the caller cannot read, and a ticket that does not exist', async () => {
+    state.readable.delete(`ticket:${TICKET}`);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect((await deleteLink()).status).toBe(404);
+    state.ticket = null;
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+    expect(deleteTaskTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('404s a task the caller cannot read or that does not exist', async () => {
+    state.tasks = new Map();
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    // getTaskById reports both an unknown and an unreadable task the same way.
+    getTaskByIdMock.mockResolvedValue({ actionError: 'Task not found' });
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it("404s a task whose phase is gone, and one whose project it may not read", async () => {
+    state.phases = new Map();
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    getProjectPhaseMock.mockRejectedValue(new Error('Permission denied: Cannot read project'));
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('404s before writing when the project is narrowed out of the caller\'s reads', async () => {
+    // The created link is answered through the read path, so a project the read
+    // decision hides must be refused up front: writing the row and then
+    // answering 404 would leave a link the caller was told did not exist.
+    state.readable.delete(`project:${PROJECT_A}`);
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+
+    state.projects = new Map();
+    expect((await postLink({ task_id: TASK_A })).status).toBe(404);
+    expect(addTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('flips bill_under_project and answers with the updated link', async () => {
+    state.links = [writtenLinkRow({ bill_under_project: true })];
+    setTicketLinkBillingMock.mockImplementation(async () => {
+      state.links = [writtenLinkRow({ bill_under_project: false })];
+    });
+    const res = await patchLink({ bill_under_project: false });
+    expect(res.status).toBe(200);
+    expect(setTicketLinkBillingMock).toHaveBeenCalledWith(LINK_A, false);
+    expect((await res.json()).data).toMatchObject({ link_id: LINK_A, bill_under_project: false });
+  });
+
+  it('requires bill_under_project on a patch', async () => {
+    state.links = [writtenLinkRow()];
+    expect((await patchLink({})).status).toBe(400);
+    expect((await patchLink({ bill_under_project: 'yes' })).status).toBe(400);
+    expect(setTicketLinkBillingMock).not.toHaveBeenCalled();
+  });
+
+  it('deletes a link of this ticket and leaves both records alone', async () => {
+    state.links = [writtenLinkRow()];
+    const res = await deleteLink();
+    expect(res.status).toBe(200);
+    expect(deleteTaskTicketLinkMock).toHaveBeenCalledWith(LINK_A);
+    expect((await res.json()).data).toMatchObject({ link_id: LINK_A, deleted: true });
+  });
+
+  it('404s an unknown link id, and one that belongs to a different ticket', async () => {
+    state.links = [writtenLinkRow({ ticket_id: OTHER_TICKET })];
+    // The actions key only on linkId, so the path pairing has to be checked here.
+    expect((await patchLink({ bill_under_project: false })).status).toBe(404);
+    expect((await deleteLink()).status).toBe(404);
+
+    state.links = [];
+    expect((await patchLink({ bill_under_project: false })).status).toBe(404);
+    expect((await deleteLink()).status).toBe(404);
+
+    expect(setTicketLinkBillingMock).not.toHaveBeenCalled();
+    expect(deleteTaskTicketLinkMock).not.toHaveBeenCalled();
+  });
+
+  it('404s a link whose project the caller cannot read', async () => {
+    state.links = [writtenLinkRow()];
+    state.readable.delete(`project:${PROJECT_A}`);
+    expect((await patchLink({ bill_under_project: false })).status).toBe(404);
+    expect((await deleteLink()).status).toBe(404);
+  });
+
+  it('rejects a malformed ticket or link id', async () => {
+    expect((await postLink({ task_id: TASK_A }, 'not-a-uuid')).status).toBe(400);
+    expect((await deleteLink('not-a-uuid')).status).toBe(400);
+    expect((await patchLink({ bill_under_project: false }, 'not-a-uuid')).status).toBe(400);
   });
 });

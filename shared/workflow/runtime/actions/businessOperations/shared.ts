@@ -1,3 +1,4 @@
+import { isClientCadenceFrequencyNotAllowedError, clientCadenceFrequencyErrorTranslation } from '../../../../billingClients/clientCadenceFrequencyRule';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { admitWrite, tenantDb, withTransaction } from '@alga-psa/db';
@@ -70,6 +71,13 @@ export function rethrowAsStandardError(ctx: ActionContext, error: unknown): neve
   const message = error instanceof Error ? error.message : String(error);
 
   throwIfLifecycleRefusal(ctx, error);
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    const { key, params } = clientCadenceFrequencyErrorTranslation(error);
+    throwActionError(ctx, {
+      category: 'ValidationError', code: error.code, message,
+      details: { ...error.details, messageKey: key, messageParams: params },
+    });
+  }
   // R6: a board-owned field the rules refused. The workflow author picked that priority or
   // category, so it reads as a validation error naming the field — the way a server action reports
   // it — instead of collapsing to INTERNAL_ERROR below.

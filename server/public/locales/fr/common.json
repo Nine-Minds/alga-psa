@@ -139,7 +139,8 @@
     "more": "Plus",
     "closeDialog": "Fermer la boîte de dialogue",
     "insertField": "Insérer un champ",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "exportCsv": "Exporter en CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -933,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail envoyé ! Veuillez consulter votre boîte de réception.",
       "resendFailed": "Échec de l'envoi de l'e-mail. Veuillez réessayer.",
+      "rateLimited_one": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minute et réessayer.",
+      "rateLimited_other": "Trop de demandes de réinitialisation pour cette adresse. Rien n'a été envoyé cette fois. Veuillez patienter {{count}} minutes et réessayer.",
       "whatsNext": "Et maintenant ?",
       "didntReceive": "Vous n'avez pas reçu l'e-mail ?"
     },
@@ -1703,8 +1706,17 @@
       "useTemplate": "Utiliser {{template}}",
       "copiesPerAsset": "Exemplaires par actif",
       "adjacentCopies": "Les exemplaires de chaque actif sont imprimés ensemble.",
+      "productTitle": "Imprimer les étiquettes de produits",
+      "quantityPerProduct": "Étiquettes par produit",
+      "quantityPerRow": "Ou définir une quantité par produit",
+      "adjacentQuantities": "Les étiquettes de chaque produit sont imprimées ensemble.",
+      "batches": "{{total}} étiquettes sont imprimées en {{batches}} lots de {{max}} au maximum, un PDF par lot, dans l’ordre.",
+      "confirmLargeJob": "Oui, imprimer les {{total}} étiquettes",
+      "openEachBatch": "Chaque lot est un PDF distinct et seul le premier s’est ouvert tout seul. Ouvrez les autres pour les imprimer.",
+      "openBatch": "Ouvrir le lot {{index}} sur {{total}}",
       "templatePaperWarning": "Ce modèle s'imprime sur une feuille entière. Choisissez « Utiliser la taille du modèle » (ou une mise en page pleine feuille), sinon le contenu ne tiendra pas sur l'étiquette.",
       "paperMismatchWarning": "Ce modèle est conçu pour du papier {{template}}, mais la mise en page sélectionnée imprime sur {{layout}}. Choisissez « Utiliser la taille du modèle » ou la mise en page plein format correspondante, sinon le contenu ne tiendra pas.",
+      "smallerThanLayoutWarning": "Ce modèle est conçu pour des étiquettes de {{template}}, mais la mise en page sélectionnée imprime des étiquettes de {{layout}}. Chaque étiquette s’imprimerait dans le coin de son emplacement, sans correspondre à aucune étiquette du support. Choisissez « Utiliser la taille du modèle » pour imprimer à la taille propre du modèle.",
       "worksheetPageSizeError": "La feuille de travail ne correspond pas à la mise en page d’impression sélectionnée. Utilisez « Utiliser la taille du modèle » ou une mise en page utilisant le même papier que le modèle.",
       "worksheetTextOverflowError": "Cette feuille de travail contient du texte qui ne tient pas. Ajustez la mise en page ou raccourcissez le contenu avant impression.",
       "worksheetMixedBatchError": "Les feuilles de travail client ne peuvent pas être imprimées avec d'autres étiquettes. Imprimez-les séparément."
@@ -1722,16 +1734,6 @@
       "letter": "Lettre US",
       "legal": "Légal US",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Étiquette de travail de ticket standard",
-      "standard-asset-label": "Étiquette d’actif standard",
-      "standard-asset-label-code128": "Étiquette d’actif standard avec Code 128",
-      "standard-stock-unit-label": "Étiquette d’unité de stock standard",
-      "standard-staging-container-label": "Étiquette de conteneur de préparation standard",
-      "standard-rma-label": "Étiquette de retour RMA standard",
-      "standard-ticket-customer-worksheet-a4": "Feuille de travail client standard (A4)",
-      "standard-ticket-customer-worksheet": "Feuille de travail client standard"
     }
   },
   "deleteEntity": {
@@ -1794,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} non lues)",
+    "toastOpen": "Ouvrir",
+    "unreadDot": "Notifications non lues",
+    "reconnecting": "Reconnexion...",
+    "unreadCount_one": "{{count}} notification non lue",
+    "unreadCount_other": "{{count}} notifications non lues",
+    "unreadCount_few": "{{count}} notifications non lues",
+    "unreadCount_many": "{{count}} notifications non lues",
     "needsAttention": "Requiert votre attention ({{count}})",
     "lowPriority": "Priorité basse ({{count}})",
     "detail": {
@@ -1945,7 +1955,10 @@
     "teamsCall": "Appeler dans Microsoft Teams",
     "threecxCall": "Appeler via 3CX",
     "threecxDialing": "Numérotation depuis votre extension 3CX",
-    "threecxFailed": "Le PBX n'a pas pu passer l'appel"
+    "threecxFailed": "Le PBX n'a pas pu passer l'appel",
+    "yeastarCall": "Appeler via Yeastar",
+    "yeastarDialing": "Numérotation depuis votre extension Yeastar",
+    "yeastarFailed": "Le PBX n'a pas pu passer l'appel"
   },
   "unsavedChangesGuard": {
     "title": "Abandonner les modifications non enregistrées ?",

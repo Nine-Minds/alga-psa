@@ -54,6 +54,8 @@ import {
 import { toast } from 'react-hot-toast';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { resolveEffectiveContractCadence } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
 
 interface ClientContractsTabProps {
   onRefreshNeeded?: () => void;
@@ -97,6 +99,9 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
   const { t } = useTranslation('msp/contracts');
   const { formatDate } = useFormatters();
   const formatBillingFrequency = useFormatBillingFrequency();
+  // A client cycle has spellings (bi-weekly, semi-annually) the line-frequency
+  // enum does not carry; same helper the contract header uses.
+  const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const router = useRouter();
   const [clientContracts, setClientContracts] = useState<IContractWithClient[]>([]);
   const [renewalRows, setRenewalRows] = useState<RenewalQueueRow[]>([]);
@@ -431,7 +436,32 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
       width: '9rem',
       headerClassName: 'min-w-[9rem]',
       cellClassName: 'min-w-[9rem] max-w-none whitespace-nowrap',
-      render: (value: string | null, record) => formatBillingFrequency(value ?? record.billing_frequency),
+      // The cadence the engine bills this contract on, which is what the
+      // contract's own header shows: client-cadence lines follow the owning
+      // client's billing cycle, contract-cadence lines their own frequency, and
+      // the stored contract frequency is never read. Lines on more than one
+      // cadence say "Mixed" rather than naming one of them.
+      render: (value: string | null, record) => {
+        const cadence = resolveEffectiveContractCadence({
+          contractCadenceFrequencies: record.contract_cadence_billing_frequencies ?? [],
+          hasClientCadenceLines: (record.client_cadence_line_count ?? 0) > 0,
+          clientBillingCycle: record.owner_client_billing_cycle,
+        });
+        if (cadence.status === 'mixed') {
+          return t('clientContracts.values.mixedFrequency', { defaultValue: 'Mixed' });
+        }
+        if (cadence.status === 'single') {
+          return cadence.fromClientCycle
+            ? formatClientBillingCycleLabel(cadence.cadence)
+            : formatBillingFrequency(cadence.cadence);
+        }
+        // No lines yet: whatever is added follows the client's schedule by
+        // default, so the cell keeps naming that cycle.
+        if ((record.contract_cadence_line_count ?? 0) === 0 && record.owner_client_billing_cycle) {
+          return formatClientBillingCycleLabel(record.owner_client_billing_cycle);
+        }
+        return formatBillingFrequency(value ?? record.billing_frequency);
+      },
     },
     {
       title: t('clientContracts.columns.poIndicator', { defaultValue: 'PO' }),

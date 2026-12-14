@@ -464,7 +464,7 @@
         "contactHasSeat": "Ce contact occupe déjà un poste ou a une invitation en attente.",
         "emailInUse": "Cette adresse e-mail appartient déjà à un compte utilisateur. Utilisez une autre adresse.",
         "emailInvited": "Cette adresse e-mail a déjà une invitation en attente.",
-        "seatLimit": "Tous les postes sont utilisés. Ajoutez des postes ou retirez d’abord une invitation.",
+        "seatLimit": "Toutes les places sont utilisées et votre pool n'en a plus de libre. Achetez d'abord des places de cogestion supplémentaires ou retirez une invitation.",
         "poolLimit": "Le pool ne compte pas autant de postes disponibles.",
         "allocationConflict": "Les postes ont changé pendant votre modification. Actualisez et réessayez.",
         "board": "Un tableau sélectionné n’est plus disponible. Actualisez et choisissez à nouveau.",
@@ -530,7 +530,10 @@
         "revoke": "Révoquer le siège",
         "revokeTitle": "Révoquer le siège",
         "revokeMessage": "Révoquer le siège de {{email}} ? La personne est déconnectée, son compte est désactivé et le siège revient à cet accord.",
-        "revoked": "Siège révoqué."
+        "revoked": "Siège révoqué.",
+        "drawsFromPool": "Les {{count}} places de ce client sont utilisées. L'invitation attribue à ce client l'une des {{available}} places libres de votre pool.",
+        "trialFull": "L'essai couvre un technicien. Convertissez-le en place payante pour en inviter d'autres.",
+        "poolFull": "Toutes les places sont utilisées et votre pool n'en a plus de libre. Achetez des places de cogestion supplémentaires pour inviter un autre technicien."
       },
       "panel": {
         "title": "Accord de postes",

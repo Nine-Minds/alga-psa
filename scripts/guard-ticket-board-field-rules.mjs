@@ -47,7 +47,7 @@ const READ_ALLOW_LIST = new Map([
   ['ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts', 'seeds custom priorities before invoking the shared board create'],
   ['ee/temporal-workflows/src/db/product-upgrade-operations.ts', 'tops up SLA targets from tenant ITIL priorities during product upgrade'],
   ['server/src/lib/api/services/PriorityService.ts', 'read-only REST priority catalog; no board context (board picker uses the ticket route)'],
-  ['server/src/lib/migrations/MigrationPlanner.ts', 'validates configured migration priority names before import'],
+  ['packages/jobs/src/lib/migrations/apply/MigrationPlanner.ts', 'validates configured migration priority names before import'],
   ['shared/lib/ticketQuery/ticketQuerySchema.ts', 'standard-aware category predicates shared by lists, saved views, checklist rules, Ghost Usage and KB filters (R9)'],
   // The rules themselves, and the seeding that creates the rows they describe.
   ['shared/lib/tickets/boardFieldRules.ts', 'the rules'],
@@ -83,8 +83,7 @@ const READ_ALLOW_LIST = new Map([
   ['shared/services/emailService.ts', 'not a production path (one integration test uses it); out of scope by the plan'],
   // Email routing resolves a stored default's row to publish it on the event.
   ['server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', `${LABEL_LOOKUP} (the email payload’s priority and category names)`],
-  // The data-migration tooling maps a source system's names onto the tenant's rows.
-  ['server/src/lib/migrations/migrationActions.ts', 'data migration: maps a source system’s names onto the tenant’s rows'],
+  // The data-migration export labels existing ticket rows.
   ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
@@ -97,6 +96,8 @@ const READ_ALLOW_LIST = new Map([
   // Project-task priorities are a different family of rows (item_type 'project_task').
   ['packages/projects/src/actions/phaseTaskImportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
   ['packages/projects/src/actions/projectTaskExportActions.ts', 'project-task priorities (item_type project_task), not a board’s ticket priorities'],
+  // Delete dialogs name the rows that block a deletion; nothing is offered as a choice.
+  ['packages/core/src/config/deletion/index.ts', 'names the subcategories blocking a category delete; offers no list to choose from'],
   // One named row, read to label it or to price an SLA target.
   ['packages/sla/src/actions/slaActions.ts', `${LABEL_LOOKUP} (an SLA target’s priority)`],
   ['packages/user-activities/src/actions/activityStatusActions.ts', `${LABEL_LOOKUP}; the ticket write beside it goes through prepareTicketFieldPatch`],
@@ -127,6 +128,7 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/slaNotificationSubscriber.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookProjectPayload.ts', DISPLAY_JOIN],
   ['server/src/lib/eventBus/subscribers/webhook/webhookTicketPayload.ts', DISPLAY_JOIN],
+  ['server/src/lib/notifications/boardUnassignedEscalationSweep.ts', DISPLAY_JOIN],
 ]);
 
 /** Files that may write a ticket's board-owned fields directly. */
@@ -143,7 +145,7 @@ const WRITE_ALLOW_LIST = new Set([
   // policy (a boardless category does not belong to the ticket's board, R2), losing imported data,
   // and the row keeps its imported identity (AMP number, migration source, closed state) that
   // TicketModel.createTicket does not preserve.
-  'server/src/lib/migrations/appliers/quietCoreApplier.ts',
+  'packages/jobs/src/lib/migrations/apply/quietCoreApplier.ts',
   // Not a production path (see above).
   'shared/services/emailService.ts',
 ]);

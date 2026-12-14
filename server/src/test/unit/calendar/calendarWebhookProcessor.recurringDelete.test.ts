@@ -252,9 +252,9 @@ function masterEntry() {
   return [...db.entries.values()].find((entry) => entry.is_recurring);
 }
 
-function exceptionDates(): string[] {
+function exceptionStarts(): string[] {
   const pattern = masterEntry()?.recurrence_pattern;
-  return (pattern?.exceptions ?? []).map((date: Date) => new Date(date).toISOString());
+  return (pattern?.occurrenceExceptions ?? []).map((exception: { value: string }) => exception.value);
 }
 
 async function newProcessor(providerType: 'google' | 'microsoft') {
@@ -326,7 +326,7 @@ describe('CalendarWebhookProcessor recurring deletes', () => {
       expect(adapterState.getEventCalls).toContain(second.id);
       expect(db.entries.size).toBe(1);
       expect(masterEntry().is_recurring).toBe(true);
-      expect(exceptionDates()).toEqual(['2026-11-05T00:00:00.000Z']);
+      expect(exceptionStarts()).toEqual(['2026-11-05T15:15:00.000Z']);
       expect(adapterState.deleteEventCalls).toEqual([]);
     });
   }
@@ -350,7 +350,7 @@ describe('CalendarWebhookProcessor recurring deletes', () => {
       .toEqual({ success: 1, failed: 0 });
 
     expect(adapterState.getEventCalls).toContain(second.id);
-    expect(exceptionDates()).toEqual([]);
+    expect(exceptionStarts()).toEqual([]);
     expect(db.entries.size).toBe(1);
     expect(mappings()).toHaveLength(1);
   });
@@ -384,7 +384,7 @@ describe('CalendarWebhookProcessor recurring deletes', () => {
 
     expect(db.entries.size).toBe(1);
     expect(masterEntry().is_recurring).toBe(true);
-    expect(exceptionDates()).toEqual(['2026-11-05T00:00:00.000Z']);
+    expect(exceptionStarts()).toEqual(['2026-11-05T15:15:00.000Z']);
     expect(adapterState.deleteEventCalls).toEqual([]);
   });
 

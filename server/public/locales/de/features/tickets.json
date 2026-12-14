@@ -1715,6 +1715,7 @@
       "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board."
     },
     "bundle": {
+      "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} ist bereits ein Bündel-Haupt-Ticket und kann nicht als untergeordnetes Ticket hinzugefügt werden. Lösen Sie das Bündel zuerst auf oder verwenden Sie es als Haupt-Ticket.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} sind bereits Bündel-Haupt-Tickets und können nicht als untergeordnete Tickets hinzugefügt werden. Lösen Sie die Bündel zuerst auf oder verwenden Sie eines davon als Haupt-Ticket.",
       "selectChild": "Wählen Sie mindestens ein untergeordnetes Ticket, das sich vom Haupt-Ticket unterscheidet.",
@@ -2437,6 +2438,7 @@
       "externalId": "Externe ID",
       "externalIdPlaceholder": "z. B. 42 oder 1234567890",
       "realm": "Bereich",
+      "sourceSystem": "Quellsystem",
       "url": "URL",
       "urlOptional": "Optionale Überschreibung",
       "urlRequired": "https://...",
@@ -2478,7 +2480,8 @@
       "internal": "Nur intern",
       "shared": "Im Kundenportal sichtbar",
       "help": "Kunden mit Zugriff auf dieses Ticket können diesen Link sehen. Das Teilen des Links gewährt keinen Zugriff auf das externe System."
-    }
+    },
+    "previousPsa": "Vorheriges PSA"
   },
   "smartSearch": {
     "run": "Intelligente Suche",

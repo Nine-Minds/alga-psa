@@ -139,7 +139,8 @@
     "more": "Mais",
     "closeDialog": "Fechar caixa de diálogo",
     "insertField": "Inserir campo",
-    "clearSearch": "Limpar busca"
+    "clearSearch": "Limpar busca",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -355,6 +356,8 @@
     "checkEmail": {
       "resendSuccess": "E-mail enviado! Por favor, verifique sua caixa de entrada.",
       "resendFailed": "Falha ao reenviar e-mail. Por favor, tente novamente.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "whatsNext": "O que vem a seguir?",
       "didntReceive": "Não recebeu o e-mail?"
     },
@@ -1703,8 +1706,17 @@
       "useTemplate": "Usar {{template}}",
       "copiesPerAsset": "Cópias por ativo",
       "adjacentCopies": "As cópias de cada ativo são impressas juntas.",
+      "productTitle": "Imprimir etiquetas de produtos",
+      "quantityPerProduct": "Etiquetas por produto",
+      "quantityPerRow": "Ou defina uma quantidade por produto",
+      "adjacentQuantities": "As etiquetas de cada produto são impressas juntas.",
+      "batches": "{{total}} etiquetas são impressas em {{batches}} lotes de no máximo {{max}}, um PDF por lote, em ordem.",
+      "confirmLargeJob": "Sim, imprimir todas as {{total}} etiquetas",
+      "openEachBatch": "Cada lote é um PDF próprio e apenas o primeiro abriu sozinho. Abra os outros para os imprimir.",
+      "openBatch": "Abrir o lote {{index}} de {{total}}",
       "templatePaperWarning": "Este modelo é impresso em uma folha inteira. Escolha “Usar o tamanho do modelo” (ou uma disposição de folha inteira), caso contrário o conteúdo não caberá na etiqueta.",
       "paperMismatchWarning": "Este modelo foi concebido para {{template}}, mas a disposição selecionada imprime em {{layout}}. Escolha “Usar o tamanho do modelo” ou a disposição de folha inteira correspondente, ou o conteúdo não caberá.",
+      "smallerThanLayoutWarning": "Este modelo foi concebido para etiquetas de {{template}}, mas a disposição selecionada imprime etiquetas de {{layout}}. Cada etiqueta seria impressa no canto do seu espaço, sem coincidir com nenhuma etiqueta do material. Escolha “Usar o tamanho do modelo” para imprimir no tamanho próprio do modelo.",
       "worksheetPageSizeError": "A folha de trabalho não corresponde à disposição de impressão selecionada. Use “Usar o tamanho do modelo” ou uma disposição com o mesmo papel do modelo.",
       "worksheetTextOverflowError": "Esta folha contém texto que não cabe. Ajuste a disposição ou encurte o conteúdo antes de imprimir.",
       "worksheetMixedBatchError": "As folhas de trabalho do cliente não podem ser impressas junto com outras etiquetas. Imprima-as separadamente."
@@ -1722,16 +1734,6 @@
       "letter": "Folha Letter",
       "legal": "Folha Legal",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Etiqueta padrão de trabalho do ticket",
-      "standard-asset-label": "Etiqueta padrão de ativo",
-      "standard-asset-label-code128": "Etiqueta padrão de ativo com código 128",
-      "standard-stock-unit-label": "Etiqueta padrão de unidade de estoque",
-      "standard-staging-container-label": "Etiqueta padrão de contêiner de preparação",
-      "standard-rma-label": "Etiqueta padrão de devolução RMA",
-      "standard-ticket-customer-worksheet-a4": "Folha de trabalho padrão do cliente (A4)",
-      "standard-ticket-customer-worksheet": "Folha de trabalho padrão do cliente"
     }
   },
   "deleteEntity": {
@@ -1794,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificações ({{unread}} não lidas)",
+    "toastOpen": "Abrir",
+    "unreadDot": "Notificações não lidas",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificação não lida",
+    "unreadCount_other": "{{count}} notificações não lidas",
+    "unreadCount_few": "{{count}} notificações não lidas",
+    "unreadCount_many": "{{count}} notificações não lidas",
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "detail": {
@@ -1945,7 +1955,10 @@
     "teamsCall": "Ligar no Microsoft Teams",
     "threecxCall": "Ligar via 3CX",
     "threecxDialing": "Discando a partir do seu ramal 3CX",
-    "threecxFailed": "O PBX não conseguiu fazer a chamada"
+    "threecxFailed": "O PBX não conseguiu fazer a chamada",
+    "yeastarCall": "Ligar via Yeastar",
+    "yeastarDialing": "Discando a partir do seu ramal Yeastar",
+    "yeastarFailed": "O PBX não conseguiu fazer a chamada"
   },
   "unsavedChangesGuard": {
     "title": "Descartar alterações não guardadas?",

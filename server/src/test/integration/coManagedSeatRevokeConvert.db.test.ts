@@ -110,7 +110,8 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
 
   // F022
   it('revokes an active seat: deactivates, strips the role and sessions, frees the seat', async () => {
-    const sponsor = await sponsorWithPool();
+    // The pool holds only the arrangement's seat, so the full arrangement has nothing to draw on.
+    const sponsor = await sponsorWithPool(0, 1);
     const arrangement = await arrange(sponsor, 1);
     const tech = await technician(sponsor, arrangement.arrangement_id);
     await signIn(sponsor, tech.user_id);
@@ -292,10 +293,12 @@ describeDb('revoking and converting seat technicians', { shuffle: false }, () =>
     expect(refusal).toBeInstanceOf(SeatTechnicianGuardError);
     expect(isSeatTechnicianGuardError(refusal)).toBe(true);
     expect(refusal).toMatchObject({ code: 'SEAT_TECHNICIAN_ROLE_REFUSED', statusCode: 409, userIds: [tech.user_id] });
-    // Nothing was written, and the seat role is still acceptable to every writer.
+    // Nothing was written. The seat role is no longer a general writer's to re-write either: only
+    // the seat lifecycle (acceptance, revocation, conversion) changes who holds it.
     expect(await rolesOf(sponsor, tech.user_id)).toEqual([seatRole]);
-    await roles.replaceUserRoles(tech.user_id, [seatRole], context);
-    await runWithTenant(sponsor, () => db.transaction((trx) => User.updateUserRoles(trx, tech.user_id, [{ role_id: seatRole } as any])));
+    expect(await roles.replaceUserRoles(tech.user_id, [seatRole], context).catch((error) => error)).toMatchObject({ name: 'ManagedRoleOwnershipError', code: 'MANAGED_ROLE_MEMBERSHIP' });
+    expect(await runWithTenant(sponsor, () => db.transaction((trx) => User.updateUserRoles(trx, tech.user_id, [{ role_id: seatRole } as any]))).catch((error) => error))
+      .toMatchObject({ name: 'ManagedRoleOwnershipError', code: 'MANAGED_ROLE_MEMBERSHIP' });
     expect(await rolesOf(sponsor, tech.user_id)).toEqual([seatRole]);
 
     // An ordinary internal user takes any role through the same writers.

@@ -139,7 +139,8 @@
     "more": "More",
     "closeDialog": "Close Dialog",
     "insertField": "Insert field",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -355,6 +356,8 @@
     "checkEmail": {
       "resendSuccess": "Email sent! Please check your inbox.",
       "resendFailed": "Failed to resend email. Please try again.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "whatsNext": "What's next?",
       "didntReceive": "Didn't receive the email?"
     },
@@ -1703,8 +1706,17 @@
       "useTemplate": "Use {{template}}",
       "copiesPerAsset": "Copies per asset",
       "adjacentCopies": "Copies print together for each asset.",
+      "productTitle": "Print product labels",
+      "quantityPerProduct": "Labels per product",
+      "quantityPerRow": "Or set a quantity per product",
+      "adjacentQuantities": "Labels print together for each product.",
+      "batches": "{{total}} labels print as {{batches}} batches of at most {{max}}, one PDF each, in order.",
+      "confirmLargeJob": "Yes, print all {{total}} labels",
+      "openEachBatch": "Each batch is its own PDF and only the first opened by itself. Open the others to print them.",
+      "openBatch": "Open batch {{index}} of {{total}}",
       "templatePaperWarning": "This template prints on a full sheet. Choose \"Match template size\" (or a full-sheet layout), or the content will not fit the label.",
       "paperMismatchWarning": "This template is designed for {{template}} paper, but the selected layout prints on {{layout}}. Choose \"Match template size\" or the matching full-sheet layout, or the content will not fit.",
+      "smallerThanLayoutWarning": "This template is designed for {{template}} labels, but the selected layout prints {{layout}} labels. Each label would print in the corner of its slot and line up with no label stock. Choose \"Match template size\" to print at the template’s own size.",
       "worksheetPageSizeError": "The worksheet does not fit the selected print layout. Use \"Match template size\" or a layout on the same paper as the template.",
       "worksheetTextOverflowError": "This worksheet contains text that will not fit. Adjust the layout or shorten the content before printing.",
       "worksheetMixedBatchError": "Customer worksheets cannot be printed together with other labels. Print them separately."
@@ -1722,16 +1734,6 @@
       "letter": "Letter",
       "legal": "Legal",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standard Ticket Work Tag",
-      "standard-asset-label": "Standard Asset Label",
-      "standard-asset-label-code128": "Standard Asset Label with Code 128",
-      "standard-stock-unit-label": "Standard Stock Unit Label",
-      "standard-staging-container-label": "Standard Staging Container Label",
-      "standard-rma-label": "Standard RMA Return Label",
-      "standard-ticket-customer-worksheet": "Standard Customer Worksheet",
-      "standard-ticket-customer-worksheet-a4": "Standard Customer Worksheet (A4)"
     }
   },
   "deleteEntity": {
@@ -1794,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
+    "unreadDot": "Unread notifications",
+    "reconnecting": "Reconnecting...",
+    "unreadCount_one": "{{count}} unread notification",
+    "unreadCount_other": "{{count}} unread notifications",
+    "unreadCount_few": "{{count}} unread notifications",
+    "unreadCount_many": "{{count}} unread notifications",
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "detail": {
@@ -1945,7 +1955,10 @@
     "teamsCall": "Call in Microsoft Teams",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

@@ -825,7 +825,7 @@
     },
     "cycles": {
       "weekly": "Settimanale",
-      "bi-weekly": "Bisettimanale",
+      "bi-weekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
       "semi-annually": "Semestrale",
@@ -3018,7 +3018,8 @@
       "asset-identity": "Etichetta asset",
       "stock-unit-identity": "Etichetta unità di magazzino",
       "staging-container": "Etichetta contenitore di preparazione",
-      "rma-work-tag": "Etichetta RMA"
+      "rma-work-tag": "Etichetta RMA",
+      "product-identity": "Etichetta prodotto"
     },
     "labelFields": {
       "clientName": "Nome cliente",
@@ -3031,11 +3032,14 @@
       "custodyLocation": "Luogo di custodia",
       "nextAction": "Prossima azione",
       "tenantLogo": "Logo aziendale",
-      "tenantName": "Nome dell'azienda"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Foglio di lavoro cliente standard (A4)",
-      "standard-ticket-customer-worksheet": "Foglio di lavoro cliente standard"
+      "tenantName": "Nome dell'azienda",
+      "productPrice": "Prezzo",
+      "productStorageLocation": "Ubicazione di magazzino",
+      "productForLine": "Per (cliente / ordine)",
+      "productManufacturerBarcode": "Codice a barre del produttore",
+      "productVendor": "Fornitore",
+      "productCategory": "Categoria prodotto",
+      "productUnitOfMeasure": "Unità di misura"
     }
   },
   "errors": {

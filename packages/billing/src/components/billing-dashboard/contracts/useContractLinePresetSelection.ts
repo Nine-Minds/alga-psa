@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   IContractLinePreset,
   IContractLinePresetFixedConfig,
@@ -15,6 +15,12 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import {
+  resolveCopiedRecurringLineCadenceOwner,
+  resolveCopiedRecurringLineIntent,
+  type ClientCadenceFrequencyIntent,
+  type DivergentFrequencyResolution,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -38,11 +44,14 @@ export interface ContractLinePresetOverrides {
   services?: Record<string, { custom_rate?: number }>;
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
+  divergent_frequency_resolution?: DivergentFrequencyResolution;
 }
 
 export type HourlyPresetField = 'minimum_billable_time' | 'round_up_to_nearest';
 
 export interface UseContractLinePresetSelectionOptions {
+  /** Destination identity and cycle for which a frequency choice was approved. */
+  frequencyApprovalContext?: string;
   /** Surfaces expected (returned) action errors, e.g. permission failures. */
   onActionError: (message: string) => void;
   /** Surfaces unexpected failures while loading the preset list. */
@@ -76,6 +85,7 @@ const hourlyDefaults = (preset: IContractLinePreset | undefined) => ({
  * state here so their preset editors cannot drift apart again.
  */
 export function useContractLinePresetSelection({
+  frequencyApprovalContext,
   onActionError,
   onLoadError,
   onDetailsError,
@@ -90,6 +100,8 @@ export function useContractLinePresetSelection({
   const [expandedPresets, setExpandedPresets] = useState<Record<string, boolean>>({});
   const [presetServices, setPresetServices] = useState<Record<string, ContractLinePresetServiceWithName[]>>({});
   const [presetFixedConfigs, setPresetFixedConfigs] = useState<Record<string, IContractLinePresetFixedConfig | null>>({});
+  const [presetDetailsLoaded, setPresetDetailsLoaded] = useState<Record<string, boolean>>({});
+  const detailsInFlight = useRef(new Set<string>());
   const [presetServiceCounts, setPresetServiceCounts] = useState<Record<string, number>>({});
 
   // Rate overrides for presets (stores in cents)
@@ -102,6 +114,17 @@ export function useContractLinePresetSelection({
 
   // Hourly preset configuration overrides
   const [hourlyPresetOverrides, setHourlyPresetOverrides] = useState<Record<string, { minimum_billable_time?: number; round_up_to_nearest?: number }>>({});
+  const [frequencyApprovals, setFrequencyApprovals] = useState<{
+    context: string | undefined;
+    resolutions: Record<string, DivergentFrequencyResolution>;
+  }>({ context: frequencyApprovalContext, resolutions: {} });
+  // Invalidate during render, before a submit can reuse a previous client's
+  // approval. An effect would leave one render with stale financial consent.
+  if (frequencyApprovals.context !== frequencyApprovalContext) {
+    setFrequencyApprovals({ context: frequencyApprovalContext, resolutions: {} });
+  }
+  const divergentResolutions = frequencyApprovals.context === frequencyApprovalContext
+    ? frequencyApprovals.resolutions : {};
   const [hourlyPresetInputs, setHourlyPresetInputs] = useState<Record<string, { minimum_billable_time: string; round_up_to_nearest: string }>>({});
 
   const loadPresets = useCallback(async () => {
@@ -151,6 +174,7 @@ export function useContractLinePresetSelection({
   const initializeHourlyPreset = useCallback((presetId: string, preset: IContractLinePreset | undefined) => {
     const defaults = hourlyDefaults(preset);
 
+    // Loading defaults populates the form; only user edits create copy overrides.
     setHourlyPresetInputs(prev => (prev[presetId] ? prev : {
       ...prev,
       [presetId]: {
@@ -158,41 +182,19 @@ export function useContractLinePresetSelection({
         round_up_to_nearest: defaults.round_up_to_nearest.toString(),
       },
     }));
-
-    setHourlyPresetOverrides(prev => (prev[presetId] ? prev : {
-      ...prev,
-      [presetId]: defaults,
-    }));
   }, []);
 
-  const toggleSelect = useCallback((presetId: string) => {
-    const next = new Set(selectedPresetIds);
-    if (next.has(presetId)) {
-      next.delete(presetId);
-    } else {
-      next.add(presetId);
-    }
-    setSelectedPresetIds(next);
-  }, [selectedPresetIds]);
-
-  const toggleExpand = useCallback(async (presetId: string) => {
-    const isExpanded = expandedPresets[presetId];
-
-    setExpandedPresets(prev => ({
-      ...prev,
-      [presetId]: !isExpanded,
-    }));
+  const loadPresetDetails = useCallback(async (presetId: string) => {
+    if (presetDetailsLoaded[presetId] || detailsInFlight.current.has(presetId)) return;
+    detailsInFlight.current.add(presetId);
 
     const preset = availablePresets.find(p => p.preset_id === presetId);
 
     // Hourly terms are line-level, so they are seeded as soon as the row opens
     // rather than waiting on (or depending on) the service fetch below.
-    if (!isExpanded && preset?.contract_line_type === 'Hourly') {
+    if (preset?.contract_line_type === 'Hourly') {
       initializeHourlyPreset(presetId, preset);
     }
-
-    // Load services and type config if expanding and not already loaded
-    if (isExpanded || presetServices[presetId]) return;
 
     try {
       const services = await getContractLinePresetServices(presetId);
@@ -255,13 +257,38 @@ export function useContractLinePresetSelection({
           }));
         }
       }
+      setPresetDetailsLoaded(prev => ({ ...prev, [presetId]: true }));
     } catch (error) {
       console.error(`Error loading services for preset ${presetId}:`, error);
       onDetailsError?.(t('addLines.errors.failedToLoadPresetDetails', {
         defaultValue: 'Failed to load preset details.',
       }));
+    } finally {
+      detailsInFlight.current.delete(presetId);
     }
-  }, [availablePresets, expandedPresets, initializeHourlyPreset, onActionError, onDetailsError, presetServices, t]);
+  }, [availablePresets, initializeHourlyPreset, onActionError, onDetailsError, presetDetailsLoaded, t]);
+
+  const toggleSelect = useCallback((presetId: string) => {
+    const next = new Set(selectedPresetIds);
+    if (next.has(presetId)) {
+      next.delete(presetId);
+      setFrequencyApprovals(prev => {
+        const resolutions = { ...prev.resolutions };
+        delete resolutions[presetId];
+        return { ...prev, resolutions };
+      });
+    } else {
+      next.add(presetId);
+      void loadPresetDetails(presetId);
+    }
+    setSelectedPresetIds(next);
+  }, [selectedPresetIds, loadPresetDetails]);
+
+  const toggleExpand = useCallback(async (presetId: string) => {
+    const isExpanded = expandedPresets[presetId];
+    setExpandedPresets(prev => ({ ...prev, [presetId]: !isExpanded }));
+    if (!isExpanded) await loadPresetDetails(presetId);
+  }, [expandedPresets, loadPresetDetails]);
 
   const getRateInput = useCallback(
     (presetId: string) => presetRateInputs[presetId] || '',
@@ -427,6 +454,13 @@ export function useContractLinePresetSelection({
       }
     }
 
+    // How the user chose to copy a preset whose frequency is not the client's
+    // billing cycle. Collected in the dialog BEFORE any write, so no header is
+    // stranded and no partial set of presets is added.
+    if (divergentResolutions[presetId]) {
+      overrides.divergent_frequency_resolution = divergentResolutions[presetId];
+    }
+
     // Service-level overrides (custom_rate)
     const serviceOverrides = presetServiceOverrides[presetId];
     if (serviceOverrides && Object.keys(serviceOverrides).length > 0) {
@@ -437,7 +471,7 @@ export function useContractLinePresetSelection({
     }
 
     return Object.keys(overrides).length > 0 ? overrides : undefined;
-  }, [hourlyPresetOverrides, presetRateOverrides, presetServiceOverrides]);
+  }, [divergentResolutions, hourlyPresetOverrides, presetRateOverrides, presetServiceOverrides]);
 
   /**
    * Clears every selection, cache and override map. Overrides keyed by preset id
@@ -450,6 +484,7 @@ export function useContractLinePresetSelection({
     setExpandedPresets({});
     setPresetServices({});
     setPresetFixedConfigs({});
+    setPresetDetailsLoaded({});
     setPresetServiceCounts({});
     setPresetRateOverrides({});
     setPresetRateInputs({});
@@ -457,10 +492,107 @@ export function useContractLinePresetSelection({
     setPresetServiceInputs({});
     setHourlyPresetOverrides({});
     setHourlyPresetInputs({});
+    setFrequencyApprovals((prev) => ({ ...prev, resolutions: {} }));
   }, []);
+
+  /**
+   * Selected presets the copy cannot carry out as stored, decided BEFORE the
+   * first write — the dialogs copy each preset in its own transaction, so a
+   * refusal discovered mid-copy would commit some presets and not others.
+   *
+   * Two kinds reach the user:
+   *
+   * - a client-cadence preset whose stored frequency is not the client's cycle:
+   *   the engine would bill its full rate once per CLIENT period, so the user
+   *   picks which they mean (`choice-required`);
+   * - a CONTRACT-cadence preset whose frequency the contract's own schedule
+   *   cannot materialize (weekly / bi-weekly): nothing can bill it here, and
+   *   `resolveCopiedClientCadenceFrequency` refuses it server-side, so it is
+   *   surfaced as the same `unsupported` refusal instead of being discovered
+   *   after the first line is committed.
+   *
+   * Every other contract-cadence preset copies through with its authored
+   * frequency and never appears here.
+   */
+  const divergentPresetIntents = useCallback(
+    (clientBillingCycle: string | null | undefined): Array<{
+      preset: IContractLinePreset;
+      intent: Extract<ClientCadenceFrequencyIntent, { status: 'choice-required' } | { status: 'unsupported' }>;
+    }> => {
+      if (!clientBillingCycle) return [];
+      return availablePresets
+        .filter((preset) => selectedPresetIds.has(preset.preset_id))
+        .map((preset) => ({
+          preset,
+          intent: resolveCopiedRecurringLineIntent({
+            sourceCadenceOwner: preset.cadence_owner,
+            sourceBillingFrequency: preset.billing_frequency,
+            clientBillingCycle: clientBillingCycle,
+          }),
+        }))
+        .filter((entry): entry is {
+          preset: IContractLinePreset;
+          intent: Extract<ClientCadenceFrequencyIntent, { status: 'choice-required' } | { status: 'unsupported' }>;
+        } => entry.intent.status !== 'ok-client-cycle');
+    },
+    [availablePresets, selectedPresetIds],
+  );
+
+  /**
+   * The selected presets grouped by the schedule they will actually bill on,
+   * AFTER the user's divergent-frequency choices.
+   *
+   * A screen cannot read this off `preset.cadence_owner`: a quarterly
+   * client-cadence preset the user sent to the contract's own schedule is copied
+   * as a contract-cadence line, so saying it "follows the client's billing
+   * schedule" would describe the opposite of what was asked for. `undecided`
+   * holds the divergent presets whose choice is still open (or impossible), the
+   * ones `divergentPresetFrequencyBlocker` holds the save for.
+   */
+  const selectedPresetCadence = useCallback(
+    (clientBillingCycle: string | null | undefined): {
+      clientCadence: IContractLinePreset[];
+      contractCadence: IContractLinePreset[];
+      undecided: IContractLinePreset[];
+    } => {
+      const grouped = {
+        clientCadence: [] as IContractLinePreset[],
+        contractCadence: [] as IContractLinePreset[],
+        undecided: [] as IContractLinePreset[],
+      };
+      for (const preset of availablePresets) {
+        if (!selectedPresetIds.has(preset.preset_id)) continue;
+        const owner = resolveCopiedRecurringLineCadenceOwner({
+          sourceCadenceOwner: preset.cadence_owner,
+          sourceBillingFrequency: preset.billing_frequency,
+          clientBillingCycle,
+          resolution: divergentResolutions[preset.preset_id],
+        });
+        if (owner === 'contract') grouped.contractCadence.push(preset);
+        else if (owner === 'client') grouped.clientCadence.push(preset);
+        else grouped.undecided.push(preset);
+      }
+      return grouped;
+    },
+    [availablePresets, divergentResolutions, selectedPresetIds],
+  );
+
+  const setDivergentResolution = useCallback((presetId: string, resolution: DivergentFrequencyResolution) => {
+    setFrequencyApprovals((prev) => ({
+      context: frequencyApprovalContext,
+      resolutions: {
+        ...(prev.context === frequencyApprovalContext ? prev.resolutions : {}),
+        [presetId]: resolution,
+      },
+    }));
+  }, [frequencyApprovalContext]);
 
   return {
     availablePresets,
+    divergentPresetIntents,
+    divergentResolutions,
+    selectedPresetCadence,
+    setDivergentResolution,
     isLoading,
     searchTerm,
     setSearchTerm,
@@ -474,6 +606,7 @@ export function useContractLinePresetSelection({
     toggleExpand,
     presetServices,
     presetFixedConfigs,
+    presetDetailsLoaded,
     presetServiceCounts,
     getRateInput,
     handleRateInputChange,

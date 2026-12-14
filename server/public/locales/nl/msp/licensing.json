@@ -464,7 +464,7 @@
         "contactHasSeat": "Deze contactpersoon heeft al een plek of een openstaande uitnodiging.",
         "emailInUse": "Dit e-mailadres hoort al bij een gebruikersaccount. Gebruik een ander adres.",
         "emailInvited": "Voor dit e-mailadres staat al een uitnodiging open.",
-        "seatLimit": "Alle plekken zijn in gebruik. Voeg eerst plekken toe of trek een uitnodiging in.",
+        "seatLimit": "Alle plaatsen zijn in gebruik en uw pool heeft er geen vrij. Koop eerst meer co-managed plaatsen of trek een uitnodiging in.",
         "poolLimit": "De pool heeft niet zoveel plekken beschikbaar.",
         "allocationConflict": "De plekken zijn gewijzigd terwijl u bezig was. Vernieuw de pagina en probeer het opnieuw.",
         "board": "Een geselecteerd bord is niet meer beschikbaar. Vernieuw de pagina en kies opnieuw.",
@@ -530,7 +530,10 @@
         "revoke": "Plaats intrekken",
         "revokeTitle": "Plaats intrekken",
         "revokeMessage": "De plaats van {{email}} intrekken? Deze persoon wordt afgemeld, het account wordt gedeactiveerd en de plaats gaat terug naar deze regeling.",
-        "revoked": "Plaats ingetrokken."
+        "revoked": "Plaats ingetrokken.",
+        "drawsFromPool": "Alle {{count}} plaatsen van deze klant zijn in gebruik. Uitnodigen wijst deze klant een van de {{available}} vrije plaatsen uit uw pool toe.",
+        "trialFull": "De proefperiode dekt één technicus. Zet deze om naar een betaalde plaats om meer uit te nodigen.",
+        "poolFull": "Alle plaatsen zijn in gebruik en uw pool heeft er geen vrij. Koop meer co-managed plaatsen om nog een technicus uit te nodigen."
       },
       "panel": {
         "title": "Plekkenregeling",

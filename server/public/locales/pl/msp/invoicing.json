@@ -3072,7 +3072,8 @@
       "asset-identity": "Etykieta zasobu",
       "stock-unit-identity": "Etykieta jednostki magazynowej",
       "staging-container": "Etykieta pojemnika kompletacyjnego",
-      "rma-work-tag": "Etykieta RMA"
+      "rma-work-tag": "Etykieta RMA",
+      "product-identity": "Etykieta produktu"
     },
     "labelFields": {
       "clientName": "Nazwa klienta",
@@ -3085,11 +3086,14 @@
       "custodyLocation": "Miejsce przechowywania",
       "nextAction": "Następne działanie",
       "tenantLogo": "Logo firmy",
-      "tenantName": "Nazwa firmy"
-    },
-    "standardNames": {
-      "standard-ticket-customer-worksheet-a4": "Standardowa karta pracy klienta (A4)",
-      "standard-ticket-customer-worksheet": "Standardowa karta pracy klienta"
+      "tenantName": "Nazwa firmy",
+      "productPrice": "Cena",
+      "productStorageLocation": "Lokalizacja magazynowa",
+      "productForLine": "Dla (klient / zamówienie)",
+      "productManufacturerBarcode": "Kod kreskowy producenta",
+      "productVendor": "Dostawca",
+      "productCategory": "Kategoria produktu",
+      "productUnitOfMeasure": "Jednostka miary"
     }
   },
   "errors": {

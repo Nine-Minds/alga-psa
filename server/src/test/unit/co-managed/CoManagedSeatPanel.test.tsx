@@ -25,6 +25,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const panel = (overrides: any = {}) => ({
   arrangementId: '11111111-1111-4111-8111-111111111111', clientId: '22222222-2222-4222-8222-222222222222', clientName: 'Acme',
   allocationId: '33333333-3333-4333-8333-333333333333', state: 'active', revision: 2, seats: 3, usedSeats: 2,
+  fundingSource: 'paid',
   technicians: [
     { assignmentId: 'as-active', contactId: 'c-ada', state: 'active', name: 'Ada Active', email: 'ada@client.example', expiresAt: null, expired: false },
     { assignmentId: 'as-invited', contactId: 'c-ian', state: 'invited', name: 'Ian Invited', email: 'ian@client.example', expiresAt: '2030-01-01T00:00:00.000Z', expired: false },
@@ -159,6 +160,30 @@ describe('seat arrangement panel', () => {
     expect(actions.choices).toHaveBeenCalledWith(panel().clientId);
     // No free-text name or email: the only fields are the contact picker and the seat count.
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('invites into a full arrangement when the pool has a free seat, and says the seat comes from the pool', async () => {
+    actions.invite.mockResolvedValue({ invited: true, delivered: true });
+    mount({ panel: panel({ seats: 2, usedSeats: 2 }), poolAvailable: 2 });
+    expect(screen.getByText(/Inviting adds one of the 2 free seats in your pool/)).toBeInTheDocument();
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite technician' }));
+    await waitFor(() => expect(actions.invite).toHaveBeenCalledWith({ arrangementId: panel().arrangementId, contactId: 'c-dana' }));
+  });
+
+  it('keeps invite disabled, and says why, when the arrangement is full and the pool has no free seat', async () => {
+    mount({ panel: panel({ seats: 2, usedSeats: 2 }), poolAvailable: 0 });
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).toBeDisabled();
+    expect(screen.getByText(/your pool has none free\. Buy more co-managed seats/)).toBeInTheDocument();
+  });
+
+  it('never draws a pool seat for a trial-funded arrangement', async () => {
+    mount({ panel: panel({ seats: 1, usedSeats: 1, fundingSource: 'seat_trial' }), poolAvailable: 5 });
+    await pickContact(/Dana Reyes/);
+    expect(screen.getByRole('button', { name: 'Invite technician' })).toBeDisabled();
+    expect(screen.getByText(/The seat trial covers one technician/)).toBeInTheDocument();
   });
 
   it('names a contact the server refused', async () => {

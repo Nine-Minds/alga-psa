@@ -590,5 +590,21 @@
       "editEvidence": "Modifier les preuves",
       "addEvidence": "Ajouter une preuve"
     }
+  },
+  "reports": {
+    "title": "Pipeline commercial",
+    "csv": {
+      "currency": "Devise",
+      "stage": "Étape",
+      "byStage": "Par étape",
+      "openCount": "Affaires ouvertes",
+      "openMrr": "MRR ouvert",
+      "openOneTime": "Montant ponctuel ouvert",
+      "weightedMrr": "MRR pondéré",
+      "weightedOneTime": "Montant ponctuel pondéré",
+      "closing30dCount": "Clôtures sous 30 jours",
+      "wonQuarterCount": "Gagnées ce trimestre",
+      "wonQuarterMrr": "MRR gagné ce trimestre"
+    }
   }
 }

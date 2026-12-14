@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ta wycena jest tylko do odczytu. Aby wprowadzić zmiany, utwórz nową wersję.",
     "validation": {
       "clientRequired": "Klient jest wymagany",
-      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu"
+      "titleRequired": "Tytuł jest wymagany, chyba że tworzysz z szablonu",
+      "priceRequired": "Przed zapisaniem podaj jawną cenę dla {{item}} w walucie oferty. Wpisz 0, jeśli zero jest zamierzone."
     },
     "header": {
       "editTemplate": "Edytuj szablon oferty",
@@ -921,7 +922,8 @@
       "missingField": "Brakuje wymaganego pola oferty.",
       "missingFieldNamed": "Brakuje wymaganego pola oferty: {{field}}.",
       "templateCannotBeAccepted": "Szablonów wycen nie można oznaczyć jako zaakceptowanych",
-      "onlySentCanBeAccepted": "Jako zaakceptowane można oznaczyć tylko wysłane wyceny"
+      "onlySentCanBeAccepted": "Jako zaakceptowane można oznaczyć tylko wysłane wyceny",
+      "priceRequired": "Przed zapisaniem podaj jawną cenę pozycji w walucie oferty. Wpisz 0, jeśli cena zero jest zamierzona."
     },
     "emailLinkReview": {
       "invalidLifetime": "Czas ważności linku musi być liczbą całkowitą godzin od 24 do 2160"

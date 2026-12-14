@@ -218,6 +218,15 @@ describe('composeLabelSheets', () => {
     }
   });
 
+  it('places a design SMALLER than its cell, instead of refusing it', () => {
+    // A 2.125 x 1 in product label in a 4 x 2 in cell: nothing here refuses it — it is laid out at the
+    // cell's own origin at its designed size, lining up with no label on the sheet. The print dialog is
+    // therefore the only place that can warn about it (labels.dialog.smallerThanLayoutWarning).
+    const { html, geometry } = composeLabelSheets([cell(0, { widthMm: 53.975, heightMm: 25.4 })], grid());
+    expect(html).toContain(`width:${101.6}mm;height:${50.8}mm;`);
+    expect([geometry.placements[0].widthMm, geometry.placements[0].heightMm]).toEqual([101.6, 50.8]);
+  });
+
   it('accepts a 62 x 80 mm template on a page of its own declared size', () => {
     const { geometry } = composeLabelSheets(
       [cell(0, { widthMm: 62, heightMm: 80 })],

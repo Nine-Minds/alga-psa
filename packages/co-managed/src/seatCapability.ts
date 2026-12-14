@@ -1,18 +1,17 @@
 /**
  * Registers the `co-managed-seat` capability resolvers with the release gate.
  *
- * The seat shape is a second capability on the rollout flag `co-managed` uses, with its own
- * resolvers and its own `FORCE_CAPABILITIES` key: closing one never moves the other. Nothing
- * reads the raw flag; every seat surface resolves this capability.
+ * The seat shape is a second capability beside `co-managed`, with its own resolvers and its own
+ * `FORCE_CAPABILITIES` key: closing one never moves the other. Every seat surface resolves this
+ * capability; no surface reads a release flag.
  *
  * Registration is a side effect of importing this module, which `./capability` does, so the
  * server entry and the Temporal worker register it with `co-managed`. It is Next-free and opens
  * no connection at import time. A missing registration fails closed.
  *
- *   admits(tenant)  = release flag AND a PSA sponsor with operational pool entitlement or eligible hosted trial (the flag
- *                     lives in the gate; eligibility here is flag-independent).
+ *   admits(tenant)  = a PSA sponsor with operational pool entitlement or eligible hosted trial.
  *   serves(tenant)  = participation: any seat arrangement row, live or ended, so ending an
- *                     arrangement or flipping the flag never strands its history.
+ *                     arrangement never strands its history.
  */
 import type { Knex } from 'knex';
 import {

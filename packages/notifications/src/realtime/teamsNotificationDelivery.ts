@@ -17,7 +17,8 @@ type TeamsNotificationCategory =
   | 'customer_reply'
   | 'approval_request'
   | 'escalation'
-  | 'sla_risk';
+  | 'sla_risk'
+  | 'new_ticket';
 
 export type TeamsNotificationDeliveryResult =
   | { status: 'skipped'; reason: string }

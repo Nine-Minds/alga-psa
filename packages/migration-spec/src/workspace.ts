@@ -225,7 +225,12 @@ export const AMP_WORKSPACE_FIELDS = {
     state: { kind: 'text' },
     review_due_at: { kind: 'timestamp' },
     review_days: { kind: 'integer' },
+    client_scope: { kind: 'text' },
     published_at: { kind: 'timestamp' },
+  },
+  knowledge_article_clients: {
+    article_package_record_id: { kind: 'reference', target: 'knowledge_articles', required: true },
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
   },
   knowledge_relations: {
     source_package_record_id: { kind: 'reference', target: 'knowledge_articles', required: true },
@@ -424,6 +429,11 @@ export const AMP_WORKSPACE_FIELDS = {
     unit: { kind: 'text' },
     type_package_record_id: { kind: 'reference', target: 'service_types' },
     active: { kind: 'flag' },
+    sku: { kind: 'text' },
+    service_type_name: { kind: 'text' },
+    category_name: { kind: 'text' },
+    unit_of_measure: { kind: 'text' },
+    is_active: { kind: 'flag' },
   },
   team_memberships: {
     team_package_record_id: { kind: 'reference', target: 'teams', required: true },

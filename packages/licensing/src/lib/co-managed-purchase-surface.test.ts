@@ -39,17 +39,16 @@ const renderSlot = () => {
 const render = <T>(work: () => Promise<T>): Promise<T> => request(() => renders.run(new Map(), work));
 
 describe('co-managed purchase surface', () => {
-  it('keeps bootstrap behavior and existing feature-flag semantics', async () => {
+  it('keeps bootstrap behavior and evaluates no release flag', async () => {
     expect(await isCoManagedPurchaseSurfaceOpen('t')).toBe(true);
-    expect(flag.enabled).toHaveBeenCalledWith('release-v2-0-feature', { tenantId: 't' });
+    expect(flag.enabled).not.toHaveBeenCalled();
   });
-  it('is closed without a price or when the release flag is off or unavailable', async () => {
+  it('is closed without a price, whatever a flag evaluator would answer', async () => {
     delete process.env.STRIPE_CO_MANAGED_USER_PRICE_ID;
-    expect(await isCoManagedPurchaseSurfaceOpen('t')).toBe(false);
-    flag.enabled.mockResolvedValue(false);
     expect(await isCoManagedPurchaseSurfaceOpen('t')).toBe(false);
     flag.enabled.mockRejectedValue(new Error('posthog down'));
     expect(await isCoManagedPurchaseSurfaceOpen('t')).toBe(false);
+    expect(flag.enabled).not.toHaveBeenCalled();
   });
   it.each(['co-managed:off', 'co-managed:bogus'])('is closed under FORCE_CAPABILITIES=%s', async (force) => {
     process.env.FORCE_CAPABILITIES = force;
@@ -106,9 +105,9 @@ describe('co-managed purchase surface', () => {
       registerBillingCatalogContextLoader(async () => unconfigured);
       expect(await request(() => isCoManagedPurchaseSurfaceOpen('t'))).toBe(false);
     });
-    it('still applies the release flag after a sellable context', async () => {
+    it('still applies the kill switch after a sellable context', async () => {
       registerBillingCatalogContextLoader(async () => sellable);
-      flag.enabled.mockResolvedValue(false);
+      process.env.FORCE_CAPABILITIES = 'co-managed:off';
       expect(await request(() => isCoManagedPurchaseSurfaceOpen('t'))).toBe(false);
     });
   });

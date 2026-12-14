@@ -122,7 +122,13 @@ const baseContractLineSchema = z.object({
   prepaid_block: prepaidBlockConfigSchema.nullable().optional()
 });
 
-// Create contract line schema
+// Create contract line schema.
+//
+// Deliberately no `contract_id`: this route only authors a line that belongs to
+// no contract, so it has no owning client and no billing cycle a requested
+// billing_frequency could diverge from. The client-cadence frequency rule runs
+// where a line reaches a client-owned contract instead — the copy, template and
+// assignment routes, and the attach check for an ownerless line.
 export const createContractLineSchema = baseContractLineSchema.refine(data => {
   // Validation: If overtime is enabled, rate and threshold must be provided
   if (data.enable_overtime && (!data.overtime_rate || !data.overtime_threshold)) {
@@ -368,6 +374,12 @@ export const addServiceToPlanSchema = z.object({
   ]).optional()
 });
 
+// Calendar date, YYYY-MM-DD, that actually exists
+const dateOnlyStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format').refine((value) => {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}, 'Not a valid calendar date');
+
 // Update service in plan
 export const updatePlanServiceSchema = z.object({
   quantity: z.number().min(0).optional(),
@@ -385,7 +397,32 @@ export const updatePlanServiceSchema = z.object({
     z.object({ base_rate_basis: fixedBaseRateBasisSchema.optional() })
   ).optional(),
   rate_tiers: z.array(createRateTierSchema).optional(),
-  user_type_rates: z.array(createUserTypeRateSchema).optional()
+  user_type_rates: z.array(createUserTypeRateSchema).optional(),
+  // Dated mid-period quantity true-up (quantity only; see docs/api/contract-line-mid-period-true-ups.md)
+  allow_mid_period: z.boolean().optional(),
+  mid_period_effective_date: dateOnlyStringSchema.optional(),
+  effective_period_start: dateOnlyStringSchema.optional(),
+  expected_version: z.number().int().min(1).optional(),
+  idempotency_key: z.string().min(1).max(255).optional()
+}).superRefine((value, ctx) => {
+  if (!value.allow_mid_period) return;
+  if (value.quantity === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'quantity is required when allow_mid_period is true' });
+  }
+  if (value.mid_period_effective_date === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['mid_period_effective_date'], message: 'mid_period_effective_date is required when allow_mid_period is true' });
+  }
+  const priceFields: Array<[string, boolean]> = [
+    ['custom_rate', value.custom_rate !== undefined],
+    ['type_config', value.type_config !== undefined && Object.values(value.type_config as Record<string, unknown>).some((v) => v !== undefined)],
+    ['rate_tiers', value.rate_tiers !== undefined],
+    ['user_type_rates', value.user_type_rates !== undefined],
+  ];
+  for (const [field, present] of priceFields) {
+    if (present) {
+      ctx.addIssue({ code: 'custom', path: [field], message: `Mid-period changes accept quantity only; remove ${field}` });
+    }
+  }
 });
 
 // Service with configuration response
@@ -445,10 +482,21 @@ const clientContractAssignmentTermsShape = {
 };
 
 // Associate contract line to contract
+/**
+ * How to copy a template line whose billing frequency differs from the billing
+ * cycle of the client that owns the destination contract. A client-cadence line
+ * bills once per CLIENT period at its full rate, so the copy is never silently
+ * normalized: `contract-cadence` keeps the authored frequency and moves the line
+ * onto the contract's own schedule, `client-period` bills that rate every client
+ * period. Omitting it on a divergent copy is a 400 describing both options.
+ */
+export const divergentFrequencyResolutionSchema = z.enum(['contract-cadence', 'client-period']);
+
 export const addContractLineSchema = z.object({
   contract_line_id: uuidSchema,
   custom_rate: z.number().min(0).optional(),
-  display_order: z.number().min(0).optional()
+  display_order: z.number().min(0).optional(),
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 const contractCreateShape = {
@@ -573,7 +621,10 @@ export const createClientContractLineSchema = z.object({
   end_date: z.string().datetime().optional(),
   is_active: z.boolean().optional().default(true),
   custom_rate: z.number().min(0).optional(),
-  client_contract_id: uuidSchema.optional()
+  client_contract_id: uuidSchema.optional(),
+  // The assignment copies a template line onto the client's contract, so it
+  // carries the same resolution as every other template/preset copy.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 export const updateClientContractLineSchema = createUpdateSchema(createClientContractLineSchema);
@@ -852,7 +903,11 @@ export const copyContractLineSchema = z.object({
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
-  }).optional()
+  }).optional(),
+  // Copying a line whose stored frequency is not the owning client's billing
+  // cycle authors that frequency again, so the copy needs an explicit answer:
+  // bill it on the contract's own schedule, or per client billing period.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 // Plan template
@@ -930,8 +985,120 @@ export const clientPlanActivationSchema = z.object({
 });
 
 // ============================================================================
+// CONTRACT TEMPLATE & TEMPLATE LINE SCHEMAS (CANONICAL)
+// ============================================================================
+
+export const contractTemplateListQuerySchema = z.object({
+  page: numberTransform.pipe(z.number().int().min(1)).default(1),
+  limit: numberTransform.pipe(z.number().int().min(1).max(100)).default(25),
+  status: contractStatusSchema.optional(),
+  search: z.string().trim().min(1).max(255).optional(),
+});
+
+export const updateContractTemplateLineSchema = z
+  .object({
+    template_line_name: z.string().trim().min(1, 'Template line name is required').max(255).optional(),
+    contract_line_name: z.string().trim().min(1, 'Template line name is required').max(255).optional(),
+    billing_frequency: billingFrequencySchema.optional(),
+    billing_timing: z.enum(['arrears', 'advance']).optional(),
+    cadence_owner: cadenceOwnerSchema.optional(),
+    custom_rate: z.number().min(0, 'Custom rate cannot be negative').nullable().optional(),
+    base_rate: z.number().min(0, 'Base rate cannot be negative').nullable().optional(),
+    enable_proration: z.boolean().optional(),
+    billing_cycle_alignment: billingCycleAlignmentSchema.optional(),
+    invoice_line_description: z.string().max(500).nullable().optional(),
+    invoice_line_subtitle: z.string().max(500).nullable().optional(),
+    minimum_billable_time: z
+      .number()
+      .int('Minimum billable time must be a whole number of minutes')
+      .min(0, 'Minimum billable time cannot be negative')
+      .nullable()
+      .optional(),
+    round_up_to_nearest: z
+      .number()
+      .int('Round up to nearest must be a whole number of minutes')
+      .min(0, 'Round up to nearest cannot be negative')
+      .nullable()
+      .optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.template_line_name !== undefined &&
+      data.contract_line_name !== undefined &&
+      data.template_line_name !== data.contract_line_name
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'template_line_name and contract_line_name must match when both are provided',
+        path: ['template_line_name'],
+      });
+    }
+    if (
+      data.base_rate !== undefined &&
+      data.custom_rate !== undefined &&
+      data.base_rate !== data.custom_rate
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'base_rate and custom_rate must match when both are provided',
+        path: ['base_rate'],
+      });
+    }
+  });
+
+export const contractTemplateLineResponseSchema = z.object({
+  tenant: uuidSchema,
+  template_id: uuidSchema,
+  template_line_id: uuidSchema,
+  template_line_name: z.string(),
+  contract_id: uuidSchema,
+  contract_line_id: uuidSchema,
+  contract_line_name: z.string(),
+  line_type: planTypeSchema,
+  contract_line_type: planTypeSchema,
+  billing_frequency: billingFrequencySchema,
+  billing_timing: z.enum(['arrears', 'advance']),
+  cadence_owner: cadenceOwnerSchema,
+  display_order: z.number().int(),
+  custom_rate: z.number().nullable(),
+  base_rate: z.number().nullable(),
+  rate: z.number().nullable(),
+  enable_proration: z.boolean(),
+  billing_cycle_alignment: billingCycleAlignmentSchema,
+  invoice_line_description: z.string().nullable(),
+  invoice_line_subtitle: z.string().nullable(),
+  minimum_billable_time: z.number().nullable(),
+  round_up_to_nearest: z.number().nullable(),
+  service_category: uuidSchema.nullable(),
+  is_active: z.boolean(),
+  created_at: z.union([z.string().datetime(), z.date()]),
+  updated_at: z.union([z.string().datetime(), z.date()]),
+});
+
+export const contractTemplateResponseSchema = z.object({
+  tenant: uuidSchema,
+  template_id: uuidSchema,
+  template_name: z.string(),
+  template_description: z.string().nullable(),
+  default_billing_frequency: billingFrequencySchema,
+  template_status: contractStatusSchema,
+  template_metadata: z.record(z.string(), z.unknown()).nullable(),
+  currency_code: z.string().length(3),
+  created_at: z.union([z.string().datetime(), z.date()]),
+  updated_at: z.union([z.string().datetime(), z.date()]),
+  lines: z.array(contractTemplateLineResponseSchema).optional(),
+});
+
+// ============================================================================
 // EXPORT TYPES FOR TYPESCRIPT
 // ============================================================================
+
+export type ContractTemplateListQuery = z.infer<typeof contractTemplateListQuerySchema>;
+export type UpdateContractTemplateLineData = z.infer<typeof updateContractTemplateLineSchema>;
+export type ContractTemplateLineResponse = z.infer<typeof contractTemplateLineResponseSchema>;
+export type ContractTemplateResponse = z.infer<typeof contractTemplateResponseSchema>;
 
 export type CreateContractLineData = z.infer<typeof createContractLineSchema>;
 export type UpdateContractLineData = z.infer<typeof updateContractLineSchema>;

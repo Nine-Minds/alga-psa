@@ -104,7 +104,7 @@ export const MSP_ROUTE_RULES: readonly RouteRule[] = [
   {
     // The customer's own upgrade-to-PSA screen. psa stays allowed so the post-upgrade "completed" screen and its
     // "Open AlgaPSA" button still render after the tenant flips to psa; the page's
-    // requireCapabilityForPage('co-managed', …, 'serves') keeps flag-off / no-entitlement tenants at 404.
+    // requireCapabilityForPage('co-managed', …, 'serves') keeps non-participating tenants at 404.
     group: 'msp_co_managed_upgrade',
     staticPrefixes: ['/msp/co-management/upgrade'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'not_found', co_managed: 'allowed' },
@@ -349,6 +349,7 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/asset-groups',
       '/api/v1/asset-statuses',
       '/api/v1/asset-custody',
+      '/api/v1/licenses',
       '/api/v1/time-entries',
       '/api/v1/time-period-settings',
       '/api/v1/stopwatch',
@@ -360,6 +361,7 @@ export const API_RULES: readonly ApiRule[] = [
       '/api/v1/financial',
       '/api/v1/quotes',
       '/api/v1/contracts',
+      '/api/v1/contract-templates',
       '/api/v1/contract-lines',
       '/api/v1/services',
       '/api/v1/service-requests',

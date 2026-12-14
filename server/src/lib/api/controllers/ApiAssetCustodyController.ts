@@ -43,6 +43,7 @@ const STATUS_BY_CODE: Record<CustodyErrorCode, number> = {
   ticket_not_found: 404,
   ticket_has_no_client: 400,
   client_mismatch: 400,
+  asset_identity_conflict: 409,
   open_episode_exists: 409,
   episode_closed: 409,
   invalid_transition: 409,
@@ -101,7 +102,7 @@ export class ApiAssetCustodyController {
 
   private fail(error: unknown): NextResponse {
     if (isCustodyError(error)) {
-      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase());
+      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase(), error.details);
     }
     if (error instanceof ZodError) {
       return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', error.issues);

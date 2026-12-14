@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
-vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(async () => undefined), assertWorkItemParentAllowed: vi.fn(async () => undefined) }));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(async () => undefined), assertWorkItemParentAllowed: vi.fn(async () => undefined), RecordCreateDeniedError: class extends Error {} }));
+vi.mock('../src/lib/timeEntryAuthorization', () => ({
+  authorizeTimeEntryMutation: vi.fn(async () => ({ allowed: true, reasons: [] })),
+  assertTimeEntryWorkItemAccess: vi.fn(async () => ({})),
+  canStaffTicketOnTimeEntry: vi.fn(async () => true),
+  canStaffProjectTaskOnTimeEntry: vi.fn(async () => true),
+}));
 import { ZodError } from 'zod';
 import { commercialTimeEntrySql, isCommercialTimeEntry } from '@alga-psa/types';
 

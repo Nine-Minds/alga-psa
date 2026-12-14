@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -143,6 +144,8 @@ export function SalesOrderDetail({
   const [invoices, setInvoices] = useState<SalesOrderInvoiceLink[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Product labels for what is going out on this order: the optional "For" line names the client and SO.
+  const [labelLine, setLabelLine] = useState<SalesOrderLineDetail | null>(null);
 
   // Fulfill sub-dialog state.
   const [fulfillLine, setFulfillLine] = useState<SalesOrderLineDetail | null>(null);
@@ -691,6 +694,16 @@ export function SalesOrderDetail({
                             </Button>
                           )
                         )}
+                        {line.track_stock && (
+                          <Button
+                            id={`so-line-print-label-${line.so_line_id}`}
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setLabelLine(line)}
+                          >
+                            {t('salesOrders.actions.printLabel', 'Print label')}
+                          </Button>
+                        )}
                         {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && line.track_stock && (
                           <Button
                             id={`so-line-fulfill-${line.so_line_id}`}
@@ -754,6 +767,21 @@ export function SalesOrderDetail({
           </Button>
         </div>
       </div>
+
+      {/* Product labels for an outgoing line. The "For" line is off in every shipped template; a tenant
+          template that shows it gets "For {client} \u00b7 {SO number}" from the order. */}
+      {labelLine !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelLine(null)}
+          labelClass="product-identity"
+          ids={[labelLine.service_id]}
+          recordLabels={{ [labelLine.service_id]: labelLine.service_name || labelLine.service_id }}
+          defaultQuantities={{ [labelLine.service_id]: Math.max(1, Number(labelLine.quantity_ordered) || 1) }}
+          {...(so ? { productContext: { salesOrderId: so.so_id } } : {})}
+          idPrefix="so-label-print"
+        />
+      )}
 
       {/* ---- Fulfill sub-dialog ---- */}
       <Dialog

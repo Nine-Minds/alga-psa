@@ -44,3 +44,4 @@ export { buildWorkflowPayload } from '@alga-psa/event-schemas';
 export type { WorkflowActor, WorkflowEventPublishContext } from '@alga-psa/event-schemas';
 
 export * from '@alga-psa/shared/workflow/streams/domainEventBuilders/quoteEventBuilders';
+export * from '@alga-psa/shared/workflow/streams/domainEventBuilders/serviceRequestEventBuilders';

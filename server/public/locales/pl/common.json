@@ -139,7 +139,8 @@
     "more": "Więcej",
     "closeDialog": "Zamknij okno dialogowe",
     "insertField": "Wstaw pole",
-    "clearSearch": "Wyczyść wyszukiwanie"
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "exportCsv": "Eksportuj CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -297,6 +298,10 @@
     "checkEmail": {
       "resendSuccess": "E-mail wysłany! Sprawdź swoją skrzynkę odbiorczą.",
       "resendFailed": "Nie udało się ponownie wysłać e-maila. Spróbuj ponownie.",
+      "rateLimited_one": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minutę i spróbuj ponownie.",
+      "rateLimited_few": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
+      "rateLimited_many": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minut i spróbuj ponownie.",
+      "rateLimited_other": "Zbyt wiele próśb o reset dla tego adresu. Tym razem nic nie wysłano. Odczekaj {{count}} minuty i spróbuj ponownie.",
       "whatsNext": "Co dalej?",
       "didntReceive": "Nie otrzymałeś e-maila?"
     },
@@ -1719,8 +1724,17 @@
       "useTemplate": "Użyj szablonu {{template}}",
       "copiesPerAsset": "Kopie na zasób",
       "adjacentCopies": "Kopie każdego zasobu są drukowane razem.",
+      "productTitle": "Drukuj etykiety produktów",
+      "quantityPerProduct": "Etykiety na produkt",
+      "quantityPerRow": "Albo ustaw liczbę dla każdego produktu",
+      "adjacentQuantities": "Etykiety każdego produktu są drukowane razem.",
+      "batches": "{{total}} etykiet zostanie wydrukowanych w {{batches}} partiach po maksymalnie {{max}}, każda jako osobny PDF, w kolejności.",
+      "confirmLargeJob": "Tak, wydrukuj wszystkie etykiety ({{total}})",
+      "openEachBatch": "Każda partia to osobny plik PDF, a sam otworzył się tylko pierwszy. Otwórz pozostałe, aby je wydrukować.",
+      "openBatch": "Otwórz partię {{index}} z {{total}}",
       "templatePaperWarning": "Ten szablon drukuje się na całym arkuszu. Wybierz „Użyj rozmiaru szablonu” (lub układ pełnoarkuszowy), w przeciwnym razie zawartość nie zmieści się na etykiecie.",
       "paperMismatchWarning": "Ten szablon jest zaprojektowany dla papieru {{template}}, ale wybrany układ drukuje na {{layout}}. Wybierz „Użyj rozmiaru szablonu” lub pasujący układ pełnoarkuszowy, inaczej treść się nie zmieści.",
+      "smallerThanLayoutWarning": "Ten szablon jest zaprojektowany dla etykiet {{template}}, ale wybrany układ drukuje etykiety {{layout}}. Każda etykieta zostałaby wydrukowana w narożniku swojego pola i nie trafiłaby w żadną etykietę na materiale. Wybierz „Użyj rozmiaru szablonu”, aby wydrukować w rozmiarze szablonu.",
       "worksheetPageSizeError": "Karta pracy nie pasuje do wybranego układu wydruku. Wybierz „Użyj rozmiaru szablonu” lub układ z tym samym papierem co szablon.",
       "worksheetTextOverflowError": "Ta karta zawiera tekst, który się nie mieści. Przed drukowaniem zmień układ lub skróć treść.",
       "worksheetMixedBatchError": "Kart pracy klienta nie można drukować razem z innymi etykietami. Wydrukuj je osobno."
@@ -1738,16 +1752,6 @@
       "letter": "Letter (USA)",
       "legal": "Legal (USA)",
       "custom": "{{width}} × {{height}} mm"
-    },
-    "standardTemplates": {
-      "standard-ticket-work-tag": "Standardowa etykieta robocza zgłoszenia",
-      "standard-asset-label": "Standardowa etykieta zasobu",
-      "standard-asset-label-code128": "Standardowa etykieta zasobu z kodem 128",
-      "standard-stock-unit-label": "Standardowa etykieta jednostki magazynowej",
-      "standard-staging-container-label": "Standardowa etykieta pojemnika kompletacyjnego",
-      "standard-rma-label": "Standardowa etykieta zwrotu RMA",
-      "standard-ticket-customer-worksheet-a4": "Standardowa karta pracy klienta (A4)",
-      "standard-ticket-customer-worksheet": "Standardowa karta pracy klienta"
     }
   },
   "deleteEntity": {
@@ -1810,6 +1814,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Powiadomienia ({{unread}} nieprzeczytanych)",
+    "toastOpen": "Otwórz",
+    "unreadDot": "Nieprzeczytane powiadomienia",
+    "reconnecting": "Ponowne łączenie...",
+    "unreadCount_one": "{{count}} nieprzeczytane powiadomienie",
+    "unreadCount_other": "{{count}} nieprzeczytanych powiadomień",
+    "unreadCount_few": "{{count}} nieprzeczytane powiadomienia",
+    "unreadCount_many": "{{count}} nieprzeczytanych powiadomień",
     "needsAttention": "Wymaga uwagi ({{count}})",
     "lowPriority": "Niski priorytet ({{count}})",
     "detail": {
@@ -1961,7 +1973,10 @@
     "teamsCall": "Zadzwoń w Microsoft Teams",
     "threecxCall": "Zadzwoń przez 3CX",
     "threecxDialing": "Wybieranie numeru z Twojego numeru wewnętrznego 3CX",
-    "threecxFailed": "Centrala nie mogła nawiązać połączenia"
+    "threecxFailed": "Centrala nie mogła nawiązać połączenia",
+    "yeastarCall": "Zadzwoń przez Yeastar",
+    "yeastarDialing": "Wybieranie numeru z Twojego numeru wewnętrznego Yeastar",
+    "yeastarFailed": "Centrala nie mogła nawiązać połączenia"
   },
   "unsavedChangesGuard": {
     "title": "Odrzucić niezapisane zmiany?",

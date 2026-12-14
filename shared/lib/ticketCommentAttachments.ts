@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { resolveTicketEventActor, scrubLegacyTicketIdActor, ticketEventActorFields } from '@alga-psa/event-schemas';
 import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader } from './commentAudience';
+import { retainedCommentAuthorLabel } from './tickets/retainedCommentAuthor';
 import { isContentAudienceVisible } from './contentAudience';
 
 type Connection = Knex | Knex.Transaction;
@@ -17,6 +18,8 @@ type CommentPublisher = (event: any, options?: { eventId: string; strict: boolea
 export interface CommentAuthorSource {
   contact_id?: string | null;
   user_id?: string | null;
+  actor_display_name?: string | null;
+  actor_organization_name?: string | null;
   metadata?: unknown;
 }
 
@@ -41,6 +44,10 @@ export async function resolveCommentAuthorDisplay(conn: Connection, tenant: stri
     const name = user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : '';
     if (name) return name;
   }
+  // A retained writer (an imported comment's original author) has neither a
+  // user nor a contact; the attribution carried on the row names them.
+  const retained = retainedCommentAuthorLabel(comment);
+  if (retained) return retained;
   const email = commentEmailMetadata(comment.metadata);
   for (const key of ['fromName', 'fromAddress', 'matchedAddress'] as const) {
     const value = email?.[key];

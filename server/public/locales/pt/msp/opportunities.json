@@ -590,5 +590,21 @@
       "editEvidence": "Editar evidências",
       "addEvidence": "Adicionar evidência"
     }
+  },
+  "reports": {
+    "title": "Funil de Vendas",
+    "csv": {
+      "currency": "Moeda",
+      "stage": "Fase",
+      "byStage": "Por fase",
+      "openCount": "Negócios abertos",
+      "openMrr": "MRR aberto",
+      "openOneTime": "Valor único aberto",
+      "weightedMrr": "MRR ponderado",
+      "weightedOneTime": "Valor único ponderado",
+      "closing30dCount": "Fecho em 30 dias",
+      "wonQuarterCount": "Ganhos neste trimestre",
+      "wonQuarterMrr": "MRR ganho neste trimestre"
+    }
   }
 }

@@ -823,6 +823,9 @@
       "missingField": "Ett obligatoriskt fält för avtalsraden saknas.",
       "missingFieldNamed": "Ett obligatoriskt fält för avtalsraden saknas: {{field}}.",
       "advanceTimingNotAllowed": "Fakturering i förskott är bara tillgänglig för fasta avtalsrader. Timbaserade rader och användningsrader faktureras alltid i efterskott, efter att arbetet har utförts.",
+      "clientCadenceFrequencyNotAllowed": "Den här raden faktureras enligt kundens faktureringsschema ({{cycle}}), så dess pris debiteras en gång per {{cycle}}-period och en frekvens på {{frequency}} skulle ignoreras. Prissätt raden per {{cycle}}-period eller flytta den till avtalets eget schema för att fakturera {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
+      "clientCadenceFrequencyUnsupported": "En frekvens på {{frequency}} kan inte faktureras här: kundens faktureringsschema är {{cycle}} och avtalets eget schema stöder bara faktureringsfrekvenserna månadsvis, kvartalsvis, halvårsvis och årsvis. Prissätt raden per {{cycle}}-period eller ändra kundens faktureringsschema.",
       "versionConflict": "Den här avtalsraden har ändrats av någon annan sedan du började redigera. Ladda om den och gör om din ändring."
     },
     "templateLine": {
