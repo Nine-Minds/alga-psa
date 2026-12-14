@@ -61,6 +61,8 @@
       "@alga-psa/inventory/*": ["../../packages/inventory/src/*"],
       "@alga-psa/migration-spec": ["../../packages/migration-spec/src/index.ts"],
       "@alga-psa/migration-sdk": ["../../packages/migration-sdk/src/index.ts"],
+      "@alga-psa/migration-sources": ["../../packages/migration-sources/src/index.ts"],
+      "@alga-psa/migration-sources/framework": ["../../packages/migration-sources/src/framework.ts"],
       "@alga-psa/migration-connectors": ["../../packages/migration-connectors/src/index.ts"],
       "@alga-psa/migration-connectors/csv": ["../../packages/migration-connectors/src/csv/index.ts"],
       "@alga-psa/storage/*": ["../../packages/storage/src/*"],

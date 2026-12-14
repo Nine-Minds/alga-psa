@@ -11,23 +11,27 @@
  *                   release flag while it has one).
  *   serves(tenant)  keeps SERVING existing state: forced, else participation.
  *
- * A release flag alone never admits anything, and `serves` has no flag term at
- * all, so a flag flip can never strand a workspace and a PostHog outage can
- * never close reads. Once a capability is generally available its gate drops the
- * flag and `admits` is forced ∥ eligibility; the flag machinery stays for the
- * next release. A throwing flag checker or resolver fails that branch closed;
- * the error never escapes the gate (a 500 would reveal that a closed capability
- * exists).
+ * A release flag alone never admits anything unless eligibility is every tenant: a
+ * capability whose eligibility is a constant `true` (e.g. `ticket-conversations`) is
+ * admitted by its flag alone; one with a durable entitlement (`co-managed`) is not.
+ * `serves` has no flag term at all, so a flag flip can never strand a workspace and a
+ * PostHog outage can never close reads. Once a capability is generally available its
+ * gate drops the flag and `admits` is forced ∥ eligibility; the flag machinery stays for
+ * the next release. A throwing flag checker or resolver fails that branch closed; the
+ * error never escapes the gate (a 500 would reveal that a closed capability exists).
  */
 
 import { evaluateFeatureFlag } from './features';
 import logger from './logger-universal';
+import { CAPABILITY_KEYS, isCapabilityKey, type CapabilityKey } from './capabilityKeys';
+
+export { CAPABILITY_KEYS, isCapabilityKey };
+export type { CapabilityKey };
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-export type CapabilityKey = 'co-managed' | 'co-managed-seat';
 export type CapabilityMode = 'admits' | 'serves';
 
 export type CapabilityReason =
@@ -216,15 +220,32 @@ interface CapabilityRegistry {
 const REGISTRY_KEY = Symbol.for('alga.core.capabilityRegistry');
 type RegistryHost = typeof globalThis & { [REGISTRY_KEY]?: CapabilityRegistry };
 
+/** Eligibility for a capability every tenant may use: constant, no SQL, same answer in every process. */
+const everyTenant: EligibilityResolver = async () => true;
+
+/**
+ * Built-in gate definitions, one row per capability. The key list lives in the
+ * dependency-free `./capabilityKeys` (the edge middleware imports it), and the
+ * `satisfies` below makes a key without a row here a compile error.
+ * `ticket-conversations` seeds its (constant) eligibility here, not from a
+ * package at boot, so every process answers the same; its participation is
+ * registered by the owning package (L1).
+ */
+const CAPABILITY_SEEDS = {
+  'co-managed': {},
+  'co-managed-seat': {},
+  'ticket-conversations': { featureFlag: 'release-v2-0-feature', eligibility: everyTenant },
+} as const satisfies Record<CapabilityKey, Omit<CapabilityGateDefinition, 'capability'>>;
+
 function registry(): CapabilityRegistry {
   const host = globalThis as RegistryHost;
   if (!host[REGISTRY_KEY]) {
     const gates = new Map<CapabilityKey, CapabilityGateDefinition>();
-    // Both shipped with 2.0 and carry no rollout flag any more: each has its own
-    // resolvers and its own FORCE_CAPABILITIES key, so either can be closed
-    // without moving the other.
-    gates.set('co-managed', { capability: 'co-managed' });
-    gates.set('co-managed-seat', { capability: 'co-managed-seat' });
+    // co-managed and co-managed-seat shipped with 2.0 and carry no rollout flag; ticket-conversations
+    // still rolls out behind the flag. Each has its own FORCE_CAPABILITIES key.
+    for (const capability of CAPABILITY_KEYS) {
+      gates.set(capability, { capability, ...CAPABILITY_SEEDS[capability] });
+    }
     host[REGISTRY_KEY] = { gates, cache: new Map() };
   }
   return host[REGISTRY_KEY]!;
@@ -531,7 +552,7 @@ export async function evaluateCapability(
 // Worker-safe guards (adapters 5 and 6)
 // ---------------------------------------------------------------------------
 
-/** Subscriber/inbound adapter: enter the co-managed branch only when true. */
+/** Subscriber/inbound adapter: enter the capability's branch only when true. */
 export async function isCapabilityServed(capability: CapabilityKey, tenantId: string): Promise<boolean> {
   return (await serves(capability, tenantId)).served;
 }

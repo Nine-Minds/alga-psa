@@ -20678,6 +20678,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -20831,6 +20832,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -20907,6 +20909,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],
@@ -21005,6 +21008,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "pl",
             "pt",
             "sv",
+            "af",
             "xx",
             "yy"
           ],

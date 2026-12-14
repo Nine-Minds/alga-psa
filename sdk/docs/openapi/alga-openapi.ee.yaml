@@ -10667,6 +10667,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Filter to one language code.
@@ -10701,6 +10702,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language code to read. Defaults to the first language the template
@@ -10720,6 +10722,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language code whose tenant override is removed.
@@ -10891,6 +10894,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language of the template being edited.
@@ -55458,6 +55462,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Filter to one language code.
@@ -55621,6 +55626,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Language code to read. Defaults to the first language the template
@@ -55875,6 +55881,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Language code whose tenant override is removed.

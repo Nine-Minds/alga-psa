@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
   wait: vi.fn(async () => undefined),
   prepare: vi.fn(async () => undefined),
+  pull: vi.fn(async (..._args: any[]) => undefined),
   apply: vi.fn(async (..._args: any[]) => undefined),
   heartbeat: vi.fn(),
   cancellation: new AbortController(),
@@ -19,6 +20,9 @@ vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({
 // The prepare handler runs natively here, so the test stubs it rather than its
 // whole graph; what is under test is which side of the boundary it is on.
 vi.mock('@alga-psa/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrationPrepareJob: mocks.prepare }));
+// Same reason as prepare: the pull runs natively here, and what is under test
+// is which side of the execution boundary it is on.
+vi.mock('@alga-psa/jobs/handlers/migrationPullHandler', () => ({ handleMigrationPullJob: mocks.pull }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: mocks.publish, publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/jobs/lib/forwardedJobCompletion', () => ({
   beginForwardedJobExecution: (metadata: Record<string, unknown>, executionId: string) => ({
@@ -159,5 +163,68 @@ describe('migration_prepare in the Temporal worker', () => {
     const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
     expect(source).toContain("from '@alga-psa/jobs/handlers/migrationPrepareHandler'");
     expect(source).not.toMatch(/from '@\/[^']*migrationPrepareHandler'/);
+  });
+});
+
+describe('migration_pull in the Temporal worker', () => {
+  afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
+
+  const pullInput = (phase: 'check' | 'pull') => {
+    const tenantId = randomUUID();
+    return {
+      jobName: 'migration_pull',
+      jobId: randomUUID(),
+      tenantId,
+      jobExecutionId: randomUUID(),
+      data: { tenantId, userId: randomUUID(), migrationJobId: randomUUID(), phase },
+    };
+  };
+
+  it('runs natively, never forwarded to a web pod, and heartbeats with the job', async () => {
+    await initializeJobHandlersForWorker();
+    const request = pullInput('pull');
+
+    expect(await executeJobHandler(request)).toEqual({ success: true });
+    expect(mocks.pull).toHaveBeenCalledOnce();
+    expect(mocks.pull.mock.calls[0]).toEqual([request.jobId, expect.objectContaining({
+      tenantId: request.tenantId,
+      migrationJobId: request.data.migrationJobId,
+      phase: 'pull',
+    })]);
+    // A pull is outbound traffic to a customer-named address: it must leave
+    // from this worker, not from a web pod (FR23/NFR2).
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.wait).not.toHaveBeenCalled();
+    expect(mocks.heartbeat).toHaveBeenCalledWith(expect.objectContaining({
+      migrationJobId: request.data.migrationJobId, phase: 'pull',
+    }));
+
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).not.toContain('registerForwardedJobHandler(MIGRATION_PULL_JOB');
+    // The web server registers the handler only for Community's pg-boss; in
+    // Enterprise nothing can reach it, because only forwarded job names are
+    // executed server-side.
+    expect(source).toContain('selfTenantedJobHandlers.add(MIGRATION_PULL_JOB)');
+  });
+
+  it('heartbeats a long pull so a lost worker is noticed, and stops when it ends', async () => {
+    await initializeJobHandlersForWorker();
+    vi.useFakeTimers();
+    let finish!: () => void;
+    mocks.pull.mockImplementationOnce(async () => new Promise<void>(resolve => { finish = resolve; }));
+    const pending = executeJobHandler(pullInput('pull'));
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(3);
+    finish();
+    await pending;
+    const count = mocks.heartbeat.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(count);
+  });
+
+  it('lets a retryable pull failure reach the activity retry policy, which is how it resumes', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.pull.mockRejectedValueOnce(new Error('The source did not answer in time'));
+    await expect(executeJobHandler(pullInput('pull'))).rejects.toThrow('The source did not answer in time');
   });
 });

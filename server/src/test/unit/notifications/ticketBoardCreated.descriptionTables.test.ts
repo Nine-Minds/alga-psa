@@ -36,7 +36,7 @@ const { getTemplate: statusEnteredTemplate } = require(`${migrations}/ticketBoar
 // ticket-created-client and ticket-board-status-entered carried the text rendition
 // in their HTML body until alga-2026-0003457 moved them onto descriptionHtml too;
 // the per-language guard below is the structural one the other templates use.
-const LANGUAGES = ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'];
+const LANGUAGES = ['en', ...Object.keys(require('../../../../../tools/i18n/locales.registry.json'))];
 
 const NAGIOS_STYLE_HTML = `<html><body>
 <p>***** Nagios *****</p>

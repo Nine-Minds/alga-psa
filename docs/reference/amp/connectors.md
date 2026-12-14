@@ -168,12 +168,12 @@ file names and spreadsheet headers are matched case-insensitively. The feeds
 may also arrive as one Excel workbook with a worksheet per feed, matched by
 worksheet name or, for generically named worksheets, by their columns; the
 upload dialog accepts such a workbook as a single file under any name. Downloading
-is a separate step — `alga-migrate mspmanager pull` (see [cli.md](cli.md)) —
+is a separate step — `alga-migrate pull mspmanager-odata` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
 The public OpenAPI confirms API-key authentication through `X-API-Key` or
 HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
-[pull command documentation](cli.md#mspmanager-pull) for
+[pull command documentation](cli.md#pull) for
 authentication and paging details. No real-account run has been performed.
 
 Notable mapping decisions:
@@ -221,6 +221,49 @@ Known follow-ups, deliberately out of scope here:
   refuses them outside the fresh-tenant workspace import by design, and this
   connector does not export them, so nothing here loosens that.
 
+### `snipeit`
+
+Imports a Snipe-IT asset register: hardware with its holders and open
+checkouts, reconciled against assets that already exist in AlgaPSA.
+
+In **Settings → Migrations → Upload package**, choose **Snipe-IT** and pick an
+**Import method**:
+
+- **Connect to Snipe-IT API (read-only)** — enter the **Snipe-IT base URL** and
+  an **API token**, then **Pull & start import**. The server pulls the feeds
+  with read-only `GET` requests, follows no redirects, and refuses URLs that do
+  not resolve to a public address (`AMP_SNIPEIT_URL_UNSAFE`). The token is used
+  once for the pull and is never stored, logged, or written into the package.
+- **Upload pulled Snipe-IT JSON files** — upload the files written by
+  [`alga-migrate snipeit pull`](cli.md#snipeit-pull). `hardware.json` is
+  required; each other feed is optional, may appear only once, and unknown file
+  names are rejected before staging.
+
+Keep the same **Source account key** for every re-import from one Snipe-IT
+instance so matched assets keep their source identity.
+
+The connector reads companies, locations, users, categories, manufacturers,
+models, status labels, suppliers, hardware (with custom fields), and the
+checkout activity log into an AMP 2 package with `source_system: "snipe-it"`.
+Open checkouts travel in the AMP `checkouts` table.
+
+During **Configure**, map Snipe-IT companies, locations, categories, status
+labels, and suppliers to clients, client locations, asset types, statuses, and
+vendors. Checkout holders that are Snipe-IT users are mapped to client contacts
+or to MSP users; MSP users are pre-matched by email or username.
+
+On apply:
+
+- Hardware is imported with serial number, asset tag, purchase and warranty
+  data, notes, and custom fields. Before anything is written, each device is
+  reconciled against existing assets (including RMM-synced devices), so a
+  device the RMM already created is enriched rather than duplicated.
+- Each open checkout is recreated through the asset checkout engine with its
+  original checkout and expected check-in dates.
+
+Declared omissions: licenses, license seats, accessories, consumables, and
+components are not imported by this connector.
+
 ## The Alga export producer
 
 `writeAlgaExport(path, records, sourceInstanceId)` packages already-extracted
@@ -230,6 +273,11 @@ tenant credentials); the connector package only defines the producer identity
 and writes the file, keeping the tenant boundary out of open-source code.
 
 ## Writing a new connector
+
+A connector is one half of a source; the other is a *puller*, which talks to
+the source system and produces the files a connector reads. The whole
+checklist, including the puller and what a new source does **not** have to
+touch, is in [adding-a-source.md](adding-a-source.md).
 
 1. Parse the source export and normalize each file into the engine's input
    shape (headers + rows), reusing `runConversion` for mapping, diagnostics,
