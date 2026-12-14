@@ -3251,7 +3251,10 @@
         "service_categories": "Servicecategorieën",
         "document_folder_rules": "Documentmapregels",
         "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen",
-        "checkouts": "Uitgiftes"
+        "checkouts": "Uitgiftes",
+        "licenses": "Licenties",
+        "stock_locations": "Voorraadlocaties",
+        "product_stock": "Productvoorraad"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3302,6 +3305,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Bestaande producten die voorraadgevolgd worden met de Snipe-IT-rol: {{count}}. Hun voorraad op de gekoppelde locatie wordt op de Snipe-IT-hoeveelheid gezet.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",
@@ -3474,7 +3478,7 @@
         "trustedCertificate": "Deze verbinding aanvaardt een certificaat waarvan de bron niet kan aantonen dat het haar eigen is. De gegevens blijven versleuteld onderweg, maar niets bevestigt welke server antwoordde."
       },
       "snipeIt": {
-        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes en activiteitengeschiedenis op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
+        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes, activiteitengeschiedenis, licenties met plaatsen, accessoires, verbruiksartikelen en componenten op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
         "modeLabel": "Importmethode",
         "modeApi": "Verbinden met Snipe-IT API (alleen-lezen)",
         "modeFiles": "Opgehaalde Snipe-IT JSON-bestanden uploaden",
@@ -3482,7 +3486,7 @@
         "apiTokenLabel": "API-token",
         "tokenSecurityHint": "Wordt eenmalig gebruikt voor alleen-lezen GET-verzoeken tijdens dit ophalen. Wordt nooit opgeslagen, gelogd of opgenomen in het migratiepakket.",
         "accountHelp": "Gebruik dezelfde sleutel bij herimports van deze Snipe-IT-instantie zodat gekoppelde assets hun bronidentiteit behouden.",
-        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties, accessoires, verbruiksartikelen en componenten worden afzonderlijk geïmporteerd.",
+        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
         "pulling": "Ophalen uit Snipe-IT…",
         "connectSubmit": "Ophalen en import starten"
       }
@@ -5381,6 +5385,42 @@
       "noPrefixes": "Nog geen klantprefixen.",
       "openMenu": "Menu openen",
       "inactive": "Inactief"
+    },
+    "checkout": {
+      "title": "Uitleeninstellingen",
+      "description": "Configureer standaard uitleenperiodes, meldingen voor houders en de geversioneerde acceptatieovereenkomst voor asset-uitleningen.",
+      "loadFailed": "Kan de uitleeninstellingen voor assets niet laden.",
+      "saveFailed": "Kan de uitleeninstellingen voor assets niet opslaan.",
+      "saved": "Uitleeninstellingen opgeslagen",
+      "readOnly": "U kunt uitleeninstellingen bekijken. Voor wijzigingen is machtiging vereist om systeeminstellingen bij te werken.",
+      "defaultPeriodLabel": "Standaard uitleenperiode (dagen)",
+      "defaultPeriodPlaceholder": "Onbepaalde tijd",
+      "defaultPeriodHelp": "Laat leeg voor uitleningen zonder standaard retourdatum.",
+      "reminderLeadLabel": "Herinneringstermijn (dagen vóór vervaldatum)",
+      "reminderLeadPlaceholder": "Uitgeschakeld",
+      "reminderLeadHelp": "Stuur inleverherinneringen dit aantal dagen vóór de verwachte retourdatum. Laat leeg om herinneringen uit te schakelen.",
+      "defaultRequiresAcceptanceLabel": "Standaard \"Acceptatie vereist\"",
+      "defaultRequiresAcceptanceHelp": "Indien ingeschakeld vereisen nieuwe uitleningen standaard dat de houder de overeenkomst accepteert.",
+      "emailOnCheckoutLabel": "Houders e-mailen bij uitlenen",
+      "emailOnCheckoutHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt uitgeleend.",
+      "emailOnCheckinLabel": "Houders e-mailen bij inleveren",
+      "emailOnCheckinHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt ingeleverd.",
+      "notifyEffectiveHolderLabel": "Effectieve houder waarschuwen",
+      "notifyEffectiveHolderHelp": "Geldt voor items die aan een asset of locatie zijn toegewezen: waarschuw ook de uiteindelijke contactpersoon indien aanwezig.",
+      "agreementTextLabel": "Tekst van acceptatieovereenkomst",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Bijgewerkt op {{date}}",
+      "agreementTextPlaceholder": "Voer de tekst van de overeenkomst in die aan houders wordt getoond wanneer acceptatie vereist is...",
+      "agreementTextHelp": "Het wijzigen van de overeenkomsttekst verhoogt de versie. Elk acceptatieverzoek legt de exacte getoonde versie en tekst vast.",
+      "validation": {
+        "defaultPeriodRange": "De standaard uitleenperiode moet een geheel getal tussen 1 en 3650 dagen zijn, of leeg worden gelaten.",
+        "reminderLeadRange": "De herinneringstermijn moet een geheel getal tussen 1 en 365 dagen zijn, of leeg worden gelaten.",
+        "agreementTooLong": "De tekst van de acceptatieovereenkomst mag niet langer zijn dan 50.000 tekens."
+      },
+      "errors": {
+        "readDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bekijken",
+        "updateDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bijwerken"
+      }
     }
   },
   "managedRole": {

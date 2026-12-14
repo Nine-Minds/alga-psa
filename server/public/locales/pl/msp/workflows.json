@@ -535,6 +535,7 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
         "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
@@ -799,6 +800,7 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
       "dateOffset": "Dni",
       "dateDirection": "Moment",

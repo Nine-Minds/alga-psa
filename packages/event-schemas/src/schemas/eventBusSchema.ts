@@ -170,7 +170,11 @@ import {
   assetUpdatedEventPayloadSchema,
   assetWarrantyExpiringEventPayloadSchema,
   checkoutAcceptedEventPayloadSchema,
+  checkoutApprovedEventPayloadSchema,
+  checkoutCheckinRequestedEventPayloadSchema,
   checkoutDeclinedEventPayloadSchema,
+  checkoutRejectedEventPayloadSchema,
+  checkoutRequestedEventPayloadSchema,
   fileUploadedEventPayloadSchema,
   mediaProcessingFailedEventPayloadSchema,
   mediaProcessingSucceededEventPayloadSchema,
@@ -551,6 +555,10 @@ const CORE_EVENT_TYPES = [
   'ASSET_CUSTODY_CHANGED',
   'ASSET_CHECKED_OUT',
   'ASSET_CHECKED_IN',
+  'CHECKOUT_REQUESTED',
+  'CHECKOUT_APPROVED',
+  'CHECKOUT_REJECTED',
+  'CHECKOUT_CHECKIN_REQUESTED',
   'CHECKOUT_ACCEPTED',
   'CHECKOUT_DECLINED',
   'FILE_UPLOADED',
@@ -1637,6 +1645,10 @@ export const CorePayloadSchemas = {
   ASSET_CUSTODY_CHANGED: assetCustodyChangedEventPayloadSchema,
   ASSET_CHECKED_OUT: assetCheckedOutEventPayloadSchema,
   ASSET_CHECKED_IN: assetCheckedInEventPayloadSchema,
+  CHECKOUT_REQUESTED: checkoutRequestedEventPayloadSchema,
+  CHECKOUT_APPROVED: checkoutApprovedEventPayloadSchema,
+  CHECKOUT_REJECTED: checkoutRejectedEventPayloadSchema,
+  CHECKOUT_CHECKIN_REQUESTED: checkoutCheckinRequestedEventPayloadSchema,
   CHECKOUT_ACCEPTED: checkoutAcceptedEventPayloadSchema,
   CHECKOUT_DECLINED: checkoutDeclinedEventPayloadSchema,
   FILE_UPLOADED: fileUploadedEventPayloadSchema,
@@ -1814,6 +1826,10 @@ export type InventoryCountApprovedEvent = z.infer<typeof EventSchemas.INVENTORY_
 export type ServiceRequestSubmittedEvent = z.infer<typeof EventSchemas.SERVICE_REQUEST_SUBMITTED>;
 export type AssetCheckedOutEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_OUT>;
 export type AssetCheckedInEvent = z.infer<typeof EventSchemas.ASSET_CHECKED_IN>;
+export type CheckoutRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_REQUESTED>;
+export type CheckoutApprovedEvent = z.infer<typeof EventSchemas.CHECKOUT_APPROVED>;
+export type CheckoutRejectedEvent = z.infer<typeof EventSchemas.CHECKOUT_REJECTED>;
+export type CheckoutCheckinRequestedEvent = z.infer<typeof EventSchemas.CHECKOUT_CHECKIN_REQUESTED>;
 export type CheckoutAcceptedEvent = z.infer<typeof EventSchemas.CHECKOUT_ACCEPTED>;
 export type CheckoutDeclinedEvent = z.infer<typeof EventSchemas.CHECKOUT_DECLINED>;
 

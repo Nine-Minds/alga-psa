@@ -20,7 +20,7 @@ import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSess
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
-import { validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
+import { SNIPEIT_EXPORT_FILES, validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
 import { PullOptionUnsupported, getPuller, normalizePullOptions } from '@alga-psa/migration-sources';
@@ -103,8 +103,14 @@ export async function resolveMigrationSourceFiles(
   return fileIds.map((fileId) => byId.get(fileId)!);
 }
 
+/**
+ * The most source files one job accepts: the largest feed set any connector produces
+ * (a full Snipe-IT pull is 18 JSON feeds). Each source type then checks its own set.
+ */
+const MAX_SOURCE_FILES = Math.max(16, SNIPEIT_EXPORT_FILES.length);
+
 function requireFileIds(input: unknown): string[] {
-  if (!Array.isArray(input) || input.length === 0 || input.length > 16) {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_SOURCE_FILES) {
     throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   }
   const ids = input.map((value) => (typeof value === 'string' && UUID_RE.test(value) ? value : null));

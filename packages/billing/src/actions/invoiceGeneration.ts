@@ -84,7 +84,7 @@ import {
 } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
-import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -4040,8 +4040,11 @@ export async function createInvoiceFromBillingResultImpl(
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
   // Determine tax source for this invoice based on client/tenant settings
-  const taxSource = await getInitialInvoiceTaxSource(clientId);
-  const useTaxDelegation = await shouldUseTaxDelegation(clientId);
+  // using the active transaction/connection (avoiding a nested `billing:read`
+  // action check that would reject invoice:create/generate-only principals).
+  const effectiveTaxSource = await resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
+  const useTaxDelegation = effectiveTaxSource.taxSource === 'external';
+  const taxSource: TaxSource = useTaxDelegation ? 'pending_external' : 'internal';
 
   const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
 

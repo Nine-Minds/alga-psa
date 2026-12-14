@@ -228,6 +228,11 @@ import {
   CONTRACT_CADENCE_REPLENISHMENT_JOB_NAME,
   replenishContractCadenceServicePeriodsSweep,
 } from './handlers/replenishContractCadenceServicePeriodsHandler';
+import {
+  ALGAPAY_SYNC_JOB,
+  algapaySyncHandler,
+  type AlgaPaySyncJobData,
+} from './handlers/algapaySyncHandler';
 
 /**
  * Options for registering handlers
@@ -299,6 +304,19 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 1800000, // 30 minutes: one sweep across all tenants
+    },
+    registerOpts
+  );
+
+  // Outbound AlgaPay sync engine (shared CE + EE; no-op when unconfigured or unconnected).
+  JobHandlerRegistry.register<AlgaPaySyncJobData & BaseJobData>(
+    {
+      name: ALGAPAY_SYNC_JOB,
+      handler: async (_jobId, data) => {
+        await algapaySyncHandler(data);
+      },
+      retry: { maxAttempts: 1 }, // outbox & cursor replay are self-healing on the next tick
+      timeoutMs: 300000, // 5 minutes
     },
     registerOpts
   );
@@ -1161,6 +1179,7 @@ export function getAvailableJobHandlers(): string[] {
     'generate-invoice',
     'invoice_zip',
     'invoice_email',
+    ALGAPAY_SYNC_JOB,
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,

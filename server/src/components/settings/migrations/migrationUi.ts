@@ -184,6 +184,9 @@ export const MIGRATION_ENTITY_LABELS = {
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
   checkouts: 'Checkouts',
+  licenses: 'Licenses',
+  stock_locations: 'Stock locations',
+  product_stock: 'Product stock',
   people: 'People',
   work_boards: 'Boards',
   work_statuses: 'Statuses',
@@ -1144,6 +1147,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONFIG_TENANT_CURRENCY_MISSING: 'Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.',
   CONFIG_DEFAULT_CLIENT_NOT_FOUND: 'The configured default client does not exist in this tenant.',
   PRODUCT_SKU_MATCHES_EXISTING: 'Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.',
+  PRODUCT_INVENTORY_SETTINGS_CHANGE: "Existing products that will become stock-tracked with the Snipe-IT role: {{count}}. Their on-hand stock at the matched location is set to Snipe-IT's quantity.",
   VENDOR_PRODUCT_UNRESOLVED: 'Vendor price-list rows with no existing or staged product matching their SKU: {{count}}.',
   ORPHAN_NO_DEFAULT_CLIENT: 'Records without an organization ({{entity}}): {{count}}. Configure a default client for them.',
   LOCATION_REQUIRED_ADDRESS_MISSING: 'Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.',
@@ -1265,6 +1269,7 @@ export function migrationDiffFieldLabel(field: string, translate: MigrationTrans
 }
 const COUNTED_DIAGNOSTICS = new Set([
   'PRODUCT_SKU_MATCHES_EXISTING',
+  'PRODUCT_INVENTORY_SETTINGS_CHANGE',
   'VENDOR_PRODUCT_UNRESOLVED',
   'ORPHAN_NO_DEFAULT_CLIENT',
   'LOCATION_REQUIRED_ADDRESS_MISSING',

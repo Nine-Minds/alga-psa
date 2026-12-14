@@ -3251,7 +3251,10 @@
         "service_categories": "Service categories",
         "document_folder_rules": "Document folder rules",
         "knowledge_article_clients": "Knowledge base article client restrictions",
-        "checkouts": "Checkouts"
+        "checkouts": "Checkouts",
+        "licenses": "Licenses",
+        "stock_locations": "Stock locations",
+        "product_stock": "Product stock"
       },
       "states": {
         "uploaded": "Uploaded",
@@ -3302,6 +3305,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "The configured default client does not exist in this tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Existing products that will become stock-tracked with the Snipe-IT role: {{count}}. Their on-hand stock at the matched location is set to Snipe-IT's quantity.",
         "VENDOR_PRODUCT_UNRESOLVED": "Vendor price-list rows with no existing or staged product matching their SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.",
@@ -3474,7 +3478,7 @@
         "trustedCertificate": "This connection accepts a certificate the source cannot prove is its own. The data is still encrypted in transit, but nothing confirms which server answered."
       },
       "snipeIt": {
-        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.",
+        "instructions": "Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.",
         "modeLabel": "Import method",
         "modeApi": "Connect to Snipe-IT API (read-only)",
         "modeFiles": "Upload pulled Snipe-IT JSON files",
@@ -3482,7 +3486,7 @@
         "apiTokenLabel": "API token",
         "tokenSecurityHint": "Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.",
         "accountHelp": "Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.",
-        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.",
+        "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.",
         "pulling": "Pulling from Snipe-IT…",
         "connectSubmit": "Pull & start import"
       }
@@ -5381,6 +5385,42 @@
       "noPrefixes": "No client prefixes yet.",
       "openMenu": "Open menu",
       "inactive": "Inactive"
+    },
+    "checkout": {
+      "title": "Checkout settings",
+      "description": "Configure default return periods, holder notifications, and the versioned acceptance agreement for asset checkouts.",
+      "loadFailed": "Could not load asset checkout settings.",
+      "saveFailed": "Could not save asset checkout settings.",
+      "saved": "Checkout settings saved",
+      "readOnly": "You can view checkout settings. Changing them requires permission to update system settings.",
+      "defaultPeriodLabel": "Default checkout period (days)",
+      "defaultPeriodPlaceholder": "Open-ended",
+      "defaultPeriodHelp": "Leave blank for open-ended checkouts with no default return date.",
+      "reminderLeadLabel": "Reminder lead time (days before due)",
+      "reminderLeadPlaceholder": "Disabled",
+      "reminderLeadHelp": "Send check-in reminders this many days before the due date. Leave blank to disable reminders.",
+      "defaultRequiresAcceptanceLabel": "Default \"Requires acceptance\"",
+      "defaultRequiresAcceptanceHelp": "When enabled, new checkouts default to requiring the holder to accept the agreement.",
+      "emailOnCheckoutLabel": "Email holders on checkout",
+      "emailOnCheckoutHelp": "Send a receipt email to contact and staff holders when an item is checked out.",
+      "emailOnCheckinLabel": "Email holders on check-in",
+      "emailOnCheckinHelp": "Send a receipt email to contact and staff holders when an item is checked back in.",
+      "notifyEffectiveHolderLabel": "Notify effective holder",
+      "notifyEffectiveHolderHelp": "Applies to asset- and location-held items: also notify the resolved effective contact when one exists.",
+      "agreementTextLabel": "Acceptance agreement text",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Updated {{date}}",
+      "agreementTextPlaceholder": "Enter the agreement wording shown to holders when acceptance is required...",
+      "agreementTextHelp": "Editing the agreement text increments its version. Each acceptance request records the exact version and wording shown.",
+      "validation": {
+        "defaultPeriodRange": "Default checkout period must be a whole number between 1 and 3650 days, or left blank.",
+        "reminderLeadRange": "Reminder lead time must be a whole number between 1 and 365 days, or left blank.",
+        "agreementTooLong": "Acceptance agreement text cannot exceed 50,000 characters."
+      },
+      "errors": {
+        "readDenied": "Permission denied: Cannot view asset checkout settings",
+        "updateDenied": "Permission denied: Cannot update asset checkout settings"
+      }
     }
   },
   "managedRole": {

@@ -425,7 +425,8 @@
       "group": "Grupp",
       "groupSharedWorkspace": "{{name}} · delad arbetsplats",
       "groupBundle": "{{name}} · paket",
-      "importedFrom": "Importerad från"
+      "importedFrom": "Importerad från",
+      "heldBy": "Innehas av"
     },
     "typeDetails": {
       "workstation": "Arbetsstationsdetaljer",
@@ -654,13 +655,16 @@
       "validation": "Korrigera de markerade fälten innan du sparar.",
       "contactsLoadFailed": "Det gick inte att läsa in kontakter för den här kunden",
       "mspDefaultCompanyMissing": "Inget standardföretag är konfigurerat för din organisation. Ange ett standardföretag i inställningarna innan du sparar en MSP-ägd tillgång.",
-      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag."
+      "mspDefaultCompanyLoadFailed": "Kunde inte läsa in ditt standardföretag.",
+      "holderSaveFailed": "Tillgången sparades, men innehavaren ändrades inte: {{message}}",
+      "holderSaveFailedCreate": "Tillgången {{tag}} skapades, men kunde inte lämnas ut: {{message}}"
     },
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
       "saveChanges": "Spara ändringar",
-      "createVendor": "Skapa leverantör"
+      "createVendor": "Skapa leverantör",
+      "clearHolder": "Rensa innehavare"
     },
     "alerts": {
       "noLocationsSaved": "Den här kunden har inga sparade platser än. Ange en anpassad plats eller skapa en från kundposten."
@@ -716,7 +720,8 @@
       "purchaseCost": "Inköpskostnad",
       "orderNumber": "Ordernr.",
       "billingProfile": "Faktureringsprofil",
-      "ownership": "Ägarskap"
+      "ownership": "Ägarskap",
+      "heldBy": "Innehas av"
     },
     "placeholders": {
       "loadingClients": "Läser in kunder…",
@@ -771,7 +776,8 @@
     },
     "help": {
       "assignedTo": "I kundportalen ser personer med begränsad synlighet den här enheten bara om den är tilldelad dem eller någon som rapporterar till dem.",
-      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}})."
+      "mspOwnedClient": "MSP-ägda tillgångar tillhör ditt eget företag ({{companyName}}).",
+      "heldBy": "När du sparar lämnas tillgången ut till den här innehavaren. Rensa fältet för att lämna tillbaka tillgången."
     },
     "ownership": {
       "client": "Kundägd",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Det gick inte att hämta kunder",
-      "createFailed": "Det gick inte att skapa tillgången"
+      "createFailed": "Det gick inte att skapa tillgången",
+      "holderCheckoutFailed": "Tillgången skapades, men kunde inte lämnas ut: {{message}}"
     },
     "validation": {
       "client": "Kund",
@@ -1926,7 +1933,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} personer",
     "billingProfile": "Faktureringsprofil",
     "lastAudited": "Senast inventerad",
-    "importedFrom": "Importerad från"
+    "importedFrom": "Importerad från",
+    "owner": "Ägare",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fysisk plats",
+    "inCustody": "I förvar"
   },
   "assetTimeline": {
     "title": "Tidslinje",
@@ -2410,7 +2421,9 @@
       "printLabel": "Skriv ut tillgångsetikett",
       "openAsset": "Öppna tillgång",
       "close": "Stäng",
-      "inCustodyOption": "{{asset}} — I förvar: {{location}}"
+      "inCustodyOption": "{{asset}} — I förvar: {{location}}",
+      "transferPrompt": "Du kan flytta den här tillgången till ärendets kund och ta emot den. Tillgångens kund ändras och ändringen loggas i dess historik. Du behöver behörighet att uppdatera tillgången.",
+      "transferConfirm": "Överför till den här kunden och ta emot"
     },
     "photos": {
       "limit": "Upp till 20 foton, totalt 10 MB. Foton är dolda för kunder.",
@@ -2571,7 +2584,8 @@
       "user": "Användare",
       "location": "Plats",
       "asset": "Tillgång",
-      "client": "Kund"
+      "client": "Kund",
+      "internal": "Intern"
     },
     "acceptance": {
       "pending": "Väntar på godkännande",
@@ -2598,7 +2612,9 @@
       "transfer": "Överför"
     },
     "badges": {
-      "overdue": "Förfallen"
+      "overdue": "Förfallen",
+      "requested": "Begärd",
+      "rejected": "Avvisad"
     },
     "states": {
       "open": "Öppen"
@@ -2616,6 +2632,7 @@
       "submit": "Lämna ut",
       "submitting": "Lämnar ut...",
       "success": "Tillgång utlämnad",
+      "requested": "Utlämning begärd – väntar på godkännande",
       "emptyAssets": "Inga andra tillgångar tillgängliga för den här kunden",
       "placeholders": {
         "selectUser": "Välj en användare",
@@ -2636,7 +2653,9 @@
       "transferSubmit": "Överför",
       "transferring": "Överför...",
       "transferSuccess": "Tillgång överförd",
-      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund."
+      "clientOwnedClientHint": "Kundägda tillgångar kan endast lämnas ut till sin egen kund.",
+      "emailHolderLabel": "Skicka e-post till innehavaren",
+      "checkOutToOwnClient": "Lämna ut till {{client}}"
     },
     "checkIn": {
       "title": "Lämna tillbaka tillgång",
@@ -2653,7 +2672,8 @@
       },
       "errors": {
         "failed": "Det gick inte att återlämna tillgången."
-      }
+      },
+      "emailHolderLabel": "Skicka e-post till innehavaren"
     },
     "panel": {
       "title": "Utlämningar",
@@ -2671,6 +2691,33 @@
         "checkedIn": "Återlämnad",
         "details": "Detaljer"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-användare",
+      "contactsGroup": "Företagskontakter",
+      "placeholder": "Välj en MSP-användare eller företagskontakt",
+      "search": "Sök personer...",
+      "empty": "Inga interna personer hittades"
+    },
+    "requests": {
+      "pendingApproval": "Begärd, väntar på godkännande",
+      "requestedBy": "Begärd av {{name}}",
+      "approve": "Godkänn",
+      "reject": "Avslå",
+      "approveSuccess": "Utlåning godkänd",
+      "approveFailed": "Det gick inte att godkänna utlåningen.",
+      "rejectTitle": "Avslå utlåningsbegäran",
+      "rejectNoteLabel": "Anledning till avslag",
+      "rejectNoteRequired": "Ange en anledning till att begäran avslås.",
+      "rejectConfirm": "Avslå begäran",
+      "rejectSuccess": "Begäran avslagen",
+      "rejectFailed": "Det gick inte att avslå begäran.",
+      "requestCheckin": "Begär återlämning",
+      "checkinRequestSuccess": "Återlämning begärd",
+      "checkinRequestFailed": "Det gick inte att begära återlämning.",
+      "checkinPending": "Återlämning begärd, väntar på en godkännare",
+      "checkinRequestedBy": "Återlämning begärd av {{name}}",
+      "rejectionReason": "Anledning: {{note}}"
     }
   },
   "holderEquipment": {
@@ -2747,6 +2794,144 @@
         "accessories": "Inga tillbehör innehavda för närvarande.",
         "components": "Inga komponenter installerade i innehavda tillgångar."
       }
+    },
+    "heldBy": "Innehas av"
+  },
+  "licenses": {
+    "title": "Licenser",
+    "mspInternal": "Intern för MSP",
+    "loading": "Läser in licens...",
+    "backToList": "Alla licenser",
+    "search": "Sök licenser",
+    "empty": "Inga licenser hittades.",
+    "noExpiry": "Inget utgångsdatum",
+    "yes": "Ja",
+    "no": "Nej",
+    "seatsUsedTitle": "{{used}} av {{total}} platser används",
+    "filters": {
+      "client": "Kund"
+    },
+    "columns": {
+      "name": "Licens",
+      "client": "Kund",
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "actions": "Åtgärder"
+    },
+    "expiry": {
+      "expired": "Utgången",
+      "expiringSoon": "Löper snart ut"
+    },
+    "actions": {
+      "create": "Skapa licens",
+      "edit": "Redigera",
+      "delete": "Ta bort",
+      "cancel": "Avbryt",
+      "checkOutSeat": "Lämna ut plats",
+      "checkInSeat": "Lämna tillbaka"
+    },
+    "errors": {
+      "deleteFailed": "Det gick inte att ta bort licensen.",
+      "loadFailed": "Det gick inte att läsa in licenser.",
+      "seatsLoadFailed": "Det gick inte att läsa in platsinnehavare."
+    },
+    "delete": {
+      "title": "Ta bort licens",
+      "message": "Ta bort ”{{name}}”? Det går inte att ångra. Licenser med utlämnade platser kan inte tas bort."
+    },
+    "toast": {
+      "created": "Licens skapad",
+      "updated": "Licens uppdaterad",
+      "deleted": "Licens borttagen",
+      "seatCheckedOut": "Plats utlämnad",
+      "seatCheckedIn": "Plats återlämnad"
+    },
+    "form": {
+      "createTitle": "Skapa licens",
+      "editTitle": "Redigera licens",
+      "create": "Skapa licens",
+      "save": "Spara ändringar",
+      "saving": "Sparar...",
+      "name": "Licensnamn",
+      "client": "Kund",
+      "clientPlaceholder": "Intern för MSP (ingen kund)",
+      "seats": "Platser",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "noVendor": "Ingen leverantör",
+      "licensedToName": "Licensierad till (namn)",
+      "licensedToEmail": "Licensierad till (e-post)",
+      "purchaseDate": "Inköpsdatum",
+      "orderNumber": "Ordernummer",
+      "purchaseCost": "Inköpskostnad",
+      "currency": "Valuta",
+      "expirationDate": "Utgångsdatum",
+      "reassignable": "Platser kan tilldelas om (lämnas tillbaka)",
+      "notes": "Anteckningar",
+      "productKey": "Produktnyckel",
+      "newProductKey": "Ersätt produktnyckel (lämna tomt för att behålla)",
+      "currentKey": "Nuvarande produktnyckel:",
+      "removeKey": "Ta bort den sparade produktnyckeln",
+      "errors": {
+        "nameRequired": "Ange ett licensnamn.",
+        "seatsInvalid": "Antalet platser måste vara ett heltal på minst 1.",
+        "saveFailed": "Det gick inte att spara licensen."
+      }
+    },
+    "productKey": {
+      "reveal": "Visa",
+      "hide": "Dölj",
+      "none": "Ingen produktnyckel sparad",
+      "revealFailed": "Det gick inte att visa produktnyckeln."
+    },
+    "fields": {
+      "seats": "Platser",
+      "expires": "Löper ut",
+      "reassignable": "Kan tilldelas om",
+      "purchaseCost": "Inköpskostnad",
+      "manufacturer": "Tillverkare",
+      "vendor": "Leverantör",
+      "software": "Programvara",
+      "orderNumber": "Ordernummer",
+      "purchaseDate": "Inköpsdatum",
+      "licensedTo": "Licensierad till",
+      "productKey": "Produktnyckel",
+      "notes": "Anteckningar"
+    },
+    "seatTable": {
+      "title": "Platsinnehavare",
+      "holder": "Innehavare",
+      "checkedOut": "Utlämnad",
+      "expectedCheckin": "Förväntad återlämning",
+      "note": "Anteckning",
+      "actions": "Åtgärder",
+      "empty": "Inga platser är utlämnade.",
+      "consumedNote": "Den här licensen kan inte tilldelas om: en plats förbrukas när den lämnas ut och kan inte lämnas tillbaka."
+    },
+    "checkOut": {
+      "title": "Lämna ut plats",
+      "submit": "Lämna ut plats",
+      "noSeatsTooltip": "Alla platser är utlämnade. Lämna först tillbaka en plats.",
+      "errors": {
+        "holderKind": "Platser kan bara lämnas ut till en kontakt, en användare eller en tillgång."
+      }
+    },
+    "checkIn": {
+      "title": "Lämna tillbaka plats",
+      "submit": "Lämna tillbaka plats",
+      "submitting": "Lämnar tillbaka...",
+      "summary": "Lämna tillbaka en plats för {{license}}.",
+      "summaryWithHolder": "Lämna tillbaka platsen för {{license}} som innehas av {{holder}}.",
+      "noteLabel": "Anteckning",
+      "notePlaceholder": "Valfri återlämningsanteckning",
+      "errors": {
+        "failed": "Det gick inte att lämna tillbaka platsen."
+      }
+    },
+    "assetCard": {
+      "title": "Licensplatser",
+      "checkedOut": "Utlämnad {{date}}",
+      "expectedCheckin": "ska återlämnas {{date}}"
     }
   }
 }

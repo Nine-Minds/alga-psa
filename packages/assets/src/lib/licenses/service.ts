@@ -7,6 +7,7 @@ import {
   checkOut,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import type {
+  AssetHeldLicenseSeat,
   Checkout,
   CheckoutAcceptanceState,
   CheckoutHolderKind,
@@ -168,6 +169,8 @@ function mapCheckoutRow(row: any): Checkout {
     acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
     acceptance_request_id: row.acceptance_request_id ?? null,
     origin_stock_location_id: row.origin_stock_location_id ?? null,
+    checkin_requested_by: row.checkin_requested_by ?? null,
+    checkin_requested_at: toIsoOrNull(row.checkin_requested_at),
   };
 }
 
@@ -916,4 +919,49 @@ export async function checkInLicenseSeatService(
 
   const [enriched] = await enrichLicenseSeats(knex, tenant, [checkout], options?.enrichmentAuth);
   return enriched;
+}
+
+/**
+ * Open license seats held by one asset (holder_kind='asset'), newest first.
+ * Callers must have already authorized read access to the asset itself.
+ */
+export async function listOpenLicenseSeatsForAssetService(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  assetId: string,
+): Promise<AssetHeldLicenseSeat[]> {
+  const validAssetId = licenseUuidSchema.parse(assetId);
+  const db = tenantDb(knex, tenant);
+  const query = db.table('checkouts as co');
+  db.tenantJoin(query, 'software_licenses as sl', 'sl.license_id', 'co.item_id', {
+    type: 'inner',
+    rootTenantColumn: 'co.tenant',
+  });
+  const rows = await query
+    .where({
+      'co.item_kind': 'license',
+      'co.holder_kind': 'asset',
+      'co.holder_id': validAssetId,
+      'co.state': 'open',
+    })
+    .whereNull('co.checked_in_at')
+    .orderBy('co.checked_out_at', 'desc')
+    .orderBy('co.checkout_id', 'desc')
+    .select(
+      'co.checkout_id',
+      'co.item_id as license_id',
+      'co.checked_out_at',
+      'co.expected_checkin_at',
+      'sl.name as license_name',
+      'sl.reassignable',
+    );
+
+  return rows.map((row: any) => ({
+    checkout_id: row.checkout_id,
+    license_id: row.license_id,
+    license_name: row.license_name,
+    reassignable: Boolean(row.reassignable),
+    checked_out_at: toIsoRequired(row.checked_out_at),
+    expected_checkin_at: toIsoOrNull(row.expected_checkin_at),
+  }));
 }

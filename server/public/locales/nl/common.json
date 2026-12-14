@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "toastOpen": "Openen",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
     "unreadCount_one": "{{count}} ongelezen notificatie",

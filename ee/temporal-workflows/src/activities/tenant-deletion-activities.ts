@@ -58,6 +58,16 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'algapay_allocation_identities',
+  'algapay_transaction_identities',
+  'algapay_attempt_reservations',
+  'algapay_delivery_records',
+  'algapay_command_outbox',
+  'algapay_event_cursors',
+  'algapay_event_inbox',
+  'algapay_invoice_delegations',
+  'algapay_merchant_mappings',
+  'algapay_connections',
   'email_sender_routes',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
@@ -337,6 +347,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'asset_statuses',
   'asset_assignments',
   'checkouts',
+  'asset_checkout_settings',
   'acceptance_requests',
   'acceptance_links',
   'acceptance_decisions',

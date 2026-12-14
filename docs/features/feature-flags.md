@@ -253,14 +253,50 @@ Controls the asset checkout and check-in UI rollout across MSP and client-portal
 
 **Affected Areas:**
 - **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
-  - Identity tile holder row (`AssetHolderRow` replacing `AssetAssigneeRow`) with holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+  - Identity tile **Owner**, **Held by**, and **Physical location** rows (replacing `AssetAssigneeRow` and the legacy `Location` row):
+    - **Owner** (`asset-bento-owner`): owning client link/drawer trigger, or MSP owner indicator for MSP-owned assets
+    - **Held by** (`AssetHolderRow`): holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+    - **Physical location** (`asset-bento-physical-location`): derived from an open MSP custody episode (stock location + bin, or With vendor) with an In custody indicator, falling back to the asset's location when not in custody
   - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
+  - Requested checkouts (S25): a **Requested** badge on the Held by row and in the Checkouts panel, with **Approve** / **Reject** (Reject asks for a note) for an approver, and a "Requested, awaiting approval" state for the requester; a rejected request shows a **Rejected** badge with the approver and the reason in the Checkouts panel
+  - Strict custody (S25, only when the tenant's `strict_custody` setting is on): **Request check-in** for the user holding a checkout, and "Check-in requested by X" with a **Check in** button for an approver
+  - **Internal** holder group (S25) in the Check out dialog and the asset form / quick-add Held by field for MSP-owned assets: one picker for MSP users and contacts of the tenant's own company
+  - **Email the holder** checkbox in the Check out and Check in dialogs (holder receipt emails; see Behavior)
+- **MSP Portal (Settings → Assets `/msp/settings/assets`):**
+  - Checkout settings section (`AssetCheckoutSettings`) for configuring default checkout period, reminder lead time, acceptance default, holder email switches, effective-holder notification, and the versioned acceptance agreement
+- **Holder field and chip surfaces (S37):**
+  - Full asset form (`AssetForm`) and quick-add (`QuickAddAsset`): the "Assigned to" contact picker becomes a "Held by" field (`AssetHolderField` / `HolderPicker`) covering contact, user, location, asset and client holders
+  - Asset drawer (`AssetDetailDrawerClient`): the "Assigned to" row becomes a "Held by" row rendering `CheckoutHolderChip`
+  - Client Assets tab (`MspClientAssets`): the "Assigned to" column becomes "Held by" and renders `CheckoutHolderChip` (names resolved by `listAssets`)
+  - Contact page Equipment section (`ContactAssetsSection` → `HolderEquipmentSection`): held-asset rows show `CheckoutHolderChip` for the direct holder (the contact itself, or the held-via asset)
 
 **Behavior:**
-- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) unchanged and omits the Checkouts panel.
-- When enabled: The asset detail page renders `AssetHolderRow` (supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs) and the `AssetCheckoutsPanel` ledger view.
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) and legacy `Location` row unchanged, and omits the `Owner`, `Physical location`, and Checkouts panel surfaces; `/msp/settings/assets` omits the Checkout settings section.
+- When enabled: The asset detail page renders the three distinct Identity tile rows (`Owner`, `Held by` via `AssetHolderRow` supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs, and `Physical location`) plus the `AssetCheckoutsPanel` ledger view; `/msp/settings/assets` shows the Checkout settings section.
+- Holder receipt emails (Check out / Check in dialogs): the **Email the holder** checkbox is reachable only through `AssetHolderRow`, so with the flag off no dialog opens, no caller passes `notifyHolder`, and no receipt is sent. With the flag on it shows only when the matching tenant setting (`email_holders_on_checkout` / `email_holders_on_checkin`) is on and the holder is a contact or user, or an asset holder when `notify_effective_holder` is on (the receipt then goes to the asset chain's effective contact). Location holders have no effective contact, so they never get the checkbox or a receipt. It defaults on for contact holders and off otherwise. The dialog sends `notifyHolder`, which the `assetEmailSubscriber` honours only for `ASSET_CHECKED_OUT` / `ASSET_CHECKED_IN` on asset items, using the `Checkout Receipt` / `Check-in Receipt` templates (tenant `tenant_email_templates` overrides win). The payload field is optional, so API, RMM, import, bulk, loaner and license paths never send mail regardless of flag state.
 - Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
-- Backend checkout tables, engine, and server actions remain active regardless of flag state.
+- Form and quick-add (S37): When enabled, saving the holder field checks the asset out through the checkout engine (`checkOutAsset` with source `manual`). On edit, a changed holder is a transfer and a cleared holder is a check-in; an unchanged holder makes no call. `contact_name_id` and `setAssetAssignee` are never written from these forms. When disabled, the contact picker and the `contact_name_id` payload are unchanged.
+- Drawer, client Assets tab and contact page (S37): When enabled, the holder renders as `CheckoutHolderChip` for every holder kind. When disabled, the existing "Assigned to" text and `contact_name` are unchanged.
+- Requested checkouts and strict custody (S25): the controls live inside `AssetHolderRow` and `AssetCheckoutsPanel`, so they exist only with the flag on. With the flag off, none of them render and the asset detail page is unchanged. With the flag on, `getAssetCheckouts` returns a `viewer` block (`user_id`, `can_approve`, `strict_custody`) derived from the session, and the UI uses it only to show or hide controls. The server actions (`approveAssetCheckout`, `rejectAssetCheckout`, `requestAssetCheckin`, `checkInAsset`) remain the authority on permission and separation of duties. Approve and Reject show only to a user holding `asset_checkout:approve` who is neither the requester nor the user holder; the requester sees the pending state; anyone else sees the badge only. Request check-in and the approver's Check in button appear only while `strict_custody` is on. With it on, the holder's own Check in / Transfer buttons are hidden (the engine refuses them), and while a check-in request is pending a user without the approve permission cannot close the checkout. With it off, the holder row is exactly as in S13/S24.
+- Internal holder group (S25): `HolderPicker` takes an opt-in `showInternal` prop, set only by `CheckOutDialog` (via `AssetHolderRow`) and `AssetHolderField`, all flagged surfaces, and only for MSP-owned items. Picking an MSP user or an own-company contact (`tenant_companies.is_default`) resolves to the existing holder kinds `user` or `contact`; no new holder kind exists. The license seat dialog and every other `HolderPicker` caller are unchanged.
+- Backend checkout tables (including `asset_checkout_settings`), engine, server actions, and derived asset API fields (`owner`, `holder`, and `physical_location` on `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `getAsset`, and `getAssetDetailBundle`) remain active regardless of flag state.
+- S37 also adds `holder_name` and `holder_client_id` to `listAssets` rows and `holder_kind`, `holder_id`, `holder_name` and `holder_client_id` to held-asset rows of `getHolderEquipment`; these are returned regardless of flag state.
+
+### 15. `alga-pay`
+Controls access to the AlgaPay payment connection and collection integration across Essentials (CE) and Pro (EE).
+
+**Affected Areas:**
+- **MSP Portal:**
+  - Billing sidebar → Invoicing → Payments link (`/msp/billing?tab=payments`, hidden when disabled or without `algapay:manage_connection`)
+  - Billing dashboard → Payments tab (`/msp/billing?tab=payments`, hidden when disabled; direct navigation falls back to the default billing tab without rendering any AlgaPay UI)
+- **Server Actions:**
+  - `packages/billing/src/actions/algapayConnectionActions.ts` (`startAlgaPayConnectionAction`, `pollAlgaPayConnectionAction`, `getAlgaPayConnectionStatusAction`, `refreshAlgaPayConnectionAction`, `reauthorizeAlgaPayConnectionAction`, `revokeAlgaPayConnectionAction`, `retryAlgaPayRemoteRevokeAction`, `listAlgaPayMerchantMappingsAction`, `setDefaultAlgaPayMerchantAction`, `initiateAlgaPayTransferAction`, `reconcileAlgaPayTransferAction`)
+
+**Behavior:**
+- Default is off (`'alga-pay': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('alga-pay', { tenantId })` so `FEATURE_FLAG_TENANTS__ALGA_PAY`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while still honoring `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=alga-pay:true` in `useFeatureFlag`.
+- When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection server action refuses before checking permissions or touching persistence.
+- When enabled: Users with `algapay:manage_connection` can access Billing → Payments in both Essentials (CE) and Pro (EE) to review terms/data sharing/fees, onboard and manage AlgaPay connections, select default merchants, handle transfer/reconciliation, and disconnect. Users without `algapay:manage_connection` do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
 
 ## Capabilities
 

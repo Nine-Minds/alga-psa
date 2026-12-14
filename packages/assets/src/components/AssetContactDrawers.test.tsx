@@ -18,6 +18,10 @@ const mockLoadDrawerData = vi.fn();
 const mockGetHolderEquipment = vi.fn();
 const mockGetContactSharedWorkspaces = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
 vi.mock('../actions/assetDrawerActions', () => ({
   loadAssetDetailDrawerData: (...args: unknown[]) => mockLoadDrawerData(...args),
 }));

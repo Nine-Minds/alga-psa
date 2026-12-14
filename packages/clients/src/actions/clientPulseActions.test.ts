@@ -39,6 +39,12 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: hasPermissionMock,
 }));
 
+const clientScopePermitsMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => true));
+const createClientScopeContextMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => ({ permits: clientScopePermitsMock })));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: createClientScopeContextMock,
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
@@ -120,6 +126,8 @@ describe('getClientPulse', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);
+    clientScopePermitsMock.mockResolvedValue(true);
+    createClientScopeContextMock.mockResolvedValue({ permits: clientScopePermitsMock });
     authorizedDocumentMock.mockResolvedValue({ document_id: 'note-document', content: '' });
     assignmentRows.rows = [];
     assignmentRows.timezone = null;
@@ -209,6 +217,33 @@ describe('getClientPulse', () => {
     const result = await getClientPulse(CLIENT_ID) as any;
 
     expect(result.actionError).toBe('Client not found');
+  });
+
+  describe('client scope gate', () => {
+    it('returns Client not found, with no queries, for a client outside the caller\'s scope', async () => {
+      const { knex, statements } = recordingKnex(defaultRespond);
+      createTenantKnexMock.mockResolvedValue({ knex });
+      clientScopePermitsMock.mockResolvedValue(false);
+
+      const result = await getClientPulse(CLIENT_ID) as any;
+
+      expect(result.actionError).toBe('Client not found');
+      expect(result.pulse ?? result.record).toBeUndefined();
+      expect(clientScopePermitsMock).toHaveBeenCalledWith('client', CLIENT_ID);
+      expect(statements).toEqual([]);
+    });
+
+    it('fails closed when the scope check itself throws', async () => {
+      const { knex, statements } = recordingKnex(defaultRespond);
+      createTenantKnexMock.mockResolvedValue({ knex });
+      clientScopePermitsMock.mockRejectedValue(new Error('scope lookup failed'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      // The unmapped error propagates; no pulse is served.
+      await expect(getClientPulse(CLIENT_ID)).rejects.toThrow('scope lookup failed');
+      expect(statements).toEqual([]);
+      consoleError.mockRestore();
+    });
   });
 
   describe('shared note preview authorization', () => {

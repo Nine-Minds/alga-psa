@@ -163,6 +163,33 @@ export const assetFilterSchema = baseFilterSchema.extend({
 // Asset list query schema
 export const assetListQuerySchema = createListQuerySchema(assetFilterSchema);
 
+const checkoutHolderKindSchema = z.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+export const assetOwnerSummarySchema = z.object({
+  kind: z.enum(['client', 'msp']),
+  client_id: uuidSchema,
+  name: z.string().nullable()
+});
+
+export const assetHolderSummarySchema = z.object({
+  kind: checkoutHolderKindSchema,
+  id: uuidSchema,
+  name: z.string().nullable(),
+  client_id: uuidSchema.nullable()
+});
+
+export const assetPhysicalLocationSchema = z.object({
+  source: z.enum(['custody', 'asset']),
+  custody_id: uuidSchema.nullable(),
+  custody_state: z.enum(['in_office', 'with_vendor']).nullable(),
+  stock_location_id: uuidSchema.nullable(),
+  stock_location_name: z.string().nullable(),
+  bin: z.string().nullable(),
+  location_id: uuidSchema.nullable(),
+  location_name: z.string().nullable(),
+  label: z.string().nullable()
+});
+
 // Asset response schema
 export const assetResponseSchema = z.object({
   asset_id: uuidSchema,
@@ -171,9 +198,15 @@ export const assetResponseSchema = z.object({
   asset_tag: z.string(),
   name: z.string(),
   status: z.string(),
+  ownership: z.enum(['client', 'msp']).optional(),
+  owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: uuidSchema.nullable().optional(),
   contact_name_id: uuidSchema.nullable().optional(),
+  holder_kind: checkoutHolderKindSchema.nullable().optional(),
+  holder_id: uuidSchema.nullable().optional(),
+  holder: assetHolderSummarySchema.nullable().optional(),
   location: z.string().nullable(),
+  physical_location: assetPhysicalLocationSchema.nullable().optional(),
   serial_number: z.string().nullable(),
   purchase_date: dateSchema.nullable(),
   warranty_end_date: dateSchema.nullable(),
