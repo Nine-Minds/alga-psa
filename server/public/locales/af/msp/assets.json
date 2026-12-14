@@ -2727,7 +2727,7 @@
       "resendFailed": "Kon nie die aanvaardingsversoek weer stuur nie.",
       "markAccepted": "Merk as aanvaar",
       "markAcceptedTitle": "Merk uitreiking as aanvaar",
-      "markAcceptedDescription": "Teken aan dat {{name}} hierdie uitreiking buite die program aanvaar het. Jou naam en die nota word saam met die besluit gestoor.",
+      "markAcceptedDescription": "Teken aan dat {{name}} hierdie uitreiking buite die program aanvaar het. U naam en die nota word saam met die besluit gestoor.",
       "noteLabel": "Nota",
       "notePlaceholder": "Hoe het die houer aanvaar? Byvoorbeeld mondeling ter plaatse.",
       "noteRequired": "Voer ’n nota in wat verduidelik hoe die houer aanvaar het.",
