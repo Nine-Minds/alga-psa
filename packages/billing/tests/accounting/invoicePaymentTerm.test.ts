@@ -31,6 +31,20 @@ it('drops inactive, unavailable and ambiguous QBO rules', async () => {
   expect(await getTerm(invoice)).toBe('');
 });
 
+it('shares a mapping without applying the legacy fallback to snapshot invoices', async () => {
+  const resolvePaymentTermMapping = vi.fn(async () => ({ external_entity_id: '13', source: 'payment_term' as const }));
+  const read = vi.fn(async () => null);
+  const getTerm = mappedInvoiceTerm({ resolvePaymentTermMapping }, scope, read);
+  const legacy = { payment_term_id: null, due_date: invoice.due_date };
+  expect(await getTerm(legacy, invoice.payment_term_id)).toBe('13');
+  expect(read).not.toHaveBeenCalled();
+  expect(await getTerm(invoice, invoice.payment_term_id)).toBe('');
+  expect(await getTerm({ ...invoice, due_date_overridden: true }, invoice.payment_term_id)).toBe('');
+  expect(await getTerm(legacy, invoice.payment_term_id)).toBe('13');
+  expect(resolvePaymentTermMapping).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 it.each(['quickbooks_csv', 'quickbooks_desktop'])('only exports compatible labels in %s', async adapterType => {
   for (const label of ['Net 20', 'Net 30', invoice.payment_term_id, '']) {
     const resolvePaymentTermMapping = vi.fn(async () => ({ external_entity_id: label, source: 'payment_term' as const }));

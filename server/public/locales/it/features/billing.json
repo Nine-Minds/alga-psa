@@ -27,6 +27,7 @@
     "inherit": "Eredita termini di pagamento",
     "restore": "Ripristina data calcolata",
     "term": "Termini di pagamento",
+    "partialMatch": "Il termine di pagamento viene esportato se entrambe le regole danno la stessa data di scadenza. Altrimenti viene esportata solo la data di scadenza.",
     "incompatible": "La regola associata è diversa o sconosciuta. Verrà esportata solo la data di scadenza. Verifica che le regole coincidano e salva di nuovo la mappatura."
   },
   "title": "Fatturazione",

@@ -27,6 +27,7 @@
     "inherit": "Ärv betalningsvillkor",
     "restore": "Återställ beräknat datum",
     "term": "Betalningsvillkor",
+    "partialMatch": "Betalningsvillkoret exporteras om båda reglerna ger samma förfallodatum. Annars exporteras bara förfallodatumet.",
     "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras. Kontrollera att reglerna stämmer överens och spara kopplingen igen."
   },
   "title": "Fakturering",

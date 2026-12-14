@@ -262,6 +262,17 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
     expect(result.documents[0].lineIds).toEqual(['line-1']);
   });
 
+  it.each([null, 'net_30'])('preserves pre-rule Desktop mappings for payment_term_id %s', async id => {
+    harness.rows.invoices = [invoice(id ? {} : { payment_term_id: null, due_date: '2026-03-16' })];
+    harness.rows.invoice_charges = [charge()];
+    harness.mappings.terms.net_30 = { external_entity_id: '30 Days' };
+    const { rows } = await transformContent(
+      context([{ document_id: 'inv-1', document_line_id: 'charge-1', amount_cents: 10000 }])
+    );
+    expect(field(rows, '!TRNS', rows[3], 'TERMS')).toBe('30 Days');
+    expect(field(rows, '!TRNS', rows[3], 'DUEDATE')).toBe(id ? '04/14/2026' : '03/16/2026');
+  });
+
   it('uses the client name when unmapped and leaves unmapped payment terms blank', async () => {
     harness.rows.invoices = [invoice()];
     harness.rows.invoice_charges = [charge()];

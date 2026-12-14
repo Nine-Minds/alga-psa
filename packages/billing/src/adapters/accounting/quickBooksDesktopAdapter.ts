@@ -132,6 +132,7 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
+  payment_terms?: string | null;
   billing_email?: string | null;
 };
 
@@ -307,7 +308,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       this.assertListName(customerName, MAX_CUSTOMER_NAME_LENGTH, 'customer', invoiceNumber,
         'Add a Clients mapping with the exact QuickBooks Desktop customer name.');
 
-      const terms = await getTerm(invoice);
+      const terms = await getTerm(invoice, client.payment_terms);
 
       const invoiceListNames = { customers: [] as string[], items: [] as string[] };
       const invoiceListEntities: ListRecordEntity[] = [];
@@ -995,7 +996,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     }
 
     const rows = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'payment_terms')
       .whereIn('client_id', clientIds);
 
     return new Map(rows.map((row) => [row.client_id, row]));

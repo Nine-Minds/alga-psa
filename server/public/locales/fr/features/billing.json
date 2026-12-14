@@ -27,6 +27,7 @@
     "inherit": "Hériter des conditions de paiement",
     "restore": "Rétablir la date calculée",
     "term": "Conditions de paiement",
+    "partialMatch": "La condition de paiement est exportée si les deux règles donnent la même date d’échéance. Sinon, seule la date d’échéance est exportée.",
     "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association."
   },
   "title": "Facturation",

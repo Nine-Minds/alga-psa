@@ -1,3 +1,5 @@
+import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { mappedInvoiceTerm } from './invoicePaymentTerm';
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { serializeAccountingCsv } from '../../services/accountingCsv';
@@ -68,6 +70,7 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
+  payment_terms?: string | null;
   billing_email?: string | null;
 };
 
@@ -183,6 +186,7 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
 
     // Set up mapping resolver
     const resolver = await AccountingMappingResolver.create();
+    let tenantDefault: string | undefined;
     const getTerm = mappedInvoiceTerm(resolver, {
       tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
     });
@@ -288,7 +292,15 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
           taxCode = taxMapping?.external_entity_id ?? '';
         }
 
-      const terms = await getTerm(invoice);
+      let legacyTerm: string | null = null;
+      if (invoice.payment_term_id == null) {
+        legacyTerm = normalizePaymentTerms(client.payment_terms);
+        if (!legacyTerm) {
+          tenantDefault ??= await resolveTenantDefaultPaymentTerms(knex, tenantId).catch(() => '');
+          legacyTerm = tenantDefault;
+        }
+      }
+      const terms = await getTerm(invoice, legacyTerm);
 
       // Resolve optional client/customer mapping
       const customerMapping = await resolver.resolveClientMapping({
@@ -611,7 +623,7 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
     }
 
     const clients = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'payment_terms')
       .whereIn('client_id', Array.from(clientIds));
 
     return new Map(clients.map((client) => [client.client_id, client]));

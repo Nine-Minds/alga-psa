@@ -27,6 +27,7 @@
     "inherit": "Dziedzicz termin płatności",
     "restore": "Przywróć obliczoną datę",
     "term": "Termin płatności",
+    "partialMatch": "Warunek płatności jest eksportowany, gdy obie reguły wyznaczają tę samą datę płatności. W przeciwnym razie eksportowana jest tylko data płatności.",
     "incompatible": "Powiązana reguła jest inna lub nieznana. Wyeksportowana zostanie tylko data płatności. Sprawdź, czy reguły są zgodne, a następnie ponownie zapisz powiązanie."
   },
   "title": "Rozliczenia",

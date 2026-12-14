@@ -1,7 +1,8 @@
 import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
 import { paymentTermIdSchema, paymentTermRuleSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
-import { samePaymentRule, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
 import { toDateOnly } from '../../lib/billing/dateOnly';
 import type { AccountingMappingResolver } from '../../services/accountingMappingResolver';
 
@@ -13,24 +14,38 @@ export function mappedInvoiceTerm(
   scope: { tenantId: string; adapterType: string; targetRealm?: string | null },
   remoteRule?: (id: string) => Promise<unknown>,
 ) {
-  const cache = new Map<string, Promise<{ id: string; rule: unknown } | null>>();
-  const lookup = async (paymentTermId: string) => {
-    const mapping = await resolver.resolvePaymentTermMapping({ ...scope, paymentTermId });
-    const id = mapping?.external_entity_id?.trim();
-    if (!id || paymentTermIdSchema.safeParse(id).success) return null;
-    const rule = remoteRule ? await remoteRule(id) : fileTermRule(id, mapping?.metadata?.paymentTermRule);
-    return { id, rule };
+  const mappings = new Map<string, ReturnType<typeof resolver.resolvePaymentTermMapping>>();
+  const remoteRules = new Map<string, Promise<unknown>>();
+  const lookup = (paymentTermId: string) => {
+    if (!mappings.has(paymentTermId)) {
+      mappings.set(paymentTermId, resolver.resolvePaymentTermMapping({ ...scope, paymentTermId }));
+    }
+    return mappings.get(paymentTermId);
   };
-  return async (invoice: Header): Promise<string> => {
+  return async (invoice: Header, legacyTermId?: string | null): Promise<string> => {
     try {
       const id = invoice.payment_term_id;
+      // Historical invoices used the client mapping without checking the dates
+      // or reading the provider's rule. Only CSV fell back to a built-in key.
+      if (id == null) {
+        if (!legacyTermId) return '';
+        const mapped = (await lookup(legacyTermId))?.external_entity_id;
+        if (scope.adapterType === 'quickbooks_csv') return mapped ?? normalizePaymentTerms(legacyTermId) ?? '';
+        return scope.adapterType === 'quickbooks_desktop' ? mapped?.trim() ?? '' : mapped ?? '';
+      }
       if (!id || !invoice.payment_term_name || !invoice.payment_term_source || invoice.due_date_overridden !== false) return '';
       const rule = paymentTermRuleSchema.safeParse(invoice.payment_term_rule).data;
       const issue = toDateOnly(invoice.invoice_date);
-      if (!rule || !issue || dueDateForPaymentTerms(issue, rule) !== toDateOnly(invoice.due_date)) return '';
-      if (!cache.has(id)) cache.set(id, lookup(id));
-      const mapped = await cache.get(id);
-      return mapped && samePaymentRule(rule, mapped.rule) ? mapped.id : '';
+      const due = toDateOnly(invoice.due_date);
+      if (!rule || !issue || dueDateForPaymentTerms(issue, rule) !== due) return '';
+      const mapping = await lookup(id);
+      const externalId = mapping?.external_entity_id?.trim();
+      if (!externalId || paymentTermIdSchema.safeParse(externalId).success) return '';
+      if (remoteRule && !remoteRules.has(id)) remoteRules.set(id, remoteRule(externalId));
+      const externalRule = paymentTermRuleSchema.safeParse(remoteRule
+        ? await remoteRules.get(id)
+        : fileTermRule(externalId, mapping?.metadata?.paymentTermRule, id)).data;
+      return externalRule && dueDateForPaymentTerms(issue, externalRule) === due ? externalId : '';
     } catch {
       // Optional enrichment must never prevent export, even if QuickBooks is unavailable.
       return '';

@@ -27,6 +27,7 @@
     "inherit": "Herdar condições de pagamento",
     "restore": "Restaurar data calculada",
     "term": "Condições de pagamento",
+    "partialMatch": "O prazo de pagamento é exportado quando ambas as regras dão a mesma data de vencimento. Caso contrário, apenas a data de vencimento é exportada.",
     "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada. Verifique se as regras coincidem e volte a guardar a associação."
   },
   "title": "Faturamento",

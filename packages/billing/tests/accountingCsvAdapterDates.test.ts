@@ -84,11 +84,12 @@ describe('accounting CSV adapter date artifacts', () => {
 });
 
 describe('QuickBooks CSV payment terms', () => {
-  it('omits legacy terms and keeps the stored due date despite a current client assignment', async () => {
+  it.each(['30 Days', null])('exports the legacy client mapping (%s) or its key with the stored date', async label => {
+    if (label) resolver.resolvePaymentTermMapping.mockResolvedValueOnce({ external_entity_id: label } as any);
     const csv = await exportBytes(new QuickBooksCSVAdapter(), invoice('2026-09-22', '2026-10-06'), context('quickbooks_csv'));
     expect(csv).toContain('09/22/2026,10/06/2026,');
-    expect(csv).not.toContain('net_30');
-    expect(resolver.resolvePaymentTermMapping).not.toHaveBeenCalled();
+    expect(csv).toContain(label ?? 'net_30');
+    expect(resolver.resolvePaymentTermMapping).toHaveBeenCalledWith(expect.objectContaining({ paymentTermId: 'net_30' }));
   });
 
   it('maps the profile snapshot independently of the current client assignment', async () => {

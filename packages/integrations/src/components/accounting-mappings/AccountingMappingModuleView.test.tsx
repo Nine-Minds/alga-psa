@@ -56,6 +56,28 @@ describe('AccountingMappingModuleView external label rendering', () => {
     cleanup();
   });
 
+  it.each(['quickbooks_csv', 'quickbooks_desktop'])('accepts a legacy %s mapping without rule metadata', async adapterType => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'net_30', external_entity_id: '30 Days' }],
+      algaEntities: [{ id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } }],
+      externalEntities: [],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ adapterType, algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText('30 Days')).toBeInTheDocument();
+    expect(screen.queryByText(/different or unknown rule/)).not.toBeInTheDocument();
+  });
+
+  it('explains conditional term export for matching days of the following and current month', async () => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],
+      algaEntities: [{ id: 'first', name: 'First of next month', rule: { kind: 'next_month_day', days: 1 } }],
+      externalEntities: [{ id: '1', name: 'First', rule: { kind: 'month_day', days: 1 } }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText(/both rules give the same due date/)).toBeInTheDocument();
+    expect(screen.queryByText(/different or unknown rule/)).not.toBeInTheDocument();
+  });
+
   it('warns when a named term was edited after mapping to QuickBooks', async () => {
     loadMock.mockResolvedValue({
       mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],

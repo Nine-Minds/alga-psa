@@ -111,6 +111,7 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
+  payment_terms?: string | null;
   billing_email?: string | null;
 };
 
@@ -698,7 +699,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         qboInvoice.DepartmentRef = { value: tenantDefaultDepartmentRef.value };
       }
 
-      const termRef = await getTerm(invoice);
+      const termRef = await getTerm(invoice, clientRow?.payment_terms);
       if (termRef) qboInvoice.SalesTermRef = { value: termRef };
 
       if (invoice.currency_code) {
@@ -1444,7 +1445,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     }
 
     const clients = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'payment_terms')
       .whereIn('client_id', Array.from(clientIds));
 
     // The customer's email is the address its invoices are emailed to (billing

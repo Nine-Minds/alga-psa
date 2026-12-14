@@ -1,4 +1,4 @@
-import { paymentTermRuleSchema, type PaymentTermRule } from './paymentTermRules';
+import { builtInTerms, paymentTermRuleSchema, type PaymentTermRule } from './paymentTermRules';
 
 export interface QuickBooksTermFields {
   Active?: boolean;
@@ -33,9 +33,23 @@ export function samePaymentRule(left: unknown, right: unknown): boolean {
   return !!a && !!b && a.kind === b.kind && a.days === b.days;
 }
 
+export function paymentRuleCompatibility(alga: unknown, external: unknown): 'same' | 'partial' | 'none' {
+  if (samePaymentRule(alga, external)) return 'same';
+  // Compare the original days here, including day 31 before month-end normalization.
+  const local = paymentTermRuleSchema.safeParse(alga).data;
+  const remote = paymentTermRuleSchema.safeParse(external).data;
+  return local?.kind === 'next_month_day' && remote?.kind === 'month_day' && local.days === remote.days
+    ? 'partial' : 'none';
+}
+
 /** File adapters have no remote catalog. Recognize unambiguous legacy names;
  * for other names use the rule explicitly linked by the mapping operator. */
-export function fileTermRule(name: string, linkedRule: unknown): unknown {
+export function fileTermRule(name: string, linkedRule: unknown, paymentTermId?: string): unknown {
+  // Before rule metadata, only built-ins could be mapped and labels were arbitrary.
+  if (linkedRule == null) {
+    const builtin = builtInTerms.find(term => term.id === paymentTermId);
+    if (builtin) return builtin.rule;
+  }
   if (/^due on receipt$/i.test(name.trim())) return { kind: 'days', days: 0 };
   const net = /^net\s*(\d+)\s*(eom)?$/i.exec(name.trim());
   return net ? { kind: net[2] ? 'after_month_end' : 'days', days: Number(net[1]) } : linkedRule;

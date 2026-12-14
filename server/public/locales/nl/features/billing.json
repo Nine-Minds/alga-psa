@@ -27,6 +27,7 @@
     "inherit": "Betalingsvoorwaarden overnemen",
     "restore": "Berekende datum herstellen",
     "term": "Betalingsvoorwaarden",
+    "partialMatch": "De betalingstermijn wordt geëxporteerd als beide regels dezelfde vervaldatum opleveren. Anders wordt alleen de vervaldatum geëxporteerd.",
     "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op."
   },
   "title": "Facturatie",

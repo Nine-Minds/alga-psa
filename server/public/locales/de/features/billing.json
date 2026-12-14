@@ -27,6 +27,7 @@
     "inherit": "Zahlungsbedingungen übernehmen",
     "restore": "Berechnetes Datum wiederherstellen",
     "term": "Zahlungsbedingungen",
+    "partialMatch": "Die Zahlungsbedingung wird exportiert, wenn beide Regeln dasselbe Fälligkeitsdatum ergeben. Andernfalls wird nur das Fälligkeitsdatum exportiert.",
     "incompatible": "Die zugeordnete Regel ist abweichend oder unbekannt. Nur das Fälligkeitsdatum wird exportiert. Prüfen Sie, ob die Regeln übereinstimmen, und speichern Sie die Zuordnung erneut."
   },
   "title": "Abrechnung",

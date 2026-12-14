@@ -4,7 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { BILLING_PROFILE_ENTITY_TYPE } from '@alga-psa/shared/billingClients/billingProfileExternalMapping';
 import { findPaymentTerm, listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
-import { quickBooksTermRule, fileTermRule, samePaymentRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { quickBooksTermRule, fileTermRule, paymentRuleCompatibility, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
 import {
   auditLog,
   ACCOUNTING_EXPORT_INVOICE_CANCELLED,
@@ -493,7 +493,7 @@ async function paymentMappingMetadata(
   const remote = adapter === 'quickbooks_online'
     ? realm && quickBooksTermRule(await (await catalogs.qboClient(tenant, realm)).read<QuickBooksTermFields>('Term', external))
     : fileTermRule(external, term.rule);
-  if (!external.trim() || paymentTermIdSchema.safeParse(external.trim()).success || !samePaymentRule(term.rule, remote)) {
+  if (!external.trim() || paymentTermIdSchema.safeParse(external.trim()).success || paymentRuleCompatibility(term.rule, remote) === 'none') {
     throw new MappingConflictError(actionError(
       'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.',
       'features/billing:namedTerms.incompatible',

@@ -27,6 +27,7 @@
     "inherit": "Heredar condiciones de pago",
     "restore": "Restaurar fecha calculada",
     "term": "Condiciones de pago",
+    "partialMatch": "El plazo de pago se exporta cuando ambas reglas dan la misma fecha de vencimiento. En caso contrario, solo se exporta la fecha de vencimiento.",
     "incompatible": "La regla asignada es distinta o desconocida. Solo se exportará la fecha de vencimiento. Compruebe que las reglas coincidan y vuelva a guardar la asignación."
   },
   "title": "Facturación",
