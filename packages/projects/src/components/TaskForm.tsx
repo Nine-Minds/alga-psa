@@ -1195,9 +1195,20 @@ export default function TaskForm({
                 throw new Error(getErrorMessage(assignResult));
               }
             }
-            // Add task resources
-            if (tempTaskResources.length > 0) {
-              const resourceResult = await finishCreateWork(`resources:${tempTaskResources.map(r => r.additional_user_id).sort().join(',')}`, () => addTaskResourcesAction(createdTaskId, tempTaskResources.map(r => r.additional_user_id)));
+            // Retry against persisted assignments: an earlier save may have
+            // added agents before reconciliation or its response failed.
+            const savedResources = recoveredTask ? await projectSource.tasks.resources(createdTaskId) : [];
+            if (isReturnedActionError(savedResources)) throw new Error(getErrorMessage(savedResources));
+            const desiredAgentIds = tempTaskResources.map(r => r.additional_user_id);
+            for (const resource of savedResources) {
+              if (!desiredAgentIds.includes(resource.additional_user_id)) {
+                const result = await removeTaskResourceAction(resource.assignment_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
+            const missingAgentIds = desiredAgentIds.filter(id => !savedResources.some(r => r.additional_user_id === id));
+            if (missingAgentIds.length > 0) {
+              const resourceResult = await addTaskResourcesAction(createdTaskId, missingAgentIds);
               if (isReturnedActionError(resourceResult)) {
                 throw new Error(getErrorMessage(resourceResult));
               }

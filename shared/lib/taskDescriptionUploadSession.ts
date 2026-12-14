@@ -8,6 +8,7 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { loadAuthorizedDocumentById } from './documentAccess';
+import type { MeetingDocumentActor } from './meetingDocumentAdmission';
 
 export interface TaskDescriptionUploadScope {
   sessionId: string;
@@ -221,17 +222,32 @@ async function associateDescriptionImage(
   }
 }
 
+export class TaskDescriptionImageError extends Error {
+  constructor(readonly kind: 'forbidden' | 'unavailable', message: string) {
+    super(message);
+    this.name = 'TaskDescriptionImageError';
+  }
+}
+
 /** Copying an inline URL also grants destination access, so authorize it as sharing. */
 export async function associateCopiedTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser | undefined, taskId: string,
   description: { description?: string | null; description_rich_text?: string | null },
   destination: 'task' | 'template' = 'task',
   previousContent?: TaskDescriptionContent,
+  authorization?: {
+    hasPermission: (resource: string, action: string) => Promise<boolean>;
+    identify: () => Promise<MeetingDocumentActor>;
+  },
 ) {
   const ids = [...descriptionImageIds(description)];
   if (!ids.length) return;
+  const permitted = (resource: string, action: string) => authorization
+    ? authorization.hasPermission(resource, action)
+    : user ? hasPermission(user, resource, action, trx) : Promise.resolve(false);
+  const identify = authorization?.identify ?? (() => resolveMeetingDocumentBrowserActor(user!, tenant));
   if (!user || user.tenant !== tenant ||
-      !await hasPermission(user, 'document', 'read', trx)) throw new Error('Permission denied: Cannot share description images');
+      !await permitted('document', 'read')) throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share description images');
   // A pending session's image must never be shared through a copy, even by its uploader.
   const db = tenantDb(trx, tenant);
   const documents = await db.table('documents')
@@ -239,31 +255,31 @@ export async function associateCopiedTaskDescriptionImages(
     .orderBy('document_id').forUpdate().select('*');
   const previousIds = descriptionImageIds(previousContent);
   if (ids.some(id => !previousIds.has(id) && !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
-    throw new Error('A description image is no longer available');
+    throw new TaskDescriptionImageError('unavailable', 'A description image is no longer available');
   }
   for (const doc of documents) {
     const pending = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
     if (pending || !doc.mime_type?.startsWith('image/') ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
-      throw new Error('Permission denied: Cannot share this description image');
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', identify)) {
+      throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share this description image');
     }
     const existing = destination === 'template'
       ? await db.table('project_template_task_images').where({ template_task_id: taskId, document_id: doc.document_id }).first()
       : await db.table('document_associations').where({ entity_type: 'project_task', entity_id: taskId, document_id: doc.document_id }).first();
     if (existing) continue;
-    if (!await hasPermission(user, 'document', 'update', trx) ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
+    if (!await permitted('document', 'update') ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', identify) ||
         (destination === 'task' && !await isDocumentAssociationCreateAllowed(trx, {
           tenant, user, targets: [{ entityType: 'project_task', entityId: taskId }],
-        }))) throw new Error('Permission denied: Cannot share description images');
+        }))) throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share description images');
     if (destination === 'template') {
       // Templates are tenant-wide project resources. Sharing into one must not
       // let a restricted project viewer broaden an image's audience.
       if (await isResolverGovernedUser(trx, { tenant, user }) ||
-          !await hasPermission(user, 'project', 'read', trx) ||
-          (!await hasPermission(user, 'project', 'create', trx) && !await hasPermission(user, 'project', 'update', trx))) {
-        throw new Error('Permission denied: Cannot share description images with templates');
+          !await permitted('project', 'read') ||
+          (!await permitted('project', 'create') && !await permitted('project', 'update'))) {
+        throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share description images with templates');
       }
       await db.table('project_template_task_images').insert({ tenant, template_task_id: taskId, document_id: doc.document_id }).onConflict().ignore();
       const occurredAt = new Date().toISOString();

@@ -82,6 +82,20 @@ afterEach(() => {
 });
 
 describe('document reads when bundle rules cannot be loaded (T006)', () => {
+  it.each(['read', 'update'] as const)('applies API-key narrowing to document %s decisions', async action => {
+    const subjects: any[] = [];
+    state.resolveBundleRules = async (_trx, evaluation) => {
+      subjects.push(evaluation.subject);
+      return evaluation.subject.apiKeyId === 'restricted-key'
+        ? [{ id: 'key-owned-images', resource: 'document', action, templateKey: 'own' }]
+        : [];
+    };
+    await expect(authorizeAndRedactDocumentsForAction(trx, 't1', user, documents, action)).resolves.toEqual(documents);
+    await expect(authorizeAndRedactDocumentsForAction(trx, 't1', { ...user, apiKeyId: 'restricted-key' }, documents, action))
+      .resolves.toEqual([documents[0]]);
+    expect(subjects.some(subject => subject.apiKeyId === 'restricted-key')).toBe(true);
+  });
+
   it('returns the same documents while rules load, so the denial below is the fault and nothing else', async () => {
     await expect(authorizeAndRedactDocuments(trx, 't1', user, documents)).resolves.toEqual(documents);
   });

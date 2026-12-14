@@ -33,6 +33,7 @@ const getServicesMock = vi.fn();
 const getTaskTypesMock = vi.fn();
 const getProjectDetailsMock = vi.fn();
 
+let lastAgentPickerProps: any = null;
 let lastTaskTicketLinksProps: any = null;
 let lastTaskDocumentsProps: any = null;
 let liveEditorBlocks: any[] | undefined;
@@ -95,6 +96,10 @@ vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   )
 }));
 
+
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({
+  default: (props: any) => { lastAgentPickerProps = props; return null; },
+}));
 
 vi.mock('@alga-psa/teams/actions', () => ({
   getTeams: vi.fn().mockResolvedValue([]),
@@ -604,6 +609,60 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description_rich_text: JSON.stringify(liveEditorBlocks) }));
     expect(upload).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[1][1].sessionId).not.toBe(upload.mock.calls[0][1].sessionId);
+  });
+
+  it.each(['cleanup', 'lost response', 'permission denial'])('reconciles removed agents after a partially committed create: %s', async failure => {
+    let savedResources: any[] = [];
+    const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost'))
+      .mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    descriptionSource = { ...nativeProjectDataSource,
+      tasks: { ...nativeProjectDataSource.tasks, get: vi.fn().mockResolvedValue(existingTask) },
+      descriptionUploads: { upload: vi.fn().mockResolvedValue({ success: true, document: { document_id: 'image', file_id: 'file', mime_type: 'image/png' } }), status, discard },
+    };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementation(async () => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return existingTask as any;
+    });
+    vi.mocked(projectTaskActions.getTaskResourcesAction).mockImplementation(async () => savedResources);
+    vi.mocked(projectTaskActions.addTaskResourcesAction).mockImplementation(async (_taskId, ids) => {
+      savedResources.push(...ids.map(id => ({ assignment_id: `saved-${id}`, additional_user_id: id })));
+      if (failure === 'lost response') throw new Error('Assignment response lost');
+      return savedResources;
+    });
+    vi.mocked(projectTaskActions.removeTaskResourceAction).mockImplementation(async id => {
+      savedResources = savedResources.filter(resource => resource.assignment_id !== id);
+    });
+    if (failure === 'lost response') discard.mockReset().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const onClose = vi.fn();
+    const { container } = renderForm({ mode: 'create', task: undefined, onClose, prefillData: {
+      assigned_to: 'user-1', additional_agents: [{ user_id: 'user-2', name: 'Additional Agent' }],
+    } as any });
+    await waitFor(() => expect(lastAgentPickerProps.values).toEqual(['user-2']));
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Assigned task' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    submit(container);
+    await waitFor(() => expect(projectTaskActions.addTaskResourcesAction).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => lastAgentPickerProps.onValuesChange([]));
+    expect(savedResources).toHaveLength(1);
+    if (failure === 'permission denial') {
+      vi.mocked(projectTaskActions.removeTaskResourceAction).mockResolvedValueOnce({ permissionError: 'Denied' });
+      submit(container);
+      await waitFor(() => expect(projectTaskActions.removeTaskResourceAction).toHaveBeenCalledOnce());
+      await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+      expect(onClose).not.toHaveBeenCalled();
+    }
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(savedResources).toEqual([]);
+    expect(projectTaskActions.removeTaskResourceAction).toHaveBeenLastCalledWith('saved-user-2');
+    expect(projectTaskActions.addTaskResourcesAction).toHaveBeenCalledOnce();
+    expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
+    vi.mocked(projectTaskActions.addTaskResourcesAction).mockReset();
+    vi.mocked(projectTaskActions.removeTaskResourceAction).mockReset();
   });
 
   it.each(['billing', 'remove', 'lost response'])('reconciles persisted ticket links on create retry: %s', async change => {

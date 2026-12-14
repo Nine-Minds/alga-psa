@@ -1,5 +1,23 @@
 Task description image verification
 
+REST authorization and create-retry review (mc15)
+
+- REST create/update retain the verified API key for document and association
+  policy, and require the effective user and delegated principal to hold
+  document permissions. Expected sharing refusals return 403; unavailable
+  images return 400. Unexpected failures remain server errors.
+- Create retries reconcile persisted additional agents with the current form,
+  including removals, lost assignment responses and returned permission errors.
+- 285 tests across 10 focused suites passed, including 123 isolated PostgreSQL
+  cases, migration up/down/repeated-up, comment paste, shared uploads and all
+  11 locales. One ticket-handoff paste test failed during the combined run;
+  all 32 form tests passed on the isolated rerun. REST tests use the real sharing
+  helper and delegated permission gate with mocked SQL and policy decisions;
+  separate document tests exercise API-key narrowing through the real kernel.
+- Migration lint against origin/main reports zero violations. The disposable
+  task-description-fixes-mc15 container and its volume were removed. Browser
+  execution remains deferred: no authorized isolated runtime is available.
+
 Portal access and absolute upload URLs review (mc15)
 
 - Portal document lists, counts, folders and download resolution now apply the

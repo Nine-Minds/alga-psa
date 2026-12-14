@@ -1,4 +1,6 @@
-import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
+import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 /**
  * Project API Service
  * Handles all project-related database operations for the REST API
@@ -47,7 +49,7 @@ import {
   ProjectSearchData,
   ProjectExportQuery
 } from '../schemas/project';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 import { createPredicateGuard } from '../controllers/authorizationKernel';
 import { ProjectModel, ProjectTaskModel } from '@alga-psa/projects/models';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -197,6 +199,30 @@ async function resolveProjectStatusInfo(
 }
 
 export class ProjectService extends BaseService<IProject> {
+  private async associateTaskDescriptionImages(
+    trx: Knex.Transaction, context: ServiceContext, task: IProjectTask, previous?: IProjectTask,
+  ): Promise<void> {
+    const loaded = await tenantDb(trx, context.tenant).table('users')
+      .where({ user_id: context.userId }).first<IUser>();
+    // Subject resolution reads apiKeyId from the actor for document rules and
+    // destination association rules. Verified transport identity takes priority.
+    const actor = loaded ? { ...loaded, user_id: context.userId, tenant: context.tenant, apiKeyId: context.apiKeyId } : undefined;
+    try {
+      await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task, 'task', previous, {
+        hasPermission: (resource, action) => hasApiContextPermission({ ...context, user: actor }, resource, action, trx),
+        identify: async () => context.apiKeyId
+          ? { kind: 'api_key', tenant: context.tenant, userId: context.userId, apiKeyId: context.apiKeyId }
+          : resolveMeetingDocumentBrowserActor(actor!, context.tenant),
+      });
+    } catch (error) {
+      if (error instanceof TaskDescriptionImageError) {
+        if (error.kind === 'forbidden') throw new ForbiddenError(error.message);
+        throw new ValidationError(error.message);
+      }
+      throw error;
+    }
+  }
+
   constructor() {
     super({
       tableName: 'projects',
@@ -938,8 +964,7 @@ export class ProjectService extends BaseService<IProject> {
 
         const statusInfo = await resolveProjectStatusInfo(trx, context.tenant, task.project_status_mapping_id);
 
-        const actor = await db.table('users').where({ user_id: context.userId }).first<IUser>();
-        await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, task.task_id, task);
+        await this.associateTaskDescriptionImages(trx, context, task);
 
         const workflowEvents: DeferredWorkflowEvent[] = [
           {
@@ -1025,8 +1050,7 @@ export class ProjectService extends BaseService<IProject> {
         }
 
         if (writableData.description !== undefined || writableData.description_rich_text !== undefined) {
-          const actor = await db.table('users').where({ user_id: context.userId }).first<IUser>();
-          await associateCopiedTaskDescriptionImages(trx, context.tenant, actor, taskId, task, 'task', beforeTask);
+          await this.associateTaskDescriptionImages(trx, context, task, beforeTask);
         }
 
         const phase = await db.table('project_phases')
