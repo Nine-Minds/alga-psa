@@ -1777,7 +1777,8 @@
         "agent": "Agent",
         "patching": "Sagtewareregstellings",
         "coverage": "Dekking",
-        "assignedTo": "Toegewys aan"
+        "assignedTo": "Toegewys aan",
+        "heldBy": "In besit van"
       },
       "details": {
         "local": "Plaaslik",

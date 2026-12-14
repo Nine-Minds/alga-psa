@@ -3239,7 +3239,10 @@
         "service_categories": "Dienskategorieë",
         "document_folder_rules": "Reëls vir dokumentvouers",
         "knowledge_article_clients": "Kliëntbeperkings vir kennisbasisartikels",
-        "checkouts": "Uitreikings"
+        "checkouts": "Uitreikings",
+        "licenses": "Lisensies",
+        "stock_locations": "Voorraadliggings",
+        "product_stock": "Produkvoorraad"
       },
       "states": {
         "uploaded": "Opgelaai",
@@ -3287,6 +3290,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Sommige produkbedrae het geen geldeenheid nie en dié huurder het geen verstekgeldeenheid vir fakturering nie. Stel een onder rekeningadministrasie in of voeg ’n geldeenheidkolom by.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Die ingestelde verstekkliënt bestaan nie by hierdie huurder nie.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkte wat met ’n bestaande SKU ooreenstem: {{count}}. Die bestaande produkte word gebruik en bly onveranderd. Geen nuwes word geskep nie.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Voorraad van {{count}} bestaande produkte sal volgens die Snipe-IT-rol nagespoor word. Die hoeveelheid voorhande by die ooreenstemmende ligging word vir elke produk op die hoeveelheid in Snipe-IT gestel.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rye in die verskafferspryslys waarvan die SKU met geen bestaande of voorbereide produk ooreenstem nie: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekords sonder ’n organisasie ({{entity}}): {{count}}. Stel ’n verstekkliënt daarvoor op.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Liggings wat weggelaat is omdat ’n adresreël, stad of tweeletterlandkode ontbreek: {{count}}. Hul kliënte, kontakpersone, ondersteuningskaartjies en bates word steeds ingevoer.",
@@ -5221,6 +5225,42 @@
       "noPrefixes": "Nog geen kliëntvoorvoegsels nie.",
       "openMenu": "Maak kieslys oop",
       "inactive": "Onaktief"
+    },
+    "checkout": {
+      "title": "Uitreikingsinstellings",
+      "description": "Stel die verstektydperk vir terugbesorging, kennisgewings aan houers en die weergawes van die aanvaardingsooreenkoms vir bate-uitreikings op.",
+      "loadFailed": "Die instellings vir bate-uitreikings kon nie gelaai word nie.",
+      "saveFailed": "Die instellings vir bate-uitreikings kon nie gestoor word nie.",
+      "saved": "Uitreikingsinstellings gestoor",
+      "readOnly": "U kan die uitreikingsinstellings bekyk. Om dit te verander, het u toestemming nodig om stelselinstellings by te werk.",
+      "defaultPeriodLabel": "Verstektydperk vir uitreikings (dae)",
+      "defaultPeriodPlaceholder": "Onbepaald",
+      "defaultPeriodHelp": "Laat leeg vir uitreikings sonder ’n vaste tydperk of verstekdatum vir terugbesorging.",
+      "reminderLeadLabel": "Tyd vir voorafherinnering (dae voor die sperdatum)",
+      "reminderLeadPlaceholder": "Gedeaktiveer",
+      "reminderLeadHelp": "Stuur herinnerings oor terugbesorging soveel dae voor die sperdatum. Laat leeg om herinnerings te deaktiveer.",
+      "defaultRequiresAcceptanceLabel": "Vereis by verstek aanvaarding",
+      "defaultRequiresAcceptanceHelp": "As dit geaktiveer is, moet die houer by verstek die ooreenkoms by elke nuwe uitreiking aanvaar.",
+      "emailOnCheckoutLabel": "Stuur by uitreiking ’n e-pos aan houers",
+      "emailOnCheckoutHelp": "Stuur ’n ontvangsbewys per e-pos aan kontakpersone en personeellede wat as houers optree wanneer ’n item uitgereik word.",
+      "emailOnCheckinLabel": "Stuur by terugontvangs ’n e-pos aan houers",
+      "emailOnCheckinHelp": "Stuur ’n ontvangsbewys per e-pos aan kontakpersone en personeellede wat as houers optree wanneer ’n item teruggeneem word.",
+      "notifyEffectiveHolderLabel": "Stel die werklike houer in kennis",
+      "notifyEffectiveHolderHelp": "As ’n bate of ligging as die houer van ’n item aangedui word, stel ook die verantwoordelike kontakpersoon in kennis indien een bepaal kan word.",
+      "agreementTextLabel": "Teks van die aanvaardingsooreenkoms",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Bygewerk op {{date}}",
+      "agreementTextPlaceholder": "Voer die ooreenkoms in wat houers sien wanneer aanvaarding vereis word…",
+      "agreementTextHelp": "Wanneer u die teks wysig, verhoog die weergawenommer. Die presiese weergawe en bewoording wat die houer sien, word by elke versoek om aanvaarding aangeteken.",
+      "validation": {
+        "defaultPeriodRange": "Voer ’n heelgetal tussen 1 en 3 650 vir die verstektydperk in dae in of laat die veld leeg.",
+        "reminderLeadRange": "Voer ’n heelgetal tussen 1 en 365 vir die aantal dae voor die sperdatum in of laat die veld leeg.",
+        "agreementTooLong": "Die teks van die aanvaardingsooreenkoms mag nie langer as 50 000 karakters wees nie."
+      },
+      "errors": {
+        "readDenied": "U het nie toestemming om die instellings vir bate-uitreikings te bekyk nie.",
+        "updateDenied": "U het nie toestemming om die instellings vir bate-uitreikings by te werk nie."
+      }
     }
   },
   "managedRole": {

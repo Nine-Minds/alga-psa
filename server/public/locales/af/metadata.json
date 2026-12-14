@@ -224,6 +224,10 @@
       "audits": {
         "title": "Vestigingsoudits",
         "detailTitle": "Vestigingsoudit"
+      },
+      "licenses": {
+        "title": "Lisensies",
+        "detailTitle": "Lisensie"
       }
     },
     "billing": {

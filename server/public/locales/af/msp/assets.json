@@ -425,7 +425,8 @@
       "group": "Groep",
       "groupSharedWorkspace": "{{name}} · gedeelde werkruimte",
       "groupBundle": "{{name}} · bondel",
-      "importedFrom": "Ingevoer vanaf"
+      "importedFrom": "Ingevoer vanaf",
+      "heldBy": "In besit van"
     },
     "typeDetails": {
       "workstation": "Werkstasiebesonderhede",
@@ -653,13 +654,16 @@
       "validation": "Maak die gemerkte velde reg voordat u stoor.",
       "mspDefaultCompanyMissing": "Geen verstekmaatskappy is vir u organisasie ingestel nie. Stel ’n verstekmaatskappy onder Instellings in voordat u ’n bate stoor wat aan die MSP behoort.",
       "mspDefaultCompanyLoadFailed": "U verstekmaatskappy se rekord kon nie gelaai word nie.",
+      "holderSaveFailed": "Die bate is gestoor, maar die houer is nie verander nie. {{message}}",
+      "holderSaveFailedCreate": "Bate {{tag}} is geskep, maar kon nie uitgereik word nie. {{message}}",
       "contactsLoadFailed": "Die kontakpersone vir hierdie kliënt kon nie gelaai word nie."
     },
     "actions": {
       "viewClient": "Bekyk kliënt",
       "manageClientLocations": "Bestuur kliëntliggings",
       "saveChanges": "Stoor wysigings",
-      "createVendor": "Skep verskaffer"
+      "createVendor": "Skep verskaffer",
+      "clearHolder": "Verwyder houer"
     },
     "alerts": {
       "noLocationsSaved": "Daar is nog geen liggings vir hierdie kliënt gestoor nie. Voer ’n pasgemaakte ligging in of skep een in die kliëntrekord."
@@ -715,7 +719,8 @@
       "purchaseCost": "Aankoopkoste",
       "orderNumber": "Bestelnr.",
       "billingProfile": "Faktureringsprofiel",
-      "ownership": "Eienaarskap"
+      "ownership": "Eienaarskap",
+      "heldBy": "In besit van"
     },
     "placeholders": {
       "loadingClients": "Laai kliënte…",
@@ -771,6 +776,7 @@
     "additionalFields": "Bykomende velde",
     "help": {
       "mspOwnedClient": "Die MSP se bates behoort aan u eie maatskappy ({{companyName}}).",
+      "heldBy": "Wanneer u stoor, word die bate aan hierdie houer uitgereik. Maak die veld leeg om die bate terug te neem.",
       "assignedTo": "Gebruikers met beperkte sigbaarheid in die kliënteportaal sien hierdie toestel slegs as dit aan hulle toegewys is of aan iemand wat aan hulle rapporteer."
     },
     "ownership": {
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Die kliënte kon nie verkry word nie.",
-      "createFailed": "Die bate kon nie geskep word nie."
+      "createFailed": "Die bate kon nie geskep word nie.",
+      "holderCheckoutFailed": "Die bate is geskep, maar kon nie uitgereik word nie. {{message}}"
     },
     "validation": {
       "client": "Kliënt",
@@ -1926,7 +1933,11 @@
     "sharedWorkspaceValue": "{{name}} · aantal gebruikers: {{count}}",
     "billingProfile": "Faktureringsprofiel",
     "lastAudited": "Laas geoudit",
-    "importedFrom": "Ingevoer vanaf"
+    "importedFrom": "Ingevoer vanaf",
+    "owner": "Eienaar",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fisiese ligging",
+    "inCustody": "In bewaring"
   },
   "assetTimeline": {
     "title": "Tydlyn",
@@ -2410,7 +2421,9 @@
       "printLabel": "Druk bate-etiket",
       "openAsset": "Maak bate oop",
       "close": "Sluit",
-      "inCustodyOption": "{{asset}} — In bewaring: {{location}}"
+      "inCustodyOption": "{{asset}} — In bewaring: {{location}}",
+      "transferPrompt": "U kan hierdie bate aan die kliënt op die ondersteuningskaartjie oordra en dit in ontvangs neem. Die bate se kliënt verander en die verandering word in die bate se geskiedenis aangeteken. U het toestemming nodig om die bate by te werk.",
+      "transferConfirm": "Dra aan hierdie kliënt oor en neem in ontvangs"
     },
     "photos": {
       "limit": "Hoogstens 20 foto’s, altesaam 10 MB. Kliënte kan nie die foto’s sien nie.",
@@ -2567,6 +2580,7 @@
   },
   "assetCheckouts": {
     "holderKinds": {
+      "internal": "Intern",
       "contact": "Kontakpersoon",
       "user": "Gebruiker",
       "location": "Ligging",
@@ -2598,7 +2612,9 @@
       "checkIn": "Neem terug"
     },
     "badges": {
-      "overdue": "Agterstallig"
+      "overdue": "Agterstallig",
+      "requested": "Aangevra",
+      "rejected": "Afgekeur"
     },
     "states": {
       "open": "Oop"
@@ -2623,6 +2639,9 @@
       "submit": "Reik uit",
       "submitting": "Reik tans uit...",
       "success": "Bate uitgereik",
+      "requested": "Uitreiking aangevra — wag op goedkeuring",
+      "emailHolderLabel": "Stuur ’n e-pos aan die houer",
+      "checkOutToOwnClient": "Reik uit aan {{client}}",
       "emptyAssets": "Geen ander bates vir hierdie kliënt beskikbaar nie",
       "placeholders": {
         "selectUser": "Kies gebruiker",
@@ -2648,6 +2667,7 @@
       "submit": "Neem terug",
       "submitting": "Neem tans terug...",
       "success": "Bate teruggeneem",
+      "emailHolderLabel": "Stuur ’n e-pos aan die houer",
       "placeholders": {
         "note": "Opsionele nota oor toestand of terugbesorging"
       },
@@ -2671,10 +2691,38 @@
         "checkedIn": "Teruggeneem",
         "details": "Besonderhede"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-gebruikers",
+      "contactsGroup": "Maatskappy se kontakpersone",
+      "placeholder": "Kies ’n MSP-gebruiker of ’n kontakpersoon van die maatskappy",
+      "search": "Soek persone…",
+      "empty": "Geen interne persone gevind nie"
+    },
+    "requests": {
+      "pendingApproval": "Aangevra, wag op goedkeuring",
+      "requestedBy": "Aangevra deur {{name}}",
+      "approve": "Keur goed",
+      "reject": "Keur af",
+      "approveSuccess": "Uitreiking goedgekeur",
+      "approveFailed": "Die uitreiking kon nie goedgekeur word nie.",
+      "rejectTitle": "Keur uitreikingsversoek af",
+      "rejectNoteLabel": "Rede vir afkeuring",
+      "rejectNoteRequired": "Voer ’n rede vir die afkeuring van hierdie versoek in.",
+      "rejectConfirm": "Keur versoek af",
+      "rejectSuccess": "Versoek afgekeur",
+      "rejectFailed": "Die versoek kon nie afgekeur word nie.",
+      "requestCheckin": "Versoek terugbesorging",
+      "checkinRequestSuccess": "Terugbesorging aangevra",
+      "checkinRequestFailed": "Terugbesorging kon nie aangevra word nie.",
+      "checkinPending": "Terugbesorging aangevra, wag op ’n goedkeurder",
+      "checkinRequestedBy": "Terugbesorging aangevra deur {{name}}",
+      "rejectionReason": "Rede: {{note}}"
     }
   },
   "holderEquipment": {
     "title": "Toerusting",
+    "heldBy": "In besit van",
     "loading": "Laai toerusting...",
     "viaAsset": "Deur middel van {{asset}}",
     "dueDate": "Terug teen {{date}}",
@@ -2747,6 +2795,143 @@
         "accessories": "Die houer het tans geen bykomstighede in besit nie.",
         "components": "Geen komponente is in die bates in die houer se besit geïnstalleer nie."
       }
+    }
+  },
+  "licenses": {
+    "title": "Lisensies",
+    "mspInternal": "Intern by die MSP",
+    "loading": "Laai lisensie…",
+    "backToList": "Alle lisensies",
+    "search": "Soek lisensies",
+    "empty": "Geen lisensies gevind nie.",
+    "noExpiry": "Geen vervaldatum nie",
+    "yes": "Ja",
+    "no": "Nee",
+    "seatsUsedTitle": "{{used}} van {{total}} plekke in gebruik",
+    "filters": {
+      "client": "Kliënt"
+    },
+    "columns": {
+      "name": "Lisensie",
+      "client": "Kliënt",
+      "seats": "Plekke",
+      "expires": "Verval op",
+      "actions": "Aksies"
+    },
+    "expiry": {
+      "expired": "Verval",
+      "expiringSoon": "Verval binnekort"
+    },
+    "actions": {
+      "create": "Skep lisensie",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "cancel": "Kanselleer",
+      "checkOutSeat": "Reik plek uit",
+      "checkInSeat": "Neem terug"
+    },
+    "errors": {
+      "deleteFailed": "Die lisensie kon nie geskrap word nie.",
+      "loadFailed": "Die lisensies kon nie gelaai word nie.",
+      "seatsLoadFailed": "Die lys van houers van lisensieplekke kon nie gelaai word nie."
+    },
+    "delete": {
+      "title": "Skrap lisensie",
+      "message": "Skrap “{{name}}”? Dit kan nie ongedaan gemaak word nie. U kan nie ’n lisensie skrap terwyl daar nog plekke uitgereik is nie."
+    },
+    "toast": {
+      "created": "Lisensie geskep",
+      "updated": "Lisensie bygewerk",
+      "deleted": "Lisensie geskrap",
+      "seatCheckedOut": "Plek uitgereik",
+      "seatCheckedIn": "Plek teruggeneem"
+    },
+    "form": {
+      "createTitle": "Skep lisensie",
+      "editTitle": "Wysig lisensie",
+      "create": "Skep lisensie",
+      "save": "Stoor wysigings",
+      "saving": "Stoor tans…",
+      "name": "Lisensienaam",
+      "client": "Kliënt",
+      "clientPlaceholder": "Intern by die MSP (geen kliënt nie)",
+      "seats": "Plekke",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "noVendor": "Geen verskaffer nie",
+      "licensedToName": "Lisensiehouer (naam)",
+      "licensedToEmail": "Lisensiehouer (e-posadres)",
+      "purchaseDate": "Aankoopdatum",
+      "orderNumber": "Bestelnr.",
+      "purchaseCost": "Aankoopkoste",
+      "currency": "Geldeenheid",
+      "expirationDate": "Vervaldatum",
+      "reassignable": "Plekke kan teruggeneem en weer toegewys word",
+      "notes": "Notas",
+      "productKey": "Produksleutel",
+      "newProductKey": "Vervang produksleutel (laat leeg om die huidige sleutel te behou)",
+      "currentKey": "Huidige produksleutel:",
+      "removeKey": "Verwyder die gestoorde produksleutel",
+      "errors": {
+        "nameRequired": "Voer ’n lisensienaam in.",
+        "seatsInvalid": "Die aantal plekke moet ’n heelgetal van minstens 1 wees.",
+        "saveFailed": "Die lisensie kon nie gestoor word nie."
+      }
+    },
+    "productKey": {
+      "reveal": "Wys",
+      "hide": "Versteek",
+      "none": "Geen produksleutel gestoor nie",
+      "revealFailed": "Die produksleutel kon nie gewys word nie."
+    },
+    "fields": {
+      "seats": "Plekke",
+      "expires": "Verval op",
+      "reassignable": "Kan weer toegewys word",
+      "purchaseCost": "Aankoopkoste",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "software": "Sagteware",
+      "orderNumber": "Bestelnr.",
+      "purchaseDate": "Aankoopdatum",
+      "licensedTo": "Lisensiehouer",
+      "productKey": "Produksleutel",
+      "notes": "Notas"
+    },
+    "seatTable": {
+      "title": "Houers van lisensieplekke",
+      "holder": "Houer",
+      "checkedOut": "Uitgereik",
+      "expectedCheckin": "Verwagte terugbesorgingsdatum",
+      "note": "Nota",
+      "actions": "Aksies",
+      "empty": "Geen plekke is tans uitgereik nie.",
+      "consumedNote": "Plekke op hierdie lisensie kan nie weer toegewys word nie. Sodra ’n plek uitgereik is, is dit opgebruik en kan dit nie teruggeneem word nie."
+    },
+    "checkOut": {
+      "title": "Reik plek uit",
+      "submit": "Reik plek uit",
+      "noSeatsTooltip": "Alle plekke is uitgereik. Neem eers ’n plek terug.",
+      "errors": {
+        "holderKind": "Plekke kan slegs aan ’n kontakpersoon, gebruiker of bate uitgereik word."
+      }
+    },
+    "checkIn": {
+      "title": "Neem plek terug",
+      "submit": "Neem plek terug",
+      "submitting": "Neem tans terug…",
+      "summary": "Neem ’n plek op die lisensie {{license}} terug.",
+      "summaryWithHolder": "Neem die plek op die lisensie {{license}} van {{holder}} terug.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Opsionele nota oor terugbesorging",
+      "errors": {
+        "failed": "Die plek kon nie teruggeneem word nie."
+      }
+    },
+    "assetCard": {
+      "title": "Lisensieplekke",
+      "checkedOut": "Uitgereik op {{date}}",
+      "expectedCheckin": "terug teen {{date}}"
     }
   }
 }

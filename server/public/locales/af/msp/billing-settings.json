@@ -2091,5 +2091,31 @@
       "reactivated": "Die prysboek is geskep.",
       "withdrawn": "Die prysboek is teruggetrek."
     }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is nie vir hierdie rekening geaktiveer nie.",
+      "permissionDenied": "Toegang geweier. Die toestemming algapay:manage_connection word vereis.",
+      "invalidInput": "Ongeldige versoek.",
+      "not_found": "Die AlgaPay-verbinding is nie gevind nie.",
+      "no_credentials": "Die AlgaPay-verbinding het geen aanmeldbewyse nie. Begin die verbinding of magtig dit weer.",
+      "credentials_rejected": "AlgaPay het die gestoorde aanmeldbewyse verwerp. Magtig die verbinding weer.",
+      "invalid_state": "Die huidige verbindingstatus laat nie hierdie aksie toe nie.",
+      "identity_mismatch": "Die AlgaPay-verbinding stem nie met hierdie installasie ooreen nie.",
+      "not_connected": "AlgaPay is nie gekoppel nie.",
+      "connection_unusable": "Die AlgaPay-verbinding kan nie vir hierdie bewerking gebruik word nie.",
+      "remote_revoke_pending": "Ontkoppeling van die vorige verbinding aan AlgaPay se kant is nog hangende.",
+      "no_default_merchant": "Geen aktiewe handelaar is vir hierdie rekening as die verstekhandelaar in AlgaPay ingestel nie.",
+      "mapping_not_active": "Hierdie handelaarkoppeling is nie aktief nie.",
+      "transfer_reconciliation_pending": "’n Installasieoordrag wag op rekonsiliasie.",
+      "immutable_routing": "Bestaande gedelegeerde fakture kan nie na ’n ander handelaar of verbinding herlei word nie.",
+      "missing_grant": "Die vereiste toestemming is nie aan die AlgaPay-verbinding verleen nie.",
+      "capability_disabled": "Die aangevraagde AlgaPay-funksie is nie vir hierdie handelaar geaktiveer nie.",
+      "stale_writer_generation": "’n Nuwer installasie met skryfregte het hierdie installasie vervang. Voltooi die installasieoordrag en rekonsiliasie.",
+      "connection_revoked": "Magtiging vir hierdie AlgaPay-verbinding is ingetrek.",
+      "notConfigured": "AlgaPay is nie vir hierdie installasie opgestel nie.",
+      "remote": "AlgaPay kon nie bereik word nie of het die versoek geweier. Geen wysigings is aangebring nie.",
+      "failed": "Die AlgaPay-aksie het misluk."
+    }
   }
 }

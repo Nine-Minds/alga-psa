@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Kennisgewings ({{unread}} ongelees)",
+    "toastOpen": "Maak oop",
     "unreadDot": "Ongelese kennisgewings",
     "reconnecting": "Verbinding word herstel...",
     "unreadCount_one": "{{count}} ongelese kennisgewing",

@@ -88,7 +88,8 @@
       "taxRates": "Belasting",
       "usageTracking": "Verbruiksmonitering",
       "reports": "Verslae",
-      "accountingExports": "Uitvoer van rekeningkundige data"
+      "accountingExports": "Uitvoer van rekeningkundige data",
+      "payments": "Betalings"
     },
     "schedule": "Skedule",
     "technicianDispatch": "Tegnikusbeplanning",
@@ -109,6 +110,7 @@
     "ticketsRecurring": "Herhalende ondersteuningskaartjies",
     "ticketsTemplates": "Sjablone vir ondersteuningskaartjies",
     "assetsCustody": "Toerusting in bewaring",
+    "assetsLicenses": "Lisensies",
     "ticketsCannedResponses": "Standaardantwoorde",
     "ticketsCustomer": "Kliënte se ondersteuningskaartjies",
     "profile": "Profiel",

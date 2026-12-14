@@ -535,6 +535,7 @@
         "renewal": "die datum vir die besluit oor kontrakhernuwing",
         "contractEnd": "die kontrak se einddatum",
         "warrantyEnd": "die einddatum van die bate se waarborg",
+        "licenseExpiration": "die vervaldatum van die lisensie (of die datum van die herinnering)",
         "maintenanceDue": "die sperdatum vir bateonderhoud",
         "ticketDueDate": "die ondersteuningskaartjie se sperdatum",
         "ticketStatusAge": "die dag waarop die ondersteuningskaartjie die gekose status vir die vasgestelde aantal dae behou het"
@@ -799,6 +800,7 @@
       "dateSourceRenewal": "Besluitdatum vir kontrakhernuwing",
       "dateSourceContractEnd": "Einddatum van kontrak",
       "dateSourceWarranty": "Einde van batewaarborg",
+      "dateSourceLicenseExpiration": "Vervaldatum van lisensie",
       "dateSourceMaintenanceDue": "Sperdatum vir bateonderhoud",
       "dateOffset": "Dae",
       "dateDirection": "Tydsberekening",
