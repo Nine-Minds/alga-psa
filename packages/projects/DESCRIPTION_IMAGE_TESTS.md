@@ -1,5 +1,23 @@
 Task description image verification
 
+Ticket-only destination authorization (mc15)
+
+- Ticket-only document associations now enter the parent-read gate, including
+  preloaded associations. Releasing source comment ownership no longer drops
+  the destination ticket's read permission or record policy.
+- Regression coverage uses real ticket/document authorization kernels and the
+  image byte route with mocked database rows and storage. Staff allowed document
+  access but denied the destination ticket cannot discover or retrieve the image;
+  authorized staff receive its bytes. PostgreSQL cases retain the real handoff,
+  withdrawal and discard transactions, including legacy comment attachments.
+- All 326 tests passed across ten focused suites, including 170 PostgreSQL cases,
+  comment paste, shared uploads and ticket create/duplicate regressions. Three
+  new authorization cases fail against the original implementation. Migration
+  up/down/repeated-up passed; lint against origin/main reports zero violations.
+- Removed the disposable `description-ticket-gate-mc15` PostgreSQL container and
+  its storage. No application browser ran: clipboard/rendering verification still
+  requires an authorized isolated runtime. No shared infrastructure was changed.
+
 Destination ownership fixes (mc15)
 
 - Task/template promotion now removes the association inherited from the source

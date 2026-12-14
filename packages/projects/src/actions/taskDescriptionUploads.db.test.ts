@@ -511,7 +511,14 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(await db('ticket_comment_attachments')).toHaveLength(0);
     expect(await db('comment_attachment_drafts')).toHaveLength(0);
     expect(await db('document_associations').where({ entity_type: 'ticket', entity_id: sourceTicketId })).toHaveLength(0);
-    if (destination !== 'ticket' && destination !== 'legacy ticket handoff') {
+    if (destination === 'ticket' || destination === 'legacy ticket handoff') {
+      // Ordinary staff document access cannot bypass the destination ticket.
+      auth.ticketAllowed = false;
+      expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, [
+        { document_id: documentId, file_id: fileId } as any,
+      ]))).toEqual(new Set([documentId]));
+      auth.ticketAllowed = true;
+    } else {
       // Source ticket access alone must not bypass the destination project gate
       // after releasing the private comment's ownership (including templates).
       auth.projectAllowed = false;
@@ -528,6 +535,9 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       await withdrawCommentAttachments(trx, auth.tenant, commentId);
     });
     expect(await canReadCommentAttachment(db, auth.tenant, { ...auth.user, seat_reader: false }, documentId)).toBe(true);
+    expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, [
+      { document_id: documentId, file_id: fileId } as any,
+    ]))).toEqual(new Set());
     expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
     expect(await db('documents')).toHaveLength(1);
     expect(auth.deleteFile).not.toHaveBeenCalled();

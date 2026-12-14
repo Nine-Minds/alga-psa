@@ -10,26 +10,24 @@ import { isRecordFieldReadable, PROJECT_TASK_RECORD_SOURCE } from '@alga-psa/aut
 
 type TaskLink = { document_id: string; entity_id: string; entity_type: string };
 
-/** Task links narrow document access; a copied image may be read through either readable task. */
+/** Parent links narrow document access; a copied image needs a readable destination. */
 export async function deniedTaskDocuments(
   trx: Knex.Transaction, tenant: string, user: IUser, documents: IDocument[],
   associationOverrides?: Map<string, TaskLink[]>,
 ): Promise<Set<string>> {
   const db = tenantDb(trx, tenant);
-  const links: TaskLink[] = associationOverrides
-    ? documents.flatMap(doc => associationOverrides.get(doc.document_id) ?? []).filter(link => link.entity_type === 'project_task')
-    : await db.table('document_associations').where({ entity_type: 'project_task' })
+  const parentLinks: TaskLink[] = associationOverrides
+    ? documents.flatMap(doc => associationOverrides.get(doc.document_id) ?? []).filter(link => ['project_task', 'ticket'].includes(link.entity_type))
+    : await db.table('document_associations').whereIn('entity_type', ['project_task', 'ticket'])
       .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id', 'entity_id', 'entity_type');
+  const links = parentLinks.filter(link => link.entity_type === 'project_task');
+  const ticketLinks = parentLinks.filter(link => link.entity_type === 'ticket');
   const templateImages = await db.table('project_template_task_images')
     .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id');
-  const denied = new Set([...links, ...templateImages].map(link => link.document_id));
+  const denied = new Set([...parentLinks, ...templateImages].map(link => link.document_id));
   if (!denied.size) return denied;
-  // Ticket ownership survives later changes to the source task. Document
-  // policy still applies independently of this parent-read restriction.
-  const ticketLinks: TaskLink[] = associationOverrides
-    ? documents.flatMap(doc => associationOverrides.get(doc.document_id) ?? []).filter(link => link.entity_type === 'ticket')
-    : await db.table('document_associations').where({ entity_type: 'ticket' })
-      .whereIn('document_id', [...denied]).select('document_id', 'entity_id', 'entity_type');
+  // Ticket-only images still need parent access after handoff releases comment
+  // ownership. Document policy applies independently of this restriction.
   if (ticketLinks.length && await hasPermission({ ...user, tenant }, 'ticket', 'read', trx)) {
     for (const ticketId of new Set(ticketLinks.map(link => link.entity_id))) {
       if (await canReadTicket(trx, tenant, user.user_id, ticketId)) {
