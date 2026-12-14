@@ -112,6 +112,32 @@ export interface AlgapayConnectionStateJson {
     return_fee: number;
     dispute_fee: number;
   } | null;
+  /**
+   * Non-secret outbound sync, snapshot-repair, and reconciliation discrepancy bookkeeping (slice S5).
+   * Never holds credentials, bearer tokens, or payer PII.
+   */
+  sync?: {
+    repair_required?: boolean;
+    repair_reason?: string | null;
+    repair_detected_at?: string | null;
+    last_snapshot_id?: string | null;
+    last_snapshot_at?: string | null;
+    last_snapshot_high_water_sequence?: number | null;
+    unknown_financial_schema?: {
+      event_id: string;
+      sequence: number;
+      schema_version: string;
+      event_type: string;
+      detected_at: string;
+    } | null;
+    discrepancies?: Array<{
+      code: string;
+      entity_type: 'delegation' | 'event' | 'command' | 'snapshot';
+      entity_ref: string;
+      detail: string;
+      detected_at: string;
+    }>;
+  } | null;
   [key: string]: unknown;
 }
 

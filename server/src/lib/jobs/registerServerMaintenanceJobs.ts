@@ -27,6 +27,7 @@ import { registerCoManagedUploadCleanup } from './handlers/coManagedUploadCleanu
 import { SERVER_MAINTENANCE_JOBS } from './serverMaintenanceJobNames';
 import { defineScheduleReminderScanJob } from './handlers/scheduleReminderScanJob';
 import { runBoardUnassignedEscalationSweep } from '../notifications/boardUnassignedEscalationSweep';
+import { algapaySyncHandler, tenantsWithActiveAlgaPayConnections } from './handlers/algapaySyncHandler';
 
 // The Temporal worker's maintenance-fanout:<jobName> schedules name these jobs
 // (packages/types/src/constants/maintenanceFanoutSchedules.ts). They are
@@ -152,6 +153,13 @@ export function registerServerMaintenanceJobs(): void {
     run: (tenantId) => runBoardUnassignedEscalationSweep({ tenantId }),
     tenants: tenantsWithBoardUnassignedEscalationRules,
     concurrency: 5,
+  });
+  // Outbound AlgaPay sync engine: shared CE + EE; narrows to tenants with a non-disconnected connection.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.algapaySync, {
+    scope: 'tenant',
+    run: (tenantId) => algapaySyncHandler({ tenantId }),
+    tenants: tenantsWithActiveAlgaPayConnections,
+    concurrency: 3,
   });
   // Converges per-integration RMM polling schedules with rmm_integrations.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.rmmPollingReconcile, {
