@@ -28,6 +28,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
 vi.mock('@/lib/migrations/migrationActions', () => ({
   listMigrationJobs: async () => [],
   getMigrationUploadLimit: uploads.limit,
+  // The dialog asks which sources can be connected to when it opens. None
+  // here: these cases are about the upload half.
+  getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
+  listMigrationSourceConnections: async () => [],
 }));
 vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/documents/lib/uploadSessionClient')>()),

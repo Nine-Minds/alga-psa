@@ -22,6 +22,7 @@ const COPY = {
   it: { subject: 'Promemoria: restituisca {{asset.name}}', headerLabel: 'Promemoria di restituzione', intro: 'Le ricordiamo che <strong>{{asset.name}}</strong> deve essere restituito a breve.', closing: 'La preghiamo di restituirlo entro la data prevista.' },
   pl: { subject: 'Przypomnienie: zwróć {{asset.name}}', headerLabel: 'Przypomnienie o zwrocie', intro: 'Przypominamy, że zasób <strong>{{asset.name}}</strong> wkrótce należy zwrócić.', closing: 'Zwróć go do planowanej daty zwrotu.' },
   pt: { subject: 'Lembrete: devolva {{asset.name}}', headerLabel: 'Lembrete de devolução', intro: 'Lembramos que <strong>{{asset.name}}</strong> deve ser devolvido em breve.', closing: 'Devolva-o até a data de devolução prevista.' },
+  af: { subject: 'Herinnering: Besorg asseblief {{asset.name}} terug', headerLabel: 'Herinnering oor terugbesorging', intro: 'Ons herinner u daaraan dat u <strong>{{asset.name}}</strong> binnekort moet terugbesorg.', closing: 'Besorg dit asseblief teen die verwagte terugbesorgingsdatum terug.' },
   sv: { subject: 'Påminnelse: lämna tillbaka {{asset.name}}', headerLabel: 'Påminnelse om återlämning', intro: 'Detta är en påminnelse om att <strong>{{asset.name}}</strong> snart ska lämnas tillbaka.', closing: 'Lämna tillbaka den senast på det förväntade datumet.' },
 };
 /* eslint-enable max-len */
