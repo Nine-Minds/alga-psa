@@ -26,6 +26,12 @@ export async function findPaymentTerm(knex: Knex, tenant: string, id: unknown): 
   return row ? fromRow(row) : null;
 }
 
+// Keep legacy descriptions readable without exposing unresolved catalog IDs.
+export async function paymentTermDisplayName(knex: Knex, tenant: string, value: string): Promise<string | null> {
+  if (!paymentTermIdSchema.safeParse(value).success) return value;
+  return (await findPaymentTerm(knex, tenant, value))?.name ?? null;
+}
+
 export async function tenantDefaultTerm(knex: Knex, tenant: string) {
   const row = await tenantDb(knex, tenant).table('default_billing_settings').first('default_payment_terms');
   return findPaymentTerm(knex, tenant, row?.default_payment_terms);

@@ -25,9 +25,13 @@ it('supports repeatable migration, tenant isolation and in-place changes', async
     const [id] = await db('tenant_payment_terms').insert(term).returning('payment_term_id');
     await expect(db('tenant_payment_terms').insert(term)).rejects.toMatchObject({ code: '23505' });
     await expect(db('tenant_payment_terms').insert({ ...term, name: 'Bad', days: -1 })).rejects.toMatchObject({ code: '23514' });
+    await expect(db('tenant_payment_terms').insert({ ...term, name: 'net 20' })).rejects.toMatchObject({ code: '23505' });
+    await db('tenant_payment_terms').insert({ ...term, tenant: randomUUID() });
     const original = await resolveAssignedTerm(db, tenant, id.payment_term_id, 'net_14');
     expect(original.source).toBe('profile');
     await db('tenant_payment_terms').where({ tenant, ...id }).update({ days: 25, is_active: false });
+    const [replacement] = await db('tenant_payment_terms').insert(term).returning('payment_term_id');
+    expect(replacement.payment_term_id).not.toBe(id.payment_term_id);
     expect((await resolveAssignedTerm(db, tenant, null, id.payment_term_id)).term.rule.days).toBe(25);
     expect(original.term.rule.days).toBe(20);
     expect((await resolveAssignedTerm(db, randomUUID(), id.payment_term_id, 'net_14')).source).toBe('client');
