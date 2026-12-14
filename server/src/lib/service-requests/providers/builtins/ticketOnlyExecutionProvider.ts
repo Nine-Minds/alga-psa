@@ -17,6 +17,7 @@ import {
 import {
   describeFormAnswer,
   readEquipmentNames,
+  EQUIPMENT_NAMES_PAYLOAD_KEY,
   getFieldElementKind,
   groupFormElementsBySection,
 } from '../../formSchema';
@@ -37,6 +38,8 @@ function getNumberConfig(config: Record<string, unknown>, key: string): number |
   }
   return undefined;
 }
+
+const EQUIPMENT_REFERENCE_PATTERN = /^(asset|product):/;
 
 export interface TicketTextContext {
   formSchema: Record<string, unknown> | undefined;
@@ -59,23 +62,36 @@ export function buildTicketTitle(
     }
   }
 
+  // An Equipment answer is an item reference (`asset:<id>`); a subject only ever shows its name.
+  const itemNames = readEquipmentNames(payload);
+  const fieldByKey = new Map<string, FormFieldSnapshot>(
+    (Array.isArray(text.formSchema?.fields) ? (text.formSchema.fields as FormFieldSnapshot[]) : [])
+      .filter((field) => typeof field?.key === 'string')
+      .map((field) => [field.key as string, field])
+  );
+  const subjectFor = (key: string, value: unknown): string => {
+    if (key === EQUIPMENT_NAMES_PAYLOAD_KEY || typeof value !== 'string') {
+      return '';
+    }
+    const field = fieldByKey.get(key);
+    if (field?.type === 'equipment' || EQUIPMENT_REFERENCE_PATTERN.test(value.trim())) {
+      return normalizeTicketSubject(itemNames[value.trim()] ?? '');
+    }
+    return normalizeTicketSubject(value);
+  };
+
   const configuredFieldKey = getStringConfig(config, 'titleFieldKey');
   if (configuredFieldKey) {
-    const configuredValue = payload[configuredFieldKey];
-    if (typeof configuredValue === 'string') {
-      const normalized = normalizeTicketSubject(configuredValue);
-      if (normalized.length > 0) {
-        return normalized;
-      }
+    const configured = subjectFor(configuredFieldKey, payload[configuredFieldKey]);
+    if (configured.length > 0) {
+      return configured;
     }
   }
 
-  for (const value of Object.values(payload)) {
-    if (typeof value === 'string') {
-      const normalized = normalizeTicketSubject(value);
-      if (normalized.length > 0) {
-        return normalized;
-      }
+  for (const [key, value] of Object.entries(payload)) {
+    const subject = subjectFor(key, value);
+    if (subject.length > 0) {
+      return subject;
     }
   }
 
@@ -159,7 +175,9 @@ export function buildTicketDescription(
   }
 
   // Answers the schema does not describe (a key removed from a later draft) still show up.
-  const undescribedKeys = Object.keys(payload).filter((key) => !fieldByKey.has(key));
+  const undescribedKeys = Object.keys(payload).filter(
+    (key) => !fieldByKey.has(key) && key !== EQUIPMENT_NAMES_PAYLOAD_KEY
+  );
   if (undescribedKeys.length > 0) {
     const last = tables[tables.length - 1];
     if (last && last.label === undefined) {

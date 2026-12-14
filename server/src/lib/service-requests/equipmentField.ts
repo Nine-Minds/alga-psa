@@ -177,6 +177,30 @@ async function loadProductPools(
     service_name: string | null;
     sku: string | null;
   }>;
+  // A requested checkout holds no stock yet, but its units are spoken for: count them against
+  // the pool so the last free unit cannot be promised twice.
+  const requestedByPool = new Map<string, number>();
+  if (rows.length > 0) {
+    const requestedQuery = db
+      .table('checkouts')
+      .where({ item_kind: 'product', state: 'requested' })
+      .whereNull('checked_in_at')
+      .whereIn('origin_stock_location_id', [...new Set(rows.map((row) => row.location_id))])
+      .whereIn('item_id', [...new Set(rows.map((row) => row.service_id))]);
+    const requestedRows = (await requestedQuery
+      .groupBy('item_id', 'origin_stock_location_id')
+      .select('item_id', 'origin_stock_location_id', knex.raw('SUM(quantity)::int as requested'))) as Array<{
+      item_id: string;
+      origin_stock_location_id: string;
+      requested: number | string;
+    }>;
+    for (const requested of requestedRows) {
+      requestedByPool.set(
+        `${requested.item_id}:${requested.origin_stock_location_id}`,
+        Number(requested.requested ?? 0),
+      );
+    }
+  }
   return rows.map((row) => ({
     service_id: row.service_id,
     service_name: row.service_name,
@@ -188,7 +212,7 @@ async function loadProductPools(
         quantity_on_hand: Number(row.quantity_on_hand ?? 0),
         reserved_quantity: Number(row.reserved_quantity ?? 0),
         held_quantity: Number(row.held_quantity ?? 0),
-      }),
+      }) - (requestedByPool.get(`${row.service_id}:${row.location_id}`) ?? 0),
     ),
   }));
 }

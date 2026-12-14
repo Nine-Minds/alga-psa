@@ -12,6 +12,9 @@
  *     `request` exists for the contact. The asset holds nothing yet.
  *  5. A different MSP user approves it from the asset page: the checkout is open for the requester.
  *
+ * A second test covers the product path: a portal contact requests a stock-pool product, the MSP
+ * approves it from the client's spare-stock pool section, and the pool's on-hand count drops by one.
+ *
  * `asset-checkout` is off by default, so this run forces it on. The client reads the forced value and
  * the server evaluates the flag too (the Equipment field is hidden server-side while it is off), so
  * both are needed:
@@ -52,6 +55,8 @@ const MSP_PERMISSIONS: Permission[] = [
   { resource: 'ticket', action: 'read' },
   { resource: 'service_request', action: 'read' },
   { resource: 'service_request', action: 'update' },
+  { resource: 'inventory', action: 'read' },
+  { resource: 'inventory', action: 'update' },
 ];
 
 function table(db: Knex, tenantId: string, name: string) {
@@ -268,6 +273,133 @@ test.describe('Contacts request equipment through a service request (T030)', () 
         .where({ item_kind: 'asset', item_id: assetId })
         .first<{ state: string; source: string; holder_id: string; approved_by: string }>('state', 'source', 'holder_id', 'approved_by');
       expect(opened).toEqual({ state: 'open', source: 'request', holder_id: portalUser.contactId, approved_by: approver.userId });
+    } finally {
+      await db.destroy().catch(() => undefined);
+    }
+  });
+
+  test('a requested product is approved from the stock-pool section and the pool drops by one', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const db = createTestDbConnection();
+
+    try {
+      const admin = await createTenantAndLogin(db, page);
+      const tenantId = admin.tenant.tenantId;
+      const adminRoles = await table(db, tenantId, 'user_roles')
+        .where({ user_id: admin.adminUser.userId })
+        .select<Array<{ role_id: string }>>('role_id');
+      await grantPermissions(db, tenantId, adminRoles.map((role) => role.role_id), MSP_PERMISSIONS);
+
+      const clientId = admin.client?.clientId ?? uuidv4();
+      if (!admin.client) {
+        await table(db, tenantId, 'clients').insert({
+          client_id: clientId, tenant: tenantId, client_name: `Oz ${clientId.slice(0, 6)}`, created_at: new Date(), updated_at: new Date(),
+        });
+      }
+      const portalUser = await createClientUser(db, tenantId, clientId);
+
+      // A requestable accessory with 3 units in the client's own pool.
+      const productId = uuidv4();
+      const productName = `Tin Man Dock ${productId.slice(0, 4)}`;
+      const poolId = uuidv4();
+      const serviceTypeId = uuidv4();
+      await table(db, tenantId, 'service_types').insert({ tenant: tenantId, id: serviceTypeId, name: `Accessories ${serviceTypeId.slice(0, 4)}`, is_active: true, order_number: 1 });
+      await table(db, tenantId, 'service_catalog').insert({
+        tenant: tenantId, service_id: productId, service_name: productName, sku: `DOCK-${productId.slice(0, 4)}`,
+        custom_service_type_id: serviceTypeId, billing_method: 'fixed', item_kind: 'product', default_rate: 15000,
+      });
+      await table(db, tenantId, 'product_inventory_settings').insert({
+        tenant: tenantId, service_id: productId, track_stock: true, is_serialized: false, asset_role: 'accessory', requestable: true,
+      });
+      await table(db, tenantId, 'stock_locations').insert({
+        tenant: tenantId, location_id: poolId, name: 'Oz Closet', location_type: 'client_site', client_id: clientId, is_active: true,
+      });
+      await table(db, tenantId, 'stock_levels').insert({
+        tenant: tenantId, service_id: productId, location_id: poolId, quantity_on_hand: 3, reserved_quantity: 0, held_quantity: 0,
+      });
+      const onHand = async () =>
+        Number((await table(db, tenantId, 'stock_levels').where({ service_id: productId, location_id: poolId }).first<{ quantity_on_hand: number }>('quantity_on_hand')).quantity_on_hand);
+
+      const definitionId = uuidv4();
+      const versionId = uuidv4();
+      const formSchema = { fields: [{ key: 'equipment', type: 'equipment', label: 'Equipment', required: true }] };
+      const shared = {
+        execution_provider: 'store-only', execution_config: {}, form_behavior_provider: 'basic', form_behavior_config: {},
+        visibility_provider: 'all-authenticated-client-users', visibility_config: {},
+      };
+      await table(db, tenantId, 'service_request_definitions').insert({
+        tenant: tenantId, definition_id: definitionId, name: 'Request equipment', form_schema: formSchema, lifecycle_state: 'published', ...shared,
+      });
+      await table(db, tenantId, 'service_request_definition_versions').insert({
+        tenant: tenantId, version_id: versionId, definition_id: definitionId, version_number: 1, name: 'Request equipment',
+        form_schema_snapshot: formSchema, ...shared,
+      });
+      const rules = {
+        rules: [{ ruleId: uuidv4(), questionKey: 'equipment', destinationKind: 'equipment_checkout', targetFieldKey: 'check_out_to_requester' }],
+      };
+      const mappingId = uuidv4();
+      const mappingVersionId = uuidv4();
+      await table(db, tenantId, 'service_request_answer_mappings').insert({
+        tenant: tenantId, mapping_id: mappingId, definition_id: definitionId, rules, lifecycle_state: 'published', current_version_id: null,
+      });
+      await table(db, tenantId, 'service_request_answer_mapping_versions').insert({
+        tenant: tenantId, version_id: mappingVersionId, mapping_id: mappingId, definition_id: definitionId, version_number: 1, rules_snapshot: rules,
+      });
+      await table(db, tenantId, 'service_request_answer_mappings').where({ mapping_id: mappingId }).update({ current_version_id: mappingVersionId });
+
+      // Portal contact requests the product.
+      await page.goto('about:blank');
+      await page.context().clearCookies();
+      await setupClientAuthSession(page, portalUser.userId, portalUser.email, tenantId, getBaseUrl(), db);
+      await page.goto(`${getBaseUrl()}/client-portal/request-services/${definitionId}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      const select = page.locator('#request-service-field-equipment');
+      await expect(select).toBeVisible({ timeout: 30_000 });
+      await select.click();
+      await page.getByText(productName).first().click({ timeout: 20_000 });
+      await page.locator('#request-service-submit').click();
+      await expect(page).toHaveURL(/request-services\?.*submitted=/, { timeout: 30_000 });
+
+      const submission = await table(db, tenantId, 'service_request_submissions')
+        .where({ definition_id: definitionId })
+        .first<{ submission_id: string }>('submission_id');
+
+      // The MSP applies the mapping: a requested product checkout, no stock moved yet.
+      await signInAs(page, db, admin.tenant, admin.adminUser);
+      await page.goto(`${getBaseUrl()}/msp/service-requests/${definitionId}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      const applyButton = page.locator(`#service-request-submission-mapping-apply-${submission.submission_id}`);
+      if (!(await applyButton.isVisible().catch(() => false))) {
+        await page.getByText(submission.submission_id.slice(0, 8), { exact: false }).first().click({ timeout: 20_000 }).catch(() => undefined);
+      }
+      await expect(applyButton).toBeVisible({ timeout: 30_000 });
+      await applyButton.click();
+      await expect
+        .poll(
+          async () =>
+            table(db, tenantId, 'checkouts')
+              .where({ item_kind: 'product', item_id: productId })
+              .first<{ state: string; origin_stock_location_id: string }>('state', 'origin_stock_location_id'),
+          { timeout: 30_000 }
+        )
+        .toMatchObject({ state: 'requested', origin_stock_location_id: poolId });
+      expect(await onHand()).toBe(3);
+
+      // A different MSP user approves it from the client's spare-stock pool section.
+      const approver = await createApprover(db, tenantId);
+      await signInAs(page, db, admin.tenant, approver);
+      await page.goto(`${getBaseUrl()}/msp/clients/${clientId}?tab=assets`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      await expect(page.locator(`#client-stock-pool-pending-${poolId}-${productId}`)).toBeVisible({ timeout: 30_000 });
+      const checkout = await table(db, tenantId, 'checkouts')
+        .where({ item_kind: 'product', item_id: productId })
+        .first<{ checkout_id: string }>('checkout_id');
+      await page.locator(`#client-stock-pool-approve-${checkout.checkout_id}`).click();
+      await expect(page.locator(`#client-stock-pool-pending-${poolId}-${productId}`)).toBeHidden({ timeout: 20_000 });
+
+      expect(await onHand()).toBe(2);
+      const opened = await table(db, tenantId, 'checkouts')
+        .where({ checkout_id: checkout.checkout_id })
+        .first<{ state: string; approved_by: string }>('state', 'approved_by');
+      expect(opened).toEqual({ state: 'open', approved_by: approver.userId });
     } finally {
       await db.destroy().catch(() => undefined);
     }

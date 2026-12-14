@@ -14,11 +14,16 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { CheckOutDialog, type CheckOutConfirmPayload } from '@alga-psa/assets/components/checkouts/CheckOutDialog';
 import {
+  approveClientStockProductCheckout,
   checkOutClientStockProduct,
+  getClientStockPoolPendingRequests,
   getClientStockPools,
+  rejectClientStockProductCheckout,
   type ClientStockPoolItem,
+  type ClientStockPoolPendingRequest,
   type ClientStockPoolsResult,
   type StockPoolProductRole,
 } from '../actions/clientStockPoolActions';
@@ -43,6 +48,12 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
   const [data, setData] = useState<ClientStockPoolsResult | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // Loading and disabled both read as off, so gated UI never flickers in.
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
+  const [pendingRequests, setPendingRequests] = useState<ClientStockPoolPendingRequest[]>([]);
+  const [busyCheckoutId, setBusyCheckoutId] = useState<string | null>(null);
 
   const [activeItem, setActiveItem] = useState<ClientStockPoolItem | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
@@ -71,9 +82,67 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
     }
   }, [clientId, t]);
 
+  const loadPending = useCallback(async () => {
+    if (!assetCheckoutEnabled) {
+      setPendingRequests([]);
+      return;
+    }
+    try {
+      const result = await getClientStockPoolPendingRequests(clientId);
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        setPendingRequests([]);
+        return;
+      }
+      setPendingRequests(result);
+    } catch {
+      setPendingRequests([]);
+    }
+  }, [clientId, assetCheckoutEnabled]);
+
   useEffect(() => {
     void loadPools();
   }, [loadPools]);
+
+  useEffect(() => {
+    void loadPending();
+  }, [loadPending]);
+
+  const pendingCountByPool = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const request of pendingRequests) {
+      const key = `${request.location_id}:${request.service_id}`;
+      counts.set(key, (counts.get(key) ?? 0) + request.quantity);
+    }
+    return counts;
+  }, [pendingRequests]);
+
+  const decideRequest = async (request: ClientStockPoolPendingRequest, decision: 'approve' | 'reject') => {
+    setBusyCheckoutId(request.checkout_id);
+    try {
+      const result =
+        decision === 'approve'
+          ? await approveClientStockProductCheckout(request.checkout_id)
+          : await rejectClientStockProductCheckout(request.checkout_id);
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        toast.error(getErrorMessage(result));
+      } else {
+        toast.success(
+          decision === 'approve'
+            ? t('stockPools.pending.approved', 'Request approved.')
+            : t('stockPools.pending.rejected', 'Request rejected.'),
+        );
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('stockPools.pending.failed', 'Unable to update this request right now.'),
+      );
+    } finally {
+      setBusyCheckoutId(null);
+      await Promise.all([loadPools(), loadPending()]);
+    }
+  };
 
   const groupedItems = useMemo(() => {
     const groups: Record<StockPoolProductRole, ClientStockPoolItem[]> = {
@@ -225,6 +294,18 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             {rec.sku ? (
               <div className="text-xs text-[rgb(var(--color-text-500))]">{rec.sku}</div>
             ) : null}
+            {assetCheckoutEnabled && pendingCountByPool.get(`${rec.location_id}:${rec.service_id}`) ? (
+              <div
+                id={`client-stock-pool-pending-${rec.location_id}-${rec.service_id}`}
+                className="mt-1"
+              >
+                <Badge variant="warning" size="sm">
+                  {t('stockPools.pending.count', '{{count}} pending', {
+                    count: pendingCountByPool.get(`${rec.location_id}:${rec.service_id}`),
+                  })}
+                </Badge>
+              </div>
+            ) : null}
           </div>
         ),
       },
@@ -345,6 +426,72 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           })}
         </div>
       )}
+
+      {assetCheckoutEnabled && pendingRequests.length > 0 ? (
+        <div
+          id="client-stock-pool-pending-requests"
+          className="border-t border-[rgb(var(--color-border-200))]"
+        >
+          <div className="px-6 py-3 bg-[rgb(var(--color-background))]">
+            <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
+              {t('stockPools.pending.title', 'Pending requests')}
+            </h3>
+          </div>
+          <ul className="divide-y divide-[rgb(var(--color-border-200))]">
+            {pendingRequests.map((request) => {
+              const pool = (data.items).find(
+                (item) =>
+                  item.service_id === request.service_id && item.location_id === request.location_id,
+              );
+              return (
+                <li
+                  key={request.checkout_id}
+                  id={`client-stock-pool-request-${request.checkout_id}`}
+                  className="flex items-center justify-between gap-3 px-6 py-3"
+                >
+                  <div className="min-w-0 text-sm">
+                    <div className="font-medium text-[rgb(var(--color-text-900))]">
+                      {t('stockPools.pending.summary', '{{product}} × {{quantity}}', {
+                        product: pool?.service_name || t('stock.unnamedProduct', 'Unnamed product'),
+                        quantity: request.quantity,
+                      })}
+                    </div>
+                    <div className="text-xs text-[rgb(var(--color-text-500))]">
+                      {t('stockPools.pending.requestedBy', 'Requested by {{name}} on {{date}}', {
+                        name: request.requester_name || t('common.emptyValue', '—'),
+                        date: request.requested_at
+                          ? new Date(request.requested_at).toLocaleDateString()
+                          : t('common.emptyValue', '—'),
+                      })}
+                    </div>
+                  </div>
+                  {data.canManageStock ? (
+                    <div className="flex gap-2">
+                      <Button
+                        id={`client-stock-pool-approve-${request.checkout_id}`}
+                        size="sm"
+                        disabled={busyCheckoutId !== null}
+                        onClick={() => void decideRequest(request, 'approve')}
+                      >
+                        {t('stockPools.pending.approve', 'Approve')}
+                      </Button>
+                      <Button
+                        id={`client-stock-pool-reject-${request.checkout_id}`}
+                        variant="outline"
+                        size="sm"
+                        disabled={busyCheckoutId !== null}
+                        onClick={() => void decideRequest(request, 'reject')}
+                      >
+                        {t('stockPools.pending.reject', 'Reject')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {activeItem ? (
         <CheckOutDialog
