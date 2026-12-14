@@ -1,5 +1,26 @@
 Task description image verification
 
+Portal access and absolute upload URLs review (mc15)
+
+- Portal document lists, counts, folders and download resolution now apply the
+  shared task-parent and description-field authorization, including when a
+  document also has a direct client association.
+- Description validation and association recognize absolute image URLs only
+  on configured application origins. Nested rich blocks, Markdown and legacy
+  JSON keep their original URLs and order. Committed uploads leave session
+  ownership before discard/reconciliation, preserving subsequent image reads.
+- 249 focused tests passed across eight suites, including 119 isolated PostgreSQL
+  cases, comment paste, description/form sessions, shared uploads, authorization
+  and localization. One task-form paste test timed out during the concurrent run;
+  all 26 cases in that suite passed when rerun alone. Seven portal cases also
+  passed after adding a second client association to test bypass prevention.
+- Migration lint against origin/main reports zero violations. PostgreSQL tests
+  use real transactions and tenant joins with mocked authorization decisions,
+  storage, authenticated portal context and the unrelated comment-attachment
+  filter. Browser execution remains blocked by the missing isolated runtime.
+- The disposable `description-review-fixes-mc15` container and its volume were
+  removed, and the container's absence was verified.
+
 Run the focused component regressions from `packages/projects`:
 
 ```

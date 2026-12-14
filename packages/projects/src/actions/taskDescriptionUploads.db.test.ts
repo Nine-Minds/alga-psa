@@ -1,5 +1,5 @@
 /** Isolated PostgreSQL only. Set TASK_DESCRIPTION_TEST_DATABASE_URL to a database named with mc15. */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -43,6 +43,11 @@ vi.mock('@alga-psa/auth', async () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args),
   localizeActionError: (await import('@alga-psa/auth/lib/localizeActionError')).localizeActionError,
   withOptionalAuth: (fn: any) => fn,
+  hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied,
+}));
+vi.mock('@alga-psa/client-portal/lib/clientAuth', () => ({ getAuthenticatedPortalVisibility: async () => auth.visibility }));
+vi.mock('@shared/lib/ticketCommentAttachments', async original => ({
+  ...await original<any>(), applyPublicCommentAttachmentFilter: (query: any) => query,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
 vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
@@ -65,7 +70,7 @@ vi.mock('@shared/lib/documentAccess', () => ({ loadAuthorizedDocumentById: async
 } }));
 vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: { deleteFile: auth.deleteFile } }));
 vi.mock('@alga-psa/documents/actions/documentActions', () => ({ uploadDocument: vi.fn() }));
-vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTenantKnex: async () => ({ knex: auth.db }) }));
+vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTenantKnex: async () => ({ knex: auth.db }), getConnection: async () => auth.db }));
 
 // Exercise the real action transaction boundaries with a minimal task model:
 // its SQL uses the action's transaction, without unrelated scheduling fixtures.
@@ -99,7 +104,9 @@ import { getActionRegistryV2 } from '@shared/workflow/runtime/registries/actionR
 import { deniedTaskDescriptionDrafts } from '@shared/lib/taskDescriptionDraftAuthorization';
 import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from './projectTaskActions';
 
-import { associateCreatedTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
+import { resolveClientPortalDocument } from '@alga-psa/client-portal/lib/clientDocumentAccess';
+import { getClientDocuments, getClientDocumentFolders } from '@alga-psa/client-portal/actions/client-portal-actions/client-documents';
+import { descriptionImageIds, associateCreatedTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 import { createTaskCommentWithDb, updateTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
@@ -133,7 +140,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.user = { user_id: randomUUID(), tenant: auth.tenant, user_type: 'internal' };
     const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); t.text('email'); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -149,6 +156,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
       t.boolean('is_client_visible').defaultTo(false);
+      t.text('folder_path'); t.text('document_name'); t.bigInteger('file_size'); t.timestamp('entered_at'); t.timestamp('created_at');
       t.uuid('preview_file_id'); t.uuid('thumbnail_file_id'); t.primary(['tenant', 'document_id']);
     });
     await db.schema.createTable('project_templates', t => {
@@ -193,13 +201,18 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
       t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
-    await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.jsonb('attributes'); });
+    await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });
+    await db.schema.createTable('contracts', t => { t.uuid('tenant'); t.uuid('contract_id'); t.uuid('owner_client_id'); t.boolean('is_template'); });
+    await db.schema.createTable('document_folders', t => { t.uuid('tenant'); t.uuid('entity_id'); t.text('entity_type'); t.text('folder_path'); t.boolean('is_client_visible'); });
     await db.schema.createTable('comment_attachment_drafts', t => { t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('draft_id'); t.text('entity_type'); });
   });
   afterAll(async () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
   });
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(async () => {
+    auth.user.user_type = 'internal';
+    await db('users').update({ user_type: 'internal' });
     auth.deniedUpdateDocument = null; auth.ticketAllowed = true;
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.enforceParent = false; auth.readableProject = null; auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
@@ -235,6 +248,101 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
     return ticketId;
   }
+
+  it.each(['rich', 'markdown', 'legacy JSON', 'edit'])('commits absolute application image URLs in %s and reconciles discard', async format => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://app.example.test');
+    if (format === 'edit') {
+      await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, description: 'Existing text' });
+      scope.taskId = taskId;
+    }
+    await upload();
+    const content = JSON.parse(JSON.stringify(blocks).replaceAll('/api/documents/view/', 'https://app.example.test/api/documents/view/'));
+    const projections = serializeTaskDescriptions(content);
+    const description = format === 'rich' || format === 'edit' ? projections : {
+      description: format === 'markdown' ? projections.description : JSON.stringify(content),
+    };
+    const result = format === 'edit'
+      ? await updateTaskWithChecklist(taskId, { task_name: 'Absolute image', ...description }, scope)
+      : await addTaskToPhase(phaseId, { task_name: 'Absolute image', ...description }, [], scope);
+    expect(result).toMatchObject({ task_name: 'Absolute image' });
+    expect(await db('document_associations').where({ document_id: documentId })).toHaveLength(1);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([]);
+    expect((await db('project_tasks').first()).description).toBe(description.description);
+    if (format === 'rich' || format === 'edit') expect(JSON.parse((await db('project_tasks').first()).description_rich_text)).toEqual(content);
+    expect(await getTaskDescriptionUploadStatus(scope)).toMatchObject({ state: 'saved' });
+    expect(await discardTaskDescriptionImages(scope)).toEqual({ deletedDocumentIds: [], failures: [] });
+    expect(await db.transaction(trx => deniedTaskDescriptionDrafts(trx, auth.tenant, auth.user.user_id, [documentId]))).toEqual(new Set());
+    expect(await db('documents')).toHaveLength(1);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('validates absolute image ownership and preserves uploads for retry after denial', async () => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://app.example.test');
+    await upload();
+    const content = JSON.parse(JSON.stringify(blocks).replaceAll('/api/documents/view/', 'https://app.example.test/api/documents/view/'));
+    await expect(db.transaction(trx => validateTaskDescriptionImageReferences(trx, auth.tenant, auth.user as any, JSON.stringify(content))))
+      .rejects.toThrow('another description session');
+    auth.denied = 'document:update';
+    await expect(save(content)).rejects.toThrow('Cannot associate');
+    expect(await db('project_tasks')).toHaveLength(0);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    auth.denied = '';
+    await save(content);
+    expect(await discardTaskDescriptionImages(scope)).toEqual({ deletedDocumentIds: [], failures: [] });
+  });
+
+  it('matches only local paths and trusted application origins in both description projections', () => {
+    for (const key of ['NEXTAUTH_URL', 'APP_URL', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_BASE_URL']) vi.stubEnv(key, '');
+    const local = `/api/documents/view/${fileId}`;
+    const match = (url: string) => descriptionImageIds({
+      description: `![Screenshot](<${url}> "caption")`,
+      description_rich_text: JSON.stringify([{ type: 'paragraph', children: [{ type: 'image', props: { url } }] }]),
+    });
+    expect(match(`https://app.example.test${local}`)).toEqual(new Set());
+    vi.stubEnv('NEXTAUTH_URL', 'https://app.example.test');
+    for (const path of [local, local.replace('/view/', '/download/')]) {
+      for (const url of [path, `https://APP.example.test:443${path}?download=1#image`]) {
+        expect(match(url)).toEqual(new Set([fileId]));
+      }
+    }
+    for (const url of [`https://external.test${local}`, `https://app.example.test.evil.test${local}`,
+      `http://app.example.test${local}`, `https://app.example.test:444${local}`,
+      `https://user@app.example.test${local}`, `//external.test${local}`, `${local}/extra`]) {
+      expect(match(url)).toEqual(new Set());
+    }
+    expect(descriptionImageIds(`[ordinary link](https://app.example.test${local})`)).toEqual(new Set());
+  });
+
+  it.each(['description', 'tasks', 'status', 'inactive', 'project permission', 'contact', 'tenant'])
+    ('hides task images from portal listing, folders and download when denied by %s', async restriction => {
+      await upload(); await save();
+      const clientId = randomUUID(); const contactId = randomUUID(); const mappingId = randomUUID();
+      await db('projects').update({ client_id: clientId, contact_name_id: contactId,
+        client_portal_config: { show_tasks: true, visible_task_fields: ['description'] } });
+      await db('project_status_mappings').insert({ tenant: auth.tenant, project_status_mapping_id: mappingId });
+      await db('project_tasks').update({ project_status_mapping_id: mappingId });
+      await db('documents').update({ folder_path: 'screenshots', document_name: 'Screenshot' });
+      auth.visibility = { clientId, contactId, effectiveProjectScope: 'contact' };
+      auth.user.user_type = 'client';
+      await db('users').update({ user_type: 'client' });
+      const download = () => db.transaction(trx => resolveClientPortalDocument(trx, auth.tenant, auth.user as any, documentId));
+      expect(await download()).toMatchObject({ document_id: documentId });
+      expect(await getClientDocuments()).toMatchObject({ total: 1, documents: [{ document_id: documentId }] });
+      expect(await getClientDocumentFolders()).not.toEqual([]);
+      // A second client association must not bypass the shared parent gate.
+      await db('document_associations').insert({ tenant: auth.tenant, document_id: documentId, entity_type: 'client', entity_id: clientId });
+      if (restriction === 'description') await db('projects').update({ client_portal_config: { show_tasks: true, visible_task_fields: ['task_name'] } });
+      if (restriction === 'tasks') await db('projects').update({ client_portal_config: { show_tasks: false, visible_task_fields: ['description'] } });
+      if (restriction === 'status') await db('project_status_mappings').update({ is_visible: false });
+      if (restriction === 'inactive') await db('projects').update({ is_inactive: true });
+      if (restriction === 'project permission') auth.denied = 'project:read';
+      if (restriction === 'contact') auth.visibility.contactId = randomUUID();
+      if (restriction === 'tenant') await db('projects').update({ tenant: randomUUID() });
+      expect(await download()).toBeNull();
+      expect(await getClientDocuments()).toMatchObject({ total: 0, totalPages: 0, documents: [] });
+      expect(await getClientDocuments(1, 1, { sourceType: 'project' })).toMatchObject({ total: 0, documents: [] });
+      expect(await getClientDocumentFolders()).toEqual([]);
+    });
 
   async function createImageComment(note = JSON.stringify(blocks)) {
     return createTaskCommentWithDb(db, auth.tenant, auth.user as any, { taskId, note });

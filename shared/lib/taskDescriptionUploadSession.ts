@@ -72,14 +72,32 @@ export type TaskDescriptionContent = string | null | undefined | {
   description_rich_text?: string | null;
 };
 
+/** BlockNote's HTML image parser can expand local paths to absolute URLs. */
+function descriptionImageId(value: string): string | undefined {
+  let path = value.trim();
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const url = new URL(path);
+      const trusted = [process.env.NEXTAUTH_URL, process.env.APP_URL,
+        process.env.NEXT_PUBLIC_APP_URL, process.env.NEXT_PUBLIC_BASE_URL].some(base => {
+        try { return !!base && new URL(base).origin === url.origin; } catch { return false; }
+      });
+      if (!trusted || url.username || url.password) return;
+      path = url.pathname + url.search + url.hash;
+    } catch { return; }
+  }
+  const match = /^\/api\/documents\/(?:view|download)\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(path);
+  return match && uuid.test(match[1]) ? match[1].toLowerCase() : undefined;
+}
+
 export function descriptionImageIds(content: TaskDescriptionContent): Set<string> {
   const ids = new Set<string>();
   if (!content) return ids;
   const visit = (blocks: any[]) => {
     for (const block of blocks) {
       if (block?.type === 'image' && typeof block.props?.url === 'string') {
-        const match = /^\/api\/documents\/(?:view|download)\/([0-9a-f-]{36})(?:\?.*)?$/i.exec(block.props.url);
-        if (match && uuid.test(match[1])) ids.add(match[1].toLowerCase());
+        const id = descriptionImageId(block.props.url);
+        if (id) ids.add(id);
       }
       if (Array.isArray(block?.children)) visit(block.children);
     }
@@ -96,8 +114,9 @@ export function descriptionImageIds(content: TaskDescriptionContent): Set<string
     }
     // Include inline/nested Markdown images as well as standalone blocks.
     // Ordinary document links in legacy text are not image associations.
-    for (const match of value.matchAll(/!\[(?:\\.|[^\]])*\]\(\s*<?\/api\/documents\/(?:view|download)\/([0-9a-f-]{36})/gi)) {
-      if (uuid.test(match[1])) ids.add(match[1].toLowerCase());
+    for (const match of value.matchAll(/!\[(?:\\.|[^\]])*\]\(\s*(?:<([^>]+)>|([^\s)]+))/gi)) {
+      const id = descriptionImageId(match[1] ?? match[2]);
+      if (id) ids.add(id);
     }
   }
   return ids;
