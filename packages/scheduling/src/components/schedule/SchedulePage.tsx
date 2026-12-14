@@ -29,18 +29,6 @@ export default function SchedulePage() {
   const hasEntrySelectionParams = Boolean(searchParams?.has('entryId') || searchParams?.has('occurrenceStart') || searchParams?.has('scheduleDate') || searchParams?.has('scheduleView'));
   const requestIdFromUrl = searchParams?.get(APPOINTMENT_REQUEST_ID_PARAM) ?? null;
 
-  // ?entryId=…[&occurrence=…]: open that entry on the calendar. Handled once per distinct link, so a
-  // calendar remount (refreshKey) does not reopen an entry the user has since closed.
-  const entryId = searchParams?.get(SCHEDULE_ENTRY_ID_PARAM) ?? null;
-  const occurrenceParam = searchParams?.get(SCHEDULE_ENTRY_OCCURRENCE_PARAM) ?? null;
-  const entryDeepLink = useMemo(
-    () => parseScheduleEntryDeepLink({ get: (name) => (name === SCHEDULE_ENTRY_ID_PARAM ? entryId : occurrenceParam) }),
-    [entryId, occurrenceParam],
-  );
-  const [handledDeepLinkKey, setHandledDeepLinkKey] = useState<string | null>(null);
-  const deepLinkKey = entryDeepLink ? `${entryDeepLink.entryId}|${entryDeepLink.occurrence?.getTime() ?? ''}` : null;
-  const pendingDeepLink = entryDeepLink && deepLinkKey !== handledDeepLinkKey ? entryDeepLink : null;
-
   const [showRequestsPanel, setShowRequestsPanel] = useState(false);
   const [showAvailabilitySettings, setShowAvailabilitySettings] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);

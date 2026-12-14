@@ -699,7 +699,10 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     render(<ScheduleCalendar />);
     const loadMore = await screen.findByRole('button', { name: 'Load more schedules' });
     fireEvent.click(loadMore);
-    await waitFor(() => expect(getScheduleEntries).toHaveBeenCalledTimes(2));
+    // A filter update can start its replacement request before React flushes
+    // the pending page request. Wait for the cursor request itself rather than
+    // relying on the total number of fetches.
+    await waitFor(() => expect(getScheduleEntries.mock.calls.some(args => args[4] === 'page-a')).toBe(true));
 
     if (change === 'navigation') await act(async () => calendarSurface.props.onNavigate(new Date('2026-11-15T00:00:00Z'), calendarSurface.props.view, 'NEXT'));
     else if (change === 'filter') fireEvent.click(screen.getByTestId('test-calendar-filter'));

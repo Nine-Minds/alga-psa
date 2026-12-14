@@ -30,14 +30,14 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-import { freqIsDailyOrGreater, Frequency, ParsedOptions } from 'rrule/dist/esm/types';
-import { combine, fromOrdinal, MAXYEAR } from 'rrule/dist/esm/dateutil';
-import Iterinfo from 'rrule/dist/esm/iterinfo/index';
-import { buildTimeset } from 'rrule/dist/esm/parseoptions';
-import { notEmpty, includes, isPresent } from 'rrule/dist/esm/helpers';
-import { DateWithZone } from 'rrule/dist/esm/datewithzone';
-import { buildPoslist } from 'rrule/dist/esm/iter/poslist';
-import { DateTime, Time } from 'rrule/dist/esm/datetime';
+import { freqIsDailyOrGreater, Frequency, ParsedOptions } from 'rrule/dist/esm/types.js';
+import { combine, fromOrdinal, MAXYEAR } from 'rrule/dist/esm/dateutil.js';
+import Iterinfo from 'rrule/dist/esm/iterinfo/index.js';
+import { buildTimeset } from 'rrule/dist/esm/parseoptions.js';
+import { notEmpty, includes, isPresent } from 'rrule/dist/esm/helpers.js';
+import { DateWithZone } from 'rrule/dist/esm/datewithzone.js';
+import { buildPoslist } from 'rrule/dist/esm/iter/poslist.js';
+import { DateTime, Time } from 'rrule/dist/esm/datetime.js';
 
 export class RecurrencePeriodLimitError extends Error {
   constructor() {

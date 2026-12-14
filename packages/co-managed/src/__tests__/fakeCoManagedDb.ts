@@ -79,6 +79,10 @@ function makeBuilder(store: FakeStore, table: string, tenant: string | undefined
       addTerm(method, typeof a === 'function' ? grouped(a) : row => compare(row, a, b, c));
     for (const method of ['whereIn', 'andWhereIn', 'orWhereIn']) condition[method] = (column: string, values: unknown[]) =>
       addTerm(method, row => values.includes(row[col(column)]));
+    for (const method of ['whereNull', 'andWhereNull', 'orWhereNull']) condition[method] = (column: string) =>
+      addTerm(method, row => row[col(column)] == null);
+    for (const method of ['whereNotNull', 'andWhereNotNull', 'orWhereNotNull']) condition[method] = (column: string) =>
+      addTerm(method, row => row[col(column)] != null);
     for (const method of ['whereExists', 'andWhereExists', 'orWhereExists']) condition[method] = (subquery: any) =>
       addTerm(method, row => subquery.__existsFor?.(row) ?? false);
     for (const method of ['whereNotExists', 'andWhereNotExists', 'orWhereNotExists']) condition[method] = () =>

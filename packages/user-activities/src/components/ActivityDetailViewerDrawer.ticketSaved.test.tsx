@@ -42,7 +42,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   handleError: vi.fn(),
   isActionMessageError: (value: any) => typeof value?.actionError === 'string',
   isActionPermissionError: (value: any) => typeof value?.permissionError === 'string',
-  isReturnedActionError: () => false,
+  isReturnedActionError: (value: any) => typeof value?.actionError === 'string' || typeof value?.permissionError === 'string',
 }));
 vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
   getCurrentUser: vi.fn(async () => ({ user_id: 'u1' })),
@@ -228,11 +228,13 @@ describe('ActivityDetailViewerDrawer document read failure', () => {
 afterEach(cleanup);
 
 describe('ActivityDetailViewerDrawer ticket save signal', () => {
-  it('renders the established generic unavailable error when the schedule read is rejected', async () => {
-    mocks.getScheduleEntries.mockResolvedValue({ success: false, error: 'Schedule results exceeded the work limit.' });
+  it('renders a generic unavailable error when direct schedule lookup is rejected', async () => {
+    mocks.getScheduleEntryById.mockResolvedValue({ actionError: 'Schedule results exceeded the work limit.' });
     renderDrawer('schedule', vi.fn(), 'ticket');
-    await waitFor(() => expect(document.body.textContent).toContain('Error loading activity details'));
+    await waitFor(() => expect(document.body.textContent).toContain('Failed to load activity details'));
     expect(document.body.textContent).not.toMatch(/work limit/i);
+    expect(mocks.getScheduleEntryById).toHaveBeenCalledWith('a1', undefined);
+    expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
   });
 
   it('resolves a recurring activity by stored UUID and validated occurrence start, then disables mutations', async () => {
@@ -301,7 +303,7 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
   it('does not fall back to a calendar scan when direct lookup denies access', async () => {
     mocks.getScheduleEntryById.mockResolvedValue(null);
     renderDrawer('schedule', vi.fn(), 'ticket', { id: '1b1aa72b-c97a-5071-8a68-c0caf4e1f601' });
-    await waitFor(() => expect(document.body.textContent).toContain('Error loading activity details'));
+    await waitFor(() => expect(document.body.textContent).toContain('Failed to load activity details'));
     expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
     expect(mocks.popupProps).toHaveLength(0);
   });
@@ -320,7 +322,7 @@ describe('ActivityDetailViewerDrawer ticket save signal', () => {
       scheduleEntryId: '1b1aa72b-c97a-5071-8a68-c0caf4e1f601',
       occurrenceStart: 'not-an-instant',
     });
-    await waitFor(() => expect(document.body.textContent).toContain('Error loading activity details'));
+    await waitFor(() => expect(document.body.textContent).toContain('Failed to load activity details'));
     expect(mocks.getScheduleEntryById).not.toHaveBeenCalled();
     expect(mocks.getScheduleEntries).not.toHaveBeenCalled();
     expect(mocks.adHocProps).toHaveLength(0);
