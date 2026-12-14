@@ -20,6 +20,7 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   getQboAutomatedSalesTaxMode: getQboAutomatedSalesTaxModeMock,
   getQboCompanyCountryInfo: getQboCompanyCountryInfoMock,
   getQboTaxCodes: getQboTaxCodesMock,
+  getMappingPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
   getQboTerms: getQboTermsMock,
   getServices: getServicesMock,
   getTaxRegions: getTaxRegionsMock,

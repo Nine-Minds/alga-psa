@@ -1,9 +1,9 @@
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
   createExternalEntityMapping,
   createExternalEntityMappings,
   deleteExternalEntityMapping,
   getExternalEntityMappings,
+  getMappingPaymentTerms,
   getQboAutomatedSalesTaxMode,
   getQboCompanyCountryInfo,
   getQboItems,
@@ -47,12 +47,7 @@ type MappingLoadConfig<TAlga> = {
   mapAlga: (entity: TAlga) => AccountingMappingEntityOption;
 };
 
-type PaymentTermOption = {
-  id: string;
-  name: string;
-};
-
-const PAYMENT_TERMS: PaymentTermOption[] = paymentTermOptions();
+type PaymentTermOption = Awaited<ReturnType<typeof getMappingPaymentTerms>>[number];
 
 type DiscountOption = {
   id: string;
@@ -425,15 +420,11 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<PaymentTermOption>({
         context,
         algaEntityType: 'payment_term',
-        loadAlgaEntities: async () => PAYMENT_TERMS,
+        loadAlgaEntities: () => getMappingPaymentTerms(),
         loadExternalEntities: async (currentContext) => {
           const termsResult = await getQboTerms({ realmId: currentContext.realmId ?? null });
           throwIfActionError(termsResult);
-          const terms = termsResult as Array<{ id: string; name: string }>;
-          return terms.map((term) => ({
-            id: term.id,
-            name: term.name
-          }));
+          return Array.isArray(termsResult) ? termsResult : [];
         },
         mapAlga: (term) => term
       });

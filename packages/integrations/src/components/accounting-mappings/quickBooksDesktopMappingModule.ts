@@ -1,13 +1,12 @@
 import {
   createExternalEntityMapping, updateExternalEntityMapping, deleteExternalEntityMapping,
-  getExternalEntityMappings, getServices, getTaxRegions,
+  getExternalEntityMappings, getMappingPaymentTerms, getServices, getTaxRegions,
 } from '../../actions';
 import type { ExternalEntityMapping } from '../../actions';
 import type { AccountingMappingAlgaSearch, AccountingMappingModule, AccountingMetadataField } from './types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { AUTOMATIC_DISCOUNT_MAPPING_ID, DISCOUNT_MAPPING_ENTITY_TYPE } from '@alga-psa/types';
 import { createClientAlgaSearch } from './clientAlgaSearch';
-import { PAYMENT_TERMS } from '../csv/csvMappingModules';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 type DesktopEntity = typeof DISCOUNT_MAPPING_ENTITY_TYPE | 'service' | 'tax_code' | 'client' | 'payment_term';
@@ -95,7 +94,7 @@ export function createQuickBooksDesktopMappingModule(
         : entity === 'client'
         ? [] // searched on the server (algaSearch); the engine names the mapped clients
         : entity === 'payment_term'
-        ? PAYMENT_TERMS.map(term => ({ id: term.id, name: term.name }))
+        ? await getMappingPaymentTerms()
         : [{ id: AUTOMATIC_DISCOUNT_MAPPING_ID, name: title }];
       return { mappings: mappings as ExternalEntityMapping[], algaEntities, externalEntities: [] };
     },

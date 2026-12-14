@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { samePaymentRule, fileTermRule } from '@alga-psa/shared/billingClients/paymentTermMapping';
 import { MoreVertical } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
@@ -28,6 +29,7 @@ import type { ColumnDefinition } from '@alga-psa/types';
 type DisplayMapping = ExternalEntityMapping & {
   algaName?: string;
   externalName?: string;
+  incompatibleTerm?: boolean;
   /**
    * Set only for modules with an externalTarget config: the stored target no
    * longer exists in the live provider catalog (legacy code that stopped
@@ -49,6 +51,7 @@ export function AccountingMappingModuleView({
   realmLabel
 }: AccountingMappingModuleViewProps) {
   const { t } = useTranslation('msp/integrations');
+  const { t: tBilling } = useTranslation('features/billing');
   const overrides = useOverrides(module, context);
 
   const [mappings, setMappings] = useState<DisplayMapping[]>([]);
@@ -82,7 +85,7 @@ export function AccountingMappingModuleView({
           )
         : result.algaEntities;
 
-      setAlgaOptions(algaEntities);
+      setAlgaOptions(module.algaEntityType === 'payment_term' ? algaEntities.filter(term => term.active !== false) : algaEntities);
       setExternalOptions(result.externalEntities);
 
       const display = enrichMappings(
@@ -283,6 +286,9 @@ export function AccountingMappingModuleView({
           const name =
             record.externalName ?? record.external_entity_id ??
             t('integrations.accounting.moduleView.notAvailable', { defaultValue: 'N/A' });
+          if (record.incompatibleTerm) {
+            return <div>{name}<p className="text-xs text-[rgb(var(--badge-warning-text))]">{tBilling('namedTerms.incompatible', { defaultValue: 'The mapped term has a different or unknown rule. Only the due date will be exported.' })}</p></div>;
+          }
           if (record.externalTargetMissing && module.externalTarget) {
             return (
               <div className="space-y-1" data-testid={`${module.id}-invalid-target-${record.id}`}>
@@ -360,7 +366,7 @@ export function AccountingMappingModuleView({
         }
       }
     ],
-    [module.labels, module.elements, module.id, module.metadata?.fields, t]
+    [module.labels, module.elements, module.id, module.metadata?.fields, t, tBilling]
   );
 
   if (isLoading) {
@@ -485,6 +491,12 @@ function enrichMappings(
     return {
       ...mapping,
       algaName: algaLookup.get(mapping.alga_entity_id),
+      incompatibleTerm: module.algaEntityType === 'payment_term' && !samePaymentRule(
+        algaEntities.find(option => option.id === mapping.alga_entity_id)?.rule,
+        module.adapterType === 'quickbooks_online'
+          ? externalEntities.find(option => option.id === lookupId)?.rule
+          : fileTermRule(lookupId, mapping.metadata?.paymentTermRule),
+      ),
       // The live catalog wins — it is the current truth. The name captured when
       // the mapping was saved is the fallback, and it is the only thing standing
       // between the user and a bare QuickBooks id once the catalog stops carrying

@@ -56,6 +56,16 @@ describe('AccountingMappingModuleView external label rendering', () => {
     cleanup();
   });
 
+  it('warns when a named term was edited after mapping to QuickBooks', async () => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],
+      algaEntities: [{ id: 'first', name: 'First', rule: { kind: 'next_month_day', days: 1 } }],
+      externalEntities: [{ id: '1', name: 'Net 30', rule: { kind: 'days', days: 30 } }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText(/Only the due date will be exported/)).toBeInTheDocument();
+  });
+
   it('renders the live catalog label when the external id is present in the catalog', async () => {
     loadMock.mockResolvedValue({
       mappings: [

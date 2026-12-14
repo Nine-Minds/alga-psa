@@ -2,7 +2,9 @@
 
 import logger from '@alga-psa/core/logger';
 import { BILLING_PROFILE_ENTITY_TYPE } from '@alga-psa/shared/billingClients/billingProfileExternalMapping';
-import { PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { findPaymentTerm, listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { quickBooksTermRule, fileTermRule, samePaymentRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
 import {
   auditLog,
   ACCOUNTING_EXPORT_INVOICE_CANCELLED,
@@ -189,8 +191,6 @@ const KNOWN_INTEGRATION_TYPES = new Set([
   ...CSV_INTEGRATION_TYPES,
 ]);
 
-const PAYMENT_TERM_IDS = new Set<string>(PAYMENT_TERMS);
-
 function cloneMapping(mapping: ExternalEntityMapping): ExternalEntityMapping {
   return {
     ...mapping,
@@ -287,7 +287,7 @@ async function assertLocalEntityOwnership(
       return;
     }
     case 'payment_term': {
-      if (!PAYMENT_TERM_IDS.has(entityId)) {
+      if (!(await findPaymentTerm(trx, tenant, entityId))?.active) {
         throw new ExpectedExternalMappingError(
           `Cannot map payment term ${entityId}: unknown payment term.`
         );
@@ -481,6 +481,24 @@ interface RemoteCatalogs {
     realm: string,
     kind: 'item' | 'account' | 'tax_rate'
   ): Promise<any[]>;
+}
+
+async function paymentMappingMetadata(
+  trx: Knex.Transaction, tenant: string, id: string, adapter: string, external: string,
+  realm: string | null, metadata?: Record<string, unknown> | null, catalogs = createRemoteCatalogs(),
+) {
+  const term = await findPaymentTerm(trx, tenant, id);
+  if (!term?.active) throw new ExpectedExternalMappingError('Choose an active payment term.');
+  const remote = adapter === 'quickbooks_online'
+    ? realm && quickBooksTermRule(await (await catalogs.qboClient(tenant, realm)).read<QuickBooksTermFields>('Term', external))
+    : fileTermRule(external, term.rule);
+  if (!external.trim() || paymentTermIdSchema.safeParse(external.trim()).success || !samePaymentRule(term.rule, remote)) {
+    throw new MappingConflictError(actionError(
+      'The mapped term has a different or unknown rule. Only the due date will be exported.',
+      'features/billing:namedTerms.incompatible',
+    ));
+  }
+  return { ...metadata, paymentTermRule: term.rule };
 }
 
 function createRemoteCatalogs(memoize = false): RemoteCatalogs {
@@ -740,6 +758,14 @@ async function writeMappingAudit(
 
 // ─── Read ────────────────────────────────────────────────────────────────────
 
+export const getMappingPaymentTerms = withAuth(async (user, { tenant }) => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'accounting_integrations', 'catalog_read', knex)) {
+    throw new Error('Permission denied');
+  }
+  return listPaymentTerms(knex, tenant, true);
+});
+
 export const getExternalEntityMappings = withAuth(async (
   user,
   { tenant },
@@ -943,7 +969,7 @@ async function createMappingRow({
     alga_entity_id,
     external_entity_id,
     external_realm_id,
-    metadata,
+    metadata: suppliedMetadata,
   } = mappingData;
 
   if (!external_entity_id || !alga_entity_id) {
@@ -992,7 +1018,11 @@ async function createMappingRow({
         ]);
       }
 
-      if (normalizedRealm) {
+      let metadata = suppliedMetadata;
+      if (alga_entity_type === 'payment_term' && integration_type.startsWith('quickbooks_')) {
+        metadata = await paymentMappingMetadata(trx, tenant, alga_entity_id, integration_type,
+          external_entity_id, normalizedRealm, suppliedMetadata, catalogs);
+      } else if (normalizedRealm) {
         await assertRemoteEntityExists(
           tenant,
           integration_type,
@@ -1461,7 +1491,13 @@ export const updateExternalEntityMapping = withAuth(async (
       // update is what must exist remotely.
       const externalIdChanged = updatePayload.external_entity_id !== undefined;
       const metadataChanged = updatePayload.metadata !== undefined;
-      if (
+      if (before.alga_entity_type === 'payment_term' && before.integration_type.startsWith('quickbooks_')) {
+        updatePayload.metadata = await paymentMappingMetadata(
+          trx, tenant, updatePayload.alga_entity_id ?? before.alga_entity_id, before.integration_type,
+          updatePayload.external_entity_id ?? before.external_entity_id, before.external_realm_id ?? null,
+          metadataChanged ? updatePayload.metadata : before.metadata,
+        );
+      } else if (
         before.external_realm_id &&
         (externalIdChanged || (metadataChanged && before.integration_type === 'xero'))
       ) {
@@ -1569,6 +1605,7 @@ export const updateExternalEntityMapping = withAuth(async (
 
     return cloneMapping(after);
   } catch (error: unknown) {
+    if (error instanceof MappingConflictError) return error.conflict;
     logger.error('Failed to update external mapping', {
       tenantId: tenant,
       mappingId,

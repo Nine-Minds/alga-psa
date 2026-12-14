@@ -161,6 +161,8 @@ function invoice(overrides: Record<string, unknown> = {}) {
     po_number: 'PO-77',
     invoice_date: '2026-03-15',
     due_date: '2026-04-14',
+    payment_term_id: 'net_30', payment_term_name: 'Net 30', payment_term_source: 'profile',
+    payment_term_rule: { kind: 'days', days: 30 }, due_date_overridden: false,
     total_amount: 10000,
     client_id: 'client-1',
     currency_code: 'USD',

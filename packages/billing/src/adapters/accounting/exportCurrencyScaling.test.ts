@@ -65,7 +65,8 @@ vi.mock('../../services/accountingMappingResolver', () => ({
       metadata: { name: 'Discount', accountCode: '200', taxType: 'NONE', qbdItem: 'Discount' }
     }));
     resolveTaxCodeMapping = vi.fn(async () => null);
-    resolvePaymentTermMapping = vi.fn(async () => null);
+    resolvePaymentTermMapping = vi.fn(async ({ paymentTermId }) =>
+      paymentTermId === 'net_30' ? { external_entity_id: '42' } : null);
     resolveClientMapping = vi.fn(async () => null);
     ensureCompanyMapping = vi.fn(async () => null);
     static create = vi.fn(async () => new this());
@@ -236,6 +237,29 @@ beforeEach(() => {
 });
 
 describe('QuickBooks Online adapter scales money by the document currency', () => {
+  it('checks the profile snapshot against the live term on each export', async () => {
+    const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
+    const { QboClientService } = await import('@alga-psa/integrations/lib/qbo/qboClientService');
+    const read = vi.fn().mockResolvedValueOnce({ Type: 'STANDARD', DueDays: 30 })
+      .mockResolvedValueOnce({ Type: 'STANDARD', DueDays: 20 });
+    vi.mocked(QboClientService.create).mockResolvedValue({ read } as any);
+    const adapter = new QuickBooksOnlineAdapter();
+    const lines = seedInvoice('USD', [{ quantity: 1, unitPrice: 500, netAmount: 500, taxAmount: 0 }]);
+    Object.assign(harness.rows.invoices[0], {
+      payment_term_source: 'profile', payment_term_name: 'Net 30', payment_term_id: 'net_30',
+      payment_term_rule: { kind: 'days', days: 30 }, due_date_overridden: false,
+    });
+    const transform = async () => {
+      const result = await adapter.transform(context('invoice', adapter.type, lines));
+      return (result.documents[0].payload as any).invoice;
+    };
+    expect(await transform()).toMatchObject({ SalesTermRef: { value: '42' }, DueDate: '2026-02-04' });
+    expect(read).toHaveBeenCalledWith('Term', '42');
+    const changed = await transform();
+    expect(changed.SalesTermRef).toBeUndefined();
+    expect(changed.DueDate).toBe('2026-02-04');
+  });
+
   it('exports a JPY invoice in whole yen and a USD invoice in dollars', async () => {
     const { QuickBooksOnlineAdapter } = await import('./quickBooksOnlineAdapter');
     const adapter = new QuickBooksOnlineAdapter();
@@ -243,6 +267,8 @@ describe('QuickBooks Online adapter scales money by the document currency', () =
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyInvoice = (jpy.documents[0].payload as any).invoice;
+    expect(jpyInvoice.SalesTermRef).toBeUndefined();
+    expect(jpyInvoice.DueDate).toBe('2026-02-04');
     expect(jpyInvoice.CurrencyRef).toEqual({ value: 'JPY' });
     expect(jpyInvoice.Line[0].Amount).toBe(10000);
     expect(jpyInvoice.Line[0].SalesItemLineDetail.UnitPrice).toBe(5000);
@@ -282,6 +308,8 @@ describe('QuickBooks CSV adapter formats money with the document currency digits
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyRow = (jpy.documents[0].payload as any).csvRows[0];
+    expect(jpyRow.Terms).toBe('');
+    expect(jpyRow['*DueDate']).toBe('02/04/2026');
     expect(jpyRow['*ItemQuantity']).toBe('2');
     expect(jpyRow['*ItemRate']).toBe('5000');
     expect(jpyRow['*ItemAmount']).toBe('10000');
@@ -304,6 +332,7 @@ describe('Xero CSV adapter formats unit amounts with the document currency digit
     const jpyLines = seedInvoice('JPY', [{ quantity: 2, unitPrice: 5000, netAmount: 10000, taxAmount: 800 }]);
     const jpy = await adapter.transform(context('invoice', adapter.type, jpyLines));
     const jpyRow = (jpy.documents[0].payload as any).rows[0];
+    expect(jpyRow['*DueDate']).toBe('02/04/2026');
     expect(jpyRow['*Quantity']).toBe('2');
     expect(jpyRow['*UnitAmount']).toBe('5000');
     expect(jpyRow.Currency).toBe('JPY');
