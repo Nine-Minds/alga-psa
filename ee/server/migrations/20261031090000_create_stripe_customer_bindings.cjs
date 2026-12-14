@@ -12,9 +12,28 @@
  * is distributed. When stripe_customers is local, keep the binding table local
  * too: converting it to a reference table would pull the local Stripe FK graph
  * into Citus metadata, where its existing distributed-table edge makes that FK
- * unsupported. No ACCESS EXCLUSIVE locks are taken: the write fence is installed
- * under SHARE ROW EXCLUSIVE, the backfill runs keyset-batched without table
- * locks, and a forward migration validates the NOT VALID FK non-blockingly.
+ * unsupported.
+ *
+ * Locking summary across fresh installs and upgrades:
+ * - Fresh installs create stripe_customer_bindings (with owner_key inline on
+ *   the new empty table), run an unlocked keyset-batched pre-fence backfill,
+ *   then enter one atomic SHARE ROW EXCLUSIVE transaction (locking
+ *   stripe_customer_bindings before stripe_customers so concurrent SELECTs
+ *   continue and upgraded-writer lock order is preserved) to re-run preflight,
+ *   catch up any delta rows, install the trigger (where supported) and NOT
+ *   VALID FK, and verify zero mismatches before commit. On Citus distributed
+ *   stripe_customers, ADD CONSTRAINT ... NOT VALID internally acquires
+ *   ExclusiveLock on shards while still allowing concurrent SELECTs.
+ * - Already-migrated upgrades where stripe_customer_bindings exists without
+ *   stripe_customer_bindings_owner_key normalize Citus placement first (calling
+ *   undistribute_table — which takes ACCESS EXCLUSIVE while rewriting a
+ *   pre-replicated reference table back to coordinator-local), then build
+ *   stripe_customer_bindings_owner_key non-blockingly via CREATE UNIQUE INDEX
+ *   CONCURRENTLY (SHARE UPDATE EXCLUSIVE) and attach the constraint via
+ *   ADD CONSTRAINT ... UNIQUE USING INDEX (brief metadata-only ACCESS
+ *   EXCLUSIVE, no index build under ACCESS EXCLUSIVE).
+ * - A separate transaction:false migration validates the NOT VALID FK under
+ *   SHARE UPDATE EXCLUSIVE on stripe_customers + ROW SHARE on bindings.
  */
 
 const { setTimeout: delay } = require('node:timers/promises');
@@ -90,8 +109,63 @@ async function dropBindingTriggerIfPresent(knex, options = {}) {
   }
 }
 
+async function ensureOwnerKey(knex) {
+  const ownerKey = await knex.raw(
+    'SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass',
+    [OWNER_KEY, TABLE]
+  );
+  if (ownerKey.rows.length > 0) {
+    return;
+  }
+
+  const existingIndex = await knex.raw(
+    `SELECT i.indisvalid
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     WHERE i.indrelid = ?::regclass
+       AND c.relname = ?`,
+    [TABLE, OWNER_KEY]
+  );
+
+  let hasValidIndex = false;
+  if (existingIndex.rows.length > 0) {
+    if (existingIndex.rows[0].indisvalid) {
+      hasValidIndex = true;
+    } else {
+      await knex.raw(`DROP INDEX CONCURRENTLY IF EXISTS ${OWNER_KEY}`);
+    }
+  }
+
+  if (!hasValidIndex) {
+    // Build the unique index concurrently outside a transaction so concurrent
+    // reads/writes are not blocked; only the metadata-only USING INDEX attach
+    // below briefly acquires ACCESS EXCLUSIVE. Guarded by pg_index above so
+    // Citus 12.1 reference tables never re-run IF NOT EXISTS on a valid index.
+    await knex.raw(
+      `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ${OWNER_KEY} ON ${TABLE} (stripe_customer_external_id, tenant)`
+    );
+  }
+
+  await withDeadlockRetry(() =>
+    knex.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(hashtext('stripe_customer_bindings_migration'))");
+      const attached = await trx.raw(
+        'SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass',
+        [OWNER_KEY, TABLE]
+      );
+      if (attached.rows.length > 0) {
+        return;
+      }
+      await trx.raw(
+        `ALTER TABLE ${TABLE} ADD CONSTRAINT ${OWNER_KEY} UNIQUE USING INDEX ${OWNER_KEY}`
+      );
+    })
+  );
+}
+
 async function ensureBindingTable(knex, { citus, customersDistributed }) {
-  if (!(await knex.schema.hasTable(TABLE))) {
+  const tableExisted = await knex.schema.hasTable(TABLE);
+  if (!tableExisted) {
     await knex.schema.createTable(TABLE, (table) => {
       table.text('stripe_customer_external_id').notNullable().primary();
       table.uuid('tenant').notNullable();
@@ -99,49 +173,62 @@ async function ensureBindingTable(knex, { citus, customersDistributed }) {
       table.unique(['stripe_customer_external_id', 'tenant'], OWNER_KEY);
       table.index(['tenant'], 'stripe_customer_bindings_tenant_idx');
     });
-  } else {
-    const ownerKey = await knex.raw(
-      'SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = ?::regclass',
-      [OWNER_KEY, TABLE]
-    );
-    if (ownerKey.rows.length === 0) {
-      await knex.raw(
-        `ALTER TABLE ${TABLE} ADD CONSTRAINT ${OWNER_KEY} UNIQUE (stripe_customer_external_id, tenant)`
-      );
-    }
   }
 
-  const hasReferenceFunction = await knex.raw(
-    `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE proname = 'create_reference_table') AS present`
-  );
-  if (citus && hasReferenceFunction.rows?.[0]?.present) {
+  const hasReferenceFunction = citus
+    ? Boolean(
+        (
+          await knex.raw(
+            `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE proname = 'create_reference_table') AS present`
+          )
+        ).rows?.[0]?.present
+      )
+    : false;
+
+  let bindingIsReference = false;
+  let bindingIsDistributed = false;
+  if (citus && hasReferenceFunction) {
     const distribution = await knex.raw(
       'SELECT partmethod, partkey, repmodel FROM pg_catalog.pg_dist_partition WHERE logicalrelid = ?::regclass',
       [TABLE]
     );
     const bindingPartition = distribution.rows?.[0];
-    const bindingIsReference = Boolean(
+    bindingIsReference = Boolean(
       bindingPartition && bindingPartition.partmethod === 'n' && bindingPartition.repmodel === 't'
     );
-    const bindingIsDistributed = Boolean(
+    bindingIsDistributed = Boolean(
       bindingPartition && (bindingPartition.partkey !== null || bindingPartition.repmodel === 't')
     );
 
-    if (customersDistributed && !bindingIsReference) {
-      if (bindingIsDistributed) {
-        await dropOwnerConstraintIfPresent(knex, { citus, customersDistributed });
-        await knex.raw('SELECT pg_catalog.undistribute_table(?::regclass)', [TABLE]);
-      }
-      // Citus requires reference-table conversion to finish before distributed
-      // table foreign-key DDL, so this intentionally precedes the transaction.
-      await knex.raw('SELECT pg_catalog.create_reference_table(?::regclass)', [TABLE]);
-    } else if (!customersDistributed && bindingIsDistributed) {
-      // A prior rollout may already have replicated the binding table. Restore
-      // it to a coordinator-local table before adding the local-to-local FK;
-      // undistribution must run outside the enforcement transaction.
+    // Normalize Citus placement before adding stripe_customer_bindings_owner_key:
+    // - Coordinator-local stripe_customers: undistribute any pre-replicated
+    //   binding table back to local first so the concurrent index build and
+    //   local-to-local FK run locally without pulling stripe_customers into
+    //   Citus metadata.
+    // - Distributed stripe_customers with a non-reference distributed binding
+    //   table: undistribute to local first, build owner_key concurrently while
+    //   local, then promote to a reference table below.
+    if (
+      (!customersDistributed && bindingIsDistributed) ||
+      (customersDistributed && bindingIsDistributed && !bindingIsReference)
+    ) {
       await dropOwnerConstraintIfPresent(knex, { citus, customersDistributed });
       await knex.raw('SELECT pg_catalog.undistribute_table(?::regclass)', [TABLE]);
+      bindingIsDistributed = false;
+      bindingIsReference = false;
     }
+  }
+
+  if (tableExisted) {
+    // Build stripe_customer_bindings_owner_key concurrently outside a
+    // transaction before promoting a local table to a Citus reference table.
+    await ensureOwnerKey(knex);
+  }
+
+  if (citus && hasReferenceFunction && customersDistributed && !bindingIsReference) {
+    // Citus requires reference-table conversion to finish before distributed
+    // table foreign-key DDL, so this intentionally precedes the enforcement tx.
+    await knex.raw('SELECT pg_catalog.create_reference_table(?::regclass)', [TABLE]);
   }
 }
 
@@ -182,104 +269,84 @@ async function checkPreflight(knex) {
   }
 }
 
-async function installBindingTrigger(knex, { citus }) {
-  return knex.transaction(async (trx) => {
-    await trx.raw("SELECT pg_advisory_xact_lock(hashtext('stripe_customer_bindings_migration'))");
+async function installBindingTriggerInTx(trx, { citus }) {
+  const triggerExists = await trx.raw(
+    "SELECT 1 FROM pg_trigger WHERE tgname = ? AND tgrelid = 'stripe_customers'::regclass AND NOT tgisinternal",
+    [BINDING_TRIGGER]
+  );
+  if (triggerExists.rows.length > 0) {
+    return false;
+  }
 
-    const triggerExists = await trx.raw(
-      "SELECT 1 FROM pg_trigger WHERE tgname = ? AND tgrelid = 'stripe_customers'::regclass AND NOT tgisinternal",
-      [BINDING_TRIGGER]
-    );
-    if (triggerExists.rows.length > 0) {
-      return false;
-    }
+  if (citus) {
+    // Citus cannot propagate DDL for objects bound to coordinator-local tables.
+    await trx.raw("SET LOCAL citus.enable_ddl_propagation = 'off'");
+  }
 
-    if (citus) {
-      // Citus cannot propagate DDL for objects bound to coordinator-local tables.
-      await trx.raw("SET LOCAL citus.enable_ddl_propagation = 'off'");
-    }
-
-    await trx.raw(`
-      CREATE OR REPLACE FUNCTION ${BINDING_TRIGGER_FN}()
-      RETURNS trigger
-      LANGUAGE plpgsql
-      SET search_path = pg_catalog
-      AS $$
-      DECLARE
-        existing_tenant uuid;
-      BEGIN
-        IF NEW.stripe_customer_external_id IS NULL OR NEW.tenant IS NULL THEN
-          RETURN NEW;
-        END IF;
-
-        FOR attempt IN 1..2 LOOP
-          EXECUTE pg_catalog.format(
-            'INSERT INTO %I.stripe_customer_bindings (stripe_customer_external_id, tenant) VALUES ($1, $2) ON CONFLICT (stripe_customer_external_id) DO NOTHING',
-            TG_TABLE_SCHEMA
-          ) USING NEW.stripe_customer_external_id, NEW.tenant;
-
-          EXECUTE pg_catalog.format(
-            'SELECT tenant FROM %I.stripe_customer_bindings WHERE stripe_customer_external_id = $1 FOR KEY SHARE',
-            TG_TABLE_SCHEMA
-          ) INTO existing_tenant USING NEW.stripe_customer_external_id;
-
-          EXIT WHEN existing_tenant IS NOT NULL;
-        END LOOP;
-
-        IF existing_tenant IS DISTINCT FROM NEW.tenant THEN
-          RAISE EXCEPTION 'Stripe customer % is already bound to another tenant', NEW.stripe_customer_external_id
-            USING ERRCODE = '23505';
-        END IF;
-
+  await trx.raw(`
+    CREATE OR REPLACE FUNCTION ${BINDING_TRIGGER_FN}()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog
+    AS $$
+    DECLARE
+      existing_tenant uuid;
+    BEGIN
+      IF NEW.stripe_customer_external_id IS NULL OR NEW.tenant IS NULL THEN
         RETURN NEW;
-      END;
-      $$`);
+      END IF;
 
-    // migration-lint: allow 4 - rolling-deploy write fence on PostgreSQL and Citus coordinator-local stripe_customers so un-upgraded writers claim unbound IDs; skipped on Citus distributed tables where the composite FK remains authoritative
-    await trx.raw(`
-      CREATE TRIGGER ${BINDING_TRIGGER}
-      BEFORE INSERT OR UPDATE OF stripe_customer_external_id, tenant
-      ON stripe_customers
-      FOR EACH ROW
-      EXECUTE FUNCTION ${BINDING_TRIGGER_FN}()`);
+      FOR attempt IN 1..2 LOOP
+        EXECUTE pg_catalog.format(
+          'INSERT INTO %I.stripe_customer_bindings (stripe_customer_external_id, tenant) VALUES ($1, $2) ON CONFLICT (stripe_customer_external_id) DO NOTHING',
+          TG_TABLE_SCHEMA
+        ) USING NEW.stripe_customer_external_id, NEW.tenant;
 
-    return true;
-  });
+        EXECUTE pg_catalog.format(
+          'SELECT tenant FROM %I.stripe_customer_bindings WHERE stripe_customer_external_id = $1 FOR KEY SHARE',
+          TG_TABLE_SCHEMA
+        ) INTO existing_tenant USING NEW.stripe_customer_external_id;
+
+        EXIT WHEN existing_tenant IS NOT NULL;
+      END LOOP;
+
+      IF existing_tenant IS DISTINCT FROM NEW.tenant THEN
+        RAISE EXCEPTION 'Stripe customer % is already bound to another tenant', NEW.stripe_customer_external_id
+          USING ERRCODE = '23505';
+      END IF;
+
+      RETURN NEW;
+    END;
+    $$`);
+
+  // migration-lint: allow 4 - rolling-deploy write fence on PostgreSQL and Citus coordinator-local stripe_customers so un-upgraded writers claim unbound IDs; skipped on Citus distributed tables where the composite FK remains authoritative
+  await trx.raw(`
+    CREATE TRIGGER ${BINDING_TRIGGER}
+    BEFORE INSERT OR UPDATE OF stripe_customer_external_id, tenant
+    ON stripe_customers
+    FOR EACH ROW
+    EXECUTE FUNCTION ${BINDING_TRIGGER_FN}()`);
+
+  return true;
 }
 
-async function addOwnerConstraintNotValid(knex, { customersDistributed }) {
-  return withDeadlockRetry(() =>
-    knex.transaction(async (trx) => {
-      await trx.raw("SELECT pg_advisory_xact_lock(hashtext('stripe_customer_bindings_migration'))");
-
-      if (customersDistributed) {
-        // Citus requires sequential shard modification for FK DDL involving a
-        // reference table; PostgreSQL has no such setting, so scope it to Citus.
-        await trx.raw("SET LOCAL citus.multi_shard_modify_mode = 'sequential'");
-      }
-
-      const constraint = await trx.raw(
-        "SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = 'stripe_customers'::regclass",
-        [OWNER_CONSTRAINT]
-      );
-      if (constraint.rows.length > 0) {
-        return false;
-      }
-
-      // Upgraded writers claim stripe_customer_bindings before stripe_customers.
-      // Acquire SHARE ROW EXCLUSIVE on the binding table first to match that
-      // lock order while allowing concurrent SELECTs on both tables.
-      await trx.raw(`LOCK TABLE ${TABLE} IN SHARE ROW EXCLUSIVE MODE`);
-      await trx.raw(`
-        ALTER TABLE stripe_customers
-        ADD CONSTRAINT ${OWNER_CONSTRAINT}
-        FOREIGN KEY (stripe_customer_external_id, tenant)
-        REFERENCES ${TABLE} (stripe_customer_external_id, tenant)
-        NOT VALID`);
-
-      return true;
-    })
+async function addOwnerConstraintNotValidInTx(trx) {
+  const constraint = await trx.raw(
+    "SELECT 1 FROM pg_constraint WHERE conname = ? AND conrelid = 'stripe_customers'::regclass",
+    [OWNER_CONSTRAINT]
   );
+  if (constraint.rows.length > 0) {
+    return false;
+  }
+
+  await trx.raw(`
+    ALTER TABLE stripe_customers
+    ADD CONSTRAINT ${OWNER_CONSTRAINT}
+    FOREIGN KEY (stripe_customer_external_id, tenant)
+    REFERENCES ${TABLE} (stripe_customer_external_id, tenant)
+    NOT VALID`);
+
+  return true;
 }
 
 async function backfillBindings(knex) {
@@ -321,65 +388,58 @@ async function enforceOwnership(knex) {
   const stripeCustomersDistributed = await customersAreDistributed(knex, citus);
   await ensureBindingTable(knex, { citus, customersDistributed: stripeCustomersDistributed });
 
-  // Fast-fail preflight before installing any write fence or writing bindings
-  // so dirty databases abort with zero side effects.
+  // Fast-fail preflight before writing any bindings so dirty databases abort
+  // immediately without modifying stripe_customer_bindings or taking table locks.
   await checkPreflight(knex);
 
-  let installedTrigger = false;
-  let installedConstraint = false;
-  if (!stripeCustomersDistributed) {
-    // Trigger-capable path (PostgreSQL and Citus coordinator-local
-    // stripe_customers): SHARE ROW EXCLUSIVE waits for in-flight writers,
-    // allows concurrent reads, and fences all subsequent writes.
-    installedTrigger = await installBindingTrigger(knex, { citus });
-  } else {
-    // Citus distributed path (triggers unsupported): add the NOT VALID FK
-    // under SHARE ROW EXCLUSIVE to fence subsequent writes before backfilling.
-    installedConstraint = await addOwnerConstraintNotValid(knex, { customersDistributed: true });
-  }
-
-  // Re-check once fenced; if a racing writer introduced a conflict between the
-  // initial preflight and the fence, roll back any fence we just installed.
-  try {
-    await checkPreflight(knex);
-  } catch (error) {
-    if (installedTrigger) {
-      await dropBindingTriggerIfPresent(knex, { citus, customersDistributed: false });
-    }
-    if (installedConstraint) {
-      await dropOwnerConstraintIfPresent(knex, {
-        citus,
-        customersDistributed: stripeCustomersDistributed,
-      });
-    }
-    throw error;
-  }
-
+  // Unlocked keyset-batched pre-fence backfill binds the bulk of pre-existing
+  // stripe_customers rows without holding table locks.
   await backfillBindings(knex);
 
-  const mismatch = await knex.raw(`
-    SELECT sc.stripe_customer_external_id AS external_id,
-           sc.tenant AS mapping_tenant,
-           b.tenant AS binding_tenant
-    FROM stripe_customers sc
-    LEFT JOIN ${TABLE} b USING (stripe_customer_external_id)
-    WHERE b.tenant IS NULL OR b.tenant <> sc.tenant
-    LIMIT 20`);
-  if (mismatch.rows.length > 0) {
-    if (installedConstraint) {
-      await dropOwnerConstraintIfPresent(knex, {
-        citus,
-        customersDistributed: stripeCustomersDistributed,
-      });
-    }
-    throw new Error(
-      `Stripe customer tenant binding backfill mismatch: ${JSON.stringify(mismatch.rows)}`
-    );
-  }
+  // Single atomic fenced transaction under SHARE ROW EXCLUSIVE (no ACCESS
+  // EXCLUSIVE): re-checks preflight under writer exclusion, catches up any
+  // unbound delta rows, installs the trigger (where supported) and NOT VALID FK,
+  // and verifies zero mismatches before commit so any conflict or error rolls
+  // back trigger, FK constraint, and delta bindings together.
+  await withDeadlockRetry(() =>
+    knex.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(hashtext('stripe_customer_bindings_migration'))");
 
-  if (!stripeCustomersDistributed) {
-    await addOwnerConstraintNotValid(knex, { customersDistributed: false });
-  }
+      if (stripeCustomersDistributed) {
+        // Citus requires sequential shard modification for multi-shard writes
+        // and FK DDL involving a reference table; scope it to distributed tables.
+        await trx.raw("SET LOCAL citus.multi_shard_modify_mode = 'sequential'");
+      }
+
+      // Upgraded writers claim stripe_customer_bindings before stripe_customers.
+      // Acquire SHARE ROW EXCLUSIVE in that same order while allowing concurrent
+      // SELECTs on both tables.
+      await trx.raw(`LOCK TABLE ${TABLE} IN SHARE ROW EXCLUSIVE MODE`);
+      await trx.raw('LOCK TABLE stripe_customers IN SHARE ROW EXCLUSIVE MODE');
+
+      await checkPreflight(trx);
+      await backfillBindings(trx);
+
+      if (!stripeCustomersDistributed) {
+        await installBindingTriggerInTx(trx, { citus });
+      }
+      await addOwnerConstraintNotValidInTx(trx);
+
+      const mismatch = await trx.raw(`
+        SELECT sc.stripe_customer_external_id AS external_id,
+               sc.tenant AS mapping_tenant,
+               b.tenant AS binding_tenant
+        FROM stripe_customers sc
+        LEFT JOIN ${TABLE} b USING (stripe_customer_external_id)
+        WHERE b.tenant IS NULL OR b.tenant <> sc.tenant
+        LIMIT 20`);
+      if (mismatch.rows.length > 0) {
+        throw new Error(
+          `Stripe customer tenant binding backfill mismatch: ${JSON.stringify(mismatch.rows)}`
+        );
+      }
+    })
+  );
 }
 
 exports.up = enforceOwnership;
