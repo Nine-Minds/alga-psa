@@ -1,0 +1,61 @@
+[
+  {
+    "id": "F001",
+    "description": "Add a shared webhook URL eligibility helper in shared/services/email/webhookBaseUrl.ts that detects missing, non-HTTPS, localhost/loopback, private/link-local IP, and non-public hostname webhook URLs without calling Microsoft Graph",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 1"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Run the non-public webhook URL pre-check in server/src/app/api/auth/microsoft/callback/route.ts before registerWebhookSubscription(), entering polling mode via usePollingDelivery() and retaining persisted OAuth tokens",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 1"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Reuse the shared non-public webhook URL pre-check in EmailWebhookMaintenanceService (recreateSubscription and probeSubscription), EmailProviderService.initializeProviderWebhook, and EmailProviderLifecycleService.establishProviderDelivery",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 1"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Broaden classifySubscriptionError in MicrosoftGraphAdapter.ts so Graph POST /subscriptions HTTP 400 InvalidRequest and DNS/TLS/reachability/scheme errors classify as 'validation' and fall back to polling, while preserving 'authentication' for 401/403 and 'other' for non-HTTP/DB persistence failures",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 2",
+      "Security / Permissions"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Detect verified shared/delegated mailboxes (authenticatedUserEmail loaded and distinct from configured mailbox) in MicrosoftGraphAdapter and enter polling delivery directly after connect() verifies mailbox read access during OAuth setup and maintenance/Test Connection probes",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 3",
+      "Security / Permissions"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Display both mailbox (/api/auth/microsoft/callback) and setup/admin-consent (/api/auth/microsoft/email-setup/callback) redirect URIs with copy controls in the manual setup step of MicrosoftEmailSetupDialog.tsx",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI Notes",
+      "Requirements > Functional Requirements > 4"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Update docs/inbound-email/setup/microsoft.md to document both required redirect URIs for manual Entra app setup and accurate polling fallback behavior for private deployments and shared mailboxes",
+    "implemented": true,
+    "prdRefs": [
+      "Requirements > Functional Requirements > 4"
+    ]
+  }
+]

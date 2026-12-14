@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { BaseService, ServiceContext, ListOptions, ListResult, tenantDb } from '@alga-psa/db';
 import { withTransaction, listInvoiceAuditHistory, writeAccountingAudit, type InvoiceHistoryEntry } from '@alga-psa/db';
 import { formatLocationAddress } from '@alga-psa/core';
+import { DEFAULT_UNIT_CODE, resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import { createTenantKnex } from '../../db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '../../auth/rbac';
@@ -111,7 +112,11 @@ import {
   recomputeInvoiceHeaderTotals
 } from '@alga-psa/billing/services/invoiceService';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
-import { repointHeaderFollowingCharges } from '@alga-psa/billing/lib/billing/repointHeaderFollowingCharges';
+import { applyDraftBillingProfileChange } from '@alga-psa/billing/lib/billing/applyDraftBillingProfileChange';
+import {
+  MissingManualInvoiceCurrencyError,
+  resolveManualInvoiceCurrency,
+} from '@alga-psa/billing/lib/billing/resolveManualInvoiceCurrency';
 import { getClientDefaultBillingProfileId } from '@alga-psa/billing/lib/billing/billingProfileLookup';
 
 type DeferredEvent = () => Promise<void>;
@@ -142,7 +147,6 @@ function throwRecurringInvoiceApiError(error: unknown): never {
   }
 
   if (
-    message === 'No billing settings found' ||
     message === 'Nothing to bill' ||
     message === 'No active contract lines found for this client in the selected billing period.' ||
     message.startsWith('Recurring service periods were not materialized') ||
@@ -969,39 +973,32 @@ export class InvoiceService extends BaseService<IInvoice> {
       const updateData: any = await this.addUpdateAuditFields(trx, headerData, context, 'invoices');
 
       // Changing the billing profile of a draft re-resolves the profile-derived
-      // terms (payment method, due date); caller-supplied values in the same
-      // request win. Clearing the profile (null) falls back to the client default.
-      const profileChangedOnDraft = existing.status === 'draft'
-        && data.billing_profile_id !== undefined
-        && data.billing_profile_id !== existing.billing_profile_id;
-      let repointToProfileId: string | null | undefined;
-      let repointSource: 'explicit' | 'client_default' = 'client_default';
-      if (profileChangedOnDraft) {
-        const termsClientId = existing.client_id;
-        if (termsClientId) {
-          const rawInvoiceDate = data.invoice_date ?? existing.invoice_date;
-          const termsInvoiceDate = rawInvoiceDate instanceof Date
-            ? rawInvoiceDate.toISOString()
-            : String(rawInvoiceDate);
-          const terms = await resolveInvoiceBillingTerms(
-            trx,
-            context.tenant,
-            termsClientId,
-            termsInvoiceDate,
-            data.billing_profile_id,
-          );
-          if (data.payment_method === undefined) {
-            updateData.payment_method = terms.paymentMethod;
+      // terms (payment method, due date) and re-points header-following charges
+      // unless line items are being replaced in the same request; caller-supplied
+      // values win and clearing the profile (null) falls back to the client default.
+      if (existing.status === 'draft' && existing.client_id) {
+        const rawInvoiceDate = data.invoice_date ?? existing.invoice_date;
+        const termsInvoiceDate = rawInvoiceDate instanceof Date
+          ? rawInvoiceDate.toISOString()
+          : String(rawInvoiceDate);
+        const profileChange = await applyDraftBillingProfileChange(trx, {
+          tenant: context.tenant,
+          invoiceId: id,
+          clientId: existing.client_id,
+          invoiceDate: termsInvoiceDate,
+          previousBillingProfileId: existing.billing_profile_id,
+          requestedBillingProfileId: data.billing_profile_id,
+          explicitDueDateProvided: data.due_date !== undefined,
+          explicitPaymentMethodProvided: data.payment_method !== undefined,
+          repointCharges: !data.items,
+        });
+        if (profileChange.changed) {
+          updateData.billing_profile_id = profileChange.billingProfileId;
+          if (profileChange.dueDate !== undefined) {
+            updateData.due_date = profileChange.dueDate;
           }
-          if (data.due_date === undefined) {
-            updateData.due_date = terms.dueDate;
-          }
-          repointToProfileId = terms.billingProfileId;
-          // A caller-chosen profile is 'explicit' (same rule as create); a
-          // cleared profile falls back to the default -> 'client_default'.
-          repointSource = data.billing_profile_id ? 'explicit' : 'client_default';
-          if (!data.billing_profile_id) {
-            updateData.billing_profile_id = terms.billingProfileId;
+          if (profileChange.paymentMethod !== undefined) {
+            updateData.payment_method = profileChange.paymentMethod;
           }
         }
       }
@@ -1017,21 +1014,6 @@ export class InvoiceService extends BaseService<IInvoice> {
       await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: id })
         .update(updateData);
-
-      // Re-point only the charges that were following the header (same rule as
-      // the invoice editor: profile equals the old header profile or is NULL).
-      // Charges attributed elsewhere keep profile and source; contract_line /
-      // contract / work_item charges that move keep their source. Skipped when
-      // items are replaced below (createInvoiceLineItems attributes the new ones).
-      if (repointToProfileId !== undefined && !data.items) {
-        await repointHeaderFollowingCharges(trx, {
-          tenant: context.tenant,
-          invoiceId: id,
-          fromProfileId: existing.billing_profile_id,
-          toProfileId: repointToProfileId,
-          source: repointSource,
-        });
-      }
 
       // Update line items if provided
       if (data.items) {
@@ -2524,6 +2506,12 @@ export class InvoiceService extends BaseService<IInvoice> {
     try {
       await withTransaction(knex, async (trx) => {
         const client = await getClientDetails(trx, tenant, data.clientId);
+        const currencyCode = await resolveManualInvoiceCurrency(
+          trx,
+          tenant,
+          client.default_currency_code,
+          data.currency_code,
+        );
 
         // A caller-selected profile must belong to this client (and be active);
         // otherwise the client's default profile supplies the terms.
@@ -2548,6 +2536,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           payment_method: billingTerms.paymentMethod,
           billing_profile_id: billingTerms.billingProfileId,
           status: 'draft',
+          currency_code: currencyCode,
           subtotal: 0,
           tax: 0,
           total_amount: 0,
@@ -2631,7 +2620,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           tax: Number(invoiceRecord.tax ?? 0),
           total: Number(invoiceRecord.total_amount ?? 0),
           total_amount: Number(invoiceRecord.total_amount ?? 0),
-          currencyCode: invoiceRecord.currency_code || 'USD',
+          currencyCode: invoiceRecord.currency_code,
           invoice_charges: updatedItems.map((item: any): IInvoiceCharge => ({
             item_id: item.item_id,
             invoice_id: invoiceId,
@@ -2657,6 +2646,9 @@ export class InvoiceService extends BaseService<IInvoice> {
         };
       });
     } catch (error) {
+      if (error instanceof MissingManualInvoiceCurrencyError) {
+        throw new ValidationError(error.message);
+      }
       const message = error instanceof Error ? error.message : '';
       if (message.startsWith('Client not found')) {
         throw new NotFoundError('Client not found');
@@ -2734,11 +2726,20 @@ export class InvoiceService extends BaseService<IInvoice> {
   async generatePreview(data: InvoicePreviewRequest, context: ServiceContext): Promise<PreviewInvoiceResponse> {
     await this.validatePermissions(context, 'invoice', 'preview');
 
-    return previewInvoiceForSelectionInput(
+    const result = await previewInvoiceForSelectionInput(
       this.requireRecurringSelectorInput(data, 'preview'),
       // REST preview shape is a public contract; keep per-service rows.
       { consolidateFixedBundles: false },
     );
+    if (
+      result
+      && result.success === false
+      && typeof result.error === 'string'
+      && result.error.startsWith('Permission denied:')
+    ) {
+      throw new ForbiddenError(result.error);
+    }
+    return result;
   }
 
   // ============================================================================
@@ -3121,16 +3122,52 @@ export class InvoiceService extends BaseService<IInvoice> {
       ? await getClientDefaultBillingProfileId(trx, context.tenant, invoice.client_id)
       : null;
 
+    const serviceIds = Array.from(
+      new Set(
+        lineItems
+          .map((item) => (typeof item?.service_id === 'string' ? item.service_id.trim() : ''))
+          .filter((id): id is string => id.length > 0),
+      ),
+    );
+    const serviceUnitsById = new Map<string, { unit_code?: string | null; unit_of_measure?: string | null }>();
+    if (serviceIds.length > 0) {
+      const services = await tenantDb(trx, context.tenant)
+        .table('service_catalog')
+        .whereIn('service_id', serviceIds)
+        .select('service_id', 'unit_code', 'unit_of_measure');
+      for (const service of services) {
+        serviceUnitsById.set(String(service.service_id), service);
+      }
+    }
+
     const lineItemsData = lineItems.map((item) => {
       const quantity = item.quantity ?? 1;
       const unitPrice = item.unit_price ?? 0;
       const totalPrice = item.total_price ?? Number(unitPrice) * Number(quantity);
+      const callerUnit =
+        item.unit_code || (typeof item.unit_label === 'string' && item.unit_label.trim())
+          ? { code: item.unit_code ?? null, label: item.unit_label ?? null }
+          : null;
+      const catalogService = typeof item.service_id === 'string'
+        ? serviceUnitsById.get(item.service_id.trim())
+        : undefined;
+      const catalogUnit =
+        catalogService && (catalogService.unit_code || catalogService.unit_of_measure?.trim())
+          ? { code: catalogService.unit_code ?? null, label: catalogService.unit_of_measure ?? null }
+          : null;
+      const resolvedUnit = resolveUnitOfMeasure({
+        catalog: callerUnit,
+        config: catalogUnit,
+        fallback: DEFAULT_UNIT_CODE,
+      });
       return {
         item_id: uuidv4(),
         invoice_id: invoiceId,
         service_id: item.service_id,
         description: item.description,
         quantity,
+        unit_code: resolvedUnit.code,
+        unit_label: resolvedUnit.label,
         unit_price: item.unit_price,
         total_price: totalPrice,
         tax_amount: item.tax_amount ?? 0,

@@ -98,19 +98,23 @@ export const addTicketMaterial = withAuth(async (user, { tenant }, input: {
   allow_reserved_override?: boolean;
   /** Serialized: ownership for the created asset; omit to use the product default. */
   asset_ownership?: AssetOwnership | null;
-}): Promise<ITicketMaterial | MaterialActionError | StockConflictResult> => {
+}): Promise<(ITicketMaterial & { warnings?: string[] }) | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {
     throw new Error('Permission denied: billing create required');
   }
   const { knex: db } = await createTenantKnex();
   try {
-    return (await addMaterial(
+    // Hooks have flushed by the time addMaterial resolves on a root connection; surface asset-link problems.
+    const assetWarnings: string[] = [];
+    const material = (await addMaterial(
       db,
       tenant,
       { ...input, parent_type: 'ticket', parent_id: input.ticket_id },
       (user as any)?.user_id ?? null,
+      { assetWarnings },
     )) as ITicketMaterial;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals return a structured result (overrideable flag + quantities).
     const conflict = stockConflictResultFrom(error);
@@ -161,19 +165,23 @@ export const addProjectMaterial = withAuth(async (user, { tenant }, input: {
   allow_reserved_override?: boolean;
   /** Serialized: ownership for the created asset; omit to use the product default. */
   asset_ownership?: AssetOwnership | null;
-}): Promise<IProjectMaterial | MaterialActionError | StockConflictResult> => {
+}): Promise<(IProjectMaterial & { warnings?: string[] }) | MaterialActionError | StockConflictResult> => {
   return withMaterialActionErrors(async () => {
   if (!await hasPermission(user, 'billing', 'create')) {
     throw new Error('Permission denied: billing create required');
   }
   const { knex: db } = await createTenantKnex();
   try {
-    return (await addMaterial(
+    // Hooks have flushed by the time addMaterial resolves on a root connection; surface asset-link problems.
+    const assetWarnings: string[] = [];
+    const material = (await addMaterial(
       db,
       tenant,
       { ...input, parent_type: 'project', parent_id: input.project_id },
       (user as any)?.user_id ?? null,
+      { assetWarnings },
     )) as IProjectMaterial;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals return a structured result (overrideable flag + quantities).
     const conflict = stockConflictResultFrom(error);

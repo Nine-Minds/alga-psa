@@ -1853,6 +1853,7 @@
       "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva."
     },
     "bundle": {
+      "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
       "masterAlreadyBundleMaster": "Il ticket {{tickets}} è già un ticket principale di raggruppamento e non può essere aggiunto come ticket figlio. Sciogliere prima il raggruppamento oppure usarlo come ticket principale.",
       "masterAlreadyBundleMasters": "I ticket {{tickets}} sono già ticket principali di raggruppamento e non possono essere aggiunti come ticket figlio. Sciogliere prima i raggruppamenti oppure usarne uno come ticket principale.",
       "selectChild": "Selezionare almeno un ticket figlio diverso dal ticket principale.",
@@ -2583,6 +2584,7 @@
       "externalId": "ID esterno",
       "externalIdPlaceholder": "ad es. 42 o 1234567890",
       "realm": "Ambito",
+      "sourceSystem": "Sistema di origine",
       "url": "URL",
       "urlOptional": "Sostituzione facoltativa",
       "urlRequired": "https://...",
@@ -2624,7 +2626,8 @@
       "internal": "Solo interno",
       "shared": "Visibile nel portale clienti",
       "help": "I clienti con accesso a questo ticket possono vedere questo link. La condivisione del link non concede accesso al sistema esterno."
-    }
+    },
+    "previousPsa": "PSA precedente"
   },
   "smartSearch": {
     "run": "Ricerca intelligente",

@@ -180,6 +180,9 @@ export class GmailAdapter extends BaseEmailAdapter {
   async connect(): Promise<void> {
     try {
       await this.loadCredentials();
+      // The constructor's OAuth2Client has no client ID, so an expired token must be
+      // refreshed through the tenant's client before any Gmail call.
+      await this.ensureValidToken();
       const connection = await this.testConnection();
       if (!connection.success) {
         // Preserve structured failure metadata (status, code, responseBody)

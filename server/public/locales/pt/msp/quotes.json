@@ -267,7 +267,8 @@
     "readOnlyNotice": "Esta cotação é somente leitura. Para fazer alterações, crie uma nova revisão.",
     "validation": {
       "clientRequired": "O cliente é obrigatório",
-      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo"
+      "titleRequired": "O título é obrigatório, a menos que seja criado a partir do modelo",
+      "priceRequired": "Introduza um preço explícito para {{item}} na moeda da proposta antes de guardar. Introduza 0 se zero for intencional."
     },
     "header": {
       "editTemplate": "Editar modelo de cotação",
@@ -921,7 +922,8 @@
       "missingField": "Falta um campo obrigatório da cotação.",
       "missingFieldNamed": "Falta um campo obrigatório da cotação: {{field}}.",
       "templateCannotBeAccepted": "Modelos de cotação não podem ser marcados como aceitos",
-      "onlySentCanBeAccepted": "Somente cotações enviadas podem ser marcadas como aceitas"
+      "onlySentCanBeAccepted": "Somente cotações enviadas podem ser marcadas como aceitas",
+      "priceRequired": "Introduza um preço explícito para o item na moeda da proposta antes de guardar. Introduza 0 se o zero for intencional."
     },
     "emailLinkReview": {
       "invalidLifetime": "A duração do link deve ser um número inteiro de horas entre 24 e 2160"

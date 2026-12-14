@@ -267,7 +267,8 @@
     "readOnlyNotice": "Questo preventivo è di sola lettura. Per apportare modifiche, crea una nuova revisione.",
     "validation": {
       "clientRequired": "Il cliente è obbligatorio",
-      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello"
+      "titleRequired": "Il titolo è obbligatorio a meno che non si crei da un modello",
+      "priceRequired": "Inserisci un prezzo esplicito per {{item}} nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "header": {
       "editTemplate": "Modifica modello preventivo",
@@ -921,7 +922,8 @@
       "missingField": "Manca un campo obbligatorio del preventivo.",
       "missingFieldNamed": "Manca un campo obbligatorio del preventivo: {{field}}.",
       "templateCannotBeAccepted": "I modelli di preventivo non possono essere segnati come accettati",
-      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati"
+      "onlySentCanBeAccepted": "Solo i preventivi inviati possono essere segnati come accettati",
+      "priceRequired": "Inserisci un prezzo esplicito per l’articolo nella valuta del preventivo prima di salvare. Inserisci 0 se lo zero è intenzionale."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durata del link deve essere un numero intero di ore tra 24 e 2160"

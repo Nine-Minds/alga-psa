@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../../../api";
@@ -56,16 +56,24 @@ export function InstallUnitFlow({
     setSearch("");
     setTicket(null);
     setSubmitError(null);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
     if (!client || !apiKey) return;
     let canceled = false;
+    const controller = new AbortController();
     setLoading(true);
     setLoadError(false);
-    void (async () => {
+    setTickets([]);
+    const load = async () => {
       const result = await listTickets(client, {
         apiKey,
         page: 1,
         limit: 50,
         filters: { is_open: true },
+        search: search.trim() || undefined,
+        signal: controller.signal,
       });
       if (canceled) return;
       setLoading(false);
@@ -74,11 +82,17 @@ export function InstallUnitFlow({
         return;
       }
       setTickets(result.data.data);
-    })();
+    };
+    // REST search includes authorized source ticket numbers, even when the
+    // ticket is outside the first page or its identity is not in the projection.
+    const timer = search.trim() ? setTimeout(() => void load(), 250) : undefined;
+    if (!timer) void load();
     return () => {
       canceled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [apiKey, client, visible]);
+  }, [apiKey, client, visible, search]);
 
   // Prefill the material rate from the product's price list.
   useEffect(() => {
@@ -102,14 +116,6 @@ export function InstallUnitFlow({
       canceled = true;
     };
   }, [apiKey, client, unit.service_id, unit.service_name, visible]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return tickets;
-    return tickets.filter((item) =>
-      `${item.ticket_number} ${item.title} ${item.client_name ?? ""}`.toLowerCase().includes(term),
-    );
-  }, [search, tickets]);
 
   const submit = useCallback(async () => {
     if (!client || !apiKey || !ticket || submitting) return;
@@ -181,12 +187,12 @@ export function InstallUnitFlow({
                 <Text style={{ ...theme.typography.body, color: theme.colors.textSecondary }}>
                   {t("install.loading", "Loading tickets…")}
                 </Text>
-              ) : filtered.length === 0 ? (
+              ) : tickets.length === 0 ? (
                 <Text style={{ ...theme.typography.body, color: theme.colors.textSecondary }}>
                   {t("install.noTickets", "No open tickets found.")}
                 </Text>
               ) : (
-                filtered.map((item, index) => (
+                tickets.map((item, index) => (
                   <View key={item.ticket_id}>
                     {index > 0 ? <Separator /> : null}
                     <Pressable

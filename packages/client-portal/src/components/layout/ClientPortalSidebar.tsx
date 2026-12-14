@@ -32,6 +32,7 @@ import {
 } from '@alga-psa/ui/lib/cookies';
 import { resolveClientPortalSettingsSurfaces } from '../../lib/clientPortalSettingsSurfaces';
 import { ClientPortalExtensionsNav } from './ClientPortalExtensionsNav';
+import { ClientPortalSupportContact } from './ClientPortalSupportContact';
 
 const SIDEBAR_COOKIE_KEY = 'client_portal_sidebar_collapsed';
 /** Below this the 16rem panel would eat a phone screen, so the rail wins. */
@@ -428,6 +429,9 @@ export function ClientPortalSidebar({
 
           {!isAlgaDeskPortal && <ClientPortalExtensionsNav sidebarOpen={sidebarOpen} />}
         </nav>
+
+        {/* How to reach the MSP — renders nothing when no contact is configured. */}
+        <ClientPortalSupportContact sidebarOpen={sidebarOpen} />
 
         {/* Collapse toggle — withheld on a phone, where only the rail fits anyway. */}
         {narrowViewport ? null : (

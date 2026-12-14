@@ -71,6 +71,13 @@ export interface AmpTicketRecord extends AmpEntityRecordBase {
   priority_name?: string | null;
   category_name?: string | null;
   closed_at?: string | null;
+  /**
+   * The source system's human ticket number (its "#1234"), not its record id.
+   * Additive in AMP 2.1. Alga's own `ticket_number` is never written from this;
+   * the applier records it as an `origin` external link so the old number is
+   * visible on the ticket and findable by search.
+   */
+  source_ticket_number?: string | null;
 }
 
 export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
@@ -91,6 +98,8 @@ export interface AmpTicketCommentRecord extends AmpEntityRecordBase {
 
 export interface AmpAssetRecord extends AmpEntityRecordBase {
   tag?: string | null;
+  /** Physical asset tag preserved verbatim on import (FR-K K6); supersedes legacy `tag`. */
+  asset_tag?: string | null;
   warranty_ends_on?: string | null;
   assignee_package_record_id?: string | null;
   notes_document_package_record_id?: string | null;
@@ -122,6 +131,32 @@ export interface AmpProductRecord extends AmpEntityRecordBase {
   is_active?: number | null;
 }
 
+export interface AmpServiceRecord extends AmpEntityRecordBase {
+  name: string;
+  description?: string | null;
+  unit?: string | null;
+  type_package_record_id?: string | null;
+  active?: number | null;
+  sku?: string | null;
+  service_type_name?: string | null;
+  category_name?: string | null;
+  unit_of_measure?: string | null;
+  is_active?: number | null;
+}
+
+/** One price for one (item, currency); the item is a package reference, an Alga item ref, a SKU or a name. */
+export interface AmpCatalogPriceRecord extends AmpEntityRecordBase {
+  product_package_record_id?: string | null;
+  service_package_record_id?: string | null;
+  item_kind?: 'product' | 'service' | null;
+  item_ref?: string | null;
+  sku?: string | null;
+  name?: string | null;
+  service_type_name?: string | null;
+  currency?: string | null;
+  rate_minor?: number | null;
+}
+
 export interface AmpVendorProductRecord extends AmpEntityRecordBase {
   product_package_record_id?: string | null;
   product_sku?: string | null;
@@ -131,6 +166,78 @@ export interface AmpVendorProductRecord extends AmpEntityRecordBase {
   cost_currency?: string | null;
   lead_time_days?: number | null;
   is_preferred?: number | null;
+}
+
+export const AMP_CHECKOUT_ITEM_KINDS = ['asset', 'license', 'product'] as const;
+export type AmpCheckoutItemKind = (typeof AMP_CHECKOUT_ITEM_KINDS)[number];
+
+export const AMP_CHECKOUT_HOLDER_KINDS = ['contact', 'user', 'location', 'asset', 'client'] as const;
+export type AmpCheckoutHolderKind = (typeof AMP_CHECKOUT_HOLDER_KINDS)[number];
+
+export interface AmpCheckoutRecord extends AmpEntityRecordBase {
+  item_kind: AmpCheckoutItemKind;
+  item_package_record_id: string;
+  holder_kind: AmpCheckoutHolderKind;
+  holder_contact_package_record_id?: string | null;
+  holder_location_package_record_id?: string | null;
+  holder_asset_package_record_id?: string | null;
+  holder_organization_package_record_id?: string | null;
+  holder_user_email?: string | null;
+  holder_external_identifier?: string | null;
+  holder_name?: string | null;
+  quantity?: number | null;
+  checked_out_at: string;
+  expected_checkin_at?: string | null;
+  checked_in_at?: string | null;
+  checkout_note?: string | null;
+  checkin_note?: string | null;
+  is_open?: number | null;
+  /** Source stock location of a `product` checkout (accessory, consumable, component). */
+  stock_location_package_record_id?: string | null;
+}
+
+/**
+ * A software license with its seat count. Product keys are never carried: a
+ * package is plain data, so keys stay in the source system (or are re-entered
+ * through the protected license key field after import).
+ */
+export interface AmpLicenseRecord extends AmpEntityRecordBase {
+  organization_package_record_id?: string | null;
+  name: string;
+  manufacturer?: string | null;
+  vendor_name?: string | null;
+  seats?: number | null;
+  licensed_to_name?: string | null;
+  licensed_to_email?: string | null;
+  purchase_date?: string | null;
+  purchase_cost_minor?: number | null;
+  purchase_cost_currency?: string | null;
+  order_number?: string | null;
+  expiration_date?: string | null;
+  termination_date?: string | null;
+  notes?: string | null;
+  reassignable?: number | null;
+}
+
+/**
+ * A stock location. With an organization it is a client-owned stock location
+ * (a client site); without one it is an MSP-owned warehouse.
+ */
+export interface AmpStockLocationRecord extends AmpEntityRecordBase {
+  organization_package_record_id?: string | null;
+  location_package_record_id?: string | null;
+  name: string;
+}
+
+export const AMP_STOCK_ROLES = ['accessory', 'consumable', 'component'] as const;
+export type AmpStockRole = (typeof AMP_STOCK_ROLES)[number];
+
+/** Opening on-hand stock of one product at one stock location, with the product's checkout role. */
+export interface AmpProductStockRecord extends AmpEntityRecordBase {
+  product_package_record_id: string;
+  stock_location_package_record_id: string;
+  stock_role: AmpStockRole;
+  quantity_on_hand: number;
 }
 
 export interface AmpExternalIdentifierRecord {
@@ -190,7 +297,13 @@ export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase 
   ticket_comments: AmpTicketCommentRecord;
   assets: AmpAssetRecord;
   products: AmpProductRecord;
+  services: AmpServiceRecord;
+  catalog_prices: AmpCatalogPriceRecord;
   vendor_products: AmpVendorProductRecord;
+  checkouts: AmpCheckoutRecord;
+  licenses: AmpLicenseRecord;
+  stock_locations: AmpStockLocationRecord;
+  product_stock: AmpProductStockRecord;
 }
 
 export type AmpEntityRecord = AmpEntityRecordMap[AmpEntityType];

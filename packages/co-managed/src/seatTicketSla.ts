@@ -13,7 +13,7 @@
  *    goes through that port, never an import of `@alga-psa/sla`: the SLA package depends on
  *    notifications, which depends on this package, so an import would close a build cycle.
  *
- * Neutrality: both stop at the release gate (flag AND `co-managed-seat` served), before any query.
+ * Neutrality: both stop at the release gate (`co-managed-seat` served), before any query.
  * Past the gate the condition reads the ticket's client and its live arrangement, then the work row.
  */
 import { registerSeatResponsibilityObserver } from '@alga-psa/db';

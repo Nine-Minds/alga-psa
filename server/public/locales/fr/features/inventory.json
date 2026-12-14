@@ -490,6 +490,7 @@
       "recordInvalid": "L'un des enregistrements de coût de revient sélectionnés n'est plus valide. Veuillez actualiser la page et réessayer."
     },
     "loaners": {
+      "alreadyCheckedOut": "L'actif lié à cette unité est déjà sorti. Enregistrez son retour avant de le prêter.",
       "cannotLoanOut": "Cette unité ne peut pas être prêtée.",
       "cannotLoanOutStatus": {
         "allocated": "Cette unité ne peut pas être prêtée : elle est actuellement affectée.",
@@ -504,7 +505,12 @@
       "clientRequired": "Choisissez un client avant de prêter l'unité.",
       "conflict": "Cette mise à jour du prêt est en conflit avec un enregistrement existant. Actualisez la page et réessayez.",
       "dueDateInvalid": "Choisissez une date d'échéance valide.",
+      "holderClientMismatch": "Le contact sélectionné n'appartient pas au client choisi ou au propriétaire de cette unité.",
+      "holderNotFound": "Le client ou le contact sélectionné est introuvable. Actualisez et réessayez.",
       "invalidReferenceUnitClient": "Cela ne ressemble pas à une référence d'enregistrement valide. Choisissez l'unité et le client dans les listes.",
+      "invalidStockLocation": "L'emplacement de retour sélectionné est invalide ou inactif. Choisissez un autre emplacement.",
+      "missingDefaultCompany": "Configurez une entreprise par défaut dans les Paramètres avant de prêter du stock MSP.",
+      "noOpenCheckout": "Aucun prêt ouvert n'existe pour cette unité. Actualisez et réessayez.",
       "notOnLoan": "Cette unité n'est pas en prêt.",
       "notOnLoanStatus": {
         "allocated": "Cette unité n'est pas en prêt : elle est actuellement affectée.",
@@ -517,7 +523,8 @@
         "returned": "Cette unité n'est pas en prêt : elle est actuellement retournée."
       },
       "recordInvalid": "L'un des enregistrements de prêt sélectionnés n'est plus valide. Actualisez la page et réessayez.",
-      "returnLocationRequired": "Choisissez un emplacement de retour."
+      "returnLocationRequired": "Choisissez un emplacement de retour.",
+      "sharedMailboxContact": "Les boîtes aux lettres partagées ne peuvent pas détenir un prêt. Choisissez une personne ou laissez Contact vide."
     },
     "openingBalance": {
       "conflict": "L'import est en conflit avec des enregistrements de stock existants. Validez à nouveau le fichier et réessayez.",
@@ -528,7 +535,8 @@
       "inventoryUpdate": "Autorisation refusée : autorisation de mise à jour sur les stocks requise",
       "settingsUpdate": "Autorisation refusée : autorisation de mise à jour sur les paramètres requise",
       "vendorCreate": "Autorisation refusée : autorisation de création sur les fournisseurs requise",
-      "vendorUpdate": "Autorisation refusée : autorisation de mise à jour sur les fournisseurs requise"
+      "vendorUpdate": "Autorisation refusée : autorisation de mise à jour sur les fournisseurs requise",
+      "assetRead": "Autorisation refusée : lecture des actifs requise"
     },
     "productSettings": {
       "alreadyExists": "Des paramètres de stock existent déjà pour ce produit. Veuillez actualiser la page et réessayer.",
@@ -537,7 +545,8 @@
       "productNotFound": "Produit introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "productsOnly": "La gestion des stocks ne peut être activée que sur des produits.",
       "removeComponentsFirst": "Supprimez tous les composants du kit avant de retirer l'indicateur de kit.",
-      "serializedUnitsExist": "Ce produit comporte des unités sérialisées. Déplacez, mettez au rebut ou supprimez ces unités avant de désactiver la sérialisation."
+      "serializedUnitsExist": "Ce produit comporte des unités sérialisées. Déplacez, mettez au rebut ou supprimez ces unités avant de désactiver la sérialisation.",
+      "invalidAssetRole": "Choisissez un rôle d’actif valide."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Ce bon de commande est annulé et ne peut pas être modifié.",
@@ -670,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Déplacez ou mettez au rebut toutes les unités de cet emplacement avant de le désactiver.",
       "nameRequired": "Le nom de l'emplacement est obligatoire.",
       "notFound": "Emplacement introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
-      "recordInvalid": "L'un des enregistrements d'emplacement sélectionnés n'est plus valide. Veuillez actualiser la page et réessayer."
+      "recordInvalid": "L'un des enregistrements d'emplacement sélectionnés n'est plus valide. Veuillez actualiser la page et réessayer.",
+      "clientRequired": "Sélectionnez un client pour un emplacement de stock sur site client.",
+      "clientNotFound": "Le client sélectionné est introuvable. Veuillez en choisir un autre.",
+      "clientOnlyForClientSite": "Seuls les emplacements sur site client peuvent être associés à un client.",
+      "clientSiteCannotBeDefault": "Un emplacement sur site client ne peut pas être défini comme emplacement par défaut.",
+      "cannotChangeOwnershipWithStock": "Déplacez tout le stock hors de cet emplacement avant de modifier son client propriétaire.",
+      "cannotChangeOwnershipWithUnits": "Déplacez ou retirez toutes les unités de cet emplacement avant de modifier son client propriétaire.",
+      "cannotChangeOwnershipWithCheckouts": "Enregistrez le retour de toutes les sorties de produits ouvertes depuis cet emplacement avant de modifier son client propriétaire."
     },
     "stockUnits": {
       "conflict": "Cette recherche d'unité en stock est en conflit avec un enregistrement existant. Veuillez actualiser la page et réessayer.",
@@ -711,6 +727,22 @@
       "hasOpenPurchaseOrders": "Impossible de désactiver un fournisseur ayant des bons de commande ouverts",
       "nameRequired": "Le nom du fournisseur est obligatoire",
       "notFound": "Fournisseur introuvable"
+    },
+    "stockPools": {
+      "clientNotFound": "Client introuvable. Il a peut-être été supprimé. Veuillez actualiser et réessayer.",
+      "holderClientMismatch": "Le détenteur sélectionné n’appartient pas à ce client.",
+      "holderNotFound": "Le détenteur sélectionné est introuvable. Veuillez en choisir un autre.",
+      "inactiveLocation": "L’emplacement sélectionné est inactif.",
+      "inactiveUser": "L’utilisateur sélectionné est inactif et ne peut pas détenir d’équipement.",
+      "insufficientStock": "Stock disponible insuffisant à cet emplacement.",
+      "invalidHolderKind": "Le type de détenteur sélectionné n’est pas autorisé pour cet article.",
+      "invalidQuantity": "La quantité doit être un entier positif.",
+      "invalidStockLocation": "L’emplacement de stock n’est pas actif pour ce client.",
+      "nonMspUser": "L’utilisateur sélectionné n’est pas membre du personnel MSP.",
+      "productNotFound": "Produit introuvable. Actualisez et réessayez.",
+      "serializedProductNotSupported": "Les produits sérialisés ne peuvent pas être sortis des réserves de stock.",
+      "sharedMailboxContact": "Les contacts de boîte aux lettres partagée ne peuvent pas détenir d’équipement.",
+      "unsupportedProductRole": "Ce produit n’est pas configuré comme accessoire, consommable ou composant."
     }
   },
   "ghostUsage": {
@@ -1017,13 +1049,14 @@
     "daysOverdue": "en retard de {{n}} j",
     "dueToday": "Échéance aujourd'hui",
     "dueInDays": "Échéance dans {{n}} j",
-    "searchPlaceholder": "Rechercher par numéro de série, MAC, client ou produit",
+    "searchPlaceholder": "Rechercher par numéro de série, MAC, client, contact ou produit",
     "columns": {
       "serial": "Numéro de série",
       "product": "Produit",
       "client": "Client",
       "loaned": "Prêté le",
-      "due": "Échéance"
+      "due": "Échéance",
+      "contact": "Contact"
     },
     "summary": {
       "out": "{{n}} en prêt",
@@ -1049,8 +1082,14 @@
       "client": "Client",
       "dueDate": "Date d'échéance",
       "returnLocation": "Retourner à l'emplacement",
-      "locationPlaceholder": "Sélectionnez un emplacement…"
-    }
+      "locationPlaceholder": "Sélectionnez un emplacement…",
+      "contact": "Contact (facultatif)",
+      "contactPlaceholder": "Facultatif — laisser vide pour un prêt au niveau du client",
+      "contactSelectClientFirst": "Sélectionnez d'abord un client",
+      "contactLoading": "Chargement des contacts…",
+      "clearContact": "Effacer le contact"
+    },
+    "loadContactsFailed": "Impossible de charger les contacts de ce client."
   },
   "locations": {
     "addLocation": "Ajouter un emplacement",
@@ -1065,7 +1104,8 @@
       "product": "Produit",
       "sku": "SKU",
       "stock": "Stock",
-      "type": "Type"
+      "type": "Type",
+      "client": "Client"
     },
     "count": "{{n}} emplacement",
     "countPlural": "{{n}} emplacements",
@@ -1115,13 +1155,15 @@
     "suitePlaceholder": "Bureau, unité, étage (facultatif)",
     "title": "Emplacements de stock",
     "type": {
+      "clientSite": "Site client",
       "office": "Bureau",
       "other": "Autre",
       "van": "Véhicule",
       "warehouse": "Entrepôt"
     },
     "updated": "Emplacement mis à jour.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Sélectionnez un client pour un emplacement sur site client"
   },
   "margin": {
     "columns": {
@@ -1706,7 +1748,10 @@
       "receive": "Réceptionner"
     },
     "badge": {
-      "serial": "Sérialisé"
+      "serial": "Sérialisé",
+      "accessory": "Accessoire",
+      "consumable": "Consommable",
+      "component": "Composant"
     },
     "bulk": {
       "printLabels": "Imprimer les étiquettes",
@@ -2128,5 +2173,44 @@
       "writtenOff": "Radié : "
     },
     "truncatedNotice": "Affichage des {{count}} événements les plus récents — les totaux ci-dessus couvrent toujours l'ensemble de la période. Réduisez la plage de dates pour tout voir en détail."
+  },
+  "stockPools": {
+    "title": "Réserves de stock de rechange",
+    "subtitle": "Accessoires, consommables et composants conservés dans les emplacements de stock de ce client.",
+    "loadError": "Impossible de charger les réserves de stock pour le moment.",
+    "emptyTitle": "Aucun stock de rechange pour le moment",
+    "emptyDescription": "Réceptionnez des accessoires, consommables ou composants dans les emplacements de stock de ce client pour les sortir, distribuer ou installer ici.",
+    "availableCount": "{{count}} disponible(s)",
+    "roles": {
+      "accessories": "Accessoires",
+      "consumables": "Consommables",
+      "components": "Composants"
+    },
+    "columns": {
+      "product": "Produit",
+      "location": "Emplacement",
+      "onHand": "En stock",
+      "checkedOut": "Sortis"
+    },
+    "actions": {
+      "checkOut": "Sortir",
+      "checkingOut": "Sortie en cours…",
+      "issue": "Distribuer",
+      "issuing": "Distribution…",
+      "install": "Installer",
+      "installing": "Installation…"
+    },
+    "dialog": {
+      "checkOutTitle": "Sortir un accessoire",
+      "issueTitle": "Distribuer un consommable",
+      "installTitle": "Installer un composant",
+      "itemSummary": "{{product}} — {{location}} ({{available}} disponible(s))",
+      "quantityInvalid": "Saisissez un nombre entier entre 1 et {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Accessoire sorti.",
+      "issued": "Consommable distribué.",
+      "installed": "Composant installé."
+    }
   }
 }

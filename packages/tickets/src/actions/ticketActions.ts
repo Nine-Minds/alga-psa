@@ -1,5 +1,6 @@
 'use server';
 
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
@@ -2189,6 +2190,8 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
         rbacEvaluator: async () => true,
       });
 
+      const searchOrigins = validatedFilters.searchQuery
+        ? await canSearchTicketOrigins(trx, tenant, user, requestCache, authorizationSubject) : false;
       const tenantFacade = tenantDb(trx, tenant);
       let query = tenantFacade.table('tickets as t')
       .select(
@@ -2263,6 +2266,14 @@ export const getTicketsForList = withAuth(async (user, { tenant }, filters: ITic
       query = query.where(function(this: any) {
         this.where('t.title', 'ilike', searchTerm)
             .orWhere('t.ticket_number', 'ilike', searchTerm);
+        if (searchOrigins) this.orWhereExists(
+              tenantScopedTable(trx, 'external_entity_links as origin', tenant)
+                .select('origin.link_id')
+                .whereRaw('origin.tenant = t.tenant')
+                .whereRaw('origin.entity_id = t.ticket_id')
+                .where({ 'origin.entity_type': 'ticket', 'origin.relationship': 'origin', 'origin.portal_visible': true })
+                .where('origin.external_id', 'ilike', searchTerm)
+            );
       });
     }
 
@@ -3055,6 +3066,21 @@ export const getScheduledHoursForTicket = withAuth(async (user, { tenant }, tick
         throw new Error('Permission denied: Cannot view ticket schedule');
       }
 
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
+
       // Query schedule entries for the ticket
       const tenantFacade = tenantDb(trx, tenant);
       const scheduleEntriesQuery = tenantFacade.table('schedule_entries as se')
@@ -3296,13 +3322,20 @@ export const getTicketAppointmentRequests = withAuth(async (
         throw new Error('Permission denied');
       }
 
-      await authorizeTicketRecordAccessConcealed({
-        trx,
-        tenant,
-        user: user as IUserWithRoles,
-        ticketId,
-        action: 'read',
-      });
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
 
       const tenantFacade = tenantDb(trx, tenant);
       const appointmentQuery = tenantFacade.table('appointment_requests as ar');

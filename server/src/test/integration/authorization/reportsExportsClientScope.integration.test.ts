@@ -46,6 +46,18 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The report catalog's gate reads the tenant's product and plan from the *admin* connection, which is the
+// configured server database rather than this suite's test database — the one handle these mocks cannot
+// point at the fixture. Both are stood in for so what this suite measures is the client-scope rule the
+// gate then applies (deferred revenue's refusal still comes from the real assertion), not a product probe
+// that cannot see the tenant it is asked about.
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: vi.fn(async () => ({ rawProductCode: 'psa', surfaceKind: null })),
+}));
+vi.mock('@alga-psa/licensing', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  resolveTenantTier: vi.fn(async () => 'pro'),
+}));
 vi.mock('../../../../../packages/user-composition/src/lib/permissions', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   hasPermission: vi.fn(async () => true),

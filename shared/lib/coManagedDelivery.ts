@@ -232,6 +232,7 @@ export const WORKFLOW_TICKET_DERIVED_SOURCES: Readonly<Record<string, readonly s
   category_id: ['category', 'categories'], category_name: ['category_id', 'category', 'categories', 'categories.category_name'],
   subcategory_id: ['subcategory', 'categories'], subcategory_name: ['subcategory_id', 'subcategory', 'categories', 'categories.category_name'],
   assigned_to: ['assignment', 'assignee', 'users'], assigned_to_name: ['assigned_to', 'assignment', 'assignee', 'users', 'users.first_name', 'users.last_name', 'users.username'],
+  assigned_team_id: ['assignment', 'assignee', 'teams'],
   is_closed: ['status_id', 'status', 'statuses'], closed_at: ['status_id', 'status', 'statuses'],
   response_state: ['status_id', 'status', 'statuses'],
   due_date: ['attributes.due_date'], recurrence: ['ticket_origin', 'attributes.due_date'],

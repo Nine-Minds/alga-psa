@@ -14,7 +14,7 @@ const fixtures = vi.hoisted(() => {
     { category_id: 'own', category_name: 'Hardware custom', board_id: 'b3', parent_category: null, standard_category_id: null },
   ];
   const tickets = [
-    { ticket_id: 'first', category_id: 'h1', subcategory_id: 's1' },
+    { ticket_id: 'first', source_ticket_number: 'OLD-10421', category_id: 'h1', subcategory_id: 's1' },
     { ticket_id: 'second', category_id: 'h2', subcategory_id: 's2' },
     { ticket_id: 'custom', category_id: 'own', subcategory_id: null },
     { ticket_id: 'empty', category_id: null, subcategory_id: null },
@@ -34,7 +34,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
+vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data }: any) => <div data-testid="rows">{data.map((row: any) => row.ticket_id).sort().join(',')}</div> }));
 vi.mock('@alga-psa/tickets/lib', async () => ({
   ...await import('@alga-psa/tickets/lib/ticketStatusFilter'),
@@ -65,4 +65,11 @@ it('filters both boards by a standard parent or child, including exclusions and 
     fireEvent.click(screen.getByText(selection));
     await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe(expected));
   }
+});
+
+it('finds a ticket by its public source number even when the title and Alga number differ', async () => {
+  render(<TicketList />);
+  await waitFor(() => expect(screen.getByTestId('rows').textContent).toContain('first'));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'old-10421' } });
+  await waitFor(() => expect(screen.getByTestId('rows').textContent).toBe('first'));
 });

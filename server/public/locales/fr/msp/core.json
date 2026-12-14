@@ -75,7 +75,8 @@
       "taxRates": "Taxes",
       "usageTracking": "Suivi de l'utilisation",
       "reports": "Rapports",
-      "accountingExports": "Exportations comptables"
+      "accountingExports": "Exportations comptables",
+      "payments": "Paiements"
     },
     "schedule": "Planning",
     "technicianDispatch": "Répartition des techniciens",
@@ -107,6 +108,7 @@
     "ticketsRecurring": "Tickets récurrents",
     "ticketsTemplates": "Modèles de tickets",
     "assetsCustody": "Matériel sous garde",
+    "assetsLicenses": "Licences",
     "ticketsCannedResponses": "Réponses prédéfinies",
     "ticketsCustomer": "Tickets clients",
     "profile": "Profil",
@@ -878,5 +880,22 @@
     "loading": "Chargement de l’espace de travail…",
     "navigation": "Espace de travail client",
     "passwordError": "Impossible de vérifier l’état du mot de passe. Veuillez recharger cette page."
+  },
+  "telephony": {
+    "incomingCall": {
+      "title": "Appel entrant",
+      "unknownCaller": "Appelant inconnu",
+      "noNumber": "Pas d'identifiant d'appelant",
+      "extension": "L'extension {{dn}} sonne",
+      "openTickets": "Tickets ouverts",
+      "recentInteractions": "Interactions récentes",
+      "openContact": "Ouvrir le contact",
+      "openClient": "Ouvrir le client",
+      "newTicket": "Nouveau ticket",
+      "createContact": "Créer un contact",
+      "dismiss": "Ignorer",
+      "answer": "Répondre",
+      "answerFailed": "Le PBX n'a pas pu répondre à l'appel"
+    }
   }
 }

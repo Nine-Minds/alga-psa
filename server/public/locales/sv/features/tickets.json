@@ -1715,6 +1715,7 @@
       "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla."
     },
     "bundle": {
+      "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
       "masterAlreadyBundleMaster": "Ärende {{tickets}} är redan huvudärende i en grupp och kan inte läggas till som underärende. Lös upp gruppen först eller använd ärendet som huvudärende.",
       "masterAlreadyBundleMasters": "Ärendena {{tickets}} är redan huvudärenden i grupper och kan inte läggas till som underärenden. Lös upp grupperna först eller använd ett av ärendena som huvudärende.",
       "selectChild": "Välj minst ett underärende som skiljer sig från huvudärendet.",
@@ -2437,6 +2438,7 @@
       "externalId": "Externt ID",
       "externalIdPlaceholder": "t.ex. 42 eller 1234567890",
       "realm": "Realm",
+      "sourceSystem": "Källsystem",
       "url": "URL",
       "urlOptional": "Valfri åsidosättning",
       "urlRequired": "https://...",
@@ -2478,7 +2480,8 @@
       "internal": "Endast internt",
       "shared": "Synlig i kundportalen",
       "help": "Kunder med åtkomst till det här ärendet kan se länken. Att dela länken ger inte åtkomst till det externa systemet."
-    }
+    },
+    "previousPsa": "Tidigare PSA"
   },
   "smartSearch": {
     "run": "Smart sökning",

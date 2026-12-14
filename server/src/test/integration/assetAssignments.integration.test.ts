@@ -147,7 +147,7 @@ async function seedTenant(): Promise<Fixture> {
 
 async function cleanupTenant(tenant: string): Promise<void> {
   const del = async (name: string) => table(tenant, name).del().catch(() => undefined);
-  for (const name of ['asset_assignments', 'asset_history', 'assets', 'asset_statuses', 'contacts', 'clients', 'users']) {
+  for (const name of ['checkouts', 'asset_assignments', 'asset_history', 'assets', 'asset_statuses', 'contacts', 'clients', 'users']) {
     await del(name);
   }
   await unscoped('tenants').where({ tenant }).del().catch(() => undefined);
@@ -214,8 +214,12 @@ describe('asset assignment history', () => {
     let asset = await table(fx.tenantId, 'assets').where({ asset_id: created.asset_id }).first();
     expect(asset.contact_name_id).toBe(fx.contactA);
     const history = await table(fx.tenantId, 'asset_history')
-      .where({ asset_id: created.asset_id, change_type: 'assignee_changed' });
+      .where({ asset_id: created.asset_id, change_type: 'checked_out' });
     expect(history).toHaveLength(1);
+    const ledger = await table(fx.tenantId, 'checkouts')
+      .where({ item_kind: 'asset', item_id: created.asset_id });
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ holder_kind: 'contact', holder_id: fx.contactA, source: 'manual', state: 'open' });
 
     // Reassign closes the first row and opens a second.
     await db.transaction((trx) => setAssetAssignee(trx, fx.tenantId, created.asset_id, fx.contactB, {

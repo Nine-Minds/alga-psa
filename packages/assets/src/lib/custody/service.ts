@@ -75,7 +75,8 @@ async function publishAssetStatusChange(
   tenant: string,
   actorUserId: string,
   change: { assetId: string; before: string; after: string } | null,
-  occurredAt: string
+  occurredAt: string,
+  clientId?: string | null,
 ) {
   if (!change) return;
   try {
@@ -83,6 +84,7 @@ async function publishAssetStatusChange(
       eventType: 'ASSET_UPDATED',
       payload: buildAssetUpdatedPayload({
         assetId: change.assetId,
+        ...(clientId ? { clientId } : {}),
         before: { status: change.before },
         after: { status: change.after },
         updatedPaths: ['status'],
@@ -96,12 +98,34 @@ async function publishAssetStatusChange(
   }
 }
 
+/**
+ * Authorizer for the explicit client transfer. Runs before any write: the coarse asset:update permission,
+ * then the record-level check. Either denial is `permission_denied` (the caller already named the asset), so
+ * the refusal rolls the whole transaction back with the asset's client unchanged.
+ */
+function transferAuthorizer(trx: Knex.Transaction, tenant: string, user: AssetAuthUser, ctx: Awaited<ReturnType<typeof createAssetReadContext>>) {
+  return async (assetId: string, options?: { transfer?: boolean }) => {
+    if (options?.transfer && !(await hasPermission({ ...user, tenant } as IUser, 'asset', 'update', trx))) {
+      throw new CustodyError('permission_denied', 'Permission denied: Cannot transfer this asset to another client.');
+    }
+    try {
+      await assertAssetAuthorized(trx, tenant, ctx, assetId, 'update');
+    } catch (error) {
+      if (options?.transfer && error instanceof CustodyError && error.code === 'not_found') {
+        throw new CustodyError('permission_denied', 'Permission denied: Cannot transfer this asset to another client.');
+      }
+      throw error;
+    }
+  };
+}
+
 export async function openCustodyService(knex: Knex, tenant: string, user: AssetAuthUser, input: OpenCustodyInput) {
   const result = await knex.transaction(async (trx) => {
     const ctx = await createAssetReadContext(trx, tenant, user);
-    await assertAssetAuthorized(trx, tenant, ctx, input.asset_id, 'update');
+    const authorize = transferAuthorizer(trx, tenant, user, ctx);
+    await authorize(input.asset_id, { transfer: Boolean(input.transfer_to_ticket_client && input.ticket_id) });
     await assertCustodyDocumentsReadable(trx, tenant, user, input.document_ids);
-    const opened = await openCustody(trx, tenant, user.user_id, input);
+    const opened = await openCustody(trx, tenant, user.user_id, input, authorize);
     await associateCustodyDocuments(trx, tenant, input.asset_id, input.document_ids);
     return opened;
   });
@@ -131,9 +155,8 @@ export async function receiveEquipmentInTransaction(
 ): Promise<ReceiveEquipmentResult> {
   const ctx = await createAssetReadContext(trx, tenant, user);
   await assertCustodyDocumentsReadable(trx, tenant, user, input.document_ids);
-  return receiveEquipmentForTicket(trx, tenant, user.user_id, input, async (assetId) => {
-    await assertAssetAuthorized(trx, tenant, ctx, assetId, 'update');
-  });
+  const authorize = transferAuthorizer(trx, tenant, user, ctx);
+  return receiveEquipmentForTicket(trx, tenant, user.user_id, input, authorize);
 }
 
 export async function publishEquipmentReceived(tenant: string, user: AssetAuthUser, result: ReceiveEquipmentResult): Promise<void> {
@@ -265,7 +288,13 @@ export async function publishRecordedCustodyEvent(
     eventType: result.event.event_type,
     occurredAt: result.event.occurred_at,
   });
-  await publishAssetStatusChange(tenant, user.user_id, result.assetStatusChange, result.event.occurred_at);
+  await publishAssetStatusChange(
+    tenant,
+    user.user_id,
+    result.assetStatusChange,
+    result.event.occurred_at,
+    result.custody.client_id,
+  );
 }
 
 export async function updateCustodyService(

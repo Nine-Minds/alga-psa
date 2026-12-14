@@ -217,6 +217,26 @@ it('delivers a telephony ring to the card over the same authenticated signal cha
   expect(result.current.incomingCall).toBeNull();
 });
 
+it('shares one token request and one socket between the bell and the ring-only instance, and closes it with the last subscriber', async () => {
+  const bell = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  const ring = renderSessionHook(() => useInternalNotifications({ tenant, userId, limit: 1, enablePolling: false, enableInbox: false }));
+  await waitFor(() => expect(bell.result.current.isConnected).toBe(true));
+  await waitFor(() => expect(ring.result.current.isConnected).toBe(true));
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  expect(mocks.providers).toHaveLength(1);
+
+  // A signal reaches both; only the bell reads the inbox.
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
+  await act(async () => { mocks.providers[0].options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event: 'ringing', call, receivedAt: new Date().toISOString() } }) }); });
+  expect(ring.result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+
+  const socket = mocks.providers[0].configuration.websocketProvider.destroy;
+  bell.unmount();
+  expect(socket).not.toHaveBeenCalled();
+  ring.unmount();
+  expect(socket).toHaveBeenCalledOnce();
+});
+
 it('shares a pending request across consumers and Strict Mode remounts without reusing a settled token', async () => {
   let finish!: (response: unknown) => void;
   mocks.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -233,6 +253,8 @@ it('shares a pending request across consumers and Strict Mode remounts without r
   expect(second.result.current.isConnected).toBe(true);
   expect(mocks.providers).toHaveLength(1);
 
+  // While a subscriber remains, a new consumer joins the shared socket; once the last leaves, a fresh token is minted.
+  second.unmount();
   renderSessionHook(() => useInternalNotifications({ tenant, userId }));
   await waitFor(() => expect(mocks.providers).toHaveLength(2));
   expect(mocks.fetch).toHaveBeenCalledTimes(2);
@@ -293,4 +315,75 @@ it('keeps polling on a temporary token outage and stops when the retry confirms 
     expect(mocks.get).toHaveBeenCalledTimes(readsAfterDenial);
     expect(mocks.fetch).toHaveBeenCalledTimes(requestsAfterDenial);
   } finally { vi.useRealTimers(); }
+});
+
+// ---- T016: live toast on arrival (F031/F032) ----
+const note = (id: string, over: Record<string, unknown> = {}) => ({
+  internal_notification_id: id, title: id, message: `${id} body`, link: `/msp/tickets/${id}`,
+  is_read: false, toast_on_arrival: true, created_at: new Date().toISOString(), ...over,
+});
+const list = (...items: any[]) => ({ notifications: items, unread_count: items.length, unread_high: 0 });
+const signal = (provider: any) => act(async () => {
+  provider.options.onStateless({ payload: JSON.stringify({ type: 'notifications.changed' }) });
+});
+
+it('toasts a fresh flagged arrival from a signal refresh exactly once, never on initial load', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list(note('backlog')));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  expect(onArrival).not.toHaveBeenCalled();
+
+  mocks.get.mockResolvedValue(list(note('fresh'), note('backlog')));
+  await signal(mocks.providers[0]);
+  expect(onArrival).toHaveBeenCalledTimes(1);
+  expect(onArrival.mock.calls[0][0].map((n: any) => n.internal_notification_id)).toEqual(['fresh']);
+
+  await signal(mocks.providers[0]); // identical list again
+  expect(onArrival).toHaveBeenCalledTimes(1);
+});
+
+it('does not toast unflagged, stale, or already-read arrivals', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  mocks.get.mockResolvedValue(list(
+    note('plain', { toast_on_arrival: false }),
+    note('old', { created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() }),
+    note('read', { is_read: true }),
+  ));
+  await signal(mocks.providers[0]);
+  expect(onArrival).not.toHaveBeenCalled();
+});
+
+it('does not toast on the post-reconnect refresh or a manual refresh, but still marks items seen', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  const provider = mocks.providers[0];
+
+  mocks.get.mockResolvedValue(list(note('missed-while-offline')));
+  await act(async () => { provider.options.onAuthenticated(); });
+  await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+  mocks.get.mockResolvedValue(list(note('manual'), note('missed-while-offline')));
+  await act(async () => { await result.current.refresh(); });
+  expect(onArrival).not.toHaveBeenCalled();
+
+  // A later signal must not treat those as new.
+  await signal(provider);
+  expect(onArrival).not.toHaveBeenCalled();
+});
+
+it('does not toast on fallback polling while the socket is down', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  // Polling runs the same refresh function the hook uses; it is never flagged as a signal.
+  mocks.get.mockResolvedValue(list(note('polled')));
+  await act(async () => { await result.current.refresh(); });
+  expect(onArrival).not.toHaveBeenCalled();
 });

@@ -27,6 +27,7 @@ import {
   MICROSOFT_EMAIL_OAUTH_SCOPES,
 } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
+import { getNonPublicWebhookUrlReason } from '@alga-psa/shared/services/email/webhookBaseUrl';
 import { randomBytes } from 'crypto';
 import { buildMicrosoftEmailRedirectUri } from '@alga-psa/shared/services/email/microsoftRedirectUris';
 import { resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
@@ -671,6 +672,36 @@ export async function GET(request: NextRequest) {
                   // Load credentials and authenticated user email before subscription
                   // This ensures mailbox path auto-detection works correctly
                   await adapter.connect();
+
+                  if (adapter.isSharedOrDelegatedMailbox()) {
+                    const reason = 'Shared or delegated mailbox uses polling delivery';
+                    await new EmailWebhookMaintenanceService().usePollingDelivery({
+                      providerId: provider.id,
+                      tenant: provider.tenant,
+                      reason,
+                    });
+                    console.info('[MS OAuth Callback] Shared or delegated mailbox verified; using polling delivery', {
+                      tenant: provider.tenant,
+                      providerId: provider.id,
+                      reason,
+                    });
+                    return;
+                  }
+
+                  const nonPublicReason = getNonPublicWebhookUrlReason(webhookUrl);
+                  if (nonPublicReason) {
+                    await new EmailWebhookMaintenanceService().usePollingDelivery({
+                      providerId: provider.id,
+                      tenant: provider.tenant,
+                      reason: nonPublicReason,
+                    });
+                    console.info('[MS OAuth Callback] Webhook URL is not publicly reachable; using polling delivery', {
+                      tenant: provider.tenant,
+                      providerId: provider.id,
+                      reason: nonPublicReason,
+                    });
+                    return;
+                  }
 
                   // Context logging before attempting subscription
                   const maskedToken = providerConfig.webhook_verification_token
