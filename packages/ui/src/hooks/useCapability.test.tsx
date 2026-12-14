@@ -13,6 +13,7 @@ vi.mock('next-auth/react', () => {
 });
 
 import { FeatureFlagBootstrapProvider } from '../capability/bootstrapContext';
+import { CAPABILITY_KEYS } from '@alga-psa/core/capability';
 import { useCapability, useServedCapabilities } from './useCapability';
 
 const withBootstrap = (flags: Record<string, boolean | string>) =>
@@ -107,6 +108,13 @@ describe('useServedCapabilities', () => {
       wrapper: withBootstrap({ 'capability:co-managed': false, 'capability:co-managed-seat': true }),
     });
     expect([...result.current]).toEqual(['co-managed-seat']);
+  });
+
+  it('covers every registered capability key, including ticket-conversations', () => {
+    const all = Object.fromEntries(CAPABILITY_KEYS.map((key) => [`capability:${key}`, true]));
+    const { result } = renderHook(() => useServedCapabilities(), { wrapper: withBootstrap(all) });
+    expect([...result.current].sort()).toEqual([...CAPABILITY_KEYS].sort());
+    expect(result.current.has('ticket-conversations')).toBe(true);
   });
 
   it('serves nothing for an admitted-only capability (admission is not serving)', () => {
