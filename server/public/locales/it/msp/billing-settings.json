@@ -2091,5 +2091,31 @@
       "reactivated": "Listino creato.",
       "withdrawn": "Listino ritirato."
     }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay non è abilitato per questo account.",
+      "permissionDenied": "Autorizzazione negata: è richiesto algapay:manage_connection.",
+      "invalidInput": "Richiesta non valida.",
+      "not_found": "Connessione AlgaPay non trovata.",
+      "no_credentials": "La connessione AlgaPay non dispone di credenziali. Avvia o riautorizza la connessione.",
+      "credentials_rejected": "AlgaPay ha rifiutato le credenziali memorizzate. Riautorizza la connessione.",
+      "invalid_state": "Questa azione non è consentita nello stato attuale della connessione.",
+      "identity_mismatch": "La connessione AlgaPay non corrisponde a questa installazione.",
+      "not_connected": "AlgaPay non è connesso.",
+      "connection_unusable": "La connessione AlgaPay non è utilizzabile per questa operazione.",
+      "remote_revoke_pending": "La connessione AlgaPay precedente ha ancora una disconnessione remota in sospeso.",
+      "no_default_merchant": "Nessun esercente AlgaPay predefinito attivo è configurato per questo account.",
+      "mapping_not_active": "Questa associazione esercente non è attiva.",
+      "transfer_reconciliation_pending": "Un trasferimento di installazione è in attesa di riconciliazione.",
+      "immutable_routing": "Le fatture delegate esistenti non possono essere reinstradate a un altro esercente o a un'altra connessione.",
+      "missing_grant": "La connessione AlgaPay non dispone dell'autorizzazione richiesta.",
+      "capability_disabled": "La funzionalità AlgaPay richiesta non è abilitata per questo esercente.",
+      "stale_writer_generation": "Questa installazione è stata sostituita da un'istanza di scrittura autorizzata più recente. Completa il trasferimento di installazione e la riconciliazione.",
+      "connection_revoked": "Questa connessione AlgaPay è stata revocata.",
+      "notConfigured": "AlgaPay non è configurato per questa installazione.",
+      "remote": "Impossibile contattare AlgaPay oppure la richiesta è stata rifiutata. Nessuna modifica applicata.",
+      "failed": "L'azione AlgaPay non è riuscita."
+    }
   }
 }

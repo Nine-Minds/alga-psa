@@ -21,6 +21,16 @@ export interface AlgaPayServerConfig {
 }
 
 /**
+ * Returns true when the required AlgaPay environment variables are present (dark-posture check).
+ * Does not throw when unset so scheduled jobs remain a zero-work no-op on unconnected installs.
+ */
+export function isAlgaPayConfigured(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(env.ALGAPAY_ENVIRONMENT?.trim() && env.ALGAPAY_INSTALLATION_ID?.trim());
+}
+
+/**
  * Reads the AlgaPay client config from server env: ALGAPAY_ENVIRONMENT ('sandbox' | 'live', required),
  * ALGAPAY_BASE_URL (optional) and ALGAPAY_INSTALLATION_ID (required). The pair is validated with
  * validateAlgaPayEnvironmentConfig so live and sandbox identities are never mixed.

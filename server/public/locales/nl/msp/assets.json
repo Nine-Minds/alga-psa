@@ -2584,7 +2584,8 @@
       "user": "Gebruiker",
       "location": "Locatie",
       "asset": "Asset",
-      "client": "Klant"
+      "client": "Klant",
+      "internal": "Intern"
     },
     "acceptance": {
       "pending": "Acceptatie in afwachting",
@@ -2611,7 +2612,9 @@
       "transfer": "Overdragen"
     },
     "badges": {
-      "overdue": "Verlopen"
+      "overdue": "Verlopen",
+      "requested": "Aangevraagd",
+      "rejected": "Afgewezen"
     },
     "states": {
       "open": "Open"
@@ -2703,6 +2706,33 @@
         "checkedIn": "Ingenomen",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP-gebruikers",
+      "contactsGroup": "Bedrijfscontacten",
+      "placeholder": "Selecteer een MSP-gebruiker of bedrijfscontact",
+      "search": "Personen zoeken...",
+      "empty": "Geen interne personen gevonden"
+    },
+    "requests": {
+      "pendingApproval": "Aangevraagd, wacht op goedkeuring",
+      "requestedBy": "Aangevraagd door {{name}}",
+      "approve": "Goedkeuren",
+      "reject": "Afwijzen",
+      "approveSuccess": "Uitgifte goedgekeurd",
+      "approveFailed": "Uitgifte goedkeuren mislukt.",
+      "rejectTitle": "Uitgifteverzoek afwijzen",
+      "rejectNoteLabel": "Reden voor afwijzing",
+      "rejectNoteRequired": "Geef een reden voor het afwijzen van dit verzoek.",
+      "rejectConfirm": "Verzoek afwijzen",
+      "rejectSuccess": "Verzoek afgewezen",
+      "rejectFailed": "Verzoek afwijzen mislukt.",
+      "requestCheckin": "Inname aanvragen",
+      "checkinRequestSuccess": "Inname aangevraagd",
+      "checkinRequestFailed": "Inname aanvragen mislukt.",
+      "checkinPending": "Inname aangevraagd, wacht op een goedkeurder",
+      "checkinRequestedBy": "Inname aangevraagd door {{name}}",
+      "rejectionReason": "Reden: {{note}}"
     }
   },
   "holderEquipment": {

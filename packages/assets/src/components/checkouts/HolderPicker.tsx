@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, HardDrive, MapPin, User, UserCog, type LucideIcon } from 'lucide-react';
+import { Building2, HardDrive, MapPin, User, UserCog, Users, type LucideIcon } from 'lucide-react';
 import {
   isLicensedUserType,
   type CheckoutHolderKind,
@@ -12,6 +12,7 @@ import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSe
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import SearchableSelect, { type SelectOption as SearchableOption } from '@alga-psa/ui/components/SearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -22,6 +23,7 @@ import {
   getClientByIdForAssets,
   getClientContactsForAssets,
   getClientLocationsForAssets,
+  getTenantOwnClientForAssets,
 } from '../../actions/clientLookupActions';
 import { useCustodyUsers } from '../custody/custodyClient';
 import { DEFAULT_CHECKOUT_HOLDER_KINDS, holderKindLabel } from './checkoutUiUtils';
@@ -35,6 +37,7 @@ const KIND_ICONS: Record<CheckoutHolderKind, LucideIcon> = {
 };
 
 const ASSET_PICKER_PAGE_SIZE = 15;
+const INTERNAL_KIND = 'internal' as const;
 
 /** Holder selection value: kind plus holder ID (`id` is empty until a holder is picked). */
 export interface HolderPickerValue {
@@ -64,6 +67,12 @@ export interface HolderPickerProps {
   valueClientId?: string | null;
   /** Lookups only run, and internal state only resets, while active (e.g. a dialog being open). */
   active?: boolean;
+  /**
+   * S25 / F092: adds an "Internal" option to the kind control, one picker that lists MSP users and
+   * contacts of the tenant's own company. The selection still resolves to holder kind `user` or
+   * `contact`. Only meaningful for MSP-owned items; off by default so existing callers are unchanged.
+   */
+  showInternal?: boolean;
 }
 
 /**
@@ -85,6 +94,7 @@ export function HolderPicker({
   valueClientId,
   disabled = false,
   active = true,
+  showInternal = false,
 }: HolderPickerProps) {
   const { t } = useTranslation('msp/assets');
   const isMspOwned = ownership === 'msp';
@@ -101,7 +111,10 @@ export function HolderPicker({
   const [selectedAssetLabel, setSelectedAssetLabel] = useState('');
   const [contacts, setContacts] = useState<IContact[]>([]);
   const [locations, setLocations] = useState<IClientLocation[]>([]);
-  const rawInternalUsers = useCustodyUsers(isOpen && allowedHolderKinds.includes('user'));
+  const internalEnabled = showInternal && isMspOwned;
+  const [internalMode, setInternalMode] = useState(false);
+  const [ownContacts, setOwnContacts] = useState<IContact[]>([]);
+  const rawInternalUsers = useCustodyUsers(isOpen && (allowedHolderKinds.includes('user') || internalEnabled));
 
   // Match validateAndResolveHolder: active licensed MSP users only.
   const eligibleUsers = useMemo(
@@ -114,7 +127,49 @@ export function HolderPicker({
     if (!isOpen) return;
     setTargetClientId('');
     setSelectedAssetLabel('');
+    setInternalMode(false);
   }, [isOpen]);
+
+  // The tenant's own company contacts (contractors, staff without a login) for the Internal group.
+  useEffect(() => {
+    if (!isOpen || !internalEnabled) {
+      setOwnContacts([]);
+      return;
+    }
+    let mounted = true;
+    void (async () => {
+      try {
+        const ownClient = await getTenantOwnClientForAssets();
+        const rows = ownClient?.client_id ? await getClientContactsForAssets(ownClient.client_id) : [];
+        if (mounted) setOwnContacts(Array.isArray(rows) ? rows : []);
+      } catch (err) {
+        console.error('Error loading internal contacts for checkout:', err);
+        if (mounted) setOwnContacts([]);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen, internalEnabled]);
+
+  const internalOptions = useMemo<SearchableOption[]>(() => {
+    const usersGroup = t('assetCheckouts.internal.usersGroup', { defaultValue: 'MSP users' });
+    const contactsGroup = t('assetCheckouts.internal.contactsGroup', { defaultValue: 'Company contacts' });
+    return [
+      ...eligibleUsers.map((user) => ({
+        value: `user:${user.user_id}`,
+        label: [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || '',
+        secondaryLabel: user.email || undefined,
+        group: usersGroup,
+      })),
+      ...ownContacts.map((contact) => ({
+        value: `contact:${contact.contact_name_id}`,
+        label: contact.full_name || contact.email || '',
+        secondaryLabel: contact.email && contact.full_name ? contact.email : undefined,
+        group: contactsGroup,
+      })),
+    ];
+  }, [eligibleUsers, ownContacts, t]);
 
   useEffect(() => {
     if (valueClientId) setTargetClientId(valueClientId);
@@ -227,8 +282,29 @@ export function HolderPicker({
 
   const emit = (next: HolderPickerValue) => onChange(next);
 
+  const handleInternalSelect = () => {
+    if (internalMode) return;
+    setInternalMode(true);
+    setTargetClientId('');
+    setSelectedAssetLabel('');
+    if (holderId || (holderKind !== 'user' && holderKind !== 'contact')) {
+      emit({ kind: 'user', id: '' });
+    }
+  };
+
+  const handleInternalChange = (next: string) => {
+    const separator = next.indexOf(':');
+    const kind = next.slice(0, separator);
+    if (separator < 0 || (kind !== 'user' && kind !== 'contact')) {
+      emit({ kind: holderKind === 'contact' ? 'contact' : 'user', id: '' });
+      return;
+    }
+    emit({ kind, id: next.slice(separator + 1) });
+  };
+
   const handleKindChange = (nextKind: CheckoutHolderKind) => {
-    if (nextKind === holderKind) return;
+    if (nextKind === holderKind && !internalMode) return;
+    setInternalMode(false);
     setTargetClientId('');
     setSelectedAssetLabel('');
     emit({ kind: nextKind, id: !isMspOwned && nextKind === 'client' ? clientId : '' });
@@ -254,11 +330,11 @@ export function HolderPicker({
               role="tablist"
               aria-label={kindHeading}
               className="grid gap-1.5"
-              style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length + (internalEnabled ? 1 : 0)}, minmax(0, 1fr))` }}
             >
               {allowedHolderKinds.map((kind) => {
                 const Icon = KIND_ICONS[kind] ?? User;
-                const active = holderKind === kind;
+                const active = !internalMode && holderKind === kind;
                 return (
                   <button
                     key={kind}
@@ -279,11 +355,48 @@ export function HolderPicker({
                   </button>
                 );
               })}
+              {internalEnabled ? (
+                <button
+                  id={`${id}-kind-${INTERNAL_KIND}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={internalMode}
+                  disabled={saving}
+                  onClick={handleInternalSelect}
+                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    internalMode
+                      ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
+                      : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {t('assetCheckouts.holderKinds.internal', { defaultValue: 'Internal' })}
+                  </span>
+                </button>
+              ) : null}
             </div>
           </div>
 
           <div className="space-y-3">
-            {isMspOwned && (holderKind === 'contact' || holderKind === 'location') ? (
+            {internalEnabled && internalMode ? (
+              <SearchableSelect
+                id={`${id}-internal-picker`}
+                label={t('assetCheckouts.holderKinds.internal', { defaultValue: 'Internal' })}
+                options={internalOptions}
+                value={holderId ? `${holderKind}:${holderId}` : ''}
+                onChange={handleInternalChange}
+                disabled={saving}
+                dropdownMode="overlay"
+                placeholder={t('assetCheckouts.internal.placeholder', {
+                  defaultValue: 'Select an MSP user or company contact',
+                })}
+                searchPlaceholder={t('assetCheckouts.internal.search', { defaultValue: 'Search people...' })}
+                emptyMessage={t('assetCheckouts.internal.empty', { defaultValue: 'No internal people found' })}
+              />
+            ) : null}
+
+            {!(internalEnabled && internalMode) && isMspOwned && (holderKind === 'contact' || holderKind === 'location') ? (
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-target-client-picker`}>
                   {t('assetCheckouts.holderKinds.client', { defaultValue: 'Client' })}
@@ -301,7 +414,7 @@ export function HolderPicker({
               </div>
             ) : null}
 
-            {holderKind === 'contact' ? (
+            {!(internalEnabled && internalMode) && holderKind === 'contact' ? (
               <ContactPicker
                 id={`${id}-contact-picker`}
                 label={t('assetCheckouts.holderKinds.contact', { defaultValue: 'Contact' })}
@@ -321,7 +434,7 @@ export function HolderPicker({
               />
             ) : null}
 
-            {holderKind === 'user' ? (
+            {!(internalEnabled && internalMode) && holderKind === 'user' ? (
               <UserPicker
                 id={`${id}-user-picker`}
                 label={t('assetCheckouts.holderKinds.user', { defaultValue: 'User' })}
@@ -339,7 +452,7 @@ export function HolderPicker({
               />
             ) : null}
 
-            {holderKind === 'location' ? (
+            {!(internalEnabled && internalMode) && holderKind === 'location' ? (
               <CustomSelect
                 id={`${id}-location-picker`}
                 label={t('assetCheckouts.holderKinds.location', { defaultValue: 'Location' })}
@@ -359,7 +472,7 @@ export function HolderPicker({
               />
             ) : null}
 
-            {holderKind === 'asset' ? (
+            {!(internalEnabled && internalMode) && holderKind === 'asset' ? (
               <AsyncSearchableSelect
                 id={`${id}-asset-picker`}
                 label={t('assetCheckouts.holderKinds.asset', { defaultValue: 'Asset' })}
@@ -386,7 +499,7 @@ export function HolderPicker({
               />
             ) : null}
 
-            {holderKind === 'client' ? (
+            {!(internalEnabled && internalMode) && holderKind === 'client' ? (
               isMspOwned ? (
                 <div className="space-y-1.5">
                   <Label htmlFor={`${id}-client-picker`}>

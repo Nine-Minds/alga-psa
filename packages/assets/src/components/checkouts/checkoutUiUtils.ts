@@ -1,4 +1,6 @@
 import type {
+  AssetCheckoutRecord,
+  AssetCheckoutViewer,
   AssetStatus,
   CheckoutAcceptanceState,
   CheckoutHolderKind,
@@ -164,4 +166,48 @@ export function checkoutSourceLabel(t: TranslateFn, source: CheckoutSource): str
     staging: 'Staging',
   };
   return t(`assetCheckouts.sources.${source}`, { defaultValue: defaults[source] ?? source });
+}
+
+/** What the signed-in user can do with a `requested` checkout (S25 / PRD A10). */
+export type RequestedCheckoutControl = 'approve' | 'pending' | 'badge_only';
+
+/**
+ * Mirrors the engine's separation of duties for display only (`assertActorCanApproveCheckout`):
+ * the requester sees a pending state, an approver who is neither requester nor the user holder
+ * sees Approve/Reject, everyone else sees the badge. The server stays the authority.
+ */
+export function requestedCheckoutControl(
+  checkout: Pick<AssetCheckoutRecord, 'state' | 'requested_by' | 'holder_kind' | 'holder_id'>,
+  viewer: AssetCheckoutViewer | null | undefined
+): RequestedCheckoutControl | null {
+  if (checkout.state !== 'requested') return null;
+  if (!viewer) return 'badge_only';
+  if (checkout.requested_by && checkout.requested_by === viewer.user_id) return 'pending';
+  const heldByViewer = checkout.holder_kind === 'user' && checkout.holder_id === viewer.user_id;
+  if (viewer.can_approve && !heldByViewer) return 'approve';
+  return 'badge_only';
+}
+
+/** What the signed-in user sees for an open checkout under strict custody (S25 / PRD A11). */
+export type StrictCustodyControl =
+  | 'none'
+  /** Holder, no request yet: Request check-in. */
+  | 'request_checkin'
+  /** Holder, request already made: waiting for an approver. */
+  | 'checkin_pending'
+  /** Approver who is not the holder, request made: "Check-in requested by X" + Check in. */
+  | 'approver_checkin'
+  /** Strict custody blocks this viewer from closing the checkout (holder, or non-approver with a pending request). */
+  | 'blocked';
+
+export function strictCustodyControl(
+  checkout: Pick<AssetCheckoutRecord, 'state' | 'holder_kind' | 'holder_id' | 'checkin_requested_by'>,
+  viewer: AssetCheckoutViewer | null | undefined
+): StrictCustodyControl {
+  if (!viewer?.strict_custody || checkout.state !== 'open') return 'none';
+  const heldByViewer = checkout.holder_kind === 'user' && checkout.holder_id === viewer.user_id;
+  const requested = Boolean(checkout.checkin_requested_by);
+  if (heldByViewer) return requested ? 'checkin_pending' : 'request_checkin';
+  if (requested) return viewer.can_approve ? 'approver_checkin' : 'blocked';
+  return 'none';
 }

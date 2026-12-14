@@ -508,6 +508,13 @@ export const billingNavigationSections: NavigationSection[] = [
       { name: 'Billing Cycles', translationKey: 'nav.billing.billingCycles', icon: CalendarClock, href: '/msp/billing?tab=billing-cycles' },
       { name: 'Service Periods', translationKey: 'nav.billing.servicePeriods', icon: CalendarClock, href: '/msp/billing?tab=service-periods' },
       { name: 'Credits', translationKey: 'nav.billing.credits', icon: Coins, href: '/msp/billing/credits' },
+      {
+        name: 'Payments',
+        translationKey: 'nav.billing.payments',
+        icon: CreditCard,
+        href: '/msp/billing?tab=payments',
+        requiredPermission: 'algapay:manage_connection',
+      },
     ]
   },
   {

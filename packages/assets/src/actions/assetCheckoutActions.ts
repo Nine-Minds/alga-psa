@@ -14,6 +14,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   AssetCheckoutRecord,
   AssetCheckoutsResult,
+  AssetCheckoutViewer,
   Checkout,
   CheckoutAcceptanceState,
   CheckoutHolderKind,
@@ -42,6 +43,7 @@ import {
   type RejectCheckoutResult,
   type RequestCheckinResult,
 } from '@alga-psa/shared/models/assetCheckoutModel';
+import { isStrictCustodyEnabled } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { isClientInAssetReadScope } from '../lib/assetClientReadAuthorization';
@@ -136,6 +138,11 @@ export const getAssetCheckouts = withAuth(async (
       }
 
       const db = tenantDb(trx, tenant);
+      const viewer: AssetCheckoutViewer = {
+        user_id: user.user_id,
+        can_approve: await hasPermission(user, 'asset_checkout', 'approve', trx),
+        strict_custody: await isStrictCustodyEnabled(trx, tenant),
+      };
       const rows = await db
         .table('checkouts')
         .where({ item_kind: 'asset', item_id: normalizedAssetId })
@@ -169,7 +176,7 @@ export const getAssetCheckouts = withAuth(async (
         );
 
       if (rows.length === 0) {
-        return { open_checkout: null, checkouts: [] };
+        return { open_checkout: null, checkouts: [], viewer };
       }
 
       const contactIds = new Set<string>();
@@ -382,6 +389,7 @@ export const getAssetCheckouts = withAuth(async (
       return {
         open_checkout: openCheckout,
         checkouts,
+        viewer,
       };
     });
   } catch (error) {

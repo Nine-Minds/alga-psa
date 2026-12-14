@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import useSWR from 'swr';
 import { ArrowLeftRight, LogIn, LogOut, Pencil } from 'lucide-react';
-import type { AssetCheckoutRecord } from '@alga-psa/types';
+import type { AssetCheckoutRecord, AssetCheckoutViewer } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -14,11 +14,13 @@ import { CheckoutHolderChip } from './CheckoutHolderChip';
 import { CheckInDialog } from './CheckInDialog';
 import { CheckOutDialog } from './CheckOutDialog';
 import { EditExpectedCheckinDialog } from './EditExpectedCheckinDialog';
+import { RequestCheckinButton, RequestedCheckoutControls } from './CheckoutRequestControls';
 import {
   acceptanceBadgeVariant,
   acceptanceStateLabel,
   assetCheckoutsCacheKey,
   formatExpectedCheckinDate,
+  strictCustodyControl,
 } from './checkoutUiUtils';
 
 export interface AssetHolderRowProps {
@@ -33,6 +35,9 @@ export interface AssetHolderRowProps {
   sharedWorkspace?: { group_id: string; name: string; user_count: number } | null;
   /** Optional override for controlled rendering/testing; when omitted, reads via SWR. */
   openCheckoutOverride?: AssetCheckoutRecord | null;
+  /** Optional overrides for controlled rendering/testing (S25); used with `openCheckoutOverride`. */
+  pendingCheckoutOverride?: AssetCheckoutRecord | null;
+  viewerOverride?: AssetCheckoutViewer | null;
 }
 
 /**
@@ -51,6 +56,8 @@ export function AssetHolderRow({
   currentStatus,
   sharedWorkspace,
   openCheckoutOverride,
+  pendingCheckoutOverride,
+  viewerOverride,
 }: AssetHolderRowProps) {
   const { t } = useTranslation('msp/assets');
   const { canUpdate } = useAssetSurfaceControls();
@@ -84,6 +91,17 @@ export function AssetHolderRow({
 
   const openCheckout =
     openCheckoutOverride !== undefined ? openCheckoutOverride : (data?.open_checkout ?? null);
+  // S25: a checkout waiting for approval (`state='requested'`) is shown as the holder until it is approved or rejected.
+  const pendingCheckout =
+    pendingCheckoutOverride !== undefined
+      ? pendingCheckoutOverride
+      : (data?.checkouts.find((entry) => entry.state === 'requested' && !entry.checked_in_at) ?? null);
+  const viewer = viewerOverride !== undefined ? viewerOverride : (data?.viewer ?? null);
+  const shownCheckout = openCheckout ?? pendingCheckout;
+  const custody = openCheckout ? strictCustodyControl(openCheckout, viewer) : 'none';
+  // Under strict custody the holder can never close their own checkout, and a pending check-in
+  // request can only be closed by an approver (the engine enforces both).
+  const canCloseOpenCheckout = custody === 'none' || custody === 'approver_checkin';
   const formattedDueDate = openCheckout ? formatExpectedCheckinDate(openCheckout.expected_checkin_at) : null;
   const acceptanceVariant = openCheckout ? acceptanceBadgeVariant(openCheckout.acceptance_state) : null;
   const itemSummary = [assetName, assetTag].filter(Boolean).join(' · ') || undefined;
@@ -97,13 +115,13 @@ export function AssetHolderRow({
           </span>
           <div className="flex flex-col items-end gap-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0 max-w-full">
-              {openCheckout ? (
+              {shownCheckout ? (
                 <CheckoutHolderChip
                   id="asset-holder-chip"
-                  holderKind={openCheckout.holder_kind}
-                  holderId={openCheckout.holder_id}
-                  holderName={openCheckout.holder_name}
-                  holderClientId={openCheckout.holder_client_id}
+                  holderKind={shownCheckout.holder_kind}
+                  holderId={shownCheckout.holder_id}
+                  holderName={shownCheckout.holder_name}
+                  holderClientId={shownCheckout.holder_client_id}
                   revalidateAssetId={assetId}
                 />
               ) : (
@@ -118,6 +136,7 @@ export function AssetHolderRow({
               {canUpdate ? (
                 openCheckout ? (
                   <div className="flex items-center gap-1 flex-shrink-0">
+                    {canCloseOpenCheckout ? (
                     <Button
                       id="asset-transfer-button"
                       type="button"
@@ -132,6 +151,8 @@ export function AssetHolderRow({
                       <ArrowLeftRight className="h-3 w-3 mr-1" aria-hidden="true" />
                       {t('assetCheckouts.actions.transfer', { defaultValue: 'Transfer' })}
                     </Button>
+                    ) : null}
+                    {custody === 'none' ? (
                     <Button
                       id="asset-checkin-button"
                       type="button"
@@ -143,8 +164,9 @@ export function AssetHolderRow({
                       <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
                       {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
                     </Button>
+                    ) : null}
                   </div>
-                ) : (
+                ) : pendingCheckout ? null : (
                   <Button
                     id="asset-checkout-button"
                     type="button"
@@ -162,6 +184,80 @@ export function AssetHolderRow({
                 )
               ) : null}
             </div>
+
+            {pendingCheckout && !openCheckout ? (
+              <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+                <Badge id="asset-holder-requested-badge" variant="warning" size="sm">
+                  {t('assetCheckouts.badges.requested', { defaultValue: 'Requested' })}
+                </Badge>
+                {pendingCheckout.requested_by_name ? (
+                  <span id="asset-holder-requested-by" className="text-[rgb(var(--color-text-500))]">
+                    {t('assetCheckouts.requests.requestedBy', {
+                      defaultValue: 'Requested by {{name}}',
+                      name: pendingCheckout.requested_by_name,
+                    })}
+                  </span>
+                ) : null}
+                <RequestedCheckoutControls
+                  idPrefix="asset-holder"
+                  assetId={assetId}
+                  checkout={pendingCheckout}
+                  viewer={viewer}
+                  canUpdate={canUpdate}
+                />
+              </div>
+            ) : null}
+
+            {openCheckout && custody === 'request_checkin' ? (
+              <div className="flex items-center justify-end">
+                <RequestCheckinButton
+                  idPrefix="asset-holder"
+                  assetId={assetId}
+                  checkoutId={openCheckout.checkout_id}
+                />
+              </div>
+            ) : null}
+
+            {openCheckout && custody === 'checkin_pending' ? (
+              <span id="asset-holder-checkin-pending" className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('assetCheckouts.requests.checkinPending', {
+                  defaultValue: 'Check-in requested, awaiting an approver',
+                })}
+              </span>
+            ) : null}
+
+            {openCheckout && custody === 'blocked' ? (
+              <span id="asset-holder-checkin-requested" className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('assetCheckouts.requests.checkinRequestedBy', {
+                  defaultValue: 'Check-in requested by {{name}}',
+                  name: openCheckout.checkin_requested_by_name ?? '',
+                })}
+              </span>
+            ) : null}
+
+            {openCheckout && custody === 'approver_checkin' ? (
+              <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
+                <span id="asset-holder-checkin-requested" className="text-[rgb(var(--color-text-700))]">
+                  {t('assetCheckouts.requests.checkinRequestedBy', {
+                    defaultValue: 'Check-in requested by {{name}}',
+                    name: openCheckout.checkin_requested_by_name ?? '',
+                  })}
+                </span>
+                {canUpdate ? (
+                  <Button
+                    id="asset-holder-checkin-requested-checkin-button"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-xs flex-shrink-0"
+                    onClick={() => setCheckInOpen(true)}
+                  >
+                    <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                    {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             {openCheckout && (formattedDueDate || openCheckout.is_overdue || acceptanceVariant || canUpdate) ? (
               <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs">
@@ -225,6 +321,7 @@ export function AssetHolderRow({
           clientName={clientName}
           ownership={ownership}
           transfer={checkOutTransfer}
+          showInternalHolders
           itemSummary={itemSummary}
         />
       ) : null}
