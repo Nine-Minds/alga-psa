@@ -54,9 +54,16 @@ vi.mock('@alga-psa/billing/models/contractLineFixedConfig', () => ({
   default: class ContractLineFixedConfig {},
 }));
 
-vi.mock('@alga-psa/billing/services', () => ({
-  ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
-}));
+vi.mock('@alga-psa/billing/services', async () => {
+  const { ContractTemplateLineNotFoundError, ContractTemplateLineValidationError } = await import(
+    '@alga-psa/billing/repositories/contractTemplateLineRepository'
+  );
+  return {
+    ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+    ContractTemplateLineNotFoundError,
+    ContractTemplateLineValidationError,
+  };
+});
 
 vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishEvent: vi.fn(),
@@ -673,5 +680,131 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     expect(inserted).toHaveLength(1);
     expect(inserted[0]).toMatchObject({ minimum_billable_time: 0, round_up_to_nearest: 0 });
+  });
+
+  it('T011c: assignPlanToClient resolves template lines without triggering assertNotContractTemplateLine while getById still blocks them', async () => {
+    const knex = ((table: string) => {
+      if (table === 'contract_template_lines') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_id: 'template-contract-1',
+              template_line_id: 'template-line-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      throw new Error(`Unexpected root knex table ${table}`);
+    }) as any;
+
+    const trx = ((table: string) => {
+      if (table === 'contract_template_lines') {
+        throw new Error('assignPlanToClient must not invoke assertNotContractTemplateLine');
+      }
+
+      if (table === 'client_contracts') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              template_contract_id: 'template-contract-1',
+              contract_id: 'live-contract-1',
+            };
+          },
+        };
+        return builder;
+      }
+
+      if (table === 'contract_lines') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return {
+              contract_line_id: 'template-line-1',
+              contract_line_name: 'Template Line',
+              description: 'Template description',
+              billing_frequency: 'monthly',
+              contract_line_type: 'Fixed',
+              service_category: 'managed-services',
+              billing_timing: 'arrears',
+              cadence_owner: 'client',
+              custom_rate: 175,
+              display_order: 0,
+              enable_proration: false,
+              enable_overtime: false,
+              overtime_rate: null,
+              overtime_threshold: null,
+              enable_after_hours_rate: false,
+              after_hours_multiplier: null,
+            };
+          },
+          insert() {
+            return builder;
+          },
+          async returning() {
+            return [{ contract_line_id: 'new-line-1', contract_id: 'live-contract-1' }];
+          },
+        };
+        return builder;
+      }
+
+      if (table === 'contracts as ct') {
+        const builder = {
+          where() {
+            return builder;
+          },
+          async first() {
+            return { billing_cycle: 'monthly' };
+          },
+        };
+        return builder;
+      }
+
+      throw new Error(`Unexpected table ${table}`);
+    }) as any;
+
+    withTransaction.mockImplementation(async (receivedKnex, callback) => {
+      expect(receivedKnex).toBe(knex);
+      return callback(trx);
+    });
+
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex });
+    vi.spyOn(service as any, 'validateClientExists').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'validateNoOverlappingAssignments').mockResolvedValue(undefined);
+    vi.spyOn(service as any, 'generateClientPlanLinks').mockReturnValue([]);
+
+    const response = await service.assignPlanToClient(
+      {
+        client_contract_id: 'client-contract-1',
+        client_id: 'client-1',
+        contract_line_id: 'template-line-1',
+        start_date: '2026-03-20',
+        end_date: null,
+        custom_rate: null,
+      } as any,
+      context,
+    );
+
+    expect(response.client_contract_line_id).toBe('new-line-1');
+
+    await expect(service.getById('template-line-1', context)).rejects.toMatchObject({
+      statusCode: 409,
+      details: {
+        code: 'CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT',
+      },
+    });
   });
 });

@@ -94,6 +94,7 @@
     "@alga-psa/integrations": "*",
     "@alga-psa/inventory": "*",
     "@alga-psa/migration-sdk": "*",
+    "@alga-psa/migration-sources": "*",
     "@alga-psa/migration-spec": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/scheduling": "*",

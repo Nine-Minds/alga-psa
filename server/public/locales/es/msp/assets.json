@@ -2623,7 +2623,22 @@
     "holderRow": {
       "heldBy": "En poder de",
       "available": "Disponible",
-      "dueDate": "Vence {{date}}"
+      "dueDate": "Vence {{date}}",
+      "editDueDate": "Editar la fecha prevista de devolución",
+      "editDueDateShort": "Editar",
+      "setDueDate": "Establecer fecha límite"
+    },
+    "editExpectedCheckin": {
+      "title": "Editar devolución prevista",
+      "dateLabel": "Fecha prevista de devolución",
+      "heldBy": "En poder de:",
+      "submit": "Guardar",
+      "submitting": "Guardando...",
+      "success": "Fecha prevista de devolución actualizada",
+      "errors": {
+        "dateRequired": "Elija una fecha prevista de devolución.",
+        "failed": "No se pudo actualizar la fecha prevista de devolución."
+      }
     },
     "checkOut": {
       "title": "Entregar activo",

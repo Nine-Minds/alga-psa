@@ -154,6 +154,13 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/tests/renewalDraftClone.db.test.ts',
   'packages/jobs/tests/autoRenewalExtension.db.test.ts',
   'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
+  // Contract template line API/editor alignment (PR #4651) persists and exposes
+  // billing_cycle_alignment through the canonical template-line repository and REST API.
+  'packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx',
+  'packages/billing/src/lib/billing/contractLineUpdate.ts',
+  'packages/billing/src/repositories/contractTemplateLineRepository.ts',
+  'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
+  'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -477,6 +484,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/integration/billing/pricebookCatalogPricing.integration.test.ts',
   'server/src/test/unit/PriceBooksTab.i18n.test.tsx',
   'server/src/test/unit/PriceBooksTab.reactivationImpact.test.tsx',
+  // Recurring invoice service-principal API integration test (PR #4651) seeds
+  // persisted service-period boundaries to verify preview/generation end to end.
+  'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the

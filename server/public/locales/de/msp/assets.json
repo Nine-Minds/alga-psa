@@ -2623,7 +2623,22 @@
     "holderRow": {
       "heldBy": "Ausgegeben an",
       "available": "Verfügbar",
-      "dueDate": "Fällig am {{date}}"
+      "dueDate": "Fällig am {{date}}",
+      "editDueDate": "Erwartetes Rückgabedatum bearbeiten",
+      "editDueDateShort": "Bearbeiten",
+      "setDueDate": "Fälligkeitsdatum festlegen"
+    },
+    "editExpectedCheckin": {
+      "title": "Erwartete Rückgabe bearbeiten",
+      "dateLabel": "Erwartetes Rückgabedatum",
+      "heldBy": "Gehalten von:",
+      "submit": "Speichern",
+      "submitting": "Wird gespeichert...",
+      "success": "Erwartetes Rückgabedatum aktualisiert",
+      "errors": {
+        "dateRequired": "Wählen Sie ein erwartetes Rückgabedatum.",
+        "failed": "Das erwartete Rückgabedatum konnte nicht aktualisiert werden."
+      }
     },
     "checkOut": {
       "title": "Asset ausgeben",

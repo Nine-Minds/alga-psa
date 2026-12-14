@@ -1,0 +1,3368 @@
+{
+  "page": {
+    "title": "Werkvloeie"
+  },
+  "nav": {
+    "designer": "Ontwerper",
+    "runs": "Uitvoerings",
+    "control": "Werkvloeibeheer",
+    "tasks": "Take"
+  },
+  "sections": {
+    "definitions": "Werkvloeidefinisies",
+    "runStudio": "Uitvoeringstudio"
+  },
+  "empty": {
+    "title": "Geen werkvloeie gevind nie",
+    "description": "Werkvloeie verskyn hier sodra hulle geskep is."
+  },
+  "filters": {
+    "allStatuses": "Alle statusse",
+    "allLevels": "Alle vlakke",
+    "allTypes": "Alle tipes"
+  },
+  "actions": {
+    "create": "Skep werkvloei",
+    "open": "Maak oop",
+    "close": "Sluit",
+    "print": "Druk",
+    "printOptions": "Drukopsies",
+    "printSelected": "Druk seleksie ({{count}})"
+  },
+  "runList": {
+    "shareTooltip": "Druk en voer uit",
+    "quickRanges": {
+      "last24h": "Afgelope 24 h",
+      "last7d": "Afgelope 7 d"
+    },
+    "summary": {
+      "total": "Totaal",
+      "activeWorkflows": "Aktiewe werkvloeie",
+      "runCount": "Uitvoerings: {{count}}"
+    },
+    "filters": {
+      "all": "Alles",
+      "allWorkflows": "Alle werkvloeie",
+      "searchLabel": "Uitvoerings-ID of korrelasiesleutel",
+      "searchPlaceholder": "Soek volgens uitvoerings-ID of korrelasiesleutel",
+      "statusLabel": "Status",
+      "workflowLabel": "Werkvloei",
+      "versionLabel": "Werkvloeiweergawe",
+      "versionPlaceholder": "Enige weergawe",
+      "fromLabel": "Vanaf",
+      "toLabel": "Tot",
+      "sortLabel": "Sorteer"
+    },
+    "actions": {
+      "applyFilters": "Pas filters toe",
+      "reset": "Stel terug",
+      "viewLatestRun": "Bekyk jongste uitvoering",
+      "runNow": "Voer nou uit",
+      "exportCsv": "Voer CSV uit",
+      "refresh": "Verfris",
+      "details": "Besonderhede",
+      "loadMore": "Laai meer",
+      "preview": "Voorskou"
+    },
+    "table": {
+      "runId": "Uitvoerings-ID",
+      "workflow": "Werkvloei",
+      "version": "Weergawe",
+      "tenant": "Huurder",
+      "triggerPayload": "Snellerdatalading",
+      "status": "Status",
+      "started": "Begin",
+      "updated": "Bygewerk",
+      "duration": "Tydsduur",
+      "emptyValue": "—",
+      "trigger": {
+        "manual": "Handmatig",
+        "mapped": "Gekarteer",
+        "identity": "Identiteit"
+      }
+    },
+    "states": {
+      "loading": "Laai werkvloei-uitvoerings...",
+      "empty": "Geen werkvloei-uitvoerings pas by die huidige filters nie."
+    },
+    "bulk": {
+      "cancelTitle": "Kanselleer geselekteerde uitvoerings",
+      "cancelMessage": "Wil u die gekose uitvoerings ({{count}}) kanselleer? Dit kan nie ongedaan gemaak word nie.",
+      "reasonLabel": "Rede",
+      "cancelReasonPlaceholder": "Gee ’n rede vir kansellasie",
+      "cancelConfirm": "Kanselleer uitvoerings",
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "cancel": "Kanselleer uitvoerings",
+        "clear": "Maak seleksie skoon"
+      }
+    },
+    "toasts": {
+      "loadRunsFailed": "Kon nie werkvloei-uitvoerings laai nie.",
+      "selectWorkflowForLatestRun": "Kies ’n werkvloei om die jongste uitvoering daarvan te sien.",
+      "noRunsFoundForWorkflow": "Geen uitvoerings vir dié werkvloei gevind nie.",
+      "loadLatestRunFailed": "Kon nie die jongste uitvoering laai nie.",
+      "selectWorkflowToRun": "Kies ’n werkvloei om uit te voer.",
+      "exportReady": "Die lêer met uitvoeringsdata is gereed.",
+      "exportFailed": "Kon nie ’n uitvoerlêer vir die uitvoerings skep nie.",
+      "selectRunsForBulkAction": "Kies uitvoerings om hierdie aksie uit te voer.",
+      "bulkReasonTooShort": "Die rede moet minstens 3 karakters bevat.",
+      "noEligibleRuns": "Geen geselekteerde uitvoerings kwalifiseer vir dié aksie nie.",
+      "bulkCancelFailedCount": "Aantal uitvoerings wat nie gekanselleer kon word nie: {{count}}.",
+      "bulkCancelSuccessCount": "Uitvoerings gekanselleer: {{count}}.",
+      "bulkSkippedIneligibleCount": "Aantal uitvoerings oorgeslaan omdat hulle nie kwalifiseer nie: {{count}}.",
+      "bulkActionFailed": "Grootmaataksie het misluk."
+    },
+    "print": {
+      "title": "Werkvloei-uitvoerings",
+      "selectedTitle": "Geselekteerde werkvloei-uitvoerings",
+      "subtitle": "Uitvoerings: {{count}}",
+      "noRuns": "Geen werkvloei-uitvoerings om te druk nie",
+      "columns": {
+        "run": "Uitvoering",
+        "workflow": "Werkvloei",
+        "version": "Weergawe",
+        "status": "Status",
+        "started": "Begin",
+        "updated": "Bygewerk",
+        "duration": "Tydsduur"
+      },
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme om in te sluit wanneer u werkvloei-uitvoerings druk."
+      }
+    },
+    "preview": {
+      "close": "Sluit",
+      "next": "Volgende",
+      "openFullPage": "Maak volledige bladsy oop",
+      "position": "Gelaaide uitvoerings: {{current}} van {{total}}",
+      "previous": "Vorige",
+      "selectedRun": "Geselekteerde uitvoering",
+      "title": "Voorskou van uitvoering"
+    }
+  },
+  "runDetails": {
+    "common": {
+      "emptyValue": "—"
+    },
+    "header": {
+      "runIdLabel": "Uitvoerings-ID",
+      "workflowIdLabel": "Werkvloei-ID:",
+      "triggerLabel": "Sneller:",
+      "workflowTriggerLabel": "Werkvloeisneller:"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "export": "Voer uit",
+      "replay": "Herhaal",
+      "close": "Sluit",
+      "view": "Bekyk",
+      "apply": "Pas toe",
+      "reset": "Stel terug",
+      "exportCsv": "Voer CSV uit",
+      "loadMore": "Laai meer",
+      "exportAuditCsv": "Voer oudit-CSV uit"
+    },
+    "summary": {
+      "statusLabel": "Status",
+      "startedLabel": "Begin",
+      "updatedLabel": "Bygewerk",
+      "completedLabel": "Voltooi",
+      "triggerLabel": "Sneller",
+      "scheduleStateLabel": "Skeduletoestand",
+      "scheduledForLabel": "Geskeduleer vir",
+      "cronLabel": "Cron",
+      "nodePathLabel": "Noduspad:",
+      "eventTypeLabel": "Gebeurtenistipe:",
+      "triggerPayloadSchemaLabel": "Skema vir snellerdatalading:",
+      "mapped": "Gekarteer",
+      "identity": "Identiteit",
+      "runErrorFallback": "Uitvoeringsfout",
+      "errorCategoryFallback": "Fout",
+      "technicalDetailLabel": "Tegniese besonderheid:",
+      "runSourceLabel": "Uitvoeringsbron"
+    },
+    "stepTimeline": {
+      "title": "Tydlyn van stappe",
+      "description": "Pogings, tydsduur en foute per stap.",
+      "loading": "Laai tans...",
+      "stepStatusLabel": "Stapstatus",
+      "nodeTypeLabel": "Nodustipe",
+      "collapseNestedLabel": "Vou geneste blokke in",
+      "columns": {
+        "stepPath": "Stappad",
+        "type": "Tipe",
+        "status": "Status",
+        "attempt": "Poging",
+        "duration": "Tydsduur",
+        "nextRetry": "Volgende herpoging",
+        "started": "Begin",
+        "error": "Fout",
+        "action": "Aksie"
+      },
+      "empty": "Nog geen stapgeskiedenis nie.",
+      "neverStarted": "Hierdie uitvoering het nooit die werkvloeienjin bereik nie. Geen stappe is dus uitgevoer nie."
+    },
+    "stepDetails": {
+      "title": "Stapbesonderhede",
+      "statusLabel": "Status",
+      "attemptLabel": "Poging",
+      "startedLabel": "Begin",
+      "completedLabel": "Voltooi",
+      "durationLabel": "Tydsduur",
+      "nodeTypeLabel": "Nodustipe",
+      "definitionStepIdLabel": "Stap-ID in definisie",
+      "nextRetryLabel": "Volgende herpoging",
+      "errorTitle": "Fout",
+      "stepErrorFallback": "Stapfout",
+      "errorCategoryFallback": "Fout",
+      "technicalDetailLabel": "Tegniese besonderheid:"
+    },
+    "waitHistory": {
+      "title": "Waggeskiedenis",
+      "eventLine": "Gebeurtenis: {{event}} · Sleutel: {{key}} · Filters: {{count}}",
+      "timeLine": "Modus: {{mode}} · Geskeduleerde hervatting: {{scheduledResume}}",
+      "timeoutLine": "Tydlimiet: {{timeout}} · Afgehandel: {{resolved}}"
+    },
+    "envelope": {
+      "title": "Omhulseldata",
+      "description": "Datalading, veranderlikes, metadata en fout uit die jongste momentopname.",
+      "redactedNotice": "Versteekte waardes word as {{marker}} aangedui.",
+      "noSnapshot": "Geen momentopname beskikbaar nie.",
+      "tabs": {
+        "payload": "Datalading",
+        "vars": "Veranderlikes",
+        "meta": "Metadata",
+        "error": "Fout",
+        "raw": "Onverwerk"
+      }
+    },
+    "invocations": {
+      "title": "Aksieoproepe",
+      "redactedNotice": "Versteekte waardes word as {{marker}} aangedui.",
+      "empty": "Geen aksieoproepe vir hierdie stap aangeteken nie.",
+      "attemptLine": "Poging {{count}}",
+      "durationLine": "Tydsduur: {{duration}}",
+      "sizeLine": "Invoergrootte: {{inputSize}}{{inputSuffix}} · Uitvoergrootte: {{outputSize}}{{outputSuffix}}",
+      "truncatedSuffix": " (afgekap)",
+      "inputLabel": "Invoer",
+      "outputLabel": "Uitvoer"
+    },
+    "logs": {
+      "title": "Uitvoeringslogboeke",
+      "description": "Bedryfsgebeurtenisse wat vir hierdie uitvoering aangeteken is.",
+      "searchLabel": "Soek",
+      "searchPlaceholder": "Soek in logboekboodskappe",
+      "levelLabel": "Vlak",
+      "empty": "Geen logboekinskrywings gevind nie.",
+      "columns": {
+        "timestamp": "Tydstempel",
+        "level": "Vlak",
+        "message": "Boodskap",
+        "step": "Stap",
+        "event": "Gebeurtenis",
+        "correlation": "Korrelasie"
+      },
+      "loading": "Laai logboeke..."
+    },
+    "audit": {
+      "title": "Ouditspoor",
+      "description": "Administratiewe aksies vir hierdie uitvoering.",
+      "empty": "Nog geen ouditinskrywings nie.",
+      "systemUser": "stelsel",
+      "columns": {
+        "timestamp": "Tydstempel",
+        "operation": "Bewerking",
+        "user": "Gebruiker",
+        "details": "Besonderhede"
+      },
+      "loading": "Laai ouditspoor...",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "dialogs": {
+      "reasonLabel": "Rede",
+      "cancelTitle": "Kanselleer werkvloei-uitvoering",
+      "cancelMessage": "Kanselleer hierdie werkvloei-uitvoering? Dit kan nie ongedaan gemaak word nie.",
+      "cancelReasonPlaceholder": "Gee ’n rede vir kansellasie",
+      "cancelConfirm": "Kanselleer uitvoering",
+      "replayTitle": "Herhaal werkvloei-uitvoering",
+      "replayMessage": "Herhaal hierdie uitvoering met ’n nuwe datalading.",
+      "replayReasonPlaceholder": "Gee ’n rede vir die herhaling",
+      "payloadLabel": "Datalading (JSON)",
+      "replayConfirm": "Herhaal uitvoering"
+    },
+    "toasts": {
+      "loadRunDetailsFailed": "Kon nie uitvoeringsbesonderhede laai nie.",
+      "loadLogsFailed": "Kon nie logboeke laai nie.",
+      "loadAuditLogsFailed": "Kon nie ouditlogboeke laai nie.",
+      "logExportReady": "Die uitvoerlêer met logboeke is gereed.",
+      "exportLogsFailed": "Kon nie logboeke uitvoer nie.",
+      "reasonTooShort": "Die rede moet minstens 3 karakters bevat.",
+      "runCanceled": "Uitvoering gekanselleer",
+      "cancelRunFailed": "Kon nie die uitvoering kanselleer nie.",
+      "runExportReady": "Die lêer met uitvoeringsdata is gereed.",
+      "exportRunFailed": "Kon nie ’n uitvoerlêer vir die uitvoering skep nie.",
+      "replayPayloadInvalid": "Die datalading vir die herhaling moet geldige JSON wees.",
+      "runReplayStarted": "Die herhaling het begin.",
+      "replayRunFailed": "Kon nie die uitvoering herhaal nie.",
+      "auditExportReady": "Die oudituitvoerlêer is gereed.",
+      "exportAuditLogsFailed": "Kon nie ouditlogboeke uitvoer nie."
+    },
+    "queuedWarning": {
+      "title": "Op die waglys vir ’n werkvloeiverwerker",
+      "description": "Hierdie uitvoering het meer as ’n minuut gelede begin, maar daar is nog geen stappe uitgevoer nie. Maak seker dat die werkvloeiverwerkingsdiens aan die gang is en aan Temporal gekoppel is."
+    }
+  },
+  "runDialog": {
+    "title": "Voer werkvloei uit",
+    "description": "Verskaf ’n kunsmatige datalading om ’n voorskou van ’n werkvloei te sien en dit uit te voer.",
+    "descriptionEvent": "Gebeurtenis: {{name}}.",
+    "draftWarning": "Die konsepweergawe verskil van die gepubliseerde weergawe (v{{version}}).",
+    "concurrencyLimit": "Maksimum aantal gelyktydige uitvoerings: {{count}}.",
+    "common": {
+      "emptyValue": "—"
+    },
+    "actions": {
+      "addField": "Voeg veld by",
+      "addItem": "Voeg item by",
+      "cloneLatestRun": "Kloon jongste uitvoering",
+      "close": "Sluit",
+      "copyPayload": "Kopieer datalading",
+      "formBuilder": "Vormbouer",
+      "hide": "Versteek",
+      "jsonEditor": "JSON-redigeerder",
+      "openEventCatalog": "Maak gebeurteniskatalogus oop",
+      "publishDraft": "Publiseer konsep",
+      "publishLatest": "Publiseer jongste weergawe",
+      "remove": "Verwyder",
+      "reset": "Stel terug",
+      "resetToDefaults": "Herstel verstekwaardes",
+      "savePreset": "Stoor voorafinstelling",
+      "show": "Wys",
+      "startRun": "Begin uitvoering",
+      "starting": "Begin tans...",
+      "viewRun": "Bekyk uitvoering",
+      "viewFailedRun": "Bekyk mislukte uitvoering",
+      "tryAgain": "Probeer weer"
+    },
+    "eventCatalog": {
+      "title": "Gebeurteniskatalogus",
+      "description": "Kies ’n gebeurtenistipe as grondslag vir die dataladingskemas.",
+      "searchLabel": "Soek gebeurtenisse",
+      "searchPlaceholder": "Soek volgens naam, tipe of kategorie",
+      "eventTypeLabel": "Gebeurtenistipe",
+      "loadingEvents": "Laai gebeurtenisse...",
+      "selectEventType": "Kies gebeurtenistipe",
+      "systemBadge": "Stelsel",
+      "tenantBadge": "Huurder",
+      "systemEvent": "Stelselgebeurtenis",
+      "tenantEvent": "Huurdergebeurtenis",
+      "uncategorized": "Ongekategoriseer"
+    },
+    "fields": {
+      "workflowLabel": "Werkvloei",
+      "publishedVersionLabel": "Gepubliseerde weergawe",
+      "triggerLabel": "Sneller",
+      "manualTrigger": "Handmatig",
+      "workflowStatusLabel": "Werkvloeistatus",
+      "statusActive": "aktief",
+      "statusPaused": "onderbreek",
+      "runSourceLabel": "Uitvoeringsbron",
+      "runSourceManualTest": "Handmatige toets",
+      "workflowTriggerLabel": "Werkvloeisneller",
+      "noTrigger": "Geen (slegs handmatige uitvoerings)"
+    },
+    "form": {
+      "booleanTrue": "Waar",
+      "booleanFalse": "Onwaar",
+      "mapEntriesTitle": "Sleutel-waarde-pare",
+      "mapEntriesPrompt": "Voer veldsleutel of -pad in",
+      "mapEntriesDescription": "Voeg sleutels by vir objekte met sleutel-waarde-pare en stel elke waarde in.",
+      "mapEntriesEmpty": "Geen sleutel-waarde-pare bygevoeg nie.",
+      "noSchema": "Geen skema beskikbaar om ’n vorm te vertoon nie.",
+      "recordFillHint": "Kies ’n bestaande rekord (byvoorbeeld ’n kontrak, ondersteuningskaartjie of kliënt). Die leë velde langsaan word met data uit dié rekord ingevul.",
+      "recordFillHintField": "Kies ’n bestaande rekord in {{field}}. Die volgende velde word uit dié rekord ingevul as hulle leeg is: {{targets}}.",
+      "recordFillKeepsTyped": "Waardes wat u self ingetik het, bly behoue. Velde waarvoor die rekord geen waarde het nie, bly onveranderd.",
+      "recordFillGap": "Die volgende ontbreek in die gekose rekord en bly dus leeg: {{fields}}.",
+      "recordNeverFires": "Die rekord het geen datum waarop die sneller die werkvloei kan aktiveer nie. Kies ’n ander rekord of voer self die datums in."
+    },
+    "noPublishedVersion": {
+      "title": "Geen gepubliseerde weergawe nie",
+      "description": "U kan ’n voorskou van die dataladingbouer sien, maar u moet die werkvloei publiseer voordat u ’n uitvoering begin."
+    },
+    "payload": {
+      "largePayloadWarning": "Die datalading is groter as 256 KB. Uitvoerings kan langer neem.",
+      "payloadJsonLabel": "Datalading (JSON)",
+      "payloadLabel": "Datalading",
+      "payloadSize": "Grootte van datalading: {{size}} KB",
+      "uuidPlaceholder": "’n ID (UUID), bv. 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90",
+      "generateTestId": "Genereer toets-ID"
+    },
+    "presets": {
+      "presetNameLabel": "Naam van voorafinstelling",
+      "presetNamePlaceholder": "bv. Datalading vir regressietoets",
+      "savedPresets": "Gestoorde voorafinstellings"
+    },
+    "schema": {
+      "sourceLabel": "Skemabron",
+      "workflowSchema": "Werkvloeiskema",
+      "eventSchema": "Gebeurtenisskema",
+      "schemaRef": "Skemaverwysing",
+      "schemaRefLabel": "Skemaverwysing",
+      "selectSchema": "Kies skema…",
+      "noSchemasFound": "Geen skemas gevind nie",
+      "unknownSchemaRef": "Onbekende skemaverwysing.",
+      "useEventSchema": "Gebruik gebeurtenisskema",
+      "viewSchemaDiff": "Bekyk skemaverskille",
+      "hideSchemaDiff": "Versteek skemaverskille",
+      "onlyInEvent": "Slegs in gebeurtenisskema",
+      "requiredOnlyInEvent": "Slegs vir gebeurtenis vereis",
+      "onlyInWorkflow": "Slegs in werkvloeiskema",
+      "requiredOnlyInWorkflow": "Slegs vir werkvloei vereis",
+      "typeMismatches": "Tipes wat nie ooreenstem nie",
+      "typeMismatchLine": "{{field}}: gebeurtenis {{eventType}} teenoor werkvloei {{payloadType}}",
+      "selectedEventWarningPrefix": "Die gekose gebeurtenis ({{selectedEventType}}) stem moontlik nie met die werkvloei se sneller ({{triggerEventName}}) ooreen nie. ",
+      "matchOptional": "Die skemaverwysings stem ooreen. Die opsionele snellerkartering sal toegepas word.",
+      "matchIdentity": "Die skemaverwysings stem ooreen. Identiteitskartering sal gebruik word (geen kartering nodig nie).",
+      "diffWillApply": "Die skemaverwysings verskil ({{eventSchemaRef}} → {{payloadSchemaRef}}). Snellerkartering sal toegepas word.",
+      "diffRequiredMissing": "Die skemaverwysings verskil ({{eventSchemaRef}} → {{payloadSchemaRef}}). Snellerkartering word vereis, maar is nie opgestel nie.",
+      "triggerEventDiffers": "Die skema van die snellergebeurtenis verskil van die skema vir die werkvloei se datalading. Skakel oor na “Gebeurtenisskema” om ’n datalading vir die snellergebeurtenis in te voer.",
+      "eventUnavailable": "Die gebeurtenisskema is nie beskikbaar nie. Die werkvloeiskema word gebruik.",
+      "mapping": {
+        "identityOptional": "Identiteitskartering (geen kartering nodig nie)",
+        "requiredMissing": "Snellerkartering word vereis, maar is nie opgestel nie",
+        "willApply": "Snellerkartering sal toegepas word",
+        "willApplyOptional": "Snellerkartering sal toegepas word (opsioneel)"
+      }
+    },
+    "systemWorkflowWarning": "Dit is ’n stelselwerkvloei. As u dit uitvoer, kan dit kernoutomatisering beïnvloed.",
+    "systemWorkflowConfirm": "Ek verstaan en wil dit uitvoer.",
+    "templates": {
+      "exampleLabel": "Voorbeeld {{count}}",
+      "eventTemplates": "Gebeurtenissjablone",
+      "sampleTemplates": "Voorbeeldsjablone",
+      "emailTemplate": "Inkomende e-pos",
+      "webhookTemplate": "Webhook-gebeurtenis"
+    },
+    "toasts": {
+      "confirmSystemRun": "Bevestig dat u hierdie stelselwerkvloei wil uitvoer.",
+      "eventMissingSchemaRef": "Die gekose gebeurtenis het geen skemaverwysing vir die datalading nie. Uitvoering met snellerkartering is dus nie moontlik nie.",
+      "loadLatestRunFailed": "Kon nie die jongste uitvoering laai nie.",
+      "mapEntryExists": "Dié sleutel bestaan reeds.",
+      "noPriorPayload": "Geen datalading van ’n vorige uitvoering gevind nie.",
+      "payloadCopied": "Datalading na die knipbord gekopieer.",
+      "presetSaved": "Voorafinstelling gestoor.",
+      "providePresetName": "Gee die voorafinstelling ’n naam.",
+      "startRunFailed": "Kon nie die uitvoering begin nie.",
+      "triggerMappingMissing": "Hierdie gebeurtenisskema vereis snellerkartering, maar dit is nie vir die werkvloei opgestel nie.",
+      "runStarted": "Die uitvoering het begin."
+    },
+    "validation": {
+      "invalidJson": "Ongeldige JSON",
+      "summaryTitle": "Sommige velde verg aandag voordat hierdie uitvoering kan begin",
+      "summaryDescription": "Stel die velde hieronder reg, skakel oor na die vormbouer of gebruik ’n knoppie vir ’n voorbeelddatalading.",
+      "moreErrors": "+{{count}} meer…"
+    },
+    "sampleEmailBody": "Voorbeeld van e-posteks",
+    "sections": {
+      "schemaAndEvents": "Skema en gebeurtenisse",
+      "payloadTools": "Dataladingnutsgoed"
+    },
+    "startFailure": {
+      "engineUnavailableTitle": "Kon nie die werkvloeienjin bereik nie",
+      "engineUnavailableDescription": "Die uitvoering is aangeteken, maar kon nie begin nie en is as misluk gemerk. Probeer oor ’n paar minute weer. As die probleem voortduur, vra ’n administrateur om die werkvloeidiens na te gaan.",
+      "launchFailedTitle": "Die uitvoering kon nie begin nie",
+      "launchFailedDescription": "Die uitvoering is aangeteken en as misluk gemerk. Maak dit oop om die fout te sien.",
+      "genericTitle": "Die uitvoering het nie begin nie",
+      "technicalDetails": "Tegniese besonderhede"
+    },
+    "startProgress": "Koppel tans aan die werkvloeienjin…",
+    "issues": {
+      "item": "item {{position}}",
+      "required": "{{field}} word vereis",
+      "type": "{{field}} moet {{type}} wees",
+      "typeUnknown": "{{field}} het die verkeerde tipe waarde",
+      "formatUuid": "{{field}} moet ’n ID (UUID) wees, soos 3f2c1a5e-0b7d-4c1e-9a2f-6d8e4b1c7a90",
+      "formatEmail": "{{field}} moet ’n e-posadres wees",
+      "formatDate": "{{field}} moet ’n datum wees (YYYY-MM-DD)",
+      "formatDateTime": "{{field}} moet ’n datum en tyd wees, soos 2026-10-03T09:00:00Z",
+      "formatTime": "{{field}} moet ’n tyd wees (HH:MM)",
+      "formatUrl": "{{field}} moet ’n webadres wees",
+      "formatOther": "{{field}} is nie in die verwagte formaat nie",
+      "choice": "{{field}} moet een van die volgende wees: {{options}}",
+      "choiceUnknown": "{{field}} is nie een van die toegelate waardes nie",
+      "tooShort": "{{field}} – minimum aantal karakters: {{limit}}",
+      "tooFewItems": "{{field}} – minimum aantal items: {{limit}}",
+      "tooSmall": "{{field}} moet minstens {{limit}} wees",
+      "tooLong": "{{field}} – maksimum aantal karakters: {{limit}}",
+      "tooManyItems": "{{field}} – maksimum aantal items: {{limit}}",
+      "tooBig": "{{field}} mag hoogstens {{limit}} wees",
+      "unknownField": "{{field}} is nie deel van hierdie datalading nie",
+      "invalidWithMessage": "{{field}}: {{message}}",
+      "invalid": "{{field}} is nie geldig nie",
+      "more": "+{{count}} meer",
+      "inputTitle": "Stel hierdie velde reg en begin dan weer die uitvoering",
+      "mappedTitle": "Die snellerkartering het ’n datalading opgelewer wat die werkvloei nie aanvaar nie",
+      "mappedDescription": "{{issues}} Gaan die snellerkartering in die werkvloei-instellings na, of kontroleer die gebeurtenisvelde wat dit lees.",
+      "types": {
+        "string": "teks",
+        "number": "’n getal",
+        "integer": "’n heelgetal",
+        "boolean": "waar of onwaar",
+        "object": "’n groep velde",
+        "array": "’n lys"
+      }
+    },
+    "draft": {
+      "restored": "U laaste toetsdatalading vir hierdie werkvloei is herstel. Dit bly hier totdat u van voor af begin.",
+      "kept": "Hierdie datalading bly behoue as u die dialoogvenster sluit.",
+      "startOver": "Begin van voor af"
+    },
+    "dateTrigger": {
+      "help": {
+        "occursOn": "Die datum waarop hierdie uitvoering betrekking het: {{dateName}}. Dit word uit die gekose rekord ingevul.",
+        "offsetDays": "Die sneller bepaal hoeveel dae daar tussen dié datum en die uitvoering is ({{timing}}). ’n Negatiewe getal beteken voor die datum en ’n positiewe getal daarna.",
+        "fireDate": "Die dag waarop die skeduleerder hierdie uitvoering sou begin: die datum hierbo plus die verskuiwing."
+      },
+      "timing": {
+        "before": "dae voor die datum: {{days}}",
+        "after": "dae ná die datum: {{days}}",
+        "onTheDay": "op die dag"
+      },
+      "dateNames": {
+        "anniversary": "die kliënt se volgende herdenkingsdatum",
+        "renewal": "die datum vir die besluit oor kontrakhernuwing",
+        "contractEnd": "die kontrak se einddatum",
+        "warrantyEnd": "die einddatum van die bate se waarborg",
+        "licenseExpiration": "die vervaldatum van die lisensie (of die datum van die herinnering)",
+        "maintenanceDue": "die sperdatum vir bateonderhoud",
+        "checkinDue": "die bate se verwagte terugbesorgingsdatum",
+        "ticketDueDate": "die ondersteuningskaartjie se sperdatum",
+        "ticketStatusAge": "die dag waarop die ondersteuningskaartjie die gekose status vir die vasgestelde aantal dae behou het"
+      }
+    }
+  },
+  "eventList": {
+    "common": {
+      "emptyValue": "—"
+    },
+    "summary": {
+      "total": "Totaal",
+      "matched": "Passing gevind",
+      "unmatched": "Geen passing nie",
+      "errors": "Foute"
+    },
+    "filters": {
+      "eventNameLabel": "Gebeurtenisnaam",
+      "eventNamePlaceholder": "workflow.event",
+      "correlationKeyLabel": "Korrelasiesleutel",
+      "correlationKeyPlaceholder": "corr-123",
+      "statusLabel": "Status",
+      "fromLabel": "Vanaf",
+      "toLabel": "Tot",
+      "datePlaceholder": "Enige datum"
+    },
+    "actions": {
+      "applyFilters": "Pas filters toe",
+      "reset": "Stel terug",
+      "exportCsv": "Voer CSV uit",
+      "exportJson": "Voer JSON uit",
+      "close": "Sluit",
+      "viewRunDetails": "Bekyk uitvoeringsbesonderhede",
+      "backToEvents": "Terug na gebeurtenisse"
+    },
+    "table": {
+      "schemaConflict": "katalogus ≠ indiening",
+      "columns": {
+        "event": "Gebeurtenis",
+        "correlation": "Korrelasie",
+        "schema": "Skema",
+        "status": "Status",
+        "matchedRun": "Ooreenstemmende uitvoering",
+        "payload": "Datalading",
+        "created": "Geskep"
+      }
+    },
+    "states": {
+      "loading": "Laai gebeurtenisse...",
+      "empty": "Geen werkvloeigebeurtenisse gevind nie."
+    },
+    "detail": {
+      "title": "Gebeurtenisbesonderhede",
+      "loading": "Laai gebeurtenisbesonderhede...",
+      "eventIdLabel": "Gebeurtenis-ID",
+      "statusLabel": "Status",
+      "eventNameLabel": "Gebeurtenisnaam",
+      "correlationKeyLabel": "Korrelasiesleutel",
+      "payloadSchemaRefLabel": "Skemaverwysing vir datalading",
+      "schemaConflict": "Botsende skemaverwysings: katalogus {{catalog}} teenoor indiening {{submission}}",
+      "createdLabel": "Geskep",
+      "processedLabel": "Verwerk",
+      "errorLine": "Fout: {{message}}",
+      "waitLabel": "Wagstap",
+      "waitIdLine": "Wag-ID: {{waitId}}",
+      "waitStatusLine": "Status: {{status}}",
+      "waitTimeoutLine": "Tydlimiet: {{value}}",
+      "waitResolvedLine": "Afgehandel: {{value}}",
+      "waitStepLine": "Stap: {{value}}",
+      "matchedRunLabel": "Ooreenstemmende uitvoering",
+      "runStatusLine": "Status: {{status}}",
+      "payloadLabel": "Datalading",
+      "launchSkips": {
+        "title": "Werkvloeie wat nie begin is nie",
+        "unknownWorkflow": "Geskrapte werkvloei",
+        "intentional": "Doelbewus"
+      }
+    },
+    "toasts": {
+      "loadEventsFailed": "Kon nie werkvloeigebeurtenisse laai nie.",
+      "loadEventDetailFailed": "Kon nie gebeurtenisbesonderhede laai nie.",
+      "exportReady": "Die uitvoerlêer met gebeurtenisse is gereed.",
+      "exportFailed": "Kon nie gebeurtenisse uitvoer nie."
+    }
+  },
+  "deadLetter": {
+    "common": {
+      "emptyValue": "—"
+    },
+    "filters": {
+      "minimumRetriesLabel": "Minimum aantal herpogings",
+      "minimumRetriesPlaceholder": "3"
+    },
+    "actions": {
+      "refresh": "Verfris",
+      "loadMore": "Laai meer",
+      "backToList": "Terug na mislukte uitvoerings"
+    },
+    "table": {
+      "columns": {
+        "runId": "Uitvoerings-ID",
+        "workflow": "Werkvloei",
+        "version": "Weergawe",
+        "status": "Status",
+        "retries": "Herpogings",
+        "failedSteps": "Mislukte stappe",
+        "updated": "Bygewerk"
+      }
+    },
+    "states": {
+      "empty": "Geen mislukte uitvoerings in die tou gevind nie.",
+      "loading": "Laai mislukte uitvoerings uit die tou..."
+    },
+    "toasts": {
+      "loadFailed": "Kon nie die mislukte uitvoerings uit die tou laai nie."
+    }
+  },
+  "audit": {
+    "common": {
+      "emptyValue": "—"
+    },
+    "header": {
+      "title": "Werkvloeioudit"
+    },
+    "actions": {
+      "exportCsv": "Voer CSV uit",
+      "loadMore": "Laai meer",
+      "refresh": "Verfris"
+    },
+    "table": {
+      "columns": {
+        "timestamp": "Tydstempel",
+        "operation": "Bewerking",
+        "user": "Gebruiker",
+        "details": "Besonderhede"
+      }
+    },
+    "states": {
+      "selectWorkflow": "Kies ’n werkvloei om die ouditgeskiedenis te sien.",
+      "empty": "Nog geen ouditinskrywings nie.",
+      "loading": "Laai ouditinskrywings..."
+    },
+    "values": {
+      "system": "stelsel",
+      "unknownUser": "Onbekende gebruiker",
+      "byUser": "Deur {{user}}"
+    },
+    "toasts": {
+      "loadFailed": "Kon nie ouditlogboeke laai nie.",
+      "exportReady": "Die oudituitvoerlêer is gereed.",
+      "exportFailed": "Kon nie ouditlogboeke uitvoer nie."
+    }
+  },
+  "designer": {
+    "page": {
+      "controlPanelTitle": "Beheerpaneel vir werkvloeie",
+      "controlPanelDescription": "Bestuur skedules, uitvoerings, gebeurtenisse en die gebeurteniskatalogus.",
+      "designerTitle": "Werkvloeiontwerper",
+      "designerDescription": "Bou en onderhou werkvloei-outomatiserings.",
+      "editorTitle": "Werkvloeiredigeerder",
+      "editorDescription": "Kies ’n werkvloei om te wysig of skep ’n nuwe werkvloei."
+    },
+    "controlPanel": {
+      "tabs": {
+        "schedules": "Skedules",
+        "runs": "Uitvoerings",
+        "events": "Gebeurtenisse",
+        "eventCatalog": "Gebeurteniskatalogus",
+        "deadLetter": "Mislukte uitvoerings"
+      },
+      "quota": {
+        "consumedLabel": "Verbruik",
+        "consumedUnit": "verbruik",
+        "loading": "Laai tans...",
+        "planLimit": "Limiet van {{limit}}",
+        "remainingLabel": "Oorblywend",
+        "remainingUnit": "oorblywend",
+        "resetsOn": "Word op {{date}} teruggestel",
+        "title": "Werkvloeiaksies",
+        "unavailable": "Onbeskikbaar",
+        "unlimitedPlan": "Onbeperkte plan",
+        "unlimitedRemaining": "Onbeperk",
+        "unlimited": "Onbeperk"
+      }
+    },
+    "toolbar": {
+      "backToList": "Terug na werkvloeie",
+      "newWorkflow": "Nuwe werkvloei",
+      "saveDraft": "Stoor konsep",
+      "saving": "Stoor tans...",
+      "publish": "Publiseer",
+      "publishing": "Publiseer tans...",
+      "run": "Voer uit",
+      "previewOnly": "Slegs ’n voorskou is beskikbaar totdat ’n weergawe gepubliseer is.",
+      "validation": {
+        "lastValidated": "Laas gevalideer: {{timestamp}}",
+        "unknown": "Valideringstatus onbekend"
+      },
+      "publishedVersionBadge": "Gepubliseer v{{version}}",
+      "notPublishedBadge": "Nie gepubliseer nie",
+      "pausedToast": "Werkvloei onderbreek. Nuwe gebeurtenisse sal nie uitvoerings begin nie.",
+      "resumedToast": "Werkvloei aktief. Nuwe gebeurtenisse begin weer uitvoerings.",
+      "resumeTitle": "Onderbreek: nuwe gebeurtenisse begin nie uitvoerings nie. Klik om die werkvloei te aktiveer.",
+      "pauseTitle": "Aktief: nuwe gebeurtenisse begin uitvoerings. Klik om die werkvloei te onderbreek.",
+      "pausedBadge": "Onderbreek",
+      "activeBadge": "Aktief",
+      "autoPausedTitle": "Outomaties onderbreek nadat {{rate}}% van die uitvoerings misluk het ({{failed}} van {{finished}}). Klik om die werkvloei te aktiveer.",
+      "runPausedReason": "Onderbreek: hervat die werkvloei om dit uit te voer.",
+      "pauseTitleDate": "Aktief: uitvoerings begin op die datums wat hierdie werkvloei monitor. Klik om die werkvloei te onderbreek.",
+      "resumeTitleDate": "Onderbreek: geen uitvoerings begin op die gemonitorde datums nie. Klik om die werkvloei te aktiveer.",
+      "pausedToastDate": "Werkvloei onderbreek. Geen uitvoerings sal op die gemonitorde datums begin nie.",
+      "resumedToastDate": "Werkvloei aktief. Uitvoerings begin weer op die gemonitorde datums.",
+      "pauseTitleManual": "Aktief: skedules kan uitvoerings begin. Klik om die werkvloei te onderbreek.",
+      "resumeTitleManual": "Onderbreek: skedules begin nie uitvoerings nie. Klik om die werkvloei te aktiveer.",
+      "pausedToastManual": "Werkvloei onderbreek. Skedules sal nie uitvoerings begin nie.",
+      "resumedToastManual": "Werkvloei aktief. Skedules begin weer uitvoerings.",
+      "newWorkflowTitle": "Begin ’n nuwe, leë werkvloei. Hierdie een bly soos dit laas gestoor is.",
+      "newWorkflowShort": "Nuwe werkvloei"
+    },
+    "form": {
+      "nameLabel": "Werkvloeinaam",
+      "versionLabel": "Weergawe",
+      "descriptionLabel": "Beskrywing",
+      "latestPublishedVersion": "Jongste gepubliseerde weergawe: {{version}}",
+      "triggerTypeLabel": "Snellertipe",
+      "triggerTypePlaceholder": "Kies snellertipe",
+      "triggerTypeHelp": "Kies hoe hierdie werkvloei begin: slegs wanneer u dit uitvoer, wanneer ’n gebeurtenis plaasvind of op ’n datum uit ’n rekord (soos ’n kontrak se einddatum). Bestuur herbruikbare skedules in die beheerpaneel vir werkvloeie.",
+      "manualTriggerNote": "Hierdie werkvloei het geen sneller nie. Sodra dit ’n vasgelegde dataladingskema en ’n gepubliseerde weergawe het, kan u dit steeds handmatig uitvoer en in die beheerpaneel vir werkvloeie skeduleer.",
+      "eventCategoryLabel": "Gebeurteniskategorie",
+      "eventLabel": "Gebeurtenis",
+      "selectEventCategory": "Kies gebeurteniskategorie",
+      "selectEvent": "Kies gebeurtenis",
+      "selectCategoryFirst": "Kies eers ’n kategorie",
+      "inputDataLabel": "Invoerdata vir die werkvloei",
+      "inputDataEvent": "U stappe lees data uit die gekose sneller.",
+      "inputDataTimePrefix": "Hierdie werkvloei ontvang ’n vaste, kunsmatige klokdatalading. Die kontrak is vasgelê op",
+      "inputDataManualPrefix": "Sonder ’n sneller gebruik die werkvloei",
+      "inputDataManualSuffix": "as verstek. Verander dit onder “Gevorderde skema-instellings” as hierdie werkvloei ’n ander kontrak vir handmatige uitvoerings benodig.",
+      "triggerMappingRequired": "Snellerkartering word vereis. Maak “Gevorderde skema-instellings” oop om dit op te stel.",
+      "schemaLocked": "Skemaweergawe vasgelê",
+      "schemaAutoSelected": "Outomaties volgens sneller gekies",
+      "schemaSuffixClock": " volgens die vaste kontrak vir die klokdatalading.",
+      "schemaSuffixPinned": " om hierdie werkvloei stabiel te hou as snellerskemas verander.",
+      "chooseTriggerHint": "Kies ’n sneller om te bepaal watter velde beskikbaar is.",
+      "schemaLoadErrorPrefix": "Kon nie die skema-inligting vir hierdie gebeurtenis laai nie:",
+      "schemaLoadErrorSuffix": "Gaan die inskrywing in die gebeurteniskatalogus na.",
+      "draftDifferent": "Konsepkontrak verskil van gepubliseerde kontrak",
+      "publishedUsesPrefix": "Die gepubliseerde weergawe gebruik",
+      "draftResolvesTo": "Hierdie konsep verwys tans na",
+      "lockToPublished": "Bind aan gepubliseerde kontrak",
+      "advancedSchemaSettings": "Gevorderde skema-instellings",
+      "inferredSchemaPrefix": "Huidige afgeleide skema:",
+      "noSchemaInferred": "Nog geen skema afgelei nie.",
+      "unknownSchemaRef": "Onbekende skemaverwysing. Maak “Gevorderde skema-instellings” oop en kies ’n geldige skemaweergawe.",
+      "workflowStepsHeading": "Werkvloeistappe",
+      "workflowStepsListHint": "Sleep stappe om hulle te herrangskik of tussen uitvoeringspyplyne te skuif.",
+      "workflowStepsGraphHint": "Skuif die grafiek of zoem in en uit. Vertakkings verskyn in afsonderlike bane.",
+      "workflowStepsViewAria": "Aansig van werkvloeistappe",
+      "warningsCount": "Waarskuwings: {{count}}",
+      "dateSource": "Datumbron",
+      "dateSourceAnniversary": "Kliënt se herdenkingsdatum",
+      "dateSourceRenewal": "Besluitdatum vir kontrakhernuwing",
+      "dateSourceContractEnd": "Einddatum van kontrak",
+      "dateSourceWarranty": "Einde van batewaarborg",
+      "dateSourceLicenseExpiration": "Vervaldatum van lisensie",
+      "dateSourceMaintenanceDue": "Sperdatum vir bateonderhoud",
+      "dateSourceCheckinDue": "Sperdatum vir bateterugbesorging",
+      "dateOffset": "Dae",
+      "dateDirection": "Tydsberekening",
+      "before": "Voor",
+      "onDate": "Op die dag",
+      "after": "Ná",
+      "daysBefore": "Voor",
+      "daysAfter": "Ná",
+      "localTime": "Plaaslike tyd",
+      "timezoneOptional": "Tydsone (opsioneel)",
+      "tenantTimezoneDefault": "Huurder se tydsone",
+      "dateTriggerSummary": "{{source}} · {{direction}} ({{days}} d) · {{time}} ({{timezone}})",
+      "inputDataDatePrefix": "Hierdie werkvloei ontvang die datalading soos gedefinieer deur",
+      "searchEventCategories": "Soek kategorieë",
+      "searchAllEvents": "Soek alle gebeurtenisse",
+      "selectEventToFinish": "Kies ’n gebeurtenis om hierdie sneller se opstelling te voltooi.",
+      "searchOrPickCategory": "Soek alle gebeurtenisse of kies ’n kategorie om die lys te verkort.",
+      "nextVersionLabel": "Volgende weergawe om te publiseer",
+      "publishedAndNextVersion": "Gepubliseer: v{{published}}. U wysig ’n konsep. Wanneer u dit publiseer, word v{{next}} geskep.",
+      "notPublishedNextVersion": "Nog nie gepubliseer nie. Publikasie skep v{{next}}.",
+      "tenantTimezoneOption": "Huurder se tydsone (verstek)",
+      "searchTimezones": "Soek tydsones",
+      "inputDataEventPending": "Kies die gebeurtenis hierbo. U stappe sal die data lees wat dié gebeurtenis stuur.",
+      "dateSourceTicketDueDate": "Sperdatum van ondersteuningskaartjie",
+      "dateSourceTicketStatusAge": "Ondersteuningskaartjie met dieselfde status vir N dae",
+      "statusAgeStatus": "Status",
+      "statusAgeStatusPlaceholder": "Kies ’n status",
+      "statusAgeStatusMissing": "Geen status met hierdie naam bestaan op die gekose bord nie.",
+      "statusAgeOptionsFailed": "Kon nie statusse en borde laai nie.",
+      "statusAgeMatchByName": "Die sneller soek volgens statusnaam. As u die status hernoem, sal die sneller dit nie meer herken nie.",
+      "statusAgeBoard": "Bord (opsioneel)",
+      "statusAgeAnyBoard": "Enige bord",
+      "statusAgeDays": "Dae met dié status",
+      "statusAgeRepeat": "Herhaal solank die status dieselfde bly",
+      "statusAgeRepeatEvery": "Herhalingsinterval (dae)",
+      "statusAgeNoActivity": "Slegs as daar vir dié tydperk geen aktiwiteit (opmerkings of wysigings deur mense) was nie",
+      "statusAgeSummary": "Die werkvloei word daagliks om {{time}} ({{timezone}}) uitgevoer vir elke ondersteuningskaartjie wat die gekose status vir die vasgestelde aantal dae behou het.",
+      "saving": "Stoor tans...",
+      "saveSettings": "Stoor instellings"
+    },
+    "stepPanel": {
+      "readOnly": "U het slegs leestoegang. Redigering van stappe is gedeaktiveer.",
+      "selectPrompt": "Kies ’n stap om die opstelling daarvan te wysig.",
+      "readOnlyNotice": "U het slegs leestoegang. Redigering van stappe is gedeaktiveer.",
+      "contractMode": "Kontrakmodus:",
+      "catalogSchema": "Katalogusskema:"
+    },
+    "stepConfig": {
+      "eventLabel": "Gebeurtenis",
+      "selectEvent": "Kies gebeurtenis",
+      "correlationKey": "Uitdrukking vir korrelasiesleutel",
+      "payloadFilters": "Dataladingfilters",
+      "addFilter": "Voeg filter by",
+      "noFiltersConfigured": "Geen filters opgestel nie.",
+      "loadingEventSchema": "Laai velde van gebeurtenisskema...",
+      "timeoutMs": "Tydlimiet (ms)",
+      "assignOnResume": "Wys toe by hervatting",
+      "fieldLabel": "Veld",
+      "fieldPathLabel": "Veldpad",
+      "dataContextToggle": "Tot watter data het ek hier toegang?",
+      "condition": "Voorwaarde",
+      "itemsExpression": "Uitdrukking vir items",
+      "itemVariable": "Itemveranderlike",
+      "concurrency": "Gelyktydigheid",
+      "onItemError": "By ’n itemfout",
+      "captureErrorAs": "Teken fout aan as",
+      "workflowId": "Werkvloei-ID",
+      "workflowVersion": "Werkvloeiweergawe",
+      "inputMapping": "Invoerkartering",
+      "outputMapping": "Uitvoerkartering",
+      "value": "Waarde",
+      "mode": "Modus",
+      "days": "Dae",
+      "hours": "Ure",
+      "minutes": "Minute",
+      "seconds": "Sekondes",
+      "untilInput": "Invoer vir eindtyd",
+      "specificDateTime": "Spesifieke datum en tyd",
+      "untilExpression": "Uitdrukking vir eindtyd",
+      "returnNotice": "“Keer terug” stop die uitvoering van die werkvloei.",
+      "duration": "Tydsduur",
+      "durationSummary": "Wag {{duration}}.",
+      "durationEmpty": "Gee die wagtyd in enige van hierdie eenhede aan.",
+      "notFoundInTry": "Hierdie stap is in ’n “Probeer”-blok. As niks gevind word nie, gaan die stap tans voort en word die “Vang op”-tak dus nie uitgevoer nie. Laat die stap misluk sodat “Vang op” ’n ontbrekende rekord kan hanteer.",
+      "notFoundFailAction": "Laat misluk sodat “Vang op” dit kan hanteer",
+      "operatorLabel": "Operateur",
+      "removeFilter": "Verwyder",
+      "valuesCommaSeparated": "Waardes (deur kommas geskei)",
+      "valueLabel": "Waarde",
+      "absoluteTimestampHint": "Word as ’n absolute tydstempel in u blaaier se huidige tydsone gestoor.",
+      "saveAsConflict": "“{{saveAs}}” bots met ’n bestaande uitvoerpad van ’n stap"
+    },
+    "mappingExpr": {
+      "add": "Voeg by",
+      "remove": "Verwyder",
+      "empty": "Nog geen karterings nie.",
+      "nameRequired": "Voer ’n naam vir hierdie kartering in.",
+      "expressionLabel": "Uitdrukking"
+    },
+    "schemaForm": {
+      "sectionTitle": "Nodusopstelling",
+      "stepSettings": "Stapinstellings",
+      "missingRequired": "Vereiste velde ontbreek: {{fields}}",
+      "advancedOptions": "Gevorderde opsies",
+      "invalidJson": "Ongeldige JSON"
+    },
+    "fieldMetadata": {
+      "actionId": {
+        "label": "Aksie",
+        "description": "Die aksie om op te roep"
+      },
+      "version": {
+        "label": "Weergawe",
+        "description": "Weergawenommer van die aksie"
+      },
+      "inputMapping": {
+        "label": "Invoerkartering",
+        "description": "Karteer data na die aksie se invoervelde"
+      },
+      "saveAs": {
+        "label": "Stoor resultaat as",
+        "description": "Veranderlikenaam of toewysingspad (bv. result, vars.result, payload.result)"
+      },
+      "idempotencyKey": {
+        "label": "Idempotensiesleutel",
+        "description": "Uitdrukking wat ’n unieke sleutel skep om dubbele uitvoerings te voorkom. As dieselfde sleutel twee keer voorkom, word die resultaat uit die kas teruggegee."
+      },
+      "onError": {
+        "label": "Fouthantering",
+        "description": "Hoe om foute te hanteer"
+      },
+      "eventName": {
+        "label": "Gebeurtenisnaam",
+        "description": "Naam van die gebeurtenis waarvoor gewag word"
+      },
+      "correlationKey": {
+        "label": "Korrelasiesleutel",
+        "description": "Uitdrukking om inkomende gebeurtenisse te pas"
+      },
+      "filters": {
+        "label": "Dataladingfilters",
+        "description": "Opsionele filters vir die gebeurtenis se datalading (AND: almal moet geld)"
+      },
+      "timeoutMs": {
+        "label": "Tydlimiet (ms)",
+        "description": "Maksimum wagtyd in millisekondes"
+      },
+      "mode": {
+        "label": "Wagmodus",
+        "description": "Tydsduur of eindtyd"
+      },
+      "durationMs": {
+        "label": "Tydsduur",
+        "description": "Relatiewe tydsduur in millisekondes gestoor"
+      },
+      "until": {
+        "label": "Tot",
+        "description": "Uitdrukking wat ’n absolute datum en tyd oplewer"
+      },
+      "state": {
+        "label": "Naam van toestand",
+        "description": "Die toestand waarna oorgeskakel moet word"
+      },
+      "assign": {
+        "label": "Toewysings",
+        "description": "Veranderlikes om toe te wys"
+      },
+      "taskType": {
+        "label": "Taaktipe",
+        "description": "Tipe taak vir ’n persoon"
+      },
+      "title": {
+        "label": "Titel",
+        "description": "Taaktitel wat die toegewysde persoon sien"
+      },
+      "contextData": {
+        "label": "Konteksdata",
+        "description": "Bykomende data om by die taak in te sluit"
+      }
+    },
+    "actions": {
+      "ai.infer": {
+        "label": "Lei gestruktureerde uitvoer af",
+        "description": "Genereer gestruktureerde werkvloeidata uit ’n opdrag met die opgestelde AI-verskaffer."
+      },
+      "store.get": {
+        "label": "Kry gestoorde waarde",
+        "description": "Lees ’n voorheen gestoorde waarde volgens naamruimte en sleutel."
+      },
+      "store.set": {
+        "label": "Stel gestoorde waarde in",
+        "description": "Stoor ’n waarde onder ’n naamruimte en sleutel sodat latere uitvoerings dit kan lees."
+      },
+      "store.delete": {
+        "label": "Skrap gestoorde waarde",
+        "description": "Skrap ’n gestoorde waarde volgens naamruimte en sleutel."
+      },
+      "store.increment": {
+        "label": "Verhoog gestoorde getal",
+        "description": "Tel ’n waarde by ’n gestoorde getal, soos ’n teller of lopende totaal, volgens naamruimte en sleutel."
+      },
+      "store.list": {
+        "label": "Lys gestoorde waardes",
+        "description": "Lys die waardes wat in een naamruimte gestoor is."
+      },
+      "store.list_namespaces": {
+        "label": "Lys naamruimtes van datastoor",
+        "description": "Lys die naamruimtes wat hierdie huurder in die werkvloeidatastoor gebruik."
+      },
+      "links.upsert": {
+        "label": "Skep entiteitskoppeling of werk dit by",
+        "description": "Skep ’n blywende koppeling tussen twee werkvloei-entiteite of werk dit by."
+      },
+      "links.lookup": {
+        "label": "Soek entiteitskoppelings",
+        "description": "Vind gestoorde entiteitskoppelings volgens bronentiteit en rigting."
+      },
+      "links.delete": {
+        "label": "Skrap entiteitskoppelings",
+        "description": "Skrap gestoorde entiteitskoppelings volgens kant en, indien nodig, verwantskap."
+      },
+      "links.list": {
+        "label": "Lys entiteitskoppelings",
+        "description": "Lys gestoorde entiteitskoppelings in ’n naamruimte."
+      },
+      "links.list_namespaces": {
+        "label": "Lys naamruimtes vir koppelings",
+        "description": "Lys die naamruimtes wat hierdie huurder vir koppelings tussen werkvloei-entiteite gebruik."
+      },
+      "assets.get_maintenance": {
+        "label": "Kry besonderhede van bateonderhoud",
+        "description": "Vind ’n onderhoudsplan en ’n onderhoudsbeurt volgens plan, beurt of gekoppelde ondersteuningskaartjie."
+      },
+      "assets.create_maintenance_ticket": {
+        "label": "Skep ondersteuningskaartjie vir bateonderhoud",
+        "description": "Skep en koppel ’n ondersteuningskaartjie vir ’n oop onderhoudsbeurt."
+      },
+      "assets.complete_maintenance": {
+        "label": "Voltooi bateonderhoud",
+        "description": "Teken voltooide onderhoud aan en maak die volgende onderhoudsbeurt oop."
+      },
+      "assets.skip_maintenance": {
+        "label": "Slaan bateonderhoud oor",
+        "description": "Slaan ’n onderhoudsbeurt oor, gee ’n rede en maak die volgende beurt oop."
+      },
+      "assets.set_maintenance_paused": {
+        "label": "Onderbreek of hervat bateonderhoud",
+        "description": "Onderbreek of hervat ’n onderhoudsplan."
+      },
+      "assets.find": {
+        "label": "Vind bates",
+        "description": "Kies toestelle volgens hangende of mislukte sagtewareregstellings, agentstatus, hoe lank dit is sedert die laaste kontak of herbegin, waarborg, skyfgebruik of antivirusstatus."
+      }
+    },
+    "validation": {
+      "badge": {
+        "invalid": "Ongeldig",
+        "warnings": "Waarskuwings",
+        "valid": "Geldig",
+        "unknown": "Onbekend"
+      },
+      "errors": "Valideringsfoute",
+      "errorsHeading": "Valideringsfoute",
+      "warningsHeading": "Valideringswaarskuwings",
+      "stepFallbackName": "Stap {{index}}"
+    },
+    "discardDialog": {
+      "title": "Verwerp wysigings wat nog nie gestoor is nie?",
+      "message": "U het wysigings in hierdie werkvloei wat nog nie gestoor is nie. Wil u dit verwerp en voortgaan?",
+      "confirm": "Verwerp wysigings",
+      "cancel": "Gaan voort met redigering"
+    },
+    "eventSchemaDialog": {
+      "title": "Verander die werkvloei se invoerskema?",
+      "messageWithEvent": "Die gekose gebeurtenis {{eventName}} gebruik {{schemaRef}}. Wil u hierdie werkvloei na dié gebeurtenisskema oorskakel?",
+      "messageFallback": "Wil u hierdie werkvloei na die gekose gebeurtenisskema oorskakel?",
+      "confirm": "Gebruik gebeurtenisskema",
+      "cancel": "Behou huidige skema"
+    },
+    "blockSection": {
+      "then": "DAN",
+      "else": "ANDERS",
+      "try": "PROBEER",
+      "catch": "VANG OP",
+      "body": "LUSSTAPPE",
+      "thenLabel": "Dan",
+      "elseLabel": "Anders",
+      "tryLabel": "Probeer",
+      "catchLabel": "Vang op",
+      "bodyLabel": "Lusstappe"
+    },
+    "palette": {
+      "showPalette": "Wys palet",
+      "hidePalette": "Versteek palet",
+      "searchPlaceholder": "Soek",
+      "dragHint": "Sleep die stap na die uitvoeringspyplyn om dit by te voeg",
+      "chooseAction": "Kies ’n aksie nadat u hierdie stap bygevoeg het",
+      "returnsSummary": "Gee terug: {{list}}{{suffix}}",
+      "categories": {
+        "Control": "Beheer",
+        "Core": "Kern",
+        "Transform": "Transformeer",
+        "AI": "AI",
+        "Apps": "Toepassings",
+        "Action": "Aksie",
+        "Email": "E-pos",
+        "Nodes": "Nodusse",
+        "Actions": "Aksies",
+        "Results": "Resultate"
+      },
+      "controlBlocks": {
+        "control.if": {
+          "label": "As",
+          "description": "Voorwaardelike vertakking"
+        },
+        "control.forEach": {
+          "label": "Vir elkeen",
+          "description": "Gaan deur elke item"
+        },
+        "control.tryCatch": {
+          "label": "Probeer/Vang op",
+          "description": "Hanteer foute"
+        },
+        "control.callWorkflow": {
+          "label": "Roep werkvloei op",
+          "description": "Roep ’n ander werkvloei op"
+        },
+        "control.return": {
+          "label": "Keer terug",
+          "description": "Stop uitvoering"
+        }
+      },
+      "nodes": {
+        "state.set": {
+          "label": "Stel toestand in",
+          "description": "Werk die werkvloei se toestand by"
+        },
+        "event.wait": {
+          "label": "Wag vir gebeurtenis",
+          "description": "Wag vir ’n eksterne gebeurtenis"
+        },
+        "time.wait": {
+          "label": "Wag tot die vasgestelde tyd",
+          "description": "Wag vir ’n tydperk of tot ’n datum en tyd"
+        },
+        "transform.assign": {
+          "label": "Stel veranderlikes in",
+          "description": "Stel waardes in die datalading of werkvloeiveranderlikes in"
+        },
+        "action.call": {
+          "label": "Roep aksie op",
+          "description": "Roep ’n geregistreerde aksie op"
+        },
+        "email.parseBody": {
+          "label": "Ontleed e-posteks",
+          "description": "Ontleed die teks van die e-posantwoord en verwyder onveilige inhoud"
+        },
+        "email.renderCommentBlocks": {
+          "label": "Vertoon opmerkingblokke",
+          "description": "Vertoon opmerkingblokke uit e-posinhoud"
+        },
+        "human.task": {
+          "label": "Taak vir ’n persoon",
+          "description": "Onderbreek totdat ’n persoon die taak voltooi het"
+        }
+      },
+      "groups": {
+        "ticket": {
+          "label": "Ondersteuningskaartjie",
+          "description": "Aksies vir ondersteuningskaartjies"
+        },
+        "asset": {
+          "label": "Bate",
+          "description": "Kies byvoorbeeld toestelle met hangende sagtewareregstellings of toestelle wat lanklaas kontak gemaak het."
+        },
+        "contact": {
+          "label": "Kontakpersoon",
+          "description": "Aksies vir kontakpersone"
+        },
+        "client": {
+          "label": "Kliënt",
+          "description": "Kliëntaksies"
+        },
+        "communication": {
+          "label": "Kommunikasie",
+          "description": "Kommunikasieaksies"
+        },
+        "scheduling": {
+          "label": "Skedulering",
+          "description": "Skeduleringsaksies"
+        },
+        "project": {
+          "label": "Projek",
+          "description": "Projekaksies"
+        },
+        "time": {
+          "label": "Tyd",
+          "description": "Tydaksies"
+        },
+        "crm": {
+          "label": "CRM",
+          "description": "CRM-aksies"
+        },
+        "activities": {
+          "label": "Aktiwiteite",
+          "description": "Vind gebruikers se aktiwiteitsgroepe en plaas aktiwiteite soos ondersteuningskaartjies daarin."
+        },
+        "transform": {
+          "label": "Transformeer",
+          "description": "Transformasieaksies"
+        },
+        "ai": {
+          "label": "AI",
+          "description": "AI-aksies"
+        },
+        "data-store": {
+          "label": "Datastoor",
+          "description": "Lees en skryf die werkvloeitoestand wat tussen uitvoerings behoue bly."
+        },
+        "maintenance": {
+          "label": "Onderhoud",
+          "description": "Vind bateonderhoud, skep gekoppelde ondersteuningskaartjies, voltooi onderhoudsbeurte of slaan dit oor en onderbreek of hervat planne."
+        },
+        "tags": {
+          "label": "Etikette",
+          "description": "Voeg etikette by ondersteuningskaartjies, kliënte, kontakpersone en ander rekords wat etikette ondersteun, of verwyder dit."
+        }
+      },
+      "noMatches": {
+        "title": "Geen passings vir “{{query}}” nie",
+        "tipWords": "Probeer ’n korter of ander woord soos “ondersteuningskaartjie”, “e-pos” of “wag”.",
+        "tipVerb": "Soek volgens wat die stap doen: skep, vind, werk by, stel in kennis.",
+        "tipBrowse": "Vee die soektog uit om deur al die kategorieë te blaai.",
+        "clear": "Vee soektog uit"
+      }
+    },
+    "stepCard": {
+      "selectAriaLabel": "Kies die stap “{{label}}”",
+      "badges": {
+        "if": "As",
+        "loop": "Lus",
+        "try": "Probeer",
+        "block": "Blok",
+        "disconnected": "Ontkoppel"
+      },
+      "mapping": {
+        "unmappedTitle": "Vereiste invoervelde wat nog ’n waarde nodig het: {{count}}",
+        "unmappedBadge": "Vereiste waardes ontbreek: {{count}}",
+        "allMappedTitle": "Alle vereiste velde is gekarteer ({{count}})",
+        "allMappedAria": "Alle vereiste velde gekarteer"
+      },
+      "errorCount": "{{count}} {{noun}}",
+      "errorSingular": "fout",
+      "errorPlural": "foute",
+      "actions": {
+        "duplicate": "Dupliseer stap",
+        "duplicateAriaLabel": "Dupliseer die stap “{{label}}”",
+        "delete": "Skrap stap"
+      },
+      "forEachSummary": "Item: {{itemVar}} | Gelyktydigheid: {{concurrency}}",
+      "disconnectedTitle": "{{group}} is nie gekoppel nie. Hierdie stap sal tydens uitvoering misluk totdat die verbinding herstel is."
+    },
+    "toasts": {
+      "loadRegistriesFailed": "Kon nie werkvloeiregisters laai nie.",
+      "loadPermissionsFailed": "Kon nie toestemmings laai nie.",
+      "loadWorkflowsFailed": "Kon nie werkvloeie laai nie.",
+      "loadEventCatalogFailed": "Kon nie die gebeurteniskatalogus laai nie.",
+      "settingsUpdated": "Werkvloei-instellings bygewerk",
+      "settingsUpdateFailed": "Kon nie werkvloei-instellings bywerk nie.",
+      "created": "Werkvloei geskep",
+      "saved": "Werkvloei gestoor",
+      "saveFailed": "Kon nie die werkvloei stoor nie.",
+      "saveBeforePublish": "Stoor die werkvloei voordat u dit publiseer.",
+      "published": "Werkvloei gepubliseer",
+      "publishFailed": "Kon nie die werkvloei publiseer nie.",
+      "publishValidationErrors": "Publikasie het misluk. Stel die valideringsfoute reg.",
+      "systemEventMissingSchema": "Hierdie stelselgebeurtenis het geen geldige skema nie. U kan dit eers kies wanneer die probleem opgelos is.",
+      "publishedVersion": "Weergawe {{version}} is gepubliseer. Nuwe uitvoerings gebruik hierdie weergawe.",
+      "copiedPath": "Gekopieer: {{path}}"
+    },
+    "propsPanel": {
+      "resizeAria": "Verander die grootte van die eienskappepaneel",
+      "settingsTitle": "Werkvloei-instellings",
+      "settingsSubtitle": "Sigbaarheid, onderbreking en veiligheidsmaatreëls.",
+      "visibleToUsers": "Sigbaar vir gebruikers",
+      "paused": "Onderbreek (voorkom nuwe uitvoerings)",
+      "concurrencyLimit": "Maksimum aantal gelyktydige uitvoerings",
+      "unlimited": "Onbeperk",
+      "autoPauseFailureRate": "Onderbreek outomaties volgens mislukkingskoers",
+      "failureRateThreshold": "Drempel vir mislukkingskoers",
+      "minRunsBeforeAutoPause": "Minimum aantal uitvoerings voor outomatiese onderbreking",
+      "autoPausedNotice": "Outomaties onderbreek nadat {{rate}}% van die uitvoerings misluk het ({{failed}} van {{finished}}).",
+      "resizeHint": "Sleep om die grootte te verander. Dubbelklik om die paneel breër of smaller te maak."
+    },
+    "trigger": {
+      "summary": "Snelleropsomming",
+      "actionNeeded": "Aksie nodig",
+      "noMappingNeeded": "Geen kartering nodig nie",
+      "sourceSchemaOverride": "Vervangende bronskema vir sneller",
+      "useCatalogSchemaDefault": "Gebruik katalogusskema (verstek)",
+      "useCatalogSchemaPlaceholder": "Gebruik katalogusskema…",
+      "noSchemasFound": "Geen skemas gevind nie",
+      "mappingTitle": "Snellerkartering",
+      "mappingNotRequired": "Kartering: nie nodig nie.",
+      "mappingErrors": "Karteringsfoute",
+      "mappingWarnings": "Karteringswaarskuwings",
+      "eventSchemaTitle": "Skema van snellergebeurtenis",
+      "effectiveSourceSchemaTitle": "Geldende bronskema vir die sneller",
+      "eventMissingSchemaRef": "Hierdie gebeurtenis het geen geldige skemaverwysing nie. Publikasie en uitvoering is gedeaktiveer totdat dit reggestel is.",
+      "eventNotInCatalogPrefix": "Snellergebeurtenis",
+      "eventNotInCatalogSuffix": "ontbreek in die gebeurteniskatalogus. Publikasie en uitvoering is gedeaktiveer totdat dit reggestel is.",
+      "eventCatalogLoadFailed": "Kon nie die gebeurteniskatalogus laai nie. Publikasie en uitvoering van werkvloeie met gebeurtenissnellers is gedeaktiveer totdat die katalogus gelaai is.",
+      "mappingCustomActive": "Pasgemaakte snellerkartering is aktief.",
+      "mappingRequired": "Snellerkartering word vereis om hierdie werkvloei uit te voer.",
+      "mappingOptionalActive": "Opsionele snellerkartering is aktief.",
+      "usingTriggerPayload": "Die sneller se datalading word as invoer vir die werkvloei gebruik.",
+      "triggerLabel": "Sneller:",
+      "noSourceSchemaPrefix": "Daar is nog geen bronskema vir hierdie gebeurtenis beskikbaar nie. Voeg",
+      "noSourceSchemaSuffix": "in die gebeurteniskatalogus by of stel ’n vervangende skema in.",
+      "mappingRequiredMismatch": "Kartering word vereis omdat die snellerskema en die werkvloei se invoerskema nie ooreenstem nie.",
+      "useEventSchema": "Gebruik gebeurtenisskema",
+      "configureMapping": "Stel kartering op",
+      "hideMapping": "Versteek kartering",
+      "showMapping": "Wys kartering",
+      "mapDataFromPrefix": "Karteer data uit",
+      "mapDataFromSuffix": "na die werkvloei se invoervelde.",
+      "viewSchema": "Bekyk skema",
+      "viewEffective": "Bekyk geldende skema"
+    },
+    "schemaSettings": {
+      "lockVersion": "Lê skemaweergawe vas",
+      "lockVersionHelp": "Lê die skemaweergawe vas om te voorkom dat latere wysigings aan die sneller hierdie werkvloei beïnvloed.",
+      "lockedVersion": "Vasgelegde skemaweergawe",
+      "manualRef": "Handmatige skemaverwysing",
+      "fixedForTimeTriggers": "Vas vir tydsnellers",
+      "availableFieldsPreview": "Voorskou van beskikbare velde",
+      "payloadContract": "Kontrakskema vir werkvloeidatalading",
+      "ref": "Skemaverwysing:",
+      "loadFailed": "Kon nie die skema laai nie.",
+      "notLoaded": "Skema nog nie gelaai nie.",
+      "loadPreviewFailed": "Kon nie die skemavoorskou laai nie.",
+      "selectVersionPlaceholder": "Kies skemaweergawe…",
+      "payloadRefAdvanced": "Skemaverwysing vir datalading (gevorderd)",
+      "triggerSchemaTitle": "Snellerskema",
+      "clockTriggerPinned": "Kloksnellers bly altyd aan die werkvloei se vaste klokkontrak gebind.",
+      "hide": "Versteek",
+      "edit": "Wysig",
+      "clear": "Vee uit",
+      "hideFields": "Versteek velde",
+      "previewFields": "Bekyk voorskou van velde",
+      "viewJsonSchema": "Bekyk JSON-skema",
+      "viewPublished": "Bekyk gepubliseerde skema",
+      "noTopLevelProperties": "Geen eienskappe op die hoogste vlak nie.",
+      "hideAdvanced": "Versteek gevorderde skema-instellings",
+      "modeLabel": "Modus:",
+      "modePinned": "Vasgelê",
+      "modeInferred": "Afgelei",
+      "close": "Sluit",
+      "loadingSchema": "Laai skema…",
+      "publishedContractSchema": "Gepubliseerde kontrakskema",
+      "publishedSnapshot": "Momentopname van die gepubliseerde skema.",
+      "publishedSnapshotMissing": "Die momentopname van die gepubliseerde skema ontbreek. Die huidige uitvoer van die skemaregister word gewys.",
+      "publishedLoadFailed": "Kon nie die gepubliseerde skema laai nie.",
+      "noPublishedSnapshot": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie.",
+      "noPublishedSnapshotWithRef": "Geen momentopname van die gepubliseerde skema is vir weergawe {{version}} gestoor nie. (payloadSchemaRef: {{schemaRef}})"
+    },
+    "expression": {
+      "insertField": "Voeg veld in",
+      "enterPlaceholder": "Voer uitdrukking in...",
+      "conditionPlaceholder": "bv. payload.status = \"open\" and payload.count > 3",
+      "errorsHeading": "Uitdrukkingsfoute",
+      "warningsHeading": "Waarskuwings",
+      "infoHeading": "Inligting oor uitdrukking",
+      "invalid": "Ongeldige uitdrukking",
+      "invalidWithReason": "Ongeldige uitdrukking: {{reason}}"
+    },
+    "dataContext": {
+      "availableDataAtStep": "Beskikbare data by hierdie stap",
+      "payload": "Datalading",
+      "noPayloadFields": "Geen dataladingvelde nie",
+      "payloadSchemaRefHint": "Stel “Skemaverwysing vir datalading” in om die struktuur van die datalading te bepaal",
+      "stepOutputs": "Stapuitvoer (vars)",
+      "outputSchemaUnavailable": "Uitvoerskema nie beskikbaar nie",
+      "noFields": "Geen velde nie",
+      "copyAllPaths": "Kopieer alle paaie",
+      "copyAllFieldPaths": "Kopieer alle veldpaaie",
+      "copyPath": "Kopieer {{path}}",
+      "copied": "Gekopieer!",
+      "noPreviousSteps": "Geen vorige stappe waarvoor “Stoor uitvoer as” opgestel is nie",
+      "globals": "Globale veranderlikes"
+    },
+    "logoAlt": "Logo van die werkvloeiredigeerder",
+    "nodes": {
+      "action": "Aksie:",
+      "process": "Proses:",
+      "clientId": "Kliënt-ID:",
+      "clientSecret": "Kliëntgeheim:",
+      "tenantId": "Huurder-ID:",
+      "userEmail": "Gebruiker se e-posadres:"
+    },
+    "entityLookup": {
+      "added": "“{{action}}” is bygevoeg. Latere stappe kan die uitvoer daarvan onder vars.{{saveAs}} gebruik.",
+      "message": "Hierdie sneller bevat net die {{entity}} se ID (payload.{{field}}). Voeg eers “{{action}}” by om die {{entity}} se besonderhede, soos die naam of status, te gebruik.",
+      "addButton": "Voeg “{{action}}” by",
+      "entities": {
+        "ticket": "ondersteuningskaartjie",
+        "client": "kliënt",
+        "contact": "kontakpersoon",
+        "project": "projek"
+      },
+      "messageWithCarried": "Hierdie sneller bevat reeds {{fields}}. Vir ander besonderhede oor die {{entity}}, voeg “{{action}}” by. Dié aksie soek die {{entity}} volgens payload.{{field}} op.",
+      "tips": {
+        "customerReplyText": {
+          "available": "Die sneller self bevat nie die antwoordteks nie. Gebruik {{path}} (“{{action}}” › jongste opmerking van die kliënt).",
+          "afterLookup": "Die sneller self bevat nie die antwoordteks nie. Ná “{{action}}” is dit beskikbaar onder “{{action}}” › {{detail}}."
+        }
+      }
+    },
+    "insertion": {
+      "afterStepIn": "Ná “{{step}}” in {{container}}",
+      "afterStep": "Ná “{{step}}”",
+      "startOf": "Begin van {{container}}",
+      "startOfWorkflow": "Begin van die werkvloei",
+      "endOf": "Einde van {{container}}",
+      "endOfWorkflow": "Einde van die werkvloei",
+      "paletteLabel": "Voeg by:",
+      "reset": "Stel terug"
+    },
+    "conditionBuilder": {
+      "triggerSource": "Sneller",
+      "expressionLabel": "Voorwaarde-uitdrukking",
+      "joinWords": {
+        "and": "en",
+        "or": "of"
+      },
+      "noConditionSummary": "Geen voorwaarde gestel nie",
+      "selectValue": "Kies ’n waarde",
+      "booleanTrue": "waar",
+      "booleanFalse": "onwaar",
+      "numberPlaceholder": "Getal",
+      "textPlaceholder": "Waarde",
+      "removeValue": "Verwyder waarde",
+      "addValue": "Voeg waarde by",
+      "builderUnavailable": "Die bouer kan net voorwaardes wys wat uit ’n lys veldkontroles bestaan wat óf almal met “en” óf almal met “of” verbind is.",
+      "modes": {
+        "builder": "Bouer",
+        "expression": "Uitdrukking"
+      },
+      "expressionOnlyNotice": "U kan hierdie voorwaarde slegs as ’n uitdrukking wysig. Vee dit uit om van voor af in die bouer te begin.",
+      "matchPrefix": "Gaan voort wanneer",
+      "joinAll": "al",
+      "joinAny": "enige van",
+      "matchSuffix": "hierdie voorwaardes waar is",
+      "selectField": "Kies ’n veld",
+      "searchFields": "Soek velde",
+      "noFields": "Geen ooreenstemmende velde nie",
+      "removeCondition": "Verwyder voorwaarde",
+      "emptyHint": "Voeg ’n voorwaarde by om te bepaal wanneer die “Dan”-tak uitgevoer word. Anders word die “Anders”-tak uitgevoer.",
+      "noFieldsHint": "Daar is nog geen velde beskikbaar nie. Kies ’n sneller of voeg voor hierdie stap ’n stap by wat sy uitvoer stoor.",
+      "addCondition": "Voeg voorwaarde by",
+      "operators": {
+        "equals": "is",
+        "not_equals": "verskil van",
+        "in": "is een van",
+        "not_in": "verskil van al die volgende",
+        "gt": "is groter as",
+        "gte": "is minstens",
+        "lt": "is kleiner as",
+        "lte": "is hoogstens",
+        "contains": "bevat",
+        "not_contains": "bevat nie die volgende nie:",
+        "contains_ci": "bevat, ongeag hoof- of kleinletters",
+        "not_contains_ci": "bevat nie die volgende nie, ongeag hoof- of kleinletters:",
+        "starts_with": "begin met",
+        "ends_with": "eindig op",
+        "not_starts_with": "begin nie met die volgende nie:",
+        "not_ends_with": "eindig nie op die volgende nie:",
+        "is_empty": "is leeg",
+        "is_not_empty": "is nie leeg nie"
+      },
+      "unknownEntity": "onbekende {{field}}",
+      "anyBoardStatus": "{{name}} (enige bord)",
+      "boardStatus": "{{name}} ({{board}})",
+      "cancelNewCondition": "Kanselleer nuwe voorwaarde"
+    },
+    "draftBackup": {
+      "message": "U het wysigings aan hierdie werkvloei wat nog nie gestoor is nie. Wil u die wysigings van {{time}} uit u blaaier herstel?",
+      "restore": "Herstel wysigings",
+      "discard": "Verwerp"
+    },
+    "sessionExpired": {
+      "title": "U sessie het geëindig",
+      "backToEditing": "Terug na redigering",
+      "signIn": "Meld in ’n nuwe oortjie aan",
+      "message": "U sessie het geëindig. Meld weer in ’n nuwe oortjie aan, keer dan hierheen terug en stoor. U wysigings bly behoue."
+    },
+    "firstPublish": {
+      "messageEvent": "Sodra u die werkvloei publiseer, word dit elke keer uitgevoer wanneer “{{event}}” plaasvind. U kan dit enige tyd onderbreek.",
+      "messageDate": "Sodra u die werkvloei publiseer, word dit op die datums uitgevoer wat die datumsneller bepaal. U kan dit enige tyd onderbreek.",
+      "messageManual": "Wanneer u hierdie werkvloei publiseer, word dit beskikbaar vir uitvoering. Niks begin dit outomaties nie. Kies “Voer uit” of voeg ’n skedule in die beheerpaneel vir werkvloeie by.",
+      "title": "Publiseer en begin hierdie werkvloei?",
+      "confirm": "Publiseer",
+      "cancel": "Kanselleer"
+    },
+    "saveStatus": {
+      "justNow": "nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "atTime": "om {{time}}",
+      "notSavedYet": "Nog nie gestoor nie",
+      "unsaved": "Wysigings wat nog nie gestoor is nie",
+      "savedAgo": "Gestoor · {{ago}}",
+      "saved": "Gestoor"
+    },
+    "launchSkips": {
+      "banner": {
+        "summary_one": "{{count}} gebeurtenis in die afgelope {{days}} dae oorgeslaan — {{reasons}}",
+        "summary_other": "{{count}} gebeurtenisse in die afgelope {{days}} dae oorgeslaan — {{reasons}}",
+        "lastSkipped": "Laas oorgeslaan {{when}}",
+        "view": "Bekyk oorgeslane gebeurtenisse",
+        "summary_few": "{{count}} gebeurtenisse in die afgelope {{days}} dae oorgeslaan — {{reasons}}",
+        "summary_many": "{{count}} gebeurtenisse in die afgelope {{days}} dae oorgeslaan — {{reasons}}"
+      },
+      "drawer": {
+        "title": "Oorgeslane gebeurtenisse",
+        "windowLabel": "Tydvenster",
+        "window": {
+          "24h": "Afgelope 24 uur",
+          "7d": "Afgelope 7 dae",
+          "30d": "Afgelope 30 dae"
+        },
+        "allReasons": "Alle redes",
+        "reasonLabel": "Rede",
+        "groupAttention": "Verg aandag",
+        "groupGuarded": "Doelbewus geblokkeer of onderbreek",
+        "lastSeen": "Laas gesien {{when}}",
+        "columns": {
+          "received": "Ontvang",
+          "event": "Gebeurtenis",
+          "reason": "Rede",
+          "message": "Boodskap"
+        },
+        "issuesTitle": "Valideringsprobleme",
+        "issueRoot": "(datalading)",
+        "openEvent": "Maak gebeurtenis oop",
+        "loadError": "Kon nie oorgeslane gebeurtenisse laai nie.",
+        "empty": "Geen gebeurtenisse in hierdie tydvenster oorgeslaan nie."
+      }
+    },
+    "waitFilterOperators": {
+      "equals": "gelyk aan",
+      "notEquals": "ongelyk aan",
+      "in": "in",
+      "notIn": "nie in die lys nie",
+      "exists": "bestaan",
+      "notExists": "bestaan nie",
+      "greaterThan": "groter as",
+      "greaterThanOrEqual": "groter as of gelyk aan",
+      "lessThan": "kleiner as",
+      "lessThanOrEqual": "kleiner as of gelyk aan",
+      "contains": "bevat",
+      "startsWith": "begin met",
+      "endsWith": "eindig op"
+    },
+    "schemaPolicy": {
+      "dateTriggerMismatch": "Die datumsneller se dataladingskema moet met die gekose bron ooreenstem.",
+      "eventCatalogLoadFailed": "Kon nie die gebeurteniskatalogus laai nie. Publikasie en uitvoering is gedeaktiveer totdat dit gelaai is.",
+      "triggerEventMissing": "Die snellergebeurtenis “{{eventName}}” ontbreek in die gebeurteniskatalogus.",
+      "eventSchemaInvalid": "{{sourceLabel}} “{{eventName}}” {{schemaLabel}}. Voeg ’n geldige skema by die inskrywing in die gebeurteniskatalogus voordat u die werkvloei publiseer of uitvoer.",
+      "timeTriggerFixedContract": "Werkvloeie met tydsnellers gebruik die vaste kontrak vir die klokdatalading en kan nie ’n ander skema aflei of afdwing nie.",
+      "manualMustPin": "By handmatige werkvloeie moet u ’n dataladingskema vaslê voordat u die werkvloei publiseer of uitvoer.",
+      "registryLoadFailed": "Kon nie die skemaregister laai nie. Publikasie en uitvoering is gedeaktiveer totdat dit gelaai is.",
+      "noSchemaForEvent": "Geen skema is vir die snellergebeurtenis “{{eventName}}” beskikbaar nie. Publikasie en uitvoering is gedeaktiveer totdat dit reggestel is.",
+      "unknownSchemaRef": "Die skemaverwysing “{{ref}}” vir die werkvloei se datalading is onbekend. Publikasie en uitvoering is gedeaktiveer totdat dit reggestel is.",
+      "fixMappingErrors": "Stel karteringsfoute in die werkvloei reg voordat u dit publiseer of uitvoer.",
+      "fixValidationErrors": "Stel valideringsfoute in die werkvloei reg voordat u dit publiseer of uitvoer.",
+      "eventCatalogLoading": "Die gebeurteniskatalogus word nog gelaai. Uitvoering is gedeaktiveer totdat dit gelaai is.",
+      "registryLoading": "Die skemaregister word nog gelaai. Uitvoering is gedeaktiveer totdat dit gelaai is.",
+      "eventCatalogLoadingPublish": "Die gebeurteniskatalogus word nog gelaai. Publikasie is gedeaktiveer totdat dit gelaai is.",
+      "registryLoadingPublish": "Die skemaregister word nog gelaai. Publikasie is gedeaktiveer totdat dit gelaai is.",
+      "systemEvent": "Stelselgebeurtenis",
+      "tenantEvent": "Huurdergebeurtenis",
+      "missingSchemaRef": "het geen skemaverwysing nie",
+      "unknownSchemaRefShort": "het ’n onbekende skemaverwysing"
+    }
+  },
+  "actionInputFieldInfo": {
+    "required": "Vereis",
+    "requiredTitle": "Vereis",
+    "requiredMissingTitle": "Die vereiste veld het geen waarde nie",
+    "format": "Formaat: {{value}}",
+    "eachItem": "Elke item: {{value}}",
+    "length": "Lengte: {{min}} - {{max}}",
+    "range": "Reeks: {{min}} - {{max}}",
+    "any": "enige",
+    "defaultPrefix": "Verstek:",
+    "examplePrefix": "Voorbeeld:",
+    "atMost": "Hoogstens {{max}}",
+    "atLeast": "Minstens {{min}}"
+  },
+  "actionInputSection": {
+    "heading": "Aksie-invoer",
+    "requireOneOf": "Vul minstens een van die volgende in: {{fields}}"
+  },
+  "actionInputFixedPicker": {
+    "loadingOptions": "Laai opsies...",
+    "ticketSearchPlaceholder": "Soek ondersteuningskaartjies volgens nommer of titel",
+    "ticketSelect": "Kies ondersteuningskaartjie",
+    "ticketTypeAbove": "Tik hierbo om na ondersteuningskaartjies te soek",
+    "placeholders": {
+      "board": "Kies bord",
+      "client": "Kies kliënt",
+      "contact": "Kies kontakpersoon",
+      "user": "Kies gebruiker",
+      "userOrTeam": "Kies gebruiker of span"
+    },
+    "errors": {
+      "loadTicket": "Kon nie die ondersteuningskaartjie laai nie.",
+      "searchTickets": "Kon nie na ondersteuningskaartjies soek nie.",
+      "loadOptions": "Kon nie opsies laai nie."
+    },
+    "dependencyHints": {
+      "contact": {
+        "client_id": "Kies eers ’n vaste kliënt om die opsies vir kontakpersone te laai."
+      },
+      "client-location": {
+        "client_id": "Kies eers ’n vaste kliënt om die liggingsopsies te laai."
+      },
+      "ticket-category": {
+        "board_id": "Kies eers ’n vaste bord om die kategorieopsies te laai."
+      },
+      "ticket-category-any": {
+        "board_id": "Kies eers ’n vaste bord om die kategorieopsies te laai."
+      },
+      "ticket-status": {
+        "board_id": "Kies eers ’n vaste bord om die statusopsies te laai.",
+        "ticket_id": "Kies eers ’n vaste ondersteuningskaartjie om die statusopsies te laai."
+      },
+      "ticket-subcategory": {
+        "board_id": "Kies eers ’n vaste bord om die subkategorieopsies te laai.",
+        "category_id": "Kies eers ’n vaste kategorie om die subkategorieopsies te laai."
+      }
+    },
+    "ticketNoMatches": "Geen ooreenstemmende ondersteuningskaartjies nie. Probeer die ondersteuningskaartjie se nommer (byvoorbeeld 1122) of woorde uit die titel.",
+    "addValue": "Voeg ’n waarde by",
+    "removeValue": "Verwyder {{label}}",
+    "searchPlaceholder": "Soek",
+    "noMatchingOptions": "Geen ooreenstemmende opsies nie",
+    "details": {
+      "endsOn": "Eindig op {{date}}",
+      "noEndDate": "Geen einddatum nie",
+      "warrantyEndsOn": "Waarborg eindig op {{date}}",
+      "noWarrantyEnd": "Geen einddatum vir waarborg nie",
+      "anyBoardStatus": "{{name}} (enige bord)"
+    },
+    "clientScope": {
+      "showingAll": "Alle kliënte word gewys",
+      "filteredTo": "Gefiltreer volgens {{client}}",
+      "filteredToChosen": "Gefiltreer volgens die gekose kliënt",
+      "filterAgain": "Slegs hierdie kliënt",
+      "showAll": "Wys alle kliënte"
+    }
+  },
+  "serverErrors": {
+    "forbidden": "U het nie toestemming om hierdie aksie uit te voer nie.",
+    "unauthorized": "U moet aangemeld wees om hierdie aksie uit te voer.",
+    "notFound": "Nie gevind nie.",
+    "workflowNotFound": "Werkvloei nie gevind nie.",
+    "workflowVersionNotFound": "Werkvloeiweergawe nie gevind nie.",
+    "workflowVersionExists": "Werkvloeiweergawe {{version}} bestaan reeds. Verfris en probeer weer.",
+    "workflowValidationFailed": "Validering van die werkvloei het misluk.",
+    "noPublishedVersions": "Hierdie werkvloei het nog geen gepubliseerde weergawes nie.",
+    "workflowPaused": "Hierdie werkvloei is onderbreek.",
+    "concurrencyLimitReached": "Die maksimum aantal gelyktydige uitvoerings vir die werkvloei is bereik.",
+    "rateLimitExceeded": "Die werkvloei se limiet vir uitvoerings per tydseenheid is oorskry.",
+    "payloadNotSerializable": "Die datalading moet na JSON geserialiseer kan word.",
+    "payloadTooLarge": "Die datalading oorskry die maksimum toegelate grootte.",
+    "payloadValidationFailed": "Validering van die datalading het misluk.",
+    "missingPayloadSchemaRef": "Hierdie werkvloei het geen skemaverwysing vir die datalading nie.",
+    "missingSourcePayloadSchemaRef": "Die gebeurtenis se datalading het geen skemaverwysing vir die brondatalading nie.",
+    "triggerMappingRequired": "Snellerkartering word vir hierdie uitvoering vereis.",
+    "runNotFailed": "Die uitvoering is nie in ’n mislukte toestand nie.",
+    "failedStepNotFound": "Die mislukte stap kon nie gevind word nie.",
+    "noEventWaitFound": "Geen wagstap vir ’n gebeurtenis is vir hierdie uitvoering gevind nie.",
+    "cancelTemporalRunFailed": "Kon nie die werkvloei-uitvoering op die uitvoeringsenjin kanselleer nie.",
+    "noDefinitionToPublish": "Daar is geen werkvloeidefinisie om te publiseer nie.",
+    "deleteActiveRunsBlocked": "Hierdie werkvloei het aktiewe uitvoerings. Kanselleer alle uitvoerings voordat u dit skrap.",
+    "scheduleOneTimeRunAtRequired": "Eenmalige skedules vereis ’n tydstempel vir die uitvoeringstyd.",
+    "scheduleOneTimeInvalidTimestamp": "Eenmalige skedules vereis ’n geldige ISO 8601-tydstempel.",
+    "scheduleOneTimeMustBeFuture": "Eenmalige skedules moet vir ’n tyd in die toekoms opgestel word.",
+    "scheduleOneTimeDayOfWeek": "Eenmalige skedules ondersteun slegs “Enige dag”.",
+    "scheduleOneTimeBusinessHours": "Eenmalige skedules kan nie die instellings vir besigheidsure vervang nie.",
+    "scheduleRecurringCronRequired": "Herhalende skedules vereis ’n cron-uitdrukking.",
+    "scheduleRecurringCronFields": "Herhalende skedules vereis ’n cron-uitdrukking met 5 velde.",
+    "scheduleRecurringTimezone": "Herhalende skedules vereis ’n geldige IANA-tydsone.",
+    "cronTooLong": "Die cron-uitdrukking is te lank.",
+    "cronUnsupportedCharacters": "Die cron-uitdrukking bevat karakters wat nie ondersteun word nie.",
+    "cronDayConflict": "’n Cron-uitdrukking kan nie die dag van die maand én die dag van die week spesifiseer nie.",
+    "cronTooFrequent": "Hierdie cron-skedule word te gereeld uitgevoer (minimum interval van 5 minute).",
+    "schedulePublishedRequired": "U kan slegs skedules skep vir werkvloeie met ’n gepubliseerde weergawe.",
+    "schedulePinnedSchemaRequired": "Skedules word slegs vir werkvloeie met ’n vasgelegde dataladingskema ondersteun.",
+    "scheduleSchemaNotRegistered": "Die jongste gepubliseerde werkvloeiweergawe het geen geregistreerde, vasgelegde dataladingskema nie.",
+    "schedulePayloadInvalid": "Die skedule se datalading voldoen nie aan die werkvloei se dataladingskema nie.",
+    "processEventFailed": "Kon nie die werkvloeigebeurtenis verwerk nie.",
+    "workflowEngineUnavailable": "Kon nie die werkvloeienjin bereik nie. Probeer oor ’n paar minute weer. As die probleem voortduur, vra ’n administrateur om die werkvloeidiens na te gaan.",
+    "invalidFields": "Sommige waardes is ongeldig: {{details}}",
+    "sessionExpired": "U sessie het geëindig. Meld weer aan en probeer dan weer.",
+    "fieldValue": "’n Waarde",
+    "issue": {
+      "required": "{{field}} word vereis",
+      "number": "{{field}} moet ’n getal wees",
+      "tooSmall": "{{field}} moet minstens {{minimum}} wees",
+      "tooBig": "{{field}} mag hoogstens {{maximum}} wees"
+    }
+  },
+  "taskInbox": {
+    "title": "Taakinkassie",
+    "backToList": "← Terug na taaklys",
+    "tabs": {
+      "pending": "Hangende",
+      "claimed": "Opgeëis",
+      "completed": "Voltooi",
+      "all": "Alle take"
+    }
+  },
+  "taskList": {
+    "pagination": {
+      "previous": "Vorige",
+      "next": "Volgende",
+      "pageLabel": "Bladsy {{current}} van {{total}}"
+    },
+    "errors": {
+      "loadFailed": "Kon nie take laai nie. Probeer asseblief weer.",
+      "claimFailed": "Kon nie die taak opeis nie: {{error}}",
+      "unclaimFailed": "Kon nie die taak vrystel nie: {{error}}",
+      "unknown": "Onbekende fout"
+    },
+    "actions": {
+      "claim": "Eis op",
+      "unclaim": "Stel vry"
+    },
+    "noDueDate": "Geen sperdatum nie",
+    "overdueSuffix": "(Ná die sperdatum)",
+    "empty": "Geen take gevind nie",
+    "duePrefix": "Sperdatum:"
+  },
+  "taskDetails": {
+    "notAvailable": "N.v.t.",
+    "notFound": "Taak nie gevind nie",
+    "retry": "Probeer weer",
+    "youPronoun": "U",
+    "noForm": "Geen vorm vir hierdie taak beskikbaar nie.",
+    "contextData": "Konteksdata",
+    "responseData": "Antwoorddata",
+    "fields": {
+      "status": "Status",
+      "priority": "Prioriteit",
+      "created": "Geskep",
+      "dueDate": "Sperdatum",
+      "claimedBy": "Opgeëis deur",
+      "completedBy": "Voltooi deur"
+    },
+    "tabs": {
+      "details": "Besonderhede",
+      "form": "Vorm",
+      "history": "Geskiedenis"
+    },
+    "actions": {
+      "claim": "Eis taak op",
+      "unclaim": "Stel taak vry"
+    },
+    "errors": {
+      "loadFailed": "Kon nie taakbesonderhede laai nie. Probeer asseblief weer.",
+      "claimFailed": "Kon nie die taak opeis nie: {{error}}",
+      "unclaimFailed": "Kon nie die taak vrystel nie: {{error}}",
+      "unknown": "Onbekende fout"
+    }
+  },
+  "taskHistory": {
+    "empty": "Geen geskiedenis vir hierdie taak beskikbaar nie.",
+    "byPrefix": "Deur:",
+    "system": "Stelsel",
+    "detailsLabel": "Besonderhede",
+    "actions": {
+      "created": "Geskep",
+      "claimed": "Opgeëis",
+      "unclaimed": "Vrygestel",
+      "completed": "Voltooi",
+      "canceled": "Gekanselleer",
+      "expired": "Verval"
+    },
+    "errors": {
+      "loadFailed": "Kon nie die taakgeskiedenis laai nie. Probeer asseblief weer."
+    }
+  },
+  "taskForm": {
+    "actions": {
+      "complete": "Voltooi taak",
+      "cancel": "Kanselleer"
+    }
+  },
+  "dynamicForm": {
+    "actions": {
+      "submit": "Dien in",
+      "cancel": "Kanselleer"
+    },
+    "errors": {
+      "generic": "’n Fout het voorgekom."
+    }
+  },
+  "embeddedTaskInbox": {
+    "title": "My take",
+    "viewAll": "Bekyk alles",
+    "backToTasks": "← Terug na take"
+  },
+  "actionButton": {
+    "processing": "Verwerk tans...",
+    "confirm": "Bevestig",
+    "cancel": "Kanselleer",
+    "confirmTitle": "Bevestig aksie"
+  },
+  "stepNameField": {
+    "label": "Stapnaam"
+  },
+  "stepSaveOutput": {
+    "toggleLabel": "Stoor uitvoer",
+    "placeholder": "bv. ticketDefaults",
+    "copyPathTitle": "Kopieer volledige pad",
+    "accessibleAs": "Toeganklik as:"
+  },
+  "aiSchemaSection": {
+    "heading": "Formaat van AI-antwoord",
+    "headingDescription": "Kies wat die AI-antwoord vir latere stappe moet bevat.",
+    "modeSimple": "Eenvoudig",
+    "modeAdvanced": "Gevorderd",
+    "addField": "Voeg veld by",
+    "addNested": "Voeg geneste veld by",
+    "remove": "Verwyder",
+    "nameLabel": "Naam",
+    "answerType": "Antwoordtipe",
+    "arrayItems": "Skikkingsitems",
+    "required": "Vereis",
+    "descriptionLabel": "Beskrywing",
+    "objectItemFields": "Velde van objekitems",
+    "nestedFields": "Geneste velde",
+    "jsonSchemaLabel": "JSON-skema",
+    "advancedHelperText": "Die gevorderde modus ondersteun skemas met ’n objek as wortel, asook geneste objekte, skikkings, beskrywings, beperkings en additionalProperties.",
+    "validationHeading": "Skemavalidering",
+    "advancedFallback": "Hierdie gestoorde skema gebruik gevorderde funksies van JSON Schema en word dus in die gevorderde modus gewys.",
+    "simpleModeUnsupported": "Hierdie skema kan nie in die eenvoudige modus voorgestel word nie.",
+    "errors": {
+      "jsonRequired": "JSON vir die AI-uitvoerskema word vereis."
+    }
+  },
+  "composeText": {
+    "heading": "Stel teksuitsette saam",
+    "headingDescription": "Skep een of meer Markdown-uitsette met vaste verwysingsleutels vir latere stappe.",
+    "addOutput": "Voeg uitset by",
+    "untitled": "Uitset sonder titel",
+    "outputFallback": "uitset {{index}}",
+    "moveUpAria": "Skuif {{label}} op",
+    "moveDownAria": "Skuif {{label}} af",
+    "deleteAria": "Skrap {{label}}",
+    "outputLabel": "Uitsetetiket",
+    "stableKeyLabel": "Vaste sleutel",
+    "keyHintSafe": "Sleutel wat veilig in latere stappe gebruik kan word",
+    "keyHintInvalid": "Gebruik slegs kleinletters, syfers en onderstrepingstekens.",
+    "regenerate": "Genereer weer",
+    "validationHeading": "Validering",
+    "downstreamPathLabel": "Verwysingspad vir latere stappe",
+    "pathFallback": "Stoor die uitvoer om ’n verwysingspad te sien.",
+    "copied": "Gekopieer",
+    "copyPath": "Kopieer pad",
+    "contentHeading": "Stel inhoud saam",
+    "contentDescription": "Gebruik formatering wat met Markdown werk en voeg werkvloeiverwysings as merkers in die teks in.",
+    "insertReference": "Voeg verwysing in",
+    "insertReferenceHeading": "Voeg werkvloeiverwysing in",
+    "errors": {
+      "noCodeBlock": "Verwysings kan nie binne kodeblokke ingevoeg word nie. Skuif die wyser na ’n ander blok en probeer weer."
+    },
+    "placeholder": "Stel Markdown-teks saam…",
+    "referenceHint": "Verwysings verskyn as merkers in die teks en word as verwysingsnodusse gestoor wat veilig in werkvloeie gebruik kan word."
+  },
+  "referenceSelector": {
+    "placeholders": {
+      "scope": "Kies bronomvang...",
+      "step": "Kies stap...",
+      "field": "Kies veld..."
+    }
+  },
+  "pipeline": {
+    "stepCount_one": "({{count}} stap)",
+    "stepCount_other": "({{count}} stappe)",
+    "start": "Begin",
+    "insertStepHere": "Voeg stap hier in",
+    "emptyDisabled": "Nog geen stappe nie.",
+    "emptySelectPrompt": "Kies ’n stap in die paneel om te begin.",
+    "patchSummary": {
+      "unchanged": "ander velde onveranderd"
+    },
+    "insertionPointLabel": "Nuwe stappe kom hier",
+    "emptyBranchPrompt": "Voeg ’n stap by hierdie tak",
+    "emptyActivePrompt": "Nuwe stappe kom hier. Kies een uit die palet.",
+    "stepCount": "({{count}} stappe)",
+    "stepCount_few": "({{count}} stappe)",
+    "stepCount_many": "({{count}} stappe)"
+  },
+  "expressionEditor": {
+    "ariaLabel": "Uitdrukkingsredigeerder",
+    "autocompleteAria": "Voorstelle om die uitdrukking outomaties te voltooi",
+    "textAreaPlaceholder": "Voer JSONata-uitdrukking in...",
+    "field": {
+      "placeholder": "Voer uitdrukking in...",
+      "insertFieldPlaceholder": "Voeg veld in",
+      "expand": "Maak ’n groter redigeerder oop",
+      "expandShort": "Vou uit",
+      "expandedTitle": "Wysig uitdrukking",
+      "done": "Klaar"
+    },
+    "clear": "Vee uit",
+    "clearAriaLabel": "Vee uitdrukking uit",
+    "syntaxHelp": {
+      "toggle": "Sintaksishulp",
+      "intro": "Uitdrukkings bereken ’n waarde uit werkvloeidata. Algemene patrone:",
+      "examples": {
+        "field": {
+          "label": "Veld",
+          "description": "’n Waarde uit die sneller (payload.…) of ’n gestoorde stapresultaat (vars.…)."
+        },
+        "text": {
+          "label": "Teks",
+          "description": "Plaas teks tussen dubbele aanhalingstekens. Verbind waardes met &."
+        },
+        "equals": {
+          "label": "Gelyk aan",
+          "description": "Gebruik = vir gelyk aan en != vir ongelyk aan."
+        },
+        "compare": {
+          "label": "Vergelyk",
+          "description": "Vergelyk getalle met >, >=, < en <=."
+        },
+        "andOr": {
+          "label": "En / of",
+          "description": "Gebruik and, or en hakies om voorwaardes te kombineer."
+        },
+        "oneOf": {
+          "label": "Een van",
+          "description": "Waar as die waarde met enige item in die lys ooreenstem."
+        },
+        "hasValue": {
+          "label": "Het ’n waarde",
+          "description": "Waar as die veld aanwesig is en nie leeg (null) is nie."
+        },
+        "notTrue": {
+          "label": "Nie",
+          "description": "Ontken ’n voorwaarde deur dit met false te vergelyk."
+        },
+        "choose": {
+          "label": "Kies ’n waarde",
+          "description": "voorwaarde ? waarde indien waar : waarde indien onwaar."
+        },
+        "list": {
+          "label": "Lys",
+          "description": "Plaas waardes tussen vierkantige hakies en skei dit met kommas vir invoervelde wat ’n lys aanvaar."
+        }
+      },
+      "functionsHeading": "Funksies",
+      "transformsPointer": "Vir meer komplekse teksverwerking kan u ’n transformasiestap byvoeg, soos “Kap teks af”, “Stel teks saam”, “Verdeel teks”, “Onttrek met regex” of “Vervang met regex”. Soek in die palet na “teks” of “regex”."
+    },
+    "preview": {
+      "title": "Voorskou met voorbeelddata",
+      "emptyResult": "(leeg)",
+      "cannotPreview": "Voorskou nog nie moontlik nie: {{message}}"
+    }
+  },
+  "sourceDataTree": {
+    "searchPlaceholder": "Soek velde...",
+    "sections": {
+      "payload": "Datalading",
+      "vars": "Stapuitvoer (vars)",
+      "loopContext": "Luskonteks",
+      "workflowMeta": "Werkvloeimetadata",
+      "errorContext": "Foutkonteks"
+    },
+    "vars": {
+      "emptyPrefix": "Nog geen veranderlikes nie. Gebruik",
+      "saveOutput": "Stoor uitvoer",
+      "emptyConjunction": "of die stap",
+      "assignStep": "Stel veranderlikes in",
+      "emptySuffix": "om die volgende veranderlike in te stel:"
+    },
+    "loop": {
+      "currentItem": "huidige item",
+      "loopIndex": "lusindeks"
+    }
+  },
+  "validationBadge": {
+    "status": {
+      "valid": "Geldig",
+      "warning": "Waarskuwings",
+      "error": "Foute",
+      "incomplete": "Onvolledig"
+    },
+    "tooltip": {
+      "valid": "Alle vereiste invoervelde is gekarteer",
+      "incomplete": "Stel invoerkarterings op",
+      "mappingCount": "Vereiste velde gekarteer: {{mapped}} van {{required}}"
+    },
+    "openEditor": "Maak karteringsredigeerder oop",
+    "errorsHeading": "Foute ({{count}})",
+    "warningsHeading": "Waarskuwings ({{count}})",
+    "moreErrors": "Bykomende foute: {{count}}",
+    "moreWarnings": "Bykomende waarskuwings: {{count}}"
+  },
+  "inputMappingEditor": {
+    "empty": "Hierdie aksie het geen invoervelde nie.",
+    "browseSources": "Blaai stap vir stap",
+    "objectFields": "Objekvelde",
+    "itemTitle": "Item {{index}}",
+    "reset": "Stel terug",
+    "addItem": "Voeg item by",
+    "fill": "Vul in",
+    "clearValues": "Vee waardes uit",
+    "askAi": {
+      "ariaLabel": "Vra AI vir hulp met transformasie",
+      "title": "Vra AI",
+      "shortcutHint": "Maak Quick Ask oop vir leiding oor transformasie"
+    },
+    "applySuggestions": "Pas voorstelle toe ({{count}})",
+    "applySuggestionTitle": "Pas voorstel toe: {{sourcePath}}",
+    "fuzzySuffix": "(benaderd)",
+    "removeMapping": "Verwyder kartering (Delete/Backspace)",
+    "invalidJson": "Ongeldige JSON",
+    "stringPlaceholder": "Voer waarde in...",
+    "aria": {
+      "listbox": "Invoervelde vir aksie",
+      "fieldList": "Lys van invoervelde vir aksie"
+    },
+    "summary": {
+      "filledCount": "Velde ingevul: {{filled}} van {{total}}",
+      "missingCount": "Vereiste waardes ontbreek: {{count}}",
+      "missingTitle": "Waardes ontbreek in vereiste velde"
+    },
+    "mode": {
+      "structured": "Gestruktureer",
+      "rawJson": "Onverwerkte JSON"
+    },
+    "nullable": {
+      "useValue": "Gebruik waarde",
+      "setNull": "Stel op null"
+    },
+    "primitiveList": {
+      "placeholder": "Voer een waarde per reël in of skei waardes met kommas",
+      "helperText": "Skei waardes met reëlbreuke, kommas of kommapunte."
+    },
+    "structuredGroup": {
+      "collapseAria": "Vou {{title}} in",
+      "expandAria": "Vou {{title}} uit"
+    },
+    "legacy": {
+      "title": "Ou kartering word nie meer hier ondersteun nie",
+      "description": "Hierdie veld gebruik ’n gestoorde uitdrukking of geheim. Vervang dit met ’n gestruktureerde verwysing of ’n vaste waarde.",
+      "useReference": "Gebruik verwysing",
+      "useFixedValue": "Gebruik vaste waarde"
+    },
+    "fixedValueDialog": {
+      "title": "Wysig {{fieldName}}",
+      "description": "Gebruik die groter redigeerder vir langer inhoud met ’n vaste waarde.",
+      "openEditor": "Maak redigeerder oop",
+      "apply": "Pas toe",
+      "cancel": "Kanselleer"
+    },
+    "softEnumPlaceholder": "Kies ’n waarde of voer een in",
+    "softEnumSearchPlaceholder": "Soek of voer ’n pasgemaakte waarde in",
+    "softEnumNoResults": "Geen voorstelle nie",
+    "softEnumUseCustom": "Gebruik “{{value}}”",
+    "expression": {
+      "placeholder": "bv. \"Re: \" & payload.title"
+    },
+    "updatePatch": {
+      "summaryTitle": "Velde om te verander",
+      "targetFraming": "Hierdie stap werk {{target}} by.",
+      "summaryChanges": "Verander {{list}}",
+      "summaryChangesMore": "Verander {{list}} en nog {{count}}",
+      "unchangedNote": "Alle ander velde behou hul huidige waardes.",
+      "emptyGuidance": "Voeg minstens een veld by om te verander.",
+      "editChanges": "Pas wysigings aan…",
+      "dialogTitle": "Pas wysigings aan",
+      "dialogDescription": "{{target}} word bygewerk. Slegs die velde aan die regterkant sal verander. Al die ander behou hul huidige waardes.",
+      "footerSummary": "Aantal velde wat sal verander: {{count}} · al die ander behou hul huidige waardes",
+      "done": "Klaar",
+      "added": "Bygevoeg ✓",
+      "noChangesYet": "Nog geen wysigings nie. Kies ’n veld aan die linkerkant om te begin.",
+      "setFieldTo": "Stel {{field}} op",
+      "removeChange": "Behou die huidige waarde van hierdie veld",
+      "advancedTitle": "Gevorderd",
+      "group": {
+        "details": "Besonderhede",
+        "assignment": "Toewysing",
+        "datesTags": "Datums en etikette",
+        "advanced": "Gevorderd"
+      },
+      "target": {
+        "genericRecord": "rekord",
+        "unset": "die {{record}} wat hierbo gekies is",
+        "fromReference": "die {{record}} uit “{{source}}”",
+        "fromExpression": "die {{record}} wat deur ’n uitdrukking gekies is",
+        "fixed": "’n spesifieke {{record}}"
+      }
+    },
+    "ticketAssignment": {
+      "editFields": "Wysig as afsonderlike velde"
+    },
+    "reference": {
+      "firstItem": "(eerste item)",
+      "lastItem": "(laaste item)",
+      "wholeResult": "Volledige resultaat",
+      "oneItemList": "Hierdie enkele waarde word as ’n lys met een item gestuur."
+    },
+    "setOptionalField": "Stel in",
+    "unsetOptionalField": "Laat {{name}} sonder ’n waarde",
+    "textWithFieldsMode": "Teks",
+    "textModeUnavailable": "Hierdie uitdrukking doen meer as om teks en velde te verbind. U kan dit dus net as ’n uitdrukking wysig. Vee dit uit om weer met teks te begin.",
+    "partialMatchSuffix": "(soortgelyke naam: kontroleer eers die veld)",
+    "kindMatchSuffix": "(dieselfde soort rekord)",
+    "kindMatchSuffixAn": "(ook ’n {{kind}})",
+    "kindMatchSuffixA": "(ook ’n {{kind}})"
+  },
+  "schemaReference": {
+    "selectAction": "Kies ’n aksie om die invoer- en uitvoerskema daarvan te sien",
+    "viewDetails": "Bekyk skemabesonderhede",
+    "hideDetails": "Versteek skemabesonderhede",
+    "inputSchemaTitle": "Invoerskema",
+    "outputSchemaTitle": "Uitvoerskema",
+    "noInputParameters": "Geen invoerparameters nie",
+    "noOutputFields": "Geen uitvoervelde nie",
+    "noFields": "Geen velde nie",
+    "outputAvailablePrefix": "Uitvoer beskikbaar by",
+    "showRawJson": "Wys onverwerkte JSON-skema",
+    "hideRawJson": "Versteek onverwerkte JSON-skema",
+    "exportSchema": "Voer skema uit",
+    "exportSchemaTitle": "Laai skema as JSON-lêer af",
+    "rawInputComment": "// Invoerskema",
+    "rawOutputComment": "// Uitvoerskema",
+    "copyPathTitle": "Kopieer {{path}}",
+    "copyAllPaths": "Kopieer alle paaie",
+    "copyAllPathsTitle": "Kopieer alle veldpaaie",
+    "copied": "Gekopieer!",
+    "pathsCopied": "Paaie gekopieer: {{count}}",
+    "nullableSuffix": "| null",
+    "constraints": {
+      "values": "Waardes: {{list}}{{suffix}}",
+      "min": "Min.: {{value}}",
+      "max": "Maks.: {{value}}",
+      "minLength": "Minimumlengte: {{value}}",
+      "maxLength": "Maksimumlengte: {{value}}",
+      "pattern": "Patroon: {{value}}",
+      "format": "Formaat: {{value}}",
+      "examples": "Voorbeelde: {{list}}",
+      "default": "Verstek: {{value}}"
+    }
+  },
+  "groupedAction": {
+    "groupHeading": "Groep",
+    "actionLabel": "Aksie",
+    "actionPlaceholder": "Kies ’n aksie uit {{group}}",
+    "required": {
+      "title": "Aksie vereis",
+      "message": "Kies ’n aksie uit {{group}} voordat u die invoervelde opstel of hierdie werkvloei publiseer."
+    },
+    "tileKind": {
+      "core-object": "Kern",
+      "transform": "Transformeer",
+      "app": "Toepassing",
+      "ai": "AI"
+    },
+    "disconnected": {
+      "title": "{{group}} is nie gekoppel nie",
+      "message": "Stappe wat dié aksies gebruik, sal tydens uitvoering misluk totdat die integrasie weer onder Instellings > Integrasies gekoppel is."
+    }
+  },
+  "trigger": {
+    "manual": "Handmatige toets",
+    "event": "Gebeurtenis",
+    "eventWithType": "Gebeurtenis: {{eventType}}",
+    "oneTimeSchedule": "Eenmalige skedule",
+    "recurringSchedule": "Herhalende skedule",
+    "date": "Datum",
+    "manualWithEvent": "Handmatige toets met gebeurtenis: {{eventType}}",
+    "dateTiming": {
+      "before": "dae voor die datum: {{count}}",
+      "after": "dae ná die datum: {{count}}",
+      "onTheDay": "op die dag",
+      "daysInStatus": "dae met dié status: {{count}}"
+    },
+    "dateWithTiming": "{{source}}, {{timing}}"
+  },
+  "scheduleStatus": {
+    "unknown": "Onbekend",
+    "scheduled": "Geskeduleer",
+    "paused": "Onderbreek",
+    "disabled": "Gedeaktiveer",
+    "completed": "Voltooi",
+    "failed": "Misluk"
+  },
+  "graph": {
+    "start": {
+      "label": "Begin"
+    },
+    "states": {
+      "buildingGraph": "Bou grafiek…"
+    },
+    "errors": {
+      "buildFailed": "Kon nie die werkvloeigrafiek bou nie.",
+      "renderErrorTitle": "Fout met die vertoon van die grafiek",
+      "switchToList": "Skakel oor na die lysaansig om verder te wysig."
+    },
+    "empty": {
+      "readonly": "Kies ’n stap in die paneel om te begin.",
+      "dropFirst": "Laat die stap hier val om dit eerste te plaas",
+      "dragPrompt": "Sleep ’n stap uit die paneel of kies een om te begin."
+    },
+    "mapping": {
+      "unmappedTitle": "Vereiste invoervelde wat nog ’n waarde nodig het: {{count}}",
+      "unmappedBadge": "Vereiste waardes ontbreek: {{count}}",
+      "allMapped": "Alle vereiste velde gekarteer"
+    },
+    "insert": {
+      "title": "Laat ’n stap hier val om dit in te voeg"
+    },
+    "actions": {
+      "deleteStep": "Skrap stap"
+    }
+  },
+  "runStudio": {
+    "header": {
+      "kicker": "Uitvoeringstudio",
+      "fallbackTitle": "Werkvloei-uitvoering",
+      "version": "Weergawe {{version}}",
+      "updated": "Bygewerk {{time}}",
+      "backToWorkflows": "← Terug na werkvloeie"
+    },
+    "actions": {
+      "replay": "Herhaal",
+      "cancel": "Kanselleer",
+      "refresh": "Verfris"
+    },
+    "status": {
+      "running": "Word uitgevoer",
+      "succeeded": "Suksesvol",
+      "retrying": "Probeer tans weer",
+      "failed": "Misluk",
+      "pending": "Hangende",
+      "canceled": "Gekanselleer",
+      "loading": "Laai tans"
+    },
+    "failure": {
+      "title": "Uitvoering het misluk",
+      "lastSuccessfulStep": "Laaste suksesvolle stap: {{label}}"
+    },
+    "pipeline": {
+      "title": "Uitvoeringspyplyn",
+      "emptyBranch": "Geen stappe in hierdie tak nie.",
+      "view": {
+        "graph": "Grafiek",
+        "list": "Lys"
+      },
+      "states": {
+        "loadingDefinition": "Laai werkvloeidefinisie…",
+        "loadingDefinitionPlain": "Laai werkvloeidefinisie...",
+        "noSteps": "Geen stappe om te wys nie."
+      },
+      "selectPrompt": "Kies ’n stap om dit uit te lig.",
+      "selectedStep": "Gekies: {{label}}"
+    },
+    "details": {
+      "title": "Uitvoeringsbesonderhede",
+      "fields": {
+        "runId": "Uitvoerings-ID",
+        "started": "Begin",
+        "duration": "Tydsduur",
+        "tenant": "Huurder",
+        "trigger": "Sneller",
+        "eventType": "Gebeurtenistipe",
+        "scheduleState": "Skeduletoestand",
+        "scheduledFor": "Geskeduleer vir",
+        "cron": "Cron",
+        "waitingFor": "Wag vir",
+        "counts": "Tellings"
+      },
+      "values": {
+        "resumeEvent": "Hervattingsgebeurtenis",
+        "counts": "Stappe: {{steps}} · Logboekinskrywings: {{logs}} · Wagstappe: {{waits}}"
+      }
+    },
+    "errors": {
+      "title": "Uitvoeringsfoute",
+      "runErrorPayload": "Datalading van uitvoeringsfout",
+      "resumeEventPayload": "Datalading van hervattingsgebeurtenis"
+    },
+    "stepDetails": {
+      "title": "Stapbesonderhede",
+      "empty": "Kies ’n stap in die uitvoeringspyplyn om die invoer, uitvoer en momentopnames na te gaan.",
+      "fields": {
+        "step": "Stap"
+      },
+      "panels": {
+        "configuration": "Stapopstelling",
+        "inputResolved": "Invoer (waardes bepaal)",
+        "output": "Uitvoer",
+        "envelopeSnapshot": "Momentopname van omhulsel"
+      }
+    },
+    "timeline": {
+      "title": "Uitvoeringstydlyn",
+      "searchLabel": "Deursoek tydlyn",
+      "searchPlaceholder": "Soek volgens stappad, wagtipe of status",
+      "empty": "Nog geen tydlyninskrywings nie.",
+      "waitTitle": "Wag · {{waitType}}",
+      "attempt": "Poging {{attempt}} · {{status}}",
+      "inProgress": "Aan die gang",
+      "statusLine": "Status: {{status}}",
+      "eventSegment": " · Gebeurtenis: {{eventName}}",
+      "keySegment": " · Sleutel: {{key}}",
+      "createdLine": "Geskep: {{createdAt}}",
+      "resolvedSegment": " · Afgehandel: {{resolvedAt}}",
+      "actions": {
+        "jump": "Spring"
+      }
+    },
+    "logs": {
+      "title": "Uitvoeringslogboeke",
+      "searchLabel": "Deursoek logboeke",
+      "searchPlaceholder": "Soek volgens boodskap of stappad",
+      "empty": "Nog geen logboekinskrywings nie.",
+      "actions": {
+        "clear": "Vee uit"
+      }
+    },
+    "dialog": {
+      "title": {
+        "cancel": "Kanselleer uitvoering",
+        "replay": "Herhaal uitvoering"
+      },
+      "heading": {
+        "cancel": "Kanselleer werkvloei-uitvoering",
+        "replay": "Herhaal werkvloei-uitvoering"
+      },
+      "description": {
+        "cancel": "As u kanselleer, stop alle stappe van hierdie uitvoering wat aan die gang is of wag.",
+        "replay": "As u dit herhaal, begin ’n nuwe uitvoering met die datalading hieronder."
+      },
+      "fields": {
+        "reason": "Rede",
+        "reasonPlaceholder": "bv. Kanselleer om invoer aan te pas",
+        "payloadJson": "Datalading (JSON)"
+      },
+      "actions": {
+        "close": "Sluit",
+        "confirmCancel": "Bevestig kansellasie",
+        "startReplay": "Begin herhaling",
+        "working": "Besig..."
+      },
+      "errors": {
+        "invalidJson": "Ongeldige JSON"
+      }
+    },
+    "stepLabels": {
+      "action": "Aksie: {{actionId}}",
+      "ifCondition": "As-voorwaarde",
+      "forEach": "Vir elkeen",
+      "tryCatch": "Probeer/Vang op",
+      "waitForEvent": "Wag vir gebeurtenis",
+      "waitForTime": "Wag tot die vasgestelde tyd",
+      "humanTask": "Taak vir ’n persoon",
+      "setState": "Stel toestand in",
+      "assign": "Stel veranderlikes in",
+      "return": "Keer terug",
+      "callWorkflow": "Roep werkvloei op"
+    },
+    "stepCard": {
+      "lastStatus": "Laaste status: {{status}} ({{timestamp}})",
+      "attempt": "Poging {{attempt}}",
+      "forEachSummary": "Item: {{itemVar}} | Gelyktydigheid: {{concurrency}}",
+      "badges": {
+        "if": "As",
+        "loop": "Lus",
+        "try": "Probeer",
+        "block": "Blok"
+      },
+      "sections": {
+        "then": "DAN",
+        "else": "ANDERS",
+        "try": "PROBEER",
+        "catch": "VANG OP",
+        "body": "LUSSTAPPE"
+      }
+    },
+    "jsonPanel": {
+      "serializeFailed": "Kon nie die waarde serialiseer nie."
+    },
+    "toasts": {
+      "reasonRequired": "’n Rede word vereis (minstens 3 karakters).",
+      "canceled": "Uitvoering gekanselleer.",
+      "replayStarted": "Die herhaling het begin.",
+      "actionFailed": "Kon nie die aksie uitvoer nie.",
+      "loadFailed": "Kon nie die uitvoeringstudio laai nie."
+    },
+    "lastRefreshed": "Laas verfris {{time}}",
+    "navigation": {
+      "backToRuns": "← Terug na werkvloei-uitvoerings",
+      "breadcrumbLabel": "Uitvoeringsligging",
+      "workflows": "Werkvloeie",
+      "runs": "Uitvoerings",
+      "currentRunOf": "Uitvoering van {{workflow}}",
+      "currentRun": "Uitvoering {{id}}",
+      "backToWorkflow": "Terug na werkvloei"
+    },
+    "title": "Studio vir werkvloei-uitvoerings",
+    "communityEdition": {
+      "title": "Pro-funksie",
+      "description": "Die studio vir werkvloei-uitvoerings is slegs in Pro beskikbaar.",
+      "runId": "Uitvoerings-ID: {{runId}}"
+    }
+  },
+  "schedules": {
+    "common": {
+      "emptyValue": "—",
+      "entityName": "skedule"
+    },
+    "heading": {
+      "reflectionLabel": "Werkvloeiskedules",
+      "title": "Skedules",
+      "description": "Bestuur herbruikbare werkvloeiskedules en hul gestoorde dataladings."
+    },
+    "actions": {
+      "new": "Nuwe skedule",
+      "edit": "Wysig",
+      "pause": "Onderbreek",
+      "resume": "Hervat",
+      "delete": "Skrap",
+      "cancel": "Kanselleer",
+      "saving": "Stoor tans…",
+      "saveChanges": "Stoor wysigings",
+      "create": "Skep skedule",
+      "rowMenu": "Skeduleaksies vir {{name}}"
+    },
+    "filters": {
+      "allWorkflows": "Alle werkvloeie",
+      "allStatuses": "Alle statusse",
+      "allTriggers": "Alle snellers",
+      "searchPlaceholder": "Soek skedules..."
+    },
+    "status": {
+      "enabled": "Geaktiveer",
+      "paused": "Onderbreek",
+      "failed": "Misluk",
+      "completed": "Voltooi",
+      "disabled": "Gedeaktiveer"
+    },
+    "triggerType": {
+      "schedule": "Eenmalig",
+      "recurring": "Herhalend"
+    },
+    "dayType": {
+      "any": "Enige dag",
+      "business": "Werksdae",
+      "nonBusiness": "Niewerksdae"
+    },
+    "table": {
+      "workflowVersion": "Werkvloei v{{version}}",
+      "columns": {
+        "schedule": "Skedule",
+        "workflow": "Werkvloei",
+        "triggerType": "Snellertipe",
+        "nextFire": "Volgende aktivering / uitvoeringstyd",
+        "lastFire": "Laaste aktivering",
+        "status": "Status",
+        "lastError": "Laaste fout",
+        "actions": "Aksies"
+      }
+    },
+    "states": {
+      "loadingReflection": "Werkvloeiskedules word gelaai",
+      "loading": "Laai skedules…",
+      "never": "Nooit",
+      "calendarMisconfigured": "Kalender verkeerd opgestel",
+      "noEligibleUpcomingRun": "Geen komende uitvoering kwalifiseer nie",
+      "unknownWorkflow": "Onbekende werkvloei",
+      "empty": "Geen skedules gevind nie",
+      "emptyDescription": "Skep ’n eenmalige of herhalende skedule om ’n gepubliseerde werkvloei met gestoorde invoerdata uit te voer."
+    },
+    "errors": {
+      "loadFailed": "Kon nie skedules laai nie.",
+      "updateFailed": "Kon nie die skedule bywerk nie.",
+      "deleteFailed": "Kon nie die skedule skrap nie."
+    },
+    "timezone": {
+      "browseAll": "Blaai deur alle tydsones...",
+      "custom": "Pasgemaak...",
+      "browseHelp": "Kies uit die volledige lys van ondersteunde IANA-tydsones.",
+      "customLabel": "Pasgemaakte tydsone",
+      "customPlaceholder": "Etc/GMT+5"
+    },
+    "dialog": {
+      "title": {
+        "edit": "Wysig skedule",
+        "create": "Skep skedule"
+      },
+      "description": "Stel die tydsberekening en statiese datalading vir ’n werkvloeiskedule op.",
+      "states": {
+        "loading": "Laai skedulebesonderhede…"
+      },
+      "fields": {
+        "workflow": "Werkvloei",
+        "workflowPlaceholder": "Kies ’n werkvloei",
+        "name": "Skedulenaam",
+        "namePlaceholder": "AP-sinchronisasie aan die einde van die maand",
+        "triggerType": "Snellertipe",
+        "enabled": "Geaktiveer",
+        "enabledHelp": "Die skedule sal uitgevoer word sodra dit geldig is.",
+        "disabledHelp": "Die skedule bly onderbreek totdat dit hervat word.",
+        "runAt": "Voer uit om",
+        "runOn": "Voer uit op",
+        "businessDaysOnly": "Slegs werksdae",
+        "nonBusinessDaysOnly": "Slegs niewerksdae",
+        "calendarSource": "Kalenderbron",
+        "businessHoursSchedule": "Skedule vir besigheidsure",
+        "businessHoursSchedulePlaceholder": "Kies ’n skedule vir besigheidsure",
+        "frequency": "Frekwensie",
+        "time": "Tyd",
+        "dayOfMonth": "Dag van die maand",
+        "weekdays": "Dae van die week",
+        "cron": "Cron",
+        "timezone": "Tydsone"
+      },
+      "workflow": {
+        "badges": {
+          "unpublished": "Ongepubliseer",
+          "inferredSchema": "Afgeleide skema"
+        }
+      },
+      "eligibility": {
+        "chooseWorkflow": "Kies ’n werkvloei voordat u stoor.",
+        "unpublished": "U kan slegs skedules skep vir werkvloeie met ’n gepubliseerde weergawe.",
+        "pinnedOnly": "Skedules word slegs vir werkvloeie met ’n vasgelegde dataladingskema ondersteun.",
+        "noPinnedSchema": "Die gekose werkvloei stel nie ’n vasgelegde dataladingskema beskikbaar nie.",
+        "unavailableSchemaRef": "Die gekose werkvloei gebruik ’n skemaverwysing vir die datalading wat nie beskikbaar is nie: {{schemaRef}}."
+      },
+      "calendarSource": {
+        "tenantDefault": "Huurder se verstekbesigheidsure",
+        "tenantDefaultMissing": "Huurder se verstekbesigheidsure (nie opgestel nie)",
+        "tenantDefaultHint": "Stel eers die huurder se verstekskedule vir besigheidsure op of kies ’n spesifieke skedule.",
+        "specific": "Spesifieke skedule vir besigheidsure",
+        "specificHint": "Skep eers ’n skedule vir besigheidsure.",
+        "tenantDefaultMissingDescription": "Die huurder het nog geen verstekskedule vir besigheidsure nie. Kies ’n spesifieke skedule vir besigheidsure of stel eers die huurder se verstekskedule op.",
+        "holidaysNote": "Vakansiedae tel altyd as niewerksdae."
+      },
+      "businessHours": {
+        "defaultSuffix": " (Verstek)",
+        "noneConfigured": "Geen skedules vir besigheidsure is nog opgestel nie.",
+        "usingTenantDefault": "Gebruik die huurder se verstekskedule vir besigheidsure.",
+        "noTenantDefault": "Die huurder se verstekskedule vir besigheidsure is nog nie opgestel nie."
+      },
+      "recurring": {
+        "title": "Herhalende skedule",
+        "description": "Kies ’n algemene herhalingspatroon. Gevorderde cron-opsies is vir pasgemaakte skedules beskikbaar.",
+        "builderMode": "Skedulebouer",
+        "advancedMode": "Gevorderde cron",
+        "dailyHelper": "Word elke dag op die gekose tyd uitgevoer.",
+        "weeklyHelper": "Kies een of meer dae van die week hieronder.",
+        "customCronWarning": "Hierdie skedule gebruik ’n pasgemaakte cron-uitdrukking. Wysig dit verder hier of keer terug na die bouer om dit met ’n algemene patroon te vervang.",
+        "cronPreview": "Cron: {{cron}}"
+      },
+      "payload": {
+        "title": "Datalading",
+        "description": "Stel die vaste invoer saam wat aan elke geskeduleerde uitvoering deurgegee word.",
+        "rootLabel": "Datalading",
+        "rootKey": "datalading",
+        "mode": {
+          "form": "Vormmodus",
+          "json": "JSON-modus"
+        },
+        "actions": {
+          "addItem": "Voeg item by",
+          "removeItem": "Verwyder"
+        },
+        "states": {
+          "noItems": "Nog geen items nie."
+        },
+        "boolean": {
+          "true": "Waar",
+          "false": "Onwaar"
+        },
+        "noSchema": {
+          "title": "Daar is nog geen dataladingskema vir hierdie werkvloei beskikbaar nie.",
+          "description": "Vormvelde verskyn hier sodra ’n vasgelegde dataladingskema vir hierdie werkvloei gepubliseer is."
+        }
+      },
+      "validation": {
+        "title": "Valideringsfoute in datalading",
+        "more": "+{{count}} meer…",
+        "invalidValue": "Ongeldige waarde",
+        "valueMustBeAllowed": "Die waarde moet een van die toegelate opsies wees.",
+        "expectedObject": "’n Objek word verwag.",
+        "requiredFieldMissing": "Vereiste veld ontbreek.",
+        "unknownProperty": "Onbekende eienskap.",
+        "expectedArray": "’n Skikking word verwag.",
+        "expectedString": "’n Teksstring word verwag.",
+        "expectedNumber": "’n Getal word verwag.",
+        "expectedBoolean": "’n Waarheidswaarde word verwag.",
+        "payloadMustBeObject": "Die skedule se datalading moet ’n JSON-objek wees.",
+        "invalidJson": "Ongeldige JSON"
+      },
+      "errors": {
+        "loadScheduleFailed": "Kon nie die skedule laai nie.",
+        "saveFailed": "Kon nie die skedule stoor nie."
+      }
+    },
+    "recurrence": {
+      "andWord": "en",
+      "frequency": {
+        "daily": "Daagliks",
+        "weekly": "Weekliks",
+        "monthly": "Maandeliks"
+      },
+      "validation": {
+        "validTime": "Kies ’n geldige tyd.",
+        "weekdayRequired": "Kies minstens een dag van die week.",
+        "dayOfMonthRange": "Kies ’n dag van die maand tussen 1 en 31."
+      },
+      "summary": {
+        "daily": "Word elke dag om {{timeLabel}} {{timezoneLabel}} uitgevoer",
+        "weekly": "Word elke {{weekdayLabels}} om {{timeLabel}} {{timezoneLabel}} uitgevoer",
+        "monthly": "Word op dag {{dayOfMonth}} van elke maand om {{timeLabel}} {{timezoneLabel}} uitgevoer"
+      },
+      "weekdays": {
+        "0": {
+          "short": "So.",
+          "long": "Sondag"
+        },
+        "1": {
+          "short": "Ma.",
+          "long": "Maandag"
+        },
+        "2": {
+          "short": "Di.",
+          "long": "Dinsdag"
+        },
+        "3": {
+          "short": "Wo.",
+          "long": "Woensdag"
+        },
+        "4": {
+          "short": "Do.",
+          "long": "Donderdag"
+        },
+        "5": {
+          "short": "Vr.",
+          "long": "Vrydag"
+        },
+        "6": {
+          "short": "Sa.",
+          "long": "Saterdag"
+        }
+      }
+    }
+  },
+  "enums": {
+    "workflowRunStatus": {
+      "RUNNING": "Word uitgevoer",
+      "WAITING": "Wag",
+      "SUCCEEDED": "Suksesvol",
+      "FAILED": "Misluk",
+      "CANCELED": "Gekanselleer"
+    },
+    "workflowRunSort": {
+      "started_at:desc": "Nuutste eerste",
+      "started_at:asc": "Oudste eerste",
+      "updated_at:desc": "Onlangs bygewerk",
+      "updated_at:asc": "Oudste bywerking eerste"
+    },
+    "workflowEventStatus": {
+      "matched": "Passing gevind",
+      "unmatched": "Geen passing nie",
+      "error": "Fout"
+    },
+    "workflowStepStatus": {
+      "STARTED": "Begin",
+      "SUCCEEDED": "Suksesvol",
+      "FAILED": "Misluk",
+      "RETRY_SCHEDULED": "Herpoging geskeduleer",
+      "CANCELED": "Gekanselleer"
+    },
+    "workflowLogLevel": {
+      "DEBUG": "Ontfouting",
+      "INFO": "Inligting",
+      "WARN": "Waarskuwing",
+      "ERROR": "Fout"
+    },
+    "workflowAiSchemaType": {
+      "string": "Teksstring",
+      "number": "Getal",
+      "integer": "Heelgetal",
+      "boolean": "Waarheidswaarde",
+      "object": "Objek",
+      "array": "Skikking"
+    },
+    "workflowInputSourceMode": {
+      "reference": "Verwysing",
+      "fixed": "Vaste waarde"
+    },
+    "workflowReferenceSection": {
+      "payload": "Datalading",
+      "vars": "Stapresultate",
+      "meta": "Werkvloeibesonderhede",
+      "error": "Fout",
+      "forEach": "Luskonteks"
+    },
+    "workflowTriggerMode": {
+      "manual": "Geen sneller nie",
+      "event": "Gebeurtenis"
+    },
+    "workflowCanvasView": {
+      "list": "Lys",
+      "graph": "Grafiek"
+    },
+    "workflowOnError": {
+      "continue": "Gaan voort",
+      "fail": "Laat misluk"
+    },
+    "workflowWaitMode": {
+      "duration": "Tydsduur",
+      "until": "Tot"
+    },
+    "workflowWaitTiming": {
+      "fixed": "Spesifieke datum en tyd",
+      "expression": "Gevorderde uitdrukking"
+    },
+    "workflowEntityType": {
+      "project_task": "Projektaak",
+      "ticket": "Ondersteuningskaartjie",
+      "contact": "Kontakpersoon",
+      "client": "Kliënt",
+      "project": "Projek",
+      "appointment": "Afspraak",
+      "quote": "Kwotasie"
+    },
+    "workflowLinkRelation": {
+      "related": "Verwant",
+      "mirrors": "Weerspieël",
+      "maps_to": "Karteer na",
+      "blocks": "Blokkeer",
+      "duplicate_of": "Duplikaat van",
+      "synced_with": "Gesinchroniseer met"
+    }
+  },
+  "automation": {
+    "createWorkflow": {
+      "dialogTitle": "Skep nuwe werkvloei",
+      "fields": {
+        "name": "Werkvloeinaam",
+        "namePlaceholder": "bv. Stuur verwelkomingsboodskap per e-pos",
+        "triggerType": "Snellertipe"
+      },
+      "validation": {
+        "nameRequired": "Werkvloeinaam word vereis",
+        "nameTooShort": "Naam moet minstens 3 karakters bevat"
+      },
+      "actions": {
+        "cancel": "Kanselleer",
+        "create": "Skep werkvloei"
+      },
+      "triggers": {
+        "event": {
+          "title": "Gebeurtenisgebaseer",
+          "description": "Word outomaties geaktiveer wanneer spesifieke gebeurtenisse plaasvind (bv. ’n ondersteuningskaartjie word geskep of ’n faktuur word betaal)."
+        },
+        "scheduled": {
+          "title": "Geskeduleer",
+          "description": "Word volgens ’n herhalende skedule met cron-uitdrukkings uitgevoer (bv. daagliks of weekliks)."
+        },
+        "manual": {
+          "title": "Handmatig",
+          "description": "Word op aanvraag deur gebruikers of via API-oproepe begin. Geen outomatiese snellers nie."
+        }
+      }
+    },
+    "workflowList": {
+      "header": "Werkvloeie",
+      "stats": {
+        "total": "{{count}} in totaal",
+        "active": "{{count}} aktief",
+        "draft": "{{count}} in konsepvorm",
+        "paused": "{{count}} onderbreek"
+      },
+      "actions": {
+        "eventCatalog": "Gebeurteniskatalogus",
+        "newWorkflow": "Nuwe werkvloei",
+        "createFirst": "Skep u eerste werkvloei",
+        "retry": "Probeer weer",
+        "resetFilters": "Stel terug"
+      },
+      "searchPlaceholder": "Soek werkvloeie...",
+      "statusFilter": {
+        "all": "Alle statusse",
+        "active": "Aktief",
+        "draft": "Konsep",
+        "paused": "Onderbreek",
+        "archived": "Geargiveer"
+      },
+      "triggerFilter": {
+        "all": "Alle snellers",
+        "event": "Gebeurtenisgebaseer",
+        "schedule": "Eenmalige skedule",
+        "recurring": "Herhalende skedule",
+        "manual": "Handmatig",
+        "date": "Datumgebaseer"
+      },
+      "triggerLabels": {
+        "manual": "Handmatig",
+        "schedule": "Eenmalige skedule",
+        "recurring": "Herhalende skedule",
+        "event": "Gebeurtenis",
+        "date": "Datum"
+      },
+      "bulk": {
+        "selectedSingular": "{{count}} werkvloei gekies",
+        "selectedPlural": "{{count}} werkvloeie gekies",
+        "pause": "Onderbreek",
+        "resume": "Hervat",
+        "delete": "Skrap",
+        "clearSelection": "Maak seleksie skoon",
+        "deleteDialogTitle": "Skrap geselekteerde werkvloeie",
+        "deleteConfirmSingular": "Skrap {{count}} werkvloei",
+        "deleteConfirmPlural": "Skrap {{count}} werkvloeie",
+        "deleteClose": "Sluit",
+        "deleteCancel": "Kanselleer",
+        "selectedSummarySingular": "U het <1>{{count}}</1> werkvloei gekies.",
+        "selectedSummaryPlural": "U het <1>{{count}}</1> werkvloeie gekies.",
+        "willBeDeleted": "<1>{{count}}</1> sal geskrap word.",
+        "willBeSkipped": "<1>{{count}}</1> sal oorgeslaan word.",
+        "skippedHeading": "Oorgeslane werkvloeie",
+        "systemWorkflowReason": "Stelselwerkvloei"
+      },
+      "columns": {
+        "name": "Naam",
+        "status": "Status",
+        "version": "Weergawe",
+        "trigger": "Sneller",
+        "lastModified": "Laas gewysig",
+        "actions": "Aksies"
+      },
+      "statusLabels": {
+        "active": "Aktief",
+        "draft": "Konsep",
+        "archived": "Geargiveer",
+        "paused": "Onderbreek"
+      },
+      "tableValues": {
+        "system": "Stelsel",
+        "draftVersion": "Konsep: v{{version}}",
+        "unpublishedChangesTitle": "Die gestoorde konsep bevat wysigings wat nog nie gepubliseer is nie. Uitvoerings gebruik v{{version}}.",
+        "unpublishedChanges": "Ongepubliseerde wysigings"
+      },
+      "rowMenu": {
+        "ariaLabel": "Werkvloeiaksies",
+        "resume": "Hervat",
+        "pause": "Onderbreek",
+        "duplicate": "Dupliseer",
+        "viewRuns": "Bekyk uitvoerings",
+        "delete": "Skrap",
+        "ariaLabelNamed": "Aksies vir {{name}}",
+        "open": "Maak in redigeerder oop",
+        "runPaused": "Voer uit (hervat eers)",
+        "run": "Voer uit…",
+        "title": "Werkvloeiaksies"
+      },
+      "states": {
+        "errorTitle": "Kon nie werkvloeie laai nie.",
+        "errorFallback": "Kon nie werkvloeie ophaal nie.",
+        "validationFailed": "Kon nie die skrapping valideer nie. Probeer asseblief weer.",
+        "emptyTitle": "Nog geen werkvloeie nie",
+        "emptyDescription": "Skep u eerste werkvloei om take te outomatiseer, op gebeurtenisse te reageer en u prosesse te stroomlyn.",
+        "noResultsTitle": "Geen werkvloeie gevind nie",
+        "noResultsDescription": "Pas u soektog of filters aan om te vind waarna u soek."
+      },
+      "deleteDialog": {
+        "fallbackEntityName": "hierdie werkvloei"
+      },
+      "launchSkips": {
+        "badge": "{{count}} oorgeslaan",
+        "badgeTitle": "Gebeurtenisse in die afgelope 7 dae wat nie hierdie werkvloei geaktiveer het nie"
+      }
+    },
+    "eventsCatalog": {
+      "header": {
+        "title": "Gebeurteniskatalogus vir werkvloeie",
+        "subtitle": "Verken, bestuur en ontwerp werkvloeie vir stelselgebeurtenisse en snellers.",
+        "defineCustomEvent": "Definieer pasgemaakte gebeurtenis",
+        "managePermissionTitle": "Vereis die toestemming workflow:manage"
+      },
+      "filters": {
+        "searchPlaceholder": "Soek gebeurtenisse (bv. ticket.create, email.receive)...",
+        "allCategories": "Alle kategorieë",
+        "status": "Status",
+        "statusOptions": {
+          "all": "Alle statusse",
+          "active": "Aktief",
+          "beta": "Beta",
+          "draft": "Konsep",
+          "deprecated": "Verouderd"
+        },
+        "source": "Bron",
+        "sourceOptions": {
+          "all": "Alle bronne",
+          "system": "Stelsel",
+          "tenant": "Huurder"
+        },
+        "sort": "Sorteer",
+        "sortOptions": {
+          "categoryName": "Kategorie · Naam",
+          "mostActive": "Aktiefste (7 d)"
+        },
+        "apply": "Pas toe",
+        "clear": "Vee filters uit",
+        "viewGrid": "Roosteraansig",
+        "viewList": "Lysaansig"
+      },
+      "card": {
+        "workflowsCount": "Werkvloeie: {{count}}",
+        "actions": {
+          "simulate": "Simuleer",
+          "metrics": "Maatstawwe",
+          "attachTitle": "Koppel (nuwe werkvloei)"
+        },
+        "metrics": {
+          "executions": "Uitvoerings",
+          "successRate": "Sukseskoers",
+          "avgLatency": "Gemiddelde vertraging"
+        }
+      },
+      "states": {
+        "noEventsTitle": "Geen gebeurtenisse gevind nie",
+        "noEventsDescription": "Probeer om u filters aan te pas.",
+        "noEventsInRange": "Geen gebeurtenisse in hierdie reeks nie.",
+        "noDataAvailable": "Geen data beskikbaar nie.",
+        "loading": "Laai tans…"
+      },
+      "pagination": {
+        "showing": "Resultate: {{start}} tot {{end}} van {{total}}",
+        "prev": "Vorige",
+        "next": "Volgende",
+        "page": "Bladsy {{page}} / {{total}}"
+      },
+      "badges": {
+        "system": "Stelsel",
+        "tenant": "Huurder",
+        "noSchema": "Geen skema nie",
+        "unknownSchema": "Onbekende skema",
+        "schema": "Skema"
+      },
+      "details": {
+        "title": "Gebeurtenisbesonderhede",
+        "close": "Sluit",
+        "simulate": "Simuleer",
+        "metrics": "Maatstawwe",
+        "attach": "Koppel",
+        "schema": {
+          "heading": "Skema",
+          "viewFull": "Bekyk volledige skema",
+          "managedNotice": "Die skemaregister bestuur die skema.",
+          "missingNotice": "Geen schemaRef is ingestel nie. Die gebeurtenis kan moontlik nie as ’n werkvloeisneller gebruik word nie.",
+          "topLevelFields": "Velde op die hoogste vlak",
+          "required": "vereis",
+          "moreFieldsHint": "Die eerste 12 velde word gewys. Kies “Bekyk volledige skema” vir meer."
+        },
+        "attached": {
+          "heading": "Gekoppelde werkvloeie",
+          "loading": "Laai tans…",
+          "empty": "Geen werkvloeie gekoppel nie.",
+          "publishedBadge": "Gepubliseer",
+          "systemBadge": "Stelsel",
+          "pausedBadge": "Onderbreek",
+          "hiddenBadge": "Versteek",
+          "open": "Maak oop",
+          "detach": "Ontkoppel",
+          "publishTooltip": "Vereis die toestemming workflow:publish",
+          "adminTooltip": "Vereis workflow:admin vir stelselwerkvloeie"
+        }
+      },
+      "schemaModal": {
+        "close": "Sluit",
+        "headerTitle": "Dataladingskema",
+        "loading": "Laai tans…",
+        "unavailable": "Skema nie beskikbaar nie.",
+        "copy": "Kopieer",
+        "copySuccess": "Gekopieer",
+        "copyFailed": "Kopiëring het misluk."
+      },
+      "metricsDialog": {
+        "close": "Sluit",
+        "headerTitle": "Maatstawwe · {{eventType}}",
+        "from": "Vanaf",
+        "to": "Tot",
+        "refresh": "Verfris",
+        "openWorkflowEditor": "Maak werkvloeiredigeerder oop",
+        "loading": "Laai tans…",
+        "totals": {
+          "totalEvents": "Totale aantal gebeurtenisse",
+          "matched": "Passing gevind",
+          "unmatched": "Geen passing nie",
+          "errors": "Foute",
+          "runsStarted": "Uitvoerings begin",
+          "runSuccessRate": "Sukseskoers van uitvoerings",
+          "avgRunDuration": "Gemiddelde tydsduur van uitvoerings"
+        },
+        "executionsOverTime": "Uitvoerings oor tyd",
+        "recentEvents": "Onlangse gebeurtenisse",
+        "viewInEvents": "Bekyk in gebeurtenisse",
+        "openRun": "Bekyk uitvoering",
+        "loadFailed": "Kon nie maatstawwe laai nie.",
+        "rangeShowing": "Wys {{start}}–{{end}} van {{total}}",
+        "prev": "Vorige",
+        "next": "Volgende"
+      },
+      "simulateDialog": {
+        "headerTitle": "Simuleer · {{eventType}}",
+        "submit": "Simuleer",
+        "submitting": "Dien tans in…",
+        "close": "Sluit",
+        "fields": {
+          "correlationKey": "Korrelasiesleutel (opsioneel)",
+          "correlationKeyPlaceholder": "Word gebruik om wagstappe vir gebeurtenisse af te handel",
+          "schemaRef": "Skemaverwysing vir gebeurtenisdatalading (gevorderd)",
+          "schemaRefPlaceholderEmpty": "Geen schemaRef vir hierdie gebeurtenis nie",
+          "payloadJson": "Datalading (JSON)",
+          "payload": "Datalading"
+        },
+        "modes": {
+          "form": "Vorm",
+          "json": "JSON",
+          "noSchema": "Geen skema beskikbaar nie. Vormmodus is gedeaktiveer."
+        },
+        "errors": {
+          "schemaValidationTitle": "Skemavalideringsfoute",
+          "moreErrors": "+{{count}} meer",
+          "fixBeforeSubmit": "Stel die skemavalideringsfoute reg voordat u indien.",
+          "simulationTitle": "Simulasiefout",
+          "submitFallback": "Kon nie simuleer nie.",
+          "submitToast": "Kon nie simuleer nie.",
+          "invalidJson": "Ongeldige JSON.",
+          "valueMustBeAllowed": "Die waarde moet een van die toegelate opsies wees.",
+          "expectedObject": "’n Objek word verwag.",
+          "expectedArray": "’n Skikking word verwag.",
+          "expectedString": "’n Teksstring word verwag.",
+          "expectedNumber": "’n Getal word verwag.",
+          "expectedBoolean": "’n Waarheidswaarde word verwag.",
+          "requiredField": "Vereiste veld ontbreek."
+        },
+        "result": {
+          "title": "Resultaat",
+          "status": "Status",
+          "eventId": "Gebeurtenis-ID",
+          "startedRuns": "Uitvoerings wat begin het",
+          "open": "Maak oop",
+          "resumedRun": "Hervatte uitvoering",
+          "openResumedRun": "Maak hervatte uitvoering oop"
+        },
+        "toasts": {
+          "success": "Gebeurtenis gesimuleer"
+        },
+        "form": {
+          "remove": "Verwyder",
+          "addItem": "Voeg item by",
+          "rootLabel": "Datalading",
+          "payloadJsonLabel": "Datalading (JSON)",
+          "true": "Waar",
+          "false": "Onwaar"
+        }
+      },
+      "defineEventDialog": {
+        "title": "Definieer pasgemaakte gebeurtenis",
+        "cancel": "Kanselleer",
+        "submit": "Skep gebeurtenis",
+        "submitting": "Skep tans…",
+        "fields": {
+          "eventType": "Gebeurtenistipe",
+          "eventTypePlaceholder": "bv. ticket.created",
+          "name": "Naam",
+          "namePlaceholder": "Maklik leesbare naam",
+          "category": "Kategorie",
+          "categoryPlaceholder": "bv. Ondersteuningskaartjies",
+          "description": "Beskrywing",
+          "descriptionPlaceholder": "Opsionele beskrywing",
+          "useSchemaRef": "Gebruik skemaverwysing",
+          "useInline": "Inlynskema (gevorderd)",
+          "selectSchemaRef": "Kies skemaverwysing vir datalading",
+          "selectPlaceholder": "Kies…",
+          "payloadSchemaJson": "Dataladingskema (JSON)"
+        },
+        "footer": "Pasgemaakte gebeurtenisse is tot die huurder beperk en kan as werkvloeisnellers gebruik word.",
+        "validation": {
+          "typeAndNameRequired": "Die gebeurtenistipe en -naam word vereis.",
+          "schemaRefRequired": "Kies ’n skemaverwysing vir die datalading (of gebruik ’n inlynskema).",
+          "invalidJson": "Die dataladingskema moet geldige JSON wees."
+        },
+        "toasts": {
+          "createSuccess": "Pasgemaakte gebeurtenis geskep",
+          "createFailed": "Kon nie die gebeurtenis skep nie."
+        }
+      },
+      "toasts": {
+        "loadEventsFailed": "Kon nie gebeurtenisse laai nie.",
+        "workflowCreated": "Werkvloei geskep",
+        "createWorkflowFailed": "Kon nie die werkvloei skep nie.",
+        "detachConfirm": "Ontkoppel hierdie werkvloei van die gebeurtenis? Dit publiseer ’n nuwe weergawe sonder die sneller.",
+        "detachValidationFailed": "Ontkoppeling het misluk (valideringsfoute).",
+        "detached": "Ontkoppel",
+        "detachFailed": "Kon nie ontkoppel nie."
+      }
+    },
+    "actionInput": {
+      "fallbacks": {
+        "loadingOptions": "Laai opsies...",
+        "selectName": "Kies {{name}}",
+        "ticketSearchPlaceholder": "Soek ondersteuningskaartjies volgens nommer of titel",
+        "ticketSelect": "Kies ondersteuningskaartjie",
+        "ticketTypeAbove": "Tik hierbo om na ondersteuningskaartjies te soek",
+        "selectBoard": "Kies bord",
+        "selectClient": "Kies kliënt",
+        "selectContact": "Kies kontakpersoon",
+        "selectUser": "Kies gebruiker",
+        "selectUserOrTeam": "Kies gebruiker of span"
+      },
+      "errors": {
+        "loadTicket": "Kon nie die ondersteuningskaartjie laai nie.",
+        "searchTickets": "Kon nie na ondersteuningskaartjies soek nie.",
+        "loadOptions": "Kon nie opsies laai nie."
+      },
+      "dependencyHints": {
+        "contactClient": "Kies eers ’n vaste kliënt om die opsies vir kontakpersone te laai.",
+        "locationClient": "Kies eers ’n vaste kliënt om die liggingsopsies te laai.",
+        "categoryBoard": "Kies eers ’n vaste bord om die kategorieopsies te laai.",
+        "statusBoard": "Kies eers ’n vaste bord om die statusopsies te laai.",
+        "statusTicket": "Kies eers ’n vaste ondersteuningskaartjie om die statusopsies te laai.",
+        "subcategoryBoard": "Kies eers ’n vaste bord om die subkategorieopsies te laai.",
+        "subcategoryCategory": "Kies eers ’n vaste kategorie om die subkategorieopsies te laai."
+      }
+    }
+  },
+  "automationGate": {
+    "loading": "Laai werkvloei-outomatisering..."
+  },
+  "flow": {
+    "designer": {
+      "title": "Werkvloeiontwerper"
+    },
+    "sidebar": {
+      "dragHint": "Sleep hierdie nodusse na die doek:"
+    },
+    "picker": {
+      "searchPlaceholder": "Soek..."
+    },
+    "fields": {
+      "selectInputField": "Kies invoerveld",
+      "customFieldReference": "Verwysing na pasgemaakte veld",
+      "selectOrEnterReference": "Kies ’n veldverwysing of voer een in"
+    },
+    "delete": {
+      "confirmTitle": "Bevestig skrapping",
+      "confirmMessage": "Is u seker u wil hierdie werkvloei skrap?"
+    },
+    "topBar": {
+      "workflowName": "Werkvloeinaam",
+      "workflowDescription": "Werkvloeibeskrywing"
+    },
+    "nodes": {
+      "classifier": {
+        "newClassification": "Nuwe klassifikasie"
+      },
+      "selector": {
+        "defaultInput": "Verstekinvoer"
+      },
+      "decision": {
+        "type": "Tipe",
+        "conditionValue": "Voorwaardewaarde",
+        "defaultOutput": "Verstekuitvoer",
+        "defaultOutputProp": "Verstekuitvoer"
+      },
+      "ticketCreator": {
+        "ticketTitle": "Titel van ondersteuningskaartjie:",
+        "ticketDescription": "Beskrywing van ondersteuningskaartjie:",
+        "selectBoard": "Kies ’n bord of voer een in",
+        "selectPriority": "Kies ’n prioriteit of voer een in"
+      }
+    },
+    "proFeature": {
+      "title": "Pro-funksie",
+      "description": "Die werkvloeistelsel is slegs in Pro beskikbaar. Gradeer u installasie op om toegang tot hierdie funksie te kry."
+    }
+  },
+  "toggle": {
+    "disableTitle": "Deaktiveer werkvloei",
+    "enableTitle": "Aktiveer werkvloei",
+    "confirmDisable": "Is u seker u wil hierdie werkvloei deaktiveer?",
+    "confirmEnable": "Is u seker u wil hierdie werkvloei aktiveer?"
+  },
+  "mappingEditor": {
+    "error": {
+      "title": "Kon nie die skema laai nie",
+      "retry": "Probeer weer",
+      "retryWithCount": "Probeer weer ({{retryCount}}/{{maxRetries}})",
+      "attemptOfMax": "Poging {{retryCount}} van {{maxRetries}}",
+      "maxRetriesReached": "Maksimum aantal herpogings bereik.",
+      "contactSupport": "Kontak ondersteuning →"
+    }
+  },
+  "actionInputTypeHint": {
+    "coercible": "Tipe “{{sourceType}}” sal na “{{targetType}}” omgeskakel word",
+    "incompatible": "Tipe “{{sourceType}}” is onverenigbaar met die verwagte tipe “{{targetType}}”"
+  },
+  "ticketAssignmentEditor": {
+    "assignTo": "Wys toe aan",
+    "assigneeHint": "Soek gebruikers of spanne",
+    "teamMode": "Toewysing binne die span",
+    "teamModeLead": "Spanleier, met spanlede as bykomende agente",
+    "teamModeQueue": "Waglys: die span se eerste lid",
+    "additionalUsers": "Wys ook toe (opsioneel)",
+    "additionalUsersHint": "Soek gebruikers"
+  },
+  "textTemplateEditor": {
+    "insertField": "Voeg veld in",
+    "placeholder": "Tik teks in. Gebruik “Voeg veld in” om waardes by te voeg, bv. “Ondersteuningskaartjie {{example}} is bygewerk”.",
+    "fieldsUsed": "Velde:",
+    "hint": "Die werkvloei vul plekhouers soos {{payloadExample}} of {{varsExample}} in. Ander plekhouers soos {{otherExample}} bly soos dit geskryf is, byvoorbeeld vir ’n e-possjabloon se eie data.",
+    "expand": "Vou uit",
+    "expandedTitle": "Wysig teks",
+    "done": "Klaar",
+    "hintInLoop": "Die werkvloei vul plekhouers soos {{itemExample}}, {{indexExample}}, {{payloadExample}} of {{varsExample}} in. Ander plekhouers soos {{otherExample}} bly soos dit geskryf is, byvoorbeeld vir ’n e-possjabloon se eie data."
+  },
+  "valueSourceChooser": {
+    "origin": {
+      "trigger": "Sneller",
+      "loop": "Huidige lusitem",
+      "error": "Fout wat opgevang is",
+      "workflow": "Werkvloei-uitvoering"
+    },
+    "chooseSpecific": "Kies ’n spesifieke {{entity}}…",
+    "typeText": "Tik teks in en voeg velde by terwyl u tik…",
+    "enterValue": "Voer ’n vaste waarde in…",
+    "tierSameName": "Dieselfde naam",
+    "tierSameKind": "Dieselfde soort rekord",
+    "tierActor": "Die persoon wat dit gedoen het, nie die rekord self nie",
+    "writeExpression": "Skryf ’n uitdrukking…",
+    "placeholder": "Kies ’n veld uit vorige stappe of die sneller",
+    "noMatches": "Geen geskikte velde nie. Kies ’n vaste waarde of skryf ’n uitdrukking.",
+    "groupSuggested": "Voorgestel",
+    "currentSpecific": "’n Spesifieke {{entity}}",
+    "currentText": "Teks",
+    "currentFixed": "Vaste waarde",
+    "currentExpression": "Uitdrukking",
+    "label": "Waarde uit",
+    "tierSameKindAn": "Ook ’n {{kind}}",
+    "tierSameKindA": "Ook ’n {{kind}}"
+  },
+  "notificationRecipientsEditor": {
+    "users": "Stel gebruikers in kennis",
+    "usersHint": "Soek gebruikers",
+    "roles": "Stel almal met hierdie rolle in kennis",
+    "rolesHint": "Voeg ’n rol by",
+    "roleNames": "Rolname (opsioneel)",
+    "roleNamesPlaceholder": "bv. Tegnikus, Beplanner (rolle word tydens uitvoering volgens naam gesoek)",
+    "empty": "Kies minstens een gebruiker of rol om in kennis te stel."
+  },
+  "emailUserRecipientsEditor": {
+    "users": "Stuur e-pos aan gebruikers",
+    "usersHint": "Soek gebruikers",
+    "roles": "Stuur e-pos aan almal met hierdie rolle",
+    "rolesHint": "Voeg ’n rol by",
+    "roleNames": "Rolname (opsioneel)",
+    "roleNamesPlaceholder": "bv. Tegnikus, Beplanner (rolle word tydens uitvoering volgens naam gesoek)",
+    "empty": "Kies gebruikers of rolle, of kies ’n ondersteuningskaartjie hieronder."
+  },
+  "emailRecipientsEditor": {
+    "remove": "Verwyder {{email}}",
+    "placeholder": "Tik ’n adres in en druk Enter, bv. Ada Lovelace <ada@example.com>",
+    "invalid": "Nie ’n e-posadres nie: {{entries}}"
+  },
+  "fieldPicker": {
+    "searchPlaceholder": "Soek velde",
+    "noMatches": "Geen ooreenstemmende velde nie"
+  },
+  "launchSkipReasons": {
+    "missing_schema_ref": {
+      "label": "Skemaverwysing vir datalading ontbreek",
+      "hint": "Die werkvloei het geen skemaverwysing vir die datalading nie. Die gebeurtenis se datalading kan dus nie gevalideer word nie."
+    },
+    "unknown_schema_ref": {
+      "label": "Onbekende skemaverwysing vir datalading",
+      "hint": "Die skemaverwysing vir die werkvloei se datalading bestaan nie in die skemaregister nie."
+    },
+    "missing_source_schema": {
+      "label": "Bronskema ontbreek",
+      "hint": "Die gebeurtenis het geen bronskema om met die werkvloei se dataladingskema te vergelyk nie."
+    },
+    "schema_mismatch": {
+      "label": "Die gebeurtenis se datalading stem nie met die skema ooreen nie",
+      "hint": "Die gebeurtenis se datalading stem nie met die werkvloei se dataladingskema ooreen nie en geen kartering is opgestel nie."
+    },
+    "payload_mapping_failed": {
+      "label": "Kartering van datalading het misluk",
+      "hint": "Die kartering vir die sneller se datalading kon nie op die gebeurtenis toegepas word nie."
+    },
+    "payload_validation_failed": {
+      "label": "Validering van datalading het misluk",
+      "hint": "Die gekarteerde datalading het nie aan die werkvloei se dataladingskema voldoen nie."
+    },
+    "launch_failed": {
+      "label": "Kon nie begin nie",
+      "hint": "Die verwerker het die gebeurtenis aanvaar, maar die werkvloei-uitvoering kon nie begin nie."
+    },
+    "paused": {
+      "label": "Werkvloei onderbreek",
+      "hint": "Die werkvloei is onderbreek. Die stelsel slaan gebeurtenisse dus doelbewus oor."
+    },
+    "lineage_loop_guard": {
+      "label": "Lusbeskerming (oorsprong)",
+      "hint": "Die gebeurtenis het in hierdie werkvloei se eie ketting ontstaan en is oorgeslaan om ’n lus te voorkom."
+    },
+    "self_trigger_guard": {
+      "label": "Beskerming teen selfaktivering",
+      "hint": "Hierdie werkvloei het self die gebeurtenis uitgestuur. Dit is oorgeslaan om selfaktivering te voorkom."
+    },
+    "causation_depth_exceeded": {
+      "label": "Maksimum diepte van oorsaaklike ketting oorskry",
+      "hint": "Die ketting van gebeurtenisse wat mekaar veroorsaak, het die maksimum diepte oorskry. Die gebeurtenis is oorgeslaan om onbeheerde lusse te voorkom."
+    }
+  },
+  "createFromTicket": {
+    "title": "Skep werkvloei uit ondersteuningskaartjie",
+    "description": "Skep ’n konsepwerkvloei waarvan die eerste stap ’n ondersteuningskaartjie soos #{{number}} skep. Niks word gepubliseer nie.",
+    "cancel": "Kanselleer",
+    "creating": "Skep tans…",
+    "submit": "Skep konsep en maak ontwerper oop",
+    "nameLabel": "Werkvloeinaam",
+    "triggerLabel": "Sneller",
+    "triggerManual": "Handmatig (voer op aanvraag uit)",
+    "ticketCreatedWarning": "Hierdie werkvloei skep ’n ondersteuningskaartjie en ’n nuwe ondersteuningskaartjie aktiveer hierdie sneller weer. Voeg ’n voorwaarde by voordat u publiseer om ’n lus te voorkom.",
+    "includeLegend": "Sluit die volgende uit die ondersteuningskaartjie in",
+    "propertiesAlways": "Die titel, beskrywing, kliënt, kontakpersoon, bord, kategorie en prioriteit word altyd ingesluit.",
+    "includeAssignment": "Toewysing",
+    "includeTags": "Etikette",
+    "includeCustomFields": "Pasgemaakte velde",
+    "includeChecklist": "Kontrolelys",
+    "errors": {
+      "nameRequired": "Werkvloeinaam word vereis",
+      "generic": "Kon nie die werkvloeikonsep skep nie."
+    },
+    "includeCustomFieldsCount": "Pasgemaakte velde ({{n}})",
+    "includeChecklistCount": "Kontrolelys (totaal: {{total}} · uit sjablone: {{templates}} · ad hoc: {{adHoc}})",
+    "checklistTemplateNote": "Die werkvloei haal die items opnuut uit die huidige sjabloon. Wysigings aan dié items op hierdie ondersteuningskaartjie word dus nie oorgedra nie."
+  }
+}

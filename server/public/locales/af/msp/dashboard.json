@@ -1,0 +1,227 @@
+{
+  "greeting": {
+    "morning": "Goeiemôre",
+    "morningWithName": "Goeiemôre, {{name}}",
+    "afternoon": "Goeiemiddag",
+    "afternoonWithName": "Goeiemiddag, {{name}}",
+    "evening": "Goeienaand",
+    "eveningWithName": "Goeienaand, {{name}}"
+  },
+  "welcome": {
+    "title": "Welkom by u MSP-beheersentrum",
+    "titleBranded": "Welkom by {{companyName}} se beheersentrum",
+    "description": "Volg die vordering met aanboordneming, stel kritieke dienste op en sorg dat elke kliënt dieselfde diensgehalte ervaar.",
+    "titleCommunity": "Welkom terug",
+    "descriptionCommunity": "Gaan vanaf u kontrolepaneel direk na ondersteuningskaartjies, skedulering, projekte en verslagdoening."
+  },
+  "algadesk": {
+    "welcome": {
+      "title": "Welkom by AlgaDesk",
+      "description": "Hou dop hoeveel ondersteuningskaartjies u span hanteer, monitor die status van e-poskanale en bly op hoogte van elke gesprek."
+    },
+    "metrics": {
+      "openTickets": "Oop ondersteuningskaartjies",
+      "awaitingCustomer": "Wag op die kliënt se antwoord",
+      "awaitingInternal": "Wag op ’n interne antwoord",
+      "activeEmailChannels": "Aktiewe e-poskanale"
+    },
+    "aging": {
+      "title": "Ouderdom van ondersteuningskaartjies",
+      "under2Days": "Minder as 2 dae",
+      "days2To7": "2 tot 7 dae",
+      "over7Days": "Meer as 7 dae"
+    },
+    "emailHealth": {
+      "title": "Status van e-poskanale",
+      "summary": "Aktiewe kanale: {{healthy}} van {{active}} is gekoppel.",
+      "totalConfigured": "Totale aantal opgestelde kanale: {{total}}"
+    },
+    "recentTickets": {
+      "title": "Ondersteuningskaartjies wat onlangs bygewerk is",
+      "empty": "Daar was onlangs geen aktiwiteit op ondersteuningskaartjies nie."
+    }
+  },
+  "features": {
+    "heading": "Platformfunksies",
+    "comingSoon": "Binnekort beskikbaar!",
+    "tickets": {
+      "title": "Bestuur van ondersteuningskaartjies",
+      "description": "Stroomlyn ondersteuning met roetering, SLA-nasporing en begeleide werkvloeie."
+    },
+    "monitoring": {
+      "title": "Stelselmonitering",
+      "description": "Monitor kritieke seine by alle kliënte en aktiveer outomatisering wanneer nodig."
+    },
+    "security": {
+      "title": "Sekuriteitsbestuur",
+      "description": "Bestuur beleide, goedkeurings en antwoorde op ouditnavrae op een plek."
+    },
+    "projects": {
+      "title": "Projekbestuur",
+      "description": "Organiseer afleweringsplanne, take en mylpale vir elke opdrag."
+    },
+    "reports": {
+      "title": "Verslagdoening en ontleding",
+      "description": "Stel opsommings van benutting, SLA-nakoming en winsgewendheid saam."
+    },
+    "schedule": {
+      "title": "Skedulebestuur",
+      "description": "Koördineer besoeke ter plaatse en sessies op afstand met tweerigtingsinchronisasie."
+    }
+  },
+  "knowledgeBase": {
+    "title": "Wil u meer weet?",
+    "description": "Raadpleeg die kennisbasis vir ontplooiingsprosedures en beste praktyke.",
+    "cta": "Bekyk hulpbronne"
+  },
+  "mobileApp": {
+    "title": "Laai die AlgaPSA Mobile-toep af",
+    "description": "Skandeer ’n QR-kode met u selfoon om die mobiele AlgaPSA-toep af te laai.",
+    "selfHostDescription": "1. Skandeer die QR-kode vir u toepwinkel om die toep te installeer. 2. Tik in die toep op “Change server” → “Scan QR code” en skandeer die kode met die byskrif “Koppel hierdie bediener”.",
+    "appStore": "App Store (iOS)",
+    "playStore": "Google Play (Android)",
+    "appStoreQrAlt": "QR-kode met ’n skakel na die AlgaPSA-toep in die Apple App Store",
+    "playStoreQrAlt": "QR-kode met ’n skakel na die AlgaPSA-toep op Google Play",
+    "connectServer": "Koppel hierdie bediener",
+    "connectServerQrAlt": "QR-kode wat die mobiele AlgaPSA-toep aan hierdie bediener koppel",
+    "zoomAria": "Vergroot die QR-kode vir “{{label}}”",
+    "hide": "Versteek",
+    "hiding": "Word versteek…",
+    "dismissAria": "Versteek die kaart vir die mobiele toep",
+    "dismissError": "Die kaart kon nie versteek word nie.",
+    "restore": "Kry die AlgaPSA Mobile-toep",
+    "restoring": "Word weer gewys…",
+    "restoreError": "Die kaart kon nie weer gewys word nie.",
+    "hidden": {
+      "title": "Versteekte kaart vir die mobiele toep",
+      "subtitle": "Wys die kaart weer as u dit later nodig het."
+    }
+  },
+  "onboarding": {
+    "completeTitle": "Aanboordneming voltooi",
+    "incompleteTitle": "Voltooi u opstelling",
+    "completeDescription": "U is gereed om al die funksies van die MSP-kontrolepaneel te gebruik.",
+    "incompleteDescription": "Voltooi elke stap om toegang tot al die funksies van die MSP-kontrolepaneel te kry.",
+    "stepLabel": "STAP {{index}}",
+    "badges": {
+      "complete": "Voltooi",
+      "notStarted": "Nog nie begin nie",
+      "inProgress": "Aan die gang",
+      "blocked": "Geblokkeer"
+    },
+    "progress": {
+      "label": "VORDERING",
+      "steps": "Stappe voltooi: {{completed}} van {{total}}",
+      "messageStart": "U het pas begin!",
+      "messageComplete": "Alles is gereed – mooi so!",
+      "messageInProgress": "Hou aan – u kan dit doen!"
+    },
+    "substeps": {
+      "dataImport": "Voltooi u eerste data-invoer OF skep 5 kontakpersone",
+      "identity": {
+        "addProvider": "Voeg ’n SSO-verskaffer by",
+        "linkTeamMember": "Koppel die eerste spanlid"
+      },
+      "portal": {
+        "customDomain": "Stel ’n pasgemaakte domein vir die portaal op",
+        "branding": "Pas die portaal se kleure en logo aan",
+        "inviteFirstContact": "Nooi u eerste kontakpersoon na die portaal"
+      },
+      "createContacts": "Skep u eerste 5 kontakpersone",
+      "calendar": {
+        "addProvider": "Voeg ’n kalenderverskaffer by",
+        "connectAuthorize": "Koppel en magtig die verskaffer"
+      },
+      "email": {
+        "configureInbound": "Stel inkomende e-pos op",
+        "configureOutboundDomain": "Stel ’n pasgemaakte domein vir uitgaande e-pos op"
+      }
+    },
+    "cta": {
+      "completed": "Voltooi",
+      "hiding": "Word versteek…",
+      "hide": "Versteek",
+      "dismiss": "Versteek die kaart “{{title}}”",
+      "restoring": "Word weer gewys…",
+      "hideSection": "Versteek afdeling",
+      "hidingSection": "Afdeling word versteek…"
+    },
+    "hidden": {
+      "title": "Versteekte opstellingskaarte ({{count}})",
+      "subtitle": "U kan enige kaart weer wys as u dit later nodig het.",
+      "titleCombined": "Versteekte kaarte ({{count}})"
+    },
+    "checklist": {
+      "title": "Kontrolelys vir aanboordneming",
+      "progress": "Take voltooi: {{completed}} van {{total}}",
+      "completeTitle": "Opstelling voltooi",
+      "completeDescription": "Nooi kliënte om die portaal met u handelsmerk te verken.",
+      "inviteCta": "Nooi kliënte",
+      "viewButton": "Bekyk aanboordnemingskontrolelys"
+    },
+    "steps": {
+      "identity": {
+        "title": "Identiteitsbeveiliging en SSO",
+        "description": "Koppel Google Workspace of Microsoft 365 sodat administrateurs met bestuurde identiteite kan aanmeld.",
+        "cta": "Koppel SSO"
+      },
+      "portal": {
+        "title": "Stel kliënteportaal op",
+        "description": "Pas die portaal by u handelsmerk aan en stel dit so op dat kliënte op u domein kan aanmeld.",
+        "cta": "Maak portaalinstellings oop"
+      },
+      "dataImport": {
+        "title": "Voer kerndata in",
+        "description": "Voeg kontakpersone by sodat u vir kliënte kan begin werk en werkvloeie aan die gang kan hou.",
+        "cta": "Skep kontakpersone"
+      },
+      "calendar": {
+        "title": "Kalendersinchronisasie",
+        "description": "Koppel Google- of Outlook-kalenders om tegnikusbeplanning en kliëntafsprake op mekaar af te stem.",
+        "cta": "Stel kalender op"
+      },
+      "email": {
+        "title": "Stel e-pos op",
+        "description": "Stel inkomende e-pos vir ondersteuningskaartjies op en verifieer ’n domein vir uitgaande e-pos om betroubare aflewering te verseker.",
+        "cta": "Stel e-pos op"
+      }
+    },
+    "blockers": {
+      "identity": {
+        "linkedAccountsUnavailable": "Gekoppelde spanlede kan nie tans geverifieer word nie.",
+        "noLinkedUsers": "Geen gebruikers is nog aan ’n identiteitsverskaffer gekoppel nie. Vra ’n MSP-administrateur om Google of Microsoft te koppel.",
+        "addProviderCredentials": "Voeg die aanmeldbesonderhede vir Google Workspace of Microsoft 365 by om SSO vir u span te aktiveer.",
+        "configurationUnavailable": "Die SSO-verskaffer se instellings is nie in hierdie omgewing beskikbaar nie.",
+        "loadFailed": "Die status van die SSO-opstelling kon nie gelaai word nie."
+      },
+      "portal": {
+        "loadFailed": "Die domeinstatus van die kliënteportaal kon nie gelaai word nie."
+      },
+      "import": {
+        "loadFailed": "Die invoergeskiedenis kon nie gelaai word nie."
+      },
+      "calendar": {
+        "providerAttention": "{{provider}} verg aandag voordat sinchronisasie hervat kan word.",
+        "loadFailed": "Die kalenderintegrasies kon nie gelaai word nie."
+      },
+      "email": {
+        "enterpriseOnly": "Bestuurde e-posdomeine is slegs in Pro beskikbaar.",
+        "tenantRequired": "Die stelsel moet die huurder kan identifiseer om die status van aanboordneming vir e-pos te laai.",
+        "loadFailed": "Die bestuurde e-posdomeine kon nie gelaai word nie.",
+        "verificationFailed": "Verifikasie van {{domain}} het misluk."
+      }
+    },
+    "errors": {
+      "dismissFailed": "Die aanboordnemingsstap kon nie versteek word nie.",
+      "restoreFailed": "Die aanboordnemingsstap kon nie weer gewys word nie.",
+      "dismissSectionFailed": "Die afdeling vir aanboordneming kon nie versteek word nie.",
+      "restoreSectionFailed": "Die afdeling vir aanboordneming kon nie weer gewys word nie."
+    },
+    "preferences": {
+      "title": "Kontrolepaneelvoorkeure",
+      "description": "Die voltooide afdeling vir aanboordneming is op u kontrolepaneel versteek.",
+      "restoreSection": "Wys afdeling weer"
+    }
+  },
+  "mspDashboard": "MSP-kontrolepaneel"
+}

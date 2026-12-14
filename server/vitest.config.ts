@@ -221,6 +221,7 @@ export default defineConfig({
       // Explicitly alias the most common @alga-psa/* modules to their source entrypoints for Vitest.
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../packages/core/src/index.ts') },
       { find: /^@alga-psa\/core\/capability$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/capability.ts') },
+      { find: /^@alga-psa\/core\/capability\/keys$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/capabilityKeys.ts') },
       { find: /^@alga-psa\/core\/capability\/server$/, replacement: path.resolve(__dirname, '../packages/core/src/capability/server.ts') },
       { find: /^@alga-psa\/core\/capability\/testing$/, replacement: path.resolve(__dirname, '../packages/core/src/capability/testing.ts') },
       { find: /^@alga-psa\/core\/formatters$/, replacement: path.resolve(__dirname, '../packages/core/src/lib/formatters.ts') },
@@ -266,6 +267,9 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../packages/workflow-streams/src/streams/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../packages/workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/validation$/, replacement: path.resolve(__dirname, '../packages/validation/src/index.ts') },
+      { find: /^@alga-psa\/conversations$/, replacement: path.resolve(__dirname, '../packages/conversations/src/index.ts') },
+      { find: /^@alga-psa\/conversations\/files$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/index.ts') },
+      { find: /^@alga-psa\/conversations\/files\/(.*)$/, replacement: path.resolve(__dirname, '../packages/conversations/src/files/$1.ts') },
       { find: /^@alga-psa\/co-managed$/, replacement: path.resolve(__dirname, '../packages/co-managed/src/index.ts') },
       { find: /^@alga-psa\/co-managed\/(.*)$/, replacement: path.resolve(__dirname, '../packages/co-managed/src/$1') },
       { find: /^@alga-psa\/licensing$/, replacement: path.resolve(__dirname, '../packages/licensing/src/index.ts') },

@@ -22,6 +22,7 @@ const COPY = {
   it: { subject: 'Ricevuta di restituzione: {{asset.name}}', headerLabel: 'Ricevuta di restituzione', intro: '<strong>{{asset.name}}</strong> è stato restituito e non è più assegnato a lei.', closing: 'Grazie per averlo restituito.' },
   pl: { subject: 'Potwierdzenie zwrotu: {{asset.name}}', headerLabel: 'Potwierdzenie zwrotu', intro: 'Zasób <strong>{{asset.name}}</strong> został zwrócony i nie jest już do Ciebie przypisany.', closing: 'Dziękujemy za zwrot.' },
   pt: { subject: 'Recibo de devolução: {{asset.name}}', headerLabel: 'Recibo de devolução', intro: '<strong>{{asset.name}}</strong> foi devolvido e não está mais atribuído a você.', closing: 'Obrigado por devolvê-lo.' },
+  af: { subject: 'Bevestiging van terugbesorging: {{asset.name}}', headerLabel: 'Bevestiging van terugbesorging', intro: '<strong>{{asset.name}}</strong> is teruggeneem en is nie meer aan u toegewys nie.', closing: 'Dankie dat u die bate terugbesorg het.' },
   sv: { subject: 'Återlämningskvitto: {{asset.name}}', headerLabel: 'Återlämningskvitto', intro: '<strong>{{asset.name}}</strong> har lämnats tillbaka och är inte längre tilldelad till dig.', closing: 'Tack för att du lämnade tillbaka den.' },
 };
 /* eslint-enable max-len */
