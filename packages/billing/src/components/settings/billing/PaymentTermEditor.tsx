@@ -2,8 +2,11 @@
 
 import React, { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
@@ -81,9 +84,11 @@ export function PaymentTermEditor({ catalog, onChange }: {
           <Input id="payment-term-days" type="number" min={calendar ? 1 : 0} max={calendar ? 31 : 3650}
             value={amount} onChange={e => setAmount(e.target.value)} />
         </label>}
-        <label className="block">{t('namedTerms.issue')}
-          <Input id="payment-term-example" type="date" value={date} onChange={e => setDate(e.target.value)} />
-        </label>
+        <div className="space-y-1">
+          <Label className="block mb-1" htmlFor="payment-term-example">{t('namedTerms.issue')}</Label>
+          <DatePicker id="payment-term-example" label={t('namedTerms.issue')} clearable className="w-full"
+            value={dateFromString(date)} onChange={value => setDate(dateToString(value))} />
+        </div>
         {rule.success && date && <p>{t('namedTerms.calculated')} {dueDateForPaymentTerms(date, rule.data)}</p>}
         <div className="flex gap-2">
           <Button id="save-payment-term" disabled={busy} onClick={() => save()}>{t('namedTerms.save')}</Button>
