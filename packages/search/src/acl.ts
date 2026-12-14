@@ -8,6 +8,7 @@ import { authorizeAndRedactDocuments } from '@alga-psa/shared/lib/documentAuthor
 import type { Knex } from 'knex';
 import {
   commentAudienceSql,
+  commentAudienceVisibleSql,
   isCommentAudience,
   admitCommentAudienceReader,
 } from '@alga-psa/shared/lib/commentAudience';
@@ -23,10 +24,19 @@ import {
   type BundleNarrowingRule,
 } from '@alga-psa/authorization/kernel';
 import { canReadKnowledgeBaseArticle } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
-import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
-import { createProjectActionDecider } from '@alga-psa/authorization/projectReadAuthorization';
-import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
-import { createScheduleEntryReadScope, isScheduleEntryReadable } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { createTicketReadScope, readableTicketIds, type TicketReadScope } from '@alga-psa/authorization/ticketReadAuthorization';
+import { createProjectActionDecider, type ProjectAuthorizationFields, type ProjectReadDecision } from '@alga-psa/authorization/projectReadAuthorization';
+import {
+  authorizeAssetsForAction,
+  createAssetReadContext,
+  createAssetReadContextWithRules,
+  type AssetReadAuthorizationContext,
+} from '@alga-psa/authorization/assetReadAuthorization';
+import {
+  createScheduleEntryReadScope,
+  isScheduleEntryReadable,
+  type ScheduleEntryReadScope,
+} from '@alga-psa/authorization/scheduleEntryReadAuthorization';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 
 import {
@@ -154,6 +164,26 @@ export type SearchVisibilityVerifier<TRow extends SearchVisibilityRow = SearchVi
 
 const visibilityVerifiers = new Map<SearchObjectType, SearchVisibilityVerifier>();
 const resolvedPolicySubjects = new WeakMap<ClientAccess, SearchPolicySubject>();
+
+interface VerifyCallMemo {
+  requestCache: RequestLocalAuthorizationCache;
+  ticketScopes: Map<string, Promise<TicketReadScope>>;
+  projectDeciders: Map<string, Promise<(project: ProjectAuthorizationFields) => Promise<ProjectReadDecision>>>;
+  assetContexts: Map<string, Promise<AssetReadAuthorizationContext>>;
+  scheduleScopes: Map<string, Promise<ScheduleEntryReadScope>>;
+}
+
+const activeVerifyMemo = new WeakMap<SearchAclPrincipal, VerifyCallMemo>();
+
+function getOrMemo<T>(map: Map<string, Promise<T>> | undefined, key: string, load: () => Promise<T>): Promise<T> {
+  if (!map) return load();
+  let existing = map.get(key);
+  if (!existing) {
+    existing = load();
+    map.set(key, existing);
+  }
+  return existing;
+}
 
 /**
  * Associates the canonical subject + bundle rules loaded during `resolveClientAccess` with the
@@ -420,30 +450,46 @@ export async function verifyResultVisibility<TRow extends SearchVisibilityRow>(
   rows: TRow[],
 ): Promise<TRow[]> {
   const visibleRows: TRow[] = [];
+  const createdMemo = !activeVerifyMemo.has(user);
+  if (createdMemo) {
+    activeVerifyMemo.set(user, {
+      requestCache: new RequestLocalAuthorizationCache(),
+      ticketScopes: new Map(),
+      projectDeciders: new Map(),
+      assetContexts: new Map(),
+      scheduleScopes: new Map(),
+    });
+  }
 
-  for (const row of rows) {
-    if (user.scopeFault || user.clientAccess?.mode === 'denied') {
-      emitAclDrift(row, user);
-      continue;
+  try {
+    for (const row of rows) {
+      if (user.scopeFault || user.clientAccess?.mode === 'denied') {
+        emitAclDrift(row, user);
+        continue;
+      }
+
+      const policy = getSearchTypePolicy(row.type);
+      const verifier = visibilityVerifiers.get(row.type);
+      // Fail closed: an unclassified type or a type with no registered authorizer is never admitted.
+      if (!policy || !verifier) {
+        emitAclDrift(row, user);
+        continue;
+      }
+
+      if (user.isInternal === false && !policy.portal.allowed) {
+        emitAclDrift(row, user);
+        continue;
+      }
+
+      if (await verifier(knex, user, row)) {
+        visibleRows.push(row);
+      } else {
+        emitAclDrift(row, user);
+      }
     }
-
-    const policy = getSearchTypePolicy(row.type);
-    const verifier = visibilityVerifiers.get(row.type);
-    // Fail closed: an unclassified type or a type with no registered authorizer is never admitted.
-    if (!policy || !verifier) {
-      emitAclDrift(row, user);
-      continue;
-    }
-
-    if (user.isInternal === false && !policy.portal.allowed) {
-      emitAclDrift(row, user);
-      continue;
-    }
-
-    if (await verifier(knex, user, row)) {
-      visibleRows.push(row);
-    } else {
-      emitAclDrift(row, user);
+  } finally {
+    if (createdMemo) {
+      activeVerifyMemo.delete(user);
     }
   }
 
@@ -504,6 +550,90 @@ function policySubjectsForResource(user: SearchAclPrincipal, resource: string): 
   return needsCanonical ? subjects : [];
 }
 
+export interface VisibleLiveComment {
+  comment_id: string;
+  ticket_id: string;
+  is_internal: boolean | null;
+}
+
+/**
+ * Batched live comment visibility & audience check (single query for any number of comment IDs).
+ * Rejects deleted, unpublished, internal-for-non-internal, and wrong-audience/private-thread comments,
+ * preserving exact visibility semantics of `commentVisibleToReader`.
+ */
+export async function visibleCommentsForReader(
+  knex: Knex,
+  user: SearchAclPrincipal,
+  commentIds: readonly string[],
+  reader: ContentAudienceReader | null | undefined,
+): Promise<Map<string, VisibleLiveComment>> {
+  const visible = new Map<string, VisibleLiveComment>();
+  if (commentIds.length === 0 || !user.tenant) return visible;
+  if (reader === null) return visible;
+
+  const uniqueIds = [...new Set(commentIds)];
+  const scoped = tenantDb(knex, user.tenant);
+  const query = scoped.table('comments as c');
+  scoped.tenantJoin(query, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id', { type: 'left' });
+  scoped.tenantJoin(query, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
+  scoped.tenantJoin(query, 'tickets as t', 't.ticket_id', 'c.ticket_id', { type: 'left' });
+
+  query
+    .select(
+      'c.comment_id',
+      'c.ticket_id',
+      'c.is_internal',
+      't.client_id',
+      knex.raw('(?) as audience', [commentAudienceSql(knex, 'ct', 'rc', 'c')]) as unknown as string,
+    )
+    .whereIn('c.comment_id', uniqueIds)
+    .whereNull('c.deleted_at')
+    .where('c.publish_state', 'published');
+
+  if (!user.isInternal) {
+    query.whereRaw('COALESCE(c.is_internal, false) = false');
+  }
+  if (reader !== undefined) {
+    query.whereRaw('(?)', [
+      commentAudienceVisibleSql(knex, reader, {
+        thread: 'ct',
+        root: 'rc',
+        comment: 'c',
+        ownerTenant: 'c.tenant',
+        ownerClient: 't.client_id',
+      }),
+    ]);
+  }
+
+  const rows = (await query) as Array<{
+    comment_id: string;
+    ticket_id: string;
+    is_internal: boolean | null;
+    client_id: string | null;
+    audience: string | null;
+  }>;
+
+  for (const row of rows) {
+    if (row.is_internal && !user.isInternal) continue;
+    if (
+      reader !== undefined
+      && !(
+        isCommentAudience(row.audience)
+        && isContentAudienceVisible(row.audience, { tenant: user.tenant, clientId: row.client_id }, reader)
+      )
+    ) {
+      continue;
+    }
+    visible.set(row.comment_id, {
+      comment_id: row.comment_id,
+      ticket_id: row.ticket_id,
+      is_internal: row.is_internal,
+    });
+  }
+
+  return visible;
+}
+
 /** The live audience check: the shared predicate for `reader`, over the comment as stored now. */
 export async function commentVisibleToReader(
   knex: Knex,
@@ -543,8 +673,13 @@ async function ticketVisibleToPrincipal(
   const subjects = policySubjectsForResource(user, 'ticket');
   if (subjects.length === 0 || !user.tenant) return true;
 
+  const memo = activeVerifyMemo.get(user);
   for (const entry of subjects) {
-    const scope = await createTicketReadScope(knex, user.tenant, entry.user);
+    const scope = await getOrMemo(
+      memo?.ticketScopes,
+      `${user.tenant}:${entry.user.user_id}:${entry.user.apiKeyId ?? entry.user.api_key_id ?? ''}`,
+      () => createTicketReadScope(knex, user.tenant!, entry.user, memo?.requestCache),
+    );
     const readable = await readableTicketIds(knex, scope, [ticketId]);
     if (!readable.has(ticketId)) return false;
   }
@@ -580,13 +715,13 @@ async function projectVisibleToPrincipal(
     project_number: row.project_number ?? null,
     project_name: row.project_name ?? null,
   };
+  const memo = activeVerifyMemo.get(user);
   for (const entry of subjects) {
-    const decider = await createProjectActionDecider(
-      knex,
-      user.tenant,
-      entry.user,
-      'read',
-      entry.user.apiKeyId ?? entry.user.api_key_id ?? null,
+    const apiKeyId = entry.user.apiKeyId ?? entry.user.api_key_id ?? null;
+    const decider = await getOrMemo(
+      memo?.projectDeciders,
+      `${user.tenant}:${entry.user.user_id}:${apiKeyId ?? ''}`,
+      () => createProjectActionDecider(knex, user.tenant!, entry.user, 'read', apiKeyId),
     );
     const decision = await decider(projectRecord);
     if (!decision.allowed) return false;
@@ -705,8 +840,16 @@ const verifyAsset: SearchVisibilityVerifier = async (knex, user, row) => {
   const subjects = policySubjectsForResource(user, 'asset');
   if (subjects.length === 0 || !user.tenant) return true;
 
+  const memo = activeVerifyMemo.get(user);
   for (const entry of subjects) {
-    const context = await createAssetReadContext(knex, user.tenant, entry.user);
+    const context = await getOrMemo(
+      memo?.assetContexts,
+      `${user.tenant}:${entry.user.user_id}:${entry.user.apiKeyId ?? entry.user.api_key_id ?? ''}`,
+      () =>
+        entry.subject && entry.rules
+          ? createAssetReadContextWithRules(knex, entry.subject, entry.rules, memo?.requestCache)
+          : createAssetReadContext(knex, user.tenant!, entry.user),
+    );
     const [decision] = await authorizeAssetsForAction(knex, user.tenant, context, [asset], 'read');
     if (!decision?.allowed) return false;
     if (
@@ -785,8 +928,13 @@ const verifyScheduleEntry: SearchVisibilityVerifier = async (knex, user, row) =>
   const subjects = policySubjectsForResource(user, 'schedule_entry');
   if (subjects.length === 0 || !user.tenant) return true;
 
+  const memo = activeVerifyMemo.get(user);
   for (const subjectEntry of subjects) {
-    const scope = await createScheduleEntryReadScope(knex, user.tenant, subjectEntry.user);
+    const scope = await getOrMemo(
+      memo?.scheduleScopes,
+      `${user.tenant}:${subjectEntry.user.user_id}:${subjectEntry.user.apiKeyId ?? subjectEntry.user.api_key_id ?? ''}`,
+      () => createScheduleEntryReadScope(knex, user.tenant!, subjectEntry.user, memo?.requestCache),
+    );
     if (!(await isScheduleEntryReadable(knex, scope, entry))) return false;
   }
   return true;

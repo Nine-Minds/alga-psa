@@ -25,10 +25,8 @@ import {
   getSearchTypePolicy,
 } from './policy';
 import {
-  countSearchMatches,
   encodeSearchCursor,
   runSearchPage,
-  runSearchTypeaheadQuery,
   type SearchIndexHit,
   type SearchQueryOptions,
 } from './query';
@@ -572,35 +570,29 @@ export async function runAppTypeaheadSearch(
     allowedTypes: permittedTypes,
     acl,
     baseSearchIndex: searchIndex,
+    mode: 'typeahead',
   });
 
-  const [hits, count] = await Promise.all([
-    runSearchTypeaheadQuery({
-      knex,
-      tenant,
-      query: input.query,
-      allowedTypes: authorized.allowedTypes,
-      cursor: input.cursor,
-      acl,
-      searchIndex: authorized.searchIndex,
-    }),
-    countSearchMatches({
-      knex,
-      tenant,
-      query: input.query,
-      allowedTypes: authorized.allowedTypes,
-      acl,
-      searchIndex: authorized.searchIndex,
-    }),
-  ]);
+  const { hits, countsByType } = await runSearchPage({
+    knex,
+    tenant,
+    query: input.query,
+    allowedTypes: authorized.allowedTypes,
+    limit: 5,
+    cursor: input.cursor,
+    includeSnippets: false,
+    acl,
+    searchIndex: authorized.searchIndex,
+  });
 
   const visibleHits = await verifyResultVisibility(knex, acl, hits);
+  const totalCount = Object.values(countsByType).reduce((sum, value) => sum + value, 0);
   const result: SearchTypeaheadResult = {
     results: visibleHits.slice(0, 5).map((hit) => ({
       ...toSearchResultRow(hit),
       snippet: undefined,
     })),
-    totalCount: count,
+    totalCount,
   };
 
   return searchTypeaheadResultSchema.parse(result) as SearchTypeaheadResult;

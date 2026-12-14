@@ -9,6 +9,7 @@ import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authoriz
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import {
   BuiltinAuthorizationKernelProvider,
+  BundleAuthorizationKernelProvider,
   RequestLocalAuthorizationCache,
   clientResolvers,
   createAuthorizationKernel,
@@ -16,6 +17,8 @@ import {
   parentVisibleViaChildClients,
   type AuthorizationEvaluationInput,
   type AuthorizationRecord,
+  type BundleAuthorizationProvider,
+  type BundleNarrowingRule,
   type MutationGuardResult,
   type RelationshipRule,
   type RelationshipSqlAdapter,
@@ -27,6 +30,7 @@ import {
 } from '@alga-psa/authorization/readScope';
 import { createBundleNarrowingProvider } from '@alga-psa/authorization/bundles/narrowingProvider';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { isKnownStaffReader } from './commentAudience';
 
 // Shared by initial ticket loading and subsequent document actions.
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
@@ -363,6 +367,11 @@ async function resolveDocumentAuthorizationRecords(
 
 export type DocumentAuthorizationAction = 'read' | 'update' | 'delete';
 
+export interface AuthorizedDocumentWithRedactions<T extends IDocument = IDocument> {
+  document: T;
+  redactedFields: string[];
+}
+
 export async function authorizeAndRedactDocuments<T extends IDocument>(
   trx: Knex.Transaction,
   tenant: string,
@@ -373,6 +382,31 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
 ): Promise<T[]> {
   return authorizeAndRedactDocumentsForAction(
     trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides
+  );
+}
+
+export interface AuthorizeDocumentsOptions {
+  /** Optional already-resolved bundle rules for the subject so multi-document callers avoid re-querying per row. */
+  preloadedBundleRules?: readonly BundleNarrowingRule[];
+}
+
+/**
+ * Like {@link authorizeAndRedactDocuments}, but preserves each admitted document's exact
+ * per-document `redactedFields` from its canonical kernel decision (including table-prefixed
+ * aliases such as `documents.content` or `document_block_content.block_data`) so callers such
+ * as search can project fields per record without unioning rules across unrelated records.
+ */
+export async function authorizeDocumentsWithRedactions<T extends IDocument>(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  documents: T[],
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  options?: AuthorizeDocumentsOptions
+): Promise<AuthorizedDocumentWithRedactions<T>[]> {
+  return authorizeAndRedactDocumentsForActionWithDecisions(
+    trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides, options
   );
 }
 
@@ -393,6 +427,22 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
   associationOverrides?: Map<string, DocumentAssociationRow[]>
 ): Promise<T[]> {
+  const entries = await authorizeAndRedactDocumentsForActionWithDecisions(
+    trx, tenant, user, documents, action, verifiedRecipientLifecycleAccess, associationOverrides
+  );
+  return entries.map((entry) => entry.document);
+}
+
+export async function authorizeAndRedactDocumentsForActionWithDecisions<T extends IDocument>(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  documents: T[],
+  action: DocumentAuthorizationAction,
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  options?: AuthorizeDocumentsOptions
+): Promise<AuthorizedDocumentWithRedactions<T>[]> {
   if (documents.length === 0) {
     return [];
   }
@@ -421,6 +471,11 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   const authorizationSubject = await resolveAuthorizationSubject(trx, { tenant, user, requestCache });
   const relationshipRules = await getDocumentBuiltinRelationshipRules(user, trx);
   const selectedClientIds = user.clientId ? [user.clientId] : undefined;
+
+  const bundleProvider: BundleAuthorizationProvider = options?.preloadedBundleRules
+    ? new BundleAuthorizationKernelProvider({ resolveRules: async () => [...options.preloadedBundleRules!] })
+    : createBundleNarrowingProvider(trx);
+
   const authorizationKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({
       relationshipRules,
@@ -429,7 +484,7 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
         ? [refuseMutationGrantedOnlyByPublishedParent]
         : [],
     }),
-    bundleProvider: createBundleNarrowingProvider(trx),
+    bundleProvider,
     rbacEvaluator: async () => true,
   });
   const authorizationRecords = await resolveDocumentAuthorizationRecords(
@@ -443,6 +498,33 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     })),
     associationOverrides
   );
+
+  // Batch-load attachment & draft metadata for multi-document batches so ordinary documents
+  // (no comment attachment row) avoid 2×N per-document queries while preserving exact checks.
+  const documentIds = documents.map((document) => document.document_id);
+  let attachmentByDocId: Map<string, Record<string, any>> | undefined;
+  let draftDocIds: Set<string> | undefined;
+  if (!verifiedRecipientLifecycleAccess && documentIds.length > 1) {
+    const [attachmentRows, draftRows] = await Promise.all([
+      tenantScopedTable(trx, 'ticket_comment_attachments', tenant)
+        .whereIn('document_id', documentIds)
+        .select<Array<Record<string, any>>>('*'),
+      tenantScopedTable(trx, 'comment_attachment_drafts', tenant)
+        .whereIn('document_id', documentIds)
+        .select<Array<{ document_id: string }>>('document_id'),
+    ]);
+    attachmentByDocId = new Map();
+    for (const row of attachmentRows) {
+      if (typeof row.document_id === 'string' && !attachmentByDocId.has(row.document_id)) {
+        attachmentByDocId.set(row.document_id, row);
+      }
+    }
+    draftDocIds = new Set(draftRows.map((row) => row.document_id));
+  }
+  const fastPassUnattachedDoc =
+    (user.user_type !== undefined && user.user_type !== 'internal')
+    || isKnownStaffReader(user as { user_id: string; seat_reader?: boolean | null });
+  const sharedTicketAccess = new Map<string, Promise<boolean>>();
 
   const decisions = await Promise.all(
     documents.map(async (document) => {
@@ -500,30 +582,50 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       const isOwnedBySubject = record.ownerUserId === authorizationSubject.userId;
       const deniedByClientVisibility =
         user.user_type === 'client' && !isOwnedBySubject && !isClientVisible;
-      const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) && !deniedByClientVisibility &&
-        await (verifiedRecipientLifecycleAccess ? verifiedRecipientLifecycleAccess(document.document_id) : canReadCommentAttachment(trx, tenant, user, document.document_id));
+
+      let lifecycleAllowed = false;
+      if (decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) && !deniedByClientVisibility) {
+        if (verifiedRecipientLifecycleAccess) {
+          lifecycleAllowed = await verifiedRecipientLifecycleAccess(document.document_id);
+        } else if (
+          attachmentByDocId
+          && draftDocIds
+          && fastPassUnattachedDoc
+          && !attachmentByDocId.has(document.document_id)
+          && !draftDocIds.has(document.document_id)
+        ) {
+          lifecycleAllowed = true;
+        } else {
+          lifecycleAllowed = await canReadCommentAttachment(trx, tenant, user, document.document_id, sharedTicketAccess);
+        }
+      }
 
       return {
-        allowed,
+        allowed: lifecycleAllowed,
         redactedFields: decision.redactedFields,
       };
     })
   );
 
-  const authorizedDocuments: T[] = [];
+  const authorizedDocuments: AuthorizedDocumentWithRedactions<T>[] = [];
   for (let index = 0; index < documents.length; index += 1) {
     const document = documents[index];
     const decision = decisions[index];
     if (!document || !decision?.allowed) {
       continue;
     }
-    const attachment = await tenantDb(trx, tenant).table('ticket_comment_attachments')
-      .where({ document_id: document.document_id }).first();
+    const attachment = attachmentByDocId
+      ? attachmentByDocId.get(document.document_id)
+      : await tenantDb(trx, tenant).table('ticket_comment_attachments')
+          .where({ document_id: document.document_id }).first();
     const annotated = attachment ? { ...document, comment_attachment_is_public:
       attachment.state === 'attached' && Boolean(attachment.comment_id) &&
       await isPublicAttachmentComment(trx, tenant, attachment.comment_id, attachment.ticket_id),
     } : document;
-    authorizedDocuments.push(applyDocumentRedactions(annotated, decision.redactedFields));
+    authorizedDocuments.push({
+      document: applyDocumentRedactions(annotated, decision.redactedFields),
+      redactedFields: [...decision.redactedFields],
+    });
   }
 
   return authorizedDocuments;

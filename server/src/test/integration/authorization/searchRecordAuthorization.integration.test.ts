@@ -29,7 +29,14 @@ import {
   publishBundleRevision,
   upsertBundleRule,
 } from '@alga-psa/authorization/bundles/service';
+import {
+  registerBuiltinRuleResolver,
+  unregisterBuiltinRuleResolver,
+} from '@alga-psa/authorization/kernel';
 import { getIndexer } from '@alga-psa/search';
+import { visibleCommentsForReader } from '@alga-psa/search/acl';
+import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
+import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import {
   resolveSearchPrincipal,
@@ -940,5 +947,524 @@ describe('search record-level authorization, redaction, portal visibility & REST
     const faultPrincipal = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, missingViaContext));
     expect(faultPrincipal.scopeFault).toBe(true);
     expect(faultPrincipal.clientAccess).toEqual({ mode: 'denied' });
+  }, HOOK_TIMEOUT);
+
+  it('batches live comment visibility checks into a single O(1) SQL query (never N+1 per comment)', async () => {
+    const term = 'batchedcommentvisibilitytoken';
+    const portalContactId = randomUUID();
+    await insertRow('contacts', {
+      contact_name_id: portalContactId,
+      full_name: 'Batch Comment Contact',
+      client_id: clientA,
+      is_client_admin: true,
+      contact_kind: 'person',
+    });
+    const portalUser = await seedUser('portal-batch-comments', [['ticket', 'read']], {
+      userType: 'client',
+      clientId: clientA,
+      contactId: portalContactId,
+    });
+
+    const ticketId = randomUUID();
+    await insertRow('tickets', {
+      ticket_id: ticketId,
+      ticket_number: 'BC-101',
+      title: `${term} parent ticket`,
+      client_id: clientA,
+      board_id: boardA,
+      contact_name_id: portalContactId,
+    });
+    await indexEntity('ticket', ticketId);
+
+    const visibleCommentIds: string[] = [];
+    const hiddenCommentIds: string[] = [];
+
+    // 4 visible published requester comments
+    for (let i = 0; i < 4; i += 1) {
+      const cid = randomUUID();
+      const tid = randomUUID();
+      await insertRow('comment_threads', {
+        thread_id: tid,
+        ticket_id: ticketId,
+        root_comment_id: cid,
+        is_internal: false,
+        collaboration_audience: 'requester',
+      });
+      await insertRow('comments', {
+        comment_id: cid,
+        ticket_id: ticketId,
+        thread_id: tid,
+        user_id: ctx.user.user_id,
+        note: `${term} visible requester comment ${i}`,
+        is_internal: false,
+        is_resolution: false,
+        is_system_generated: false,
+        publish_state: 'published',
+      });
+      await indexEntity('ticket_comment', cid);
+      visibleCommentIds.push(cid);
+    }
+
+    // 1 deleted requester comment (indexed as stale row)
+    const deletedCid = randomUUID();
+    const deletedTid = randomUUID();
+    await insertRow('comment_threads', {
+      thread_id: deletedTid,
+      ticket_id: ticketId,
+      root_comment_id: deletedCid,
+      is_internal: false,
+      collaboration_audience: 'requester',
+    });
+    await insertRow('comments', {
+      comment_id: deletedCid,
+      ticket_id: ticketId,
+      thread_id: deletedTid,
+      user_id: ctx.user.user_id,
+      note: `${term} deleted comment`,
+      is_internal: false,
+      is_resolution: false,
+      is_system_generated: false,
+      publish_state: 'published',
+      deleted_at: new Date(),
+    });
+    await upsertSearchDoc(db, {
+      tenant,
+      objectType: 'ticket_comment',
+      objectId: deletedCid,
+      parentType: 'ticket',
+      parentId: ticketId,
+      title: `${term} parent ticket`,
+      body: `${term} deleted comment`,
+      url: `/msp/tickets/${ticketId}#comment-${deletedCid}`,
+      acl: { requiredPermission: 'ticket:read', clientScopeId: clientA, isInternalOnly: false },
+      sourceUpdatedAt: new Date(),
+    });
+    hiddenCommentIds.push(deletedCid);
+
+    // 1 unpublished scheduled comment (indexed as stale row)
+    const draftCid = randomUUID();
+    const draftTid = randomUUID();
+    await insertRow('comment_threads', {
+      thread_id: draftTid,
+      ticket_id: ticketId,
+      root_comment_id: draftCid,
+      is_internal: false,
+      collaboration_audience: 'requester',
+    });
+    await insertRow('comments', {
+      comment_id: draftCid,
+      ticket_id: ticketId,
+      thread_id: draftTid,
+      user_id: ctx.user.user_id,
+      note: `${term} scheduled comment`,
+      is_internal: false,
+      is_resolution: false,
+      is_system_generated: false,
+      publish_state: 'scheduled',
+    });
+    await upsertSearchDoc(db, {
+      tenant,
+      objectType: 'ticket_comment',
+      objectId: draftCid,
+      parentType: 'ticket',
+      parentId: ticketId,
+      title: `${term} parent ticket`,
+      body: `${term} draft comment`,
+      url: `/msp/tickets/${ticketId}#comment-${draftCid}`,
+      acl: { requiredPermission: 'ticket:read', clientScopeId: clientA, isInternalOnly: false },
+      sourceUpdatedAt: new Date(),
+    });
+    hiddenCommentIds.push(draftCid);
+
+    // 1 internal note & 1 public-flagged reply on a private thread
+    const internalCid = randomUUID();
+    const privateThreadId = randomUUID();
+    const replyOnPrivateCid = randomUUID();
+    await insertRow('comment_threads', {
+      thread_id: privateThreadId,
+      ticket_id: ticketId,
+      root_comment_id: internalCid,
+      is_internal: true,
+      collaboration_audience: 'organization_private',
+    });
+    await insertRow('comments', {
+      comment_id: internalCid,
+      ticket_id: ticketId,
+      thread_id: privateThreadId,
+      user_id: ctx.user.user_id,
+      note: `${term} internal private note`,
+      is_internal: true,
+      is_resolution: false,
+      is_system_generated: false,
+      publish_state: 'published',
+    });
+    await insertRow('comments', {
+      comment_id: replyOnPrivateCid,
+      ticket_id: ticketId,
+      thread_id: privateThreadId,
+      user_id: ctx.user.user_id,
+      note: `${term} public-flagged reply on private thread`,
+      is_internal: false,
+      is_resolution: false,
+      is_system_generated: false,
+      publish_state: 'published',
+    });
+    for (const cid of [internalCid, replyOnPrivateCid]) {
+      await upsertSearchDoc(db, {
+        tenant,
+        objectType: 'ticket_comment',
+        objectId: cid,
+        parentType: 'ticket',
+        parentId: ticketId,
+        title: `${term} parent ticket`,
+        body: `${term} private comment`,
+        url: `/msp/tickets/${ticketId}#comment-${cid}`,
+        acl: { requiredPermission: 'ticket:read', clientScopeId: clientA, isInternalOnly: false },
+        sourceUpdatedAt: new Date(),
+      });
+      hiddenCommentIds.push(cid);
+    }
+
+    const allCommentIds = [...visibleCommentIds, ...hiddenCommentIds];
+    const portalAcl = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, portalUser));
+
+    // Direct batched helper check: 8 comments evaluated in exactly 1 SQL query.
+    const directQueries: string[] = [];
+    const onDirectQuery = (q: { sql?: string }) => {
+      if (q.sql) directQueries.push(q.sql);
+    };
+    db.on('query', onDirectQuery);
+    let visibleMap: Map<string, { comment_id: string; ticket_id: string; is_internal: boolean | null }>;
+    try {
+      visibleMap = await visibleCommentsForReader(db, portalAcl, allCommentIds, { kind: 'requester', tenant });
+    } finally {
+      db.off('query', onDirectQuery);
+    }
+    expect(directQueries).toHaveLength(1);
+    expect([...visibleMap.keys()].sort()).toEqual([...visibleCommentIds].sort());
+
+    // End-to-end JS fallback path (portal user + ticket redaction rule) must also execute
+    // a single batched comments query rather than 1 + N queries.
+    await assignBundle('user', portalUser.user_id, [
+      {
+        resourceType: 'ticket',
+        templateKey: 'selected_clients',
+        constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['description'] },
+      },
+    ]);
+    const fallbackAcl = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, portalUser));
+    const fallbackCommentQueries: string[] = [];
+    const onFallbackQuery = (q: { sql?: string }) => {
+      if (q.sql && q.sql.includes('"comments" as "c"')) fallbackCommentQueries.push(q.sql);
+    };
+    db.on('query', onFallbackQuery);
+    try {
+      const authorized = await buildAuthorizedSearchIndex({
+        knex: db,
+        tenant,
+        query: term,
+        allowedTypes: ['ticket_comment'],
+        acl: fallbackAcl,
+      });
+      const page = await runSearchPage({
+        knex: db,
+        tenant,
+        query: term,
+        allowedTypes: authorized.allowedTypes,
+        limit: 20,
+        includeSnippets: false,
+        acl: fallbackAcl,
+        searchIndex: authorized.searchIndex,
+      });
+      expect(page.hits.map((h) => h.id).sort()).toEqual([...visibleCommentIds].sort());
+      expect(page.countsByType.ticket_comment).toBe(4);
+    } finally {
+      db.off('query', onFallbackQuery);
+    }
+    expect(fallbackCommentQueries).toHaveLength(1);
+  }, HOOK_TIMEOUT);
+
+  it('uses SQL-compiled authorization without jsonb_to_recordset when unredacted, bounds every fallback SELECT with LIMIT across batches, and runs typeahead in one statement', async () => {
+    const term = 'sqlcompiledboundedtoken';
+    const redactedSecret = 'boundedredactedbodysecret77';
+    const tech = await seedUser('tech-sql-compiled', ALL_MSP_PERMISSIONS);
+    const otherTech = await seedUser('tech-other-compiled', ALL_MSP_PERMISSIONS);
+
+    // Seed 10 tickets assigned to tech + 2 assigned to otherTech
+    const myTicketIds: string[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      const tid = randomUUID();
+      await insertRow('tickets', {
+        ticket_id: tid,
+        ticket_number: `SQL-${100 + i}`,
+        title: `${term} ${redactedSecret} assigned ticket ${i}`,
+        client_id: clientA,
+        board_id: boardA,
+        assigned_to: tech.user_id,
+      });
+      await indexEntity('ticket', tid);
+      myTicketIds.push(tid);
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const tid = randomUUID();
+      await insertRow('tickets', {
+        ticket_id: tid,
+        ticket_number: `SQL-OTH-${i}`,
+        title: `${term} other ticket ${i}`,
+        client_id: clientA,
+        board_id: boardA,
+        assigned_to: otherTech.user_id,
+      });
+      await indexEntity('ticket', tid);
+    }
+
+    // 1. Unredacted `assigned` rule -> purely SQL-compiled (no jsonb_to_recordset, no candidate pre-fetch).
+    await assignBundle('user', tech.user_id, [
+      { resourceType: 'ticket', templateKey: 'assigned' },
+    ]);
+
+    const compiledQueries: string[] = [];
+    const onCompiled = (q: { sql?: string }) => {
+      if (q.sql) compiledQueries.push(q.sql);
+    };
+    db.on('query', onCompiled);
+    let page1: Awaited<ReturnType<typeof runAppSearch>>;
+    let page2: Awaited<ReturnType<typeof runAppSearch>>;
+    let typeaheadSqlCompiled: Awaited<ReturnType<typeof runAppTypeaheadSearch>>;
+    try {
+      page1 = await runWithTenant(tenant, () =>
+        runAppSearch(db, tenant, tech, { query: term, types: ['ticket'], limit: 4 }),
+      );
+      expect(page1.results).toHaveLength(4);
+      expect(page1.totalCount).toBe(10);
+      expect(page1.groups.ticket).toBe(10);
+      expect(page1.nextCursor).toBeDefined();
+
+      page2 = await runWithTenant(tenant, () =>
+        runAppSearch(db, tenant, tech, { query: term, types: ['ticket'], limit: 4, cursor: page1.nextCursor }),
+      );
+      expect(page2.results).toHaveLength(4);
+      expect(page2.totalCount).toBe(10);
+      expect(new Set([...page1.results.map((r) => r.id), ...page2.results.map((r) => r.id)]).size).toBe(8);
+
+      compiledQueries.length = 0;
+      typeaheadSqlCompiled = await runWithTenant(tenant, () =>
+        runAppTypeaheadSearch(db, tenant, tech, { query: term, types: ['ticket'] }),
+      );
+    } finally {
+      db.off('query', onCompiled);
+    }
+
+    expect(typeaheadSqlCompiled.results).toHaveLength(5);
+    expect(typeaheadSqlCompiled.totalCount).toBe(10);
+    // SQL-compiled path: zero jsonb_to_recordset queries and exactly ONE search/count statement for typeahead.
+    expect(compiledQueries.some((sql) => sql.includes('jsonb_to_recordset'))).toBe(false);
+    const typeaheadSearchStmts = compiledQueries.filter((sql) => sql.includes('matched AS NOT MATERIALIZED'));
+    expect(typeaheadSearchStmts).toHaveLength(1);
+
+    // 2. Add field redaction rule -> enters bounded JS/redaction fallback path.
+    const redactedTech = await seedUser('tech-bounded-redacted', ALL_MSP_PERMISSIONS);
+    const otherClientTid = randomUUID();
+    await insertRow('tickets', {
+      ticket_id: otherClientTid,
+      ticket_number: 'RED-EXCL',
+      title: `${term} excluded`,
+      client_id: clientB,
+      board_id: boardA,
+    });
+    await indexEntity('ticket', otherClientTid);
+    await assignBundle('user', redactedTech.user_id, [
+      {
+        resourceType: 'ticket',
+        templateKey: 'selected_clients',
+        constraintKey: 'hide_sensitive_fields',
+        config: { selectedClientIds: [clientA], redactedFields: ['title'] },
+      },
+    ]);
+    const redactedAcl = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, redactedTech));
+
+    // Scan 12 matching clientA tickets (by visible client name 'Alpha Record Client') with
+    // candidateBatchSize = 3 -> bounded keyset batches, EVERY candidate SELECT includes LIMIT,
+    // and totalCount/groups stay exact (12).
+    const fallbackQueries: string[] = [];
+    const onFallback = (q: { sql?: string }) => {
+      if (q.sql) fallbackQueries.push(q.sql);
+    };
+    db.on('query', onFallback);
+    try {
+      const authorized = await buildAuthorizedSearchIndex({
+        knex: db,
+        tenant,
+        query: 'Alpha Record Client',
+        allowedTypes: ['ticket'],
+        acl: redactedAcl,
+        mode: 'full',
+        candidateBatchSize: 3,
+      });
+      const fullPage = await runSearchPage({
+        knex: db,
+        tenant,
+        query: 'Alpha Record Client',
+        allowedTypes: authorized.allowedTypes,
+        limit: 50,
+        includeSnippets: true,
+        acl: redactedAcl,
+        searchIndex: authorized.searchIndex,
+      });
+      expect(fullPage.hits).toHaveLength(12);
+      expect(fullPage.countsByType.ticket).toBe(12);
+
+      // Every candidate fetch query must be explicitly bounded with LIMIT.
+      const candidateQueries = fallbackQueries.filter(
+        (sql) => sql.includes('SELECT\n        s.object_type,') || sql.includes('s.object_type,\n        s.object_id,'),
+      );
+      expect(candidateQueries.length).toBeGreaterThanOrEqual(4);
+      for (const sql of candidateQueries) {
+        expect(sql).toMatch(/LIMIT\s+(\$\d+|\?)/i);
+      }
+
+      // Searching the redacted title secret returns 0 hits.
+      const secretRes = await runWithTenant(tenant, () =>
+        runAppSearch(db, tenant, redactedTech, { query: redactedSecret, types: ['ticket'], limit: 20 }),
+      );
+      expect(secretRes.results).toEqual([]);
+      expect(secretRes.totalCount).toBe(0);
+
+      // Typeahead on the fallback path executes jsonb_to_recordset in ONE single statement (not two).
+      fallbackQueries.length = 0;
+      const typeaheadFallback = await runWithTenant(tenant, () =>
+        runAppTypeaheadSearch(db, tenant, redactedTech, { query: 'Alpha Record Client', types: ['ticket'] }),
+      );
+      expect(typeaheadFallback.results).toHaveLength(5);
+      expect(typeaheadFallback.totalCount).toBe(12);
+      const recordsetQueries = fallbackQueries.filter((sql) => sql.includes('jsonb_to_recordset'));
+      expect(recordsetQueries).toHaveLength(1);
+    } finally {
+      db.off('query', onFallback);
+    }
+  }, HOOK_TIMEOUT);
+
+  it('isolates per-document redactions across clients so Client B content redaction never over-redacts Client A documents', async () => {
+    const clientABodyToken = 'clientabodyunredactedtoken42';
+    const clientBBodySecret = 'clientbbodyredactedsecret99';
+    const clientBTitleToken = 'clientbvisibletitletoken77';
+
+    const user = await seedUser('tech-doc-per-client-redaction', ALL_MSP_PERMISSIONS);
+
+    const docAId = randomUUID();
+    const docBId = randomUUID();
+
+    await insertRow('documents', {
+      document_id: docAId,
+      document_name: 'Client A Standard Operations Guide',
+      content: `Unredacted guide containing ${clientABodyToken} procedure details`,
+      user_id: user.user_id,
+      created_by: user.user_id,
+      is_client_visible: true,
+    });
+    await insertRow('document_associations', {
+      association_id: randomUUID(),
+      document_id: docAId,
+      entity_id: clientA,
+      entity_type: 'client',
+    });
+
+    await insertRow('documents', {
+      document_id: docBId,
+      document_name: `${clientBTitleToken} Confidential Runbook`,
+      content: `Confidential credentials ${clientBBodySecret} do not expose`,
+      user_id: user.user_id,
+      created_by: user.user_id,
+      is_client_visible: true,
+    });
+    await insertRow('document_associations', {
+      association_id: randomUUID(),
+      document_id: docBId,
+      entity_id: clientB,
+      entity_type: 'client',
+    });
+
+    await indexEntity('document', docAId);
+    await indexEntity('document', docBId);
+
+    // Grant document:read across both Client A and Client B via bundle.
+    await assignBundle('user', user.user_id, [
+      { resourceType: 'document', templateKey: 'selected_clients', config: { selectedClientIds: [clientA, clientB] } },
+    ]);
+
+    // Test both bare 'content' and prefixed 'documents.content' per-client redactions on Client B only.
+    const resolverId = `test-doc-per-client-redaction-${randomUUID()}`;
+    for (const clientBRedactions of [['content'], ['documents.content']] as const) {
+      registerBuiltinRuleResolver({
+        id: resolverId,
+        baseline: 'open',
+        appliesTo: (input) => input.subject.userId === user.user_id,
+        resolveRules: () => [],
+        closedFields: (input) =>
+          input.resource.type === 'document' && input.record?.clientId === clientB
+            ? [...clientBRedactions]
+            : [],
+      });
+
+      try {
+        // 1. Searching clientABodyToken finds Client A's document with body/snippet intact across full search, typeahead, and REST.
+        const fullA = await runWithTenant(tenant, () =>
+          runAppSearch(db, tenant, user, { query: clientABodyToken, types: ['document'], limit: 20 }),
+        );
+        expect(fullA.results.map((r) => r.id)).toEqual([docAId]);
+        expect(fullA.totalCount).toBe(1);
+        expect(fullA.results[0]?.snippet ?? '').toContain(clientABodyToken);
+
+        const typeaheadA = await runWithTenant(tenant, () =>
+          runAppTypeaheadSearch(db, tenant, user, { query: clientABodyToken, types: ['document'] }),
+        );
+        expect(typeaheadA.results.map((r) => r.id)).toEqual([docAId]);
+        expect(typeaheadA.totalCount).toBe(1);
+
+        const restA = await callRestSearch({ user }, { query: clientABodyToken, types: ['document'], limit: 20 });
+        expect(restA.results.map((r) => r.id)).toEqual([docAId]);
+        expect(restA.totalCount).toBe(1);
+        expect(restA.results[0]?.snippet ?? '').toContain(clientABodyToken);
+
+        // 2. Searching clientBBodySecret returns 0 results across full search, typeahead, and REST.
+        const fullBSecret = await runWithTenant(tenant, () =>
+          runAppSearch(db, tenant, user, { query: clientBBodySecret, types: ['document'], limit: 20 }),
+        );
+        expect(fullBSecret.results).toEqual([]);
+        expect(fullBSecret.totalCount).toBe(0);
+
+        const typeaheadBSecret = await runWithTenant(tenant, () =>
+          runAppTypeaheadSearch(db, tenant, user, { query: clientBBodySecret, types: ['document'] }),
+        );
+        expect(typeaheadBSecret.results).toEqual([]);
+        expect(typeaheadBSecret.totalCount).toBe(0);
+
+        const restBSecret = await callRestSearch({ user }, { query: clientBBodySecret, types: ['document'], limit: 20 });
+        expect(restBSecret.results).toEqual([]);
+        expect(restBSecret.totalCount).toBe(0);
+
+        // 3. Searching Client B's visible title finds Client B's document with body redacted (no secret in snippet).
+        const fullBTitle = await runWithTenant(tenant, () =>
+          runAppSearch(db, tenant, user, { query: clientBTitleToken, types: ['document'], limit: 20 }),
+        );
+        expect(fullBTitle.results.map((r) => r.id)).toEqual([docBId]);
+        expect(fullBTitle.totalCount).toBe(1);
+        expect(`${fullBTitle.results[0]?.title} ${fullBTitle.results[0]?.snippet ?? ''}`).not.toContain(clientBBodySecret);
+
+        const typeaheadBTitle = await runWithTenant(tenant, () =>
+          runAppTypeaheadSearch(db, tenant, user, { query: clientBTitleToken, types: ['document'] }),
+        );
+        expect(typeaheadBTitle.results.map((r) => r.id)).toEqual([docBId]);
+        expect(typeaheadBTitle.totalCount).toBe(1);
+
+        const restBTitle = await callRestSearch({ user }, { query: clientBTitleToken, types: ['document'], limit: 20 });
+        expect(restBTitle.results.map((r) => r.id)).toEqual([docBId]);
+        expect(restBTitle.totalCount).toBe(1);
+        expect(`${restBTitle.results[0]?.title} ${restBTitle.results[0]?.snippet ?? ''}`).not.toContain(clientBBodySecret);
+      } finally {
+        unregisterBuiltinRuleResolver(resolverId);
+      }
+    }
   }, HOOK_TIMEOUT);
 });

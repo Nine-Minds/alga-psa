@@ -170,7 +170,8 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-rate-limit' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue([]);
+    mocks.runSearchQuery.mockResolvedValue([]);
+    mocks.countSearchMatchesByType.mockResolvedValue({});
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     for (let index = 0; index < 30; index += 1) {
@@ -586,9 +587,9 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue(hits);
+    mocks.runSearchQuery.mockResolvedValue(hits);
     mocks.verifyResultVisibility.mockResolvedValue(hits);
-    mocks.countSearchMatches.mockResolvedValue(6);
+    mocks.countSearchMatchesByType.mockResolvedValue({ client: 6 });
 
     const result = await searchAppTypeaheadAction(
       {
@@ -604,7 +605,9 @@ describe('search actions', () => {
     expect(result.results).toHaveLength(5);
     expect(result.totalCount).toBe(6);
     expect(result.results.every((row) => row.snippet === undefined)).toBe(true);
-    expect(mocks.runSearchTypeaheadQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
+    expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl, limit: 5, includeSnippets: false }));
+    expect(mocks.runSearchTypeaheadQuery).not.toHaveBeenCalled();
+    expect(mocks.countSearchMatches).not.toHaveBeenCalled();
   });
 
   it('T119 keeps mocked typeahead action overhead below 100ms', async () => {
@@ -619,7 +622,8 @@ describe('search actions', () => {
 
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
-    mocks.runSearchTypeaheadQuery.mockResolvedValue([]);
+    mocks.runSearchQuery.mockResolvedValue([]);
+    mocks.countSearchMatchesByType.mockResolvedValue({});
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     const startedAt = performance.now();

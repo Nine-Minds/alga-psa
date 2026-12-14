@@ -81,7 +81,10 @@ F011 card 27b2ebaf API-key-specific bundles dropped. LIKELY FIXED. `buildAuthent
 - Should invoice / invoice_item / invoice_annotation be queryable by client-portal principals at all (they carry `clientScopeId`; confirm portal roles hold `invoice:read`)? The policy registry forces an explicit answer.
   - **Resolved (2026-12-07):** `server/src/lib/rbac/catalog.cjs:200` declares `invoice:read` as `msp: true, client: false`. `SEARCH_TYPE_POLICY` sets `portal: { allowed: false }` for `invoice`, `invoice_item`, and `invoice_annotation` (fail-closed by default until canonical portal invoice access is introduced).
 - Do we keep a per-row canonical check on the hot typeahead path, or restrict typeahead to types whose policy is fully expressible in SQL? Measure before choosing; correctness first.
-  - **Resolved (2026-12-07):** Typeahead (`runAppTypeaheadSearch`) uses the same shared `resolveSearchPrincipal` + `buildAuthorizedSearchIndex` pipeline as full search, with a bounded candidate pre-fetch window, and takes the zero-overhead no-op fast path for unrestricted internal users (`mode: 'all'` with no active policy rules).
+  - **Resolved (2026-12-14):** Typeahead (`runAppTypeaheadSearch`) uses the shared `resolveSearchPrincipal` + `buildAuthorizedSearchIndex({ ..., mode: 'typeahead' })` + single-statement `runSearchPage({ limit: 5, includeSnippets: false })` pipeline:
+    1. Unrestricted internal principals (`replacedTypes.length === 0`) stay on the zero-overhead fast path.
+    2. Policies expressible in SQL without field redactions (`ticket`, `ticket_comment` with live `commentAudienceVisibleSql`, `project` family, `asset`, `schedule_entry`, plus multi-subject act-as intersections) compile directly into SQL `UNION ALL` branches — zero candidate pre-fetch and zero `jsonb_to_recordset` round-trips, with exact counts in one statement.
+    3. Policies requiring JS/kernel evaluation or field redactions (`redactedFields`, non-SQL-compilable rules, and `document` linked-asset/`canReadCommentAttachment`/per-document redaction checks) pre-filter in SQL where expressible and run strictly bounded candidate fetches (`ORDER BY ... LIMIT ?`: keyset-paginated 250-row batches up to a 10,000-row fail-closed ceiling in full search; relevance/recency-ordered 100-row window in typeahead), with batched single-query live comment audience checks (`visibleCommentsForReader`). Measured latencies are recorded below.
 - Which user-visible behavior is desired for a contact with no client when a portal user searches (currently hidden).
   - **Resolved (2026-12-07):** Contacts with `client_id IS NULL` remain hidden from client-restricted and client-portal principals (fail-closed strict client scope).
 
@@ -108,3 +111,33 @@ All 20 features (`F001`–`F020`) and 20 test cases (`T001`–`T020`) implemente
 - **`F013` (REST `apiKeyId` propagation & key-scoped bundles):**
   - Confirmed `buildAuthenticatedApiContext` in `server/src/lib/api/middleware/apiMiddleware.ts` stamped `apiKeyId` onto `user`, **but** discovered a gap in the service-principal branch: `resolveServicePrincipalApiContext` in `ee/server/src/lib/service-principals/boundary.ts` returned `apiKeyId` on `ApiContext` without stamping it onto `effectiveUser`.
   - Fixed `ee/server/src/lib/service-principals/boundary.ts` to stamp `apiKeyId` onto `effectiveUser`, passed `{ user, apiKeyId, viaPrincipalUserId }` from `ApiSearchController.search` into `runAppSearch` -> `resolveSearchPrincipal`, and proved API-key-assigned closed/restrictive bundles bound `GET /api/v1/search` in `T011` (`searchRecordAuthorization.integration.test.ts`).
+
+## Repair & Real Typeahead Latency Measurements (2026-12-14)
+
+### Defects Repaired
+
+1. **SQL-compiled authorization, bounded candidate fetching, batched comments, and single-statement typeahead (`packages/search/src/authorizedRelation.ts`, `packages/search/src/acl.ts`, `packages/search/src/runAppSearch.ts`):**
+   - Replaced sequential per-comment `commentVisibleToReader` loops with single-query `visibleCommentsForReader` (joining `comments`, `comment_threads`, root `comments`, and `tickets` with `commentAudienceVisibleSql` + `deleted_at IS NULL` + `publish_state = 'published'`).
+   - Replaced duplicate concurrent `runSearchTypeaheadQuery` + `countSearchMatches` calls in `runAppTypeaheadSearch` with a single `runSearchPage({ limit: 5, includeSnippets: false })` statement.
+   - Compiled unredacted `ticket`/`ticket_comment`, `project` family, `asset`, and `schedule_entry` policies directly to SQL `UNION ALL` branches (Citus tenant-pinned, multi-subject act-as ANDed) with zero candidate pre-fetch and zero `jsonb_to_recordset`.
+   - Bounded every fallback `fetchCandidateBatch` query with explicit `ORDER BY ... LIMIT ?` (keyset-paginated 250-row batches with 10,000-row fail-closed ceiling in `full` mode; relevance/recency-ordered 100-row window in `typeahead` mode), SQL-prefiltered via `createDocumentRelationshipSqlAdapter` / compiled resource visibility where expressible.
+   - Added per-call scope memoization in `verifyResultVisibility` and preloaded bundle-rule / batched attachment-lookup support in `shared/lib/documentAuthorization.ts`.
+2. **Per-document redaction isolation (`shared/lib/documentAuthorization.ts`, `packages/search/src/authorizedRelation.ts`):**
+   - Exposed `authorizeDocumentsWithRedactions` / `authorizeAndRedactDocumentsForActionWithDecisions` returning exact per-document `{ document, redactedFields }` from the canonical kernel decision.
+   - Removed `matchRulesForAction` / `ruleRedactedFields` rule-level unioning in `authorizeDocumentFamily`; redactions now come strictly from each document's own canonical decision (unioned across subjects only for act-as intersection on that specific `document_id`), preserving prefixed aliases (`documents.content`, etc.) without over-redacting other clients' documents.
+
+### Measured `runAppTypeaheadSearch` Latency Against Local PostgreSQL (`127.0.0.1:5432`)
+
+- **Dataset:** Temporary isolated tenant (cleaned up after run) with **850 matching `app_search_index` rows** for token `KestrelBenchToken`: 250 tickets (150 Client A, 100 Client B; split across Boards A/B and assignees), 250 ticket comments (200 `requester`, 50 `organization_private`), 100 projects, 150 assets (with `asset_associations`), and 100 documents (with `document_associations`).
+- **Methodology:** 1 cold run + 25 warm iterations per principal on Seattle VM PostgreSQL (`127.0.0.1:5432`).
+
+| Scenario | Queried Types | Cold (ms) | p50 (ms) | p95 (ms) | Max (ms) | SQL Queries / Call | `jsonb_to_recordset` / Call | Returned / Total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unrestricted internal admin (fast path) | all 5 types | 72.17 | 41.33 | 47.56 | 51.42 | 18 | 0 | 5 / 850 |
+| Restricted internal tech (SQL-compiled `assigned`) | ticket, ticket_comment, project, asset | 218.81 | 195.47 | 211.71 | 227.87 | 32 | 0 | 5 / 375 |
+| Restricted internal tech (SQL-compiled + bounded `document`) | all 5 types | 242.48 | 220.69 | 236.22 | 243.06 | 41 | 1 | 5 / 435 |
+| Restricted internal tech w/ field redactions (bounded JS fallback across all 4 families) | all 5 types | 698.63 | 621.34 | 651.12 | 664.76 | 66 | 1 | 5 / 310 |
+| Client-portal user (SQL-compiled `contact_visibility` + requester comments) | ticket, ticket_comment | 161.73 | 142.21 | 149.88 | 150.19 | 50 | 0 | 5 / 50 |
+| Client-portal user (all portal-allowed types incl. bounded `document`) | all 5 types | 208.02 | 205.60 | 221.99 | 228.92 | 79 | 1 | 5 / 230 |
+
+*Observation:* Before batching document bundle-rule/attachment lookups and memoizing `verifyResultVisibility` scopes, the redacted fallback path executed 1,118 SQL queries/call (p50 1,001ms) and the document-inclusive restricted path executed 494 SQL queries/call (p50 346ms). After repair, SQL-compiled paths issue 0 `jsonb_to_recordset` queries, fallback paths issue exactly 1 `jsonb_to_recordset` statement per typeahead call (down from 2 concurrent), and the remaining ~621ms on the worst-case all-4-families-redacted path comes primarily from rebuilding `tsvector` (`process_large_lexemes`) for 310 redacted rows in PostgreSQL.
