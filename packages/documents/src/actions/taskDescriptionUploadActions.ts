@@ -53,6 +53,7 @@ export const discardTaskDescriptionImages = withAuth(async (user, { tenant }, sc
         await db.table('project_template_task_images').where({ document_id: documentId }).first() ||
         await references('project_task_comments', ['note']) ||
         await references('comments', ['note']) ||
+        await references('tickets', ['attributes']) ||
         await db.table('comment_attachment_drafts').where({ document_id: documentId }).first();
       if (referenced) {
         // A textual reference or unrelated association is not an authorized

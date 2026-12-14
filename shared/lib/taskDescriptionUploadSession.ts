@@ -4,6 +4,7 @@ import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
+import { canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -172,11 +173,11 @@ export async function validateTaskDescriptionImageReferences(
 /** Association and visibility events are emitted only after the destination commits. */
 async function associateDescriptionImage(
   trx: Knex.Transaction, tenant: string, user: IUser, documentId: string, taskId: string,
-  makeClientVisible = false,
+  makeClientVisible = false, entityType: 'project_task' | 'ticket' = 'project_task',
 ) {
   const db = tenantDb(trx, tenant);
   const [association] = await db.table('document_associations').insert({
-    tenant, document_id: documentId, entity_id: taskId, entity_type: 'project_task',
+    tenant, document_id: documentId, entity_id: taskId, entity_type: entityType,
   }).onConflict().ignore().returning('association_id');
   // Copies preserve the existing document visibility policy.
   if (makeClientVisible) await db.table('documents').where({ document_id: documentId }).update({ is_client_visible: true });
@@ -185,7 +186,7 @@ async function associateDescriptionImage(
     registerAfterCommit(trx, () => publishWorkflowEvent({
       eventType: 'DOCUMENT_ASSOCIATED',
       payload: buildDocumentAssociatedPayload({
-        documentId, entityType: 'project_task', entityId: taskId,
+        documentId, entityType, entityId: taskId,
         associatedByUserId: user.user_id, associatedAt: occurredAt,
       }),
       ctx: { tenantId: tenant, occurredAt, actor: { actorType: 'USER', actorUserId: user.user_id } },
@@ -254,6 +255,71 @@ export async function associateCopiedTaskDescriptionImages(
       } }), 'templateDescriptionImages: DOCUMENT_UPDATED');
     } else {
       await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
+    }
+  }
+}
+
+/**
+ * Quick Add can inherit unsaved task blocks. Transfer their ownership in the
+ * ticket transaction, keeping the permanent URLs and the task editor intact.
+ * Session locks precede document locks, just as in task save and discard.
+ */
+export async function associateTicketDescriptionImages(
+  trx: Knex.Transaction, tenant: string, user: IUser, ticketId: string,
+  content: TaskDescriptionContent,
+) {
+  const ids = [...descriptionImageIds(content)];
+  if (!ids.length) return;
+  if (user.tenant !== tenant || !await hasPermission(user, 'ticket', 'update', trx) ||
+      !await canWriteTicket(trx, tenant, user.user_id, ticketId) ||
+      !await hasPermission(user, 'document', 'read', trx) ||
+      !await hasPermission(user, 'document', 'update', trx) ||
+      !await isDocumentAssociationCreateAllowed(trx, {
+        tenant, user, targets: [{ entityType: 'ticket', entityId: ticketId }],
+      })) throw new Error('Permission denied: Cannot share description images');
+  const db = tenantDb(trx, tenant);
+  const findDocuments = () => db.table('documents')
+    .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));
+  const candidates = await findDocuments().select('document_id');
+  const sessions = candidates.length ? await db.table(DESCRIPTION_SESSIONS).where(builder => {
+    for (const doc of candidates) builder.orWhereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]);
+  }).orderBy('session_id').select('*') : [];
+  for (const session of sessions) {
+    try {
+      const locked = await lockTaskDescriptionSession(trx, tenant, user, {
+        sessionId: session.session_id, phaseId: session.phase_id, taskId: session.task_id ?? undefined,
+      });
+      if (locked.state === 'discarded') throw new Error('Permission denied: Description images were discarded');
+    } catch (error) {
+      // The ticket action localizes image-sharing denials, including source
+      // project/task access failures from the session authorizer.
+      if (error instanceof Error && error.message.includes('Permission denied')) {
+        throw new Error('Permission denied: Cannot share description images');
+      }
+      throw error;
+    }
+  }
+  const documents = await findDocuments().orderBy('document_id').forUpdate().select('*');
+  if (ids.some(id => !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
+    throw new Error('Permission denied: Description image is no longer available');
+  }
+  for (const doc of documents) {
+    const owner = await db.table(DESCRIPTION_SESSIONS)
+      .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
+    if ((owner && (!sessions.some(session => session.session_id === owner.session_id) ||
+        owner.created_by !== user.user_id || owner.state === 'discarded' || doc.created_by !== user.user_id)) ||
+        !doc.mime_type?.startsWith('image/') ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+      throw new Error('Permission denied: Cannot share this description image');
+    }
+    await associateDescriptionImage(trx, tenant, user, doc.document_id, ticketId, Boolean(owner), 'ticket');
+    if (owner) {
+      // The ticket now owns this image. Cancel may discard the other uploads,
+      // while a later task save can associate this same durable document.
+      await db.table(DESCRIPTION_SESSIONS).where({ session_id: owner.session_id }).update({
+        document_ids: JSON.stringify(owner.document_ids.filter((id: string) => id !== doc.document_id)),
+      });
     }
   }
 }

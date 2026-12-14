@@ -28,7 +28,7 @@ function projectTemplateWizardActionErrorFrom(error: unknown): ProjectTemplateWi
   }
 
   if (error.message.includes('Permission denied')) {
-    return permissionError(error.message);
+    return permissionError(error.message, /description/i.test(error.message) ? 'projects:errors.permissions.descriptionImages' : undefined);
   }
 
   if (

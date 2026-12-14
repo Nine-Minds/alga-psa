@@ -11,13 +11,16 @@ const auth = vi.hoisted(() => ({
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
   db: null as any, deleteFile: vi.fn(), failChecklist: false, lookupPhase: false,
   enforceParent: false, visibility: null as any, readableProject: null as string | null,
-  deniedUpdateDocument: null as string | null,
+  deniedUpdateDocument: null as string | null, ticketAllowed: true,
 }));
 vi.mock('@shared/workflow/runtime/actions/businessOperations/shared', async original => ({
   ...await original<any>(),
   withTenantTransaction: async (_ctx: unknown, fn: any) => withTransaction(auth.db, trx => fn({ tenantId: auth.tenant, actorUserId: auth.user.user_id, trx })),
   requirePermission: async () => {}, writeRunAudit: async () => {},
   rethrowAsStandardError: (_ctx: unknown, error: unknown) => { throw error; },
+}));
+vi.mock('@alga-psa/authorization/portal/ticketAccess.server', () => ({
+  canWriteTicket: async () => auth.ticketAllowed, canReadTicket: async () => auth.ticketAllowed,
 }));
 vi.mock('@alga-psa/authorization/kernel', async original => ({
   ...await original<any>(),
@@ -80,7 +83,7 @@ import { getActionRegistryV2 } from '@shared/workflow/runtime/registries/actionR
 import { deniedTaskDescriptionDrafts } from '@shared/lib/taskDescriptionDraftAuthorization';
 import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from './projectTaskActions';
 
-import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
+import { associateTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
@@ -164,17 +167,18 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.foreign(['tenant', 'document_id']).references(['tenant', 'document_id']).inTable('documents');
     });
     for (const table of ['project_task_comments', 'comments']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.text('note'); });
+    await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.jsonb('attributes'); });
     await db.schema.createTable('comment_attachment_drafts', t => { t.uuid('tenant'); t.uuid('document_id'); });
   });
   afterAll(async () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
   });
   beforeEach(async () => {
-    auth.deniedUpdateDocument = null;
+    auth.deniedUpdateDocument = null; auth.ticketAllowed = true;
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.enforceParent = false; auth.readableProject = null; auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
-    for (const table of ['project_template_task_images', 'project_template_tasks', 'project_template_phases', 'project_templates', 'project_status_mappings', 'document_associations', DESCRIPTION_SESSIONS, 'documents', 'external_files', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
+    for (const table of ['project_template_task_images', 'project_template_tasks', 'project_template_phases', 'project_templates', 'project_status_mappings', 'document_associations', 'tickets', DESCRIPTION_SESSIONS, 'documents', 'external_files', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_attachment_drafts']) await db(table).delete();
     scope = { sessionId: randomUUID(), phaseId };
     await db('projects').insert({ tenant: auth.tenant, project_id: projectId });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
@@ -195,6 +199,112 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       await commitTaskDescriptionImages(trx, auth.tenant, auth.user as any, session, taskId, JSON.stringify(content));
     });
   }
+
+  async function createInheritedTicket(fail = false) {
+    const ticketId = randomUUID();
+    await withTransaction(db, async trx => {
+      await trx('tickets').insert({ tenant: auth.tenant, ticket_id: ticketId, attributes: { description: JSON.stringify(blocks) } });
+      await associateTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
+      if (fail) throw new Error('ticket save failed');
+    });
+    return ticketId;
+  }
+
+  it('keeps inherited ticket images when existing task edits are discarded', async () => {
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, description: 'Original' });
+    scope.taskId = taskId;
+    await upload();
+    const ticketId = await createInheritedTicket();
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([]);
+    expect(await discardTaskDescriptionImages(scope)).toEqual({ deletedDocumentIds: [], failures: [] });
+    expect((await db('tickets').first()).attributes.description).toBe(JSON.stringify(blocks));
+    expect((await db('project_tasks').first()).description).toBe('Original');
+    expect(await db('document_associations')).toMatchObject([{ entity_type: 'ticket', entity_id: ticketId, document_id: documentId }]);
+    expect((await db('documents').first()).is_client_visible).toBe(true);
+    expect(await db.transaction(trx => deniedTaskDescriptionDrafts(trx, auth.tenant, randomUUID(), [documentId]))).toEqual(new Set());
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('preserves ticket ownership after a later task save and enforces ticket read access', async () => {
+    await upload(); await createInheritedTicket();
+    await addTaskToPhase(phaseId, { task_name: 'Also saved', ...serializeTaskDescriptions(blocks) }, [], scope);
+    expect(await db('document_associations')).toHaveLength(2);
+    auth.projectAllowed = false;
+    const docs = await db('documents');
+    expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, docs))).toEqual(new Set());
+    auth.ticketAllowed = false;
+    expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, docs))).toEqual(new Set([documentId]));
+    auth.ticketAllowed = true; auth.denied = 'ticket:read';
+    expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, docs))).toEqual(new Set([documentId]));
+  });
+
+  it('rolls back ticket ownership on failed save and reuses the upload on retry', async () => {
+    await upload();
+    await expect(createInheritedTicket(true)).rejects.toThrow('ticket save failed');
+    expect(await db('tickets')).toHaveLength(0);
+    expect(await db('document_associations')).toHaveLength(0);
+    expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+    await createInheritedTicket();
+    await discardTaskDescriptionImages(scope);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it.each(['document:read', 'document:update', 'document:associate', 'ticket:update', 'ticket record', 'project', 'document record', 'user', 'tenant'])('rejects unauthorized ticket image transfer: %s', async denial => {
+    await upload();
+    const user = { ...auth.user };
+    try {
+      if (denial === 'ticket record') auth.ticketAllowed = false;
+      else if (denial === 'project') auth.projectAllowed = false;
+      else if (denial === 'document record') auth.documentAllowed = false;
+      else if (denial === 'user') auth.user = { ...user, user_id: randomUUID() };
+      else if (denial === 'tenant') await db('documents').update({ tenant: randomUUID() });
+      else auth.denied = denial;
+      await expect(createInheritedTicket()).rejects.toThrow('Permission denied');
+      expect(await db('tickets')).toHaveLength(0);
+      expect(await db('document_associations')).toHaveLength(0);
+      expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
+    } finally { auth.user = user; }
+  });
+
+  it('serializes ticket handoff before discard without deleting committed bytes', async () => {
+    await upload();
+    const trx = await db.transaction();
+    try {
+      const ticketId = randomUUID();
+      await trx('tickets').insert({ tenant: auth.tenant, ticket_id: ticketId, attributes: { description: JSON.stringify(blocks) } });
+      await associateTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
+      const discard = discardTaskDescriptionImages(scope);
+      await trx.commit();
+      expect((await discard).failures).toEqual([]);
+      expect(auth.deleteFile).not.toHaveBeenCalled();
+      expect(await db('documents')).toHaveLength(1);
+    } finally { if (!trx.isCompleted()) await trx.rollback(); }
+  });
+
+  it('rejects ticket handoff after discard wins, without persisting a broken ticket', async () => {
+    await upload();
+    await discardTaskDescriptionImages(scope);
+    await expect(createInheritedTicket()).rejects.toThrow('Description image is no longer available');
+    expect(await db('tickets')).toHaveLength(0);
+  });
+
+  it('protects persisted ticket references even when a legacy writer omitted association', async () => {
+    await upload();
+    await db('tickets').insert({ tenant: auth.tenant, ticket_id: randomUUID(), attributes: { description: JSON.stringify(blocks) } });
+    expect((await discardTaskDescriptionImages(scope)).failures).toEqual([{ documentId, reason: 'Image is still referenced' }]);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+    expect(await db('documents')).toHaveLength(1);
+  });
+
+  it.each(['document:read', 'document:update', 'record'])('localizes template wizard image sharing denials: %s', async denial => {
+    await upload(); await save();
+    if (denial === 'record') auth.documentAllowed = false; else auth.denied = denial;
+    const wizard = { template_name: 'Images', phases: [{ temp_id: 'phase', phase_name: 'Phase', order_number: 0 }],
+      tasks: [{ temp_id: 'task', phase_temp_id: 'phase', task_name: 'Images', order_number: 0, ...serializeTaskDescriptions(blocks) }] } as any;
+    expect(await createTemplateFromWizard(wizard)).toMatchObject({ messageKey: 'projects:errors.permissions.descriptionImages' });
+    expect(await db('project_templates')).toHaveLength(0);
+  });
 
   it('real create/update actions roll back image commits and save later retry edits', async () => {
     await upload();
@@ -258,7 +368,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(publishWorkflowEvent).not.toHaveBeenCalled();
     expect(publishEvent).not.toHaveBeenCalled();
 
-    auth.deniedUpdateDocument = null;
+    auth.deniedUpdateDocument = null; auth.ticketAllowed = true;
     const saved = await submit() as any;
     expect(saved.task_id).toBeTruthy();
     expect((await db('document_associations').where({ entity_id: saved.task_id })).map(row => row.document_id).sort()).toEqual([documentId, copiedId].sort());

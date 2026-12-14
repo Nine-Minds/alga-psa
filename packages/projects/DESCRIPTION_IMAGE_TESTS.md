@@ -158,3 +158,28 @@ Mixed-image saves and tenant erasure review (mc15)
   volume were removed. Database tests use mocked authorization and storage.
 - Browser clipboard/image-loading verification remains blocked by the missing
   authorized isolated runtime. No browser was launched.
+
+Ticket handoff and wizard localization review (mc15)
+
+- Quick Add ticket creation now transfers referenced task-description uploads
+  to ticket associations inside the ticket transaction. It checks the source
+  session, document sharing and destination ticket permissions, takes session
+  locks before document locks, and releases only the transferred draft IDs.
+  URLs and nested block ordering remain unchanged. Task cancellation preserves
+  the ticket's image, and later task saves retain authorized ticket access.
+- Cleanup also protects persisted ticket attributes from older writers that
+  omitted associations. Template wizard image-sharing denials now carry the
+  existing descriptionImages translation key; ticket handoff denials use it too.
+- 145 tests passed across eight focused suites: description sessions, TaskForm,
+  task-comment paste, serialization, shared upload sessions, ticket actions,
+  ticket errors and template localization (all 11 locales). The new component
+  case covers creating a ticket from unsaved blocks and keeping it on discard;
+  action tests check handoff placement inside the ticket transaction and rollback.
+- Added 18 PostgreSQL cases for ticket ownership, rollback/retry, permissions,
+  save/discard ordering, legacy references and wizard errors. Database execution
+  is blocked in this round: the disposable PostgreSQL container was ready, but
+  connections to its published loopback port timed out, and the elevated retry
+  request failed. These new database cases have not been executed. The temporary
+  description-ticket-mc15 container and its volume were removed.
+- Browser clipboard paste and image loading remain unverified: no authorized
+  isolated runtime or authenticated browser state is available. No browser ran.

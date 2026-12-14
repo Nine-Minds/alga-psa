@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { DEFAULT_CLIENT_PORTAL_CONFIG, isClientUserType, type IDocument, type IUser, type IUserWithRoles } from '@alga-psa/types';
+import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { createProjectReadDecider } from '@alga-psa/authorization/projectReadAuthorization';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
@@ -22,6 +23,20 @@ export async function deniedTaskDocuments(
   const templateImages = await db.table('project_template_task_images')
     .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id');
   const denied = new Set([...links, ...templateImages].map(link => link.document_id));
+  if (!denied.size) return denied;
+  // Ticket ownership survives later changes to the source task. Document
+  // policy still applies independently of this parent-read restriction.
+  const ticketLinks: TaskLink[] = associationOverrides
+    ? documents.flatMap(doc => associationOverrides.get(doc.document_id) ?? []).filter(link => link.entity_type === 'ticket')
+    : await db.table('document_associations').where({ entity_type: 'ticket' })
+      .whereIn('document_id', [...denied]).select('document_id', 'entity_id', 'entity_type');
+  if (ticketLinks.length && await hasPermission({ ...user, tenant }, 'ticket', 'read', trx)) {
+    for (const ticketId of new Set(ticketLinks.map(link => link.entity_id))) {
+      if (await canReadTicket(trx, tenant, user.user_id, ticketId)) {
+        for (const link of ticketLinks.filter(link => link.entity_id === ticketId)) denied.delete(link.document_id);
+      }
+    }
+  }
   if (!denied.size || !await hasPermission({ ...user, tenant }, 'project', 'read', trx)) return denied;
   const client = isClientUserType(user.user_type);
   // Template ownership survives deletion of its source task. Template readers

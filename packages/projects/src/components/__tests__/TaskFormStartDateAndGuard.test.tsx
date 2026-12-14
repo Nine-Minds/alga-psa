@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import TaskForm from '../TaskForm';
 import { ProjectDataSourceProvider } from '../../context/ProjectDataSourceContext';
 import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
@@ -391,6 +391,26 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(upload).toHaveBeenCalledOnce();
     expect(action).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[0][1].taskId).toBe(mode === 'create' ? undefined : 'task-1');
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it('passes pasted blocks to ticket creation and allows keeping the ticket on task discard', async () => {
+    const upload = vi.fn().mockResolvedValue({ success: true, document: { document_id: 'ticket-image', file_id: 'ticket-file', mime_type: 'image/png' } });
+    // The server already transferred the image to the created ticket.
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, discard, status: vi.fn() } };
+    const onClose = vi.fn();
+    renderForm({ task: existingTask, onClose, inDrawer: false });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(lastTaskTicketLinksProps.taskData.description).toContain('/api/documents/view/ticket-file'));
+    expect(JSON.parse(lastTaskTicketLinksProps.taskData.description)).toEqual(liveEditorBlocks);
+    act(() => lastTaskTicketLinksProps.onTicketCreated({ ticket_id: 'kept-ticket', ticket_number: 'T-1', title: 'Screenshot' }));
+    fireEvent.click(document.querySelector('#cancel-button')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep tickets' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.updateTaskWithChecklist).not.toHaveBeenCalled();
     expect(discard).toHaveBeenCalledOnce();
   });
 

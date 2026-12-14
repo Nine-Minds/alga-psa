@@ -17,6 +17,9 @@ const state = vi.hoisted(() => ({
   locale: 'en',
   lockedTicketReads: [] as string[],
 }));
+const associateImages = vi.hoisted(() => vi.fn(async (..._args: any[]) => undefined));
+vi.mock('@alga-psa/shared/lib/taskDescriptionUploadSession', () => ({ associateTicketDescriptionImages: associateImages }));
+
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), ticketId = id(2), teamId = id(3), lead = id(4), member = id(5), otherMember = id(6);
 const actor = id(7), explicit = id(8), master = id(9), board = id(10), status = id(11), priority = id(12), client = id(13);
@@ -126,7 +129,7 @@ vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
 vi.mock('@alga-psa/shared/services/numberingService', () => ({ SharedNumberingService: { getNextNumber: async () => 'T-1' } }));
-vi.mock('@alga-psa/shared/lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async () => ({}) }));
+vi.mock('@alga-psa/shared/lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async (_trx: unknown, _tenant: string, _board: string, attributes: unknown) => attributes }));
 vi.mock('@alga-psa/shared/lib/ticketChecklists', () => ({ applyMatchingChecklistTemplates: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/ticketRequesterDisplay', () => ({
   loadTicketRequesterIdentity: async () => ({}), resolveTicketRequesterLabel: () => undefined,
@@ -425,6 +428,39 @@ describe('implicit bundle assignment refusal localization', () => {
     });
     expect(state.writes).toEqual([]);
     expect(state.events).toEqual([]);
+  });
+});
+
+describe('Quick Add inherited description images', () => {
+  it.each([false, true])('associates inherited blocks inside ticket creation (denied=%s)', async denied => {
+    const description = JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Before', styles: {} }] },
+      { type: 'image', props: { url: `/api/documents/view/${id(70)}` } },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After', styles: {} }] },
+    ]);
+    const before = structuredClone(state.rows.tickets);
+    associateImages.mockImplementationOnce(async (conn, passedTenant, user, createdId, content) => {
+      expect(conn).toBe(trx);
+      expect(passedTenant).toBe(tenant);
+      expect(user.user_id).toBe(actor);
+      expect(content).toBe(description);
+      const created = state.rows.tickets.find(row => row.ticket_id === createdId);
+      expect(JSON.parse(created.attributes).description).toBe(description);
+      expect(state.committedRows.tickets).toEqual(before);
+      if (denied) throw new Error('Permission denied: Cannot share description images');
+    });
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ title: 'Inherited screenshot', description,
+      client_id: client, board_id: board, status_id: status, priority_id: priority })) form.set(key, value);
+    const created: any = await addTicket(form);
+    if (denied) {
+      expect(created.messageKey).toBe('projects:errors.permissions.descriptionImages');
+      expect(state.rows.tickets).toEqual(before);
+      expect(state.events).toEqual([]);
+    } else {
+      expect(created.ticket_id).toBeTruthy();
+      expect(state.committedRows.tickets).toHaveLength(before.length + 1);
+    }
   });
 });
 

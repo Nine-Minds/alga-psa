@@ -83,6 +83,7 @@ import {
   resolveTicketPriorityFieldsOrThrow,
   prepareTicketFieldPatchOrThrow,
 } from '../lib/ticketFieldReferences';
+import { associateTicketDescriptionImages } from '@alga-psa/shared/lib/taskDescriptionUploadSession';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
 import { resolveAssetBillingProfileIdForClient } from '@alga-psa/shared/models/assetBillingProfileModel';
 import {
@@ -815,6 +816,8 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         user.user_id,
         3 // max retries
       );
+
+      await associateTicketDescriptionImages(trx, tenant, user, ticketResult.ticket_id, createTicketInput.description);
 
       // Asset associations, in the same transaction as the insert: the single `asset_id` ("opened from
       // an asset") merged with the optional `asset_ids` list. Any failure rolls the whole create back.
