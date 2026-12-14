@@ -1343,7 +1343,7 @@ export const addTemplateTask = withAuth(async (
   phaseId: string,
   taskData: {
     task_name: string;
-    description?: string;
+    description?: string | null;
     estimated_hours?: number;
     duration_days?: number;
     start_offset_days?: number | null;
@@ -1430,8 +1430,8 @@ export const updateTemplateTask = withAuth(async (
   taskId: string,
   data: {
     task_name?: string;
-    description?: string;
-    description_rich_text?: string;
+    description?: string | null;
+    description_rich_text?: string | null;
     estimated_hours?: number;
     duration_days?: number;
     start_offset_days?: number | null;

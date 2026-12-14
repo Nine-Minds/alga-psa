@@ -851,6 +851,35 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect((await db('project_templates').where({ template_id: template.template_id }).first()).template_name).toBe('Existing');
   });
 
+  it('clears a copied image-only template description without deleting its saved document', async () => {
+    await upload(); await save([blocks[1]]);
+    const templateId = await createTemplateFromProject(projectId, { template_name: 'Images' }, { copyChecklists: false }) as string;
+    const original = await db('project_template_tasks').first();
+    expect(descriptionImageIds(original)).toEqual(new Set([fileId]));
+    const documents = await db('documents');
+    const ownership = await db('project_template_task_images');
+    expect(ownership).toHaveLength(1);
+
+    const empty = serializeTaskDescriptions([{ type: 'paragraph', content: [] }]);
+    expect(await updateTemplateTask(original.template_task_id, empty)).toMatchObject({
+      description: null, description_rich_text: null,
+    });
+    const reopened = await db('project_template_tasks').where({ template_task_id: original.template_task_id }).first();
+    expect(reopened).toMatchObject({ description: null, description_rich_text: null });
+    expect(descriptionImageIds(reopened)).toEqual(new Set());
+    expect(await db('documents')).toEqual(documents);
+    expect(await db('project_template_task_images')).toEqual(ownership);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+
+    const copiedTemplateId = await duplicateTemplate(templateId);
+    expect(typeof copiedTemplateId).toBe('string');
+    const copied = await db('project_template_tasks').whereNot({ template_task_id: original.template_task_id }).first();
+    expect(copied).toMatchObject({ description: null, description_rich_text: null });
+    expect(descriptionImageIds(copied)).toEqual(new Set());
+    expect(await db('project_template_task_images').where({ template_task_id: copied.template_task_id })).toHaveLength(0);
+    expect(await db('documents')).toEqual(documents);
+  });
+
   it('creates, edits and copies real templates after the source task is deleted', async () => {
     await upload(); await save(); auth.enforceParent = true;
     const templateId = await createTemplateFromProject(projectId, { template_name: 'Images' }, { copyChecklists: false }) as string;
