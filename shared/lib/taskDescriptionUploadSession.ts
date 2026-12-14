@@ -267,7 +267,15 @@ export async function associateCopiedTaskDescriptionImages(
     const existing = destination === 'template'
       ? await db.table('project_template_task_images').where({ template_task_id: taskId, document_id: doc.document_id }).first()
       : await db.table('document_associations').where({ entity_type: 'project_task', entity_id: taskId, document_id: doc.document_id }).first();
-    if (existing) continue;
+    const commentOwner = await db.table('comment_attachment_drafts')
+      .where({ entity_type: 'project_task', document_id: doc.document_id }).first();
+    // A comment association alone does not grant independent description
+    // ownership. Publishing its image in a description requires sharing access,
+    // even when both destinations are on the same task.
+    if (existing && !commentOwner) continue;
+    if (commentOwner && commentOwner.state !== 'attached') {
+      throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share this description image');
+    }
     if (!await permitted('document', 'update') ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', identify) ||
         (destination === 'task' && !await isDocumentAssociationCreateAllowed(trx, {
@@ -289,6 +297,17 @@ export async function associateCopiedTaskDescriptionImages(
       } }), 'templateDescriptionImages: DOCUMENT_UPDATED');
     } else {
       await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
+    }
+    if (commentOwner) {
+      // The authorized description now owns the durable association. Release
+      // the exclusive comment lifecycle only after its read/audience and sharing
+      // checks succeed; comment-only images retain their existing privacy gate.
+      await db.table('comment_attachment_drafts').where({ draft_id: commentOwner.draft_id }).delete();
+      const occurredAt = new Date().toISOString();
+      registerAfterCommit(trx, () => publishEvent({ eventType: 'DOCUMENT_UPDATED', payload: {
+        tenantId: tenant, occurredAt, documentId: doc.document_id, updatedByUserId: user.user_id,
+        updatedAt: occurredAt, changedFields: ['document_associations'],
+      } }), 'taskDescriptionImages: released comment ownership');
     }
   }
 }

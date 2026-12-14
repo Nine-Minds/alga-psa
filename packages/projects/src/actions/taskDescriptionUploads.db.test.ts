@@ -13,7 +13,7 @@ const auth = vi.hoisted(() => ({
   tenant: '', denied: '', projectAllowed: true, governed: false, documentAllowed: true,
   db: null as any, deleteFile: vi.fn(), failChecklist: false, lookupPhase: false,
   enforceParent: false, visibility: null as any, readableProject: null as string | null,
-  deniedUpdateDocument: null as string | null, ticketAllowed: true,
+  deniedUpdateDocument: null as string | null, ticketAllowed: true, enforceComment: false,
 }));
 vi.mock('@shared/workflow/runtime/actions/businessOperations/shared', async original => ({
   ...await original<any>(),
@@ -66,6 +66,8 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
 vi.mock('@shared/lib/documentAccess', () => ({ loadAuthorizedDocumentById: async (trx: any, tenant: string, user: any, id: string, action: string) => {
   if (!auth.documentAllowed) return null;
   if (action === 'update' && id === auth.deniedUpdateDocument) return null;
+  if (auth.enforceComment && !await canReadCommentAttachment(trx, tenant,
+    { ...await trx('users').where({ tenant, user_id: user.user_id }).first(), ...user }, id)) return null;
   if (!auth.enforceParent) return {};
   const document = await trx('documents').where({ tenant, document_id: id }).first();
   const { deniedTaskDocuments } = await import('@shared/lib/taskDocumentAuthorization');
@@ -112,7 +114,7 @@ import { getClientDocuments, getClientDocumentFolders } from '@alga-psa/client-p
 import { descriptionImageIds, associateCreatedTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
-import { createTaskCommentWithDb, updateTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
+import { createTaskCommentWithDb, updateTaskCommentWithDb, deleteTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
 import { canReadCommentAttachment } from '@shared/lib/ticketCommentAttachments';
 
@@ -201,6 +203,8 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       for (const col of ['note', 'markdown_content', 'author_type']) t.text(col);
       for (const col of ['created_at', 'updated_at', 'edited_at', 'deleted_at']) t.timestamp(col);
     });
+    await db.schema.createTable('project_task_comment_reactions', t => { t.uuid('tenant'); t.uuid('task_comment_id'); });
+    await db.schema.createTable('ticket_comment_attachments', t => { t.uuid('tenant'); t.uuid('document_id'); });
     await db.schema.createTable('comment_threads', t => {
       for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
@@ -221,7 +225,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   beforeEach(async () => {
     auth.user.user_type = 'internal';
     await db('users').update({ user_type: 'internal' });
-    auth.deniedUpdateDocument = null; auth.ticketAllowed = true;
+    auth.deniedUpdateDocument = null; auth.ticketAllowed = true; auth.enforceComment = false;
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.enforceParent = false; auth.readableProject = null; auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
@@ -399,6 +403,60 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       expect(await db.transaction(async trx => deniedTaskDocuments(trx, auth.tenant, reader as any, await trx('documents')))).toEqual(new Set());
     }
     expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it.each(['hard', 'soft'])('keeps a saved description image readable after %s comment deletion', async deletion => {
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Source', description: 'Original' });
+    scope.taskId = taskId;
+    await upload();
+    const commentId = await createImageComment();
+    auth.enforceComment = true;
+    expect(await db('comment_attachment_drafts')).toHaveLength(1);
+    const saved = await updateTaskWithChecklist(taskId, serializeTaskDescriptions(blocks), scope);
+    expect(saved).toMatchObject({ task_id: taskId, description_rich_text: JSON.stringify(blocks) });
+    expect(await db('comment_attachment_drafts')).toHaveLength(0);
+    if (deletion === 'soft') await db('project_task_comments').insert({
+      tenant: auth.tenant, task_comment_id: randomUUID(), task_id: taskId, parent_comment_id: commentId,
+    });
+    await deleteTaskCommentWithDb(db, auth.tenant, auth.user as any, commentId);
+    expect(await canReadCommentAttachment(db, auth.tenant, { ...auth.user, seat_reader: false }, documentId)).toBe(true);
+    expect(await db.transaction(async trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, await trx('documents')))).toEqual(new Set());
+    expect(parseTaskRichTextContent((await db('project_tasks').first()).description_rich_text)).toEqual(blocks);
+    expect(await discardTaskDescriptionImages(scope)).toEqual({ deletedDocumentIds: [], failures: [] });
+    // Removing a saved block does not delete the durable document either.
+    await updateTaskWithChecklist(taskId, serializeTaskDescriptions([]));
+    expect(await db('documents')).toHaveLength(1);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it.each(['document:update', 'document:associate', 'record', 'audience', 'rollback'])('retains comment privacy when description sharing fails: %s', async denial => {
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Source', description: 'Original' });
+    scope.taskId = taskId;
+    await upload();
+    const commentId = await createImageComment();
+    await db('comment_threads').update({ collaboration_audience: 'organization_private', is_internal: true });
+    auth.enforceComment = true;
+    if (denial === 'record') auth.deniedUpdateDocument = documentId;
+    else if (denial === 'audience') {
+      auth.user.user_type = 'client';
+      await db('users').where({ user_id: auth.user.user_id }).update({ user_type: 'client' });
+    } else if (denial !== 'rollback') auth.denied = denial;
+    const content = serializeTaskDescriptions(blocks);
+    await expect(withTransaction(db, async trx => {
+      await associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, taskId, content);
+      await trx('project_tasks').where({ task_id: taskId }).update(content);
+      if (denial === 'rollback') throw new Error('save failed');
+    })).rejects.toThrow(denial === 'rollback' ? 'save failed' : 'Permission denied');
+    expect(await db('comment_attachment_drafts')).toMatchObject([{ document_id: documentId, comment_id: commentId, state: 'attached' }]);
+    expect((await db('project_tasks').first()).description).toBe('Original');
+    const client = { tenant: auth.tenant, user_id: randomUUID(), user_type: 'client' };
+    await db('users').insert(client);
+    expect(await canReadCommentAttachment(db, auth.tenant, client, documentId)).toBe(false);
+    auth.user.user_type = 'internal';
+    await db('users').where({ user_id: auth.user.user_id }).update({ user_type: 'internal' });
+    auth.denied = ''; auth.deniedUpdateDocument = null;
+    expect(await updateTaskWithChecklist(taskId, content, scope)).toMatchObject({ task_id: taskId });
+    expect(await db('comment_attachment_drafts')).toHaveLength(0);
   });
 
   it('preserves missing legacy images during comment text edits, including a pending transfer', async () => {

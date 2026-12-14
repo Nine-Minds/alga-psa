@@ -1190,12 +1190,22 @@ export default function TaskForm({
           const createdTaskId = resultTask.task_id;
           let linkingFailed = false;
           try {
-            if (assignedTeamId) {
-              const assignResult = await finishCreateWork(`team:${assignedTeamId}`, () => assignTeamToProjectTask(createdTaskId, assignedTeamId));
+            // Reconcile persisted team state, including removal or a response
+            // lost after assignment. The task model does not write this field.
+            if (recoveredTask?.assigned_team_id && recoveredTask.assigned_team_id !== assignedTeamId) {
+              // Keep people here: the latest primary was saved above and the
+              // resource reconciliation below applies the current agent list.
+              const removeResult = await removeTeamFromProjectTask(createdTaskId, { mode: 'keep_all' });
+              if (isReturnedActionError(removeResult)) throw new Error(getErrorMessage(removeResult));
+            }
+            if (assignedTeamId && (!recoveredTask || recoveredTask.assigned_team_id !== assignedTeamId)) {
+              const assignResult = await assignTeamToProjectTask(createdTaskId, assignedTeamId);
               if (isReturnedActionError(assignResult)) {
                 throw new Error(getErrorMessage(assignResult));
               }
             }
+            resultTask = { ...resultTask, assigned_team_id: assignedTeamId };
+            committedTaskRef.current = resultTask;
             // Retry against persisted assignments: an earlier save may have
             // added agents before reconciliation or its response failed.
             const savedResources = recoveredTask ? await projectSource.tasks.resources(createdTaskId) : [];

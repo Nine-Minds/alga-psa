@@ -7,6 +7,7 @@ import { ProjectDataSourceProvider } from '../../context/ProjectDataSourceContex
 import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
 import * as projectTaskActions from '../../actions/projectTaskActions';
 import * as tagActions from '@alga-psa/tags/actions';
+import { getTeams } from '@alga-psa/teams/actions';
 import type { IProjectPhase, ProjectStatus } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TicketIntegrationProvider, type TicketIntegrationContextType } from '../../context/TicketIntegrationContext';
@@ -35,6 +36,7 @@ const getTaskTypesMock = vi.fn();
 const getProjectDetailsMock = vi.fn();
 
 let lastAgentPickerProps: any = null;
+let lastAssigneePickerProps: any = null;
 let lastTaskTicketLinksProps: any = null;
 let lastTaskDocumentsProps: any = null;
 let liveEditorBlocks: any[] | undefined;
@@ -105,9 +107,10 @@ vi.mock('../TaskDependencies', async () => {
 
 vi.mock('@alga-psa/ui/components/UserAndTeamPicker', () => ({
   __esModule: true,
-  default: ({ value }: { value: string }) => (
-    <div data-testid="assigned-user" data-value={value} />
-  )
+  default: (props: any) => {
+    lastAssigneePickerProps = props;
+    return <div data-testid="assigned-user" data-value={props.value} />;
+  }
 }));
 
 
@@ -152,6 +155,8 @@ vi.mock('../../actions/projectTaskActions', () => ({
   addTaskResourceAction: vi.fn(),
   addTaskResourcesAction: vi.fn(),
   removeTaskResourceAction: vi.fn(),
+  assignTeamToProjectTask: vi.fn(),
+  removeTeamFromProjectTask: vi.fn(),
   getTaskResourcesAction: vi.fn(),
   addTicketLinkAction: vi.fn(),
   getTaskTicketLinksAction: vi.fn().mockResolvedValue([]),
@@ -273,6 +278,9 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
   let mockCtx: TicketIntegrationContextType;
 
   beforeEach(() => {
+    vi.mocked(getTeams).mockResolvedValue([]);
+    vi.mocked(projectTaskActions.assignTeamToProjectTask).mockReset();
+    vi.mocked(projectTaskActions.removeTeamFromProjectTask).mockReset();
     pendingDependencies = [];
     lastTagPickerProps = null;
     vi.mocked(tagActions.findTagsByEntityId).mockReset().mockResolvedValue([]);
@@ -686,6 +694,78 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
     vi.mocked(projectTaskActions.addTaskResourcesAction).mockReset();
     vi.mocked(projectTaskActions.removeTaskResourceAction).mockReset();
+  });
+
+  it.each(['cleanup', 'assignment response lost', 'removal response lost', 'permission denial', 'switch back'])('reconciles team removal after partially committed creation: %s', async failure => {
+    const teams = ['team-1', 'team-2'].map(team_id => ({ team_id, team_name: team_id, manager_id: 'user-1', members: [] }));
+    vi.mocked(getTeams).mockResolvedValue(teams as any);
+    let persisted = { ...existingTask, assigned_team_id: null as string | null };
+    const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost'))
+      .mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    descriptionSource = { ...nativeProjectDataSource,
+      tasks: { ...nativeProjectDataSource.tasks, get: vi.fn(async () => ({ ...persisted })) },
+      descriptionUploads: { upload: vi.fn().mockResolvedValue({ success: true, document: { document_id: 'image', file_id: 'file', mime_type: 'image/png' } }), status, discard },
+    };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementation(async (_phase, data) => {
+      persisted = { ...persisted, ...data } as any;
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return { ...persisted } as any;
+    });
+    // Match the real model: ordinary updates do not write assigned_team_id.
+    vi.mocked(projectTaskActions.updateTaskWithChecklist).mockImplementation(async (_id, { assigned_team_id, ...data }) => {
+      persisted = { ...persisted, ...data } as any;
+      return { ...persisted } as any;
+    });
+    vi.mocked(projectTaskActions.assignTeamToProjectTask).mockImplementation(async (_id, teamId) => {
+      persisted.assigned_team_id = teamId;
+      if (failure === 'assignment response lost') throw new Error('Assignment response lost');
+    });
+    vi.mocked(projectTaskActions.removeTeamFromProjectTask).mockImplementation(async () => {
+      persisted.assigned_team_id = null;
+      if (failure === 'removal response lost') throw new Error('Removal response lost');
+    });
+    if (failure === 'assignment response lost') discard.mockReset().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const onClose = vi.fn();
+    const onSubmit = vi.fn();
+    const { container } = renderForm({ mode: 'create', task: undefined, onClose, onSubmit });
+    await waitFor(() => expect(lastAssigneePickerProps.teams).toHaveLength(2));
+    await act(async () => lastAssigneePickerProps.onTeamSelect('team-1'));
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Team task' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    submit(container);
+    await waitFor(() => expect(projectTaskActions.assignTeamToProjectTask).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(persisted.assigned_team_id).toBe('team-1');
+    if (failure === 'switch back') {
+      await act(async () => lastAssigneePickerProps.onTeamSelect('team-2'));
+      discard.mockRejectedValueOnce(new Error('Cleanup response lost again'));
+      submit(container);
+      await waitFor(() => expect(persisted.assigned_team_id).toBe('team-2'));
+      await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+      expect(onClose).not.toHaveBeenCalled();
+      await act(async () => lastAssigneePickerProps.onTeamSelect('team-1'));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove team assignment' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove team assignment' })).toBeNull());
+    }
+    if (failure === 'permission denial') vi.mocked(projectTaskActions.removeTeamFromProjectTask).mockResolvedValueOnce({ permissionError: 'Denied' });
+    if (['permission denial', 'removal response lost'].includes(failure)) {
+      submit(container);
+      await waitFor(() => expect(projectTaskActions.removeTeamFromProjectTask).toHaveBeenCalledOnce());
+      await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+      expect(onClose).not.toHaveBeenCalled();
+    }
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(persisted.assigned_team_id).toBe(failure === 'switch back' ? 'team-1' : null);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ assigned_team_id: persisted.assigned_team_id }));
+    expect(projectTaskActions.removeTeamFromProjectTask).toHaveBeenCalledWith('task-1', { mode: 'keep_all' });
+    expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
+    expect(projectTaskActions.assignTeamToProjectTask).toHaveBeenCalledTimes(failure === 'switch back' ? 3 : 1);
   });
 
   it.each(['billing', 'remove', 'lost response'])('reconciles persisted ticket links on create retry: %s', async change => {

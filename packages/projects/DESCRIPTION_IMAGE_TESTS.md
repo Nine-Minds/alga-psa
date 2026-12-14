@@ -1,5 +1,26 @@
 Task description image verification
 
+Comment ownership and team retry review (mc15)
+
+- Saving a comment-owned image into a description now requires document
+  read/update and destination association permission even when that task already
+  has an association. The save transaction releases exclusive comment ownership
+  only after authorization succeeds. Comment-only images retain audience checks;
+  failed saves retain ownership. Saved description images survive both hard and
+  soft comment deletion, description removal and editor cleanup.
+- Create retries reconcile the persisted team, including removal, switching back
+  to an earlier team, lost responses and permission errors. Removing the team
+  preserves the latest primary; agent reconciliation applies the form selections.
+- 312 tests passed across nine focused suites, including 139 isolated PostgreSQL
+  cases, migration up/down/repeated-up, task form recovery, description/comment
+  uploads, shared uploads, template localization, REST and document authorization.
+  Database cases exercise the real comment lifecycle gate and comment deletion,
+  with mocked document policy/storage and a minimal task-model adapter.
+- Migration lint against origin/main reports zero violations. Browser clipboard
+  execution remains blocked: no authorized isolated application runtime exists.
+  The disposable description-ownership-mc15 container and its storage were
+  removed, and absence of the container was verified.
+
 REST authorization and create-retry review (mc15)
 
 - REST create/update retain the verified API key for document and association
