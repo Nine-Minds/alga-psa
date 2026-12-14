@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaarden",
-    "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen.",
+    "help": "Wijzigingen gelden voor toekomstige facturen. Gearchiveerde voorwaarden blijven gelden waar ze zijn toegewezen. U kunt een gearchiveerde naam opnieuw gebruiken.",
     "add": "Voorwaarde toevoegen",
     "name": "Naam",
     "rule": "Vervaldatumregel",
@@ -21,12 +21,13 @@
     "save": "Opslaan",
     "cancel": "Annuleren",
     "invalid": "Kies een unieke naam en een geldige regel.",
+    "loadFailed": "Kan de betalingsvoorwaarden niet laden. Controleer de klant en het factureringsprofiel en probeer het opnieuw.",
     "failed": "De betalingsvoorwaarde kon niet worden opgeslagen.",
     "system": "Systeemstandaard (netto 30)",
     "inherit": "Betalingsvoorwaarden overnemen",
     "restore": "Berekende datum herstellen",
     "term": "Betalingsvoorwaarden",
-    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd."
+    "incompatible": "De gekoppelde regel wijkt af of is onbekend. Alleen de vervaldatum wordt geëxporteerd. Controleer of de regels overeenkomen en sla de koppeling opnieuw op."
   },
   "title": "Facturatie",
   "overview": "Overzicht",

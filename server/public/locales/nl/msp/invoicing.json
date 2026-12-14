@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
+      "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
       "PERMISSION_DENIED": "U bent niet gemachtigd om deze factuur te maken of bij te werken.",
       "UNEXPECTED": "Er is iets misgegaan bij het genereren van de factuur. Vermeld referentie {{ref}} wanneer u contact opneemt met ondersteuning.",

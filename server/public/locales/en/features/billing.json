@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Named payment terms",
-    "help": "Edits apply to future invoices. Archived terms still apply where assigned.",
+    "help": "Edits apply to future invoices. Archived terms still apply where assigned. You can reuse an archived name.",
     "add": "Add term",
     "name": "Term name",
     "rule": "Due date rule",
@@ -21,12 +21,13 @@
     "save": "Save",
     "cancel": "Cancel",
     "invalid": "Choose a unique name and a valid rule.",
+    "loadFailed": "Could not load payment terms. Check the client and billing profile, then try again.",
     "failed": "Could not save the payment term.",
     "system": "System default (Net 30)",
     "inherit": "Inherit payment terms",
     "restore": "Restore calculated date",
     "term": "Payment terms",
-    "incompatible": "The mapped term has a different or unknown rule. Only the due date will be exported."
+    "incompatible": "The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again."
   },
   "title": "Billing",
   "overview": "Overview",

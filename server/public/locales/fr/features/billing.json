@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Conditions de paiement personnalisées",
-    "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées.",
+    "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées. Vous pouvez réutiliser un nom archivé.",
     "add": "Ajouter une condition",
     "name": "Nom",
     "rule": "Règle d’échéance",
@@ -21,12 +21,13 @@
     "save": "Enregistrer",
     "cancel": "Annuler",
     "invalid": "Choisissez un nom unique et une règle valide.",
+    "loadFailed": "Impossible de charger les conditions de paiement. Vérifiez le client et le profil de facturation, puis réessayez.",
     "failed": "Impossible d’enregistrer la condition de paiement.",
     "system": "Valeur système (30 jours nets)",
     "inherit": "Hériter des conditions de paiement",
     "restore": "Rétablir la date calculée",
     "term": "Conditions de paiement",
-    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée."
+    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association."
   },
   "title": "Facturation",
   "overview": "Aperçu",

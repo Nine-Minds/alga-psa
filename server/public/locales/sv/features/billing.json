@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Namngivna betalningsvillkor",
-    "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats.",
+    "help": "Ändringar gäller framtida fakturor. Arkiverade villkor gäller fortfarande där de redan har tilldelats. Du kan återanvända ett arkiverat namn.",
     "add": "Lägg till villkor",
     "name": "Namn",
     "rule": "Förfalloregel",
@@ -21,12 +21,13 @@
     "save": "Spara",
     "cancel": "Avbryt",
     "invalid": "Välj ett unikt namn och en giltig regel.",
+    "loadFailed": "Det gick inte att läsa in betalningsvillkoren. Kontrollera kunden och faktureringsprofilen och försök igen.",
     "failed": "Det gick inte att spara betalningsvillkoret.",
     "system": "Systemstandard (30 dagar netto)",
     "inherit": "Ärv betalningsvillkor",
     "restore": "Återställ beräknat datum",
     "term": "Betalningsvillkor",
-    "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras."
+    "incompatible": "Den kopplade regeln är annorlunda eller okänd. Endast förfallodatumet exporteras. Kontrollera att reglerna stämmer överens och spara kopplingen igen."
   },
   "title": "Fakturering",
   "overview": "Översikt",

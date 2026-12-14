@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Termini di pagamento personalizzati",
-    "help": "Le modifiche si applicano alle fatture future. I termini archiviati restano validi dove già assegnati.",
+    "help": "Le modifiche si applicano alle fatture future. I termini archiviati restano validi dove già assegnati. Puoi riutilizzare un nome archiviato.",
     "add": "Aggiungi termine",
     "name": "Nome",
     "rule": "Regola di scadenza",
@@ -21,12 +21,13 @@
     "save": "Salva",
     "cancel": "Annulla",
     "invalid": "Scegli un nome univoco e una regola valida.",
+    "loadFailed": "Impossibile caricare i termini di pagamento. Controlla il cliente e il profilo di fatturazione e riprova.",
     "failed": "Impossibile salvare il termine di pagamento.",
     "system": "Predefinito di sistema (30 giorni netti)",
     "inherit": "Eredita termini di pagamento",
     "restore": "Ripristina data calcolata",
     "term": "Termini di pagamento",
-    "incompatible": "La regola associata è diversa o sconosciuta. Verrà esportata solo la data di scadenza."
+    "incompatible": "La regola associata è diversa o sconosciuta. Verrà esportata solo la data di scadenza. Verifica che le regole coincidano e salva di nuovo la mappatura."
   },
   "title": "Fatturazione",
   "overview": "Panoramica",

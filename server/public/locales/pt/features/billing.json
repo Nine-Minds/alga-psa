@@ -1,7 +1,7 @@
 {
   "namedTerms": {
     "title": "Condições de pagamento personalizadas",
-    "help": "As alterações aplicam-se às faturas futuras. As condições arquivadas continuam válidas onde já foram atribuídas.",
+    "help": "As alterações aplicam-se às faturas futuras. As condições arquivadas continuam válidas onde já foram atribuídas. Pode reutilizar um nome arquivado.",
     "add": "Adicionar condição",
     "name": "Nome",
     "rule": "Regra de vencimento",
@@ -21,12 +21,13 @@
     "save": "Guardar",
     "cancel": "Cancelar",
     "invalid": "Escolha um nome único e uma regra válida.",
+    "loadFailed": "Não foi possível carregar as condições de pagamento. Verifique o cliente e o perfil de faturação e tente novamente.",
     "failed": "Não foi possível guardar a condição de pagamento.",
     "system": "Predefinição do sistema (30 dias líquidos)",
     "inherit": "Herdar condições de pagamento",
     "restore": "Restaurar data calculada",
     "term": "Condições de pagamento",
-    "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada."
+    "incompatible": "A regra associada é diferente ou desconhecida. Apenas a data de vencimento será exportada. Verifique se as regras coincidem e volte a guardar a associação."
   },
   "title": "Faturamento",
   "overview": "Visão geral",

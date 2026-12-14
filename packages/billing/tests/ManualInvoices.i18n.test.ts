@@ -23,6 +23,18 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 }
 
 describe('ManualInvoices i18n wiring contract', () => {
+  it.each(['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])(
+    'provides named term controls and selection errors in %s', locale => {
+      const base = '../../../server/public/locales';
+      const english = readJson<{ namedTerms: Record<string, string> }>(`${base}/en/features/billing.json`);
+      const billing = readJson<{ namedTerms: Record<string, string> }>(`${base}/${locale}/features/billing.json`);
+      const invoicing = readJson<Record<string, unknown>>(`${base}/${locale}/msp/invoicing.json`);
+      expect(Object.keys(billing.namedTerms).sort()).toEqual(Object.keys(english.namedTerms).sort());
+      expect(billing.namedTerms.loadFailed).toBeTruthy();
+      expect(getLeaf(invoicing, 'manualInvoices.errors.INVALID_PAYMENT_TERM')).toBeTruthy();
+    },
+  );
+
   it('T011: headings, descriptions, field labels, placeholders, automated item headers, and line-item section titles resolve through msp/invoicing', () => {
     const source = read('../src/components/billing-dashboard/ManualInvoices.tsx');
     const en = readJson<Record<string, unknown>>(
