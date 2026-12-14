@@ -871,7 +871,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Afgeleë sessie"
     },
     "remoteDesktop": "Afgeleë werkskerm",
     "remoteShell": "Afgeleë opdragreël",
@@ -903,7 +905,7 @@
       "save": "Stoor",
       "label": "Knoppie-etiket",
       "template": "URL-sjabloon",
-      "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Gebruik die gasheernaam vir u NinjaOne-streek. Plaas app, eu, ca, oc of us2 voor .ninjarmm.com.",
+      "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in die gasheernaam met u NinjaOne-streek: app, eu, ca, oc of us2.",
       "tokens": "Gebruik {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} en {field.<key>} met die sleutels vir pasgemaakte velde wat onder Instellings → Bates → Batetipes gedefinieer is.",
       "errors": {
         "load": "Die skakels vir afstandtoegang kon nie gelaai word nie.",
