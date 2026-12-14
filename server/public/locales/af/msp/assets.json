@@ -2622,7 +2622,22 @@
     "holderRow": {
       "heldBy": "In besit van",
       "available": "Beskikbaar",
-      "dueDate": "Terugbesorgingsdatum: {{date}}"
+      "dueDate": "Terugbesorgingsdatum: {{date}}",
+      "editDueDate": "Wysig verwagte terugbesorgingsdatum",
+      "editDueDateShort": "Wysig",
+      "setDueDate": "Stel terugbesorgingsdatum"
+    },
+    "editExpectedCheckin": {
+      "title": "Wysig verwagte terugbesorging",
+      "dateLabel": "Verwagte terugbesorgingsdatum",
+      "heldBy": "In besit van:",
+      "submit": "Stoor",
+      "submitting": "Stoor tans...",
+      "success": "Verwagte terugbesorgingsdatum bygewerk",
+      "errors": {
+        "dateRequired": "Kies ’n verwagte terugbesorgingsdatum.",
+        "failed": "Die verwagte terugbesorgingsdatum kon nie bygewerk word nie."
+      }
     },
     "checkOut": {
       "title": "Reik bate uit",
