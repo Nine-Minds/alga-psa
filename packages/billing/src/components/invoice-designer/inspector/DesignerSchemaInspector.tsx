@@ -21,6 +21,7 @@ import type {
   DesignerInspectorVisibleWhen,
 } from '../schema/inspectorSchema';
 import { TableEditorWidget } from './widgets/TableEditorWidget';
+import { BundleComponentRowsWidget } from './widgets/BundleComponentRowsWidget';
 import { TotalsRowsEditorWidget } from './widgets/TotalsRowsEditorWidget';
 import { StandardLabelControl } from './widgets/StandardLabelControl';
 import {
@@ -35,6 +36,7 @@ import { getNodeMetadata } from '../utils/nodeProps';
 import { isPlainObject, readFieldValue, isFieldSetOnNode, isRuleVisible } from './fieldState';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { type InvoiceFieldCategory } from '../fields/fieldCatalog';
+import { designerFieldTranslationKey } from '../fields/fieldTranslationKey';
 import { resolveDesignerDocumentKind } from '../utils/documentKind';
 import {
   buildDocumentExpressionPathOptions,
@@ -89,13 +91,20 @@ type BindingOption = {
   searchText: string;
 };
 
-const toBindingOption = (option: SharedExpressionPathOption): BindingOption | null => {
+const toBindingOption = (
+  option: SharedExpressionPathOption,
+  translate: (key: string, fallback: string, path: string) => string,
+): BindingOption | null => {
   const described = describeBindingOption(option);
   if (!described) return null;
+  const label = translate(designerFieldTranslationKey(option.path, 'label'), described.label, option.path);
+  const description = translate(designerFieldTranslationKey(option.path, 'description'), described.description, option.path);
   return {
     path: option.path,
     ...described,
-    searchText: `${described.label} ${option.path} ${described.description} ${described.category}`.toLowerCase(),
+    label,
+    description,
+    searchText: `${label} ${option.path} ${description} ${described.category}`.toLowerCase(),
   };
 };
 
@@ -114,7 +123,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
   const options = useMemo(() => {
     const byPath = new Map<string, BindingOption>();
     buildDocumentExpressionPathOptions({ mode: 'template', includeRootPaths: false, documentKind })
-      .map(toBindingOption)
+      .map((option) => toBindingOption(option, (key, fallback, path) => t(key, { defaultValue: fallback, path })))
       .forEach((option) => {
         if (option && !byPath.has(option.path)) byPath.set(option.path, option);
       });
@@ -122,7 +131,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
     return Array.from(byPath.values())
       .filter((option) => normalized.length === 0 || option.searchText.includes(normalized))
       .slice(0, 50);
-  }, [documentKind, query]);
+  }, [documentKind, query, t]);
 
   const choose = (path: string) => {
     onInsert(path);
@@ -171,6 +180,7 @@ const InsertTokenControl: React.FC<InsertTokenControlProps> = ({ domId, onInsert
         {options.map((option) => (
           <button
             key={option.path}
+            id={`${domId}-option-${option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
             type="button"
             role="option"
             aria-selected={false}
@@ -203,6 +213,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
   value,
   applyNormalized,
 }) => {
+  const { t } = useTranslation('msp/invoicing');
   const nodes = useInvoiceDesignerStore((state) => state.nodes);
   const documentKind = useMemo(() => resolveDesignerDocumentKind(nodes), [nodes]);
   const normalizedBinding = value.trim();
@@ -231,7 +242,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
       includeRootPaths: false,
       documentKind,
     })
-      .map(toBindingOption)
+      .map((option) => toBindingOption(option, (key, fallback, path) => t(key, { defaultValue: fallback, path })))
       .filter((option): option is BindingOption => option !== null)
       .filter((option) => {
         if (seen.has(option.path)) {
@@ -246,7 +257,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         }
         return left.label.localeCompare(right.label);
       });
-  }, [documentKind]);
+  }, [documentKind, t]);
 
   const filteredOptions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -281,7 +292,11 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
 
   const resultsRef = React.useRef<HTMLDivElement | null>(null);
 
-  const currentLabel = normalizedBinding ? resolveDocumentFieldLabel(normalizedBinding) : 'No field selected';
+  const currentLabel = normalizedBinding
+    ? t(designerFieldTranslationKey(normalizedBinding, 'label'), {
+        defaultValue: resolveDocumentFieldLabel(normalizedBinding),
+      })
+    : t('designer.inspector.binding.noFieldSelected', { defaultValue: 'No field selected' });
 
   if (customMode) {
     return (
@@ -298,9 +313,10 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
           onBlur={(event) => applyNormalized(path, normalizeString(event.target.value), true)}
         />
         <p className="text-[11px] text-slate-500">
-          Type any binding path when the field you need is not listed.
+          {t('designer.inspector.binding.customHint', { defaultValue: 'Type any binding path when the field you need is not listed.' })}
         </p>
         <button
+          id={`${domId}-use-picker`}
           type="button"
           className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
           data-automation-id={`${domId}-use-picker`}
@@ -309,7 +325,7 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
             setCustomMode(false);
           }}
         >
-          Use field picker
+          {t('designer.inspector.binding.useFieldPicker', { defaultValue: 'Use field picker' })}
         </button>
       </div>
     );
@@ -321,14 +337,14 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         {label}
       </label>
       <div className="rounded-md border border-slate-200 bg-slate-50 px-2 py-2 dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))]">
-        <div className="text-[10px] uppercase tracking-wide text-slate-500">Current</div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('designer.inspector.binding.current', { defaultValue: 'Current' })}</div>
         <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{currentLabel}</div>
-        <div className="text-[11px] font-mono text-slate-500">{normalizedBinding || 'Unbound'}</div>
+        <div className="text-[11px] font-mono text-muted-foreground">{normalizedBinding || t('designer.inspector.binding.unbound', { defaultValue: 'Unbound' })}</div>
       </div>
       <Input
         id={`${domId}-search`}
         value={query}
-        placeholder="Search fields..."
+        placeholder={t('designer.inspector.binding.searchFields', { defaultValue: 'Search fields...' })}
         data-automation-id={`${domId}-search`}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -350,16 +366,19 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         data-automation-id={`${domId}-results`}
       >
         {filteredOptions.length === 0 ? (
-          <p className="text-[11px] text-slate-500">No matching fields.</p>
+          <p className="text-[11px] text-muted-foreground">{t('designer.inspector.binding.noMatches', { defaultValue: 'No matching fields.' })}</p>
         ) : (
           Object.entries(groupedOptions).map(([category, categoryOptions]) => (
             <div key={category} className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{category}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {t(`designer.palette.fields.categories.${category.toLowerCase().replace(/\s+/g, '-')}`, { defaultValue: category })}
+              </p>
               {categoryOptions.map((option) => {
                 const selected = option.path === normalizedBinding;
                 return (
                   <button
                     key={option.path}
+                    id={`${domId}-option-${option.path.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     type="button"
                     role="option"
                     aria-selected={selected}
@@ -394,12 +413,13 @@ const FieldBindingPicker: React.FC<FieldBindingPickerProps> = ({
         )}
       </div>
       <button
+        id={`${domId}-use-custom`}
         type="button"
         className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50"
         data-automation-id={`${domId}-use-custom`}
         onClick={() => setCustomMode(true)}
       >
-        Use custom path
+        {t('designer.inspector.binding.useCustomPath', { defaultValue: 'Use custom path' })}
       </button>
     </div>
   );
@@ -450,6 +470,7 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
   defaultUnit,
   applyNormalized,
 }) => {
+  const { t } = useTranslation('msp/invoicing');
   const parsed = useMemo(
     () => parseCssLength(rawValue, { allowedUnits, defaultUnit }),
     [allowedUnits, defaultUnit, rawValue]
@@ -504,7 +525,7 @@ const CssLengthStepperField: React.FC<CssLengthFieldProps> = ({
       </div>
       {parsed.isCustom && parsed.raw ? (
         <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
-          Custom CSS value preserved until edited: {parsed.raw}
+          {t('designer.inspector.customCssPreserved', { defaultValue: 'Custom CSS value preserved until edited:' })} {parsed.raw}
         </p>
       ) : null}
     </div>
@@ -665,6 +686,8 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
   const unsetNodeProp = useInvoiceDesignerStore((state) => state.unsetNodeProp);
+  const nodes = useInvoiceDesignerStore((state) => state.nodes);
+  const documentKind = useMemo(() => resolveDesignerDocumentKind(nodes), [nodes]);
 
   const schema = useMemo(() => getComponentSchema(node.type), [node.type]);
   const panels = (schema.inspector?.panels ?? []).filter((panel) => !tab || (panel.tab ?? 'content') === tab);
@@ -688,8 +711,8 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
   );
 
   const resolveVisibleWhenValue = useCallback(
-    (rule: DesignerInspectorVisibleWhen | undefined): boolean => isRuleVisible(rule, node, parent),
-    [node, parent]
+    (rule: DesignerInspectorVisibleWhen | undefined): boolean => isRuleVisible(rule, node, parent, documentKind),
+    [node, parent, documentKind]
   );
 
   // While typing, an emptied field must stay empty: unsetting the prop mid-edit
@@ -1011,8 +1034,8 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
                   type="button"
                   id={`${domId}-color-picker`}
                   className="h-10 w-10 shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-1 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
-                  title={`Pick ${field.label.toLowerCase()}`}
-                  aria-label={`Pick ${field.label.toLowerCase()}`}
+                  title={t('designer.inspector.pickField', { defaultValue: 'Pick {{field}}', field: field.label.toLowerCase() })}
+                  aria-label={t('designer.inspector.pickField', { defaultValue: 'Pick {{field}}', field: field.label.toLowerCase() })}
                 >
                   <span
                     className="block h-full w-full rounded"
@@ -1028,14 +1051,23 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
 
     if (field.kind === 'boolean') {
       const value = resolveValue(field);
-      const checked = Boolean(value);
+      // A keyword-valued checkbox (e.g. breakBefore: 'page') clears the property
+      // when unchecked, so the document's own flow decides again.
+      const checked = field.checkedValue ? value === field.checkedValue : Boolean(value);
       return (
         <label key={field.id} className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <input
             id={domId}
+            data-automation-id={domId}
             type="checkbox"
             checked={checked}
-            onChange={(event) => setNodeProp(node.id, field.path, event.target.checked, true)}
+            onChange={(event) => {
+              if (!field.checkedValue) {
+                setNodeProp(node.id, field.path, event.target.checked, true);
+                return;
+              }
+              applyNormalized(field.path, event.target.checked ? field.checkedValue : undefined, true);
+            }}
           />
           {renderFieldLabel(panel, field)}
         </label>
@@ -1045,6 +1077,9 @@ export const DesignerSchemaInspector: React.FC<Props> = ({ node, nodesById, tab 
     if (field.kind === 'widget') {
       if (field.widget === 'table-editor') {
         return <TableEditorWidget key={field.id} node={node} />;
+      }
+      if (field.widget === 'bundle-component-rows') {
+        return <BundleComponentRowsWidget key={field.id} node={node} />;
       }
       if (field.widget === 'field-binding-picker') {
         const value = resolveValue(field);

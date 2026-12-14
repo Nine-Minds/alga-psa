@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useNativeCoManagedVerdict } from './helpers/nativeCoManagedVerdict';
 
 type RegisteredAction = {
   id: string;
@@ -416,6 +417,7 @@ const findIds = {
   categoryId: '66666666-6666-4666-8666-666666666666',
   subcategoryId: '77777777-7777-4777-8777-777777777777',
   assignedTo: '88888888-8888-4888-8888-888888888888',
+  assignedTeamId: '8a8a8a8a-8a8a-48a8-88a8-8a8a8a8a8a8a',
   comment1: '99999999-9999-4999-8999-999999999991',
   comment2: '99999999-9999-4999-8999-999999999992',
   comment3: '99999999-9999-4999-8999-999999999993',
@@ -495,6 +497,7 @@ function createFindComments(): TableRow[] {
 }
 
 describe('ticket workflow runtime board-scoped statuses', () => {
+  useNativeCoManagedVerdict();
   beforeEach(() => {
     runtimeState.registeredActions.length = 0;
     runtimeState.currentTenantTx = null;
@@ -818,6 +821,38 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     expect(result.created_at).toBe('2026-03-14T00:00:00.000Z');
   });
 
+  it("tickets.create uses the client's default contact only when asked and no contact is set", async () => {
+    const tables: TableMap = {
+      statuses: [],
+      clients: [{ tenant: 'tenant-1', client_id: 'client-1', properties: { primary_contact_id: 'contact-default' } }],
+      contacts: [
+        { tenant: 'tenant-1', contact_name_id: 'contact-default', client_id: 'client-1', is_inactive: false },
+        { tenant: 'tenant-1', contact_name_id: 'contact-explicit', client_id: 'client-1', is_inactive: false },
+      ],
+      tickets: [{ tenant: 'tenant-1', ticket_id: 'ticket-3', status_id: 'status-1', entered_at: '2026-03-14T00:00:00.000Z' }],
+    };
+    setTenantTx(tables);
+    runtimeState.createWithEffectsMock.mockResolvedValue({ ticketId: 'ticket-3', ticketNumber: 'T-3' });
+    const action = getAction('tickets.create');
+    const input = { client_id: 'client-1', title: 'Workflow ticket', description: '', board_id: 'board-a', priority_id: 'priority-1' };
+    const contactPassed = (call: number) => runtimeState.createWithEffectsMock.mock.calls[call][2].ticket.contact_id;
+
+    await action.handler(input, createActionContext());
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    await action.handler({ ...input, use_client_default_contact: true, contact_id: 'contact-explicit' }, createActionContext());
+    tables.contacts[0].is_inactive = true;
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+    tables.contacts[0].is_inactive = false;
+    tables.clients[0].properties = JSON.stringify({ primary_contact_id: 'contact-default' });
+    await action.handler({ ...input, use_client_default_contact: true }, createActionContext());
+
+    expect(contactPassed(0)).toBeUndefined();
+    expect(contactPassed(1)).toBe('contact-default');
+    expect(contactPassed(2)).toBe('contact-explicit');
+    expect(contactPassed(3)).toBeUndefined();
+    expect(contactPassed(4)).toBe('contact-default');
+  });
+
   it('T042: tickets.find returns response_state in the ticket summary', async () => {
     setTenantTx({
       tickets: [createFindTicket()],
@@ -947,6 +982,33 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     );
 
     expect(result.ticket.board_id).toBeNull();
+  });
+
+  it('T005: tickets.find returns source and assigned_team_id when present and null when absent', async () => {
+    setTenantTx({
+      tickets: [createFindTicket({ source: 'ninjaone', assigned_team_id: findIds.assignedTeamId })],
+    });
+
+    const action = getAction('tickets.find');
+    const populated = await action.handler(
+      { ticket_id: findIds.ticketId },
+      createActionContext()
+    );
+
+    expect(populated.ticket.source).toBe('ninjaone');
+    expect(populated.ticket.assigned_team_id).toBe(findIds.assignedTeamId);
+
+    setTenantTx({
+      tickets: [createFindTicket({ source: undefined, assigned_team_id: null })],
+    });
+
+    const absent = await action.handler(
+      { ticket_id: findIds.ticketId },
+      createActionContext()
+    );
+
+    expect(absent.ticket.source).toBeNull();
+    expect(absent.ticket.assigned_team_id).toBeNull();
   });
 
   it('T043: tickets.find returns oldest comments first by default with truncation metadata', async () => {

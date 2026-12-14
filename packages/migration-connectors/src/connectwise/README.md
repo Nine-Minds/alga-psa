@@ -48,7 +48,7 @@ are preserved into each record's `extension_json`).
 
 | Column | AMP column |
 | --- | --- |
-| `SR_Service_RecID` | `source_record_id` |
+| `SR_Service_RecID` | `source_record_id` and `source_ticket_number` |
 | `Company_RecID` | `organization_package_record_id` (company reference) |
 | `Contact_RecID` | `requester_package_record_id` (contact reference) |
 | `Summary` | `title` |
@@ -89,6 +89,10 @@ are preserved into each record's `extension_json`).
 - The `_UTC` date columns accept `M/D/YYYY H:MM[:SS]` (as ConnectWise exports
   them) or ISO timestamps; both convert to RFC 3339 UTC. Unparseable values
   are dropped with a warning in `package_diagnostics`.
+- `SR_Service_RecID` is the number ConnectWise users quote, so it travels
+  twice: as the import identity and as `source_ticket_number`. Alga keeps its
+  own `ticket_number` and records the old number beside it, where it shows on
+  the ticket and is findable by search.
 - Reference columns (`Company_RecID`, `Contact_RecID`, `SR_Service_RecID`)
   carry ConnectWise record ids; the connector rewrites them to package record
   ids. References to records missing from the export are left as-is and

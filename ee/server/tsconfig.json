@@ -84,6 +84,9 @@
         "server/src/pages/*"
       ],
       "@product/chat/entry": ["packages/product-chat/oss/entry"],
+      "@product/mcp/entry": ["packages/product-mcp/ee/entry"],
+      "@product/service-principals/entry": ["packages/product-service-principals/oss/entry"],
+      "@product/service-principals/types": ["packages/product-service-principals/types"],
       "@product/extensions/entry": ["packages/product-extensions/oss/entry"],
       "@product/extensions/*": ["packages/product-extensions/*"],
       "@product/ext-proxy/handler": ["packages/product-ext-proxy/ee/handler"],
@@ -102,6 +105,8 @@
       "@alga-psa/validation/*": ["packages/validation/src/*"],
       "@alga-psa/ui": ["packages/ui/src"],
       "@alga-psa/ui/*": ["packages/ui/src/*"],
+      "@alga-psa/forms": ["packages/forms/src"],
+      "@alga-psa/forms/*": ["packages/forms/src/*"],
       "@alga-psa/auth": ["packages/auth/src"],
       "@alga-psa/auth/sso/entry": ["packages/auth/src/components/SsoProviderButtons.tsx"],
       "@alga-psa/auth/*": ["packages/auth/src/*", "packages/auth/src/lib/*"],
@@ -152,6 +157,12 @@
       "@alga-psa/onboarding": ["packages/onboarding/src"],
       "@alga-psa/onboarding/*": ["packages/onboarding/src/*"],
       "@alga-psa/jobs": ["packages/jobs/src"],
+      // The jobs package's export names do not mirror its source tree
+      // (./handler-utils/* -> src/lib/handler-utils/*), so the specific
+      // patterns must exist alongside the generic one — same list the Next
+      // config and server/tsconfig.json carry.
+      "@alga-psa/jobs/handler-utils/*": ["packages/jobs/src/lib/handler-utils/*"],
+      "@alga-psa/jobs/handlers/*": ["packages/jobs/src/lib/handlers/*"],
       "@alga-psa/jobs/*": ["packages/jobs/src/*"],
       "@alga-psa/reference-data": ["packages/reference-data/src"],
       "@alga-psa/reference-data/*": ["packages/reference-data/src/*"],
@@ -161,6 +172,8 @@
       "@alga-psa/users/*": ["packages/users/src/*"],
       "@alga-psa/licensing": ["packages/licensing/src"],
       "@alga-psa/licensing/*": ["packages/licensing/src/*"],
+      "@alga-psa/storage": ["packages/storage/src"],
+      "@alga-psa/storage/*": ["packages/storage/src/*"],
       "@alga-psa/co-managed": ["packages/co-managed/src"],
       "@alga-psa/co-managed/*": ["packages/co-managed/src/*"],
       "@alga-psa/sla": ["packages/sla/src"],

@@ -18,7 +18,7 @@
  */
 
 import logger from '@alga-psa/core/logger';
-import { AppError, minorUnitsToPlainDecimalText } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 import {
@@ -29,6 +29,7 @@ import {
   AccountingExportDocument,
   AccountingExportFileAttachment,
   AccountingExportTransformResult,
+  IServicePrice,
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE
 } from '@alga-psa/types';
@@ -42,6 +43,7 @@ import { buildQuickBooksCsvMemo } from './quickBooksCSVAdapter';
 /** Desktop reads its own mappings (Settings → Integrations → QuickBooks Desktop). */
 const MAPPING_ADAPTER_TYPE = 'quickbooks_desktop';
 const IIF_MAX_QUANTITY_DECIMALS = 5;
+const IIF_MAX_UNIT_PRICE_DECIMALS = 5;
 // QuickBooks Desktop list-name limits, per ':'-separated segment.
 const MAX_CUSTOMER_NAME_LENGTH = 41;
 const MAX_ITEM_NAME_LENGTH = 31;
@@ -114,6 +116,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | string | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -412,7 +415,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         if (itemFromPrompt) {
           if (!listRecords.items[itemName]) {
             listRecords.items[itemName] = await this.buildItemRecord(
-              knex, tenantId, itemName, incomeAccount, isServicelessDiscount ? null : charge.service_id!, charge, settings, invoiceNumber, currency
+              knex, tenantId, itemName, incomeAccount, isServicelessDiscount ? null : charge.service_id!, charge, settings, invoiceNumber, currency, Boolean(line.payload?.metadata?.allocation_detail_id)
             );
           }
           invoiceListEntities.push(
@@ -424,11 +427,14 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         }
 
         const lineAmount = toCents(charge.net_amount ?? charge.total_price);
-        const { quantity, unitPriceCents } = reconcileExportLineQuantity({
+        const { quantity, unitPriceCents, strategy } = reconcileExportLineQuantity({
           quantity: charge.quantity,
           unitPriceCents: charge.unit_price ?? null,
           amountCents: lineAmount,
-          maxQuantityDecimals: IIF_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: IIF_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: IIF_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(currency)
         });
         const lineTax = excludeTax ? 0 : toCents(charge.tax_amount);
         const taxable = Boolean(charge.is_taxable) || toCents(charge.tax_amount) > 0;
@@ -453,7 +459,9 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
           DOCNUM: invoiceNumber,
           MEMO: line.notes ?? charge.description ?? '',
           QNTY: formatIifQuantity(-quantity),
-          PRICE: minorUnitsToPlainDecimalText(unitPriceCents, 'en-US', currency),
+          PRICE: strategy === 'repriced'
+            ? minorUnitsToUnitPriceText(unitPriceCents, currency, IIF_MAX_UNIT_PRICE_DECIMALS)
+            : minorUnitsToPlainDecimalText(unitPriceCents, 'en-US', currency),
           INVITEM: itemName,
           TAXABLE: taxable ? 'Y' : 'N',
           EXTRA: ''
@@ -761,7 +769,8 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     charge: DbCharge,
     settings: QuickBooksDesktopAdapterSettings,
     invoiceNumber: string,
-    currency: string
+    currency: string,
+    isAllocation: boolean
   ): Promise<string> {
     if (!serviceId) {
       return serializeRow('INVITEM', INVITEM_FIELDS, {
@@ -796,6 +805,18 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       averageCost = inventory?.average_cost ?? null;
     }
 
+    // default_rate mirrors the primary catalog currency, which may differ from
+    // this invoice. Allocation rates are prorated, so use the current catalog
+    // price in the invoice currency, or leave the item default blank.
+    const allocationPrice = isAllocation
+      ? await tenantDb(knex, tenantId).table<IServicePrice>('service_prices')
+        .select('rate')
+        .where({ service_id: serviceId, currency_code: currency })
+        .where('effective_date', '<=', new Date().toISOString().slice(0, 10))
+        .orderBy('effective_date', 'desc')
+        .first()
+      : null;
+
     // Catalog rates and costs are stored in minor units; IIF list prices are plain decimals.
     const toDecimal = (cents: number | null | undefined) =>
       cents === null || cents === undefined ? '' : minorUnitsToPlainDecimalText(toCents(cents), 'en-US', currency);
@@ -807,7 +828,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       ACCNT: incomeAccount,
       ASSETACCNT: asInventory ? settings.inventoryAssetAccount : '',
       COGSACCNT: asInventory ? settings.cogsAccount : '',
-      PRICE: toDecimal(charge.unit_price ?? service?.default_rate),
+      PRICE: toDecimal(isAllocation ? allocationPrice?.rate : charge.unit_price ?? service?.default_rate),
       COST: asInventory ? toDecimal(averageCost) : '',
       TAXABLE: charge.is_taxable ? 'Y' : 'N'
     });

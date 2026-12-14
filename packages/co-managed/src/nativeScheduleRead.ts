@@ -6,7 +6,7 @@ import { createScheduleReadCursor, readScheduleReadCursor, type ScheduleReadPosi
 import { getRelevantScheduleHolidays } from '@alga-psa/shared/utils/scheduleHolidayRead';
 import { retainCoManagedWorkspace } from './nativeWorkspace';
 import { lockCoManagedLocalAuthentication, snapshotCoManagedAuthenticatedActor, type CoManagedAuthenticatedActor } from './localAuthentication';
-import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid } from './sharedWorkIdentity';
+import { authorizeCoManagedLocalRecord, CoManagedSharedWorkError, isCoManagedUuid, type CoManagedHomeActor } from './sharedWorkIdentity';
 import { hasCoManagedLocalPermission } from './localPermission';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 
@@ -26,7 +26,7 @@ class CoManagedScheduleLimitError extends CoManagedSharedWorkError {
 export interface ScheduleSource { record: AuthorizationRecord; fields: readonly string[]; workItem: { id: string; type: string; title: string } | null }
 
 // LEVERAGE: pattern native-operational-source-admission — time and schedule read the same work roots; keep schedule authority independent of time-entry permissions.
-export async function retainScheduleSource(trx: Knex.Transaction, actor: CoManagedAuthenticatedActor, subject: AuthorizationSubject,
+export async function retainScheduleSource(trx: Knex.Transaction, actor: CoManagedHomeActor, subject: AuthorizationSubject,
   entry: { work_item_type: string; work_item_id: string | null; entry_id?: string }, writing = false): Promise<ScheduleSource> {
   const owner = tenantDb(trx, actor.tenant), id = entry.work_item_id;
   if (['ad_hoc', 'non_billable_category'].includes(entry.work_item_type) && (!id || id === '__non_billable__')) return { record: {}, fields: [], workItem: null };
@@ -77,7 +77,7 @@ export function isScheduleFieldHidden(fields: readonly string[], names: readonly
   return isCoManagedReadFieldHidden(fields, names.flatMap(name => [name, `values.${name}`, `schedule_entries.${name}`]));
 }
 
-export function scheduleView(row: any, assignments: string[], actor: CoManagedAuthenticatedActor, fields: readonly string[], source: ScheduleSource) {
+export function scheduleView(row: any, assignments: string[], actor: CoManagedHomeActor, fields: readonly string[], source: ScheduleSource) {
   const hidden = (...names: string[]) => isScheduleFieldHidden(fields, names);
   // `is_all_day` belongs with the timestamps, not with content: it says how
   // scheduled_start/scheduled_end are to be read (exclusive UTC-midnight
@@ -105,6 +105,38 @@ export function scheduleView(row: any, assignments: string[], actor: CoManagedAu
   if (!hidden('duration_hours')) view.duration_hours = Math.round((Date.parse(end) - Date.parse(start)) / 36000) / 100;
   if (!hidden('is_current')) view.is_current = Date.parse(start) <= Date.now() && Date.now() < Date.parse(end);
   return view;
+}
+
+export interface ScheduleEntrySourceRef {
+  entry_id: string;
+  work_item_type: string;
+  work_item_id: string | null;
+}
+
+export async function retainNativeScheduleEntryRead(
+  trx: Knex.Transaction,
+  actor: CoManagedHomeActor,
+  subject: AuthorizationSubject,
+  hint: ScheduleEntrySourceRef,
+  { canReadOthers, skipLockedAssignments = false }: { canReadOthers: boolean; skipLockedAssignments?: boolean },
+) {
+  const owner = tenantDb(trx, actor.tenant);
+  const source = await retainScheduleSource(trx, actor, subject, hint);
+  const row = await owner.table('schedule_entries').where('entry_id', hint.entry_id).forShare().first();
+  if (!row || row.work_item_id !== hint.work_item_id || row.work_item_type !== hint.work_item_type) throw new CoManagedSharedWorkError();
+  const assignmentQuery = owner.table('schedule_entry_assignees').where('entry_id', row.entry_id)
+    .orderBy('user_id').select('user_id');
+  const expected = skipLockedAssignments ? await assignmentQuery.clone() : undefined;
+  assignmentQuery.forShare();
+  if (skipLockedAssignments) assignmentQuery.skipLocked();
+  const assignments = (await assignmentQuery).map((item) => item.user_id);
+  if (expected && (expected.length !== assignments.length ||
+    expected.some(({ user_id }, index) => user_id !== assignments[index]))) throw new CoManagedSharedWorkError();
+  if (!canReadOthers && !assignments.includes(actor.userId)) throw new CoManagedSharedWorkError();
+  const { redactedFields } = await authorizeCoManagedLocalRecord(trx, actor, subject, 'user_schedule', 'read', {
+    ...source.record, id: row.entry_id, ownerUserId: assignments.length === 1 ? assignments[0] : undefined, assignedUserIds: assignments,
+  });
+  return { row, assignments, source, redactedFields };
 }
 
 /** API and native detail readers share actual schedule, assignee and source

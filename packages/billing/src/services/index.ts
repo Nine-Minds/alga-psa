@@ -12,7 +12,23 @@ export {
 } from './invoiceBillingRecipientService';
 export { ensureInvoiceEmailLinks } from './ensureInvoiceEmailLinks';
 export { BillingEngine } from '../lib/billing/billingEngine';
-export { recalculateQuoteFinancials } from './quoteCalculationService';
+export { recalculateQuoteFinancials, resolveQuoteItemTaxesIfIncluded } from './quoteCalculationService';
+export { getClientIdFromPortalUser, hasClientBillingReadPermission } from './clientPortalAccess';
+export {
+  decideQuote,
+  listQuoteDecisions,
+  authorizePortalUserForQuote,
+  type DecideQuoteInput,
+  type QuoteDecisionAction,
+  type QuoteDecisionActor,
+  type QuoteDecisionContext,
+  type QuoteDecisionForbiddenReason,
+  type QuoteDecisionMethod,
+  type QuoteDecisionResult,
+  type QuoteDecisionSelections,
+  type QuoteDecisionSigner,
+  type PortalQuoteAccessResult,
+} from './quoteDecisionService';
 export {
   PDFGenerationService,
   createPDFGenerationService,
@@ -26,6 +42,21 @@ export {
   type InvoicePdfDeliveryOptions,
 } from './invoicePdfDeliveryService';
 export {
+  finalizeLinkAcceptedQuote,
+  type FinalizeLinkAcceptedQuoteResult,
+} from './quoteAcceptanceFinalizationService';
+export {
+  notifyMspOfQuoteDecision,
+  QUOTE_DECISION_NOTIFICATION_LEDGER,
+  type QuoteDecisionNotificationInput,
+} from './quoteDecisionNotificationService';
+export {
+  enqueueQuoteDecisionMspNotification,
+  QUOTE_DECISION_MSP_NOTIFICATION_JOB,
+  type QuoteDecisionMspNotificationJobData,
+} from './quoteDecisionNotificationJob';
+export { loadQuoteAcceptance, type QuoteAcceptanceDetails } from '../lib/quoteAcceptance';
+export {
   buildQuoteConversionPreview,
   convertQuoteToDraftContract,
   convertQuoteToDraftContractAndInvoice,
@@ -36,7 +67,12 @@ export {
   type QuoteToInvoiceConversionResult,
   type QuoteToSalesOrderConversionResult,
 } from './quoteConversionService';
-export { ContractLineServiceConfigurationService } from './contractLineServiceConfigurationService';
+export {
+  ContractLineServiceConfigurationService,
+  MidPeriodTrueUpError,
+  type MidPeriodTrueUpRequest,
+  type UpdateConfigurationResult,
+} from './contractLineServiceConfigurationService';
 export { ClientContractServiceConfigurationService } from './clientContractServiceConfigurationService';
 export {
   computeEntryAmounts,
@@ -138,6 +174,31 @@ export {
   type AccountingSyncOperation
 } from './accountingSync/accountingSync.types';
 export { verifyAndCompletePublicSetup, type SetupInspection } from './publicSetupConfirmation';
+export {
+  QuoteAccessLinks,
+  QUOTE_ACCESS_TOKEN_LENGTH,
+  computeQuoteAccessExpiry,
+  hashQuoteAccessToken,
+  type IQuoteAccessLink,
+  type QuoteAccessLinkRevokeReason,
+  type QuoteAccessResolveFailure,
+  type QuoteAccessResolveResult,
+} from './quoteAccessLinks';
+export {
+  computePublicQuoteFingerprint,
+  fingerprintPublicQuoteView,
+  loadPublicQuoteView,
+  projectPublicQuote,
+  projectPublicQuoteItems,
+  recordQuoteViewedViaEmailLink,
+  resolveQuoteRecipientLocale,
+  PUBLIC_QUOTE_FIELDS,
+  PUBLIC_QUOTE_ITEM_FIELDS,
+  type PublicQuote,
+  type PublicQuoteItem,
+  type PublicQuoteLocation,
+  type PublicQuoteView,
+} from './publicQuoteView';
 
 // Label batch rendering (work tags, asset / stock-unit labels): one PDF from N authorized view models.
 export {
@@ -151,5 +212,21 @@ export type { ResolvedLabelTemplate } from '../lib/label-batch/resolveLabelTempl
 export { renderRegisteredDocumentPdf } from './registeredDocumentPdfService';
 export { LabelRenderError } from '../lib/label-batch/renderLabelBatchHtml';
 export type { LabelPrintItem } from '../lib/label-batch/renderLabelBatchHtml';
-export { LabelLayoutError } from '../lib/label-batch/layout';
-export type { LabelBatchLayout, OnePerPageLayout, GridLayout } from '../lib/label-batch/layout';
+export { LabelLayoutError, isWorksheetLabelTemplate, resolveCommonTemplatePageSize } from '../lib/label-batch/layout';
+export type { LabelBatchLayout, LabelLayoutErrorCode, OnePerPageLayout, GridLayout } from '../lib/label-batch/layout';
+export { getStandardLabelTemplateAstByCode, resolveLabelTemplateAst } from '../lib/label-template-ast/standardTemplates';
+
+export {
+  submitQuoteLinkDecision,
+  getCurrentQuoteAgreement,
+  hashQuoteAgreementText,
+  QUOTE_LINK_DECISION_LIMITS,
+  type QuoteAgreementDescriptor,
+  type QuoteLinkDecisionInput,
+  type QuoteLinkCommittedSnapshot,
+  type QuoteLinkDecisionOutcome,
+  type QuoteLinkInputProblem,
+  type QuoteLinkRequestContext,
+  type CommittedQuoteLinkDecision,
+  type QuoteLinkDecisionHooks,
+} from './quoteLinkDecisionService';

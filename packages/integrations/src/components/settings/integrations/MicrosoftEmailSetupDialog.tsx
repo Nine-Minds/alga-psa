@@ -404,22 +404,60 @@ export function MicrosoftEmailSetupDialog({
                 <Label htmlFor="microsoft-email-manual-client-secret-input">{t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })}</Label>
                 <Input id="microsoft-email-manual-client-secret-input" aria-label={t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })} type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} />
               </div>
-              <div className="space-y-2 md:col-span-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="microsoft-email-manual-redirect-uri-input">{t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Redirect URI to add in Entra' })}</Label>
-                  <Button
-                    id="microsoft-email-copy-redirect-uri-button"
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void copyValue(options?.callbackUri || '', t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Redirect URI' }))}
-                    disabled={!options?.callbackUri}
-                  >
-                    <Copy className="mr-2 h-3.5 w-3.5" />
-                    {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
-                  </Button>
+              <div className="space-y-3 md:col-span-2">
+                <p className="text-xs text-muted-foreground">
+                  {t('integrations.microsoft.emailSetup.fields.redirectUrisHelp', {
+                    defaultValue: 'Register both Web redirect URIs in your Microsoft Entra app before continuing.',
+                  })}
+                </p>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="microsoft-email-manual-redirect-uri-input">
+                      {t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' })}
+                    </Label>
+                    <Button
+                      id="microsoft-email-copy-redirect-uri-button"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void copyValue(options?.callbackUri || '', t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' }))}
+                      disabled={!options?.callbackUri}
+                    >
+                      <Copy className="mr-2 h-3.5 w-3.5" />
+                      {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
+                    </Button>
+                  </div>
+                  <Input
+                    id="microsoft-email-manual-redirect-uri-input"
+                    aria-label={t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Mailbox redirect URI' })}
+                    value={options?.callbackUri || ''}
+                    readOnly
+                  />
                 </div>
-                <Input id="microsoft-email-manual-redirect-uri-input" aria-label={t('integrations.microsoft.emailSetup.fields.redirectUri', { defaultValue: 'Redirect URI to add in Entra' })} value={options?.callbackUri || ''} readOnly />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="microsoft-email-manual-setup-redirect-uri-input">
+                      {t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' })}
+                    </Label>
+                    <Button
+                      id="microsoft-email-copy-setup-redirect-uri-button"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void copyValue(options?.setupCallbackUri || '', t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' }))}
+                      disabled={!options?.setupCallbackUri}
+                    >
+                      <Copy className="mr-2 h-3.5 w-3.5" />
+                      {t('integrations.microsoft.emailSetup.actions.copy', { defaultValue: 'Copy' })}
+                    </Button>
+                  </div>
+                  <Input
+                    id="microsoft-email-manual-setup-redirect-uri-input"
+                    aria-label={t('integrations.microsoft.emailSetup.fields.setupRedirectUri', { defaultValue: 'Admin consent / setup redirect URI' })}
+                    value={options?.setupCallbackUri || ''}
+                    readOnly
+                  />
+                </div>
               </div>
             </div>
           ) : (

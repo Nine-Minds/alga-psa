@@ -38,10 +38,15 @@
  */
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
-import type { ISO8601String, IClientContractLine } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
+import type { BillingCycleType, ISO8601String, IClientContractLine } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db'; // Assuming needed if trx doesn't carry tenant context reliably
 import { toPlainDate, toISODate, toCalendarDateString } from '@alga-psa/core';
 import { BucketUsageError } from './bucketUsageErrors';
+import { canonicalCadenceName, effectiveBillingCadence } from './clientCadenceFrequencyRule';
+import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
+import { dbDateObjectToDateOnly } from './dbDateOnly';
+import { resolveRecurringLineSchedule } from './recurringLineSchedule';
 import {
     computeWeightedMinutes,
     type AfterHoursRule,
@@ -95,13 +100,25 @@ function toBucketNumber(value: DbNumeric, fieldName: string): number {
     return normalized;
 }
 
-interface PeriodInfo {
+/** One usage window and the cadence it was stepped out on. */
+interface UsageWindow {
     periodStart: Temporal.PlainDate;
     periodEnd: Temporal.PlainDate;
-    planId: string;
     billingFrequency: string; // e.g., 'monthly', 'quarterly', 'annually'
-    source: 'recurring_service_period' | 'plan_anchor';
+}
+
+interface PeriodInfo extends UsageWindow {
+    planId: string;
+    source: 'recurring_service_period' | 'client_schedule' | 'plan_anchor';
     recurringScheduleKey: string | null;
+    /**
+     * The window the line's STORED frequency would have produced, set only when
+     * it differs from the cadence the line is billed on. A bucket on a preserved
+     * legacy mismatch recorded its usage on this window before the billed
+     * cadence was read here, and those rows have to keep it — see
+     * {@link resolveRecordedUsageWindow}.
+     */
+    storedFrequencyWindow: UsageWindow | null;
 }
 
 /**
@@ -427,6 +444,10 @@ async function calculatePeriod(
     const clientPlanQuery = db.table('client_contracts as cc');
     db.tenantJoin(clientPlanQuery, 'contracts as ct', 'ct.contract_id', 'cc.contract_id');
     db.tenantJoin(clientPlanQuery, 'contract_lines as cl', 'cl.contract_id', 'ct.contract_id');
+    // The bucket period follows the cadence the line is BILLED on, so the
+    // client's cycle is read with the plan (LEFT: a missing client row leaves the
+    // cycle unknown rather than dropping the plan).
+    db.tenantJoin(clientPlanQuery, 'clients as cli', 'cli.client_id', 'cc.client_id', { type: 'left' });
 
     const clientPlan = await clientPlanQuery
         .where('cc.client_id', clientId)
@@ -444,6 +465,8 @@ async function calculatePeriod(
             'cc.start_date',
             'cl.billing_frequency',
             'cl.cadence_owner',
+            'cli.client_id as owning_client_id',
+            'cli.billing_cycle as client_billing_cycle',
          )
         .orderBy('cc.start_date', 'desc')
         .first<{
@@ -453,12 +476,28 @@ async function calculatePeriod(
             start_date: ISO8601String;
             billing_frequency: string;
             cadence_owner: 'client' | 'contract' | null;
+            owning_client_id: string | null;
+            client_billing_cycle: string | null;
         } | undefined>();
 
     if (!clientPlan) {
         console.warn(`[calculatePeriod] No active contract line found. tenant=${tenant}, clientId=${clientId}, contractLineId=${contractLineId}, date=${date}, targetDateISO=${targetDateISO}`);
         return null;
     }
+
+    /**
+     * The cadence this line actually bills on, from the SHARED resolution every
+     * other reader uses: under client cadence the engine derives the periods from
+     * `clients.billing_cycle` and never reads `contract_lines.billing_frequency`,
+     * so a preserved legacy mismatch (quarterly stored on a monthly client) would
+     * otherwise give this module quarterly bucket windows and a quarterly
+     * rollover lookup while the engine, the screens and the simulator all use the
+     * client's month. Under contract cadence the line's own frequency governs, as
+     * before.
+     */
+    const billedFrequency =
+        effectiveBillingCadence(clientPlan, clientPlan.client_billing_cycle)
+        ?? clientPlan.billing_frequency;
 
     const recurringObligation = {
         obligationId: clientPlan.cadence_owner === 'contract'
@@ -502,69 +541,324 @@ async function calculatePeriod(
             periodStart,
             periodEnd,
             planId: clientPlan.contract_line_id,
-            billingFrequency: clientPlan.billing_frequency,
+            billingFrequency: billedFrequency,
             source: 'recurring_service_period',
             recurringScheduleKey: matchingRecurringServicePeriod.schedule_key,
+            // Recorded bucket windows still take precedence over this window.
+            storedFrequencyWindow: null,
         };
     }
 
     const planStartDate = toPlainDate(clientPlan.start_date);
-    const frequency = clientPlan.billing_frequency;
+    let frequency = billedFrequency;
 
-    let periodStart: Temporal.PlainDate;
-    let periodEnd: Temporal.PlainDate;
-
-    // Calculate period based on frequency, anchored to the plan's start date
+    let billedWindow: UsageWindow | null;
+    let storedFrequencyWindow: UsageWindow | null;
     try {
-        switch (frequency) {
-            case 'monthly': {
-                const monthsDiff = targetDate.since(planStartDate, { largestUnit: 'month' }).months;
-                periodStart = planStartDate.add({ months: monthsDiff });
-                periodEnd = periodStart.add({ months: 1 }).subtract({ days: 1 });
-                break;
+        if (recurringObligation.cadenceOwner === 'client') {
+            if (!clientPlan.owning_client_id) {
+                throw new Error('Client not found');
             }
-            case 'quarterly': {
-                const monthsDiff = targetDate.since(planStartDate, { largestUnit: 'month' }).months;
-                const quartersDiff = Math.floor(monthsDiff / 3);
-                periodStart = planStartDate.add({ months: quartersDiff * 3 });
-                periodEnd = periodStart.add({ months: 3 }).subtract({ days: 1 });
-                break;
+            const schedule = await resolveRecurringLineSchedule(trx, tenant, {
+                clientId,
+                clientCycle: (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType,
+            });
+            frequency = schedule.billingCycle;
+            // Use an existing window from the canonical client calendar first.
+            // Otherwise use the same anchor/default rules as client invoicing;
+            // the assignment start must never become a client schedule anchor.
+            const cycleQuery = () => db.table('client_billing_cycles')
+                .where({ client_id: clientId, is_active: true })
+                .andWhere('period_start_date', '<=', targetDateISO)
+                .andWhere('period_end_date', '>', targetDateISO)
+                .orderBy('period_start_date', 'desc');
+            let cycle = await cycleQuery().where({ billing_profile_id: schedule.billingProfileId })
+                .first<{ period_start_date: ISO8601String; period_end_date: ISO8601String }>();
+            // Pre-profile windows belong only to the default invoice calendar.
+            if (!cycle && schedule.isDefaultProfile) {
+                cycle = await cycleQuery().where({ billing_profile_id: null }).first();
             }
-            case 'annually': {
-                const yearsDiff = targetDate.since(planStartDate, { largestUnit: 'year' }).years;
-                periodStart = planStartDate.add({ years: yearsDiff });
-                periodEnd = periodStart.add({ years: 1 }).subtract({ days: 1 });
-                break;
+            if (cycle) {
+                billedWindow = {
+                    periodStart: toPlainDate(cycle.period_start_date),
+                    periodEnd: toPlainDate(cycle.period_end_date).subtract({ days: 1 }),
+                    billingFrequency: frequency,
+                };
+            } else {
+                const settings = await db.table('client_billing_settings')
+                    .where({ client_id: clientId })
+                    .select('billing_cycle_anchor_day_of_month', 'billing_cycle_anchor_month_of_year',
+                        'billing_cycle_anchor_day_of_week', 'billing_cycle_anchor_reference_date')
+                    .first();
+                const billingCycle = schedule.billingCycle;
+                const referenceDate = settings?.billing_cycle_anchor_reference_date;
+                const anchor = normalizeAnchorSettingsForCycle(billingCycle, {
+                    dayOfMonth: settings?.billing_cycle_anchor_day_of_month,
+                    monthOfYear: settings?.billing_cycle_anchor_month_of_year,
+                    dayOfWeek: settings?.billing_cycle_anchor_day_of_week,
+                    referenceDate: referenceDate instanceof Date
+                        ? `${dbDateObjectToDateOnly(referenceDate)}T00:00:00Z`
+                        : referenceDate ?? null,
+                });
+                let reference = targetDate;
+                const rolling = (billingCycle === 'weekly' && !anchor.dayOfWeek)
+                    || (billingCycle === 'bi-weekly' && !anchor.referenceDate);
+                if (rolling) {
+                    const previousQuery = () => db.table('client_billing_cycles')
+                        .where({ client_id: clientId, is_active: true })
+                        .andWhere('period_end_date', '<=', targetDateISO)
+                        .orderBy('period_end_date', 'desc');
+                    let previous = await previousQuery()
+                        .where({ billing_profile_id: schedule.billingProfileId }).first();
+                    if (!previous && schedule.isDefaultProfile) {
+                        previous = await previousQuery().where({ billing_profile_id: null }).first();
+                    }
+                    if (previous) {
+                        // Cycle creation continues from the last exclusive end,
+                        // including when the previous window was a partial one.
+                        const previousEnd = toPlainDate(previous.period_end_date);
+                        const days = billingCycle === 'weekly' ? 7 : 14;
+                        const elapsed = previousEnd.until(targetDate).days;
+                        reference = previousEnd.add({ days: Math.floor(elapsed / days) * days });
+                    }
+                }
+                const period = getBillingPeriodForDate(`${reference}T00:00:00Z`, billingCycle, anchor);
+                billedWindow = {
+                    periodStart: toPlainDate(period.periodStartDate),
+                    periodEnd: toPlainDate(period.periodEndDate).subtract({ days: 1 }),
+                    billingFrequency: billingCycle,
+                };
             }
-            default:
-                throw new BucketUsageError(
-                    'UNSUPPORTED_BILLING_FREQUENCY',
-                    `Unsupported billing frequency for bucket period calculation: ${frequency}`,
-                    {
-                        tenant,
-                        clientId,
-                        serviceCatalogId: contractLineId,
-                        contractLineId,
-                        billingFrequency: frequency,
-                        date: targetDateISO,
-                    },
-                );
+        } else {
+            billedWindow = derivePlanAnchorWindow(planStartDate, targetDate, frequency);
         }
+        // A preserved legacy mismatch bills on the client's cycle but recorded
+        // its bucket usage on the stored frequency's window, so that window is
+        // carried alongside for the identity check the caller makes.
+        const storedFrequency = canonicalCadenceName(clientPlan.billing_frequency);
+        storedFrequencyWindow = storedFrequency !== null && storedFrequency !== canonicalCadenceName(frequency)
+            ? derivePlanAnchorWindow(planStartDate, targetDate, storedFrequency)
+            : null;
     } catch (error) {
         console.error(`[calculatePeriod] Error calculating period dates: ${error}`);
         throw error;
     }
 
-    console.debug(`[calculatePeriod] Calculated period: start=${periodStart.toString()}, end=${periodEnd.toString()}`);
+    if (!billedWindow) {
+        throw new BucketUsageError(
+            'UNSUPPORTED_BILLING_FREQUENCY',
+            `Unsupported billing frequency for bucket period calculation: ${frequency}`,
+            {
+                tenant,
+                clientId,
+                serviceCatalogId: contractLineId,
+                contractLineId,
+                billingFrequency: frequency,
+                date: targetDateISO,
+            },
+        );
+    }
+
+    console.debug(`[calculatePeriod] Calculated period: start=${billedWindow.periodStart.toString()}, end=${billedWindow.periodEnd.toString()}`);
 
     return {
-        periodStart,
-        periodEnd,
+        ...billedWindow,
         planId: clientPlan.contract_line_id,
-        billingFrequency: frequency,
-        source: 'plan_anchor',
+        source: recurringObligation.cadenceOwner === 'client' ? 'client_schedule' : 'plan_anchor',
         recurringScheduleKey: null,
+        storedFrequencyWindow,
     };
+}
+
+/**
+ * The window of `frequency` that contains `targetDate`, stepped out from the
+ * plan's start date. Null for a cadence this module cannot step.
+ *
+ * Used for contract cadence and recovering recorded legacy usage windows only.
+ * New client-cadence windows are calculated from the client's schedule above.
+ */
+function derivePlanAnchorWindow(
+    planStartDate: Temporal.PlainDate,
+    targetDate: Temporal.PlainDate,
+    frequency: string,
+): UsageWindow | null {
+    const stepMonths = (monthsPerPeriod: number): UsageWindow => {
+        // Whole-month durations truncate toward zero before the anchor. Use
+        // calendar months, then compare the actual boundary to include dates
+        // before a recovered history anchor (including partial months).
+        const monthsDiff = (targetDate.year - planStartDate.year) * 12
+            + targetDate.month - planStartDate.month;
+        let periodsDiff = Math.floor(monthsDiff / monthsPerPeriod);
+        let periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+        if (Temporal.PlainDate.compare(periodStart, targetDate) > 0) {
+            periodsDiff -= 1;
+            periodStart = planStartDate.add({ months: periodsDiff * monthsPerPeriod });
+        }
+        // Derive both boundaries from the anchor: adding to a constrained
+        // February date would lose a month-end or leap-day anchor.
+        const nextPeriodStart = planStartDate.add({ months: (periodsDiff + 1) * monthsPerPeriod });
+        return {
+            periodStart,
+            periodEnd: nextPeriodStart.subtract({ days: 1 }),
+            billingFrequency: frequency,
+        };
+    };
+
+    switch (frequency) {
+        case 'weekly':
+        case 'bi-weekly':
+        case 'bi_weekly': {
+            const daysPerPeriod = frequency === 'weekly' ? 7 : 14;
+            const daysDiff = targetDate.since(planStartDate, { largestUnit: 'day' }).days;
+            const periodsDiff = Math.floor(daysDiff / daysPerPeriod);
+            const periodStart = planStartDate.add({ days: periodsDiff * daysPerPeriod });
+            return {
+                periodStart,
+                periodEnd: periodStart.add({ days: daysPerPeriod }).subtract({ days: 1 }),
+                billingFrequency: frequency,
+            };
+        }
+        case 'monthly':
+            return stepMonths(1);
+        case 'quarterly':
+            return stepMonths(3);
+        case 'semi-annually':
+        case 'semi_annually':
+            return stepMonths(6);
+        case 'annually':
+            return stepMonths(12);
+        default:
+            return null;
+    }
+}
+
+/**
+ * The start of the period immediately before `periodStart` on a given cadence.
+ *
+ * Rollover steps back exactly one period, and a client-cadence line stores the
+ * CLIENT's billing cycle, so every cycle a client can be billed on has to be
+ * here — not just monthly/quarterly/annually. Returns null for a cadence this
+ * module does not know, so the caller raises its own typed error.
+ */
+function previousPeriodStartFor(
+    periodStart: Temporal.PlainDate,
+    billingFrequency: string,
+): Temporal.PlainDate | null {
+    switch (billingFrequency) {
+        case 'weekly':
+            return periodStart.subtract({ days: 7 });
+        case 'bi-weekly':
+        case 'bi_weekly':
+            return periodStart.subtract({ days: 14 });
+        case 'monthly':
+            return periodStart.subtract({ months: 1 });
+        case 'quarterly':
+            return periodStart.subtract({ months: 3 });
+        case 'semi-annually':
+        case 'semi_annually':
+            return periodStart.subtract({ months: 6 });
+        case 'annually':
+            return periodStart.subtract({ years: 1 });
+        default:
+            return null;
+    }
+}
+
+/**
+ * Keeps a bucket on the usage window its minutes are already recorded on.
+ *
+ * A client-cadence line whose stored frequency differs from its client's cycle
+ * is BILLED on the cycle — the engine never reads the stored label — so the
+ * bucket window follows the cycle too. But rows written before that reading was
+ * corrected carry the stored frequency's window, and `bucket_usage` is unique on
+ * (tenant, bucket_id, period_start): recomputing the window over them would
+ * either collide with such a row (aborting the time entry save that reconciles
+ * the draw) or open a second record across days already counted. So a recorded
+ * window that covers the date is reused exactly as it stands, and while any
+ * recorded row still overlaps the cycle's window the bucket keeps recording on
+ * the established window. Contiguous plan-anchored history keeps that window
+ * until usage has a gap; allowance and invoice periods can remain misaligned. This check also runs after the stored
+ * frequency is confirmed as the client's cycle: the recorded dates, not the
+ * current frequency label, determine whether history needs protecting.
+ */
+async function resolveRecordedUsageWindow(
+    db: ReturnType<typeof tenantDb>,
+    tenant: string,
+    bucketId: string,
+    targetDate: Temporal.PlainDate,
+    billedWindow: UsageWindow,
+    storedFrequencyWindow: UsageWindow | null,
+): Promise<{ reuse: IBucketUsage; window?: undefined } | { reuse?: undefined; window: UsageWindow }> {
+    const overlappingRecords = await db.table('bucket_usage')
+        .where({ tenant, bucket_id: bucketId })
+        .andWhere('period_start', '<=', toISODate(billedWindow.periodEnd))
+        .andWhere('period_end', '>=', toISODate(billedWindow.periodStart))
+        .orderBy('period_start', 'asc')
+        .select('*');
+
+    const covering = (overlappingRecords as IBucketUsage[]).find((record) => {
+        const recordStart = toPlainDate(record.period_start);
+        const recordEnd = toPlainDate(record.period_end);
+        return Temporal.PlainDate.compare(recordStart, targetDate) <= 0
+            && Temporal.PlainDate.compare(targetDate, recordEnd) <= 0;
+    });
+
+    if (covering) {
+        console.debug(`[findOrCreateCurrentBucketUsageRecord] Reusing recorded usage window ${covering.period_start} — ${covering.period_end} for bucket ${bucketId}`);
+        return { reuse: covering };
+    }
+
+    if (overlappingRecords.length > 0) {
+        // A label confirmation may have erased the old frequency. Recover its
+        // window from recorded boundaries instead of opening the client period
+        // over existing usage (e.g. a quarter over January's monthly bucket).
+        let establishedWindow = storedFrequencyWindow;
+        if (!establishedWindow) {
+            const lastRecord = overlappingRecords[overlappingRecords.length - 1] as IBucketUsage;
+            const anchor = toPlainDate(lastRecord.period_start);
+            const end = toPlainDate(lastRecord.period_end);
+            const frequency = ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']
+                .find((candidate) => derivePlanAnchorWindow(anchor, anchor, candidate)?.periodEnd.equals(end));
+            if (frequency) {
+                establishedWindow = derivePlanAnchorWindow(anchor, targetDate, frequency);
+            } else {
+                // A clipped first period cannot identify a cadence. Continue
+                // after recorded history, clipped to this invoice window. The
+                // containment and overlap checks below still protect every row.
+                const lastEnd = (overlappingRecords as IBucketUsage[])
+                    .map((record) => toPlainDate(record.period_end))
+                    .reduce((latest, value) => Temporal.PlainDate.compare(value, latest) > 0 ? value : latest);
+                establishedWindow = {
+                    periodStart: lastEnd.add({ days: 1 }),
+                    periodEnd: billedWindow.periodEnd,
+                    billingFrequency: billedWindow.billingFrequency,
+                };
+            }
+        }
+
+        // Check the entire proposed window, including dates outside the billed
+        // window. Never create a second usage record over recorded minutes.
+        const conflicts = establishedWindow
+            ? await db.table('bucket_usage')
+                .where({ tenant, bucket_id: bucketId })
+                .andWhere('period_start', '<=', toISODate(establishedWindow.periodEnd))
+                .andWhere('period_end', '>=', toISODate(establishedWindow.periodStart))
+                .select('*')
+            : overlappingRecords;
+        if (!establishedWindow
+            || Temporal.PlainDate.compare(establishedWindow.periodStart, targetDate) > 0
+            || Temporal.PlainDate.compare(targetDate, establishedWindow.periodEnd) > 0
+            || conflicts.length > 0) {
+            throw new BucketUsageError(
+                'BUCKET_USAGE_PERIOD_CONFLICT',
+                `Cannot open a bucket usage period over recorded history for bucket ${bucketId}`,
+                { tenant, bucketId, date: toISODate(targetDate) },
+            );
+        }
+        return { window: establishedWindow };
+    }
+
+    return { window: billedWindow };
 }
 
 
@@ -615,9 +909,8 @@ export async function findOrCreateCurrentBucketUsageRecord(
         );
     }
 
-    const { periodStart, periodEnd, billingFrequency, source, recurringScheduleKey } = periodInfo;
-    const periodStartISO = toISODate(periodStart);
-    const periodEndISO = toISODate(periodEnd);
+    let { source, recurringScheduleKey } = periodInfo;
+    let { periodStart, periodEnd, billingFrequency } = periodInfo;
 
     const db = tenantDb(trx, tenant);
 
@@ -626,8 +919,8 @@ export async function findOrCreateCurrentBucketUsageRecord(
         .where({
             tenant,
             bucket_id: draw.bucketId,
-            period_start: periodStartISO,
-            period_end: periodEndISO,
+            period_start: toISODate(periodStart),
+            period_end: toISODate(periodEnd),
         })
         .first<IBucketUsage | undefined>();
 
@@ -635,12 +928,45 @@ export async function findOrCreateCurrentBucketUsageRecord(
         return existingRecord;
     }
 
+    // 3b. History survives frequency confirmation and service-period changes.
+    const recorded = await resolveRecordedUsageWindow(
+        db,
+        tenant,
+        draw.bucketId,
+        toPlainDate(date),
+        periodInfo,
+        periodInfo.storedFrequencyWindow,
+    );
+    if (recorded.reuse) {
+        return recorded.reuse;
+    }
+    if (!recorded.window.periodStart.equals(periodStart) || !recorded.window.periodEnd.equals(periodEnd)) {
+        // Rollover must follow the established usage cadence too.
+        source = 'plan_anchor';
+        recurringScheduleKey = null;
+    }
+    ({ periodStart, periodEnd, billingFrequency } = recorded.window);
+
+    const periodStartISO = toISODate(periodStart);
+    const periodEndISO = toISODate(periodEnd);
+
     let rolledOverMinutes = 0;
 
     // 4. Calculate Rollover Minutes if Enabled (pool totals from contract_line_buckets)
     if (draw.allowRollover) {
         let prevPeriodEnd: Temporal.PlainDate;
         let prevPeriodStart: Temporal.PlainDate;
+        const previousPeriodStartOrThrow = (): Temporal.PlainDate => {
+            const previous = previousPeriodStartFor(periodStart, billingFrequency);
+            if (previous === null) {
+                throw new BucketUsageError(
+                    'UNSUPPORTED_BILLING_FREQUENCY',
+                    `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
+                    { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
+                );
+            }
+            return previous;
+        };
 
         try {
             if (source === 'recurring_service_period' && recurringScheduleKey) {
@@ -667,45 +993,11 @@ export async function findOrCreateCurrentBucketUsageRecord(
                     prevPeriodEnd = toPlainDate(previousRecurringServicePeriod.service_period_end).subtract({ days: 1 });
                 } else {
                     prevPeriodEnd = periodStart.subtract({ days: 1 });
-                    switch (billingFrequency) {
-                        case 'monthly':
-                            prevPeriodStart = periodStart.subtract({ months: 1 });
-                            break;
-                        case 'quarterly':
-                            prevPeriodStart = periodStart.subtract({ months: 3 });
-                            break;
-                        case 'annually':
-                            prevPeriodStart = periodStart.subtract({ years: 1 });
-                            break;
-                        default:
-                            throw new BucketUsageError(
-                                'UNSUPPORTED_BILLING_FREQUENCY',
-                                `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
-                                { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
-                            );
-                    }
+                    prevPeriodStart = previousPeriodStartOrThrow();
                 }
             } else {
-                switch (billingFrequency) {
-                    case 'monthly':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ months: 1 });
-                        break;
-                    case 'quarterly':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ months: 3 });
-                        break;
-                    case 'annually':
-                        prevPeriodEnd = periodStart.subtract({ days: 1 });
-                        prevPeriodStart = periodStart.subtract({ years: 1 });
-                        break;
-                    default:
-                        throw new BucketUsageError(
-                            'UNSUPPORTED_BILLING_FREQUENCY',
-                            `Unsupported billing frequency encountered during rollover calculation: ${billingFrequency}`,
-                            { tenant, clientId, contractLineId: draw.contractLineId, serviceCatalogId, billingFrequency, date },
-                        );
-                }
+                prevPeriodEnd = periodStart.subtract({ days: 1 });
+                prevPeriodStart = previousPeriodStartOrThrow();
             }
         } catch (error) {
             console.error(`Error calculating previous period dates: ${error}`);
@@ -723,7 +1015,18 @@ export async function findOrCreateCurrentBucketUsageRecord(
                 period_start: prevPeriodStartISO,
                 period_end: prevPeriodEndISO,
             })
-            .first<IBucketUsage | undefined>();
+            .first<IBucketUsage | undefined>()
+            // A preserved allowance can start on the old cadence. Its closing
+            // boundary, not a start derived from the new cadence, establishes
+            // adjacency. Do not carry allowance across an unrecorded gap.
+            ?? await db.table('bucket_usage')
+                .where({
+                    tenant,
+                    bucket_id: draw.bucketId,
+                    period_end: toISODate(periodStart.subtract({ days: 1 })),
+                })
+                .orderBy('period_start', 'desc')
+                .first<IBucketUsage | undefined>();
 
         if (previousRecord) {
             const totalMinutesInPeriod = draw.totalMinutes;
@@ -947,6 +1250,7 @@ export async function reconcileBucketUsageRecord(
        // are explicit members of another pool); members override the multiplier.
        const entries = await db.table('time_entries')
            .where({ tenant, contract_line_id })
+           .whereRaw(commercialTimeEntrySql('time_entries'))
            .where('start_time', '>=', periodStartTs)
            .where('start_time', '<', periodEndExclusive)
            .select('entry_id', 'service_id', 'start_time', 'end_time', 'billable_duration');
@@ -975,6 +1279,7 @@ export async function reconcileBucketUsageRecord(
        if (serviceIds.length > 0) {
            const entries = await db.table('time_entries')
                .where({ tenant, contract_line_id })
+               .whereRaw(commercialTimeEntrySql('time_entries'))
                .whereIn('service_id', serviceIds)
                .where('start_time', '>=', periodStartTs)
                .where('start_time', '<', periodEndExclusive)
@@ -1135,6 +1440,7 @@ export async function computePoolContributionsByService(
     if (isLineScoped || memberServiceIds.length > 0) {
         const entriesQuery = db.table('time_entries')
             .where({ tenant, contract_line_id: opts.contractLineId })
+            .whereRaw(commercialTimeEntrySql('time_entries'))
             .where('start_time', '>=', opts.periodStart)
             .where('start_time', '<', opts.periodEndExclusive);
         if (!isLineScoped) {

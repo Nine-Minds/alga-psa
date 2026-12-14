@@ -25,6 +25,8 @@ const createTenantKnexMock = vi.fn();
 
 const getHuduIntegrationMock = vi.fn();
 const upsertHuduIntegrationMock = vi.fn();
+const connectHuduIntegrationMock = vi.fn();
+const clearHuduReferenceCacheForTenantMock = vi.fn();
 const setHuduIntegrationActiveMock = vi.fn();
 const touchHuduIntegrationLastSyncedMock = vi.fn();
 
@@ -58,8 +60,13 @@ vi.mock('server/src/lib/db', () => ({
 vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
+  connectHuduIntegration: connectHuduIntegrationMock,
   setHuduIntegrationActive: setHuduIntegrationActiveMock,
   touchHuduIntegrationLastSynced: touchHuduIntegrationLastSyncedMock,
+}));
+
+vi.mock('@ee/lib/integrations/hudu/referenceData', () => ({
+  clearHuduReferenceCacheForTenant: clearHuduReferenceCacheForTenantMock,
 }));
 
 vi.mock('@ee/lib/integrations/hudu/huduClient', () => ({
@@ -111,6 +118,17 @@ beforeEach(() => {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }));
+  connectHuduIntegrationMock.mockImplementation(async (_knex, tenant, input) => ({
+    tenant,
+    integration_id: 'integration-1',
+    base_url: input.baseUrl ?? null,
+    is_active: true,
+    connected_at: input.connectedAt ?? null,
+    last_synced_at: null,
+    settings: { password_access: input.passwordAccess === true },
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }));
   setHuduIntegrationActiveMock.mockResolvedValue(undefined);
 
   validateConnectionMock.mockResolvedValue(validResult);
@@ -128,16 +146,19 @@ describe('T023: connectHudu', () => {
     });
     expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_api_key', API_KEY);
     expect(setTenantSecretMock).toHaveBeenCalledWith(TENANT, 'hudu_base_url', BASE_URL);
-    expect(upsertHuduIntegrationMock).toHaveBeenCalledWith(
+    // The sync settings are MERGED, never replaced: a rotated key must not wipe
+    // contact_sync / kb_sync / the layout map (one jsonb statement, no read-then-write).
+    expect(connectHuduIntegrationMock).toHaveBeenCalledWith(
       knexCallableMock,
       TENANT,
-      expect.objectContaining({
-        base_url: BASE_URL,
-        is_active: true,
-        connected_at: expect.any(String),
-        settings: { password_access: true },
-      })
+      {
+        baseUrl: BASE_URL,
+        connectedAt: expect.any(String),
+        passwordAccess: true,
+        resetInstanceScopedSettings: false,
+      }
     );
+    expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
     // Candidate creds are validated against the live instance before storing.
     expect(huduClientConstructorSpy).toHaveBeenCalledWith(
       expect.objectContaining({ credentials: { apiKey: API_KEY, baseUrl: BASE_URL } })
@@ -156,7 +177,38 @@ describe('T023: connectHudu', () => {
       errorKind: 'invalid_key',
     });
     expect(setTenantSecretMock).not.toHaveBeenCalled();
-    expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
+    expect(connectHuduIntegrationMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the settings when the key is rotated on the same base URL', async () => {
+    getHuduIntegrationMock.mockResolvedValue({ base_url: `${BASE_URL}/`, settings: { kb_sync: { enabled: true } } });
+    const { connectHudu } = await importActions();
+
+    const result = await connectHudu({ baseUrl: BASE_URL, apiKey: 'rotated-key' });
+
+    expect(result).toMatchObject({ success: true, data: { instanceChanged: false } });
+    expect(connectHuduIntegrationMock).toHaveBeenCalledWith(
+      knexCallableMock,
+      TENANT,
+      expect.objectContaining({ resetInstanceScopedSettings: false })
+    );
+    expect(clearHuduReferenceCacheForTenantMock).not.toHaveBeenCalled();
+  });
+
+  it('drops the instance-scoped settings when the base URL names a different Hudu', async () => {
+    getHuduIntegrationMock.mockResolvedValue({ base_url: BASE_URL, settings: { kb_sync: { enabled: true } } });
+    const { connectHudu } = await importActions();
+
+    const result = await connectHudu({ baseUrl: 'https://other.example.com', apiKey: 'other-key' });
+
+    expect(result).toMatchObject({ success: true, data: { instanceChanged: true } });
+    expect(connectHuduIntegrationMock).toHaveBeenCalledWith(
+      knexCallableMock,
+      TENANT,
+      expect.objectContaining({ resetInstanceScopedSettings: true })
+    );
+    // Cached lists were fetched under the old instance's credentials.
+    expect(clearHuduReferenceCacheForTenantMock).toHaveBeenCalledWith(TENANT);
   });
 
   it('reuses the stored api key only when the input keeps the stored base URL', async () => {
@@ -218,7 +270,7 @@ describe('T024: testHuduConnection', () => {
     expect(result).toEqual({ success: true, data: { connected: true, passwordAccess: true } });
     // Candidate validation must not persist anything.
     expect(setTenantSecretMock).not.toHaveBeenCalled();
-    expect(upsertHuduIntegrationMock).not.toHaveBeenCalled();
+    expect(connectHuduIntegrationMock).not.toHaveBeenCalled();
   });
 
   it('returns a typed error shape for invalid credentials', async () => {

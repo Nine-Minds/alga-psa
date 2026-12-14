@@ -405,6 +405,7 @@
     "editChecklistItem": "Checklistenpunkt bearbeiten",
     "removeChecklistItem": "Checklistenpunkt entfernen",
     "tagsTitle": "Tags",
+    "noTagsAvailable": "Keine Projektaufgaben-Tags verfügbar",
     "checklistTitle": "Checkliste",
     "createFromTicket": "Aus Ticket erstellen",
     "deletingTitle": "Aufgabe löschen",
@@ -2274,5 +2275,6 @@
         "inventoryStock": "Sie benötigen Inventarzugriff, um Lagerbestände einzusehen."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Zurück zu gemeinsamen Aufgaben"
 }

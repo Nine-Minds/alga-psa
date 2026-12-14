@@ -2,10 +2,12 @@ import React from 'react';
 import { cache } from 'react';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { Suspense } from 'react';
 import { TicketDetailsSkeleton } from '@alga-psa/tickets/components/ticket/TicketDetailsSkeleton';
 import { getSurveyTicketSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
-import AssociatedAssets from '@alga-psa/assets/components/AssociatedAssets';
+import AssociatedAssets from '@/components/tickets/TicketAssociatedAssets';
+import { TicketQuarantineBanner } from '@alga-psa/integrations/components/email/admin/TicketQuarantineBanner';
 import MspTicketDetailsContainerClient from '@alga-psa/msp-composition/tickets/MspTicketDetailsContainerClient';
 
 import { getTicketById } from '@alga-psa/tickets/actions/ticketActions';
@@ -24,7 +26,7 @@ import { getTicketAutoCloseState } from '@alga-psa/tickets/actions/close-rules/c
 import { getTicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { listTicketMaterials } from '@alga-psa/tickets/actions/materialCatalogActions';
 import { hasAdminSettingsViewAccess } from '@alga-psa/tickets/components/ticket/commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '@alga-psa/tickets/lib/ticketScreenBootstrap';
 import { getAdjacentTicketIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { parseReturnFilters, DEFAULT_TICKET_LIST_FILTERS } from '@alga-psa/tickets/lib/ticketFilterUtils';
 import { listEntityAssets } from '@alga-psa/assets/actions/assetActions';
@@ -32,14 +34,21 @@ import { unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErr
 import { getLinkedTasksForTicketAction } from '@alga-psa/projects/actions/projectTaskActions';
 import { findTagsByEntityId, isTagActionError } from '@alga-psa/tags/actions';
 import { getTeams, isTeamActionError } from '@alga-psa/teams/actions';
+import { isActivityOnMyList } from '@alga-psa/user-activities/actions';
 import { fetchTimeEntriesForTicket } from '@alga-psa/scheduling/actions/timeEntryTicketActions';
 import { AIChatContextBoundary } from '@product/chat/context';
 import { getCurrentTenantProduct } from '@/lib/productAccess';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { createTenantKnex, isCoManagedWorkspace } from '@alga-psa/db';
+import { runGatedPreloads, gatedPreload } from '@alga-psa/tickets/lib/ticketPreloads';
+import { TicketCapabilitiesProvider } from '@alga-psa/tickets/components/ticket/TicketCapabilitiesProvider';
+import { getViewerTicketCapabilities } from '@/lib/tickets/ticketViewerCapabilities';
+import { getWorkspaceReadOnly } from '@/lib/co-managed/workspaceReadOnly';
 import { CoManagedLocalTicketDataSourceProvider } from '@/components/co-managed/CoManagedLocalTicketDataSourceProvider';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
+
+type StreamOf = NonNullable<TicketScreenBootstrap['streams']>;
 
 const getCachedTicket = cache((id: string) => getTicketById(id));
 
@@ -124,6 +133,18 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
   }
 
   try {
+    // The viewer's capability set, derived once. It gates every preload below and is handed to the client
+    // data source, so what the server reads and what the screen shows cannot disagree.
+    const capabilities = await getViewerTicketCapabilities();
+
+    // Gated reads the first paint awaits. A capability that is off never starts its loader.
+    const firstPaintPreloads = runGatedPreloads(capabilities, {
+      surveySummary: gatedPreload('survey', () => (isAlgaDesk ? Promise.resolve(null) : getSurveyTicketSummary(id)).catch((error) => {
+        console.error('[TicketDetailsPage] Failed to load survey summary', error);
+        return null;
+      }), null),
+    });
+
     // Everything the first paint needs, gathered in ONE parallel batch so the
     // client renders without any fetch-on-mount requests.
     const [
@@ -137,12 +158,11 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       teams,
       displaySettings,
       tags,
+      onMyActivityList,
+      canCreateContact,
     ] = await Promise.all([
-      getConsolidatedTicketData(id),
-      (isAlgaDesk ? Promise.resolve(null) : getSurveyTicketSummary(id)).catch((error) => {
-        console.error('[TicketDetailsPage] Failed to load survey summary', error);
-        return null;
-      }),
+      getConsolidatedTicketData(id, capabilities),
+      firstPaintPreloads.surveySummary,
       getTicketLayoutPreference().catch(() => null),
       getTicketChecklistItems(id).catch(() => null),
       getTicketExternalLinks(id).catch(() => null),
@@ -151,6 +171,12 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       getTeams().catch(() => null),
       getTicketingDisplaySettings().catch(() => null),
       findTagsByEntityId(id, 'ticket').catch(() => null),
+      // The hero's personal "My group" chip (MSP only): answered here so it is on the first paint
+      // rather than popping in above the hero form once a client check returns.
+      isAlgaDesk ? Promise.resolve(null) : isActivityOnMyList('ticket', id).catch(() => null),
+      // `contact:create` for the contact picker's "Add new": the same rbac check the contact create action
+      // enforces, resolved in this batch so the button is on the first paint. null on error -> client fallback.
+      hasPermission(user, 'contact', 'create').catch(() => null),
     ]);
 
     const ticketDataError = getActionErrorMessage(ticketData);
@@ -171,6 +197,20 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     const commentIds = (ticketData.comments ?? [])
       .map((comment: { comment_id?: string | null }) => comment.comment_id)
       .filter((commentId: string | null | undefined): commentId is string => Boolean(commentId));
+    // Gated streams: declared with the capability that backs each, started only when it is on.
+    const streamPreloads = runGatedPreloads(capabilities, {
+      scheduleEntries: gatedPreload('scheduling', () => (isAlgaDesk ? Promise.resolve([]) : getTicketScheduleEntries(id))
+        .then((entries) => isReturnedActionError(entries) ? [] : entries)
+        .catch(() => []), [] as Awaited<StreamOf['scheduleEntries']>),
+      billingRollup: gatedPreload('billing', () => (isAlgaDesk ? Promise.resolve(null) : getTicketBillingRollup(id))
+        .then((rollup) => isReturnedActionError(rollup) ? null : rollup)
+        .catch(() => null), null as Awaited<StreamOf['billingRollup']>),
+      materials: gatedPreload('materials', () => listTicketMaterials(id).catch(() => []),
+        [] as Awaited<StreamOf['materials']>),
+      interactions: gatedPreload('interactions', () => getTicketInteractions(id, { limit: 5 })
+        .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
+        .catch(() => []), [] as Awaited<StreamOf['interactions']>),
+    });
     const bootstrap: TicketScreenBootstrap = {
       layoutPreference: safeLayoutPreference,
       checklistItems,
@@ -178,9 +218,12 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
       autoCloseState,
       canViewCommentMetadataDebug: permissions ? hasAdminSettingsViewAccess(permissions) : null,
       canManageWorkflows: permissions ? hasWorkflowManageAccess(permissions) : null,
+      canCreateContact,
+      canApplyChecklistTemplates: permissions ? hasChecklistTemplateApplyAccess(permissions) : null,
       teams: safeTeams,
       displaySettings,
       tags: safeTags,
+      onMyActivityList: typeof onMyActivityList === 'boolean' ? onMyActivityList : null,
       streams: {
         timelineEntries: getTicketTimelineEntries(id, {
           order: 'asc',
@@ -193,21 +236,12 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
           ? getCommentsReactionsBatch(commentIds)
           : Promise.resolve({ reactions: {}, userNames: {} })
         ).catch(() => ({ reactions: {}, userNames: {} })),
-        scheduleEntries: (isAlgaDesk ? Promise.resolve([]) : getTicketScheduleEntries(id))
-          .then((entries) => isReturnedActionError(entries) ? [] : entries)
-          .catch(() => []),
-        interactions: getTicketInteractions(id, { limit: 5 })
-          .then((interactions) => isReturnedActionError(interactions) ? [] : interactions)
-          .catch(() => []),
-        billingRollup: (isAlgaDesk ? Promise.resolve(null) : getTicketBillingRollup(id))
-          .then((rollup) => isReturnedActionError(rollup) ? null : rollup)
-          .catch(() => null),
+        ...streamPreloads,
         slaPolicyName: (ticketData.ticket?.sla_policy_id
           ? getTicketSlaPolicyName(id).then((result) => isReturnedActionError(result) ? null : result.policyName ?? null)
           : Promise.resolve(null)
         ).catch(() => null),
         timeEntries: fetchTimeEntriesForTicket(id).catch(() => null),
-        materials: listTicketMaterials(id).catch(() => []),
         adjacentTickets: getAdjacentTicketIds(
           id,
           returnFiltersParam ? parseReturnFilters(returnFiltersParam) : DEFAULT_TICKET_LIST_FILTERS,
@@ -235,9 +269,15 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
     
     // A co_managed workspace's own tickets get the audience-aware conversation; the check is
     // one cheap lookup that is false for every other tenant, which renders exactly as before.
+    // An ended or lapsed workspace is read-only: the provider sets `screen.readOnly`, which freezes
+    // every field and removes the pure-write actions (delete, duplicate, workflow, create-task).
+    // Other entry points to the ticket detail (client/contact drawers) do not pass through here;
+    // the write choke point still refuses writes there.
     const { knex: workspaceKnex } = await createTenantKnex(user.tenant);
     const coManaged = await isCoManagedWorkspace(workspaceKnex, user.tenant);
+    const workspaceReadOnly = coManaged ? await getWorkspaceReadOnly() : false;
     const detailsClient = (
+      <TicketCapabilitiesProvider capabilities={capabilities}>
       <MspTicketDetailsContainerClient
         ticketData={ticketData as any}
         surveySummary={surveySummary ?? null}
@@ -246,12 +286,15 @@ export default async function TicketDetailsPage({ params, searchParams }: Ticket
         bootstrap={bootstrap}
         linkedTasksStream={linkedTasksStream}
       />
+      </TicketCapabilitiesProvider>
     );
     const detailsContent = (
       <div id="ticket-details-container" className="bg-[rgb(var(--color-app-ground))]">
+        {/* MSP-side only (this route is /msp/*; the action also rejects client users). */}
+        {!isAlgaDesk ? <TicketQuarantineBanner ticketId={id} /> : null}
         <Suspense fallback={<TicketDetailsSkeleton />}>
           {coManaged
-            ? <CoManagedLocalTicketDataSourceProvider ticketId={id}>{detailsClient}</CoManagedLocalTicketDataSourceProvider>
+            ? <CoManagedLocalTicketDataSourceProvider ticketId={id} readOnly={workspaceReadOnly}>{detailsClient}</CoManagedLocalTicketDataSourceProvider>
             : detailsClient}
         </Suspense>
       </div>

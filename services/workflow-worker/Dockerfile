@@ -21,6 +21,7 @@ COPY package.json package-lock.json ./
 # Copy all workspace package.json files to set up the dependency tree
 COPY ee/packages/workflows/package.json ./ee/packages/workflows/
 COPY ee/temporal-workflows/package.json ./ee/temporal-workflows/
+COPY ee/server/package.json ./ee/server/
 COPY packages/ee/package.json ./packages/ee/
 COPY shared/package.json ./shared/
 COPY services/workflow-worker/package.json ./services/workflow-worker/
@@ -52,11 +53,15 @@ COPY packages/inventory/package.json ./packages/inventory/
 COPY packages/jobs/package.json ./packages/jobs/
 COPY packages/licensing/package.json ./packages/licensing/
 COPY packages/list-views/package.json ./packages/list-views/
+COPY packages/migration-connectors/package.json ./packages/migration-connectors/
+COPY packages/migration-sdk/package.json ./packages/migration-sdk/
+COPY packages/migration-spec/package.json ./packages/migration-spec/
 COPY packages/notifications/package.json ./packages/notifications/
 COPY packages/opportunities/package.json ./packages/opportunities/
 COPY packages/predicates/package.json ./packages/predicates/
 COPY packages/projects/package.json ./packages/projects/
 COPY packages/reference-data/package.json ./packages/reference-data/
+COPY packages/reporting/package.json ./packages/reporting/
 COPY packages/scheduling/package.json ./packages/scheduling/
 COPY packages/search/package.json ./packages/search/
 COPY packages/sla/package.json ./packages/sla/
@@ -74,6 +79,7 @@ COPY packages/workflow-streams/package.json ./packages/workflow-streams/
 RUN npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm install --include-workspace-root \
   --workspace=@alga-psa/workflows \
   --workspace=temporal-workflows \
+  --workspace=sebastian-ee \
   --workspace=@alga-psa/ee-stubs \
   --workspace=@alga-psa/shared \
   --workspace=workflow-worker \
@@ -92,8 +98,7 @@ RUN npm config set legacy-peer-deps true && PUPPETEER_SKIP_DOWNLOAD=true npm ins
   --workspace=@alga-psa/email \
   --workspace=@alga-psa/opportunities \
   --workspace=@alga-psa/predicates \
-  --workspace=@alga-psa/ui \
-  && npm install --no-save openai@^4.104.0
+  --workspace=@alga-psa/ui
 
 # Copy source code for shared + server workspaces
 COPY ee/packages/workflows/ ./ee/packages/workflows/
@@ -201,4 +206,14 @@ WORKDIR /app
 COPY --from=builder /app /app
 
 ENV NODE_ENV=production
+
+# Run as the unprivileged node user (uid 1000). The /app tree stays root-owned
+# and read-only to the process. /run/secrets must be owned by the running uid so
+# the filesystem secret provider can write tenant secrets below it, and
+# /data/files is the local file-storage root (mount the files volume here).
+RUN install -d -o 1000 -g 1000 -m 0700 /run/secrets && \
+    install -d -o 1000 -g 1000 -m 0755 /data/files
+
+USER 1000:1000
+
 ENTRYPOINT ["/app/entrypoint.sh"]

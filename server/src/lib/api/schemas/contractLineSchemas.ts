@@ -11,6 +11,7 @@ import {
   baseFilterSchema,
   booleanTransform,
   dateSchema,
+  isoDateSchema,
   numberTransform,
   bulkDeleteSchema,
   bulkUpdateSchema
@@ -84,11 +85,26 @@ const baseContractLineSchema = z.object({
   // Advance is only valid for Fixed lines; the service rejects it for Hourly/Usage with a 400
   // (ContractLineTimingNotAllowedError). Without this key zod would silently drop the field.
   billing_timing: z.enum(['arrears', 'advance']).optional(),
+
+  // Invoice text for a Fixed bundle row: title (blank = line name) and a muted subtitle.
+  invoice_line_description: z.string().max(500).nullable().optional(),
+  invoice_line_subtitle: z.string().max(500).nullable().optional(),
   
-  // Hourly plan specific fields (deprecated for Hourly type)
+  // hourly_rate is per-service; the minimum and rounding are contract-line-level.
+  // 0 means "no minimum" / "no rounding", which is what the contract UI allows.
+  // Both are whole minutes: the columns are integers, so a fraction is refused
+  // here rather than failing the write.
   hourly_rate: z.number().min(0).optional(),
-  minimum_billable_time: z.number().min(0).optional(),
-  round_up_to_nearest: z.number().min(1).optional(),
+  minimum_billable_time: z
+    .number()
+    .int('Minimum billable time must be a whole number of minutes')
+    .min(0, 'Minimum billable time cannot be negative')
+    .optional(),
+  round_up_to_nearest: z
+    .number()
+    .int('Round up to nearest must be a whole number of minutes')
+    .min(0, 'Round up to nearest cannot be negative')
+    .optional(),
   
   // Plan-wide overtime and after-hours settings
   enable_overtime: z.boolean().optional(),
@@ -106,7 +122,13 @@ const baseContractLineSchema = z.object({
   prepaid_block: prepaidBlockConfigSchema.nullable().optional()
 });
 
-// Create contract line schema
+// Create contract line schema.
+//
+// Deliberately no `contract_id`: this route only authors a line that belongs to
+// no contract, so it has no owning client and no billing cycle a requested
+// billing_frequency could diverge from. The client-cadence frequency rule runs
+// where a line reaches a client-owned contract instead — the copy, template and
+// assignment routes, and the attach check for an ownerless line.
 export const createContractLineSchema = baseContractLineSchema.refine(data => {
   // Validation: If overtime is enabled, rate and threshold must be provided
   if (data.enable_overtime && (!data.overtime_rate || !data.overtime_threshold)) {
@@ -133,6 +155,8 @@ export const contractLineResponseSchema = z.object({
   service_category: z.string().nullable(),
   contract_line_type: planTypeSchema,
   cadence_owner: cadenceOwnerSchema,
+  invoice_line_description: z.string().nullable().optional(),
+  invoice_line_subtitle: z.string().nullable().optional(),
   hourly_rate: z.number().nullable(),
   minimum_billable_time: z.number().nullable(),
   round_up_to_nearest: z.number().nullable(),
@@ -350,6 +374,12 @@ export const addServiceToPlanSchema = z.object({
   ]).optional()
 });
 
+// Calendar date, YYYY-MM-DD, that actually exists
+const dateOnlyStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format').refine((value) => {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}, 'Not a valid calendar date');
+
 // Update service in plan
 export const updatePlanServiceSchema = z.object({
   quantity: z.number().min(0).optional(),
@@ -367,7 +397,32 @@ export const updatePlanServiceSchema = z.object({
     z.object({ base_rate_basis: fixedBaseRateBasisSchema.optional() })
   ).optional(),
   rate_tiers: z.array(createRateTierSchema).optional(),
-  user_type_rates: z.array(createUserTypeRateSchema).optional()
+  user_type_rates: z.array(createUserTypeRateSchema).optional(),
+  // Dated mid-period quantity true-up (quantity only; see docs/api/contract-line-mid-period-true-ups.md)
+  allow_mid_period: z.boolean().optional(),
+  mid_period_effective_date: dateOnlyStringSchema.optional(),
+  effective_period_start: dateOnlyStringSchema.optional(),
+  expected_version: z.number().int().min(1).optional(),
+  idempotency_key: z.string().min(1).max(255).optional()
+}).superRefine((value, ctx) => {
+  if (!value.allow_mid_period) return;
+  if (value.quantity === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['quantity'], message: 'quantity is required when allow_mid_period is true' });
+  }
+  if (value.mid_period_effective_date === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['mid_period_effective_date'], message: 'mid_period_effective_date is required when allow_mid_period is true' });
+  }
+  const priceFields: Array<[string, boolean]> = [
+    ['custom_rate', value.custom_rate !== undefined],
+    ['type_config', value.type_config !== undefined && Object.values(value.type_config as Record<string, unknown>).some((v) => v !== undefined)],
+    ['rate_tiers', value.rate_tiers !== undefined],
+    ['user_type_rates', value.user_type_rates !== undefined],
+  ];
+  for (const [field, present] of priceFields) {
+    if (present) {
+      ctx.addIssue({ code: 'custom', path: [field], message: `Mid-period changes accept quantity only; remove ${field}` });
+    }
+  }
 });
 
 // Service with configuration response
@@ -399,19 +454,65 @@ export const planServiceWithConfigResponseSchema = z.object({
 
 // Contract
 // `client_id` is the owning client per the public v1 contract; `owner_client_id`
-// remains accepted as an internal alias. At least one must be supplied. The
-// create/update shape is strict so unsupported fields are rejected, not silently
-// stripped (which would hide caller data loss).
+// remains accepted as an internal alias. At least one must be supplied. A contract
+// without a client assignment (client_contracts row) is invisible in the product UI,
+// so create REQUIRES the client and writes the assignment in the same transaction
+// (there is deliberately no unassigned-contract create path). The create/update shape
+// is strict so unsupported fields are rejected, not silently stripped (which would
+// hide caller data loss).
+
+// Dates on the assignment accept a full ISO datetime or a plain YYYY-MM-DD, like the UI.
+const contractDateInputSchema = z.union([z.string().datetime(), isoDateSchema]);
+
+// Terms the UI wizard stores on the client assignment (client_contracts row).
+const clientContractAssignmentTermsShape = {
+  billing_profile_id: uuidSchema.nullable().optional(),
+  renewal_mode: z.enum(['none', 'manual', 'auto']).optional(),
+  notice_period_days: z.number().int().min(0).optional(),
+  renewal_term_months: z.number().int().min(1).optional(),
+  use_tenant_renewal_defaults: z.boolean().optional(),
+  renewal_due_date_action_policy: z.enum(['queue_only', 'create_ticket']).nullable().optional(),
+  renewal_ticket_board_id: uuidSchema.nullable().optional(),
+  renewal_ticket_status_id: uuidSchema.nullable().optional(),
+  renewal_ticket_priority: z.string().nullable().optional(),
+  renewal_ticket_assignee_id: uuidSchema.nullable().optional(),
+  po_required: z.boolean().optional(),
+  po_number: z.string().max(255).nullable().optional(),
+  po_amount: z.number().min(0).nullable().optional(),
+};
+
+// Associate contract line to contract
+/**
+ * How to copy a template line whose billing frequency differs from the billing
+ * cycle of the client that owns the destination contract. A client-cadence line
+ * bills once per CLIENT period at its full rate, so the copy is never silently
+ * normalized: `contract-cadence` keeps the authored frequency and moves the line
+ * onto the contract's own schedule, `client-period` bills that rate every client
+ * period. Omitting it on a divergent copy is a 400 describing both options.
+ */
+export const divergentFrequencyResolutionSchema = z.enum(['contract-cadence', 'client-period']);
+
+export const addContractLineSchema = z.object({
+  contract_line_id: uuidSchema,
+  custom_rate: z.number().min(0).optional(),
+  display_order: z.number().min(0).optional(),
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
+});
+
 const contractCreateShape = {
   client_id: uuidSchema.optional(),
   contract_name: z.string().min(1, 'Contract name is required').max(255),
   contract_description: z.string().optional(),
   owner_client_id: uuidSchema.optional(),
   billing_frequency: billingFrequencySchema,
-  start_date: dateSchema,
-  end_date: dateSchema.nullable().optional(),
+  start_date: contractDateInputSchema,
+  end_date: contractDateInputSchema.nullable().optional(),
   status: contractStatusSchema.optional(),
-  is_active: z.boolean().optional().default(true)
+  is_active: z.boolean().optional().default(true),
+  ...clientContractAssignmentTermsShape,
+  // Contract lines attached in the same transaction as the header and assignment, using the
+  // same operation as POST /contracts/{id}/contract-lines. Any invalid line rolls back everything.
+  lines: z.array(addContractLineSchema).max(100).optional(),
 };
 
 const contractCreateObject = z.object(contractCreateShape).strict();
@@ -428,7 +529,34 @@ export const createContractSchema = contractCreateObject.superRefine((data, ctx)
   }
 });
 
-export const updateContractSchema = createUpdateSchema(contractCreateObject);
+// Header-only update. Ownership (client_id / owner_client_id) is not editable, matching the
+// UI; assignment terms are managed through /contracts/{contractId}/assignments.
+export const updateContractSchema = z.object({
+  contract_name: z.string().min(1).max(255).optional(),
+  contract_description: z.string().nullable().optional(),
+  billing_frequency: billingFrequencySchema.optional(),
+  status: contractStatusSchema.optional(),
+  is_active: z.boolean().optional(),
+}).strict();
+
+// Assignment (client_contracts row) management
+export const createContractAssignmentSchema = z.object({
+  // Defaults to the contract's owning client; must equal it when supplied.
+  client_id: uuidSchema.optional(),
+  start_date: contractDateInputSchema,
+  end_date: contractDateInputSchema.nullable().optional(),
+  // Defaults to whether the contract header itself is live (active and not draft).
+  is_active: z.boolean().optional(),
+  ...clientContractAssignmentTermsShape,
+}).strict();
+
+export const updateContractAssignmentSchema = z.object({
+  start_date: contractDateInputSchema.optional(),
+  end_date: contractDateInputSchema.nullable().optional(),
+  // `true` promotes a draft assignment AND its contract header (same as the UI "Set to Active").
+  is_active: z.boolean().optional(),
+  ...clientContractAssignmentTermsShape,
+}).strict();
 
 export const CONTRACT_START_DATE_DESCRIPTION =
   "Earliest start_date across the contract's client assignments (client_contracts); MIN ignores assignments with a null start_date. Falls back to the contract's own stored start_date only when the contract has no assignments.";
@@ -474,13 +602,6 @@ export const contractLineMappingResponseSchema = z.object({
   contract_line_type: planTypeSchema.optional()
 });
 
-// Associate contract line to contract
-export const addContractLineSchema = z.object({
-  contract_line_id: uuidSchema,
-  custom_rate: z.number().min(0).optional(),
-  display_order: z.number().min(0).optional()
-});
-
 // Update contract line relationship
 export const updateContractAssociationSchema = z.object({
   custom_rate: z.number().min(0).optional(),
@@ -500,7 +621,10 @@ export const createClientContractLineSchema = z.object({
   end_date: z.string().datetime().optional(),
   is_active: z.boolean().optional().default(true),
   custom_rate: z.number().min(0).optional(),
-  client_contract_id: uuidSchema.optional()
+  client_contract_id: uuidSchema.optional(),
+  // The assignment copies a template line onto the client's contract, so it
+  // carries the same resolution as every other template/preset copy.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 export const updateClientContractLineSchema = createUpdateSchema(createClientContractLineSchema);
@@ -779,7 +903,11 @@ export const copyContractLineSchema = z.object({
   modify_rates: z.object({
     percentage_change: z.number().optional(),
     fixed_adjustment: z.number().optional()
-  }).optional()
+  }).optional(),
+  // Copying a line whose stored frequency is not the owning client's billing
+  // cycle authors that frequency again, so the copy needs an explicit answer:
+  // bill it on the contract's own schedule, or per client billing period.
+  divergent_frequency_resolution: divergentFrequencyResolutionSchema.optional()
 });
 
 // Plan template
@@ -887,6 +1015,8 @@ export type UserTypeRateResponse = z.infer<typeof userTypeRateSchema>;
 
 export type CreateContractData = z.infer<typeof createContractSchema>;
 export type UpdateContractData = z.infer<typeof updateContractSchema>;
+export type CreateContractAssignmentData = z.infer<typeof createContractAssignmentSchema>;
+export type UpdateContractAssignmentData = z.infer<typeof updateContractAssignmentSchema>;
 export type ContractResponse = z.infer<typeof contractResponseSchema>;
 export type ContractLineMappingResponse = z.infer<typeof contractLineMappingResponseSchema>;
 export type AddContractLineData = z.infer<typeof addContractLineSchema>;

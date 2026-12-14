@@ -19,3 +19,40 @@ After strengthening those behaviors, 31 tests killed 79 mutants; three survived 
 The three survivors preserve the public result: missing instants still lead to an ineligible result after conversion fails; an invalid default timezone still falls back to UTC; and undefined and null from failed conversion are both rejected by the only caller. The uncovered array fallback requires a missing `constraints` property, which is outside the required `AuthorizationScope` type. It remains visibly uncovered, not classified as a passing test.
 
 Review new survivors against the business contract. Add behavioral assertions when a mutant changes a meaningful outcome, retain explanations for equivalent mutants, and keep uncovered behavior visible. Expanding the selected modules or changing test/runtime versions creates a new baseline; do not compare its percentage with this one as if the denominator were unchanged.
+
+## Mutation experiment for test selection
+
+Use Node 22 and the installed workspace dependencies. Run `npm run test:mutation:impact`
+from a clean checkout. The separate **Mutation test selection experiment** workflow
+runs weekly on Sunday at 06:37 UTC and supports manual dispatch. It only reports
+results. It uses no Jev credentials and adds no push or pull request check.
+
+1. A clean Vitest run records executed functions, file reads and worker durations
+   for the fixed reference suites in [impact-scope.mjs](impact-scope.mjs).
+2. Stryker mutates the listed modules in its sandbox. Each mutant runs against
+   the entire reference set with early exit disabled. The reference runner drops
+   Vitest's per-test coverage hints and rejects test filters. The evaluator checks
+   original sources, suite and test identities, completed counts and killing IDs.
+3. The [shadow selector](../../docs/reference/test-impact.md) gets the original
+   file and line range for each mutant and the clean baseline. A plan detects a
+   mutation if it includes any test file that killed it. This estimates selection
+   assuming the same tests would fail in isolation. No historical failures or
+   model votes are used in the experiment.
+
+Review `reports/mutation/impact/summary.md` for detection and cost per plan and
+misses by module. In `selection.json`, look up a missed ID in `details` to compare
+the plans with the files that caught it. Match that ID in `mutation.json` for
+the operator, replacement and failing assertions. Actions retains the artifact
+for 30 days.
+
+Only completed kills enter the detection denominator. Survivors are candidates
+for test improvements or equivalent changes. Both kills and survivors contribute
+to the worker-time estimate. Timeouts, uncovered mutants and errors are separate
+outcomes. Repeated changes to a single function are correlated. Six focused
+suites give an initial comparison, not an estimate for all production changes.
+Use real failing revisions to assess transfer to the server suite.
+
+To change the experiment, edit the module and suite lists together. Add any
+additional source dependencies to the sandbox and resolve workspace imports in
+the experiment's Vitest config. Keep the reference set independent of selector
+predictions. Compare results on the same scope and review new survivors.

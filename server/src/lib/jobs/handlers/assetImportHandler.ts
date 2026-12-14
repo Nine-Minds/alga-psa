@@ -14,6 +14,11 @@ import type { DuplicateDetectionStrategy, FieldMapping, ImportErrorSummary } fro
 import { JobService } from 'server/src/services/job.service';
 import { JobStatus } from 'server/src/types/job';
 import { runWithTenant } from '@/lib/db';
+import { getConnection } from '@/lib/db/db';
+import { withTransaction } from '@alga-psa/db';
+import { runAsJobActingUser } from './jobActingUser';
+import { checkOut, isAssetCheckoutError } from '@alga-psa/shared/models/assetCheckoutModel';
+import { AssetHolderResolver, type ResolvedImportHolder } from '@/lib/imports/assetHolderResolver';
 import { ImportJobItemStatus } from '../../../types/imports.types';
 import { CsvImporter } from '@/lib/imports/CsvImporter';
 
@@ -42,6 +47,16 @@ const registry = ImportRegistry.getInstance();
 registerDefaultImporters(registry);
 
 export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promise<void> {
+  // Background execution has no session, but rows are created through the withAuth
+  // `createAsset` action: run the whole job as the user who approved the import. Doing it
+  // here covers every runner (pg-boss scheduler and the job handler registry).
+  await runAsJobActingUser(
+    { jobName: 'asset_import', tenantId: job.data.tenantId, userId: job.data.userId },
+    () => runAssetImportJob(job),
+  );
+}
+
+async function runAssetImportJob(job: Job<AssetImportJobData>): Promise<void> {
   const { tenantId, userId, importJobId, jobServiceId } = job.data;
   if (!tenantId) {
     throw new Error('tenantId is required in job payload');
@@ -124,6 +139,17 @@ export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promis
       }
 
       const errorMap = new Map<string, ErrorAccumulatorEntry>();
+      const addError = (field: string, message: string) => {
+        const key = `${field}::${message}`;
+        const existing = errorMap.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          errorMap.set(key, { field, sampleMessage: message, count: 1 });
+        }
+      };
+      const knex = await getConnection(tenantId);
+      const holderResolver = new AssetHolderResolver(knex, tenantId);
 
       for (const record of parsedRecords) {
         processedRows += 1;
@@ -186,6 +212,30 @@ export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promis
 
         const mapped = mappingResult.mapped;
 
+        // Optional holder columns: resolve (and pre-check the engine's holder rules) before the
+        // asset exists, so a bad holder fails the row without leaving an unheld asset behind.
+        // Duplicate rows never reach this point: they are skipped above, not updated, so no
+        // checkout is attempted for matched/duplicate rows.
+        const holderResolution = await holderResolver.resolve(record, mapped, effectiveClientId);
+        if (holderResolution.error) {
+          errorRows += 1;
+          addError(holderResolution.error.field ?? '_row', holderResolution.error.message);
+          await importManager.addJobItem(tenantId, importJobId, {
+            externalId,
+            sourceData,
+            status: 'error',
+            errorMessage: holderResolution.error.message
+          });
+          await importManager.updateJobStats(tenantId, importJobId, {
+            processedRows,
+            createdRows,
+            duplicateRows,
+            errorRows
+          });
+          continue;
+        }
+        const importHolder: ResolvedImportHolder | null = holderResolution.resolved;
+
         const assetType = String(mapped.asset_type ?? 'unknown').toLowerCase() as CreateAssetRequest['asset_type'];
         const assetName =
           String(mapped.name ?? sourceData['Device Name'] ?? sourceData['Computer Name'] ?? sourceData['Device Hostname'] ?? `Imported Asset ${record.rowNumber}`).trim() || `Imported Asset ${record.rowNumber}`;
@@ -193,14 +243,9 @@ export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promis
         const purchaseDate = mapped.purchase_date ? String(mapped.purchase_date) : undefined;
         const warrantyEndDate = mapped.warranty_end_date ? String(mapped.warranty_end_date) : undefined;
 
-        const candidateTags = [
-          mapped.asset_tag,
-          serialNumber,
-          externalId,
-          `${importJobId}-${record.rowNumber}`
-        ].map((value) => (value ? String(value).trim() : null));
-
-        const assetTag = candidateTags.find((value) => value && value.length > 0) ?? `import-${record.rowNumber}`;
+        // Only a mapped physical tag is imported as the tag. Serial numbers
+        // and source row identifiers remain separate identity fields.
+        const assetTag = typeof mapped.asset_tag === 'string' ? mapped.asset_tag : '';
 
         const assetData: CreateAssetRequest = {
           asset_type: assetType,
@@ -215,6 +260,12 @@ export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promis
 
         try {
           const asset = await createAsset(assetData);
+          if (!('asset_id' in asset && asset.asset_id)) {
+            // createAsset returns (rather than throws) expected failures such as validation
+            // or permission errors: surface their message on the row instead of a generic one.
+            const returned = asset as { actionError?: string; permissionError?: string };
+            throw new Error(returned.actionError ?? returned.permissionError ?? 'Asset was not created');
+          }
           createdRows += 1;
 
           const sourceHash = computeRecordHash(sourceData);
@@ -232,12 +283,48 @@ export async function handleAssetImportJob(job: Job<AssetImportJobData>): Promis
             }
           });
 
+          // Check the new asset out through the engine (ledger, holder/location columns,
+          // effective contact, history and events). This runs in its own transaction, after
+          // createAsset has committed: createAsset owns its transaction, post-commit events and
+          // authorization, so it cannot be joined. If the checkout fails here (e.g. a race
+          // since the pre-check above), the asset stays created WITHOUT a holder; the row is
+          // counted as created and also as an error, and the job item carries the message.
+          let checkoutError: string | null = null;
+          if (importHolder?.holder) {
+            const holder = importHolder.holder;
+            try {
+              await withTransaction(knex, (trx) =>
+                checkOut(
+                  trx,
+                  tenantId,
+                  { kind: 'asset', id: asset.asset_id },
+                  holder,
+                  {
+                    source: 'import',
+                    expectedCheckinAt: importHolder.expectedCheckinAt,
+                    actorUserId: userId,
+                  }
+                )
+              );
+            } catch (checkoutErr) {
+              checkoutError = `Asset created but checkout failed: ${
+                checkoutErr instanceof Error ? checkoutErr.message : 'unknown error'
+              }`;
+              if (!isAssetCheckoutError(checkoutErr)) {
+                console.error('[AssetImportJob] Unexpected checkout failure', importJobId, externalId, checkoutErr);
+              }
+              errorRows += 1;
+              addError('_checkout', checkoutError);
+            }
+          }
+
           await importManager.addJobItem(tenantId, importJobId, {
             externalId,
             assetId: asset.asset_id,
             sourceData,
             status: 'created',
-            mappedData: { assetId: asset.asset_id, assetTag }
+            mappedData: { assetId: asset.asset_id, assetTag },
+            errorMessage: checkoutError
           });
         } catch (err) {
           errorRows += 1;

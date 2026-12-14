@@ -12,6 +12,7 @@
  */
 import type { Knex } from 'knex';
 import { sharedWorkSeam } from '@alga-psa/shared/utils/sharedWorkSeam';
+import type { IScheduleEntry } from '@alga-psa/types';
 
 /** Authenticated home identity, supplied by an auth adapter and never by request bodies. */
 export type SharedWorkActor =

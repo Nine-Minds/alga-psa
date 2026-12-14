@@ -157,6 +157,9 @@
         "ghost": "ghost usage",
         "rmaAging": "rma aging",
         "rmaClient": "replacement",
+        "rmaVendorReturnOverdue": "overdue vendor return",
+        "rmaVendorReturnApproaching": "vendor return due soon",
+        "rmaVendorReturn": "overdue vendor return",
         "priceCreep": "price creep",
         "billCreep": "bill creep",
         "billsOverdue": "overdue bills",
@@ -177,6 +180,9 @@
         "ghostTech": "closed {{count}} hardware tickets, no parts billed",
         "rmaVendor": "owes credit — no response {{days}} days",
         "rmaClient": "replacement unit still owed",
+        "rmaVendorReturnOverdue": "vendor return due {{date}} — {{days}}d overdue",
+        "rmaVendorReturnApproaching": "vendor return due {{date}} — {{days}}d remaining",
+        "rmaVendorReturn": "vendor return due {{date}} — {{days}}d overdue",
         "priceCreepSo": "still priced at old cost",
         "priceCreepQuotes": "{{count}} open quote(s) now below current cost",
         "priceCreepBill": "bill exceeds matching PO",
@@ -199,6 +205,7 @@
         "ghostTech": "est. materials exposure from closed hardware tickets",
         "rmaVendor": "{{ref}} · oldest open receivable",
         "rmaClient": "{{ref}} · {{service}} · due in {{days}}d",
+        "rmaVendorReturn": "{{ref}} · vendor return deadline",
         "priceCreepSo": "{{so}} · margin exposure if fulfilled as-is",
         "priceCreepQuotes": "quote(s): {{numbers}}",
         "priceCreepBill": "{{bill}} · flagged vs matching PO",
@@ -483,6 +490,7 @@
       "recordInvalid": "One of the selected landed-cost records is no longer valid. Please refresh and try again."
     },
     "loaners": {
+      "alreadyCheckedOut": "This unit's linked asset is already checked out. Check it in before loaning it out.",
       "cannotLoanOut": "This unit can't be loaned out.",
       "cannotLoanOutStatus": {
         "allocated": "This unit can't be loaned out — it's currently Allocated.",
@@ -497,7 +505,12 @@
       "clientRequired": "Choose a client before loaning out the unit.",
       "conflict": "This loaner update conflicts with an existing record. Refresh and try again.",
       "dueDateInvalid": "Choose a valid due date.",
+      "holderClientMismatch": "The selected contact doesn't belong to the chosen client or this unit's owner.",
+      "holderNotFound": "The selected client or contact could not be found. Refresh and try again.",
       "invalidReferenceUnitClient": "That doesn't look like a valid record reference. Pick the unit and client from the lists.",
+      "invalidStockLocation": "The selected return location is invalid or inactive. Choose another location.",
+      "missingDefaultCompany": "Configure a default company in Settings before loaning out MSP stock.",
+      "noOpenCheckout": "No open loan checkout exists for this unit. Refresh and try again.",
       "notOnLoan": "This unit isn't out on loan.",
       "notOnLoanStatus": {
         "allocated": "This unit isn't out on loan — it's currently Allocated.",
@@ -510,7 +523,8 @@
         "returned": "This unit isn't out on loan — it's currently Returned."
       },
       "recordInvalid": "One of the selected loaner records is no longer valid. Refresh and try again.",
-      "returnLocationRequired": "Choose a return location."
+      "returnLocationRequired": "Choose a return location.",
+      "sharedMailboxContact": "Shared mailbox contacts can't hold a loaner. Choose a person contact or leave Contact blank."
     },
     "openingBalance": {
       "conflict": "The import conflicts with existing inventory records. Validate the file again and retry.",
@@ -521,15 +535,18 @@
       "inventoryUpdate": "Permission denied: inventory update required",
       "settingsUpdate": "Permission denied: settings update required",
       "vendorCreate": "Permission denied: vendor create required",
-      "vendorUpdate": "Permission denied: vendor update required"
+      "vendorUpdate": "Permission denied: vendor update required",
+      "assetRead": "Permission denied: asset read required"
     },
     "productSettings": {
       "alreadyExists": "Inventory settings already exist for this product. Please refresh and try again.",
+      "invalidDefaultAssetOwnership": "Choose a valid default asset ownership.",
       "invalidKitPricingMode": "Choose a valid kit pricing mode.",
       "productNotFound": "Product not found. It may have been updated or deleted. Please refresh and try again.",
       "productsOnly": "Inventory can only be enabled on products.",
       "removeComponentsFirst": "Remove all kit components before clearing the kit flag.",
-      "serializedUnitsExist": "This product has serialized units. Move, retire, or remove those units before disabling serialization."
+      "serializedUnitsExist": "This product has serialized units. Move, retire, or remove those units before disabling serialization.",
+      "invalidAssetRole": "Choose a valid asset role."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "This purchase order is cancelled and cannot be edited.",
@@ -598,6 +615,7 @@
       "warrantyLocationRequired": "Choose where the device is now so it can be received back.",
       "warrantyInvalidTransition": "That step is not available in the RMA’s current status. Refresh and try again.",
       "warrantyReviewClose": "Approve or deny the claim before closing it.",
+      "warrantyWrongTrack": "This step is only for advance-replacement claims.",
       "duplicateReference": "That RMA reference or number is already in use.",
       "checkViolation": "That value is not allowed for this RMA.",
       "ticketNotFound": "Ticket not found.",
@@ -661,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Move or retire all units from this location before deactivating it.",
       "nameRequired": "Location name is required.",
       "notFound": "Location not found. It may have been updated or deleted. Please refresh and try again.",
-      "recordInvalid": "One of the selected location records is no longer valid. Please refresh and try again."
+      "recordInvalid": "One of the selected location records is no longer valid. Please refresh and try again.",
+      "clientRequired": "Select a client for a client-site stock location.",
+      "clientNotFound": "Selected client was not found. Please choose another client.",
+      "clientOnlyForClientSite": "Only client-site locations can be assigned to a client.",
+      "clientSiteCannotBeDefault": "A client-site location cannot be set as the default stock location.",
+      "cannotChangeOwnershipWithStock": "Move all stock out of this location before changing its client ownership.",
+      "cannotChangeOwnershipWithUnits": "Move or retire all units from this location before changing its client ownership.",
+      "cannotChangeOwnershipWithCheckouts": "Check in all open product checkouts from this location before changing its client ownership."
     },
     "stockUnits": {
       "conflict": "This stock-unit lookup conflicts with an existing record. Please refresh and try again.",
@@ -702,6 +727,22 @@
       "hasOpenPurchaseOrders": "Cannot deactivate a vendor with open purchase orders",
       "nameRequired": "Vendor name is required",
       "notFound": "Vendor not found"
+    },
+    "stockPools": {
+      "clientNotFound": "Client not found. It may have been deleted. Please refresh and try again.",
+      "holderClientMismatch": "Selected holder does not belong to this client.",
+      "holderNotFound": "Selected holder was not found. Please choose another holder.",
+      "inactiveLocation": "Selected location is inactive.",
+      "inactiveUser": "Selected user is inactive and cannot hold equipment.",
+      "insufficientStock": "Not enough available stock at this location.",
+      "invalidHolderKind": "Selected holder type is not allowed for this item.",
+      "invalidQuantity": "Quantity must be a positive whole number.",
+      "invalidStockLocation": "Stock location is not active for this client.",
+      "nonMspUser": "Selected user is not an MSP staff user.",
+      "productNotFound": "Product not found. Refresh and try again.",
+      "serializedProductNotSupported": "Serialized products cannot be checked out from spare-stock pools.",
+      "sharedMailboxContact": "Shared mailbox contacts cannot hold equipment.",
+      "unsupportedProductRole": "This product is not configured as an accessory, consumable, or component."
     }
   },
   "ghostUsage": {
@@ -1008,13 +1049,14 @@
     "daysOverdue": "{{n}}d overdue",
     "dueToday": "Due today",
     "dueInDays": "Due in {{n}}d",
-    "searchPlaceholder": "Search serial, MAC, client, or product",
+    "searchPlaceholder": "Search serial, MAC, client, contact, or product",
     "columns": {
       "serial": "Serial",
       "product": "Product",
       "client": "Client",
       "loaned": "Loaned",
-      "due": "Due"
+      "due": "Due",
+      "contact": "Contact"
     },
     "summary": {
       "out": "{{n}} out",
@@ -1040,8 +1082,14 @@
       "client": "Client",
       "dueDate": "Due date",
       "returnLocation": "Return to location",
-      "locationPlaceholder": "Select a location…"
-    }
+      "locationPlaceholder": "Select a location…",
+      "contact": "Contact (optional)",
+      "contactPlaceholder": "Optional — leave blank for client-level loan",
+      "contactSelectClientFirst": "Select a client first",
+      "contactLoading": "Loading contacts…",
+      "clearContact": "Clear contact"
+    },
+    "loadContactsFailed": "Couldn't load contacts for this client."
   },
   "locations": {
     "addLocation": "Add Location",
@@ -1056,7 +1104,8 @@
       "product": "Product",
       "sku": "SKU",
       "stock": "Stock",
-      "type": "Type"
+      "type": "Type",
+      "client": "Client"
     },
     "count": "{{n}} location",
     "countPlural": "{{n}} locations",
@@ -1106,13 +1155,15 @@
     "suitePlaceholder": "Suite, unit, floor (optional)",
     "title": "Stock Locations",
     "type": {
+      "clientSite": "Client site",
       "office": "Office",
       "other": "Other",
       "van": "Vehicle",
       "warehouse": "Warehouse"
     },
     "updated": "Location updated.",
-    "zipPlaceholder": "ZIP"
+    "zipPlaceholder": "ZIP",
+    "clientRequired": "Select a client for a client-site location"
   },
   "margin": {
     "columns": {
@@ -1268,7 +1319,12 @@
     "title": "Purchase Orders",
     "unnamedProduct": "Unnamed product",
     "vendorRequired": "Vendor is required",
-    "vendorsLoadError": "Couldn't load vendors."
+    "vendorsLoadError": "Couldn't load vendors.",
+    "labels": {
+      "offer": "Received {{quantity}} × {{product}}. Print labels for it?",
+      "printProduct": "Print product labels",
+      "printUnits": "Print unit labels ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "RMA case opened.",
@@ -1324,6 +1380,7 @@
       "replacementReceived": "Replacement received",
       "replacementDeployed": "Replacement deployed",
       "deadUnitOwed": "Dead unit owed",
+      "deadUnitToVendor": "Dead unit to vendor",
       "deadUnitReturned": "Dead unit returned",
       "replaced": "Replaced",
       "credited": "Credited",
@@ -1373,6 +1430,13 @@
       "noEvents": "No history yet.",
       "confirmReceived": "Confirm the device is in the office. Its custody must be in the office.",
       "confirmCredit": "Record that the vendor credited this device. The custody episode is closed as disposed.",
+      "confirmShipDeadUnit": "Ship the dead unit back to the vendor. The device in custody is recorded as with the vendor.",
+      "confirmVendorReceipt": "Confirm the vendor received the dead unit. The case is closed as resolved and the custody episode as returned to the vendor.",
+      "vendorChargeHint": "Recording this charge closes the overdue vendor return obligation. It does not record shipment or receipt.",
+      "deadUnitNotShipped": "Dead unit not yet shipped, was due {{date}}",
+      "deadUnitApproaching": "Dead unit return due soon: {{date}}",
+      "deadUnitShippedLate": "Dead unit shipped late, was due {{date}}",
+      "returnByHint": "The date the vendor needs the dead unit shipped by, counted from delivery of this replacement. Leave it as is to keep the date from approval.",
       "actions": {
         "approveStandard": "Approve (standard)",
         "approveAdvance": "Approve (advance replacement)",
@@ -1384,6 +1448,9 @@
         "recordRepair": "Record repair",
         "recordCredit": "Record vendor credit",
         "returnToClient": "Return to client",
+        "shipDeadUnitToVendor": "Ship dead unit to vendor",
+        "confirmVendorReceipt": "Vendor received dead unit",
+        "chargeVendorNonReturn": "Record vendor non-return charge",
         "close": "Close RMA"
       },
       "events": {
@@ -1397,6 +1464,9 @@
         "repairReceived": "Repair received",
         "vendorCredited": "Vendor credited",
         "returnedToClient": "Returned to client",
+        "deadUnitShipped": "Dead unit shipped to vendor",
+        "vendorReceiptConfirmed": "Vendor received dead unit",
+        "vendorNonReturnCharge": "Vendor non-return charge recorded",
         "closed": "Closed",
         "note": "Note"
       },
@@ -1433,6 +1503,9 @@
         "inboundTracking": "Inbound tracking number",
         "counterparty": "Returned to",
         "closeReason": "Closed reason",
+        "vendorChargeAmount": "Charge amount",
+        "vendorChargeCurrency": "Currency",
+        "selectCurrency": "Select currency",
         "note": "Note"
       },
       "claim": {
@@ -1472,7 +1545,8 @@
       "reopening": "Reopening…",
       "cancelSalesOrder": "Cancel sales order",
       "moreActions": "More actions",
-      "orderPdfs": "Order PDFs"
+      "orderPdfs": "Order PDFs",
+      "printLabel": "Print label"
     },
     "addSalesOrder": "Add Sales Order",
     "allocationMode": {
@@ -1579,6 +1653,9 @@
     "fromQuote": "From quote",
     "fulfillDialog": {
       "allocatedToThis": "Allocated to this order",
+      "assetOwnership": "Asset ownership",
+      "assetOwnershipClient": "Client-owned",
+      "assetOwnershipMsp": "MSP-owned",
       "hardHeldMany": "{{count}} units are hard-held by other orders and not shown.",
       "hardHeldOne": "{{count}} unit is hard-held by other orders and not shown.",
       "loadingUnits": "Loading units…",
@@ -1667,10 +1744,19 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Print label",
       "receive": "Receive"
     },
     "badge": {
-      "serial": "Serial"
+      "serial": "Serial",
+      "accessory": "Accessory",
+      "consumable": "Consumable",
+      "component": "Component"
+    },
+    "bulk": {
+      "printLabels": "Print labels",
+      "selectAll": "Select all products",
+      "selectedCount": "{{count}} selected"
     },
     "clearFilters": "Clear filters",
     "columns": {
@@ -1699,6 +1785,7 @@
     },
     "loadLocationsFailed": "Couldn't load locations.",
     "loadProductsFailed": "Couldn't load products.",
+    "linkedProductNotTracked": "That product does not track stock, so there is nothing to show here. Turn on inventory tracking for it in Billing → Products.",
     "needsAttention": "Needs attention",
     "rebuild": {
       "button": "Rebuild stock caches",
@@ -1918,6 +2005,10 @@
       "dispatched": "Dispatched",
       "received": "Received",
       "cancelled": "Cancelled"
+    },
+    "printLabels": "Print labels",
+    "labels": {
+      "noLines": "This transfer has no lines to label."
     }
   },
   "vendorBills": {
@@ -2082,5 +2173,44 @@
       "writtenOff": "Written off: "
     },
     "truncatedNotice": "Showing the most recent {{count}} events — the totals above still cover the whole period. Narrow the date range to see everything itemized."
+  },
+  "stockPools": {
+    "title": "Spare-stock pools",
+    "subtitle": "Accessories, consumables, and components held at this client’s stock locations.",
+    "loadError": "Unable to load spare-stock pools right now.",
+    "emptyTitle": "No spare stock yet",
+    "emptyDescription": "Receive accessory, consumable, or component products into this client’s stock locations to check out, issue, or install them here.",
+    "availableCount": "{{count}} available",
+    "roles": {
+      "accessories": "Accessories",
+      "consumables": "Consumables",
+      "components": "Components"
+    },
+    "columns": {
+      "product": "Product",
+      "location": "Location",
+      "onHand": "On hand",
+      "checkedOut": "Checked out"
+    },
+    "actions": {
+      "checkOut": "Check out",
+      "checkingOut": "Checking out…",
+      "issue": "Issue",
+      "issuing": "Issuing…",
+      "install": "Install",
+      "installing": "Installing…"
+    },
+    "dialog": {
+      "checkOutTitle": "Check out accessory",
+      "issueTitle": "Issue consumable",
+      "installTitle": "Install component",
+      "itemSummary": "{{product}} — {{location}} ({{available}} available)",
+      "quantityInvalid": "Enter a whole number between 1 and {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Accessory checked out.",
+      "issued": "Consumable issued.",
+      "installed": "Component installed."
+    }
   }
 }

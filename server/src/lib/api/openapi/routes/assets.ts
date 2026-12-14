@@ -16,7 +16,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       limit: zOpenApi.string().optional().describe('Page size as a query string. Must parse to 1 through 100; defaults to 25.'),
       sort: zOpenApi.string().optional().describe('Sort column. Defaults to created_at.'),
       order: zOpenApi.enum(['asc', 'desc']).optional().describe('Sort direction. Defaults to desc.'),
-      search: zOpenApi.string().optional().describe('General search filter accepted by the shared filter schema. The current AssetService.list implementation does not apply this filter.'),
+      search: zOpenApi.string().optional().describe('Case-insensitive substring match across asset_tag, name, serial_number, location, manufacturer and model. Applied to both the returned rows and the pagination total.'),
       created_from: zOpenApi.string().datetime().optional().describe('Accepted by validation, but not currently applied by AssetService.list.'),
       created_to: zOpenApi.string().datetime().optional().describe('Accepted by validation, but not currently applied by AssetService.list.'),
       updated_from: zOpenApi.string().datetime().optional().describe('Accepted by validation, but not currently applied by AssetService.list.'),
@@ -47,7 +47,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       asset_types: zOpenApi.array(AssetType).optional().describe('Filter to these asset types. Repeat the param or pass a comma-separated list.'),
       statuses: zOpenApi.array(zOpenApi.string()).optional().describe('Filter to these asset statuses. Repeat the param or pass a comma-separated list.'),
       client_ids: zOpenApi.array(zOpenApi.string().guid()).optional().describe('Filter to these client UUIDs. Repeat the param or pass a comma-separated list.'),
-      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set. Repeat the param or pass a comma-separated list.'),
+      fields: zOpenApi.array(zOpenApi.string()).optional().describe('Restrict exported columns to this set (asset fields plus holder_kind, holder_name and checkout_due_date). Repeat the param or pass a comma-separated list.'),
     }),
   );
 
@@ -61,7 +61,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetDocumentAssociationParams = registry.registerSchema(
     'AssetDocumentAssociationParams',
     zOpenApi.object({
-      associationId: zOpenApi.string().guid().describe('Document association UUID from document_associations.association_id.'),
+      associationId: zOpenApi.string().guid().describe('Asset document association UUID returned by the API; new API associations use document_associations.association_id and may also resolve asset_document_associations IDs.'),
     }),
   );
 
@@ -69,7 +69,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     'AssetDocumentAssociationRequest',
     zOpenApi.object({
       document_id: zOpenApi.string().guid().describe('Document UUID from documents.document_id to associate with the asset.'),
-      notes: zOpenApi.string().optional().describe('Optional notes stored on document_associations.notes.'),
+      notes: zOpenApi.string().optional().describe('Optional notes stored on asset_document_associations.notes.'),
     }),
   );
 
@@ -88,7 +88,8 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       client_id: zOpenApi.string().guid().describe('Client UUID from clients.client_id. Required.'),
       asset_type: AssetType.describe('Must be a built-in slug or registered custom slug; unknown slugs return 400.'),
-      asset_tag: zOpenApi.string().min(1).max(255).describe('Required tenant-specific asset tag.'),
+      asset_tag: zOpenApi.string().max(255).optional().describe('Optional physical tag. Omit or send blank to allocate from the tenant-wide asset sequence.'),
+      asset_number_reservation_id: zOpenApi.string().guid().optional().describe('Optional durable reservation to commit to this new asset.'),
       name: zOpenApi.string().min(1).max(255).describe('Required asset name.'),
       status: zOpenApi.string().min(1).describe('Required asset status.'),
       location_id: zOpenApi.string().guid().nullable().optional().describe('Optional client_locations.location_id link. Validated to belong to client_id.'),
@@ -175,24 +176,32 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetDocumentAssociationRow = registry.registerSchema(
     'AssetDocumentAssociationRow',
     zOpenApi.object({
-      association_id: zOpenApi.string().guid().describe('Primary key from document_associations.association_id.'),
-      entity_type: zOpenApi.literal('asset').describe('Entity type stored on document_associations; always asset for these routes.'),
-      entity_id: zOpenApi.string().guid().describe('Asset UUID from document_associations.entity_id.'),
-      document_id: zOpenApi.string().guid().describe('Document UUID from document_associations.document_id.'),
-      notes: zOpenApi.string().nullable().optional().describe('Optional association notes.'),
-      tenant: zOpenApi.string().guid().describe('Tenant UUID from document_associations.tenant.'),
+      association_id: zOpenApi.string().guid().describe('Association UUID from document_associations.association_id.'),
+      entity_type: zOpenApi.literal('asset').describe('Legacy entity type for this asset document association.'),
+      entity_id: zOpenApi.string().guid().describe('Legacy asset UUID field from document_associations.entity_id.'),
+      asset_id: zOpenApi.string().guid().describe('Asset UUID linked by the association.'),
+      document_id: zOpenApi.string().guid().describe('Document UUID linked by the association.'),
+      notes: zOpenApi.string().nullable().describe('Optional association notes stored on asset_document_associations.notes.'),
+      tenant: zOpenApi.string().guid().describe('Tenant UUID for the association.'),
       created_at: zOpenApi.string().datetime().optional().describe('Association creation timestamp.'),
-      original_filename: zOpenApi.string().optional().describe('Original filename from the joined documents table, present on list responses.'),
-      file_size: zOpenApi.number().optional().describe('File size in bytes from the joined documents table, present on list responses.'),
-      mime_type: zOpenApi.string().optional().describe('MIME type from the joined documents table, present on list responses.'),
-      uploaded_at: zOpenApi.string().datetime().optional().describe('Document upload timestamp from the joined documents table, present on list responses.'),
+      original_filename: zOpenApi.string().optional().describe('Legacy document filename field, included on list responses.'),
+      file_size: zOpenApi.number().nullable().optional().describe('Legacy document size field in bytes, included on list responses.'),
+      mime_type: zOpenApi.string().nullable().optional().describe('Legacy document MIME type field, included on list responses.'),
+      uploaded_at: zOpenApi.string().datetime().optional().describe('Legacy document upload timestamp field, included on list responses.'),
+      document: zOpenApi.object({
+        document_id: zOpenApi.string().guid(),
+        original_filename: zOpenApi.string(),
+        file_size: zOpenApi.number().nullable().optional(),
+        mime_type: zOpenApi.string().nullable().optional(),
+        uploaded_at: zOpenApi.string().datetime(),
+      }).optional().describe('Document details joined for list responses.'),
     }),
   );
 
   const AssetDocumentListPayload = registry.registerSchema(
     'AssetDocumentListPayload',
     zOpenApi.object({
-      data: zOpenApi.array(AssetDocumentAssociationRow).describe('Document association rows for the asset. Empty when no associations exist or the asset is not found.'),
+      data: zOpenApi.array(AssetDocumentAssociationRow).describe('Document association rows for the authorized asset.'),
       _links: zOpenApi.object({
         self: HateoasLink.optional(),
         create: HateoasLink.optional(),
@@ -216,7 +225,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetDocumentAssociationPayload = registry.registerSchema(
     'AssetDocumentAssociationPayload',
     zOpenApi.object({
-      data: AssetDocumentAssociationRow.describe('Inserted document association row returned from document_associations.returning(*).'),
+      data: AssetDocumentAssociationRow.describe('Asset document association returned by the API with notes from the asset-specific association record.'),
     }),
   );
 
@@ -232,6 +241,42 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const CheckoutHolderKind = zOpenApi.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+  const AssetOwnerSummary = registry.registerSchema(
+    'AssetOwnerSummary',
+    zOpenApi.object({
+      kind: zOpenApi.enum(['client', 'msp']).describe('Whether the asset is owned by a client or by the MSP.'),
+      client_id: zOpenApi.string().guid().describe('Owning client UUID (the tenant default client when kind is msp).'),
+      name: zOpenApi.string().nullable().describe('Owning client or MSP company display name.'),
+    }).describe('Derived owner summary for the asset (FR-M M3).'),
+  );
+
+  const AssetHolderSummary = registry.registerSchema(
+    'AssetHolderSummary',
+    zOpenApi.object({
+      kind: CheckoutHolderKind.describe('Kind of accountable holder currently holding the asset.'),
+      id: zOpenApi.string().guid().describe('Holder UUID in the corresponding entity table.'),
+      name: zOpenApi.string().nullable().describe('Display name of the holder, or null when unavailable or unreadable.'),
+      client_id: zOpenApi.string().guid().nullable().describe('Client UUID associated with the holder when applicable.'),
+    }).describe('Derived accountable holder summary for the asset (FR-M M3).'),
+  );
+
+  const AssetPhysicalLocation = registry.registerSchema(
+    'AssetPhysicalLocation',
+    zOpenApi.object({
+      source: zOpenApi.enum(['custody', 'asset']).describe('Whether the physical location comes from an open MSP custody episode or the asset record.'),
+      custody_id: zOpenApi.string().guid().nullable().describe('Open asset_custody.custody_id when source is custody; otherwise null.'),
+      custody_state: zOpenApi.enum(['in_office', 'with_vendor']).nullable().describe('Current custody state when source is custody; otherwise null.'),
+      stock_location_id: zOpenApi.string().guid().nullable().describe('Custody stock_locations.location_id when in_office; otherwise null.'),
+      stock_location_name: zOpenApi.string().nullable().describe('Custody stock location name when in_office; otherwise null.'),
+      bin: zOpenApi.string().nullable().describe('Custody shelf/bin label when in_office; otherwise null.'),
+      location_id: zOpenApi.string().guid().nullable().describe('Asset client_locations.location_id when source is asset; otherwise null.'),
+      location_name: zOpenApi.string().nullable().describe('Resolved client location name or free-text location when source is asset; otherwise null.'),
+      label: zOpenApi.string().nullable().describe('Human-readable physical location label.'),
+    }).describe('Derived physical location for the asset: open custody stock location/bin (or with_vendor), else asset location (FR-M M3).'),
+  );
+
   const AssetResource = registry.registerSchema(
     'AssetResource',
     zOpenApi.object({
@@ -241,12 +286,18 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       asset_tag: zOpenApi.string().describe('Tenant-specific asset tag.'),
       name: zOpenApi.string().describe('Asset display name.'),
       status: zOpenApi.string().describe('Asset status.'),
+      ownership: zOpenApi.enum(['client', 'msp']).optional().describe('Asset ownership from assets.ownership (client or msp).'),
+      owner: AssetOwnerSummary.nullable().optional().describe('Derived asset owner (client or MSP), separate from holder and physical_location.'),
       location_id: zOpenApi.string().guid().nullable().optional().describe('Client_locations.location_id link, when set.'),
       location: zOpenApi.string().nullable().optional().describe('Asset location, when recorded.'),
+      physical_location: AssetPhysicalLocation.nullable().optional().describe('Derived physical location (open custody episode stock location/bin or with_vendor, otherwise asset location).'),
       serial_number: zOpenApi.string().nullable().optional().describe('Asset serial number, when recorded.'),
       purchase_date: zOpenApi.string().nullable().optional().describe('Asset purchase date from assets.purchase_date.'),
       warranty_end_date: zOpenApi.string().nullable().optional().describe('Warranty end date from assets.warranty_end_date.'),
       contact_name_id: zOpenApi.string().guid().nullable().optional().describe('The contact this asset is assigned to; drives portal contact-scoped visibility.'),
+      holder_kind: CheckoutHolderKind.nullable().optional().describe('Direct holder kind from assets.holder_kind.'),
+      holder_id: zOpenApi.string().guid().nullable().optional().describe('Direct holder UUID from assets.holder_id.'),
+      holder: AssetHolderSummary.nullable().optional().describe('Derived accountable holder summary across all five holder kinds.'),
       manufacturer: zOpenApi.string().nullable().optional().describe('Hardware make from assets.manufacturer.'),
       model: zOpenApi.string().nullable().optional().describe('Hardware model from assets.model.'),
       vendor_id: zOpenApi.string().guid().nullable().optional().describe('Supplier from assets.vendor_id (inventory vendors).'),
@@ -353,7 +404,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetExportJsonPayload = registry.registerSchema(
     'AssetExportJsonPayload',
     zOpenApi.object({
-      data: zOpenApi.array(AssetResource).describe('All asset rows returned by AssetService.list with default list options. Export filters are currently not applied.'),
+      data: zOpenApi.array(AssetResource).describe('Exported asset rows after authorization and redaction. Every row also carries holder_kind (contact, user, location, asset or client), holder_name (display name of the holder, never an id) and checkout_due_date (ISO timestamp of the open checkout expected check-in); all three are empty strings when the asset has no open checkout. The CSV export has the same three columns.'),
     }),
   );
 
@@ -396,7 +447,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetRelationshipParams = registry.registerSchema(
     'AssetRelationshipParams',
     zOpenApi.object({
-      relationshipId: zOpenApi.string().guid().describe('Asset relationship UUID from asset_relationships.relationship_id.'),
+      relationshipId: zOpenApi.string().describe('Composite asset relationship identity: parent_asset_id:child_asset_id.'),
     }),
   );
 
@@ -574,9 +625,11 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
   const AssetRelationshipRow = registry.registerSchema(
     'AssetRelationshipRow',
     zOpenApi.object({
-      relationship_id: zOpenApi.string().guid().describe('Primary key from asset_relationships.relationship_id.'),
-      asset_id: zOpenApi.string().guid().describe('Source asset UUID from asset_relationships.asset_id.'),
-      related_asset_id: zOpenApi.string().guid().describe('Related asset UUID from asset_relationships.related_asset_id.'),
+      relationship_id: zOpenApi.string().describe('Composite route identity: parent_asset_id:child_asset_id.'),
+      asset_id: zOpenApi.string().guid().describe('Compatibility alias for parent_asset_id.'),
+      parent_asset_id: zOpenApi.string().guid().describe('Parent asset UUID from asset_relationships.parent_asset_id.'),
+      child_asset_id: zOpenApi.string().guid().describe('Child asset UUID from asset_relationships.child_asset_id.'),
+      related_asset_id: zOpenApi.string().guid().describe('Other endpoint asset UUID, present in relationship list responses.'),
       relationship_type: zOpenApi.string().describe('Free-form relationship type.'),
       tenant: zOpenApi.string().guid().describe('Tenant UUID from asset_relationships.tenant.'),
       created_at: zOpenApi.string().datetime().optional().describe('Relationship creation timestamp.'),
@@ -656,26 +709,25 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  // The controller returns the statistics object itself as `data` (createApiResponse); there is no nested
+  // `data` and no `_links`. Counts are over the asset rows the caller is authorized to read.
   const AssetStatsPayload = registry.registerSchema(
     'AssetStatsPayload',
     zOpenApi.object({
-      data: zOpenApi.object({
-        total_assets: zOpenApi.number().int().describe('Total asset count for the tenant.'),
-        assets_added_this_month: zOpenApi.number().int().describe('Count of assets created since the start of the current month.'),
-        average_asset_age_days: zOpenApi.number().int().nullable().describe('Rounded average age in days from purchase_date, or null when unavailable.'),
-        total_asset_value: zOpenApi.number().describe('Sum of purchase_price values, treating null as zero.'),
-        assets_by_type: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Counts grouped by assets.asset_type.'),
-        assets_by_status: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Counts grouped by assets.status.'),
-        assets_by_client: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Top client counts grouped by clients.client_name. The service limits this grouping to 10 clients.'),
-        warranty_expiring_soon: zOpenApi.number().int().describe('Count of warranties ending within 30 days.'),
-        warranty_expired: zOpenApi.number().int().describe('Count of warranties already expired.'),
-        maintenance_due: zOpenApi.number().int().describe('Count of active maintenance schedules with next_maintenance due now or earlier.'),
-        maintenance_overdue: zOpenApi.number().int().describe('Count of active maintenance schedules overdue by more than seven days.'),
-      }),
-      _links: zOpenApi.object({
-        self: HateoasLink.optional(),
-        assets: HateoasLink.optional(),
-      }).describe('Stats links. The controller currently points these at /api/v2/assets paths.'),
+      total_assets: zOpenApi.number().int().describe('Count of assets the caller can read.'),
+      deployed_assets: zOpenApi.number().int().describe('Count of readable assets whose status is a tenant asset status of kind deployable.'),
+      assets_added_this_month: zOpenApi.number().int().describe('Count of readable assets created since the start of the current UTC month.'),
+      average_asset_age_days: zOpenApi.number().int().nullable().describe('Rounded average age in days from purchase_date, or null when no readable asset has one.'),
+      asset_value_by_currency: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).optional().describe('Sum of assets.purchase_cost in minor units (cents), keyed by purchase_cost_currency. Assets without a currency count under the tenant default currency; assets with no purchase_cost are not counted; {} when no asset has a cost. Amounts in different currencies are never added together. Omitted when purchase_cost or purchase_cost_currency is redacted or closed to the caller for any readable asset.'),
+      total_asset_value: zOpenApi.number().int().optional().describe('Sum of purchase_cost in minor units (cents). Present only when every valued asset shares one currency (0 in the tenant default currency when no asset has a cost); omitted for mixed-currency inventories and whenever asset_value_by_currency is omitted.'),
+      total_asset_value_currency: zOpenApi.string().optional().describe('ISO currency code of total_asset_value. Present exactly when total_asset_value is present.'),
+      assets_by_type: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Counts grouped by assets.asset_type.'),
+      assets_by_status: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Counts grouped by assets.status; assets without a status count under "Unknown".'),
+      assets_by_client: zOpenApi.record(zOpenApi.string(), zOpenApi.number().int()).describe('Counts grouped by client name; assets without a client name count under "Unknown". Every client is included.'),
+      warranty_expiring_soon: zOpenApi.number().int().describe('Count of warranties ending within 30 days.'),
+      warranty_expired: zOpenApi.number().int().describe('Count of warranties already expired.'),
+      maintenance_due: zOpenApi.number().int().describe('Count of active maintenance schedules with next_maintenance due now or earlier.'),
+      maintenance_overdue: zOpenApi.number().int().describe('Count of active maintenance schedules overdue by more than seven days.'),
     }),
   );
 
@@ -853,7 +905,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       ...assetRouteExtensions,
       'x-rbac-resource': 'asset',
       'x-rbac-action': 'read',
-      'x-unapplied-validated-filters': ['maintenance_due', 'is_active', 'search', 'created_from', 'created_to', 'updated_from', 'updated_to'],
+      'x-unapplied-validated-filters': ['maintenance_due', 'is_active', 'created_from', 'created_to', 'updated_from', 'updated_to'],
     },
     edition: 'both',
   });
@@ -863,7 +915,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets',
     summary: 'Create asset',
     description:
-      'Creates an asset for the authenticated tenant. The request body is validated with createAssetWithExtensionSchema; client_id, asset_type, asset_tag, name, and status are required. Custom attributes are checked against the registered type schema and required fields must be present. Unknown asset_type slugs and invalid/missing required attributes return 400. AssetService.create writes the attributes map, optionally upserts extension_data, publishes ASSET_CREATED, and returns getWithDetails.',
+      'Creates an asset for the authenticated tenant. The request body is validated with createAssetWithExtensionSchema; client_id, asset_type, name, and status are required. A blank or omitted asset_tag is allocated from the tenant-wide sequence, optionally using asset_number_reservation_id. Custom attributes are checked against the registered type schema and required fields must be present. Unknown asset_type slugs and invalid/missing required attributes return 400. AssetService.create writes the attributes map, optionally upserts extension_data, publishes ASSET_CREATED, and returns getWithDetails.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -1003,7 +1055,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/documents/{associationId}',
     summary: 'Remove asset document association',
     description:
-      'Removes a document association row by document_associations.association_id for the authenticated tenant. The service deletes rows where association_id and tenant match and does not verify entity_type in this method. The controller intends to return an empty success response after deletion, but currently calls createApiResponse(null, 204) inside NextResponse.json, which can throw because JSON responses cannot use status 204 with a body.',
+      'Removes a document association by its API association ID within the authenticated tenant and verifies it belongs to an asset before authorization. The asset is resolved within the tenant before the caller’s update permission and record-level scope are checked; foreign-tenant IDs return 404. The generic document link and any asset-specific notes record are deleted together.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -1261,7 +1313,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/stats',
     summary: 'Get asset statistics',
     description:
-      'Returns tenant-scoped aggregate asset statistics including total counts, counts by type/status/client, warranty counts, and maintenance due/overdue counts. The service runs multiple aggregate queries filtered by context.tenant; assets_by_client is limited to the top 10 client names. The response links currently point at /api/v2/assets paths.',
+      'Returns aggregate statistics over the tenant assets the caller is authorized to read: total and deployed counts, counts by type/status/client, warranty counts, maintenance due/overdue counts, and asset value from purchase_cost (minor units, grouped by currency). Each asset is authorized and projected before it is counted, so fields redacted for the caller never contribute; value fields are omitted rather than reported as partial totals.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     responses: {
@@ -1443,7 +1495,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/{id}/documents',
     summary: 'List asset document associations',
     description:
-      'Returns document_associations rows for an asset in the authenticated tenant where entity_type is asset and entity_id is the path asset ID. The service joins documents to add original_filename, file_size, mime_type, and uploaded_at. It does not check whether the asset exists first, so nonexistent or cross-tenant asset IDs return 200 with an empty array. Response links currently point at /api/v2/assets paths.',
+      'Returns document associations for the asset in the authenticated tenant. Controller authorization resolves and authorizes the asset first; nonexistent or cross-tenant asset IDs return 404, while in-tenant permission denials return 403. Document details are joined from documents/external_files, legacy filename, size, MIME type, and upload-time fields remain at the response top level, and optional association notes come from asset_document_associations. Response links currently point at /api/v2/assets paths.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -1451,7 +1503,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     },
     responses: {
       200: {
-        description: 'Document associations returned successfully. Empty when no associations exist or the asset is not found.',
+        description: 'Document associations returned successfully for an authorized asset; an asset with no associations returns an empty array.',
         schema: AssetDocumentListResponse,
       },
       401: {
@@ -1471,7 +1523,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       ...assetRouteExtensions,
       'x-rbac-resource': 'asset',
       'x-rbac-action': 'read',
-      'x-no-asset-existence-check': true,
+      'x-no-asset-existence-check': false,
       'x-response-links-path-version': 'v2',
     },
     edition: 'both',
@@ -1482,7 +1534,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/{id}/documents',
     summary: 'Associate document with asset',
     description:
-      'Creates a document_associations row that links the path asset ID to the supplied document_id. The body is validated with createAssetDocumentSchema; document_id is required and notes is optional. The service inserts entity_type=asset, entity_id from the path, document_id, notes, tenant from context, and created_at, then returns the inserted row. It does not verify that the asset or document belongs to the same tenant before insert, does not set created_by, and publishes no event. Foreign-key or unique constraint errors surface through handleApiError.',
+      'Creates the tenant-scoped document link for the path asset and supplied document_id, while storing optional notes and authenticated created_by in asset_document_associations. The body is validated with createAssetDocumentSchema; document_id is required and notes is optional. Both association records are written transactionally so document workflows and the asset API stay consistent. Tenant-scoped asset and document checks run before insert; database persistence errors are surfaced through handleApiError.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: {
@@ -1718,7 +1770,8 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     'OpenAssetCustodyRequest',
     zOpenApi
       .object({
-        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for; its client must match the asset.'),
+        ticket_id: zOpenApi.string().guid().nullable().optional().describe('Ticket the equipment was received for. MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused (400 CLIENT_MISMATCH) unless transfer_to_ticket_client is true.'),
+        transfer_to_ticket_client: zOpenApi.boolean().optional().describe('Explicit opt-in with ticket_id: move a client-owned asset recorded on another client to the ticket client and receive it in one transaction. Requires asset update permission on the asset (403/PERMISSION_DENIED otherwise; nothing is changed).'),
         location_id: zOpenApi.string().guid().describe('Active stock location the item is shelved at.'),
         bin: zOpenApi.string().max(64).describe('Free-text bin or shelf label.'),
         purpose: zOpenApi.enum(['repair', 'warranty_evaluation', 'loaner_prep', 'staging']),
@@ -1766,7 +1819,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     request: { params: AssetIdParams, body: { schema: OpenCustodyRequest, description: 'Where the item is shelved and who acts next.', required: true } },
     responses: {
       201: { description: 'Custody episode opened.', schema: CustodyEnvelope },
-      400: { description: 'Validation failed (inactive location, client mismatch, invalid date).', schema: ApiErrorEnvelope },
+      400: { description: 'Validation failed (inactive location, client mismatch, invalid date). A transferable client mismatch carries details.assetId and details.transferable.', schema: ApiErrorEnvelope },
       401: { description: 'x-api-key is missing at middleware.', schema: MiddlewareUnauthorizedResponse },
       403: { description: 'Caller lacks asset update permission.', schema: ApiErrorEnvelope },
       404: { description: 'Asset not found or not readable.', schema: ApiErrorEnvelope },
@@ -2510,6 +2563,29 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
       pagination: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
     }),
   );
+  const AssetSoftwareReplaceBody = registry.registerSchema(
+    'AssetSoftwareReplaceBody',
+    zOpenApi.object({
+      software: zOpenApi.array(zOpenApi.object({
+        name: zOpenApi.string().max(500).describe('Software title. With publisher it forms the catalog identity; a title that normalizes to nothing (no letters, digits, ".", "+" or "-") is rejected.'),
+        publisher: zOpenApi.string().max(255).nullable().optional().describe('Publisher; part of the catalog identity. Omitted or null means no publisher.'),
+        version: zOpenApi.string().max(100).nullable().optional().describe('Installed version. Omitted keeps the stored value, null clears it.'),
+        install_date: zOpenApi.string().nullable().optional().describe('Calendar date (YYYY-MM-DD); the GET returns this column as a timestamp, so send only its calendar day. Omitted keeps the stored value, null clears it.'),
+        size_bytes: zOpenApi.number().int().min(0).nullable().optional().describe('Size on disk. Omitted keeps the stored value, null clears it.'),
+      })).max(5000).describe('The complete list of software currently installed. An empty array is valid and marks everything uninstalled.'),
+    }),
+  );
+  const AssetSoftwareReplaceResponse = registry.registerSchema(
+    'AssetSoftwareReplaceResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        installed: zOpenApi.number().int().nullable().describe('Titles newly installed or reinstalled by this request (null when the reader may not see install state).'),
+        uninstalled: zOpenApi.number().int().nullable().describe('Titles marked uninstalled by this request.'),
+        total_current: zOpenApi.number().int().nullable().describe('Titles currently installed on the asset after the request.'),
+      }),
+      message: zOpenApi.string().optional(),
+    }),
+  );
   const AssetSummaryResponse = registry.registerSchema(
     'AssetSummaryResponse',
     zOpenApi.object({
@@ -2611,6 +2687,27 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     tags: [tag], security: [{ ApiKeyAuth: [] }], request: { params: AssetIdParams, query: AssetSoftwareQuery },
     responses: { 200: { description: 'Asset software inventory.', schema: AssetSoftwareResponse }, ...assetSubErrs },
     extensions: assetExt('read'), edition: 'both',
+  });
+  registry.registerRoute({
+    method: 'put', path: '/api/v1/assets/{id}/software',
+    summary: 'Replace asset software inventory',
+    description: [
+      'Replaces the complete software list of the asset. Titles absent from the body are marked uninstalled —',
+      'never deleted, so their install history is kept — and an empty software array is valid and uninstalls everything.',
+      'Within one title, an OMITTED field keeps the stored value while an explicit null clears it.',
+      'Two items that resolve to the same catalog identity (same normalized name and publisher) collapse into one row,',
+      'and the LAST such item in the list wins. At most 5000 items per request.',
+      'On an asset linked to an RMM (rmm_provider set) the provider periodically replaces this same list from the device,',
+      'so software added, edited, or removed through this endpoint may be overwritten at the next sync.',
+    ].join(' '),
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: AssetIdParams, body: { schema: AssetSoftwareReplaceBody } },
+    responses: {
+      200: { description: 'Software inventory replaced.', schema: AssetSoftwareReplaceResponse },
+      400: { description: 'Invalid body: software is not an array, an item is malformed, or a field exceeds its limit.', schema: ApiErrorEnvelope },
+      ...assetSubErrs,
+    },
+    extensions: assetExt('update'), edition: 'both',
   });
   registry.registerRoute({
     method: 'get', path: '/api/v1/assets/{id}/summary',

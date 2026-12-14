@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
-import { queryGhostUsageReport } from './ghostUsage';
+import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
 
 /**
  * Query layer for the redesigned Inventory dashboard ("money before lunch").
@@ -352,10 +353,14 @@ export interface GhostWeek {
  * falling back to assigned_to). Dollar estimate = median billed ticket_materials
  * value per ticket over the trailing 90 days × count, always labeled "est."
  * by the UI; when no billed baseline exists the estimate is omitted.
+ *
+ * `narrow` is the ticket-scope predicate the Ghost Usage report applies: every row
+ * here is a client's closed ticket, so the tile has to count the same tickets the
+ * report lists, or clicking through to it would show a different number.
  */
-export async function queryGhostWeek(db: Db, tenant: string): Promise<GhostWeek> {
+export async function queryGhostWeek(db: Db, tenant: string, narrow?: NarrowGhostTickets): Promise<GhostWeek> {
   const from = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from });
+  const report = await queryGhostUsageReport(db, tenant, { closedFrom: from }, 500, narrow);
 
   const medRow = await db
     .from(
@@ -428,6 +433,7 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
       .andWhere('l.fulfillment_type', dropShip ? 'drop_ship' : 'from_stock')
       .groupBy('so.so_id', 'so.so_number', 'so.status', 'so.order_date', 'so.client_id', 'so.currency_code', 'c.client_name')
       .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0)),0) > 0')
+      .havingRaw('COALESCE(SUM(GREATEST(l.quantity_fulfilled - l.quantity_invoiced, 0) * l.unit_price),0) > 0')
       .select<any[]>(
         'so.so_id as so_id',
         'so.so_number as so_number',
@@ -483,8 +489,11 @@ export async function queryUnbilled(db: Db, tenant: string, ghost: GhostWeek): P
 
 export interface OverdueLoanerRow {
   unit_id: string;
+  checkout_id: string;
   client_id: string | null;
   client_name: string | null;
+  contact_name_id: string | null;
+  contact_name: string | null;
   service_name: string | null;
   serial_number: string | null;
   unit_cost: number | null;
@@ -493,30 +502,49 @@ export interface OverdueLoanerRow {
 }
 
 export async function queryOverdueLoaners(db: Db, tenant: string): Promise<OverdueLoanerRow[]> {
-  const rows = await db('stock_units as su')
-    .leftJoin('clients as c', function () {
-      this.on('su.client_id', '=', 'c.client_id').andOn('su.tenant', '=', 'c.tenant');
+  const rows: any[] = await joinOpenLoanerCheckout(
+    db('stock_units as su')
+      .where({ 'su.tenant': tenant, 'su.status': 'on_loan' }),
+  )
+    .leftJoin('contacts as ct', function () {
+      this.on('ck.holder_id', '=', 'ct.contact_name_id')
+        .andOn('ck.tenant', '=', 'ct.tenant')
+        .andOnVal('ck.holder_kind', '=', 'contact');
+    })
+    .leftJoin('clients as cl', function () {
+      this.on(
+        'cl.client_id',
+        '=',
+        db.raw("COALESCE(ct.client_id, CASE WHEN ck.holder_kind = 'client' THEN ck.holder_id END, su.client_id)"),
+      ).andOn('cl.tenant', '=', 'su.tenant');
     })
     .leftJoin('service_catalog as sc', function () {
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
-    .where({ 'su.tenant': tenant, 'su.status': 'on_loan' })
-    .whereNotNull('su.loan_due_at')
-    .andWhereRaw('su.loan_due_at < now()')
-    .orderBy('su.loan_due_at', 'asc')
+    .whereNotNull('ck.expected_checkin_at')
+    .andWhereRaw('ck.expected_checkin_at < now()')
+    .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',
-      'su.client_id as client_id',
-      'c.client_name as client_name',
+      'ck.checkout_id as checkout_id',
+      db.raw(
+        "COALESCE(ct.client_id, CASE WHEN ck.holder_kind = 'client' THEN ck.holder_id END, su.client_id) as client_id",
+      ),
+      'cl.client_name as client_name',
+      db.raw("CASE WHEN ck.holder_kind = 'contact' THEN ck.holder_id ELSE NULL END as contact_name_id"),
+      'ct.full_name as contact_name',
       'sc.service_name as service_name',
       'su.serial_number as serial_number',
       'su.unit_cost as unit_cost',
-      'su.loan_due_at as due_at',
+      'ck.expected_checkin_at as due_at',
     );
   return rows.map((r) => ({
     unit_id: r.unit_id,
+    checkout_id: r.checkout_id,
     client_id: r.client_id ?? null,
     client_name: r.client_name ?? null,
+    contact_name_id: r.contact_name_id ?? null,
+    contact_name: r.contact_name ?? null,
     service_name: r.service_name ?? null,
     serial_number: r.serial_number ?? null,
     unit_cost: r.unit_cost != null ? Number(r.unit_cost) : null,
@@ -911,6 +939,38 @@ export interface RmaReceivables {
   oldest_days: number | null;
   rows: RmaReceivableRow[];
   more_count: number;
+}
+
+export interface OverdueAdvanceVendorReturn {
+  rma_id: string;
+  rma_number: string;
+  rma_reference: string | null;
+  asset_id: string;
+  client_id: string | null;
+  return_by: string;
+  overdue_days: number;
+  days_until_due: number;
+}
+
+/** Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days. */
+export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, today: string): Promise<OverdueAdvanceVendorReturn[]> {
+  return db('rma_cases as r')
+    .where({ 'r.tenant': tenant, 'r.rma_type': 'advance_replacement' })
+    .whereIn('r.status', ['replaced', 'repaired'])
+    .whereNull('r.closed_at')
+    .whereNull('r.outbound_shipped_at')
+    .whereNull('r.returned_unit_id')
+    .whereNotNull('r.asset_id')
+    .whereNotNull('r.return_by')
+    .whereRaw("r.return_by <= ?::date + interval '7 days'", [today])
+    .orderBy('r.return_by', 'asc')
+    .select<OverdueAdvanceVendorReturn[]>(
+      'r.rma_id as rma_id', 'r.rma_number as rma_number', 'r.rma_reference as rma_reference',
+      'r.asset_id as asset_id', 'r.client_id as client_id',
+      db.raw("to_char(r.return_by, 'YYYY-MM-DD') as return_by"),
+      db.raw('( ?::date - r.return_by)::int as overdue_days', [today]),
+      db.raw('(r.return_by - ?::date)::int as days_until_due', [today]),
+    );
 }
 
 /**

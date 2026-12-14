@@ -66,6 +66,8 @@ import {
   resolveCalendarAccess,
   type CalendarAccess,
 } from '../lib/calendarAccess';
+import { createScheduleEntryReadScope } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { delegatedViewAccess, maskEntriesOutsideReadScope } from '../lib/scheduleEntryReadMask';
 
 export type ScheduleActionResult<T> =
   | { success: true; entries: T; error?: never; hasMore?: boolean; nextCursor?: string | null }
@@ -99,6 +101,7 @@ function scheduleActionErrorMessage(error: unknown, fallback: string): string {
 
 function scheduleActionErrorFrom(error: unknown): ScheduleActionError | null {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return actionError(message, 'msp/schedule:errors.entry.invalid');
 
   if (message.startsWith('Permission denied')) {
     return permissionError(message);
@@ -1224,9 +1227,10 @@ export const deleteScheduleEntry = withAuth(async (
     }
 
     try {
-      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: entry_id, changes: {
+      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: masterEntryId, changes: {
             before: sanitizeScheduleEntryForEvent(existingEntry),
             deleteType,
+            ...(isVirtualId ? { occurrenceId: entry_id } : {}),
           } }), ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: user.user_id } } });
     } catch (eventError) {
       console.error('[ScheduleActions] Failed to publish SCHEDULE_ENTRY_DELETED event', eventError);
@@ -1331,7 +1335,15 @@ export const getScheduleEntryById = withAuth(async (
     const current = await scheduleSeam.delegate(tenant, p => p.readSchedules(db, tenant, () => resolveSharedWorkBrowserActor(user, tenant), { id: entryId, occurrenceStart }));
     if (current.handled) {
       const entry = current.entries[0];
-      return entry ? nativeScheduleView(entry) : null;
+      if (!entry) return null;
+      const [masked] = await withTransaction(db, async (trx: Knex.Transaction) =>
+        maskEntriesOutsideReadScope(
+          trx,
+          await createScheduleEntryReadScope(trx, tenant, user),
+          [nativeScheduleView(entry)],
+          delegatedViewAccess(user.user_id)
+        ));
+      return masked;
     }
     const canRead = await hasPermission(user, 'user_schedule', 'read', db);
     if (!canRead) {

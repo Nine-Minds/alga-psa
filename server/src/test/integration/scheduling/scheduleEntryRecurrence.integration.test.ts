@@ -308,7 +308,7 @@ describe('Schedule entry recurrence integration', () => {
 
       expect(masterAfter).toBeDefined();
       const pattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(pattern.exceptions.length).toBe(1);
+      expect(pattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: targetDate.toISOString() }]);
 
       // Verify getAll no longer returns that occurrence
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);
@@ -357,7 +357,9 @@ describe('Schedule entry recurrence integration', () => {
 
       // New master should have the original's first date as an exception
       const newPattern = parsePattern(newMaster.recurrence_pattern);
-      expect(newPattern.exceptions.length).toBeGreaterThanOrEqual(1);
+      expect(newPattern.occurrenceExceptions).toContainEqual({
+        kind: 'instant', value: new Date(entry.scheduled_start).toISOString(),
+      });
     });
   });
 
@@ -484,7 +486,7 @@ describe('Schedule entry recurrence integration', () => {
         .where({ entry_id: entry.entry_id, tenant: ctx.tenantId })
         .first();
       const pattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(pattern.exceptions.length).toBe(1);
+      expect(pattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: targetDate.toISOString() }]);
 
       // getAll should include the standalone entry and exclude the old virtual instance
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);
@@ -608,7 +610,7 @@ describe('Schedule entry recurrence integration', () => {
         .where({ entry_id: entry.entry_id, tenant: ctx.tenantId })
         .first();
       const midPattern = parsePattern(masterMid.recurrence_pattern);
-      expect(midPattern.exceptions.length).toBe(1);
+      expect(midPattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: new Date(target.scheduled_start).toISOString() }]);
 
       // Now update ALL with a new title
       const updated = await ScheduleEntry.update(
@@ -631,7 +633,7 @@ describe('Schedule entry recurrence integration', () => {
 
       // Exceptions should be preserved
       const afterPattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(afterPattern.exceptions.length).toBe(1);
+      expect(afterPattern.occurrenceExceptions).toEqual(midPattern.occurrenceExceptions);
 
       // getAll should reflect the new title on all virtual instances
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);

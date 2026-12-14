@@ -27,6 +27,8 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import EntryPopup from './EntryPopup';
+import type { ScheduleEntryDeepLink } from '@alga-psa/core';
+import { deepLinkFetchId, resolveScheduleDeepLinkTarget } from '../../lib/scheduleEntryDeepLink';
 import { CalendarStyleProvider } from './CalendarStyleProvider';
 import TechnicianSidebar from './TechnicianSidebar';
 import WeeklyScheduleEvent from './WeeklyScheduleEvent';
@@ -831,6 +833,45 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
     setSelectedEvent(scheduleEvent);
     setShowEntryPopup(true);
   };
+
+  // `?entryId=` deep link. The read goes through getScheduleEntryById, which applies permissions and
+  // private-entry masking; a missing or unreadable entry leaves the page as it was, with a toast.
+  useEffect(() => {
+    if (!deepLink) return;
+    let active = true;
+    const unavailable = () => toast.error(t('calendar.errors.deepLinkEntryUnavailable', {
+      defaultValue: 'That schedule entry could not be opened. It may have been deleted, or you may not have access to it.',
+    }));
+    (async () => {
+      try {
+        const result = await getScheduleEntryById(deepLinkFetchId(deepLink.entryId));
+        if (!active) return;
+        // Null (not found / not visible) and action errors both lack an entry id.
+        if (!result || !('entry_id' in result)) {
+          unavailable();
+        } else {
+          const target = resolveScheduleDeepLinkTarget(result, deepLink);
+          setDate(target.date);
+          if (target.entry.access === 'busy') {
+            setBusyEntry(target.entry);
+          } else {
+            setSelectedEvent(target.entry);
+            setShowEntryPopup(true);
+          }
+        }
+      } catch (error) {
+        if (!active) return;
+        console.error('Failed to open schedule entry from deep link:', error);
+        unavailable();
+      }
+      onDeepLinkHandled?.();
+    })();
+    return () => {
+      active = false;
+    };
+    // The link is identified by its entry and occurrence, not by object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLink?.entryId, deepLink?.occurrence?.getTime()]);
 
   const handleEntryPopupClose = () => {
     invalidateCurrentEntrySelection();

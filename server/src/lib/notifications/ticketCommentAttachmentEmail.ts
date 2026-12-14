@@ -8,6 +8,7 @@ import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
 import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { listPublishedCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { providerAttachmentBudget } from './providerAttachmentBudget';
 import type { EmailAttachment } from '../../types/email.types';
 
 export async function attachmentSigningSecret(): Promise<string> {
@@ -110,7 +111,7 @@ export async function prepareCommentAttachmentEmail(input: {
     return { html, text: formatted.text, attachments, managed: true, downloadLinks: [] as string[] };
   }
   // Reserve room for MIME/base64 expansion, headers and the rendered template.
-  const budget = Math.max(0, Math.floor(input.maxAttachmentBytes * 0.70) - 64 * 1024);
+  const budget = providerAttachmentBudget(input.maxAttachmentBytes);
   let used = 0;
   for (const document of allowedDocuments) {
     const name = document.document_name || 'Attachment';

@@ -1,5 +1,6 @@
 'use client';
 
+import { assignableAgentsOf } from '../../lib/assignableAgents';
 import { ticketCreatorName } from './ticketCreatorName';
 import React, { useState, useEffect, useRef } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
@@ -31,8 +32,10 @@ import type { PartyDisplayTags } from '../../lib/partyDisplayTags';
 import { getUserTimeZone } from '@alga-psa/core';
 import { formatTicketDateTime } from '../../lib/ticketDateTimeFormat';
 import { formatTicketLocationDisplay } from '../../lib/formatTicketLocation';
+import { contactLocationSuggestion, requesterLocationLine } from '../../lib/requesterLocation';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import TicketMaterialsCard from './TicketMaterialsCard';
+import TicketFixedFeeServicesCard from './TicketFixedFeeServicesCard';
 import TicketWatchListCard from './TicketWatchListCard';
 import TicketTimeEntries from './TicketTimeEntries';
 import { TicketStopwatchControls } from './TicketStopwatchControls';
@@ -43,6 +46,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useContactCreatePermission } from '../../hooks/useContactCreatePermission';
 import { FieldConflictBanner } from '@alga-psa/ui/presence/FieldConflictBanner';
 import type { TicketLiveConflictState } from './ticketLiveFields';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -51,6 +55,8 @@ const isReturnedActionError = (value: unknown): value is { readonly actionError:
   isActionMessageError(value) || isActionPermissionError(value);
 
 interface TicketPropertiesProps {
+  /** Server-resolved `contact:create`; absent/null falls back to a client check. */
+  canCreateContact?: boolean | null;
   id?: string;
   ticket: ITicket;
   client: any;
@@ -69,7 +75,6 @@ interface TicketPropertiesProps {
   userId: string;
   tenant: string;
   contacts: any[];
-  clients: IClient[];
   locations?: IClientLocation[];
   clientFilterState: 'all' | 'active' | 'inactive';
   clientTypeFilter: 'all' | 'company' | 'individual';
@@ -106,6 +111,8 @@ interface TicketPropertiesProps {
   allContactsForWatchListLoading?: boolean;
   onLoadAllContactsForWatchList?: () => Promise<void>;
   surveySummaryCard?: React.ReactNode;
+  /** Effort by organization on a seat arrangement's ticket (S28); built for this viewer by the server. */
+  seatEffortCard?: React.ReactNode;
   onRemoveTeamAssignment?: (mode: 'remove_all' | 'keep_all' | 'selective', keepUserIds?: string[]) => Promise<void>;
   onAssignTeam?: (teamId: string) => Promise<void>;
   timeEntriesRefreshKey?: number;
@@ -134,6 +141,7 @@ interface TicketPropertiesProps {
 const formatLocationDisplay = formatTicketLocationDisplay;
 
 const TicketProperties: React.FC<TicketPropertiesProps> = ({
+  canCreateContact: canCreateContactProp,
   id = 'ticket-properties',
   ticket,
   client,
@@ -152,7 +160,6 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   userId,
   tenant,
   contacts,
-  clients,
   locations = [],
   clientFilterState,
   clientTypeFilter,
@@ -183,6 +190,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   allContactsForWatchListLoading = false,
   onLoadAllContactsForWatchList,
   surveySummaryCard,
+  seatEffortCard,
   onRemoveTeamAssignment,
   onAssignTeam,
   timeEntriesRefreshKey = 0,
@@ -204,9 +212,10 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const { openDrawer } = useDrawer();
   const { renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
+  const canCreateContact = useContactCreatePermission(canCreateContactProp);
   const dataSource = useTicketDataSource();
   const { getScheduledHoursForTicket, getTicketAppointmentRequests } = dataSource.ticket;
-  const { getClientBillingProfiles } = dataSource.people;
+  const { getClientBillingProfiles, searchClientsForPicker } = dataSource.people;
   const { getTeamAvatarUrlsBatchAction, getContactAvatarUrlAction, getUserAvatarUrlsBatchAction } = dataSource.avatars;
   const { getUserContactId, getTicketingDisplaySettings } = dataSource.viewer;
   // These read 'en-US' outright, so they stayed American in every locale.
@@ -243,6 +252,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
   const [selectedTeamMemberIds, setSelectedTeamMemberIds] = useState<string[]>([]);
   const [teamAvatarUrl, setTeamAvatarUrl] = useState<string | null>(null);
   const [pendingSwitchTeamId, setPendingSwitchTeamId] = useState<string | null>(null);
+
+  // Where the ticket's requester works, shown under their name.
+  const requesterLocation = requesterLocationLine(contactInfo, t('bento.tiles.remote', 'Remote'));
 
   // Register unsaved changes for contact, client, and location pickers
   // Popup triggers if picker is open AND a different selection is made (but not yet saved)
@@ -282,11 +294,17 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
     return frozenFieldSet.has(field) || Boolean(liveFieldConflicts[field]);
   }, [frozenFieldSet, liveFieldConflicts]);
 
+  // The ticket sits somewhere the requester does not work: offer their site, never take it. Same
+  // rule and same one click as the grid layout's contact tile.
+  const suggestedContactLocationId = onChangeLocation && !isFieldFrozen('location_id')
+    ? contactLocationSuggestion(contactInfo, ticket.location_id)
+    : null;
+
   const getFieldContainerClassName = React.useCallback((field: string) => {
     const classes = ['rounded-lg transition-colors duration-[600ms]'];
 
     if (isFieldHighlighted(field)) {
-      classes.push('bg-sky-50 ring-1 ring-sky-200 px-3 py-2');
+      classes.push('chip-primary px-3 py-2');
     }
 
     if (isFieldFrozen(field)) {
@@ -379,22 +397,6 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         return t('properties.notAvailable', 'N/A');
     }
   }, [client?.client_name, contactInfo?.full_name, locations, t, ticket.location]);
-
-  const uniqueClientsForPicker = React.useMemo(() => {
-    if (!clients) return [];
-    const seen = new Set<string>();
-    return clients.filter(client => {
-      // Ensure client and client_id are valid before processing
-      if (!client || typeof client.client_id === 'undefined') {
-        return false;
-      }
-      if (seen.has(client.client_id)) {
-        return false;
-      }
-      seen.add(client.client_id);
-      return true;
-    });
-  }, [clients]);
 
   const teamMembersOnTicket = React.useMemo(() => {
     return additionalAgents.filter(agent => agent.role === 'team_member');
@@ -583,7 +585,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               onTimeEntryLogged={onTimeEntryLogged}
             />
           )}
-          <Button
+          {dataSource.capabilities.timeEntryCreate && <Button
             {...withDataAutomationId({ id: `${id}-add-time-entry-btn` })}
             type="button"
             className={`w-full mt-4 flex items-center justify-center`}
@@ -598,7 +600,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
               </svg>
             )}
-          </Button>
+          </Button>}
 
           {ticket.ticket_id && userId && (
             <TicketTimeEntries
@@ -694,7 +696,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       onValueChange={setSelectedContactId}
                       clientId={client?.client_id}
                       placeholder={t('properties.selectOrChangeContact', 'Select or change contact')}
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   </div>
                   <div className="flex justify-end space-x-2">
@@ -726,6 +728,22 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 </div>
               )}
             </div>
+            {/* Where this person works, the same line the grid layout's contact tile shows. */}
+            {requesterLocation ? (
+              <p id={`${id}-contact-location`} className="mt-1 text-sm text-gray-600">
+                {requesterLocation.name}
+              </p>
+            ) : null}
+            {suggestedContactLocationId ? (
+              <button
+                {...withDataAutomationId({ id: `${id}-contact-use-location` })}
+                type="button"
+                className="mt-1 text-xs text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                onClick={() => onChangeLocation?.(suggestedContactLocationId)}
+              >
+                {t('bento.tiles.useContactLocation', 'Use contact\'s location')}
+              </button>
+            ) : null}
             {getEditingCaption('contact_name_id') ? (
               <p className="mt-2 text-xs text-slate-500">{getEditingCaption('contact_name_id')}</p>
             ) : null}
@@ -756,7 +774,6 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               setIsQuickAddContactOpen(false);
               setShowContactPicker(true);
             },
-            clients,
             selectedClientId: ticket.client_id || client?.client_id,
           })}
           <div>
@@ -817,7 +834,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     <div className="w-full">
                       <ClientPicker
                         {...withDataAutomationId({ id: `${id}-client-picker` })}
-                        clients={uniqueClientsForPicker}
+                        searchClients={searchClientsForPicker}
                         onSelect={setSelectedClientId}
                         selectedClientId={selectedClientId || client?.client_id || ''}
                         filterState={clientFilterState}
@@ -907,7 +924,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     size="sm"
                     onClick={() => setShowLocationPicker(!showLocationPicker)}
                     className="p-1 h-auto"
-                    disabled={isFieldFrozen('location_id')}
+                    disabled={isFieldFrozen('location_id') || !dataSource.capabilities.locationEdit}
                   >
                     <Edit2 className="h-3 w-3" />
                   </Button>
@@ -983,7 +1000,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             required: a technician who leaves it alone still gets a correctly
             attributed charge from the contract or the client default.
           */}
-          {client && onChangeBillingProfile && (
+          {client && onChangeBillingProfile && dataSource.capabilities.billing && (
             <BillingProfilePicker
               id={`${id}-billing-profile-picker`}
               clientId={ticket.client_id}
@@ -1328,7 +1345,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   isProcessingAgentsRef.current = false;
                 }
               }}
-              users={availableAgents.filter(agent => agent.user_id !== ticket.assigned_to)}
+              users={assignableAgentsOf(availableAgents).filter(agent => agent.user_id !== ticket.assigned_to)}
               size="sm"
               placeholder={t('properties.selectAdditionalAgents', 'Select additional agents...')}
               onUserClick={disableAgentSchedule ? undefined : onAgentClick}
@@ -1356,6 +1373,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
       />}
 
 
+      {dataSource.capabilities.fixedFeeServices && !hideMaterials && ticket.ticket_id && ticket.client_id && (
+        <TicketFixedFeeServicesCard ticketId={ticket.ticket_id} />
+      )}
       {!hideMaterials && ticket.ticket_id && ticket.client_id && (
         <TicketMaterialsCard
           ticketId={ticket.ticket_id}
@@ -1364,6 +1384,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
       )}
 
       {surveySummaryCard}
+
+      {seatEffortCard}
 
     </div>
       {ticket.assigned_team_id && (() => {

@@ -6,6 +6,7 @@ import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomS
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import type { ClientPickerSearchFn } from '@alga-psa/ui/components/AsyncClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -14,7 +15,6 @@ import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-c
 import { getTeamAvatarUrlsBatchAction, getTeamsBasic, isTeamActionError } from '@alga-psa/teams/actions';
 import type {
   IBoard,
-  IClient,
   IContact,
   IUser,
   ITeam,
@@ -51,6 +51,8 @@ type DependencyResolution = {
 
 type WorkflowPickerOption = SelectOption & {
   boardId?: string | null;
+  /** A priority's family (R3), so a board-scoped list can drop the other one. */
+  isFromItilStandard?: boolean | null;
   clientId?: string | null;
   parentId?: string | null;
   projectId?: string | null;
@@ -117,7 +119,6 @@ const EMPTY_TICKET_FIELD_OPTIONS: TicketFieldOptions = {
   statuses: [],
   priorities: [],
   categories: [],
-  clients: [],
   users: [],
   locations: [],
 };
@@ -127,6 +128,8 @@ export type WorkflowPickerActions = {
   getContactsByClient: (clientId: string) => Promise<IContact[]>;
   getAvailableStatuses: (boardId: string) => Promise<{ statuses: TicketFieldOptions['statuses'] }>;
   getTicketFieldOptions: () => Promise<{ options: TicketFieldOptions }>;
+  /** Server-side client search, injected by the host (this package may not import @alga-psa/clients). */
+  searchClients: ClientPickerSearchFn;
   getTicketById: (ticketId: string) => Promise<{
     ticket_id?: string;
     ticket_number?: string | null;
@@ -311,13 +314,6 @@ const toBoards = (ticketOptions: TicketFieldOptions | null): IBoard[] =>
     is_inactive: false,
   } as IBoard));
 
-const toClients = (ticketOptions: TicketFieldOptions | null): IClient[] =>
-  (ticketOptions?.clients ?? []).map((client) => ({
-    client_id: client.id,
-    client_name: client.name,
-    is_inactive: false,
-  } as IClient));
-
 const mapTicketFieldOptions = (
   kind: string,
   ticketOptions: TicketFieldOptions | null
@@ -332,11 +328,6 @@ const mapTicketFieldOptions = (
         value: board.id,
         label: board.name,
       }));
-    case 'client':
-      return ticketOptions.clients.map((client) => ({
-        value: client.id,
-        label: client.name,
-      }));
     case 'ticket-status':
       return ticketOptions.statuses.map((status) => ({
         value: status.id,
@@ -346,6 +337,7 @@ const mapTicketFieldOptions = (
       return ticketOptions.priorities.map((priority) => ({
         value: priority.id,
         label: priority.name,
+        isFromItilStandard: priority.is_from_itil_standard ?? null,
       }));
     case 'ticket-category':
     case 'ticket-subcategory':
@@ -439,7 +431,8 @@ const mapWorkflowPickerOptions = (
 const filterWorkflowPickerOptions = (
   kind: string,
   options: WorkflowPickerOption[],
-  dependencies: DependencyResolution[]
+  dependencies: DependencyResolution[],
+  data: WorkflowPickerData
 ): WorkflowPickerOption[] => {
   const dependencyValues = new Map(
     dependencies
@@ -459,6 +452,18 @@ const filterWorkflowPickerOptions = (
       return clientId
         ? options.filter((option) => option.clientId === clientId)
         : options;
+    }
+    case 'ticket-priority': {
+      // R3/F093: with a board fixed, the picker offers only the priorities of that board's
+      // family — the same rule the server applies on the write. With no fixed board (a condition
+      // comparing a ticket's priority, an expression-bound board) every priority stays listed.
+      const boardId = dependencyValues.get('board_id');
+      if (!boardId) return options;
+      const board = data.ticketOptions?.boards.find((candidate) => candidate.id === boardId);
+      if (!board) return options;
+      return options.filter(
+        (option) => Boolean(option.isFromItilStandard) === (board.priority_type === 'itil')
+      );
     }
     case 'ticket-category': {
       const boardId = dependencyValues.get('board_id');
@@ -644,6 +649,9 @@ const loadWorkflowPickerData = async (
         })),
       };
     }
+    case 'client':
+      // Clients are searched on the server by the picker itself; there is nothing to preload.
+      return EMPTY_PICKER_DATA;
     default:
       return {
         ...EMPTY_PICKER_DATA,
@@ -805,11 +813,10 @@ const renderDedicatedPicker = ({
       );
     }
     case 'client': {
-      const clients = toClients(data.ticketOptions);
       return (
         <ClientPicker
           id={`${idPrefix}-literal-picker`}
-          clients={clients}
+          searchClients={actions.searchClients}
           selectedClientId={value}
           onSelect={(nextValue) => onChange(nextValue)}
           filterState="active"
@@ -931,7 +938,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
   }, [data, pickerKind]);
   const filteredOptions = useMemo(() => {
     if (!pickerKind) return [];
-    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions);
+    return filterWorkflowPickerOptions(pickerKind, baseOptions, dependencyResolutions, data);
   }, [baseOptions, dependencyResolutions, pickerKind]);
   const pickerOptions = useMemo(() => {
     return appendCurrentValueOption(filteredOptions, value);

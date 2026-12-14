@@ -17,6 +17,7 @@ import { toISODate, toPlainDate } from "@alga-psa/core";
 import { loadClientInvoiceSchedule } from "./clientInvoiceSchedule";
 import { resolveUnitOfMeasure } from "@alga-psa/core/unitOfMeasure";
 import { resolveEffectiveBillingTiming } from "@alga-psa/shared/billingClients/contractLineTimingRule";
+import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { assumptionKey } from "./syntheticActivity";
 import { simulationRefusal } from "./simulationRefusal";
 
@@ -222,6 +223,7 @@ export async function draftContractToScenario(
     services: ScenarioLineService[],
     customRate: number | null = null,
     overrides: {
+      cadence_owner?: 'client' | 'contract';
       billing_timing?: "arrears" | "advance";
       enable_proration?: boolean;
     } = {},
@@ -233,13 +235,22 @@ export async function draftContractToScenario(
     billing_frequency: frequency,
     // Only Fixed lines may bill in advance; Hourly and Usage are always arrears.
     billing_timing: resolveEffectiveBillingTiming(type, overrides.billing_timing ?? timing),
-    cadence_owner: cadenceOwner,
+    cadence_owner: overrides.cadence_owner ?? cadenceOwner,
     custom_rate: customRate,
     enable_proration: overrides.enable_proration ?? draft.enable_proration,
     location_id: null,
     enable_overtime: false,
     overtime_threshold: null,
     overtime_rate: null,
+    // The wizard's minimum/rounding fields are the LINE's terms (that is the
+    // column the wizard writes), so a draft simulates under the same
+    // precedence the engine bills a saved line under.
+    ...(type === "Hourly"
+      ? {
+          minimum_billable_time: hourlyMinutesOrNull(draft.minimum_billable_time),
+          round_up_to_nearest: hourlyMinutesOrNull(draft.round_up_to_nearest),
+        }
+      : {}),
     services,
   });
 
@@ -278,32 +289,41 @@ export async function draftContractToScenario(
         services,
         fixedLine.base_rate == null ? null : Math.round(fixedLine.base_rate),
         {
+          cadence_owner: fixedLine.cadence_owner,
           billing_timing: fixedLine.billing_timing,
           enable_proration: fixedLine.enable_proration,
         },
       ),
     );
   });
-  if (draft.product_services.length > 0) {
+  const groups = <T extends { cadence_owner?: string; billing_frequency?: string; source_contract_line_id?: string }>(members: T[]): T[][] => {
+    const grouped = new Map<string, T[]>();
+    for (const member of members) {
+      const key = JSON.stringify([member.source_contract_line_id, member.cadence_owner, member.billing_frequency]);
+      grouped.set(key, [...(grouped.get(key) ?? []), member]);
+    }
+    return [...grouped.values()];
+  };
+  for (const [index, members] of groups(draft.product_services).entries()) {
     lines.push(
       line(
-        "draft-products",
+        index === 0 ? "draft-products" : `draft-products-${index}`,
         "Products and licenses",
         "Fixed",
-        draft.billing_frequency,
-        draft.product_services.map((item) =>
+        members[0].billing_frequency ?? draft.billing_frequency,
+        members.map((item) =>
           service(item.service_id, item.quantity, item.custom_rate ?? null, {
             configuration_type: "Fixed",
             base_rate: null,
           }),
         ),
         null,
-        { billing_timing: draft.product_billing_timing },
+        { billing_timing: draft.product_billing_timing, cadence_owner: members[0].cadence_owner },
       ),
     );
   }
-  if (draft.hourly_services.length > 0) {
-    const services = draft.hourly_services.flatMap((item) => {
+  for (const [index, members] of groups(draft.hourly_services ?? []).entries()) {
+    const services = members.flatMap((item) => {
       const primary = service(item.service_id, 1, item.hourly_rate ?? null, {
         configuration_type: "Hourly",
         hourly_rate: item.hourly_rate ?? null,
@@ -317,17 +337,19 @@ export async function draftContractToScenario(
     });
     lines.push(
       line(
-        "draft-hourly",
+        index === 0 ? "draft-hourly" : `draft-hourly-${index}`,
         "Hourly services",
         "Hourly",
-        draft.hourly_billing_frequency || draft.billing_frequency,
+        members[0].billing_frequency ?? draft.hourly_billing_frequency ?? draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: members[0].cadence_owner },
       ),
     );
     withDraftPools(lines[lines.length - 1], "hourly");
   }
-  if ((draft.usage_services ?? []).length > 0) {
-    const services = (draft.usage_services ?? []).flatMap((item) => {
+  for (const [index, members] of groups(draft.usage_services ?? []).entries()) {
+    const services = members.flatMap((item) => {
       const primary = service(item.service_id, 1, item.unit_rate ?? null, {
         configuration_type: "Usage",
         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label,
@@ -342,11 +364,13 @@ export async function draftContractToScenario(
     });
     lines.push(
       line(
-        "draft-usage",
+        index === 0 ? "draft-usage" : `draft-usage-${index}`,
         "Usage services",
         "Usage",
-        draft.usage_billing_frequency || draft.billing_frequency,
+        members[0].billing_frequency ?? draft.usage_billing_frequency ?? draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: members[0].cadence_owner },
       ),
     );
     withDraftPools(lines[lines.length - 1], "usage");
@@ -371,13 +395,17 @@ export async function draftContractToScenario(
     const block = prepaidLine.block;
     const expiryMonths = block.expiry_months ?? null;
     lines.push({
+      // Its own schedule when it has one (the save resolves each block entry against
+      // its own cadence owner and frequency), else the contract-wide answer.
       ...line(
         prepaidBlockLines.length === 1 ? "draft-prepaid" : `draft-prepaid-${lineIndex + 1}`,
         prepaidLine.name?.trim() ||
           (prepaidBlockLines.length === 1 ? "Prepaid block" : `Prepaid block ${lineIndex + 1}`),
         "Hourly",
-        draft.hourly_billing_frequency || draft.billing_frequency,
+        prepaidLine.billing_frequency || draft.hourly_billing_frequency || draft.billing_frequency,
         services,
+        null,
+        { cadence_owner: prepaidLine.cadence_owner },
       ),
       prepaid_block: {
         block_minutes: Number(block.block_minutes),
@@ -426,6 +454,8 @@ export async function draftContractToScenario(
       client_id: client.client_id,
       client_name: client.client_name,
     },
+    // A draft has no assignment or lines yet, so no profile is resolved.
+    billing_identity: null,
     invoice_schedule: invoiceSchedule,
     billing_frequency: draft.billing_frequency,
     contract_start_date: draft.start_date ? midnight(draft.start_date) : null,
@@ -433,6 +463,13 @@ export async function draftContractToScenario(
     currency_code: currencyCode,
     available_services: availableServices,
     lines,
+    // A wizard draft cannot carry pricing schedules: ContractDraftSimulationInput
+    // has no schedule field and the wizard has no schedule step — schedules are
+    // authored against a saved contract (contract_pricing_schedules.contract_id
+    // is a saved contract, and the dialog that writes them opens from a saved
+    // contract). A draft therefore has none to load, scoped or contract-wide;
+    // snapshotContractToScenario loads them with their scope once the contract
+    // is saved.
     pricing_schedules: [],
     discounts: draftDiscountsToScenario(draft.discounts),
     adjustments: [],

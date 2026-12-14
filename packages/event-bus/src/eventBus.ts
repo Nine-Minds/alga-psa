@@ -14,9 +14,11 @@ import {
   type WorkflowPublishHooks
 } from './schemas/eventBusSchema';
 import { WorkflowEventBaseSchema } from './schemas/workflowEventSchema';
+import { EVENT_BUS_REGISTRY_KEY } from './eventBusRegistry';
 import { enforceWorkflowEventContract } from './workflow/workflowEventContract';
 
 type EventHandler = (event: Event) => Promise<void>;
+export type EventRequestResult = { success: true } | { success: false; error: string };
 
 // Connection state tracking
 let isConnected = false;
@@ -95,6 +97,15 @@ let clientPromise: Promise<Awaited<ReturnType<typeof createRedisClient>>> | null
 let eventBusDisabled = false;
 let eventBusDisabledReason: string | null = null;
 
+/**
+ * Cool-down after a failed connect attempt. A failed attempt no longer poisons every later call,
+ * but without a window every caller during an outage starts its own full connect cycle and waits
+ * it out: requests that publish hang, and each subscriber registration retries on its own. Inside
+ * the window a caller fails at once with the last error; the first caller after it tries again.
+ */
+const CONNECT_COOLDOWN_MS = 2_000;
+let lastConnectFailure: { at: number; error: unknown } | null = null;
+
 async function resetClient(reason: string, details?: Record<string, unknown>) {
   const currentClient = client;
   client = null;
@@ -126,14 +137,33 @@ async function getClient() {
   if (!client) {
     // If another call is already creating the client, wait for it
     if (!clientPromise) {
+      if (lastConnectFailure && Date.now() - lastConnectFailure.at < CONNECT_COOLDOWN_MS) {
+        // Inside the cool-down: answer with the last error immediately rather than spend another
+        // connect cycle per caller. The window is short, so recovery is still prompt.
+        throw lastConnectFailure.error;
+      }
       logger.info('[EventBus] Creating new Redis client');
-      clientPromise = (async () => {
+      const attempt = (async () => {
         const newClient = await createRedisClient();
         await newClient.connect();
         client = newClient;
         isConnected = true;
+        lastConnectFailure = null;
         return newClient;
-      })();
+      })().catch((error) => {
+        // A rejected attempt must not poison every later publish or consumer
+        // retry. Keep sharing the in-flight attempt, but let the next caller
+        // reconnect after setup or Redis's bounded reconnect cycle fails —
+        // once the cool-down above has passed.
+        if (clientPromise === attempt) {
+          clientPromise = null;
+          isConnected = false;
+          isReconnecting = false;
+        }
+        lastConnectFailure = { at: Date.now(), error };
+        throw error;
+      });
+      clientPromise = attempt;
     }
     return await clientPromise;
   }
@@ -171,15 +201,14 @@ async function getClient() {
 
 // Helper to check connection status (for external monitoring)
 export function isEventBusConnected(): boolean {
-  return eventBusRegistry[EVENT_BUS_KEY]?.isConnected() ?? false;
+  return eventBusRegistry[EVENT_BUS_REGISTRY_KEY]?.isConnected() ?? false;
 }
 
 // Next's main and EE graphs can bundle this module independently. All
 // subscribers in the process must share one consumer: separate consumers in
 // the same Redis group compete for messages and ACK each other's work.
-const EVENT_BUS_KEY = Symbol.for('alga.eventBus.v1');
 const eventBusRegistry = globalThis as typeof globalThis & {
-  [EVENT_BUS_KEY]?: EventBus;
+  [EVENT_BUS_REGISTRY_KEY]?: EventBus;
 };
 
 // LEVERAGE: pattern redis-consumer-group-ensure — same NOGROUP detection and group-cache invalidation lives in shared/workflow/streams/redisStreamClient.ts
@@ -224,10 +253,10 @@ export class EventBus {
   }
 
   public static getInstance(): EventBus {
-    if (!eventBusRegistry[EVENT_BUS_KEY]) {
-      eventBusRegistry[EVENT_BUS_KEY] = new EventBus();
+    if (!eventBusRegistry[EVENT_BUS_REGISTRY_KEY]) {
+      eventBusRegistry[EVENT_BUS_REGISTRY_KEY] = new EventBus();
     }
-    return eventBusRegistry[EVENT_BUS_KEY];
+    return eventBusRegistry[EVENT_BUS_REGISTRY_KEY];
   }
 
   public isConnected(): boolean {
@@ -258,6 +287,56 @@ export class EventBus {
       channelMap.set(channel, handlers);
     }
     return handlers;
+  }
+
+  /** Create a Redis-backed completion slot before publishing a correlated request. */
+  public async beginRequest(requestId: string, ttlSeconds: number): Promise<void> {
+    if (!requestId || !Number.isInteger(ttlSeconds) || ttlSeconds < 1) {
+      throw new Error('Event request requires an id and a positive integer TTL');
+    }
+    const client = await getClient();
+    const created = await client.set(`eventbus:request:${requestId}`, 'pending', {
+      EX: ttlSeconds,
+      NX: true,
+    });
+    if (created !== 'OK') {
+      throw new Error(`Event request already exists: ${requestId}`);
+    }
+  }
+
+  /** Wait until a correlated server request completes, rejecting failures and timeouts. */
+  public async waitForRequest(requestId: string, timeoutMs: number): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    const key = `eventbus:request:${requestId}`;
+    const client = await getClient();
+    try {
+      while (Date.now() < deadline) {
+        const result = await client.get(key);
+        if (result && result !== 'pending') {
+          const completion = JSON.parse(result) as EventRequestResult;
+          if (completion.success === true) return;
+          throw new Error(completion.error || 'Server execution failed');
+        }
+        await new Promise((resolve) => setTimeout(resolve, Math.min(100, Math.max(1, deadline - Date.now()))));
+      }
+      throw new Error(`Timed out waiting for server execution request ${requestId}`);
+    } finally {
+      await client.del(key);
+    }
+  }
+
+  /** Resolve a correlated request after the server-side handler has completed. */
+  public async completeRequest(requestId: string, result: EventRequestResult): Promise<void> {
+    const client = await getClient();
+    const key = `eventbus:request:${requestId}`;
+    if (await client.exists(key)) {
+      await client.set(key, JSON.stringify(result), { EX: 720 });
+    }
+  }
+
+  public async clearRequest(requestId: string): Promise<void> {
+    const client = await getClient();
+    await client.del(`eventbus:request:${requestId}`);
   }
 
   private getActiveSubscriptions(): Array<{
@@ -814,9 +893,12 @@ export class EventBus {
     handler: EventHandler,
     options?: { channel?: string; subscriberId?: string }
   ): Promise<void> {
-    await this.initialize();
+    if (this.closed) throw new Error('Event bus is closed; obtain a new instance with getEventBus()');
 
     const channel = options?.channel || this.defaultChannel;
+    // The handler goes into this process's own map first: a Redis that is down must not decide
+    // which handlers this process has. Registering at boot during an outage would otherwise leave
+    // the subscribers before the recovery registered and the ones after it not, or the reverse.
     const handlers = this.getChannelHandlers(eventType, channel, true)!;
     handlers.add(handler);
     if (options?.subscriberId) {
@@ -824,7 +906,22 @@ export class EventBus {
     }
 
     const stream = this.getStreamKey(eventType, channel);
-    await this.ensureStreamAndGroup(stream);
+    try {
+      await this.initialize();
+      await this.ensureStreamAndGroup(stream);
+    } catch (error) {
+      // Redis is unavailable. The handler stays registered and the processing loop ensures the
+      // stream and group of every active subscription on each cycle, so the registration of this
+      // process completes whenever Redis comes back — whatever moment that is.
+      void this.startEventProcessing();
+      logger.warn('[EventBus] Subscribed while Redis was unavailable; the stream and group are ensured on reconnect', {
+        eventType,
+        channel,
+        handlerName: handler.name,
+        error: error instanceof Error ? error.message : String(error)
+      });
+      return;
+    }
 
     logger.info('[EventBus] Added handler:', {
       eventType,
@@ -1037,7 +1134,7 @@ export class EventBus {
       this.handlers.clear();
       EventBus.createdConsumerGroups.clear();
       EventBus.recoveringConsumerGroups.clear();
-      if (eventBusRegistry[EVENT_BUS_KEY] === this) delete eventBusRegistry[EVENT_BUS_KEY];
+      if (eventBusRegistry[EVENT_BUS_REGISTRY_KEY] === this) delete eventBusRegistry[EVENT_BUS_REGISTRY_KEY];
     }
   }
 }

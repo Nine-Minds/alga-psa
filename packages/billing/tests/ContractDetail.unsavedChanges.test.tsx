@@ -33,6 +33,10 @@ const getContractSummaryMock = vi.hoisted(() => vi.fn());
 const getContractAssignmentsMock = vi.hoisted(() => vi.fn());
 const updateContractMock = vi.hoisted(() => vi.fn());
 const updateClientContractMock = vi.hoisted(() => vi.fn());
+const getClientBillingCycleAnchorMock = vi.hoisted(() => vi.fn());
+vi.mock("@alga-psa/billing/actions/billingCycleAnchorActions", () => ({
+  getClientBillingCycleAnchor: (...args: unknown[]) => getClientBillingCycleAnchorMock(...args),
+}));
 const guardMock = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
@@ -271,6 +275,7 @@ describe("ContractDetail unsaved-changes banner", () => {
     featureFlagState.enabled = false;
     featureFlagState.loading = false;
     tabsState.activeValue = "edit";
+    getClientBillingCycleAnchorMock.mockResolvedValue({ billingCycle: "monthly", anchor: {} });
     getContractByIdMock.mockResolvedValue({ ...baseContract });
     getContractSummaryMock.mockResolvedValue(null);
     getContractAssignmentsMock.mockResolvedValue([{ ...baseAssignment }]);
@@ -372,6 +377,25 @@ describe("ContractDetail unsaved-changes banner", () => {
 
     expect(await screen.findByText(BANNER)).toBeInTheDocument();
     expect(lastArmed()).toBe(true);
+  });
+
+  it("keeps a failed client schedule read-only and omits frequency from a header save", async () => {
+    getClientBillingCycleAnchorMock.mockRejectedValue(new Error("Forbidden"));
+    getContractSummaryMock.mockResolvedValue({
+      billedClientCadenceLineCount: 1,
+      billedContractCadenceLineCount: 0,
+      billedContractCadenceFrequencies: [],
+    });
+    await renderLoaded();
+    await waitFor(() => expect(getClientBillingCycleAnchorMock).toHaveBeenCalled());
+    expect(document.getElementById("edit-billing-frequency")).toBeNull();
+    expect(screen.getByText(/billing schedule could not be read/i)).toBeInTheDocument();
+    fireEvent.click(document.getElementById("edit-contract-name-btn")!);
+    fireEvent.change(document.getElementById("edit-contract-name")!, { target: { value: "Renamed" } });
+    fireEvent.click(document.getElementById("save-edit-contract-btn")!);
+    await waitFor(() => expect(updateContractMock).toHaveBeenCalled());
+    expect(updateContractMock.mock.calls[0][1]).not.toHaveProperty("billing_frequency");
+    expect(updateContractMock.mock.calls[0][1]).toHaveProperty("contract_name", "Renamed");
   });
 
   it("a real billing frequency change shows the banner", async () => {

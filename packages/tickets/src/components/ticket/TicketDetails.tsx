@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getUserTimeZone } from '@alga-psa/core';
 import { deriveWorkReason } from '../../lib/deriveWorkReason';
+import { useDefaultNotificationSuppression } from '../../lib/notificationSuppressionDefaults';
 import { formatTicketDateTime, formatTicketRelativeToNow } from '../../lib/ticketDateTimeFormat';
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { DeleteEntityDialog } from "@alga-psa/ui/components/DeleteEntityDialog";
@@ -70,12 +71,13 @@ import { isTeamActionError } from '@alga-psa/teams/actions';
 import AgentScheduleDrawer from "./AgentScheduleDrawer";
 import type { WorkItemScheduleContext } from '@alga-psa/ui/context';
 import { Button } from "@alga-psa/ui/components/Button";
+import BatchDuplicateTicketDialog from "./BatchDuplicateTicketDialog";
 import Drawer from '@alga-psa/ui/components/Drawer';
 import { Input } from "@alga-psa/ui/components/Input";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Label } from "@alga-psa/ui/components/Label";
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
-import { ExternalLink, Printer, Mail, History, Trash2, Copy, MoreHorizontal, LayoutTemplate, Workflow } from 'lucide-react';
+import { ExternalLink, Printer, Mail, History, Trash2, Copy, Users, MoreHorizontal, LayoutTemplate, Workflow } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@alga-psa/ui/components/DropdownMenu';
 import { useTicketTemplatePermissions } from '../templates/useTicketTemplatePermissions';
 import { WorkItemType } from "@alga-psa/types";
@@ -90,6 +92,8 @@ import LayoutToggle from './bento/LayoutToggle';
 import TicketBentoLayout from './bento/TicketBentoLayout';
 import type { TicketDetailLayout } from '../../actions/ticketLayoutPreference';
 import TicketOriginBadge from '../TicketOriginBadge';
+import SeatResponsibilitySlot from './SeatResponsibilitySlot';
+import type { TicketResponsibilityState } from '../../lib/ticketResponsibility';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useTicketLiveContext } from './TicketLiveProvider';
 import type { TicketLiveRemoteUpdate } from '../../hooks/useTicketLive';
@@ -116,11 +120,18 @@ import {
     type CommentImageDocumentReference,
 } from '../../lib/commentImageDocuments';
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
+import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
-import { hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
 import { normalizeTicketLiveField, type TicketLiveConflictState } from './ticketLiveFields';
 import TicketResolutionDialog from './TicketResolutionDialog';
 import { persistResolutionComment } from './resolutionCommentPersistence';
+import {
+    useAddTicketComment,
+    type AddTicketCommentHandler,
+    type TicketCommentStatusAfterPosting,
+} from './useAddTicketComment';
 
 interface PendingCommentDelete {
     commentId: string;
@@ -130,13 +141,28 @@ interface PendingCommentDelete {
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
 const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 
+/**
+ * Routing and assignment saves can resolve a different principal on the server:
+ * moving a ticket can unassign a seat technician, and clearing a team's principal
+ * drops its team. Re-read the saved assignment instead of merging the request.
+ */
+const needsAssignmentRefresh = (fields: Iterable<string>): boolean =>
+    [...fields].some((field) => ['client_id', 'board_id', 'assigned_to', 'assigned_team_id'].includes(field));
+
+/**
+ * An ITIL write the server settles in the same statement: Impact and Urgency derive the priority
+ * (R4), and a direct priority change clears an assessment the ticket already carries (D5). The
+ * screen's own merge of what it sent would keep showing the old priority, or an assessment that
+ * no longer exists, so such a save is followed by a re-read.
+ */
+const settlesItilFields = (fields: Iterable<string>, hasAssessment: boolean): boolean =>
+    [...fields].some((field) =>
+        field === 'itil_impact'
+        || field === 'itil_urgency'
+        || (field === 'priority_id' && hasAssessment));
+
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
     isActionMessageError(value) || isActionPermissionError(value);
-
-const emptyNotificationSuppression = (): TicketNotificationSuppressionValue => ({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-});
 
 const handleTicketActionError = (error: unknown, fallback: string) => {
     if (isReturnedActionError(error)) {
@@ -169,14 +195,20 @@ interface TicketDetailsProps {
     initialAvailableAgents?: IUserWithRoles[];
     initialUserMap?: Record<string, { user_id: string; first_name: string; last_name: string; email?: string, user_type: string, avatarUrl: string | null }>;
     initialContactMap?: Record<string, { contact_id: string; full_name: string; email?: string; avatarUrl: string | null }>;
+    /** Updated alongside a live conversation snapshot; omitted for native screens. */
+    liveUserMap?: Record<string, { user_id: string; first_name: string; last_name: string; email?: string, user_type: string, avatarUrl: string | null }>;
+    liveContactMap?: Record<string, { contact_id: string; full_name: string; email?: string; avatarUrl: string | null }>;
     statusOptions?: { value: string; label: string; is_closed?: boolean; className?: string; board_id?: string | null }[];
     agentOptions?: { value: string; label: string }[];
+    /** Seat technicians of this ticket's client (MSP viewer, live arrangement only): the picker's Client IT group. */
+    clientItUserIds?: readonly string[];
     boardOptions?: { value: string; label: string }[];
     priorityOptions?: { value: string; label: string; color?: string | null; is_from_itil_standard?: boolean }[];
     initialCategories?: ITicketCategory[];
-    initialClients?: IClient[];
     initialLocations?: IClientLocation[];
     initialAgentSchedules?: { userId: string; minutes: number }[];
+    /** Who is responsible for the ticket under a co-managed seat arrangement. Absent: no chip, no handoff action. */
+    initialSeatResponsibility?: TicketResponsibilityState | null;
 
     // Current user (for drawer usage)
     currentUser?: IUser | null;
@@ -191,7 +223,13 @@ interface TicketDetailsProps {
         changes: Record<string, unknown>,
         options?: Partial<TicketNotificationSuppressionValue> & { propagateToChildren?: boolean }
     ) => Promise<boolean>;
-    onAddComment?: (content: string, isInternal: boolean, isResolution: boolean, closesTicket?: boolean, schedule?: { publishAt: string; timeZone: string } | null, emailRecipients?: CommentEmailRecipientsPayload, audienceId?: ComposerAudience | null) => Promise<boolean>;
+    /**
+     * How a new comment is published. Omitted by every drawer host, which then
+     * gets {@link useAddTicketComment} — the very same single server call the
+     * ticket page's container supplies here, so a comment and the status it
+     * carries are always one write and a host cannot opt out of it.
+     */
+    onAddComment?: AddTicketCommentHandler;
     onUpdateDescription?: (content: string) => Promise<boolean>;
     /**
      * Additive notification fired after a user edit was saved successfully (field change,
@@ -205,6 +243,7 @@ interface TicketDetailsProps {
      * This keeps @alga-psa/tickets from importing other vertical slices directly.
      */
     surveySummaryCard?: React.ReactNode;
+    seatEffortCard?: React.ReactNode;
     /**
      * Server-gathered startup payload (see ticketScreenBootstrap.ts). When
      * present, the matching mount fetches are skipped — the screen renders
@@ -309,14 +348,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     initialAvailableAgents = [],
     initialUserMap = {},
     initialContactMap = {},
+    liveUserMap,
+    liveContactMap,
     statusOptions = [],
     agentOptions = [],
+    clientItUserIds,
     boardOptions = [],
     priorityOptions = [],
     initialCategories = [],
-    initialClients = [],
     initialLocations = [],
     initialAgentSchedules = [],
+    initialSeatResponsibility = null,
     // Current user (for drawer usage)
     currentUser,
     // Optimized handlers
@@ -327,6 +369,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     onSaved,
     isSubmitting = false,
     surveySummaryCard,
+    seatEffortCard,
     bootstrap,
     associatedAssets = null,
     renderContactDetails,
@@ -363,11 +406,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         findCommentsByTicketId, findCommentById, createComment, updateComment, deleteComment,
         addTicketCommentWithCache, deleteDraftClipboardImages,
     } = dataSource.comments;
-    const { getAllActiveContacts, getContactByContactNameId, getContactsByClient, getClientById, getClientLocations } = dataSource.people;
+    const { getAllActiveContacts, getContactByContactNameId, getContactsByClient, getClientById, getClientLocations, getContactEffectiveLocation } = dataSource.people;
     const { addTicketResource, getTicketResources, removeTicketResource, assignTeamToTicket, removeTeamFromTicket, getTeamById, getTeams } = dataSource.resources;
     const { addTicketWatchers, setTicketWatcherActive, removeTicketWatcher } = dataSource.watchers;
     const { checkTicketClosure, getTicketAutoCloseState } = dataSource.closeRules;
     const {
+        fetchBundleChildrenForMaster,
         previewBundleStatusPropagationAction, addChildrenToBundleAction, findTicketByNumberAction,
         getBundleMasterClosedContextAction, promoteBundleMasterAction, removeChildFromBundleAction,
         unbundleMasterTicketAction, updateBundleSettingsAction, searchEligibleChildTicketsAction,
@@ -392,9 +436,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [canManageWorkflows, setCanManageWorkflows] = useState(
         bootstrap?.canManageWorkflows ?? false,
     );
+    const [canApplyChecklistTemplates, setCanApplyChecklistTemplates] = useState(
+        bootstrap?.canApplyChecklistTemplates ?? false,
+    );
     const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
     const bootstrapSkips = useRef({
-        permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null,
+        permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null
+            && bootstrap?.canApplyChecklistTemplates != null,
         checklist: bootstrap?.checklistItems != null || bootstrap?.autoCloseState != null,
         layout: bootstrap?.layoutPreference != null,
         teams: bootstrap?.teams != null,
@@ -440,6 +488,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!cancelled) {
                 setCanViewCommentMetadataDebug(hasAdminSettingsViewAccess(perms));
                 setCanManageWorkflows(hasWorkflowManageAccess(perms));
+                setCanApplyChecklistTemplates(hasChecklistTemplateApplyAccess(perms));
             }
         });
         return () => {
@@ -453,11 +502,18 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const [ticket, setTicket] = useState(initialTicket);
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
+    // Children lock their workflow fields only under a sync_updates master;
+    // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
+    const bundleWorkflowLocked = isChildWorkflowLocked({
+        isBundledChild: Boolean(bundle?.isBundleChild),
+        masterSettings: { mode: bundle?.mode },
+    });
     const [cardTitleVisible, setCardTitleVisible] = useState(true);
     const cardTitleRef = useRef<HTMLHeadingElement>(null);
     const [isEmailNotificationLogsDrawerOpen, setIsEmailNotificationLogsDrawerOpen] = useState(false);
     const [isActivityLogDrawerOpen, setIsActivityLogDrawerOpen] = useState(false);
     const [activityLogRefreshKey, setActivityLogRefreshKey] = useState(0);
+    const [batchDuplicateOpen, setBatchDuplicateOpen] = useState(false);
     // Single-ticket delete (mirrors the client/contact detail-page delete pattern)
     const [isDeleteTicketDialogOpen, setIsDeleteTicketDialogOpen] = useState(false);
 
@@ -476,11 +532,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // Flagging an existing comment as the resolution while editing it offers the
     // close the composer's resolution toggle would have done inline. Declining
     // leaves the comment flagged and the status untouched.
+    const defaultNotificationSuppression = useDefaultNotificationSuppression();
     const [resolutionClosePrompt, setResolutionClosePrompt] = useState<{
         isOpen: boolean;
         statusId: string | null;
         suppression: TicketNotificationSuppressionValue;
-    }>({ isOpen: false, statusId: null, suppression: emptyNotificationSuppression() });
+    }>({ isOpen: false, statusId: null, suppression: defaultNotificationSuppression() });
     const [isSubmittingResolutionClosePrompt, setIsSubmittingResolutionClosePrompt] = useState(false);
 
     // Bundle status propagation confirmation. The preview is fetched first; when
@@ -751,10 +808,34 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         }
     }, [t, ticket.ticket_id]);
 
+    // An app layer may signal that comments changed outside this screen's composer; re-read through the same path.
+    // Native sources provide no signal, so nothing subscribes.
+    const subscribeCommentsChanged = dataSource.screen.subscribeCommentsChanged;
+    useEffect(() => {
+        const ticketId = ticket.ticket_id;
+        if (!subscribeCommentsChanged || !ticketId) return undefined;
+        return subscribeCommentsChanged(() => {
+            void (async () => {
+                try {
+                    const updatedComments = await findCommentsByTicketId(ticketId);
+                    if (isReturnedActionError(updatedComments)) {
+                        handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
+                    } else {
+                        setConversations(updatedComments);
+                    }
+                } catch (e) {
+                    console.error('Failed to refresh comments after a comments-changed signal:', e);
+                }
+            })();
+        });
+        // Deliberately omits `t` / `handleTicketActionError`: they change identity per render and would tear down and
+        // re-subscribe on every render; they are only used to word a load-failure toast, so the ones captured at subscribe time are adequate.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [subscribeCommentsChanged, ticket.ticket_id]);
+
     const [board, setBoard] = useState<any>(initialBoard);
     const [savedBoardId, setSavedBoardId] = useState<string | null>(initialBoard?.board_id ?? initialTicket.board_id ?? null);
     const isLiveTicketTimerEnabled = useMemo(() => isBoardLiveTicketTimerEnabled(board), [board]);
-    const [clients, setClients] = useState<IClient[]>(initialClients);
     const [contacts, setContacts] = useState<IContact[]>(initialContacts);
     const [locations, setLocations] = useState<IClientLocation[]>(initialLocations);
     const [showWeekday, setShowWeekday] = useState<boolean>(bootstrap?.displaySettings?.showWeekday ?? false);
@@ -911,6 +992,28 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         () => resolveTicketFrozenFields(dataSource.screen, Object.keys(liveFieldConflicts)),
         [dataSource.screen, liveFieldConflicts],
     );
+
+    // Composer "status after posting" picker: every status of this ticket's board
+    // (open and closed), minus the one it's already on. Unlike closedStatusOptions,
+    // this feeds a status change that rides along with a comment regardless of
+    // whether that comment also closes the ticket.
+    const statusAfterPostingOptions = useMemo(() => {
+        const boardId = ticket.board_id;
+        // A child under a sync_updates master has its workflow fields locked —
+        // both status selects on the screen are disabled and the write refuses
+        // status_id — so the composer offers nothing rather than a status whose
+        // refusal would take the comment down with it. A status_id frozen by a
+        // live-edit conflict is the same story: the hero and info-panel selects
+        // are disabled until the conflict is seen, and the composer must not be
+        // the back door that overwrites the other agent's status unnoticed.
+        if (!boardId || bundleWorkflowLocked || frozenFieldList.includes('status_id')) {
+            return [];
+        }
+        return (statusOptions || [])
+            .filter((opt) => opt.board_id === boardId && opt.value !== ticket.status_id)
+            .map(({ value, label, is_closed }) => ({ value, label, is_closed: !!is_closed }));
+    }, [statusOptions, ticket.board_id, ticket.status_id, bundleWorkflowLocked, frozenFieldList]);
+
     const [reactionRefreshVersion, setReactionRefreshVersion] = useState(0);
     const [livePendingFieldVersion, setLivePendingFieldVersion] = useState(0);
     const ticketInfoDirtyFieldsRef = useRef<string[]>([]);
@@ -1098,6 +1201,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             const normalizedUpdatedFields = new Set(updatedFields.map((field) => normalizeTicketLiveField(field)));
 
+            if (needsAssignmentRefresh(updatedFields)) {
+                const resources = await getTicketResources(ticket.ticket_id);
+                if (isReturnedActionError(resources)) {
+                    throw resources;
+                }
+                setAdditionalAgents(resources);
+            }
             setTicket(latestTicket);
             // Resolve who made the latest write. The live-update payload carries the
             // actor's display name; without it keep the name only if it still matches.
@@ -1185,6 +1295,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         getContactByContactNameId,
         getClientById,
         getContactsByClient,
+        getTicketResources,
         isRemoteUpdateAccessError,
         router,
         ticketsListHref,
@@ -1371,7 +1482,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, [savedBoardId]);
 
     // Use pre-fetched options directly
-    const [userMap, setUserMap] = useState<Record<string, { user_id: string; first_name: string; last_name: string; email?: string, user_type: string, avatarUrl: string | null }>>(initialUserMap);
+    // Read refreshed author maps from props so an in-place refresh resolves newly encountered authors.
+    const conversationUserMap = liveUserMap ?? initialUserMap;
 
     // Identity stamped into the "Updated … by" header after a local save. The drawer passes a
     // full currentUser; full-page callers do not, so derive one from the session (resolving the
@@ -1380,7 +1492,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         if (currentUser) return currentUser;
         const sessionUserId = session?.user?.id;
         if (!sessionUserId) return null;
-        const mapped = userMap?.[sessionUserId];
+        const mapped = conversationUserMap?.[sessionUserId];
         const sessionName = (session?.user?.name ?? '').trim();
         const [sessionFirst, ...sessionRest] = sessionName.split(/\s+/).filter(Boolean);
         return {
@@ -1390,11 +1502,22 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             email: mapped?.email ?? session?.user?.email ?? '',
             user_type: mapped?.user_type ?? 'internal',
         } as unknown as IUser;
-    }, [currentUser, session?.user?.id, session?.user?.name, session?.user?.email, userMap]);
-    const [contactMap] = useState<Record<string, { contact_id: string; full_name: string; email?: string; avatarUrl: string | null }>>(initialContactMap);
+    }, [currentUser, session?.user?.id, session?.user?.name, session?.user?.email, conversationUserMap]);
+    const conversationContactMap = liveContactMap ?? initialContactMap;
 
     const [availableAgents, setAvailableAgents] = useState<IUserWithRoles[]>(initialAvailableAgents);
     const [additionalAgents, setAdditionalAgents] = useState<ITicketResource[]>(initialAdditionalAgents);
+
+    // The bootstrap's "on my activities list" answer holds for the saved assignment the page loaded
+    // with. Once a save changes it, the answer is stale: hand the control nothing and let it re-check.
+    const loadedAssignmentKey = useRef(buildTicketAssignmentKey(
+        initialTicket.assigned_to,
+        initialAdditionalAgents.map((a) => a.additional_user_id || a.assigned_to),
+    )).current;
+    const initialOnMyActivityList = buildTicketAssignmentKey(
+        ticket.assigned_to,
+        additionalAgents.map((a) => a.additional_user_id || a.assigned_to),
+    ) === loadedAssignmentKey ? bootstrap?.onMyActivityList ?? null : null;
 
     const additionalAgentsForInfo = useMemo(() => {
         return additionalAgents.map(a => {
@@ -1472,6 +1595,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // ITIL-specific state for editing
     const [itilImpact, setItilImpact] = useState<number | undefined>(ticket.itil_impact || undefined);
     const [itilUrgency, setItilUrgency] = useState<number | undefined>(ticket.itil_urgency || undefined);
+    // Only an assessed ticket has an assessment for a direct priority change to clear (D5).
+    const hasItilAssessment = Boolean(itilImpact || itilUrgency);
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
@@ -1717,8 +1842,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return;
             }
 
-            const minimalClients =
-                clients.length > 0 ? clients : client ? [client] : [];
+            const minimalClients = client ? [client] : [];
 
             replaceDrawer(
                 renderContactDetails
@@ -1860,9 +1984,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (field === 'board_id') {
                         setSavedBoardId(normalizedValue);
                     }
-
-                    // If we're changing the assigned_to field, we need to handle additional resources
-                    // This will be handled by the container component and passed back in props
                 } else {
                     // Fallback to the original implementation if no optimized handler is provided
                     const result = await updateTicket(ticket.ticket_id || '', { [field]: normalizedValue });
@@ -1875,22 +1996,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         console.log(`${field} changed to: ${normalizedValue}`);
                         if (field === 'board_id') {
                             setSavedBoardId(normalizedValue);
-                        }
-
-                        // If we're changing the assigned_to field, refresh the additional resources
-                        if (field === 'assigned_to') {
-                            try {
-                                // Refresh the additional resources
-                                const resources = await getTicketResources(ticket.ticket_id!);
-                                if (isReturnedActionError(resources)) {
-                                    handleTicketActionError(resources, t('messages.updateTicketFailed', 'Failed to update ticket'));
-                                    return;
-                                }
-                                setAdditionalAgents(resources);
-                                console.log('Additional resources refreshed after assignment change');
-                            } catch (resourceError) {
-                                console.error('Error refreshing additional resources:', resourceError);
-                            }
                         }
                     } else {
                         console.error(`Failed to update ticket ${field}`);
@@ -1911,6 +2016,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // stamps updated_at/updated_by itself; browsers never send them.
                 setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
                 setUpdatedByUser(localActor);
+                // D5: a direct priority change clears Impact and Urgency, so re-read the ticket
+                // instead of leaving the screen on the assessment the write has just cleared.
+                if (
+                    needsAssignmentRefresh([field as string])
+                    || settlesItilFields([field as string], hasItilAssessment)
+                ) {
+                    await refreshTicketSnapshot([field as string]);
+                }
                 onSaved?.();
             }
         } catch (error) {
@@ -2041,10 +2154,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         setIsDeletingComment(false);
     }, []);
 
+    // Publishing a comment is one server call — the comment and any status it
+    // carries on the same transaction — for every host of this screen. A host
+    // that supplies no `onAddComment` (all of the drawers) gets the identical
+    // write through this hook; there is no two-write path left to fall into.
+    const addCommentThroughDataSource = useAddTicketComment({ ticketId: ticket.ticket_id ?? '' });
+    const publishComment: AddTicketCommentHandler = onAddComment ?? addCommentThroughDataSource;
+
     const handleAddNewComment = async (
         isInternal: boolean,
         isResolution: boolean,
-        closeStatusId: string | null = null,
+        statusAfterPostingId: string | null = null,
         options?: TicketNotificationSuppressionValue,
         schedule?: { publishAt: string; timeZone: string } | null,
         emailRecipients?: CommentEmailRecipientsPayload,
@@ -2081,6 +2201,37 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             const markdownContent = await convertBlockNoteToMarkdown(newCommentContent);
             console.log("Converted markdown content:", markdownContent);
     
+            // The picker offers every status of the board; which path a selection
+            // takes depends on whether that status is closed. A closed pick comes
+            // in with the resolution toggle already on (the composer enforces it),
+            // so this mirrors what closeStatusId meant before the picker broadened.
+            // Resolved against the picker's own options, never the full
+            // statusOptions list (which carries every readable board's statuses):
+            // a pick that the screen has stopped offering — the board moved under
+            // an open draft, a live-edit conflict froze status_id, a bundle master
+            // flipped to sync_updates — is dropped here, so the comment still
+            // posts instead of being rolled back with the status the server would
+            // refuse.
+            const selectedStatusAfterPostingOption = statusAfterPostingId
+                ? statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId)
+                : undefined;
+            const isClosingStatusSelected = Boolean(selectedStatusAfterPostingOption?.is_closed);
+            const closeStatusId = isClosingStatusSelected ? statusAfterPostingId : null;
+            const openStatusId = statusAfterPostingId && !isClosingStatusSelected ? statusAfterPostingId : null;
+            // Scheduled comments skip both paths: the close (as before) and the
+            // open-status pairing (the status would otherwise land before the
+            // comment is actually published). A data source whose comment writer
+            // cannot carry `statusAfterPosting` (the co-managed shared
+            // conversation posts the message to the owning tenant and nothing
+            // else) offers no picker either, and must never be told the status
+            // moved: the optimistic update below is on the same gate.
+            const openStatusChangeRequested = Boolean(
+                !schedule
+                && openStatusId
+                && ticket.status_id !== openStatusId
+                && dataSource.capabilities.commentStatusChange
+            );
+
             // The resolution toggle is paired with an immediate close when a
             // close-status is selected and the ticket isn't already in that
             // status. Surface that intent to the server so the email
@@ -2090,145 +2241,138 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 isResolution && closeStatusId && ticket.status_id !== closeStatusId
             );
 
-            // Use the optimized handler if provided
-            if (onAddComment) {
-                const confirmed = await onAddComment(
-                    JSON.stringify(newCommentContent),
-                    isInternal,
-                    isResolution,
-                    willCloseTicket,
-                    schedule,
-                    emailRecipients,
-                    audienceId,
-                );
-                // An unconfirmed publish (rejected or unknown outcome) has already been
-                // reported by the handler; keep the composer and its draft intact.
-                if (!confirmed) {
-                    return false;
-                }
-                await refreshTicketDocuments();
-
-                // Optimistically update the response state in UI to match server behavior:
-                // - Internal note: no change
-                // - Client-visible comment from internal user (MSP portal): awaiting client
-                if (!isInternal && !schedule && responseStateTrackingEnabled) {
-                    setTicket((prev: any) => ({
-                        ...prev,
-                        response_state: 'awaiting_client'
-                    }));
-                }
-
-                // Refresh comments to ensure immediate UI update
-                if (ticket.ticket_id) {
-                    try {
-                        const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
-                        if (isReturnedActionError(updatedComments)) {
-                            handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
-                        } else {
-                            setConversations(updatedComments);
-                        }
-                    } catch (e) {
-                        console.error('Failed to refresh comments after add:', e);
-                    }
-                }
-
-                // If this was a resolution note and a closed status was selected, close the ticket.
-                if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
-                    await closeTicketForResolution(closeStatusId, options);
-                }
-
-                // Reset the comment input
-                setNewCommentContent([{
-                    type: "paragraph",
-                    props: {
-                        textAlignment: "left",
-                        backgroundColor: "default",
-                        textColor: "default"
-                    },
-                    content: [{
-                        type: "text",
-                        text: "",
-                        styles: {}
-                    }]
-                }]);
-                // Remount the uncontrolled composer editor so the typed text
-                // clears from view; resetting newCommentContent state alone does
-                // not, since the editor only reads initialContent on mount.
-                setEditorKey((k) => k + 1);
-
-                onSaved?.();
-                return true;
-            } else {
-                // Use the regular createComment action for MSP portal
-                if (ticket.ticket_id && userId) {
-                    // Call the regular comment creation action
-                    const newComment = await createComment({
-                        ticket_id: ticket.ticket_id,
-                        note: JSON.stringify(newCommentContent),
-                        is_internal: isInternal,
-                        is_resolution: isResolution,
-                        user_id: userId,
-                        author_type: 'internal', // Will be overridden based on user type in the action
-                        ...(schedule ? {
-                            scheduled_publish_at: schedule.publishAt,
-                            scheduled_publish_tz: schedule.timeZone,
-                        } : {}),
-                        // See email-subscriber suppression note above.
-                        ...(willCloseTicket ? { metadata: { closes_ticket: true } } : {}),
-                        ...(audienceId ? { collaboration_audience: audienceId } : {})
-                    }, emailRecipients);
-                    if (isReturnedActionError(newComment)) {
-                        handleTicketActionError(newComment, t('messages.addCommentFailed', 'Failed to add comment'));
-                        return false;
-                    }
-                    
-                    if (newComment) {
-                        await refreshTicketDocuments();
-                        // Refresh comments after adding
-                        const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
-                        if (isReturnedActionError(updatedComments)) {
-                            handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
-                            return false;
-                        }
-                        setConversations(updatedComments);
-
-                        if (isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
-                            setTicket((prev: any) => ({ ...prev, response_state: null }));
-                            if (options?.suppressContactNotifications) {
-                                await handleBatchSaveChanges({ status_id: closeStatusId }, options);
-                            } else {
-                                await handleSelectChange('status_id', closeStatusId);
-                            }
-                        }
-                        
-                        // Reset the comment input
-                        setNewCommentContent([{
-                            type: "paragraph",
-                            props: {
-                                textAlignment: "left",
-                                backgroundColor: "default",
-                                textColor: "default"
-                            },
-                            content: [{
-                                type: "text",
-                                text: "",
-                                styles: {}
-                            }]
-                        }]);
-                        // See note above: remount the composer editor to clear the view.
-                        setEditorKey((k) => k + 1);
-                        console.log("New note added successfully");
-                        onSaved?.();
-                        return true;
-                    } else {
-                        console.error('Failed to add comment');
-                        return false;
-                    }
-                } else {
-                    console.error('Ticket ID is missing');
+            // A non-closing status change rides with the comment in one submit.
+            // Confirm it the same way a direct status-select change would —
+            // close rules never apply (it isn't closing), but a boundary-crossing
+            // reopen can still cross a sync-mode bundle's propagation boundary.
+            let propagationDecision: { proceed: boolean; propagateToChildren?: boolean } = { proceed: true };
+            if (openStatusChangeRequested) {
+                propagationDecision = await confirmStatusChange(openStatusId!);
+                if (!propagationDecision.proceed) {
                     return false;
                 }
             }
+
+            const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = openStatusChangeRequested
+                ? {
+                    statusId: openStatusId!,
+                    // A customer-visible comment is the customer's one email for this
+                    // action, so the paired status-change email is always suppressed
+                    // for the customer. The checkbox governs the comment notification
+                    // and, for an internal note, the status-change notification.
+                    suppressContactNotifications: isInternal
+                        ? Boolean(options?.suppressContactNotifications)
+                        : true,
+                    suppressInternalNotifications: Boolean(options?.suppressInternalNotifications),
+                    propagateToChildren: propagationDecision.propagateToChildren,
+                }
+                : undefined;
+
+            const confirmed = await publishComment(
+                JSON.stringify(newCommentContent),
+                isInternal,
+                isResolution,
+                willCloseTicket,
+                schedule,
+                emailRecipients,
+                audienceId,
+                statusAfterPosting,
+                // Keep resolution-close suppression on its existing close path.
+                openStatusChangeRequested ? options : undefined,
+            );
+            // An unconfirmed publish (rejected or unknown outcome) has already been
+            // reported by the handler; keep the composer and its draft intact.
+            if (!confirmed) {
+                return false;
+            }
+            await refreshTicketDocuments();
+
+            // Optimistically update the response state in UI to match server behavior:
+            // - Internal note: no change
+            // - Client-visible comment from internal user (MSP portal): awaiting client
+            if (!isInternal && !schedule && responseStateTrackingEnabled) {
+                setTicket((prev: any) => ({
+                    ...prev,
+                    response_state: 'awaiting_client'
+                }));
+            }
+
+            // Refresh comments to ensure immediate UI update
+            if (ticket.ticket_id) {
+                try {
+                    const updatedComments = await findCommentsByTicketId(ticket.ticket_id);
+                    if (isReturnedActionError(updatedComments)) {
+                        handleTicketActionError(updatedComments, t('messages.loadCommentsFailed', 'Failed to load comments'));
+                    } else {
+                        setConversations(updatedComments);
+                    }
+                } catch (e) {
+                    console.error('Failed to refresh comments after add:', e);
+                }
+            }
+
+            // If this was a resolution note and a closed status was selected, close the ticket.
+            if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
+                await closeTicketForResolution(closeStatusId, options);
+            } else if (openStatusChangeRequested) {
+                // The comment and status have committed together. Reflect the
+                // status immediately, then reconcile all closure fields on reopen.
+                setTicket((prev: any) => ({
+                    ...prev,
+                    status_id: openStatusId,
+                    updated_at: new Date().toISOString(),
+                }));
+                setUpdatedByUser(localActor);
+                setActivityLogRefreshKey((value) => value + 1);
+                const wasClosed = ticket.is_closed || ticket.closed_at
+                    || statusOptions.find((option) => option.value === ticket.status_id)?.is_closed;
+                if (wasClosed) {
+                    await refreshTicketSnapshot(['status_id']);
+                    // Drawers may keep their original props, and own-user live
+                    // events are ignored. Read the children after propagation
+                    // rather than assuming every closed child was reopened.
+                    if (capabilities.bundles && bundle?.isBundleMaster && ticket.ticket_id) {
+                        try {
+                            const result = await fetchBundleChildrenForMaster(ticket.ticket_id);
+                            if (isReturnedActionError(result)) {
+                                throw result;
+                            }
+                            const children = result.tickets;
+                            setBundle((previous: any) => ({
+                                ...previous,
+                                children,
+                                openChildrenCount: children.filter((child) => child.closed_at == null).length,
+                            }));
+                        } catch (error) {
+                            // The comment is already durable; a refresh failure
+                            // must not leave a draft that could be posted twice.
+                            console.warn('Failed to refresh bundle after reopening ticket', error);
+                        }
+                    }
+                }
+            }
+
+            // Reset the comment input
+            setNewCommentContent([{
+                type: "paragraph",
+                props: {
+                    textAlignment: "left",
+                    backgroundColor: "default",
+                    textColor: "default"
+                },
+                content: [{
+                    type: "text",
+                    text: "",
+                    styles: {}
+                }]
+            }]);
+            // Remount the uncontrolled composer editor so the typed text
+            // clears from view; resetting newCommentContent state alone does
+            // not, since the editor only reads initialContent on mount.
+            setEditorKey((k) => k + 1);
+
+            onSaved?.();
+            return true;
         } catch (error) {
             console.error("Error adding new note:", error);
             handleTicketActionError(error, t('messages.addCommentFailed', 'Failed to add comment'));
@@ -2376,7 +2520,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setResolutionClosePrompt({
                     isOpen: true,
                     statusId: closedStatusOptions.length === 1 ? closedStatusOptions[0].value : null,
-                    suppression: emptyNotificationSuppression(),
+                    suppression: defaultNotificationSuppression(),
                 });
             }
         } catch (error) {
@@ -2385,7 +2529,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     };
 
     const closeResolutionClosePrompt = () => {
-        setResolutionClosePrompt({ isOpen: false, statusId: null, suppression: emptyNotificationSuppression() });
+        setResolutionClosePrompt({ isOpen: false, statusId: null, suppression: defaultNotificationSuppression() });
     };
 
     const confirmResolutionClosePrompt = async () => {
@@ -2426,6 +2570,7 @@ const handleClose = () => {
             onSaved?.();
         } catch (error) {
             console.error("Error deleting comment:", error);
+            handleTicketActionError(error, t('messages.deleteCommentFailed', 'Failed to delete comment'));
         }
     };
 
@@ -2700,7 +2845,7 @@ const handleClose = () => {
         isOpen: boolean;
         contactId: string | null;
         suppression: TicketNotificationSuppressionValue;
-    }>({ isOpen: false, contactId: null, suppression: emptyNotificationSuppression() });
+    }>({ isOpen: false, contactId: null, suppression: defaultNotificationSuppression() });
     const [isSubmittingContactChange, setIsSubmittingContactChange] = useState(false);
 
     const handleContactChange = async (newContactId: string | null) => {
@@ -2708,7 +2853,7 @@ const handleClose = () => {
             setIsChangeContactDialogOpen(false);
             return;
         }
-        setContactChangePrompt({ isOpen: true, contactId: newContactId, suppression: emptyNotificationSuppression() });
+        setContactChangePrompt({ isOpen: true, contactId: newContactId, suppression: defaultNotificationSuppression() });
     };
 
     const applyContactChange = async (
@@ -2736,6 +2881,18 @@ const handleClose = () => {
             if (newContactId) {
                 const contactData = await getContactByContactNameId(newContactId);
                 setContactInfo(contactData);
+
+                // An empty location is a question nobody answered, so the new requester's own site
+                // answers it — and the write goes through the normal location path, so it lands in
+                // the ticket history like any other change. A location already on the ticket is
+                // never re-pointed here; the tile offers "Use contact's location" for that, which
+                // takes a click.
+                if (!ticket.location_id) {
+                    const effective = await getContactEffectiveLocation(newContactId);
+                    if (effective.locationId) {
+                        await handleLocationChange(effective.locationId);
+                    }
+                }
             } else {
                 setContactInfo(null);
             }
@@ -2748,7 +2905,7 @@ const handleClose = () => {
     };
 
     const closeContactChangePrompt = () => {
-        setContactChangePrompt({ isOpen: false, contactId: null, suppression: emptyNotificationSuppression() });
+        setContactChangePrompt({ isOpen: false, contactId: null, suppression: defaultNotificationSuppression() });
     };
 
     const confirmContactChangePrompt = async () => {
@@ -2761,35 +2918,28 @@ const handleClose = () => {
         }
     };
 
-    const handleItilFieldChange = async (field: string, value: any) => {
+    /**
+     * R4: Impact and Urgency are one value. A write that carries both halves goes in **one**
+     * statement, whichever host rendered this screen — on a ticket with no assessment yet each half
+     * on its own is refused, and writing them one after the other would refuse the first and lose
+     * the pair. Hosts that pass `onBatchTicketUpdate` route through their own batch; the drawers
+     * that do not land here.
+     */
+    const handleItilFieldsChange = async (fields: Record<string, unknown>) => {
+        const changedFields = Object.keys(fields);
+        if (changedFields.length === 0) return;
+        const pair = changedFields.includes('itil_impact') && changedFields.includes('itil_urgency');
         try {
             // First update local state immediately for UI responsiveness
-            switch (field) {
-                case 'itil_impact':
-                    setItilImpact(value);
-                    break;
-                case 'itil_urgency':
-                    setItilUrgency(value);
-                    break;
-                // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
-            }
+            // NOTE: itil_category and itil_subcategory are now handled by unified CategoryPicker
+            if ('itil_impact' in fields) setItilImpact(fields.itil_impact as number | undefined);
+            if ('itil_urgency' in fields) setItilUrgency(fields.itil_urgency as number | undefined);
 
-            // Create update object with the specific ITIL field
-            const updateData: any = {};
-            updateData[field] = value;
+            // NOTE: the priority mapping is the server's: it derives the matrix priority from
+            // Impact × Urgency in the same write (R4).
+            const updateData: any = { ...fields };
 
-            // If we're updating impact or urgency, calculate the new ITIL priority
-            if (field === 'itil_impact' || field === 'itil_urgency') {
-                const currentImpact = field === 'itil_impact' ? value : itilImpact;
-                const currentUrgency = field === 'itil_urgency' ? value : itilUrgency;
-
-                // NOTE: Priority mapping is now handled in the backend
-                // The backend will calculate and map ITIL priority to the correct priority_id
-            }
-
-            // NOTE: Category management is now unified through the CategoryPicker
-
-            await runWithPendingLiveFields([field], async () => {
+            await runWithPendingLiveFields(changedFields, async () => {
                 const result = await updateTicketWithCache(ticket.ticket_id!, updateData);
                 if (isReturnedActionError(result)) {
                     throw result;
@@ -2804,20 +2954,31 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            // R4: the server derives the priority from Impact × Urgency in the same write, so the
+            // screen re-reads rather than keep showing the priority the ticket held before.
+            await refreshTicketSnapshot(changedFields);
             onSaved?.();
 
-            if (field === 'itil_impact') {
+            if (pair) {
+                toast.success(t('messages.itilAssessmentUpdated'));
+            } else if (changedFields.includes('itil_impact')) {
                 toast.success(t('messages.itilImpactUpdated'));
-            } else if (field === 'itil_urgency') {
+            } else if (changedFields.includes('itil_urgency')) {
                 toast.success(t('messages.itilUrgencyUpdated'));
             }
         } catch (error) {
-            if (field === 'itil_urgency') {
+            if (pair) {
+                handleTicketActionError(error, t('messages.itilAssessmentUpdateFailed'));
+            } else if (changedFields.includes('itil_urgency')) {
                 handleTicketActionError(error, t('messages.itilUrgencyUpdateFailed'));
             } else {
                 handleTicketActionError(error, t('messages.itilImpactUpdateFailed'));
             }
         }
+    };
+
+    const handleItilFieldChange = async (field: string, value: any) => {
+        await handleItilFieldsChange({ [field]: value });
     };
 
     // Handler for batch save changes from TicketInfo
@@ -2829,7 +2990,13 @@ const handleClose = () => {
 
         if (targetStatusId && ticket.ticket_id) {
             try {
-                const check = await checkTicketClosure(ticket.ticket_id, targetStatusId);
+                // This batch is written in one update, so the gates must see the
+                // classification it carries — not the row as it stands.
+                const check = await checkTicketClosure(
+                    ticket.ticket_id,
+                    targetStatusId,
+                    pickCloseRulePendingFields(changes),
+                );
                 if (check.wouldClose && !check.allowed) {
                     setCloseOverrideReason('');
                     setCloseBlockedDialog({
@@ -2874,6 +3041,13 @@ const handleClose = () => {
                 // individual-save fallback below relies on handleSelectChange,
                 // which bumps per field on its own.
                 setActivityLogRefreshKey((value) => value + 1);
+                // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
+                if (
+                    needsAssignmentRefresh(Object.keys(changes))
+                    || settlesItilFields(Object.keys(changes), hasItilAssessment)
+                ) {
+                    await refreshTicketSnapshot(Object.keys(changes));
+                }
                 onSaved?.();
             }
             return success;
@@ -2903,20 +3077,25 @@ const handleClose = () => {
                 }));
                 setUpdatedByUser(localActor);
                 setActivityLogRefreshKey((value) => value + 1);
-                for (const [field, value] of itilEntries) {
-                    await handleItilFieldChange(field, value);
+                // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
+                if (
+                    needsAssignmentRefresh(Object.keys(ticketChanges))
+                    || settlesItilFields(Object.keys(ticketChanges), hasItilAssessment)
+                ) {
+                    await refreshTicketSnapshot(Object.keys(ticketChanges));
                 }
+                // Both halves in one statement (R4), never one write per half.
+                await handleItilFieldsChange(Object.fromEntries(itilEntries));
                 onSaved?.();
                 return true;
             }
 
-            for (const [field, value] of entries) {
-                if (field === 'itil_impact' || field === 'itil_urgency') {
-                    await handleItilFieldChange(field, value);
-                } else {
-                    await handleSelectChange(field as keyof ITicket, value as string | null);
-                }
+            for (const [field, value] of ticketEntries) {
+                await handleSelectChange(field as keyof ITicket, value as string | null);
             }
+            // The assessment last and in one statement: the board or category this batch also
+            // carries is in place by then, and a pair is never split into two refused halves (R4).
+            await handleItilFieldsChange(Object.fromEntries(itilEntries));
             return true;
         } catch (error) {
             console.error('Error in batch save:', error);
@@ -2924,10 +3103,12 @@ const handleClose = () => {
         }
     }, [
         confirmBundlePropagation,
-        handleItilFieldChange,
+        handleItilFieldsChange,
         handleSelectChange,
+        hasItilAssessment,
         localActor,
         onBatchTicketUpdate,
+        refreshTicketSnapshot,
         runWithPendingLiveFields,
         ticket.ticket_id,
     ]);
@@ -3113,6 +3294,8 @@ const handleClose = () => {
             setContacts(contactsData || []);
             setLocations(locationData || []);
             setContactInfo(null); // Reset contact info
+            // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));
@@ -3594,13 +3777,6 @@ const handleClose = () => {
             ? t('liveUpdates.connection.unavailable', 'Live updates unavailable')
             : null;
 
-    // Children lock their workflow fields only under a sync_updates master;
-    // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
-    const bundleWorkflowLocked = isChildWorkflowLocked({
-        isBundledChild: Boolean(bundle?.isBundleChild),
-        masterSettings: { mode: bundle?.mode },
-    });
-
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
@@ -3841,6 +4017,15 @@ const handleClose = () => {
                     <Copy className="h-4 w-4 mr-2" />
                     {t('actions.duplicate', { defaultValue: 'Duplicate' })}
                 </DropdownMenuItem> : null}
+                {capabilities.duplicate ? (
+                    <DropdownMenuItem
+                        id={`${id}-batch-duplicate-menu-item`}
+                        onSelect={() => setBatchDuplicateOpen(true)}
+                    >
+                        <Users className="h-4 w-4 mr-2" />
+                        {t('actions.duplicateMultiple', { defaultValue: 'Duplicate multiple…' })}
+                    </DropdownMenuItem>
+                ) : null}
                 {capabilities.createTemplate && templatePermissions.create ? (
                     <DropdownMenuItem
                         id={`${id}-create-template-menu-item`}
@@ -3884,9 +4069,23 @@ const handleClose = () => {
             labels={ticketOriginLabels}
             size="sm"
             className="flex-shrink-0"
-            systemLabel={originExternalLink?.display.label ?? null}
+            systemLabel={originExternalLink?.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : originExternalLink?.display.label ?? null}
         />
     );
+
+    // Responsibility chip and Hand to client IT: the `ticket.details.responsibility` slot, which renders only
+    // while `co-managed-seat` is served on the client AND the server sent a state.
+    const seatResponsibilityControl = initialSeatResponsibility && ticket.ticket_id ? (
+        <SeatResponsibilitySlot
+            ticketId={ticket.ticket_id}
+            state={initialSeatResponsibility}
+            onChange={() => {
+                // The handoff also moved the assignee and paused the SLA clocks: show the ticket as it now stands.
+                void refreshTicketSnapshot(['assigned_to']);
+                onSaved?.();
+            }}
+        />
+    ) : null;
 
     // Created / Updated stamps. Entry shows them under the header; Grid folds
     // them into the hero's single metadata line.
@@ -3963,6 +4162,7 @@ const handleClose = () => {
                                     />
                                 ) : null}
                                 {!useGridLayout ? ticketOriginBadge : null}
+                                {!useGridLayout ? seatResponsibilityControl : null}
                                 {recurringSource ? (
                                     <Link
                                         id="ticket-recurring-source-link"
@@ -4489,6 +4689,7 @@ const handleClose = () => {
                     heroMeta={
                         <>
                             {ticketOriginBadge}
+                            {seatResponsibilityControl}
                             {/* Relative stamps; the absolute time is the tooltip. */}
                             {ticket.entered_at && hasHydrated ? (
                                 <p title={formatTicketDateTime(ticket.entered_at, locale, getUserTimeZone(), dateFormat, showWeekday)}>
@@ -4518,6 +4719,7 @@ const handleClose = () => {
                     priorityOptions={priorityOptions}
                     boardOptions={boardOptions}
                     agentOptions={agentOptions}
+                    clientItUserIds={clientItUserIds}
                     onSelectChange={handleSelectChange}
                     onBatchSelectChange={(changes, options) => handleBatchSaveChanges(changes, options)}
                     onUpdateDescription={handleUpdateDescription}
@@ -4529,6 +4731,7 @@ const handleClose = () => {
                     workflowLocked={bundleWorkflowLocked}
                     onOpenAllFields={() => setIsAllFieldsDrawerOpen(true)}
                     tags={tags}
+                    initialOnMyActivityList={initialOnMyActivityList}
                     onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                     taskActions={effectiveRenderCreateProjectTask?.({ ticket, additionalAgents: additionalAgentsForInfo })}
                     quickInvoiceActions={effectiveRenderQuickInvoice?.({ ticket })}
@@ -4548,15 +4751,15 @@ const handleClose = () => {
                     onAgentClick={handleAgentClick}
                     locations={locations}
                     conversations={conversations}
-                    userMap={userMap}
-                    contactMap={contactMap}
+                    userMap={conversationUserMap}
+                    contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}
                     timelineInitialOrder={timelinePrefOrder}
                     editorKey={editorKey}
                     isSubmitting={isSubmitting}
                     onNewCommentContentChange={setNewCommentContent}
                     onAddNewComment={handleAddNewComment}
-                    closedStatusOptions={closedStatusOptions}
+                    statusAfterPostingOptions={statusAfterPostingOptions}
                     onAddReplyComment={handleAddReplyComment}
                     bentoStreams={bootstrap?.streams ?? undefined}
                     currentUser={currentUser ? {
@@ -4577,6 +4780,7 @@ const handleClose = () => {
                     onDeleteComment={handleDeleteRequest}
                     reactionRefreshVersion={reactionRefreshVersion}
                     canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+                    canCreateContact={bootstrap?.canCreateContact}
                     onClipboardImageUploaded={refreshTicketDocuments}
                     uploadTicketAttachmentAction={uploadTicketAttachmentAction}
                     deleteDraftTicketAttachmentImagesAction={deleteDraftTicketAttachmentImagesAction}
@@ -4587,13 +4791,13 @@ const handleClose = () => {
                     client={client}
                     onContactClick={handleContactClick}
                     onClientClick={handleClientClick}
-                    clients={clients}
                     onChangeContact={handleContactChange}
                     onChangeClient={handleClientChange}
                     onChangeLocation={handleLocationChange}
-                    onChangeBillingProfile={handleBillingProfileChange}
+                    onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                     checklistItems={checklistItems ?? []}
                     onChecklistItemsChanged={setChecklistItems}
+                    canApplyChecklistTemplates={canApplyChecklistTemplates}
                     externalLinks={externalLinks ?? undefined}
                     onExternalLinksChanged={setExternalLinks}
                     hideTimeEntry={effectiveHideTimeEntry}
@@ -4628,9 +4832,10 @@ const handleClose = () => {
                     contacts={contacts}
                     allContactsForWatchList={allContactsForWatchList}
                     allContactsForWatchListLoading={allContactsForWatchListLoading}
-                    onLoadAllContactsForWatchList={handleLoadAllContactsForWatchList}
+                    onLoadAllContactsForWatchList={capabilities.watchListAllContacts ? handleLoadAllContactsForWatchList : undefined}
                     hideMaterials={effectiveHideMaterials}
                     surveySummaryCard={effectiveSurveySummaryCard}
+                    seatEffortCard={seatEffortCard}
                     associatedAssets={effectiveAssociatedAssets}
                     documents={documents}
                     onDocumentCreated={async () => {
@@ -4652,6 +4857,7 @@ const handleClose = () => {
                                     conversations={conversations}
                                     statusOptions={statusOptions}
                                     agentOptions={agentOptions}
+                                    clientItUserIds={clientItUserIds}
                                     boardOptions={boardOptions}
                                     priorityOptions={priorityOptions}
                                     onSelectChange={handleSelectChange}
@@ -4660,6 +4866,7 @@ const handleClose = () => {
                                     isSubmitting={isSubmitting}
                                     users={availableAgents}
                                     tags={tags}
+                                    initialOnMyActivityList={initialOnMyActivityList}
                                     allTagTexts={allTags.filter(tag => tag.tagged_type === 'ticket').map(tag => tag.tag_text)}
                                     onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                                     isInDrawer={isInDrawer}
@@ -4710,8 +4917,8 @@ const handleClose = () => {
                                     ticket={ticket}
                                     conversations={conversations}
                                     documents={documents}
-                                    userMap={userMap}
-                                    contactMap={contactMap}
+                                    userMap={conversationUserMap}
+                                    contactMap={conversationContactMap}
                                     currentUser={currentUser ? {
                                         id: currentUser.user_id,
                                         name: `${currentUser.first_name} ${currentUser.last_name}`,
@@ -4719,7 +4926,7 @@ const handleClose = () => {
                                         avatarUrl: null
                                     } : session?.user}
                                     activeTab={activeTab}
-                                    closedStatusOptions={closedStatusOptions}
+                                    statusAfterPostingOptions={statusAfterPostingOptions}
                                     isEditing={isEditing}
                                     currentComment={currentComment}
                                     editorKey={editorKey}
@@ -4757,6 +4964,7 @@ const handleClose = () => {
                                 ticketId={ticket.ticket_id || ''}
                                 initialItems={checklistItems}
                                 onItemsChanged={setChecklistItems}
+                                canApplyTemplates={canApplyChecklistTemplates}
                             />
                         </div>
                         ) : null}
@@ -4802,6 +5010,7 @@ const handleClose = () => {
                         <Suspense fallback={<div id="ticket-properties-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                                 <TicketProperties
                                     id={`${id}-properties`}
+                                    canCreateContact={bootstrap?.canCreateContact}
                                     ticket={ticket}
                                 client={client}
                                 contactInfo={contactInfo}
@@ -4828,14 +5037,13 @@ const handleClose = () => {
                                 userId={userId || ''}
                                 tenant={tenant}
                                 contacts={contacts}
-                                clients={clients}
                                 locations={locations}
                                 clientFilterState={clientFilterState}
                                 clientTypeFilter={clientTypeFilter}
                                 onChangeContact={handleContactChange}
                                 onChangeClient={handleClientChange}
                                 onChangeLocation={handleLocationChange}
-                                onChangeBillingProfile={handleBillingProfileChange}
+                                onChangeBillingProfile={capabilities.billing ? handleBillingProfileChange : undefined}
                                 onClientFilterStateChange={setClientFilterState}
                                 onClientTypeFilterChange={setClientTypeFilter}
                                 tags={tags}
@@ -4848,8 +5056,9 @@ const handleClose = () => {
                                 watchListSaving={isWatchListSaving}
                                 allContactsForWatchList={allContactsForWatchList}
                                 allContactsForWatchListLoading={allContactsForWatchListLoading}
-                                onLoadAllContactsForWatchList={handleLoadAllContactsForWatchList}
+                                onLoadAllContactsForWatchList={capabilities.watchListAllContacts ? handleLoadAllContactsForWatchList : undefined}
                                 surveySummaryCard={effectiveSurveySummaryCard}
+                    seatEffortCard={seatEffortCard}
                                     hideTimeEntry={effectiveHideTimeEntry}
                                     timeSummarySlot={timeSummarySlot}
                                     hideMaterials={effectiveHideMaterials}
@@ -4893,6 +5102,7 @@ const handleClose = () => {
                             conversations={conversations}
                             statusOptions={statusOptions}
                             agentOptions={agentOptions}
+                            clientItUserIds={clientItUserIds}
                             boardOptions={boardOptions}
                             priorityOptions={priorityOptions}
                             onSelectChange={handleSelectChange}
@@ -4901,6 +5111,7 @@ const handleClose = () => {
                             isSubmitting={isSubmitting}
                             users={availableAgents}
                             tags={tags}
+                            initialOnMyActivityList={initialOnMyActivityList}
                             allTagTexts={allTags.filter(tag => tag.tagged_type === 'ticket').map(tag => tag.tag_text)}
                             onTagsChange={capabilities.tags ? handleTagsChange : undefined}
                             isInDrawer
@@ -5016,7 +5227,13 @@ const handleClose = () => {
                 id="ticket-activity-log-drawer"
                 isOpen={isActivityLogDrawerOpen}
                 onClose={() => setIsActivityLogDrawerOpen(false)}
-                width="48rem"
+                // Five columns: at 48rem the Event column shrinks to its minimum and
+                // clips each row's description mid-sentence, so the drawer takes up to
+                // 72rem. Drawer applies `width` inline on a `fixed right-0` panel with
+                // no clamp of its own, so a fixed 72rem would hang off the left edge of
+                // any window under ~1150px; the vw term keeps it on screen and the 48rem
+                // floor keeps every column visible (see TicketActivityTimeline.columnFit).
+                width="clamp(48rem, 92vw, 72rem)"
             >
                 <div className="space-y-4 pr-8">
                     <div className="flex items-center gap-2">
@@ -5034,6 +5251,14 @@ const handleClose = () => {
                 </div>
             </Drawer>
             ) : null}
+            {batchDuplicateOpen && ticket.ticket_id && (
+                <BatchDuplicateTicketDialog
+                    sourceTicketId={ticket.ticket_id}
+                    isOpen
+                    onClose={() => setBatchDuplicateOpen(false)}
+                    onCompleted={() => setActivityLogRefreshKey((value) => value + 1)}
+                />
+            )}
             {isPrintWorkTagOpen && (
                 <LabelPrintDialog
                     isOpen={isPrintWorkTagOpen}

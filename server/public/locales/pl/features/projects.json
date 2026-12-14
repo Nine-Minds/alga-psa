@@ -413,6 +413,7 @@
     "editChecklistItem": "Edytuj element listy",
     "removeChecklistItem": "Usuń element listy",
     "tagsTitle": "Tagi",
+    "noTagsAvailable": "Brak dostępnych tagów zadań projektu",
     "checklistTitle": "Lista kontrolna",
     "createFromTicket": "Utwórz ze zgłoszenia",
     "deletingTitle": "Usuń zadanie",
@@ -2274,5 +2275,6 @@
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Wróć do udostępnionych zadań"
 }

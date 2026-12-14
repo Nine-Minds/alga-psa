@@ -157,6 +157,8 @@
         "ghost": "oregistrerad materialförbrukning",
         "rmaAging": "åldrande returärende",
         "rmaClient": "ersättningsenhet",
+        "rmaVendorReturnOverdue": "försenad retur till leverantör",
+        "rmaVendorReturnApproaching": "retur till leverantör snart förfallen",
         "priceCreep": "kostnadsökning",
         "billCreep": "fakturaökning",
         "billsOverdue": "förfallna leverantörsfakturor",
@@ -165,7 +167,8 @@
         "stockOut": "slut i lager",
         "poPartial": "dellevererad inköpsorder",
         "warranty": "garanti",
-        "deadStock": "stillaliggande lager"
+        "deadStock": "stillaliggande lager",
+        "rmaVendorReturn": "Försenad retur till leverantör"
       },
       "fact": {
         "unbilledSo": "skickat, ännu inte fakturerat",
@@ -177,6 +180,8 @@
         "ghostTech": "stängda hårdvaruärenden: {{count}}, inga delar fakturerade",
         "rmaVendor": "kreditering utestår – inget svar på {{days}} d",
         "rmaClient": "ersättningsenhet saknas fortfarande",
+        "rmaVendorReturnOverdue": "retur till leverantör förföll {{date}} — {{days}} dagar försenad",
+        "rmaVendorReturnApproaching": "retur till leverantör senast {{date}} — {{days}} dagar kvar",
         "priceCreepSo": "priset baseras fortfarande på tidigare kostnad",
         "priceCreepQuotes": "öppna offerter som nu ligger under aktuell kostnad: {{count}}",
         "priceCreepBill": "fakturan överstiger motsvarande inköpsorder",
@@ -186,7 +191,8 @@
         "stockLow": "{{service}} ligger under beställningspunkten",
         "poPartial": "delvis mottagen inköpsorder är fortfarande öppen",
         "warranty": "enheter vars garanti går ut inom 30 d: {{count}}",
-        "deadStock": "inga lagerrörelser på 90 dagar"
+        "deadStock": "inga lagerrörelser på 90 dagar",
+        "rmaVendorReturn": "Retur till leverantör senast {{date}} — {{days}} dagar försenad"
       },
       "meta": {
         "unbilledSo": "{{so}} · rader: {{lines}} · skickat för {{days}} d sedan",
@@ -207,7 +213,8 @@
         "stockLevel": "tillgängligt {{available}} · beställningspunkt {{reorder}}",
         "poPartial": "{{po}} · {{received}} av {{ordered}} mottagna · {{vendor}}",
         "warranty": "kunder: {{count}}",
-        "deadStock": "platser som binder rörelsekapital: {{locations}}"
+        "deadStock": "platser som binder rörelsekapital: {{locations}}",
+        "rmaVendorReturn": "{{ref}} · sista returdag till leverantören"
       },
       "metric": {
         "ageDays": "{{days}} d",
@@ -483,6 +490,7 @@
       "recordInvalid": "En av de valda inköpsomkostnadsposterna är inte längre giltig. Ladda om sidan och försök igen."
     },
     "loaners": {
+      "alreadyCheckedOut": "Enhetens länkade tillgång är redan utcheckad. Checka in den innan du lånar ut den.",
       "cannotLoanOut": "Enheten kan inte lånas ut.",
       "cannotLoanOutStatus": {
         "allocated": "Enheten kan inte lånas ut – den är för närvarande reserverad.",
@@ -497,7 +505,12 @@
       "clientRequired": "Välj en kund innan du lånar ut enheten.",
       "conflict": "Den här uppdateringen av en låneenhet står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
       "dueDateInvalid": "Välj ett giltigt återlämningsdatum.",
+      "holderClientMismatch": "Den valda kontakten tillhör inte den valda kunden eller enhetens ägare.",
+      "holderNotFound": "Den valda kunden eller kontakten kunde inte hittas. Uppdatera och försök igen.",
       "invalidReferenceUnitClient": "Det verkar inte vara en giltig postreferens. Välj enheten och kunden från listorna.",
+      "invalidStockLocation": "Den valda återlämningsplatsen är ogiltig eller inaktiv. Välj en annan plats.",
+      "missingDefaultCompany": "Konfigurera ett standardföretag i Inställningar innan du lånar ut MSP-lager.",
+      "noOpenCheckout": "Det finns ingen öppen utlåning för denna enhet. Uppdatera och försök igen.",
       "notOnLoan": "Enheten är inte utlånad.",
       "notOnLoanStatus": {
         "allocated": "Enheten är inte utlånad – den är för närvarande reserverad.",
@@ -510,7 +523,8 @@
         "returned": "Enheten är inte utlånad – den är för närvarande returnerad."
       },
       "recordInvalid": "En av de valda låneposterna är inte längre giltig. Ladda om sidan och försök igen.",
-      "returnLocationRequired": "Välj en returplats."
+      "returnLocationRequired": "Välj en returplats.",
+      "sharedMailboxContact": "Delade postlådor kan inte hålla ett lån. Välj en personkontakt eller lämna Kontakt tomt."
     },
     "openingBalance": {
       "conflict": "Importen står i konflikt med befintliga lagerposter. Validera filen igen och försök på nytt.",
@@ -521,15 +535,18 @@
       "inventoryUpdate": "Åtkomst nekad: behörighet att uppdatera lageruppgifter krävs",
       "settingsUpdate": "Åtkomst nekad: behörighet att uppdatera inställningar krävs",
       "vendorCreate": "Åtkomst nekad: behörighet att skapa leverantörer krävs",
-      "vendorUpdate": "Åtkomst nekad: behörighet att uppdatera leverantörer krävs"
+      "vendorUpdate": "Åtkomst nekad: behörighet att uppdatera leverantörer krävs",
+      "assetRead": "Åtkomst nekad: läsbehörighet för tillgångar krävs"
     },
     "productSettings": {
       "alreadyExists": "Lagerinställningar finns redan för den här produkten. Ladda om sidan och försök igen.",
+      "invalidDefaultAssetOwnership": "Välj ett giltigt standardägande för tillgången.",
       "invalidKitPricingMode": "Välj en giltig prissättningsmodell för paketet.",
       "productNotFound": "Produkten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "productsOnly": "Lagerhantering kan endast aktiveras för produkter.",
       "removeComponentsFirst": "Ta bort alla paketkomponenter innan du avmarkerar produkten som paket.",
-      "serializedUnitsExist": "Produkten har serienummerspårade enheter. Flytta, utrangera eller ta bort enheterna innan du inaktiverar serienummerspårning."
+      "serializedUnitsExist": "Produkten har serienummerspårade enheter. Flytta, utrangera eller ta bort enheterna innan du inaktiverar serienummerspårning.",
+      "invalidAssetRole": "Välj en giltig tillgångsroll."
     },
     "purchaseOrders": {
       "cancelledCannotEdit": "Inköpsordern är annullerad och kan inte redigeras.",
@@ -598,6 +615,7 @@
       "warrantyLocationRequired": "Välj var enheten befinner sig nu så att den kan tas emot i retur.",
       "warrantyInvalidTransition": "Det steget är inte tillgängligt i RMA:ns nuvarande status. Uppdatera och försök igen.",
       "warrantyReviewClose": "Godkänn eller avslå ärendet innan du stänger det.",
+      "warrantyWrongTrack": "Det här steget gäller endast krav med förhandsersättning.",
       "duplicateReference": "Den RMA-referensen eller det numret används redan.",
       "checkViolation": "Det värdet är inte tillåtet för den här RMA:n.",
       "ticketNotFound": "Ärendet hittades inte.",
@@ -661,7 +679,14 @@
       "moveUnitsBeforeDeactivate": "Flytta eller utrangera alla enheter från platsen innan du inaktiverar den.",
       "nameRequired": "Platsnamn krävs.",
       "notFound": "Platsen hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
-      "recordInvalid": "En av de valda platsposterna är inte längre giltig. Ladda om sidan och försök igen."
+      "recordInvalid": "En av de valda platsposterna är inte längre giltig. Ladda om sidan och försök igen.",
+      "clientRequired": "Välj en kund för en kundplats.",
+      "clientNotFound": "Den valda kunden hittades inte. Välj en annan kund.",
+      "clientOnlyForClientSite": "Endast kundplatser kan kopplas till en kund.",
+      "clientSiteCannotBeDefault": "En kundplats kan inte anges som standardlagerplats.",
+      "cannotChangeOwnershipWithStock": "Flytta allt lager från den här platsen innan du ändrar kundägare.",
+      "cannotChangeOwnershipWithUnits": "Flytta eller avveckla alla enheter från den här platsen innan du ändrar kundägare.",
+      "cannotChangeOwnershipWithCheckouts": "Checka in alla öppna produktutlåningar från den här platsen innan du ändrar kundägare."
     },
     "stockUnits": {
       "conflict": "Den här sökningen efter lagerenheter står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
@@ -702,6 +727,22 @@
       "hasOpenPurchaseOrders": "Det går inte att inaktivera en leverantör med öppna inköpsorder",
       "nameRequired": "Leverantörsnamn krävs",
       "notFound": "Leverantören hittades inte"
+    },
+    "stockPools": {
+      "clientNotFound": "Kunden hittades inte. Den kan ha tagits bort. Uppdatera och försök igen.",
+      "holderClientMismatch": "Den valda innehavaren tillhör inte den här kunden.",
+      "holderNotFound": "Den valda innehavaren hittades inte. Välj en annan innehavare.",
+      "inactiveLocation": "Den valda platsen är inaktiv.",
+      "inactiveUser": "Den valda användaren är inaktiv och kan inte inneha utrustning.",
+      "insufficientStock": "Otillräckligt tillgängligt lager på den här platsen.",
+      "invalidHolderKind": "Den valda innehavartypen är inte tillåten för den här artikeln.",
+      "invalidQuantity": "Antalet måste vara ett positivt heltal.",
+      "invalidStockLocation": "Lagerplatsen är inte aktiv för den här kunden.",
+      "nonMspUser": "Den valda användaren är inte MSP-personal.",
+      "productNotFound": "Produkten hittades inte. Uppdatera och försök igen.",
+      "serializedProductNotSupported": "Serienummerhanterade produkter kan inte lånas ut från reservlagerpooler.",
+      "sharedMailboxContact": "Kontakter för delade postlådor kan inte inneha utrustning.",
+      "unsupportedProductRole": "Den här produkten är inte konfigurerad som tillbehör, förbrukningsvara eller komponent."
     }
   },
   "ghostUsage": {
@@ -1008,13 +1049,14 @@
     "daysOverdue": "{{n}} d försenad",
     "dueToday": "Ska återlämnas i dag",
     "dueInDays": "Ska återlämnas om {{n}} d",
-    "searchPlaceholder": "Sök serienummer, MAC-adress, kund eller produkt",
+    "searchPlaceholder": "Sök serienummer, MAC-adress, kund, kontakt eller produkt",
     "columns": {
       "serial": "Serienummer",
       "product": "Produkt",
       "client": "Kund",
       "loaned": "Utlånad",
-      "due": "Ska återlämnas"
+      "due": "Ska återlämnas",
+      "contact": "Kontakt"
     },
     "summary": {
       "out": "utlånade: {{n}}",
@@ -1040,8 +1082,14 @@
       "client": "Kund",
       "dueDate": "Återlämningsdatum",
       "returnLocation": "Återlämna till plats",
-      "locationPlaceholder": "Välj en plats…"
-    }
+      "locationPlaceholder": "Välj en plats…",
+      "contact": "Kontakt (valfritt)",
+      "contactPlaceholder": "Valfritt — lämna tomt för utlåning på kundnivå",
+      "contactSelectClientFirst": "Välj en kund först",
+      "contactLoading": "Läser in kontakter…",
+      "clearContact": "Rensa kontakt"
+    },
+    "loadContactsFailed": "Kunde inte läsa in kontakter för denna kund."
   },
   "locations": {
     "addLocation": "Lägg till plats",
@@ -1056,7 +1104,8 @@
       "product": "Produkt",
       "sku": "Artikelnummer",
       "stock": "Lagerbestånd",
-      "type": "Typ"
+      "type": "Typ",
+      "client": "Kund"
     },
     "count": "{{n}} plats",
     "countPlural": "{{n}} platser",
@@ -1106,13 +1155,15 @@
     "suitePlaceholder": "Lokal, våning (valfritt)",
     "title": "Lagerplatser",
     "type": {
+      "clientSite": "Kundplats",
       "office": "Kontor",
       "other": "Annat",
       "van": "Fordon",
       "warehouse": "Lagerlokal"
     },
     "updated": "Platsen har uppdaterats.",
-    "zipPlaceholder": "Postnummer"
+    "zipPlaceholder": "Postnummer",
+    "clientRequired": "Välj en kund för en kundplats"
   },
   "margin": {
     "columns": {
@@ -1268,7 +1319,12 @@
     "title": "Inköpsorder",
     "unnamedProduct": "Namnlös produkt",
     "vendorRequired": "Leverantör krävs",
-    "vendorsLoadError": "Det gick inte att läsa in leverantörer."
+    "vendorsLoadError": "Det gick inte att läsa in leverantörer.",
+    "labels": {
+      "offer": "Tog emot {{quantity}} × {{product}}. Vill du skriva ut etiketter?",
+      "printProduct": "Skriv ut produktetiketter",
+      "printUnits": "Skriv ut enhetsetiketter ({{count}})"
+    }
   },
   "rma": {
     "caseOpened": "Returärendet öppnat.",
@@ -1324,6 +1380,7 @@
       "replacementReceived": "Ersättningsenhet mottagen",
       "replacementDeployed": "Ersättningsenhet driftsatt",
       "deadUnitOwed": "Trasig enhet ska återlämnas",
+      "deadUnitToVendor": "Defekt enhet till leverantör",
       "deadUnitReturned": "Trasig enhet återlämnad",
       "replaced": "Ersatt",
       "credited": "Krediterat",
@@ -1373,6 +1430,12 @@
       "noEvents": "Ingen historik ännu.",
       "confirmReceived": "Bekräfta att enheten finns på kontoret. Dess förvar måste vara på kontoret.",
       "confirmCredit": "Registrera att leverantören har krediterat den här enheten. Förvarsperioden avslutas som kasserad.",
+      "confirmShipDeadUnit": "Skicka tillbaka den defekta enheten till leverantören. Enheten i förvar registreras som hos leverantören.",
+      "confirmVendorReceipt": "Bekräfta att leverantören har tagit emot den defekta enheten. Ärendet stängs som löst och förvaret som återlämnat till leverantören.",
+      "deadUnitNotShipped": "Defekt enhet ännu inte skickad, förfallodag {{date}}",
+      "deadUnitApproaching": "Retur av defekt enhet snart förfallen: {{date}}",
+      "deadUnitShippedLate": "Defekt enhet skickad för sent, förfallodag {{date}}",
+      "returnByHint": "Datumet då leverantören vill ha den defekta enheten skickad, räknat från leverans av denna ersättning. Lämna som det är för att behålla datumet från godkännandet.",
       "actions": {
         "approveStandard": "Godkänn (standard)",
         "approveAdvance": "Godkänn (förskottsersättning)",
@@ -1384,7 +1447,10 @@
         "recordRepair": "Registrera reparation",
         "recordCredit": "Registrera leverantörskredit",
         "returnToClient": "Returnera till kund",
-        "close": "Stäng RMA"
+        "shipDeadUnitToVendor": "Skicka defekt enhet till leverantören",
+        "confirmVendorReceipt": "Leverantören har tagit emot den defekta enheten",
+        "close": "Stäng RMA",
+        "chargeVendorNonReturn": "Registrera avgift för utebliven retur till leverantören"
       },
       "events": {
         "opened": "Ärende öppnat",
@@ -1397,8 +1463,11 @@
         "repairReceived": "Reparation mottagen",
         "vendorCredited": "Krediterad av leverantör",
         "returnedToClient": "Returnerad till kund",
+        "deadUnitShipped": "Defekt enhet skickad till leverantören",
+        "vendorReceiptConfirmed": "Leverantören har tagit emot den defekta enheten",
         "closed": "Stängt",
-        "note": "Anteckning"
+        "note": "Anteckning",
+        "vendorNonReturnCharge": "Avgift för utebliven retur till leverantören registrerad"
       },
       "outcome": {
         "covered": "Täckt",
@@ -1433,7 +1502,10 @@
         "inboundTracking": "Inkommande spårningsnummer",
         "counterparty": "Returnerad till",
         "closeReason": "Orsak till stängning",
-        "note": "Anteckning"
+        "note": "Anteckning",
+        "vendorChargeAmount": "Avgiftsbelopp",
+        "vendorChargeCurrency": "Valuta",
+        "selectCurrency": "Välj valuta"
       },
       "claim": {
         "title": "Nytt garantiärende",
@@ -1449,7 +1521,8 @@
         "track": "Spåra",
         "stockHint": "Enheter som sålts från lager kan inte anmälas här. Använd i stället Öppna RMA från lagerenheten.",
         "submit": "Öppna ärende"
-      }
+      },
+      "vendorChargeHint": "När avgiften registreras avslutas den försenade returskyldigheten gentemot leverantören. Den registrerar inte frakt eller mottagning."
     }
   },
   "salesOrders": {
@@ -1472,7 +1545,8 @@
       "reopening": "Öppnar igen…",
       "cancelSalesOrder": "Annullera försäljningsorder",
       "moreActions": "Fler åtgärder",
-      "orderPdfs": "Order-PDF:er"
+      "orderPdfs": "Order-PDF:er",
+      "printLabel": "Skriv ut etikett"
     },
     "addSalesOrder": "Lägg till försäljningsorder",
     "allocationMode": {
@@ -1579,6 +1653,9 @@
     "fromQuote": "Från offert",
     "fulfillDialog": {
       "allocatedToThis": "Reserverad för den här ordern",
+      "assetOwnership": "Ägare av tillgång",
+      "assetOwnershipClient": "Kundägd",
+      "assetOwnershipMsp": "MSP-ägd",
       "hardHeldMany": "{{count}} enheter är exklusivt reserverade för andra order och visas inte.",
       "hardHeldOne": "{{count}} enhet är exklusivt reserverad för en annan order och visas inte.",
       "loadingUnits": "Läser in enheter…",
@@ -1667,10 +1744,19 @@
   },
   "stock": {
     "actions": {
+      "printLabel": "Skriv ut etikett",
       "receive": "Ta emot"
     },
     "badge": {
-      "serial": "Serienummer"
+      "serial": "Serienummer",
+      "accessory": "Tillbehör",
+      "consumable": "Förbrukningsvara",
+      "component": "Komponent"
+    },
+    "bulk": {
+      "printLabels": "Skriv ut etiketter",
+      "selectAll": "Markera alla produkter",
+      "selectedCount": "{{count}} markerade"
     },
     "clearFilters": "Rensa filter",
     "columns": {
@@ -1699,6 +1785,7 @@
     },
     "loadLocationsFailed": "Det gick inte att läsa in platser.",
     "loadProductsFailed": "Det gick inte att läsa in produkter.",
+    "linkedProductNotTracked": "Produkten har inte lagerspårning, så det finns inget att visa här. Aktivera lagerspårning för den under Fakturering → Produkter.",
     "needsAttention": "Kräver åtgärd",
     "rebuild": {
       "button": "Bygg om lagercache",
@@ -1918,6 +2005,10 @@
       "dispatched": "Skickad",
       "received": "Mottagen",
       "cancelled": "Annullerad"
+    },
+    "printLabels": "Skriv ut etiketter",
+    "labels": {
+      "noLines": "Den här överföringen har inga rader att etikettera."
     }
   },
   "vendorBills": {
@@ -2082,5 +2173,44 @@
       "writtenOff": "Nedskrivet: "
     },
     "truncatedNotice": "Visar de senaste {{count}} händelserna – summorna ovan omfattar fortfarande hela perioden. Begränsa datumintervallet för att se allt specificerat."
+  },
+  "stockPools": {
+    "title": "Reservlagerpooler",
+    "subtitle": "Tillbehör, förbrukningsvaror och komponenter på den här kundens lagerplatser.",
+    "loadError": "Det gick inte att läsa in reservlagerpooler just nu.",
+    "emptyTitle": "Inget reservlager ännu",
+    "emptyDescription": "Ta emot tillbehör, förbrukningsvaror eller komponenter till den här kundens lagerplatser för att låna ut, lämna ut eller installera dem här.",
+    "availableCount": "{{count}} tillgängliga",
+    "roles": {
+      "accessories": "Tillbehör",
+      "consumables": "Förbrukningsvaror",
+      "components": "Komponenter"
+    },
+    "columns": {
+      "product": "Produkt",
+      "location": "Plats",
+      "onHand": "I lager",
+      "checkedOut": "Utlånade"
+    },
+    "actions": {
+      "checkOut": "Checka ut",
+      "checkingOut": "Checkar ut…",
+      "issue": "Lämna ut",
+      "issuing": "Lämnar ut…",
+      "install": "Installera",
+      "installing": "Installerar…"
+    },
+    "dialog": {
+      "checkOutTitle": "Checka ut tillbehör",
+      "issueTitle": "Lämna ut förbrukningsvara",
+      "installTitle": "Installera komponent",
+      "itemSummary": "{{product}} — {{location}} ({{available}} tillgängliga)",
+      "quantityInvalid": "Ange ett heltal mellan 1 och {{max}}."
+    },
+    "toast": {
+      "checkedOut": "Tillbehör utcheckat.",
+      "issued": "Förbrukningsvara utlämnad.",
+      "installed": "Komponent installerad."
+    }
   }
 }

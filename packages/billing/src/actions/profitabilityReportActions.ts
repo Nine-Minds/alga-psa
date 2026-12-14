@@ -3,6 +3,8 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
   actionError,
@@ -760,14 +762,19 @@ async function fetchMaterialFacts(
       -- tenant default currency (movements carry no exchange rate) — any
       -- foreign-currency movement drops the material back to the estimate.
       SELECT
-        SUM(sm.cogs_cost) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) = ?) AS cogs_cents,
+        SUM(
+          CASE
+            WHEN sm.movement_type = 'return_restock' THEN -ABS(sm.cogs_cost)
+            ELSE sm.cogs_cost
+          END
+        ) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) = ?) AS cogs_cents,
         COUNT(*) FILTER (WHERE COALESCE(sm.cost_currency, pis.cost_currency, ?) <> ?) AS mismatched_count
       FROM stock_movements sm
       LEFT JOIN product_inventory_settings pis
         ON pis.tenant = sm.tenant
        AND pis.service_id = sm.service_id
       WHERE sm.tenant = ?
-        AND sm.movement_type = 'consume'
+        AND sm.movement_type IN ('consume', 'return_restock')
         AND sm.source_doc_type = mr.material_type || '_material'
         AND sm.source_doc_id = mr.material_id
         AND sm.cogs_cost IS NOT NULL
@@ -1376,6 +1383,7 @@ function applyAllFactsToAccumulator(acc: MetricAccumulator, facts: FactBundle) {
 }
 
 async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0], tenant: string | null | undefined, input: ProfitabilityDateInput) {
+  // billing:read is the long-standing cost-rate gate and stays the permission this report asks for.
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -1385,7 +1393,21 @@ async function getFactBundleForAction(user: Parameters<typeof hasPermission>[0],
   if (isProfitabilityActionError(dateInput)) return dateInput;
   const { startDate, endDate } = dateInput;
   const { knex } = await createTenantKnex();
+  // The catalog entry adds internal-only, the tier floor, and the refusal for a client-restricted
+  // viewer — the fact queries below are hand-written CTE SQL, so there is no root table to narrow.
+  const refused = await reportAccessRefusal(user as IUserWithRoles, tenantId, 'profitability', knex);
+  if (refused) return refused;
   return fetchFacts(knex, tenantId, startDate, endDate);
+}
+
+function summarizeProfitabilityFacts(facts: FactBundle): ProfitabilitySummary {
+  const acc = new MetricAccumulator();
+  applyAllFactsToAccumulator(acc, facts);
+  return {
+    ...acc.toFields(),
+    costRatesConfigured: facts.costRatesConfigured,
+    currencyCode: facts.defaultCurrency,
+  };
 }
 
 export const getProfitabilitySummary = withAuth(async (
@@ -1395,13 +1417,7 @@ export const getProfitabilitySummary = withAuth(async (
 ): Promise<ProfitabilitySummary | ProfitabilityActionError> => {
   const facts = await getFactBundleForAction(user, tenant, input);
   if (isProfitabilityActionError(facts)) return facts;
-  const acc = new MetricAccumulator();
-  applyAllFactsToAccumulator(acc, facts);
-  return {
-    ...acc.toFields(),
-    costRatesConfigured: facts.costRatesConfigured,
-    currencyCode: facts.defaultCurrency,
-  };
+  return summarizeProfitabilityFacts(facts);
 });
 
 export const getClientProfitability = withAuth(async (

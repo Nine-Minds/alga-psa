@@ -114,15 +114,43 @@ const getDisplayText = (columnDef: ColumnDefinition<any> | undefined, cellValue:
   return String(cellValue);
 };
 
+// The date shapes that actually reach this table: ISO dates/timestamps,
+// plain M/D/YYYY, and month-name dates ('Jan 30, 2026', 'January 30 2026',
+// 'Mon, Jan 30, 2026'), which is how most date columns here are formatted.
+const MONTH_NAME =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?' +
+  '|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const WEEKDAY_NAME =
+  '(?:mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?' +
+  '|fri(?:day)?|sat(?:urday)?|sun(?:day)?)';
+const DATE_LIKE_VALUE = new RegExp(
+  [
+    `^\\d{4}-\\d{2}-\\d{2}([T ]|$)`,
+    `^\\d{1,2}\\/\\d{1,2}\\/\\d{4}\\b`,
+    `^(?:${WEEKDAY_NAME},?\\s+)?${MONTH_NAME}\\.?\\s+\\d{1,2},?\\s+\\d{4}\\b`,
+    `^\\d{1,2}\\s+${MONTH_NAME}\\.?,?\\s+\\d{4}\\b`,
+  ].join('|'),
+  'i',
+);
+
 // Custom case-insensitive sorting function for all columns
 const caseInsensitiveSort: SortingFn<any> = (rowA, rowB, columnId) => {
   const a = rowA.getValue(columnId);
   const b = rowB.getValue(columnId);
 
-  // Try to parse as dates - if both are valid dates, compare as timestamps
+  // Try to parse as dates - if both are valid dates, compare as timestamps.
+  // Strings only qualify when they actually look like a date: V8 half-parses
+  // plenty of ordinary text ('FTS-00049' becomes the year 2049, 'FTS-00050'
+  // the year 1950), which gave text columns an order nobody asked for. The
+  // gate has to stay wide enough for real formatted dates, or date columns
+  // silently fall back to alphabetical ('Apr' before 'Jan').
   const parseDate = (val: unknown): Date | null => {
-    if (val instanceof Date) return val;
-    if (typeof val === 'string' || typeof val === 'number') {
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    if (typeof val === 'number') {
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof val === 'string' && DATE_LIKE_VALUE.test(val.trim())) {
       const d = new Date(val);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -435,7 +463,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   const [hasLoadedColumnSizing, setHasLoadedColumnSizing] = useState(false);
 
   useEffect(() => {
-    if (!columnSizingStorageKey || typeof window === 'undefined') {
+    if (!columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.getItem) {
       setColumnSizing({});
       setHasLoadedColumnSizing(true);
       return;
@@ -457,7 +485,7 @@ export const DataTable = <T extends object>(props: ExtendedDataTableProps<T>): R
   }, [columnIds, columnSizingStorageKey]);
 
   useEffect(() => {
-    if (!hasLoadedColumnSizing || !columnSizingStorageKey || typeof window === 'undefined') return;
+    if (!hasLoadedColumnSizing || !columnSizingStorageKey || typeof window === 'undefined' || !window.localStorage?.setItem) return;
 
     window.localStorage.setItem(columnSizingStorageKey, JSON.stringify(columnSizing));
   }, [columnSizing, columnSizingStorageKey, hasLoadedColumnSizing]);

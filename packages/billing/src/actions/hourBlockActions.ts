@@ -2,10 +2,9 @@
 
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { Temporal } from '@js-temporal/polyfill';
 import type {
   IHourBlock,
   IHourBlockAllocation,
@@ -16,6 +15,7 @@ import type {
   ServiceContractLineCoverage,
 } from '@alga-psa/types';
 import {
+  blockOwnerAtDate,
   getAvailableHourBlockMinutes,
   getContractLineCoverageForClient,
   getContractLineCoverageRowsForClient,
@@ -23,6 +23,7 @@ import {
   computeRemainingBlockValueMinor,
 } from '@alga-psa/shared/billingClients/hourBlockService';
 import { toCalendarDateString } from '@alga-psa/core';
+import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { getDueDate } from './billingAndTax';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
@@ -185,6 +186,11 @@ export interface CreateHourBlockPurchaseInvoiceInternalInput {
   service: DbRow;
   currencyCode: string;
   dueDate: string;
+  /**
+   * Invoice date (YYYY-MM-DD) the due date was derived from. When absent, the
+   * tenant-local today is resolved inside the transaction.
+   */
+  invoiceDate?: string;
   taxSource: unknown;
   invoiceNumber: string;
   createdBy: string | null;
@@ -213,6 +219,7 @@ export async function createHourBlockPurchaseInvoiceInternal(
     service,
     currencyCode,
     dueDate,
+    invoiceDate,
     taxSource,
     invoiceNumber,
     createdBy,
@@ -226,7 +233,7 @@ export async function createHourBlockPurchaseInvoiceInternal(
     invoice_id: invoiceId,
     tenant,
     client_id: clientId,
-    invoice_date: Temporal.Now.plainDateISO().toString(),
+    invoice_date: invoiceDate ?? (await resolveTenantToday(trx, tenant)).toString(),
     due_date: dueDate,
     invoice_number: invoiceNumber,
     status: 'draft',
@@ -323,7 +330,7 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
       }
 
       const currencyCode = client.default_currency_code || 'USD';
-      const currentDate = Temporal.Now.plainDateISO().toString();
+      const currentDate = (await resolveTenantToday(trx, tenant)).toString();
       const dueDate = await getDueDate(clientId, currentDate);
       if (isActionError(dueDate)) throw new Error(getErrorMessage(dueDate));
       const taxSource = await getInitialInvoiceTaxSource(clientId);
@@ -343,6 +350,7 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
         service,
         currencyCode,
         dueDate,
+        invoiceDate: currentDate,
         taxSource,
         invoiceNumber: await generateInvoiceNumber(),
         createdBy: user.user_id,
@@ -586,21 +594,38 @@ export const manuallyExpireHourBlock = withAuth(async (
       if (block.status === 'voided') throw new Error('Cannot expire a voided hour block');
       if (block.status === 'pending') throw new Error('Cannot expire a pending hour block; void its draft invoice instead');
 
-      await tenantScopedTable(trx, tenant, 'hour_blocks')
+      // Stamp the settlement date when the block has none (or one still in
+      // the future): reports key expiration off expiration_date, and a block
+      // marked expired without it would otherwise never leave the liability.
+      const nowIso = new Date().toISOString();
+      // Reporting months and audit instants use UTC calendar days. Passing
+      // an ISO string preserves that convention regardless of the host TZ.
+      const today = toCalendarDateString(nowIso) ?? nowIso.slice(0, 10);
+      const currentExpiry = block.expiration_date ? toCalendarDateString(block.expiration_date) : null;
+      const expirationDate = settleManualExpirationDate(currentExpiry, today);
+
+      const [updated] = await tenantScopedTable(trx, tenant, 'hour_blocks')
         .where({ block_id: blockId, tenant })
-        .update({ status: 'expired', updated_at: new Date().toISOString() });
+        .update({ status: 'expired', expiration_date: expirationDate, updated_at: nowIso })
+        .returning('*');
+      if (!updated) throw new Error(`Hour block with ID ${blockId} could not be expired`);
 
       await writeAudit(trx, tenant, {
         blockId,
         type: 'manual_expiration',
         createdBy: user.user_id,
         reason: reason.trim(),
-        metadata: { remaining_minutes_at_expiration: Number(block.remaining_minutes) },
+        metadata: {
+          remaining_minutes_at_expiration: Number(block.remaining_minutes),
+          // The stamp above can overwrite a scheduled future date; record both
+          // sides so the original schedule stays auditable and recoverable, and
+          // flag which one applied so debugging doesn't have to diff the dates.
+          previous_expiration_date: currentExpiry,
+          new_expiration_date: expirationDate,
+          expiration_date_settled_for_reporting: currentExpiry !== expirationDate,
+        },
       });
 
-      const updated = await tenantScopedTable(trx, tenant, 'hour_blocks')
-        .where({ block_id: blockId, tenant })
-        .first();
       return updated as IHourBlock;
     });
   });
@@ -746,13 +771,19 @@ export const listHourBlocks = withAuth(async (
       const blocksQuery = scopedDb.table('hour_blocks as hb') as Knex.QueryBuilder;
       scopedDb.tenantJoin(blocksQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
       scopedDb.tenantJoin(blocksQuery, 'invoices as inv', 'hb.source_invoice_id', 'inv.invoice_id', { type: 'left' });
-      // Contract-issued blocks (contract_line_id set) show their owning contract in the Source column.
-      scopedDb.tenantJoin(blocksQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      // A future renewal handoff must not change today's Source label or owner IDs.
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      blocksQuery.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       scopedDb.tenantJoin(blocksQuery, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const rows = await blocksQuery
         .where({ 'hb.client_id': clientId })
         .select(
           'hb.*',
+          trx.raw('? as contract_line_id', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id')]),
+          trx.raw('? as client_contract_id', [blockOwnerAtDate(trx, tenant, today, 'client_contract_id')]),
           'sc.service_name as service_name',
           'inv.invoice_number as invoice_number',
           'inv.status as invoice_status',
@@ -851,12 +882,18 @@ export const getHourBlockDetail = withAuth(async (
       const blockQuery = scopedDb.table('hour_blocks as hb') as Knex.QueryBuilder;
       scopedDb.tenantJoin(blockQuery, 'invoices as inv', 'hb.source_invoice_id', 'inv.invoice_id', { type: 'left' });
       scopedDb.tenantJoin(blockQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      scopedDb.tenantJoin(blockQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+      const today = (await resolveTenantToday(trx, tenant)).toString();
+      blockQuery.leftJoin('contract_lines as cl', function () {
+        this.on('cl.tenant', '=', 'hb.tenant')
+          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
+      });
       scopedDb.tenantJoin(blockQuery, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
       const block = await blockQuery
         .where({ 'hb.block_id': blockId })
         .select(
           'hb.*',
+          trx.raw('? as contract_line_id', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id')]),
+          trx.raw('? as client_contract_id', [blockOwnerAtDate(trx, tenant, today, 'client_contract_id')]),
           'inv.invoice_number as invoice_number',
           'inv.status as invoice_status',
           'sc.service_name as service_name',

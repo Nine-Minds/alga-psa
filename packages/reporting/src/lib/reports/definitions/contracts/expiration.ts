@@ -2,6 +2,7 @@
 // Track upcoming contract expirations and renewal opportunities
 
 import { ReportDefinition } from '../../core/types';
+import { monthlyRevenueFrequency, monthlyRevenueJoins } from './monthlyRevenue';
 
 export const contractExpirationReport: ReportDefinition = {
   id: 'contracts.expiration',
@@ -77,9 +78,11 @@ export const contractExpirationReport: ReportDefinition = {
               { left: 'client_contracts.contract_id', right: 'contract_lines.contract_id' },
               { left: 'client_contracts.tenant', right: 'contract_lines.tenant' }
             ]
-          }
+          },
+          ...monthlyRevenueJoins,
         ],
         fields: ['COALESCE(contract_lines.custom_rate, 0)'],
+        monthlyRecurringFrequency: monthlyRevenueFrequency,
         aggregation: 'sum',
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },

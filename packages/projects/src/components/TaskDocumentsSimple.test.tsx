@@ -15,6 +15,7 @@ afterEach(() => {
 });
 
 const uploadState = vi.hoisted(() => ({ props: null as any }));
+const createBlockDocument = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({
@@ -23,7 +24,7 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
     ensureEntityFolders: vi.fn().mockResolvedValue({ success: true }),
     getBlockContent: vi.fn(),
     updateBlockContent: vi.fn(),
-    createBlockDocument: vi.fn(),
+    createBlockDocument,
     updateDocument: vi.fn(),
     downloadDocumentInBrowser: vi.fn(),
     downloadDocument: vi.fn(),
@@ -32,7 +33,9 @@ vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
       return <div data-testid="upload-stub" />;
     },
     renderDocumentSelector: () => null,
-    renderFolderSelectorModal: () => null,
+    renderFolderSelectorModal: (props: any) => props.isOpen
+      ? <button onClick={() => props.onSelectFolder(null)}>Confirm folder</button>
+      : null,
     renderDocumentStorageCard: () => null,
   }),
 }));
@@ -75,7 +78,7 @@ vi.mock('@alga-psa/ui/components/Drawer', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
-  ConfirmationDialog: () => null,
+  ConfirmationDialog: ({ isOpen, title }: any) => isOpen ? <div role="alertdialog">{title}</div> : null,
 }));
 
 vi.mock('react-hot-toast', () => ({
@@ -166,5 +169,40 @@ describe('TaskDocumentsSimple upload batch lifecycle', () => {
         },
       }),
     ).rejects.toThrow('refresh boom');
+  });
+});
+
+describe('TaskDocumentsSimple document creation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    createBlockDocument.mockResolvedValue({ document_id: 'created-document' });
+  });
+
+  const openNamedDocument = async () => {
+    const onDocumentAdded = vi.fn();
+    const { container } = render(<TaskDocumentsSimple taskId="task-1" onDocumentAdded={onDocumentAdded} />);
+    fireEvent.click(container.querySelector('#task-documents-create-new-btn')!);
+    fireEvent.click(await screen.findByText('Confirm folder'));
+    fireEvent.change(screen.getByPlaceholderText('Document Name'), { target: { value: 'Task reference' } });
+    return { container, onDocumentAdded };
+  };
+
+  it('closes a successfully saved new document without asking to discard it', async () => {
+    const { container, onDocumentAdded } = await openNamedDocument();
+    fireEvent.click(container.querySelector('#task-document-save-btn')!);
+    await waitFor(() => expect(onDocumentAdded).toHaveBeenCalledWith({
+      document_id: 'created-document', document_name: 'Task reference', type: 'block',
+    }));
+    await waitFor(() => expect(screen.queryByPlaceholderText('Document Name')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(createBlockDocument).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'task-1', entityType: 'project_task' }));
+  });
+
+  it('still asks before discarding a new document that has not been saved', async () => {
+    const { container } = await openNamedDocument();
+    fireEvent.click(container.querySelector('#task-document-cancel-btn')!);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Unsaved Changes');
+    expect(screen.getByPlaceholderText('Document Name')).toHaveValue('Task reference');
+    expect(createBlockDocument).not.toHaveBeenCalled();
   });
 });

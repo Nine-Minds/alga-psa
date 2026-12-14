@@ -1,9 +1,11 @@
 'use server'
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, type TenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import { normalizeClientContract } from '@alga-psa/shared/billingClients/clientContracts';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import {
   aggregateCentsByCurrency,
@@ -13,7 +15,9 @@ import {
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { mapHourBlockUsageRow, type HourBlockUsageQueryRow } from '../lib/hourBlockUsageRows';
 import type { Knex } from 'knex';
-import { isActionPermissionError, permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { isActionMessageError, isActionPermissionError, permissionError, type ActionMessageError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 
 
 // Type definitions for reports
@@ -153,12 +157,10 @@ function isDateWithinRange(
 }
 
 async function getContractRevenueYtdByAssignment(
-  knex: Knex,
-  tenant: string,
+  db: TenantDb,
   yearStartDateOnly: string,
   nextYearStartDateOnly: string
 ): Promise<Map<string, number>> {
-  const db = tenantDb(knex, tenant);
   // Contract revenue is the report family that intentionally pivots to
   // canonical recurring service periods when detail rows exist. Expiration and
   // renewal reporting below stay assignment-date based instead.
@@ -247,20 +249,21 @@ const mapAssignmentStatusToRevenueStatus = (
  * Get contract revenue report data
  * Shows monthly recurring revenue and year-to-date billing by contract
  */
-export const getContractRevenueReport = withAuth(async (user, { tenant }): Promise<ContractRevenue[] | ActionPermissionError> => {
+export const getContractRevenueReport = withAuth(async (user, { tenant }): Promise<ContractRevenue[] | ActionPermissionError | ActionMessageError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
+    const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
+    if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
 
     const today = new Date();
     const yearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear(), 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
     const nextYearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear() + 1, 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
     const invoiceMap = await getContractRevenueYtdByAssignment(
-      knex,
-      tenant,
+      db,
       yearStartDateOnly,
       nextYearStartDateOnly
     );
@@ -357,16 +360,26 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
  * Get contract expiration report data
  * Track upcoming contract expirations and renewal opportunities
  */
-export const getContractExpirationReport = withAuth(async (user, { tenant }): Promise<ContractExpiration[] | ActionPermissionError> => {
+export const getContractExpirationReport = withAuth(async (user, { tenant }): Promise<ContractExpiration[] | ActionPermissionError | ActionMessageError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
+    const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
+    if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
 
     const today = new Date();
 
+    // Rooted at the contract, so the narrowing predicate lands on
+    // `contracts.owner_client_id` while a row is one `client_contracts`
+    // assignment. The two agree for every row this query returns — a
+    // non-template assignment's client must equal the contract's owner
+    // (`assertContractOwnedByClient`, and docs/billing/billing.md step 4 of the
+    // contract lifecycle), and templates and NULL owners are excluded — so no
+    // other client's assignment can ride along. Should that invariant relax,
+    // re-root this at `client_contracts as cc` as the bucket report below does.
     const dataQuery = db.table('contracts as c')
       .where({ 'cc.is_active': true })
       .andWhere((builder) => builder.whereNull('c.is_template').orWhere('c.is_template', false))
@@ -423,21 +436,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
       }
       const endDate = new Date(row.end_date);
       const daysUntilExpiration = Math.ceil((endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      const contractRenewalMode = row.renewal_mode === 'none' || row.renewal_mode === 'manual' || row.renewal_mode === 'auto'
-        ? row.renewal_mode
-        : null;
-      const tenantDefaultRenewalMode =
-        row.tenant_default_renewal_mode === 'none'
-        || row.tenant_default_renewal_mode === 'manual'
-        || row.tenant_default_renewal_mode === 'auto'
-          ? row.tenant_default_renewal_mode
-          : null;
-      const useTenantRenewalDefaults = row.use_tenant_renewal_defaults !== false;
-      const effectiveRenewalMode =
-        (useTenantRenewalDefaults
-          ? (tenantDefaultRenewalMode ?? contractRenewalMode)
-          : (contractRenewalMode ?? tenantDefaultRenewalMode))
-        ?? 'manual';
+      const effectiveRenewalMode = normalizeClientContract(row, { today: tenantToday }).effective_renewal_mode;
 
       const key = row.client_contract_id;
       const monthlyValue = monthlyValues.get(key)?.monthlyValueCents ?? 0;
@@ -493,13 +492,15 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
  * Get bucket usage report data
  * Monitor bucket hours usage and identify overage situations
  */
-export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<BucketUsage[] | ActionPermissionError> => {
+export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<BucketUsage[] | ActionPermissionError | ActionMessageError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
+    const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
+    if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
 
     // Weighted-burn pools: one row per (client contract assignment × bucket
     // pool). Used/remaining/overage come from the canonical period-scoped
@@ -508,7 +509,14 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     // unweighted, unscoped, and include entries that never drew from the pool.
     const todayISO = new Date().toISOString().slice(0, 10);
 
-    const dataQuery = db.table('contracts as c')
+    // Rooted at the ASSIGNMENT, not at the contract: a row is one client's draw
+    // on one pool (`bucket_usage` is keyed per `cc.client_id`), so the client
+    // this row belongs to is `cc.client_id`. Narrowing a `contracts` root would
+    // use `contracts.owner_client_id` instead, which is the wrong grain in both
+    // directions — a pooled contract shared across clients has no owner at all
+    // (NULL, so a restricted viewer would see none of their own pools), and an
+    // owned contract carries every OTHER client's assignment through the joins.
+    const dataQuery = db.table('client_contracts as cc')
       .select(
         'c.contract_id',
         'c.contract_name',
@@ -519,9 +527,9 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
         'bu.overage_minutes as overage_minutes',
         'bu.rolled_over_minutes as rolled_over_minutes'
       );
+    db.tenantJoin(dataQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
     db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'contract_line_buckets as clb', 'cl_line.contract_line_id', 'clb.contract_line_id', { type: 'left' });
-    db.tenantJoin(dataQuery, 'client_contracts as cc', 'c.contract_id', 'cc.contract_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     // Current-period ledger row for this pool and this client assignment.
     // period_start/period_end are stored as inclusive calendar dates by
@@ -620,13 +628,15 @@ export interface HourBlockUsage {
  * as are blocks that fell out of the trailing 12-month window (see below) so
  * the report does not accumulate every block the tenant ever bought.
  */
-export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promise<HourBlockUsage[] | ActionPermissionError> => {
+export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promise<HourBlockUsage[] | ActionPermissionError | ActionMessageError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
+    const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
+    if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
 
     const blockQuery = db.table('hour_blocks as hb')
       .select(
@@ -646,7 +656,11 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
         'clients.client_name'
       );
     db.tenantJoin(blockQuery, 'clients', 'hb.client_id', 'clients.client_id', { type: 'left' });
-    db.tenantJoin(blockQuery, 'contract_lines as cl', 'hb.contract_line_id', 'cl.contract_line_id', { type: 'left' });
+    const businessDate = await getTenantLocalToday(knex, tenant);
+    blockQuery.leftJoin('contract_lines as cl', function () {
+      this.on('cl.tenant', '=', 'hb.tenant')
+        .andOn('cl.contract_line_id', '=', blockOwnerAtDate(knex, tenant, businessDate, 'contract_line_id'));
+    });
     db.tenantJoin(blockQuery, 'contracts as c', 'cl.contract_id', 'c.contract_id', { type: 'left' });
     db.tenantJoin(blockQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
     blockQuery.whereNotNull('hb.purchased_at').andWhere('hb.status', '!=', 'pending');
@@ -687,17 +701,20 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
 /**
  * Get contract report summary statistics
  */
-export const getContractReportSummary = withAuth(async (user, { tenant }): Promise<ContractReportSummary | ActionPermissionError> => {
+export const getContractReportSummary = withAuth(async (user, { tenant }): Promise<ContractReportSummary | ActionPermissionError | ActionMessageError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
+    const refused = await reportAccessRefusal(user, tenant, 'contract-reports', knex);
+    if (refused) return refused;
+    const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'contract-reports' });
 
     const revenueData = await getContractRevenueReport();
-    if (isActionPermissionError(revenueData)) {
-      return revenueData as ActionPermissionError;
+    // Either refusal shape has to be passed through, or a refusal would be read as an empty report.
+    if (isActionPermissionError(revenueData) || isActionMessageError(revenueData)) {
+      return revenueData as ActionPermissionError | ActionMessageError;
     }
 
     // Committed fixed MRR: active effective commitments only, and never a
@@ -712,8 +729,7 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
     const yearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear(), 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
     const nextYearStartDateOnly = new Date(Date.UTC(today.getUTCFullYear() + 1, 0, 1, 0, 0, 0, 0)).toISOString().slice(0, 10);
     const ytdByAssignment = await getContractRevenueYtdByAssignment(
-      knex,
-      tenant,
+      db,
       yearStartDateOnly,
       nextYearStartDateOnly
     );
