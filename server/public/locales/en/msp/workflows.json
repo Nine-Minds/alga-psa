@@ -537,6 +537,7 @@
         "warrantyEnd": "the asset's warranty end date",
         "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
+        "checkinDue": "the asset's expected check-in date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Asset warranty end",
       "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
+      "dateSourceCheckinDue": "Asset check-in due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
       "before": "Before",

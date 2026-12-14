@@ -2622,7 +2622,22 @@
     "holderRow": {
       "heldBy": "Com",
       "available": "Disponível",
-      "dueDate": "Previsto {{date}}"
+      "dueDate": "Previsto {{date}}",
+      "editDueDate": "Editar a data prevista de devolução",
+      "editDueDateShort": "Editar",
+      "setDueDate": "Definir prazo"
+    },
+    "editExpectedCheckin": {
+      "title": "Editar devolução prevista",
+      "dateLabel": "Data prevista de devolução",
+      "heldBy": "Em posse de:",
+      "submit": "Salvar",
+      "submitting": "Salvando...",
+      "success": "Data prevista de devolução atualizada",
+      "errors": {
+        "dateRequired": "Escolha uma data prevista de devolução.",
+        "failed": "Falha ao atualizar a data prevista de devolução."
+      }
     },
     "checkOut": {
       "title": "Entregar ativo",

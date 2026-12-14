@@ -537,6 +537,7 @@
         "warrantyEnd": "la fecha de fin de garantía del activo",
         "licenseExpiration": "la fecha de vencimiento de la licencia (o su fecha de recordatorio)",
         "maintenanceDue": "la fecha de vencimiento del mantenimiento del activo",
+        "checkinDue": "la fecha prevista de devolución del activo",
         "ticketDueDate": "la fecha de vencimiento del ticket",
         "ticketStatusAge": "el día en que el ticket alcanza el número de días en el estado"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Fin de la garantía del activo",
       "dateSourceLicenseExpiration": "Vencimiento de la licencia",
       "dateSourceMaintenanceDue": "Mantenimiento del activo pendiente",
+      "dateSourceCheckinDue": "Devolución del activo pendiente",
       "dateOffset": "Días",
       "dateDirection": "Momento",
       "before": "Antes",
