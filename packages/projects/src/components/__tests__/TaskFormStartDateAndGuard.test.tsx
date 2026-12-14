@@ -134,6 +134,9 @@ vi.mock('../../actions/projectTaskActions', () => ({
   removeTaskResourceAction: vi.fn(),
   getTaskResourcesAction: vi.fn(),
   addTicketLinkAction: vi.fn(),
+  getTaskTicketLinksAction: vi.fn().mockResolvedValue([]),
+  setTicketLinkBillingAction: vi.fn(),
+  deleteTaskTicketLinkAction: vi.fn(),
   duplicateTaskToPhase: vi.fn(),
   getTaskDependencies: vi.fn(),
   addTaskDependency: vi.fn(),
@@ -260,6 +263,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     vi.mocked(projectTaskActions.updateTaskWithChecklist).mockResolvedValue(existingTask as any);
     vi.mocked(projectTaskActions.getTaskChecklistItems).mockResolvedValue([] as any);
     vi.mocked(projectTaskActions.getTaskResourcesAction).mockResolvedValue([] as any);
+    vi.mocked(projectTaskActions.getTaskTicketLinksAction).mockResolvedValue([]);
     vi.mocked(projectTaskActions.getTaskDependencies).mockResolvedValue({ predecessors: [], successors: [] } as any);
   });
 
@@ -600,6 +604,55 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description_rich_text: JSON.stringify(liveEditorBlocks) }));
     expect(upload).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[1][1].sessionId).not.toBe(upload.mock.calls[0][1].sessionId);
+  });
+
+  it.each(['billing', 'remove', 'lost response'])('reconciles persisted ticket links on create retry: %s', async change => {
+    const savedLink = { link_id: 'persisted-link', ticket_id: 'ticket-1', bill_under_project: true };
+    const pendingLink = { ...savedLink, link_id: 'temp-link' };
+    const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost'))
+      .mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    descriptionSource = { ...nativeProjectDataSource,
+      tasks: { ...nativeProjectDataSource.tasks, get: vi.fn().mockResolvedValue(existingTask) },
+      descriptionUploads: { upload: vi.fn().mockResolvedValue({ success: true, document: { document_id: 'image', file_id: 'file', mime_type: 'image/png' } }), status, discard },
+    };
+    vi.mocked(projectTaskActions.addTaskToPhase).mockImplementation(async () => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return existingTask as any;
+    });
+    vi.mocked(projectTaskActions.getTaskTicketLinksAction).mockResolvedValue([savedLink] as any);
+    vi.mocked(projectTaskActions.addTicketLinkAction).mockResolvedValue(savedLink as any);
+    if (change === 'lost response') {
+      vi.mocked(projectTaskActions.addTicketLinkAction).mockRejectedValueOnce(new Error('Link response lost'));
+      discard.mockReset().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    }
+    const onClose = vi.fn();
+    const { container } = renderForm({ mode: 'create', task: undefined, onClose });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Linked task' } });
+    act(() => lastTaskTicketLinksProps.onLinksChange([pendingLink]));
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    submit(container);
+    await waitFor(() => expect(projectTaskActions.addTicketLinkAction).toHaveBeenCalledOnce());
+    await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => lastTaskTicketLinksProps.onLinksChange(change === 'remove' ? [] : [{ ...pendingLink, bill_under_project: false }]));
+    // A returned permission denial keeps the form retryable as well.
+    if (change === 'billing') {
+      vi.mocked(projectTaskActions.setTicketLinkBillingAction).mockResolvedValueOnce({ permissionError: 'Denied' });
+      submit(container);
+      await waitFor(() => expect(projectTaskActions.setTicketLinkBillingAction).toHaveBeenCalledOnce());
+      await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
+      expect(onClose).not.toHaveBeenCalled();
+    }
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(projectTaskActions.addTaskToPhase).toHaveBeenCalledOnce();
+    expect(projectTaskActions.addTicketLinkAction).toHaveBeenCalledOnce();
+    expect(projectTaskActions.getTaskTicketLinksAction).toHaveBeenCalledWith('task-1');
+    if (change === 'remove') expect(projectTaskActions.deleteTaskTicketLinkAction).toHaveBeenCalledWith('persisted-link');
+    else expect(projectTaskActions.setTicketLinkBillingAction).toHaveBeenLastCalledWith('persisted-link', false);
   });
 
   it('blocks submission during upload and recovers an ambiguously committed create on retry', async () => {

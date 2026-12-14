@@ -294,21 +294,28 @@ export async function associateCreatedTicketDescriptionImages(
 /** Called inside an authorized comment save; existing comment drafts keep their own lifecycle. */
 export async function associateTaskCommentDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, taskId: string, note: string,
+  previousNote?: string,
 ) {
-  return transferDescriptionImages(trx, tenant, user, taskId, note, 'project_task', true);
+  return transferDescriptionImages(trx, tenant, user, taskId, note, 'project_task', true, previousNote);
 }
 
 async function transferDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, entityId: string,
   content: TaskDescriptionContent, entityType: 'ticket' | 'project_task', pendingOnly = false,
+  previousContent?: TaskDescriptionContent,
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
   const db = tenantDb(trx, tenant);
+  // An unrelated text edit must preserve unchanged, missing legacy images.
+  // Newly introduced missing images still fail, including a discard/save race.
+  const previousIds = descriptionImageIds(previousContent);
+  const hasMissingImage = (documents: { document_id: string; file_id: string }[]) =>
+    ids.some(id => !previousIds.has(id) && !documents.some(doc => doc.document_id === id || doc.file_id === id));
   const findDocuments = () => db.table('documents')
     .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));
   const candidates = await findDocuments().select('document_id', 'file_id');
-  if (ids.some(id => !candidates.some(doc => doc.document_id === id || doc.file_id === id))) {
+  if (hasMissingImage(candidates)) {
     throw new Error('Permission denied: Description image is no longer available');
   }
   const sessions = candidates.length ? await db.table(DESCRIPTION_SESSIONS).where(builder => {
@@ -318,7 +325,7 @@ async function transferDescriptionImages(
   if (pendingOnly && !sessions.length) {
     // Discard may have completed between the candidate and ownership queries.
     const remaining = await findDocuments().select('document_id', 'file_id');
-    if (ids.some(id => !remaining.some(doc => doc.document_id === id || doc.file_id === id))) {
+    if (hasMissingImage(remaining)) {
       throw new Error('Permission denied: Description image is no longer available');
     }
     return;
@@ -345,7 +352,7 @@ async function transferDescriptionImages(
     }
   }
   const documents = await findDocuments().orderBy('document_id').forUpdate().select('*');
-  if (ids.some(id => !documents.some(doc => doc.document_id === id || doc.file_id === id))) {
+  if (hasMissingImage(documents)) {
     throw new Error('Permission denied: Description image is no longer available');
   }
   for (const doc of documents) {
@@ -358,6 +365,15 @@ async function transferDescriptionImages(
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
       throw new Error('Permission denied: Cannot share this description image');
+    }
+    if (pendingOnly && owner) {
+      // The comment save promotes this row in the same transaction. Ownership
+      // makes every document reader enforce the saved comment's audience.
+      await db.table('comment_attachment_drafts').insert({
+        tenant, entity_type: 'project_task', entity_id: entityId,
+        document_id: doc.document_id, file_id: doc.file_id, created_by: user.user_id,
+        state: 'draft', expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
     }
     await associateDescriptionImage(trx, tenant, user, doc.document_id, entityId, Boolean(owner), entityType);
     if (owner) {

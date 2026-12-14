@@ -24,6 +24,9 @@ import {
   assignTeamToProjectTask,
   removeTeamFromProjectTask,
   addTicketLinkAction,
+  getTaskTicketLinksAction,
+  setTicketLinkBillingAction,
+  deleteTaskTicketLinkAction,
   deleteTaskTicketLinksByTicketIdAction,
   duplicateTaskToPhase,
   getTaskDependencies,
@@ -1200,9 +1203,25 @@ export default function TaskForm({
               }
             }
 
-            // Add ticket links using the actual task ID and phase ID
+            // A prior attempt may have committed links before a later failure.
+            // Read persisted links on retry so billing edits, removals and lost
+            // action responses are reconciled against the latest form state.
+            const savedLinks = recoveredTask ? await getTaskTicketLinksAction(createdTaskId) : [];
+            if (isReturnedActionError(savedLinks)) throw new Error(getErrorMessage(savedLinks));
+            for (const savedLink of savedLinks) {
+              if (!pendingTicketLinks.some(link => link.ticket_id === savedLink.ticket_id)) {
+                const result = await deleteTaskTicketLinkAction(savedLink.link_id);
+                if (isReturnedActionError(result)) throw new Error(getErrorMessage(result));
+              }
+            }
             for (const link of pendingTicketLinks) {
-              const linkResult = await finishCreateWork(`ticket:${link.ticket_id}`, () => addTicketLinkAction(phase.project_id, createdTaskId, link.ticket_id, phase.phase_id, link.bill_under_project ?? true));
+              const savedLink = savedLinks.find(saved => saved.ticket_id === link.ticket_id);
+              const billUnderProject = link.bill_under_project ?? true;
+              const linkResult = savedLink
+                ? (savedLink.bill_under_project ?? true) !== billUnderProject
+                  ? await setTicketLinkBillingAction(savedLink.link_id, billUnderProject)
+                  : undefined
+                : await addTicketLinkAction(phase.project_id, createdTaskId, link.ticket_id, phase.phase_id, billUnderProject);
               if (isReturnedActionError(linkResult)) {
                 throw new Error(getErrorMessage(linkResult));
               }

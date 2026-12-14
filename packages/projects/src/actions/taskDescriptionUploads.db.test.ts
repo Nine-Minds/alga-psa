@@ -54,6 +54,9 @@ vi.mock('@alga-psa/authorization/projectReadAuthorization', () => ({
   createProjectReadAuthorizer: async () => async () => auth.projectAllowed,
   createProjectReadDecider: async () => async (project: any) => ({ allowed: auth.projectAllowed && (!auth.readableProject || auth.readableProject === project.project_id), redactedFields: [] }),
 }));
+vi.mock('@alga-psa/authorization/projectRecordAuthorization', () => ({
+  createProjectActionDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
+}));
 vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied }));
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({ getClientContactVisibilityContext: async () => auth.visibility }));
 vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({
@@ -111,6 +114,7 @@ import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@a
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 import { createTaskCommentWithDb, updateTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
+import { canReadCommentAttachment } from '@shared/lib/ticketCommentAttachments';
 
 const url = process.env.TASK_DESCRIPTION_TEST_DATABASE_URL;
 if (url && !new URL(url).pathname.includes('mc15')) throw new Error('Description test database name must contain mc15');
@@ -140,7 +144,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.user = { user_id: randomUUID(), tenant: auth.tenant, user_type: 'internal' };
     const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); t.text('email'); t.boolean('is_inactive').defaultTo(false); });
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -199,12 +203,16 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     });
     await db.schema.createTable('comment_threads', t => {
       for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
-      t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
+      t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
     });
     await db.schema.createTable('tickets', t => { t.uuid('tenant'); t.uuid('ticket_id'); t.uuid('client_id'); t.jsonb('attributes'); });
     await db.schema.createTable('contracts', t => { t.uuid('tenant'); t.uuid('contract_id'); t.uuid('owner_client_id'); t.boolean('is_template'); });
     await db.schema.createTable('document_folders', t => { t.uuid('tenant'); t.uuid('entity_id'); t.text('entity_type'); t.text('folder_path'); t.boolean('is_client_visible'); });
-    await db.schema.createTable('comment_attachment_drafts', t => { t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('draft_id'); t.text('entity_type'); });
+    await db.schema.createTable('comment_attachment_drafts', t => {
+      t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('draft_id').defaultTo(db.raw('gen_random_uuid()'));
+      t.uuid('entity_id'); t.uuid('created_by'); t.uuid('comment_id'); t.text('entity_type'); t.text('state').defaultTo('draft'); t.timestamp('expires_at');
+      t.unique(['tenant', 'document_id']);
+    });
   });
   afterAll(async () => {
     if (db) { await db.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]); await db.destroy(); }
@@ -222,6 +230,20 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db('projects').insert({ tenant: auth.tenant, project_id: projectId });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
   });
+  it('preserves sessions on repeated migration up and recreates the table after down', async () => {
+    const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
+    await upload();
+    const original = await db(DESCRIPTION_SESSIONS).first();
+    await migration.up(db);
+    expect(await db(DESCRIPTION_SESSIONS).first()).toEqual(original);
+    await migration.down(db);
+    expect(await db.schema.hasTable(DESCRIPTION_SESSIONS)).toBe(false);
+    await migration.up(db);
+    expect(await db.schema.hasTable(DESCRIPTION_SESSIONS)).toBe(true);
+    const index = await db('pg_indexes').where({ schemaname: schema, indexname: 'task_description_session_documents_idx' }).first();
+    expect(index.indexdef).toContain('USING gin (document_ids)');
+  });
+
   async function upload() {
     await db.transaction(async trx => {
       await lockTaskDescriptionSession(trx, auth.tenant, auth.user as any, scope);
@@ -348,15 +370,28 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     return createTaskCommentWithDb(db, auth.tenant, auth.user as any, { taskId, note });
   }
 
-  it.each(['create', 'edit'])('transfers pending description images through comment %s and keeps them readable after cancel', async mode => {
+  it.each(['create', 'edit'].flatMap(mode => ['file', 'document'].map(urlKind => [mode, urlKind])))('transfers pending description images through comment %s (%s URL) and keeps them readable after cancel', async (mode, urlKind) => {
     await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Source', description: 'Original' });
     scope.taskId = taskId;
     await upload();
-    const commentId = await createImageComment(mode === 'create' ? JSON.stringify(blocks) : 'Original comment');
-    if (mode === 'edit') await updateTaskCommentWithDb(db, auth.tenant, auth.user as any, commentId, { note: JSON.stringify(blocks) });
+    const note = urlKind === 'file' ? JSON.stringify(blocks) : JSON.stringify(blocks).replaceAll(fileId, documentId);
+    const commentId = await createImageComment(mode === 'create' ? note : 'Original comment');
+    if (mode === 'edit') await updateTaskCommentWithDb(db, auth.tenant, auth.user as any, commentId, { note });
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([]);
     expect(await discardTaskDescriptionImages(scope)).toEqual({ deletedDocumentIds: [], failures: [] });
-    expect((await db('project_task_comments').first()).note).toBe(JSON.stringify(blocks));
+    expect((await db('project_task_comments').first()).note).toBe(note);
+    expect(await db('comment_attachment_drafts')).toMatchObject([{
+      entity_type: 'project_task', entity_id: taskId, document_id: documentId,
+      file_id: fileId, created_by: auth.user.user_id, state: 'attached', comment_id: commentId,
+    }]);
+    // Readers use the saved thread audience after the description is canceled.
+    const client = { tenant: auth.tenant, user_id: randomUUID(), user_type: 'client' };
+    await db('users').insert(client);
+    await db('comment_threads').update({ collaboration_audience: 'organization_private', is_internal: true });
+    expect(await canReadCommentAttachment(db, auth.tenant, client, documentId)).toBe(false);
+    expect(await canReadCommentAttachment(db, auth.tenant, auth.user, documentId)).toBe(true);
+    await db('comment_threads').update({ collaboration_audience: 'requester', is_internal: false });
+    expect(await canReadCommentAttachment(db, auth.tenant, client, documentId)).toBe(true);
     expect((await db('project_tasks').first()).description).toBe('Original');
     expect(await db('document_associations')).toMatchObject([{ entity_type: 'project_task', entity_id: taskId, document_id: documentId }]);
     for (const reader of [auth.user, { ...auth.user, user_id: randomUUID() }]) {
@@ -364,6 +399,22 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       expect(await db.transaction(async trx => deniedTaskDocuments(trx, auth.tenant, reader as any, await trx('documents')))).toEqual(new Set());
     }
     expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('preserves missing legacy images during comment text edits, including a pending transfer', async () => {
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Source' });
+    const legacy = [{ type: 'image', props: { url: `/api/documents/view/${randomUUID()}` } }];
+    const commentId = await createImageComment('Original comment');
+    // Simulate an existing comment whose legacy document was deleted.
+    await db('project_task_comments').where({ task_comment_id: commentId }).update({ note: JSON.stringify(legacy) });
+    const edited = [...legacy, { type: 'paragraph', content: [{ type: 'text', text: 'Edited text' }] }];
+    await updateTaskCommentWithDb(db, auth.tenant, auth.user as any, commentId, { note: JSON.stringify(edited) });
+    expect((await db('project_task_comments').first()).note).toBe(JSON.stringify(edited));
+    await upload();
+    await updateTaskCommentWithDb(db, auth.tenant, auth.user as any, commentId, { note: JSON.stringify([...edited, ...blocks]) });
+    expect(await db('comment_attachment_drafts')).toMatchObject([{ document_id: documentId, comment_id: commentId, state: 'attached' }]);
+    expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
+    expect(await db('documents')).toHaveLength(1);
   });
 
   it.each(['document:read', 'document:update', 'document:associate', 'project', 'user', 'tenant'])('rejects unauthorized comment image transfer: %s', async denial => {
@@ -424,6 +475,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await expect(createImageComment()).rejects.toThrow('comment save failed');
     expect((await db(DESCRIPTION_SESSIONS).first()).document_ids).toEqual([documentId]);
     expect(await db('document_associations')).toHaveLength(0);
+    expect(await db('comment_attachment_drafts')).toHaveLength(0);
     await createImageComment();
     expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
     expect(auth.deleteFile).not.toHaveBeenCalled();
