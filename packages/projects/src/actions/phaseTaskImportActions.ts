@@ -4,7 +4,7 @@ import { Knex } from 'knex';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/shared/db';
-import { withAuth } from '@alga-psa/auth';
+import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { unparseCSV } from '@alga-psa/core';
 import { createTagsForEntityWithTransaction } from '@alga-psa/tags/actions/tagActions';
@@ -1062,7 +1062,21 @@ export const importPhasesAndTasks = withAuth(async (
         } catch (taskError) {
           const errorMessage = taskError instanceof Error ? taskError.message : 'Unknown error';
           const rowRef = taskData.csvRowNumber ? ` (row ${taskData.csvRowNumber})` : '';
-          errors.push(`Failed to create task "${taskData.task_name}"${rowRef}: ${errorMessage}`);
+          const imageErrorKey = errorMessage.startsWith('Permission denied: Cannot share') && errorMessage.includes('description image')
+            ? 'projects:errors.permissions.descriptionImages'
+            : errorMessage === 'A description image is no longer available'
+              ? 'projects:errors.taskImport.imageUnavailable'
+              : undefined;
+          const localized = await localizeActionError({
+            actionError: `Failed to create task "${taskData.task_name}"${rowRef}: ${errorMessage}`,
+            messageKey: taskData.csvRowNumber ? 'projects:errors.taskImport.rowFailed' : 'projects:errors.taskImport.taskFailed',
+            messageParams: {
+              taskName: taskData.task_name,
+              row: taskData.csvRowNumber ?? '',
+              error: imageErrorKey ? { messageKey: imageErrorKey, defaultValue: errorMessage } : errorMessage,
+            },
+          });
+          errors.push(localized.actionError);
         }
       }
     }

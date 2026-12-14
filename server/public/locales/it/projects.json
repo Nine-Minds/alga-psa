@@ -13,6 +13,11 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "rowFailed": "Impossibile creare l’attività «{{taskName}}» (riga {{row}}): {{error}}",
+      "taskFailed": "Impossibile creare l’attività «{{taskName}}»: {{error}}",
+      "imageUnavailable": "Un’immagine della descrizione non è più disponibile"
+    },
     "permissions": {
       "descriptionImages": "Permesso negato: non puoi usare queste immagini nella descrizione dell’attività.",
       "createProject": "Autorizzazione negata: impossibile creare il progetto",

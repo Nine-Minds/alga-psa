@@ -13,6 +13,11 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "rowFailed": "Det gick inte att skapa uppgiften ”{{taskName}}” (rad {{row}}): {{error}}",
+      "taskFailed": "Det gick inte att skapa uppgiften ”{{taskName}}”: {{error}}",
+      "imageUnavailable": "En bild i beskrivningen är inte längre tillgänglig"
+    },
     "permissions": {
       "descriptionImages": "Åtkomst nekad: du får inte använda dessa bilder i uppgiftsbeskrivningen.",
       "createProject": "Åtkomst nekad: Du saknar behörighet att skapa projekt",

@@ -34,6 +34,7 @@ const getTaskTypesMock = vi.fn();
 const getProjectDetailsMock = vi.fn();
 
 let lastTaskTicketLinksProps: any = null;
+let lastTaskDocumentsProps: any = null;
 let liveEditorBlocks: any[] | undefined;
 let descriptionSource = nativeProjectDataSource;
 
@@ -154,6 +155,10 @@ vi.mock('@alga-psa/ui/hooks', () => ({
     loading: false,
     error: null,
   }),
+}));
+
+vi.mock('../TaskDocumentsSimple', () => ({
+  default: (props: any) => { lastTaskDocumentsProps = props; return null; },
 }));
 
 vi.mock('../TaskTicketLinks', () => ({
@@ -279,7 +284,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
   // The form keeps background work running (comments, lookups), so wait on the
   // outcome rather than on everything settling.
   function submit(container: HTMLElement) {
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.submit((container.querySelector('form') ?? document.querySelector('form'))!);
   }
 
   it('loads the task start date and caps it at the due date', () => {
@@ -408,10 +413,89 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     act(() => lastTaskTicketLinksProps.onTicketCreated({ ticket_id: 'kept-ticket', ticket_number: 'T-1', title: 'Screenshot' }));
     fireEvent.click(document.querySelector('#cancel-button')!);
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(discard).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Keep tickets' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(projectTaskActions.updateTaskWithChecklist).not.toHaveBeenCalled();
     expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['create', 'document'], ['edit', 'document'], ['create', 'ticket'], ['edit', 'ticket'],
+    ['create', 'document and ticket'], ['edit', 'document and ticket'],
+  ] as const)('can continue editing from %s %s cleanup and save the same image', async (mode, cleanupKind) => {
+    const upload = vi.fn().mockResolvedValue({ success: true, document: {
+      document_id: 'a0000000-0000-4000-8000-000000000001',
+      file_id: 'b0000000-0000-4000-8000-000000000001', mime_type: 'image/png',
+    } });
+    const status = vi.fn().mockResolvedValue({ state: 'open', taskId: null });
+    const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, status, discard } };
+    const action = vi.mocked(mode === 'create' ? projectTaskActions.addTaskToPhase : projectTaskActions.updateTaskWithChecklist);
+    action.mockImplementationOnce(async (...args: any[]) => {
+      status.mockResolvedValue({ state: 'saved', taskId: 'task-1' });
+      return { ...existingTask, ...args[1] } as any;
+    });
+    const onClose = vi.fn();
+    const { container } = renderForm({ mode, task: mode === 'create' ? undefined : existingTask, onClose, inDrawer: false });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Screenshot task' } });
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    const blocks = structuredClone(liveEditorBlocks);
+    act(() => {
+      if (cleanupKind.includes('document')) {
+        const doc = { document_id: 'separate-document', document_name: 'Separate file', type: 'uploaded' };
+        if (mode === 'create') lastTaskDocumentsProps.onPendingDocumentsChange([doc]);
+        else lastTaskDocumentsProps.onDocumentAdded(doc);
+      }
+      if (cleanupKind.includes('ticket')) lastTaskTicketLinksProps.onTicketCreated({ ticket_id: 'kept-ticket', ticket_number: 'T-1', title: 'Screenshot' });
+    });
+    fireEvent.click(document.querySelector('#cancel-button')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    if (cleanupKind === 'document and ticket') {
+      expect(discard).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep documents' }));
+    }
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue editing' }));
+    expect(discard).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(liveEditorBlocks).toEqual(blocks);
+    submit(container);
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(JSON.parse((action.mock.calls[0][1] as any).description_rich_text)).toEqual(blocks);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it.each(['Keep documents', 'Delete documents', 'Keep tickets', 'Delete tickets'])('retries final image cleanup after %s without reopening continuation dialogs', async decision => {
+    const upload = vi.fn().mockResolvedValue({ success: true, document: { document_id: 'new-image', file_id: 'new-file', mime_type: 'image/png' } });
+    const discard = vi.fn()
+      .mockResolvedValueOnce({ deletedDocumentIds: [], failures: [{ documentId: 'new-image', reason: 'Storage unavailable' }] })
+      .mockResolvedValue({ deletedDocumentIds: ['new-image'], failures: [] });
+    descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, discard, status: vi.fn() } };
+    const onClose = vi.fn();
+    const { container } = renderForm({ onClose, inDrawer: false });
+    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(liveEditorBlocks?.some(block => block.type === 'image')).toBe(true));
+    act(() => {
+      if (decision.endsWith('documents')) lastTaskDocumentsProps.onDocumentAdded({ document_id: 'separate-document', document_name: 'Separate file', type: 'uploaded' });
+      else lastTaskTicketLinksProps.onTicketCreated({ ticket_id: 'created-ticket', ticket_number: 'T-1', title: 'Screenshot' });
+    });
+    fireEvent.click(document.querySelector('#cancel-button')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(discard).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: decision }));
+    await waitFor(() => expect(discard).toHaveBeenCalledOnce());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Continue editing' })).toBeNull();
+    submit(container);
+    expect(projectTaskActions.updateTaskWithChecklist).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(discard).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenCalledOnce();
   });
 
   it('keeps a saved description image when a new image is canceled', async () => {

@@ -1289,6 +1289,8 @@ export const duplicateTicketBatch = withAuth(async (
             analyticsTracker: new TicketModelAnalyticsTracker(),
           });
 
+          await associateCreatedTicketDescriptionImages(trx, tenant, user, createdTicket.ticketId, draft.description);
+
           await recordDuplicateCopy(trx, tenant, {
             source,
             targetTicketId: createdTicket.ticketId,

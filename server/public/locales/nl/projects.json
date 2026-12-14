@@ -13,6 +13,11 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "rowFailed": "Taak \"{{taskName}}\" kon niet worden aangemaakt (rij {{row}}): {{error}}",
+      "taskFailed": "Taak \"{{taskName}}\" kon niet worden aangemaakt: {{error}}",
+      "imageUnavailable": "Een afbeelding in de beschrijving is niet meer beschikbaar"
+    },
     "permissions": {
       "descriptionImages": "Toestemming geweigerd: u mag deze afbeeldingen in de taakbeschrijving niet gebruiken.",
       "createProject": "Toestemming geweigerd: het project kan niet worden aangemaakt",

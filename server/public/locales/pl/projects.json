@@ -13,6 +13,11 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "rowFailed": "Nie udało się utworzyć zadania „{{taskName}}” (wiersz {{row}}): {{error}}",
+      "taskFailed": "Nie udało się utworzyć zadania „{{taskName}}”: {{error}}",
+      "imageUnavailable": "Obraz w opisie nie jest już dostępny"
+    },
     "permissions": {
       "descriptionImages": "Brak uprawnień: nie możesz używać tych obrazów w opisie zadania.",
       "createProject": "Odmowa uprawnień: nie można utworzyć projektu",

@@ -13,6 +13,11 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "rowFailed": "Failed to create task \"{{taskName}}\" (row {{row}}): {{error}}",
+      "taskFailed": "Failed to create task \"{{taskName}}\": {{error}}",
+      "imageUnavailable": "A description image is no longer available"
+    },
     "permissions": {
       "descriptionImages": "Permission denied: You cannot use these task description images.",
       "createProject": "Permission denied: Cannot create project",

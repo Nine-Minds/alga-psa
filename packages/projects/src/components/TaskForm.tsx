@@ -205,10 +205,11 @@ export default function TaskForm({
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>(phase.phase_id);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const [isFinalizingCancel, setIsFinalizingCancel] = useState(false);
   const descriptionUploads = useTaskDescriptionUploadSession(
     phase.phase_id, task?.task_id, currentUserId,
     !screen.readOnly && !frozen('description') && !screen.hiddenFields.includes('description'),
-    () => continueCancel(),
+    onClose,
   );
   const liveDescription = () => serializeTaskDescriptions(
     (blockNoteEditorRef.current?.document as PartialBlock[] | undefined) ?? descriptionContent,
@@ -766,7 +767,7 @@ export default function TaskForm({
   };
 
   const handleMoveConfirm = async () => {
-    if (!task || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    if (!task || isFinalizingCancel || submittingRef.current || descriptionUploads.hasPendingWork()) return;
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -989,7 +990,7 @@ export default function TaskForm({
 
   const performSubmit = async () => {
     // A read-only screen offers no write; Enter in a field must not reach the native submit path either.
-    if (screen.readOnly || submittingRef.current || descriptionUploads.hasPendingWork()) return;
+    if (screen.readOnly || isFinalizingCancel || submittingRef.current || descriptionUploads.hasPendingWork()) return;
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -1378,18 +1379,25 @@ export default function TaskForm({
     }
   };
 
+  const finishCancel = async () => {
+    // All continuation decisions are final. Keep cleanup retryable without
+    // returning to an editor whose image session may already be discarded.
+    setIsFinalizingCancel(true);
+    await descriptionUploads.requestDiscard();
+  };
+
   const proceedAfterDocumentCleanup = () => {
     // After documents are handled, check for tickets that need cleanup
     if (sessionCreatedTickets.length > 0) {
       setShowTicketCleanupConfirm(true);
     } else {
-      onClose();
+      void finishCancel();
     }
   };
 
   const handleCancelConfirm = async () => {
     if (submittingRef.current) return;
-    await descriptionUploads.requestDiscard();
+    continueCancel();
   };
 
   const continueCancel = () => {
@@ -1453,7 +1461,7 @@ export default function TaskForm({
   const handleTicketCleanupKeep = () => {
     // Keep tickets in the system, just close the form
     setShowTicketCleanupConfirm(false);
-    onClose();
+    void finishCancel();
   };
 
   const handleTicketCleanupDelete = async () => {
@@ -1482,7 +1490,7 @@ export default function TaskForm({
     } finally {
       setIsDeletingTickets(false);
       setShowTicketCleanupConfirm(false);
-      onClose();
+      await finishCancel();
     }
   };
 
@@ -2712,6 +2720,21 @@ export default function TaskForm({
         confirmLabel={taskFormT('discardChanges', 'Discard changes')}
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}
       />
+
+      <Dialog
+        isOpen={isFinalizingCancel}
+        onClose={() => {}}
+        hideCloseButton
+        title={taskFormT('discardChanges', 'Discard changes')}
+      >
+        <DialogContent>
+          <Button id="retry-description-discard" onClick={finishCancel} disabled={descriptionUploads.isDeletingDraftImages}>
+            {descriptionUploads.isDeletingDraftImages
+              ? taskFormT('deleting', 'Deleting...')
+              : taskFormT('discardChanges', 'Discard changes')}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {/* Document cleanup confirmation - shown when canceling with new documents (uploaded/created) */}
       <ConfirmationDialog
