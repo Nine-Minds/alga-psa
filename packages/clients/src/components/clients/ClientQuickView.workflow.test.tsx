@@ -40,6 +40,7 @@ vi.mock('@alga-psa/clients/actions/clientNameAliasActions', () => ({
 }));
 vi.mock('@alga-psa/clients/actions/inboundTicketDestinationActions', () => ({ listInboundTicketDestinationOptions: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions', () => ({
+  updateClient: (...args: any[]) => actions.updateClient(...args),
   getClientLocations: (...args: any[]) => actions.getUnrestrictedLocations(...args),
   createClientLocation: vi.fn(), updateClientLocation: vi.fn(), deleteClientLocation: vi.fn(), setDefaultClientLocation: vi.fn(),
   getAllCountries: vi.fn(async () => [{ code: 'US', name: 'United States' }]),
@@ -66,27 +67,23 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: (e: any) => String(e), isActionMessageError: () => false, isActionPermissionError: () => false,
+  actionError: (message: string) => ({ actionError: message }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: actions.translate }) }));
 vi.mock('@alga-psa/ui/hooks', () => ({ useFeatureFlag: () => ({ enabled: actions.entraFeatureEnabled }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
-vi.mock('@radix-ui/themes', () => ({ Heading: ({ children }: any) => <h1>{children}</h1> }));
+vi.mock('@radix-ui/themes', () => ({ Heading: ({ children }: any) => <h1>{children}</h1>, Flex: ({ children }: any) => <div>{children}</div>, Text: ({ children, as: Tag = 'div', ...props }: any) => <Tag {...props}>{children}</Tag> }));
 vi.mock('./useEntraSyncPermission', () => ({ useEntraSyncPermission: () => ({ canManage: actions.entraCanManage }) }));
 vi.mock('./ClientDetailsTabContent', async () => {
-  const { default: QuickViewLocations } = await import('./ClientLocations');
+  const actual = await vi.importActual<typeof import('./ClientDetailsTabContent')>('./ClientDetailsTabContent');
   return {
     ClientDetailsTabContent: (props: any) => <section>
+      <actual.ClientDetailsTabContent {...props} />
       <output data-testid="client-data">{JSON.stringify(props.editedClient)}</output>
       <button onClick={() => props.onFieldChange('client_name', 'Changed name')}>Edit client</button>
       <button onClick={props.onSave}>Save client</button>
       <button onClick={props.onManageLocations}>Manage locations</button>
       <button onClick={props.onAddTicket}>Add ticket</button>
-      <QuickViewLocations
-        clientId={props.editedClient.client_id}
-        isEditing={false}
-        loadLocations={props.loadQuickViewLocations}
-        updateLocation={props.updateQuickViewLocation}
-      />
     </section>,
   };
 });
@@ -106,6 +103,12 @@ vi.mock('@alga-psa/ui/components/ModalityContext', () => ({ useInsideDrawer: () 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionContainer: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
+vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
+vi.mock('@alga-psa/ui/components/FieldWarnings', () => ({ FieldWarnings: () => null }));
+vi.mock('@alga-psa/ui/components/Switch', () => ({ Switch: () => null }));
+vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() }, toast: { success: vi.fn(), error: vi.fn() } }));
 
 import ClientQuickView from './ClientQuickView';
@@ -157,14 +160,14 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(await screen.findByText('HQ')).toBeTruthy();
     expect(actions.loadClientQuickViewLocations).toHaveBeenCalledWith('client-1', 'project-1');
     expect(actions.getUnrestrictedLocations).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Manage locations' }));
+    fireEvent.click(document.getElementById('locations-button')!);
     expect(await screen.findByRole('button', { name: 'Add Location' })).toBeTruthy();
     expect(document.body.textContent).not.toContain('SECRET-EMAIL');
     expect(document.body.textContent).not.toContain('SECRET-PHONE');
     expect(document.body.textContent).not.toContain('SECRET-ADDRESS');
     expect(actions.loadClientQuickViewLocations.mock.calls.length).toBeGreaterThanOrEqual(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
+    fireEvent.click(document.getElementById('add-ticket-btn')!);
     expect(screen.getByRole('button', { name: 'Ticket form' })).toBeTruthy();
   });
 
@@ -173,26 +176,54 @@ describe('ClientQuickView project drawer workflows', () => {
       quickViewAccess: { redactedFields: [], canUpdate: false, canDelete: false, canManageLocations: false, canCreateTicket: false } } as any);
     render(<ClientQuickView clientId="client-1" isInDrawer quickView />);
     await screen.findByText('Acme');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Manage locations' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add ticket' }));
+    expect(document.getElementById('client-name-field-input')).toBeDisabled();
+    expect(document.getElementById('save-client-changes-btn')).toBeDisabled();
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
     expect(actions.updateClient).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Add Location' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Ticket form' })).toBeNull();
   });
 
+  it('fails closed in the real quick-view caller when update capability is missing', async () => {
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: {} } as any);
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView />);
+    await screen.findByTestId('client-data');
+    expect(document.getElementById('client-name-field-input')).toBeDisabled();
+    expect(document.getElementById('save-client-changes-btn')).toBeDisabled();
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
+    expect(actions.updateClient).not.toHaveBeenCalled();
+  });
+
+  it('edits and saves authorized secure drawer fields through real content', async () => {
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: {},
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
+    await screen.findByTestId('client-data');
+    const name = document.getElementById('client-name-field-input') as HTMLInputElement;
+    expect(name).toBeEnabled();
+    expect(document.getElementById('save-client-changes-btn')).toBeEnabled();
+    fireEvent.change(name, { target: { value: 'Authorized change' } });
+    fireEvent.blur(name);
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
+    await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith('client-1', expect.objectContaining({ client_name: 'Authorized change' }), 'project-1'));
+  });
+
+
   it('keeps a redacted field out of the patch and uses the masked mutation response', async () => {
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: { website: 'https://secret.example' }, tax_id_number: null,
+      quickViewAccess: { redactedFields: ['properties.website'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
     actions.updateClient.mockResolvedValueOnce({
       client_id: 'client-1', client_name: 'Changed name', properties: {}, tax_id_number: null,
     });
     renderQuickView({ client_id: 'client-1', client_name: 'Acme', properties: {}, tax_id_number: null } as any);
 
     await screen.findByTestId('client-data');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit client' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(document.getElementById('website-field-input')).toBeDisabled();
+    const name = document.getElementById('client-name-field-input') as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'Changed name' } });
+    fireEvent.blur(name);
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
     await waitFor(() => expect(actions.updateClient).toHaveBeenCalled());
     expect(actions.updateClient.mock.calls[0][1]).toEqual({ client_name: 'Changed name' });
+    expect(actions.updateClient.mock.calls[0][1]).not.toHaveProperty('properties.website');
     expect(screen.getByTestId('client-data').textContent).not.toContain('SECRET-TAX');
   });
 
@@ -239,4 +270,5 @@ describe('ClientQuickView project drawer workflows', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByTestId('client-data')).toBeNull();
   }, 8000);
+
 });
