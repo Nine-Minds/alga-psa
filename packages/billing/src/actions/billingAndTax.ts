@@ -11,7 +11,6 @@ import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingCli
 import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { resolveInvoiceProfileScope } from '../lib/billing/billingProfileInvoiceScope';
 import { resolveRecurringLineLandingProfile, type InvoiceProfileScope } from '@alga-psa/shared/billingClients/invoiceProfileScope';
-import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { resolveInvoiceDueDate } from '../lib/billing/invoiceDueDate';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -2452,23 +2451,6 @@ export async function calculateChargeDetails(
 
     return { netAmount, taxCalculationResult };
 }
-// Interface for Payment Term options
-export interface IPaymentTermOption {
-  id: string; // e.g., 'net_15', 'net_30'
-  name: string; // e.g., 'Net 15', 'Net 30'
-}
-
-
-/**
- * Fetches the list of available payment terms.
- */
-export const getPaymentTermsList = withAuth(async (
-  user,
-  { tenant }
-): Promise<IPaymentTermOption[]> => {
-  const { knex } = await createTenantKnex();
-  return (await listPaymentTerms(knex, tenant)).map(({ id, name }) => ({ id, name }));
-});
 
 /**
  * Approved hourly time dated inside a service period an issued invoice already

@@ -46,3 +46,7 @@ it.each([
   expect(code).toContain(expression);
   expect(code).not.toContain('invoiceTermSnapshot(');
 });
+
+it('keeps the unguarded term catalog action out of billingAndTax', () => {
+  expect(source('packages/billing/src/actions/billingAndTax.ts')).not.toContain('getPaymentTermsList');
+});
