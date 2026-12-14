@@ -2592,7 +2592,8 @@
       "user": "Użytkownik",
       "location": "Lokalizacja",
       "asset": "Zasób",
-      "client": "Klient"
+      "client": "Klient",
+      "internal": "Wewnętrzni"
     },
     "acceptance": {
       "pending": "Oczekuje na akceptację",
@@ -2619,7 +2620,9 @@
       "transfer": "Przekaż"
     },
     "badges": {
-      "overdue": "Po terminie"
+      "overdue": "Po terminie",
+      "requested": "Zgłoszono wniosek",
+      "rejected": "Odrzucone"
     },
     "states": {
       "open": "Otwarte"
@@ -2696,6 +2699,33 @@
         "checkedIn": "Zwrócono",
         "details": "Szczegóły"
       }
+    },
+    "internal": {
+      "usersGroup": "Użytkownicy MSP",
+      "contactsGroup": "Kontakty firmy",
+      "placeholder": "Wybierz użytkownika MSP lub kontakt firmy",
+      "search": "Szukaj osób...",
+      "empty": "Nie znaleziono osób wewnętrznych"
+    },
+    "requests": {
+      "pendingApproval": "Wniosek złożony, oczekuje na zatwierdzenie",
+      "requestedBy": "Wnioskujący: {{name}}",
+      "approve": "Zatwierdź",
+      "reject": "Odrzuć",
+      "approveSuccess": "Wydanie zatwierdzone",
+      "approveFailed": "Nie udało się zatwierdzić wydania.",
+      "rejectTitle": "Odrzuć wniosek o wydanie",
+      "rejectNoteLabel": "Powód odrzucenia",
+      "rejectNoteRequired": "Podaj powód odrzucenia wniosku.",
+      "rejectConfirm": "Odrzuć wniosek",
+      "rejectSuccess": "Wniosek odrzucony",
+      "rejectFailed": "Nie udało się odrzucić wniosku.",
+      "requestCheckin": "Poproś o zwrot",
+      "checkinRequestSuccess": "Zgłoszono prośbę o zwrot",
+      "checkinRequestFailed": "Nie udało się zgłosić prośby o zwrot.",
+      "checkinPending": "Prośba o zwrot zgłoszona, oczekuje na zatwierdzającego",
+      "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}",
+      "rejectionReason": "Powód: {{note}}"
     }
   },
   "holderEquipment": {

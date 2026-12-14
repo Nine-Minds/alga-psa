@@ -749,7 +749,7 @@
   {
     "id": "F092",
     "description": "Contacts of the tenant's own client are valid holders for MSP-owned items, and the holder picker groups MSP users and own-company contacts under Internal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A12",
       "UX / UI Notes"
@@ -758,7 +758,7 @@
   {
     "id": "F093",
     "description": "Requested checkouts show a Requested badge with Approve / Reject for approvers and a pending state for the requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-A A10"

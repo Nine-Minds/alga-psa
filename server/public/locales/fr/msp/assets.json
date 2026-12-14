@@ -2584,7 +2584,8 @@
       "user": "Utilisateur",
       "location": "Emplacement",
       "asset": "Actif",
-      "client": "Client"
+      "client": "Client",
+      "internal": "Interne"
     },
     "acceptance": {
       "pending": "Acceptation en attente",
@@ -2611,7 +2612,9 @@
       "transfer": "Transférer"
     },
     "badges": {
-      "overdue": "En retard"
+      "overdue": "En retard",
+      "requested": "Demandé",
+      "rejected": "Refusée"
     },
     "states": {
       "open": "Ouvert"
@@ -2688,6 +2691,33 @@
         "checkedIn": "Restitué le",
         "details": "Détails"
       }
+    },
+    "internal": {
+      "usersGroup": "Utilisateurs du MSP",
+      "contactsGroup": "Contacts de l’entreprise",
+      "placeholder": "Sélectionner un utilisateur du MSP ou un contact de l’entreprise",
+      "search": "Rechercher des personnes...",
+      "empty": "Aucune personne interne trouvée"
+    },
+    "requests": {
+      "pendingApproval": "Demandé, en attente d’approbation",
+      "requestedBy": "Demandé par {{name}}",
+      "approve": "Approuver",
+      "reject": "Refuser",
+      "approveSuccess": "Sortie approuvée",
+      "approveFailed": "Échec de l’approbation de la sortie.",
+      "rejectTitle": "Refuser la demande de sortie",
+      "rejectNoteLabel": "Motif du refus",
+      "rejectNoteRequired": "Saisissez un motif de refus pour cette demande.",
+      "rejectConfirm": "Refuser la demande",
+      "rejectSuccess": "Demande refusée",
+      "rejectFailed": "Échec du refus de la demande.",
+      "requestCheckin": "Demander le retour",
+      "checkinRequestSuccess": "Retour demandé",
+      "checkinRequestFailed": "Échec de la demande de retour.",
+      "checkinPending": "Retour demandé, en attente d’un approbateur",
+      "checkinRequestedBy": "Retour demandé par {{name}}",
+      "rejectionReason": "Motif : {{note}}"
     }
   },
   "holderEquipment": {

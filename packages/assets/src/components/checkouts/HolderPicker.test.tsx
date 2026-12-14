@@ -11,6 +11,7 @@ const mockListAssets = vi.fn();
 const mockGetClientById = vi.fn();
 const mockGetClientContacts = vi.fn();
 const mockGetClientLocations = vi.fn();
+const mockGetTenantOwnClient = vi.fn();
 const mockListInternalUsers = vi.fn();
 const mockMutate = vi.fn();
 const mockToastSuccess = vi.fn();
@@ -43,6 +44,20 @@ vi.mock('../../actions/clientLookupActions', () => ({
   getClientByIdForAssets: (...args: unknown[]) => mockGetClientById(...args),
   getClientContactsForAssets: (...args: unknown[]) => mockGetClientContacts(...args),
   getClientLocationsForAssets: (...args: unknown[]) => mockGetClientLocations(...args),
+  getTenantOwnClientForAssets: (...args: unknown[]) => mockGetTenantOwnClient(...args),
+}));
+
+vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
+  default: ({ id, options, value, onChange }: any) => (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Select person</option>
+      {options.map((o: any) => (
+        <option key={o.value} value={o.value} data-group={o.group}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  ),
 }));
 
 vi.mock('../custody/custodyClient', () => ({
@@ -234,5 +249,115 @@ describe('HolderPicker client kind for a client-owned asset (S37 asset form)', (
     fireEvent.click(reselect!);
     expect(onChangeSpy).toHaveBeenCalledWith({ kind: 'client', id: 'client-1' });
     expect(document.getElementById('asset-holder-field-locked-client')).toHaveTextContent('Emerald City');
+  });
+});
+
+
+describe('HolderPicker Internal group (S25 / F092)', () => {
+  const OWN_CLIENT = { client_id: 'own-co', client_name: 'Emerald MSP' };
+
+  function InternalPicker({
+    onChangeSpy,
+    ownership = 'msp',
+    showInternal = true,
+    initial = { kind: 'contact', id: '' } as HolderPickerValue,
+  }: {
+    onChangeSpy: (v: HolderPickerValue) => void;
+    ownership?: 'client' | 'msp';
+    showInternal?: boolean;
+    initial?: HolderPickerValue;
+  }) {
+    const [value, setValue] = React.useState(initial);
+    return (
+      <HolderPicker
+        id="asset-holder-field"
+        value={value}
+        onChange={(next) => {
+          onChangeSpy(next);
+          setValue(next);
+        }}
+        clientId="own-co"
+        ownership={ownership}
+        showInternal={showInternal}
+        kindHeading="Held by"
+      />
+    );
+  }
+
+  beforeEach(() => {
+    mockListAssets.mockResolvedValue({ assets: [], total: 0 });
+    mockGetClientLocations.mockResolvedValue([]);
+    mockGetTenantOwnClient.mockResolvedValue(OWN_CLIENT);
+    mockGetClientById.mockResolvedValue(null);
+    mockGetClientContacts.mockImplementation(async (clientId: string) =>
+      clientId === 'own-co'
+        ? [{ contact_name_id: 'contact-contractor', full_name: 'Casey Contractor', email: 'casey@msp.test' }]
+        : []
+    );
+    mockListInternalUsers.mockReturnValue([
+      { user_id: 'user-tech', first_name: 'Tess', last_name: 'Tech', is_inactive: false, user_type: 'internal' },
+      { user_id: 'user-gone', first_name: 'Gone', last_name: 'User', is_inactive: true, user_type: 'internal' },
+    ]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('lists MSP users and own-company contacts in one Internal picker', async () => {
+    render(<InternalPicker onChangeSpy={vi.fn()} />);
+    fireEvent.click(document.getElementById('asset-holder-field-kind-internal')!);
+
+    const picker = (await waitFor(() => {
+      const el = document.getElementById('asset-holder-field-internal-picker');
+      expect(el).not.toBeNull();
+      expect(el!.textContent).toContain('Casey Contractor');
+      return el;
+    })) as HTMLSelectElement;
+
+    const labels = Array.from(picker.options).map((o) => [o.textContent, o.dataset.group]);
+    expect(labels).toContainEqual(['Tess Tech', 'MSP users']);
+    expect(labels).toContainEqual(['Casey Contractor', 'Company contacts']);
+    expect(picker.textContent).not.toContain('Gone User');
+    expect(mockGetClientContacts).toHaveBeenCalledWith('own-co');
+  });
+
+  it('emits kind user for an MSP user and kind contact for an own-company contact', async () => {
+    const onChangeSpy = vi.fn();
+    render(<InternalPicker onChangeSpy={onChangeSpy} />);
+    fireEvent.click(document.getElementById('asset-holder-field-kind-internal')!);
+    await waitFor(() =>
+      expect(document.getElementById('asset-holder-field-internal-picker')!.textContent).toContain('Casey Contractor')
+    );
+    const picker = () => document.getElementById('asset-holder-field-internal-picker') as HTMLSelectElement;
+
+    fireEvent.change(picker(), { target: { value: 'user:user-tech' } });
+    expect(onChangeSpy).toHaveBeenLastCalledWith({ kind: 'user', id: 'user-tech' });
+
+    fireEvent.change(picker(), { target: { value: 'contact:contact-contractor' } });
+    expect(onChangeSpy).toHaveBeenLastCalledWith({ kind: 'contact', id: 'contact-contractor' });
+    // Stays in the Internal picker with the contact selected, no target-client picker needed.
+    expect(picker().value).toBe('contact:contact-contractor');
+    expect(document.getElementById('asset-holder-field-target-client-picker')).toBeNull();
+  });
+
+  it('leaves the picker unchanged without showInternal, or for client-owned items', () => {
+    const { unmount } = render(<InternalPicker onChangeSpy={vi.fn()} showInternal={false} />);
+    expect(document.getElementById('asset-holder-field-kind-internal')).toBeNull();
+    unmount();
+    render(<InternalPicker onChangeSpy={vi.fn()} ownership="client" />);
+    expect(document.getElementById('asset-holder-field-kind-internal')).toBeNull();
+    expect(mockGetTenantOwnClient).not.toHaveBeenCalled();
+  });
+
+  it('returns to the regular kinds from Internal', async () => {
+    const onChangeSpy = vi.fn();
+    render(<InternalPicker onChangeSpy={onChangeSpy} />);
+    fireEvent.click(document.getElementById('asset-holder-field-kind-internal')!);
+    expect(document.getElementById('asset-holder-field-internal-picker')).not.toBeNull();
+    fireEvent.click(document.getElementById('asset-holder-field-kind-contact')!);
+    expect(document.getElementById('asset-holder-field-internal-picker')).toBeNull();
+    expect(document.getElementById('asset-holder-field-contact-picker')).not.toBeNull();
   });
 });

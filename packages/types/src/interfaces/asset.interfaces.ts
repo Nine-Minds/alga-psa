@@ -937,9 +937,23 @@ export interface AssetCheckoutRecord {
   is_overdue: boolean;
 }
 
+/**
+ * The signed-in user as the checkout UI needs to see them (S25). Derived server-side from the
+ * session; the UI only uses it to show or hide controls, the actions stay the authority.
+ */
+export interface AssetCheckoutViewer {
+  user_id: string;
+  /** Holds `asset_checkout:approve`. */
+  can_approve: boolean;
+  /** Tenant strict-custody setting (`asset_checkout_settings.strict_custody`). */
+  strict_custody: boolean;
+}
+
 export interface AssetCheckoutsResult {
   open_checkout: AssetCheckoutRecord | null;
   checkouts: AssetCheckoutRecord[];
+  /** Absent in older cached/mocked results; the UI then shows no request or approval controls. */
+  viewer?: AssetCheckoutViewer;
 }
 
 // Tenant-level asset checkout settings (FR-C C1, FR-D D7, F016)
