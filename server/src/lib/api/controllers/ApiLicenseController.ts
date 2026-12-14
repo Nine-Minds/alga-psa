@@ -105,6 +105,13 @@ const CHECKOUT_ERROR_MAP: Record<AssetCheckoutErrorCode, { status: number; code:
   invalid_quantity: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_stock_location: { status: 400, code: 'VALIDATION_ERROR' },
   invalid_timestamp: { status: 400, code: 'VALIDATION_ERROR' },
+  checkout_not_requested: { status: 409, code: 'CONFLICT' },
+  approver_required: { status: 403, code: 'FORBIDDEN' },
+  checkin_approver_required: { status: 403, code: 'FORBIDDEN' },
+  self_approval_forbidden: { status: 403, code: 'FORBIDDEN' },
+  self_custody_forbidden: { status: 403, code: 'FORBIDDEN' },
+  checkin_request_forbidden: { status: 403, code: 'FORBIDDEN' },
+  strict_custody_disabled: { status: 409, code: 'CONFLICT' },
 };
 
 export interface ApiLicenseControllerOptions {

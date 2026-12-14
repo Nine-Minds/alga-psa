@@ -38,14 +38,41 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 655 unique ordered names, including catalog price books, board notification rule escalations, KB article client restrictions the acceptance engine tables and asset checkout settings', () => {
+  it('has 665 unique ordered names, including catalog price books, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings and the AlgaPay persistence tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(655);
-    expect(new Set(order).size).toBe(655);
+    expect(order).toHaveLength(665);
+    expect(new Set(order).size).toBe(665);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes every AlgaPay child before the connection, delegation, transaction and invoice rows it references', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const before = (child: string, parent: string) =>
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    for (const child of [
+      'algapay_merchant_mappings',
+      'algapay_invoice_delegations',
+      'algapay_command_outbox',
+      'algapay_event_inbox',
+      'algapay_event_cursors',
+      'algapay_delivery_records',
+      'algapay_attempt_reservations',
+      'algapay_transaction_identities',
+      'algapay_allocation_identities',
+    ]) {
+      before(child, 'algapay_connections');
+    }
+    before('algapay_invoice_delegations', 'algapay_merchant_mappings');
+    for (const child of ['algapay_command_outbox', 'algapay_delivery_records', 'algapay_attempt_reservations', 'algapay_transaction_identities']) {
+      before(child, 'algapay_invoice_delegations');
+    }
+    before('algapay_allocation_identities', 'algapay_transaction_identities');
+    before('algapay_transaction_identities', 'algapay_event_inbox');
+    before('algapay_invoice_delegations', 'invoices');
+    before('algapay_allocation_identities', 'invoices');
   });
 
   it('deletes acceptance requests before their append-only decisions, so decisions leave only through the request cascade', () => {

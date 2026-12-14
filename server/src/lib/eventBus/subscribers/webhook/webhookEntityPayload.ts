@@ -69,12 +69,33 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'previousCheckoutId',
     ],
   },
-  // checkout.overdue (ASSET_CHECKIN_DUE, overdue phase). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
+  // checkout.* (CHECKOUT_* events, plus ASSET_CHECKIN_DUE overdue phase for checkout.overdue). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
   checkout: {
     idKey: 'checkout_id',
     idSource: () => 'checkoutId',
     parentClient: true,
-    carriedFields: ['assetId', 'itemKind', 'itemId', 'holderKind', 'holderId', 'holderName', 'expectedCheckinAt'],
+    carriedFields: [
+      'assetId',
+      'itemKind',
+      'itemId',
+      'quantity',
+      'holderKind',
+      'holderId',
+      'holderName',
+      'expectedCheckinAt',
+      'source',
+      'acceptanceState',
+      'note',
+      'requestedByUserId',
+      'requestedAt',
+      'approvedByUserId',
+      'approvedAt',
+      'rejectedByUserId',
+      'rejectedAt',
+      'rejectionNote',
+      'checkinRequestedByUserId',
+      'checkinRequestedAt',
+    ],
   },
 };
 

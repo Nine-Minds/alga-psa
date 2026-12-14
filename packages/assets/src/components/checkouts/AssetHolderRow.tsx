@@ -263,6 +263,7 @@ export function AssetHolderRow({
           clientId={clientId}
           checkoutId={openCheckout.checkout_id}
           currentStatus={currentStatus}
+          holderKind={openCheckout.holder_kind}
           holderSummary={
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-[rgb(var(--color-text-500))]">

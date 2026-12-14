@@ -104,6 +104,9 @@ export class MigrationPlanner {
       );
       issues.push(...productChecks.issues);
     }
+    if ((stagedCounts.product_stock ?? 0) > 0) {
+      issues.push(...(await this.checkStockInventorySettingsChanges(migrationJobId)));
+    }
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
@@ -738,6 +741,48 @@ export class MigrationPlanner {
     }
 
     return issues;
+  }
+
+  /**
+   * Opening stock turns an existing (SKU-matched) product into a stock-tracked accessory,
+   * consumable or component. Report each matched product whose inventory settings will change
+   * (no settings row, stock tracking off, or asset role "none") so the operator is not surprised.
+   */
+  private async checkStockInventorySettingsChanges(migrationJobId: string): Promise<PreflightIssue[]> {
+    const db = tenantDb(this.knex, this.tenant);
+    const staged = () => db.table('migration_staged_records').where({ migration_job_id: migrationJobId, validation_state: 'valid' });
+    const stockRows = await staged().where({ entity_type: 'product_stock' }).select('package_record_id', 'payload');
+    const matchedProducts = await staged()
+      .where({ entity_type: 'products', planned_outcome: 'matched' })
+      .whereNotNull('planned_target_entity_id')
+      .select('package_record_id', 'planned_target_entity_id');
+    const serviceByProduct = new Map<string, string>(
+      matchedProducts.map((row: { package_record_id: string; planned_target_entity_id: string }) =>
+        [row.package_record_id, row.planned_target_entity_id] as [string, string]),
+    );
+    const rows: Array<{ stock_id: string; service_id: string }> = [];
+    for (const row of stockRows as Array<{ package_record_id: string; payload: unknown }>) {
+      const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown> | null;
+      const serviceId = serviceByProduct.get(String(payload?.product_package_record_id ?? ''));
+      if (serviceId) rows.push({ stock_id: row.package_record_id, service_id: serviceId });
+    }
+    if (rows.length === 0) return [];
+    const configured = await db.table('product_inventory_settings')
+      .whereIn('service_id', rows.map((row: { service_id: string }) => row.service_id))
+      .where({ track_stock: true })
+      .whereNot({ asset_role: 'none' })
+      .select('service_id');
+    const alreadyStockRole = new Set(configured.map((row: { service_id: string }) => row.service_id));
+    const changing = rows.filter((row: { service_id: string }) => !alreadyStockRole.has(row.service_id));
+    if (changing.length === 0) return [];
+    return [{
+      severity: 'warning',
+      code: 'PRODUCT_INVENTORY_SETTINGS_CHANGE',
+      message: `${changing.length} existing product(s) matched by SKU will become stock-tracked with the Snipe-IT role; their on-hand stock at the matched location will be set to Snipe-IT's quantity.`,
+      entityType: 'product_stock',
+      recordCount: changing.length,
+      sampleRecordIds: changing.slice(0, SAMPLE_LIMIT).map((row: { stock_id: string }) => row.stock_id),
+    }];
   }
 
   /**

@@ -117,6 +117,18 @@ export const dateTriggerSourceDefinitions = [
     domainEvent: { eventType: 'ASSET_CHECKIN_DUE', windowDays: 0 },
   },
   {
+    id: 'license.expiration',
+    labelKey: 'designer.form.dateSourceLicenseExpiration',
+    defaultLabel: 'License expiration',
+    payloadSchemaRef: 'payload.LicenseExpiration.v1',
+    mode: 'window',
+    // Two occurrences per license, distinguished by occursOn (and payload.trigger): the reminder date
+    // (expiration minus the tenant's checkout reminder lead days) and the expiration date.
+    recurrence: 'once',
+    hasParams: false,
+    usesOffset: true,
+  },
+  {
     id: 'ticket.due_date',
     labelKey: 'designer.form.dateSourceTicketDueDate',
     defaultLabel: 'Ticket due date',

@@ -264,6 +264,7 @@ export function buildAssetCheckedOutPayload(params: {
   note?: string | null;
   transfer?: boolean | null;
   previousCheckoutId?: string | null;
+  notifyHolder?: boolean | null;
 }): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_OUT'> {
   const holderName = nonEmptyString(params.holderName);
   return builtWorkflowPayload('ASSET_CHECKED_OUT', {
@@ -284,6 +285,7 @@ export function buildAssetCheckedOutPayload(params: {
     ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
     ...(params.transfer != null ? { transfer: params.transfer } : {}),
     ...(params.previousCheckoutId ? { previousCheckoutId: params.previousCheckoutId } : {}),
+    ...(params.notifyHolder === true ? { notifyHolder: true } : {}),
   });
 }
 
@@ -307,6 +309,7 @@ export function buildAssetCheckedInPayload(params: {
   previousStatus?: string | null;
   locationId?: string | null;
   transfer?: boolean | null;
+  notifyHolder?: boolean | null;
 }): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKED_IN'> {
   const holderName = nonEmptyString(params.holderName);
   const status = nonEmptyString(params.status);
@@ -331,6 +334,7 @@ export function buildAssetCheckedInPayload(params: {
     ...(previousStatus ? { previousStatus } : {}),
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.transfer != null ? { transfer: params.transfer } : {}),
+    ...(params.notifyHolder === true ? { notifyHolder: true } : {}),
   });
 }
 
@@ -406,6 +410,148 @@ export function buildCheckoutDeclinedPayload(params: {
     ...(signerEmail ? { signerEmail } : {}),
     ...(params.comment != null && params.comment !== '' ? { comment: params.comment } : {}),
     declinedAt: normalizeChangeValue(params.declinedAt),
+  });
+}
+
+export function buildCheckoutRequestedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  expectedCheckinAt?: Date | string | null;
+  source: CheckoutEventSource;
+  acceptanceState: CheckoutEventAcceptanceState;
+  requestedByUserId?: string | null;
+  requestedAt: Date | string;
+  note?: string | null;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_REQUESTED'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('CHECKOUT_REQUESTED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    ...(params.expectedCheckinAt ? { expectedCheckinAt: normalizeChangeValue(params.expectedCheckinAt) } : {}),
+    source: params.source,
+    acceptanceState: params.acceptanceState,
+    ...(params.requestedByUserId ? { requestedByUserId: params.requestedByUserId } : {}),
+    requestedAt: normalizeChangeValue(params.requestedAt),
+    ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
+  });
+}
+
+export function buildCheckoutApprovedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  expectedCheckinAt?: Date | string | null;
+  source: CheckoutEventSource;
+  acceptanceState: CheckoutEventAcceptanceState;
+  requestedByUserId?: string | null;
+  approvedByUserId: string;
+  approvedAt: Date | string;
+  note?: string | null;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_APPROVED'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('CHECKOUT_APPROVED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    ...(params.expectedCheckinAt ? { expectedCheckinAt: normalizeChangeValue(params.expectedCheckinAt) } : {}),
+    source: params.source,
+    acceptanceState: params.acceptanceState,
+    ...(params.requestedByUserId ? { requestedByUserId: params.requestedByUserId } : {}),
+    approvedByUserId: params.approvedByUserId,
+    approvedAt: normalizeChangeValue(params.approvedAt),
+    ...(params.note != null && params.note !== '' ? { note: params.note } : {}),
+  });
+}
+
+export function buildCheckoutRejectedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  source: CheckoutEventSource;
+  requestedByUserId?: string | null;
+  rejectedByUserId?: string | null;
+  rejectedAt: Date | string;
+  rejectionNote?: string | null;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_REJECTED'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('CHECKOUT_REJECTED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    source: params.source,
+    ...(params.requestedByUserId ? { requestedByUserId: params.requestedByUserId } : {}),
+    ...(params.rejectedByUserId ? { rejectedByUserId: params.rejectedByUserId } : {}),
+    rejectedAt: normalizeChangeValue(params.rejectedAt),
+    ...(params.rejectionNote != null && params.rejectionNote !== '' ? { rejectionNote: params.rejectionNote } : {}),
+  });
+}
+
+export function buildCheckoutCheckinRequestedPayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  quantity?: number | null;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  source: CheckoutEventSource;
+  checkinRequestedByUserId: string;
+  checkinRequestedAt: Date | string;
+}): Record<string, unknown> & BuiltWorkflowPayload<'CHECKOUT_CHECKIN_REQUESTED'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('CHECKOUT_CHECKIN_REQUESTED', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    ...(params.quantity != null ? { quantity: params.quantity } : {}),
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    source: params.source,
+    checkinRequestedByUserId: params.checkinRequestedByUserId,
+    checkinRequestedAt: normalizeChangeValue(params.checkinRequestedAt),
   });
 }
 

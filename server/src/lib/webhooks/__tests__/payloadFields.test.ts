@@ -166,7 +166,7 @@ describe('asset and checkout payload fields (F109)', () => {
     expect(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS).not.toContain('checkout_id');
     expect(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS).toContain('asset_id');
     expect(OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY.asset).toEqual(WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS);
-    expect(OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY.checkout).toBeUndefined();
+    expect(OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY.checkout).toEqual(WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS);
   });
 
   it('excludes commercial fields by default (allowedFields === null) and delivers them only when explicitly selected', () => {
@@ -211,10 +211,10 @@ describe('asset and checkout payload fields (F109)', () => {
 
     const checkoutDefault = applyPayloadAllowlist(
       'checkout',
-      { checkout_id: 'co-1', asset_id: 'asset-1', holder_name: 'Pat' },
+      { checkout_id: 'co-1', asset_id: 'asset-1', purchase_cost: 9900, vendor_id: 'v-1' },
       null,
     );
-    expect(checkoutDefault).toEqual({ checkout_id: 'co-1', asset_id: 'asset-1', holder_name: 'Pat' });
+    expect(checkoutDefault).toEqual({ checkout_id: 'co-1', asset_id: 'asset-1' });
   });
 
   it('rejects license key fields in schema and never retains them', () => {
@@ -234,7 +234,7 @@ describe('asset and checkout payload fields (F109)', () => {
     expect(
       payloadFieldsByEntitySchema.safeParse({
         asset: ['name', 'holder_name', 'purchase_cost', 'vendor_id'],
-        checkout: ['asset_id', 'holder_kind', 'holder_name'],
+        checkout: ['asset_id', 'holder_kind', 'order_number'],
       }).success,
     ).toBe(true);
 

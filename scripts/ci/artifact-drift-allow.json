@@ -1293,35 +1293,5 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1migrations~1upload",
     "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
-    "pointer": "/components/schemas/CreateWebhookBodyV1/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
-    "pointer": "/components/schemas/WebhookRecordV1/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
-    "pointer": "/paths/~1api~1v1~1webhooks~1{id}/put/requestBody/content/application~1json/schema/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
-    "pointer": "/components/schemas/CreateWebhookBodyV1/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
-    "pointer": "/components/schemas/WebhookRecordV1/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
-  },
-  {
-    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
-    "pointer": "/paths/~1api~1v1~1webhooks~1{id}/put/requestBody/content/application~1json/schema/properties/payload_fields/properties/checkout/items/enum",
-    "reason": "S28 (PR #4774): the checkout webhook entity was introduced by S6 (unreleased, behind the asset-checkout flag) and checkout.overdue is its only event. Its selectable payload fields are trimmed to the eight it actually delivers (checkout_id, asset_id, client_id, item_kind, item_id, holder_kind, holder_id, holder_name, expected_checkin_at), dropping fields no event populates. No saved checkout webhook exists in a released build, so no caller is broken."
   }
 ]

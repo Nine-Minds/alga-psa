@@ -80,8 +80,10 @@ describe('webhook event registry contract', () => {
     expect(registryNames.filter((n) => n.startsWith('asset.'))).toEqual(sorted([
       'asset.created', 'asset.updated', 'asset.deleted', 'asset.checked_out', 'asset.checked_in',
     ]));
-    expect(registryNames.filter((n) => n.startsWith('checkout.'))).toEqual(['checkout.overdue']);
-    expect(registryNames).toHaveLength(46);
+    expect(registryNames.filter((n) => n.startsWith('checkout.'))).toEqual(sorted([
+      'checkout.overdue', 'checkout.requested', 'checkout.approved', 'checkout.rejected', 'checkout.checkin_requested',
+    ]));
+    expect(registryNames).toHaveLength(50);
   });
 
   it('no *.archived alias exists', () => {

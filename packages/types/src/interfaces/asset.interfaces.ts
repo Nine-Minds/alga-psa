@@ -117,6 +117,10 @@ export interface Asset {
   holder_kind?: CheckoutHolderKind | null;
   /** Direct holder ID from the checkouts ledger. */
   holder_id?: string | null;
+  /** Resolved display name of the direct holder; read-only, joined on list reads. */
+  holder_name?: string | null;
+  /** Owning client of the direct holder (location chip links); read-only. */
+  holder_client_id?: string | null;
   /** Derived accountable holder summary; read-only. */
   holder?: AssetHolderSummary | null;
   /** Display name of the assigned contact; read-only, joined on read. */
@@ -883,6 +887,9 @@ export interface Checkout {
   approved_by: string | null;
   approved_at: string | null;
   rejection_note: string | null;
+  /** User holding the open checkout who asked for it to be checked in (strict custody); cleared on close. */
+  checkin_requested_by: string | null;
+  checkin_requested_at: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   origin_stock_location_id: string | null;
@@ -916,6 +923,15 @@ export interface AssetCheckoutRecord {
   checkin_note: string | null;
   source: CheckoutSource;
   state: CheckoutState;
+  requested_by?: string | null;
+  requested_by_name?: string | null;
+  approved_by?: string | null;
+  approved_by_name?: string | null;
+  approved_at?: string | null;
+  rejection_note?: string | null;
+  checkin_requested_by?: string | null;
+  checkin_requested_by_name?: string | null;
+  checkin_requested_at?: string | null;
   acceptance_state: CheckoutAcceptanceState;
   acceptance_request_id: string | null;
   is_overdue: boolean;
@@ -935,6 +951,11 @@ export interface AssetCheckoutSettings {
   email_holders_on_checkout: boolean;
   email_holders_on_checkin: boolean;
   notify_effective_holder: boolean;
+  /**
+   * Two-person custody for MSP-owned checkouts (S24). Off by default; hidden until the S25 UI.
+   * Not part of `UpdateAssetCheckoutSettingsInput`: the settings form never writes it.
+   */
+  strict_custody: boolean;
   agreement_text: string;
   agreement_version: number;
   /** SHA-256 hash (`sha256:<hex>`) of the exact stored `agreement_text` for acceptance records. */
@@ -990,6 +1011,11 @@ export interface HolderHeldAsset {
   held_via_asset_id: string | null;
   /** Display name of the parent asset when transitively held. */
   held_via_asset_name: string | null;
+  /** Direct holder of this asset (S37 chip): the queried holder itself, or the parent asset when transitive. */
+  holder_kind?: CheckoutHolderKind;
+  holder_id?: string;
+  holder_name?: string | null;
+  holder_client_id?: string | null;
 }
 
 export interface HolderHeldLicenseSeat {

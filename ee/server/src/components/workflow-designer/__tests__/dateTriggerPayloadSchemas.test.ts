@@ -11,6 +11,7 @@ describe('date trigger designer payload schemas', () => {
       'asset.warranty_end': 'payload.AssetWarrantyEnd.v1',
       'asset.maintenance_due': 'payload.AssetMaintenanceDue.v1',
       'asset.checkin_due': 'payload.AssetCheckinDue.v1',
+      'license.expiration': 'payload.LicenseExpiration.v1',
       'ticket.due_date': 'payload.TicketDueDate.v1',
       'ticket.status_age': 'payload.TicketStatusAge.v1',
     });

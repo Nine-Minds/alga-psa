@@ -481,7 +481,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             <div className="space-y-3">
               <p className="text-sm">
                 {t('importExport.migration.snipeIt.instructions', {
-                  defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, and checkout activity history — or upload JSON files saved with alga-migrate snipeit pull.',
+                  defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.',
                 })}
               </p>
               <div className="space-y-2">
@@ -555,7 +555,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               </div>
               <p className="text-xs text-muted-foreground">
                 {t('importExport.migration.snipeIt.omissions', {
-                  defaultValue: 'Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses, accessories, consumables, and components are imported separately.',
+                  defaultValue: 'Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.',
                 })}
               </p>
             </div>

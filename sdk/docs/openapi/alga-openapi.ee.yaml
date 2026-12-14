@@ -204,12 +204,16 @@ components:
         - asset.checked_out
         - asset.checked_in
         - checkout.overdue
+        - checkout.requested
+        - checkout.approved
+        - checkout.rejected
+        - checkout.checkin_requested
       description: Public webhook event name from the single event registry (ticket.*,
-        project.*, client.*, contact.*, client_location.*, quote.*, asset.*).
-        Webhooks created earlier may still store retired names (time.entry.*,
-        invoice.*, unregistered asset.*, system.*, workflow.*, custom.event);
-        those are returned as stored, never deliver, and are rejected when newly
-        added.
+        project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+        checkout.*). Webhooks created earlier may still store retired names
+        (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*,
+        custom.event); those are returned as stored, never deliver, and are
+        rejected when newly added.
     TicketCreatedDeliveryV1:
       type: object
       properties:
@@ -4627,8 +4631,16 @@ components:
             - string
             - "null"
           format: uuid
-          description: Ticket the equipment was received for; its client must match the
-            asset.
+          description: Ticket the equipment was received for. MSP-owned assets are
+            accepted whatever their client; a client-owned asset on another
+            client is refused (400 CLIENT_MISMATCH) unless
+            transfer_to_ticket_client is true.
+        transfer_to_ticket_client:
+          type: boolean
+          description: "Explicit opt-in with ticket_id: move a client-owned asset recorded
+            on another client to the ticket client and receive it in one
+            transaction. Requires asset update permission on the asset
+            (403/PERMISSION_DENIED otherwise; nothing is changed)."
         location_id:
           type: string
           format: uuid
@@ -16468,13 +16480,46 @@ components:
                 type: string
                 enum:
                   - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
                   - client_id
                   - item_kind
                   - item_id
+                  - quantity
                   - holder_kind
                   - holder_id
                   - holder_name
                   - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - requested_by_user_id
+                  - requested_at
+                  - approved_by_user_id
+                  - approved_at
+                  - rejected_by_user_id
+                  - rejected_at
+                  - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -16510,8 +16555,16 @@ components:
             holder_name, expected_checkin_at, checked_out_at, checked_in_at,
             source, acceptance_state, note, transfer, previous_checkout_id,
             purchase_cost, purchase_cost_currency, purchase_date, order_number,
-            vendor_id; checkout: asset_id, client_id, item_kind, item_id,
-            holder_kind, holder_id, holder_name, expected_checkin_at."
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            requested_by_user_id, requested_at, approved_by_user_id,
+            approved_at, rejected_by_user_id, rejected_at, rejection_note,
+            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type: object
           additionalProperties: {}
@@ -16916,13 +16969,46 @@ components:
                 type: string
                 enum:
                   - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
                   - client_id
                   - item_kind
                   - item_id
+                  - quantity
                   - holder_kind
                   - holder_id
                   - holder_name
                   - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - requested_by_user_id
+                  - requested_at
+                  - approved_by_user_id
+                  - approved_at
+                  - rejected_by_user_id
+                  - rejected_at
+                  - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -16958,8 +17044,16 @@ components:
             holder_name, expected_checkin_at, checked_out_at, checked_in_at,
             source, acceptance_state, note, transfer, previous_checkout_id,
             purchase_cost, purchase_cost_currency, purchase_date, order_number,
-            vendor_id; checkout: asset_id, client_id, item_kind, item_id,
-            holder_kind, holder_id, holder_name, expected_checkin_at."
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            requested_by_user_id, requested_at, approved_by_user_id,
+            approved_at, rejected_by_user_id, rejected_at, rejection_note,
+            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type:
             - object
@@ -19138,6 +19232,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - project_material_id
         - project_id
@@ -21797,6 +21898,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - ticket_material_id
         - ticket_id
@@ -38925,8 +39033,9 @@ paths:
                 $ref: "#/components/schemas/AssetCustodyEnvelope"
         "400":
           description: "Validation failed (inactive location, client mismatch, invalid
-            date). ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key
-            that cannot act as another user."
+            date). A transferable client mismatch carries details.assetId and
+            details.transferable. ACT_AS_NOT_SUPPORTED: the act-as header was
+            sent with a key that cannot act as another user."
           content:
             application/json:
               schema:
@@ -89587,13 +89696,46 @@ paths:
                         type: string
                         enum:
                           - asset_id
+                          - name
+                          - asset_tag
+                          - serial_number
+                          - asset_type
+                          - status
+                          - previous_status
+                          - location_id
+                          - changed_fields
+                          - created_at
+                          - updated_at
+                          - deleted_at
                           - client_id
                           - item_kind
                           - item_id
+                          - quantity
                           - holder_kind
                           - holder_id
                           - holder_name
                           - expected_checkin_at
+                          - checked_out_at
+                          - checked_in_at
+                          - source
+                          - acceptance_state
+                          - note
+                          - requested_by_user_id
+                          - requested_at
+                          - approved_by_user_id
+                          - approved_at
+                          - rejected_by_user_id
+                          - rejected_at
+                          - rejection_note
+                          - checkin_requested_by_user_id
+                          - checkin_requested_at
+                          - transfer
+                          - previous_checkout_id
+                          - purchase_cost
+                          - purchase_cost_currency
+                          - purchase_date
+                          - order_number
+                          - vendor_id
                   description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
                     ticket: null } = full ticket payload. { ticket: [] } =
                     required-only. { ticket: [a,b] } = explicit allowlist plus
@@ -89635,9 +89777,18 @@ paths:
                     expected_checkin_at, checked_out_at, checked_in_at, source,
                     acceptance_state, note, transfer, previous_checkout_id,
                     purchase_cost, purchase_cost_currency, purchase_date,
-                    order_number, vendor_id; checkout: asset_id, client_id,
-                    item_kind, item_id, holder_kind, holder_id, holder_name,
-                    expected_checkin_at."
+                    order_number, vendor_id; checkout: asset_id, name,
+                    asset_tag, serial_number, asset_type, status,
+                    previous_status, location_id, changed_fields, created_at,
+                    updated_at, deleted_at, client_id, item_kind, item_id,
+                    quantity, holder_kind, holder_id, holder_name,
+                    expected_checkin_at, checked_out_at, checked_in_at, source,
+                    acceptance_state, note, requested_by_user_id, requested_at,
+                    approved_by_user_id, approved_at, rejected_by_user_id,
+                    rejected_at, rejection_note, checkin_requested_by_user_id,
+                    checkin_requested_at, transfer, previous_checkout_id,
+                    purchase_cost, purchase_cost_currency, purchase_date,
+                    order_number, vendor_id."
                 payload_transformation:
                   type: object
                   additionalProperties: {}
@@ -150817,8 +150968,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -150892,8 +151043,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -150966,8 +151117,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -151040,8 +151191,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -151115,8 +151266,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -151191,8 +151342,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.
@@ -151267,8 +151418,8 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*,
-            asset.*). Webhooks created earlier may still store retired names
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
             (time.entry.*, invoice.*, unregistered asset.*, system.*,
             workflow.*, custom.event); those are returned as stored, never
             deliver, and are rejected when newly added.

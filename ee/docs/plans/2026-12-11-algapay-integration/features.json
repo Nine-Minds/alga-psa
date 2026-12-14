@@ -12,12 +12,12 @@
   {
     "id": "F003",
     "description": "Provide resumable activation, capability and fee review, secret storage, connection health, restricted-state actions and revocation.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F004",
     "description": "Support merchant default selection, immutable invoice routing, authorized installation transfer and restored-writer fencing.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F005",

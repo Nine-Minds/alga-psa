@@ -169,20 +169,50 @@ export type WebhookAssetPayloadField = (typeof WEBHOOK_ASSET_PAYLOAD_FIELDS)[num
 
 /**
  * Selectable fields for `checkout.*` webhook payloads. `checkout_id` is always
- * included through ALWAYS_INCLUDED_KEYS_BY_ENTITY. The only checkout event is
- * `checkout.overdue` (ASSET_CHECKIN_DUE, overdue phase), so this list is exactly what
- * that event delivers (see `checkout` in webhookEntityPayload.ts); asset-lifecycle
- * and commercial fields are not offered because nothing fills them.
+ * included through ALWAYS_INCLUDED_KEYS_BY_ENTITY.
  */
 export const WEBHOOK_CHECKOUT_PAYLOAD_FIELDS = [
+  // Asset identity & lifecycle
   'asset_id',
+  'name',
+  'asset_tag',
+  'serial_number',
+  'asset_type',
+  'status',
+  'previous_status',
+  'location_id',
+  'changed_fields',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+  // Client
   'client_id',
+  // Checkout & holder
   'item_kind',
   'item_id',
+  'quantity',
   'holder_kind',
   'holder_id',
   'holder_name',
   'expected_checkin_at',
+  'checked_out_at',
+  'checked_in_at',
+  'source',
+  'acceptance_state',
+  'note',
+  'requested_by_user_id',
+  'requested_at',
+  'approved_by_user_id',
+  'approved_at',
+  'rejected_by_user_id',
+  'rejected_at',
+  'rejection_note',
+  'checkin_requested_by_user_id',
+  'checkin_requested_at',
+  'transfer',
+  'previous_checkout_id',
+  // Opt-in-only commercial fields
+  ...WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
 ] as const;
 
 export type WebhookCheckoutPayloadField = (typeof WEBHOOK_CHECKOUT_PAYLOAD_FIELDS)[number];
@@ -241,6 +271,7 @@ export const OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY: Partial<
   Record<WebhookPayloadEntity, readonly string[]>
 > = {
   asset: WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
+  checkout: WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
 };
 
 export function optInOnlyPayloadFieldsForEntity(entity: string): readonly string[] {

@@ -13,8 +13,9 @@ export const quoteWebhookSubscriber = createEntityWebhookSubscriber('quote', 'Qu
 export const assetWebhookSubscriber = createEntityWebhookSubscriber('asset', 'AssetWebhookSubscriber', {
   hydrate: hydrateAssetWebhookPayload,
 });
-
-export const checkoutWebhookSubscriber = createEntityWebhookSubscriber('checkout', 'CheckoutWebhookSubscriber');
+export const checkoutWebhookSubscriber = createEntityWebhookSubscriber('checkout', 'CheckoutWebhookSubscriber', {
+  hydrate: hydrateAssetWebhookPayload,
+});
 
 export const ENTITY_WEBHOOK_SUBSCRIBERS = [
   clientWebhookSubscriber,

@@ -30,6 +30,12 @@ interface FeedEndpoint {
   feed: SnipeItFeedName;
   path: string;
   query?: Record<string, string>;
+  /**
+   * Child feed fetched once per record of `parent` (`path` is relative to the
+   * parent id, e.g. `licenses/<id>/seats`). Each row is stamped with
+   * `parentKey` so the producer can group rows without trusting row ids.
+   */
+  parent?: { feed: SnipeItFeedName; segment: string; stampKey: string };
 }
 
 const FEED_ENDPOINTS: readonly FeedEndpoint[] = [
@@ -43,6 +49,14 @@ const FEED_ENDPOINTS: readonly FeedEndpoint[] = [
   { feed: 'suppliers', path: 'suppliers' },
   { feed: 'hardware', path: 'hardware' },
   { feed: 'activity', path: 'reports/activity', query: { item_type: 'asset' } },
+  { feed: 'licenses', path: 'licenses' },
+  { feed: 'license_seats', path: 'licenses', parent: { feed: 'licenses', segment: 'seats', stampKey: 'license_id' } },
+  { feed: 'accessories', path: 'accessories' },
+  { feed: 'accessory_checkouts', path: 'accessories', parent: { feed: 'accessories', segment: 'checkedout', stampKey: 'accessory_id' } },
+  { feed: 'consumables', path: 'consumables' },
+  { feed: 'consumable_checkouts', path: 'consumables', parent: { feed: 'consumables', segment: 'users', stampKey: 'consumable_id' } },
+  { feed: 'components', path: 'components' },
+  { feed: 'component_assets', path: 'components', parent: { feed: 'components', segment: 'assets', stampKey: 'component_id' } },
 ];
 
 export class SnipeItPullError extends Error {
@@ -137,7 +151,29 @@ function emptyDataset(): SnipeItFeedDataset {
     suppliers: [],
     hardware: [],
     activity: [],
+    licenses: [],
+    license_seats: [],
+    accessories: [],
+    accessory_checkouts: [],
+    consumables: [],
+    consumable_checkouts: [],
+    components: [],
+    component_assets: [],
   };
+}
+
+function withholdLicenseProductKey(row: unknown): unknown {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return row;
+  const { product_key: productKey, ...rest } = row as Record<string, unknown>;
+  const hadKey = typeof productKey === 'string' ? productKey.trim().length > 0 : productKey != null;
+  return hadKey ? { ...rest, product_key_withheld: true } : rest;
+}
+
+/** Parent ids are interpolated into a URL path, so only plain ids are followed. */
+function safePathId(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value);
+  if (typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value)) return value;
+  return null;
 }
 
 /**
@@ -182,7 +218,10 @@ export async function pullSnipeItFeeds(options: SnipeItPullOptions): Promise<Sni
   const data = emptyDataset();
   const feeds: SnipeItPullFeedSummary[] = [];
 
-  for (const endpoint of FEED_ENDPOINTS) {
+  const pullAllPages = async (
+    feed: SnipeItFeedName,
+    target: { path: string; query?: Record<string, string> },
+  ): Promise<{ records: unknown[]; pages: number }> => {
     const records: unknown[] = [];
     let offset = 0;
     let pages = 0;
@@ -191,42 +230,33 @@ export async function pullSnipeItFeeds(options: SnipeItPullOptions): Promise<Sni
       if (++pages > MAX_PAGES_PER_FEED) {
         throw new SnipeItPullError(
           'pagination_limit',
-          `Snipe-IT feed "${endpoint.feed}" exceeded ${MAX_PAGES_PER_FEED} pages; pull stopped.`,
+          `Snipe-IT feed "${feed}" exceeded ${MAX_PAGES_PER_FEED} pages; pull stopped.`,
         );
       }
 
-      const url = buildFeedUrl(apiRoot, endpoint, pageSize, offset);
-      const response = await fetchPageWithRetry(doFetch, url, headers, endpoint.feed, maxRetries, retryDelayMs);
+      const url = buildFeedUrl(apiRoot, { feed, path: target.path, query: target.query }, pageSize, offset);
+      const response = await fetchPageWithRetry(doFetch, url, headers, feed, maxRetries, retryDelayMs);
 
       let payload: unknown;
       try {
         payload = await response.json();
       } catch {
-        throw new SnipeItPullError(
-          'invalid_payload',
-          `Snipe-IT feed "${endpoint.feed}" returned invalid JSON.`,
-        );
+        throw new SnipeItPullError('invalid_payload', `Snipe-IT feed "${feed}" returned invalid JSON.`);
       }
 
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         throw new SnipeItPullError(
           'invalid_payload',
-          `Snipe-IT feed "${endpoint.feed}" returned an unexpected response shape (expected { total, rows }).`,
+          `Snipe-IT feed "${feed}" returned an unexpected response shape (expected { total, rows }).`,
         );
       }
 
       const envelope = payload as { total?: unknown; rows?: unknown; status?: unknown };
       if (envelope.status === 'error') {
-        throw new SnipeItPullError(
-          'http_error',
-          `Snipe-IT feed "${endpoint.feed}" returned an error payload.`,
-        );
+        throw new SnipeItPullError('http_error', `Snipe-IT feed "${feed}" returned an error payload.`);
       }
       if (!Array.isArray(envelope.rows)) {
-        throw new SnipeItPullError(
-          'invalid_payload',
-          `Snipe-IT feed "${endpoint.feed}" did not return a "rows" array.`,
-        );
+        throw new SnipeItPullError('invalid_payload', `Snipe-IT feed "${feed}" did not return a "rows" array.`);
       }
 
       const page = envelope.rows;
@@ -236,18 +266,43 @@ export async function pullSnipeItFeeds(options: SnipeItPullOptions): Promise<Sni
         ? envelope.total
         : null;
 
-      if (page.length === 0) {
-        break;
-      }
-      if (declaredTotal !== null && records.length >= declaredTotal) {
-        break;
-      }
-      if (declaredTotal === null && page.length < pageSize) {
-        break;
-      }
+      if (page.length === 0) break;
+      if (declaredTotal !== null && records.length >= declaredTotal) break;
+      if (declaredTotal === null && page.length < pageSize) break;
 
       offset += page.length;
     }
+    return { records, pages };
+  };
+
+  for (const endpoint of FEED_ENDPOINTS) {
+    let records: unknown[] = [];
+    let pages = 0;
+
+    if (endpoint.parent) {
+      const { feed: parentFeed, segment, stampKey } = endpoint.parent;
+      for (const parentRecord of data[parentFeed] as Array<{ id?: unknown }>) {
+        const parentId = safePathId(parentRecord?.id);
+        if (!parentId) continue;
+        const child = await pullAllPages(endpoint.feed, { path: `${endpoint.path}/${parentId}/${segment}` });
+        pages += child.pages;
+        for (const row of child.records) {
+          records.push(
+            row && typeof row === 'object' && !Array.isArray(row)
+              ? { ...(row as Record<string, unknown>), [stampKey]: parentRecord.id }
+              : row,
+          );
+        }
+      }
+    } else {
+      const result = await pullAllPages(endpoint.feed, endpoint);
+      records = result.records;
+      pages = result.pages;
+    }
+
+    // Product keys are credentials: they never reach memory beyond this point,
+    // the JSON files written to disk, the AMP package, logs or diagnostics.
+    if (endpoint.feed === 'licenses') records = records.map(withholdLicenseProductKey);
 
     (data[endpoint.feed] as unknown[]) = records;
 
