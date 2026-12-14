@@ -75,6 +75,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
@@ -677,6 +678,8 @@ async function releaseRecurringServicePeriodInvoiceLinkageForInvoice(
 }
 
 export interface DraftInvoicePropertiesUpdateInput {
+  paymentTermId?: string | null;
+  restoreDueDate?: boolean;
   invoiceNumber: string;
   invoiceDate: string;
   /**
@@ -1048,6 +1051,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     };
     if (explicitDueDateProvided) {
       baseUpdate.due_date = normalizedDueDate ?? null;
+      baseUpdate.due_date_overridden = true;
     }
     if (explicitPaymentMethodProvided) {
       baseUpdate.payment_method = input.paymentMethod ?? null;
@@ -1079,7 +1083,8 @@ export const updateDraftInvoiceProperties = withAuth(async (
     // Written only once every guard above has passed: an expected error returns
     // from this callback, which commits rather than rolls back, so a rejected
     // edit must not have moved anything.
-    if (movesProfile) {
+    if (movesProfile || input.paymentTermId !== undefined ||
+        input.restoreDueDate || (!explicitDueDateProvided && invoice.payment_term_rule)) {
       const previousBillingProfileId = resolvedBillingProfileId;
       const profileChange = await applyDraftBillingProfileChange(trx, {
         tenant,
@@ -1087,26 +1092,34 @@ export const updateDraftInvoiceProperties = withAuth(async (
         clientId: invoice.client_id,
         invoiceDate: normalizedInvoiceDate,
         previousBillingProfileId,
-        requestedBillingProfileId: nextBillingProfileId,
+        requestedBillingProfileId: movesProfile ? nextBillingProfileId : undefined,
+        termChanges: {
+          existing: invoice,
+          dateChanged: normalizedInvoiceDate !== (invoice.invoice_date instanceof Date
+            ? invoice.invoice_date.toISOString() : String(invoice.invoice_date)).slice(0, 10),
+          selection: input.paymentTermId,
+          dueDate: explicitDueDateProvided ? normalizedDueDate ?? null : undefined,
+          restore: input.restoreDueDate,
+        },
         explicitDueDateProvided,
         explicitPaymentMethodProvided,
       });
 
-      const profileUpdate: Record<string, unknown> = {
-        billing_profile_id: profileChange.billingProfileId,
-      };
-      if (profileChange.dueDate !== undefined) {
-        profileUpdate.due_date = profileChange.dueDate;
-        resolvedDueDate = profileChange.dueDate;
+      const profileUpdate: Record<string, unknown> = { ...profileChange.termPatch };
+      if (movesProfile) profileUpdate.billing_profile_id = profileChange.billingProfileId;
+      if (profileChange.termPatch?.due_date !== undefined) {
+        resolvedDueDate = profileChange.termPatch.due_date;
       }
       if (profileChange.paymentMethod !== undefined) {
         profileUpdate.payment_method = profileChange.paymentMethod;
         resolvedPaymentMethod = profileChange.paymentMethod;
       }
 
-      await tenantScopedTable(trx, tenant, 'invoices')
-        .where({ invoice_id: invoiceId, tenant })
-        .update(profileUpdate);
+      if (Object.keys(profileUpdate).length) {
+        await tenantScopedTable(trx, tenant, 'invoices')
+          .where({ invoice_id: invoiceId, tenant })
+          .update(profileUpdate);
+      }
 
       resolvedBillingProfileId = profileChange.billingProfileId;
       if (!nextBillingProfileId) {
@@ -1120,6 +1133,9 @@ export const updateDraftInvoiceProperties = withAuth(async (
         .first('name');
       resolvedBillingProfileName = currentProfile?.name ?? null;
     }
+  }).catch((error: unknown) => {
+    if (!(error instanceof InvalidPaymentTermError)) throw error;
+    expectedError = actionError(error.message, 'features/billing:namedTerms.invalid');
   });
 
   if (expectedError) {

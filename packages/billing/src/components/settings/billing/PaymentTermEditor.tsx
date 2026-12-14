@@ -45,7 +45,7 @@ export function PaymentTermEditor({ catalog, onChange }: {
     try {
       const result = await saveBillingPaymentTerm(archiveId
         ? { id: archiveId, archive: true }
-        : { ...definition.data!, id: editing || undefined });
+        : { name: definition.data!.name, rule: definition.data!.rule!, id: editing || undefined });
       if (!Array.isArray(result)) return setError(getErrorMessage(result));
       onChange(result);
       setEditing(null);

@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
-import type { ISO8601String } from '@alga-psa/types';
+import { draftTermPatch } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import type { ISO8601String, InvoiceTermSnapshot } from '@alga-psa/types';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { resolveInvoiceBillingTerms } from './invoiceDueDate';
 import { repointHeaderFollowingCharges } from './repointHeaderFollowingCharges';
@@ -27,10 +28,18 @@ export interface ApplyDraftBillingProfileChangeParams {
    * Defaults to `true`; pass `false` when the caller is replacing all line items.
    */
   repointCharges?: boolean;
+  termChanges?: {
+    existing: InvoiceTermSnapshot;
+    dateChanged: boolean;
+    selection?: string | null;
+    dueDate?: string | null;
+    restore?: boolean;
+  };
 }
 
 export interface ApplyDraftBillingProfileChangeResult {
   changed: boolean;
+  termPatch?: ReturnType<typeof draftTermPatch>;
   /** The resolved billing profile ID (or the unchanged previous profile ID when `changed` is false). */
   billingProfileId: string | null;
   /** Re-resolved due date when `changed` is true and `explicitDueDateProvided` is not true. */
@@ -71,21 +80,28 @@ export async function applyDraftBillingProfileChange(
   } = params;
 
   const normalizedPrevious = previousBillingProfileId ?? null;
-  if (requestedBillingProfileId === undefined || requestedBillingProfileId === normalizedPrevious) {
+  const changed = requestedBillingProfileId !== undefined && requestedBillingProfileId !== normalizedPrevious;
+  const changes = params.termChanges;
+  const selectionChanged = changes?.selection !== undefined &&
+    (changes.selection === null || changes.selection !== changes.existing.payment_term_id ||
+      changes.existing.payment_term_source !== 'invoice');
+  const resolve = changed || selectionChanged || (changes?.restore && !changes.existing.payment_term_rule);
+  const terms = resolve ? await resolveInvoiceBillingTerms(
+    trx, tenant, clientId, invoiceDate,
+    changed ? requestedBillingProfileId : normalizedPrevious,
+    ...(selectionChanged ? [changes?.selection] : []),
+  ) : undefined;
+  const termPatch = changes ? draftTermPatch(changes.existing, invoiceDate, {
+    ...changes, selectionChanged,
+  }, terms) : undefined;
+  if (!changed || !terms) {
     return {
       changed: false,
       billingProfileId: normalizedPrevious,
       repointedChargesCount: 0,
+      ...(termPatch && { termPatch }),
     };
   }
-
-  const terms = await resolveInvoiceBillingTerms(
-    trx,
-    tenant,
-    clientId,
-    invoiceDate,
-    requestedBillingProfileId,
-  );
 
   const repointSource: 'explicit' | 'client_default' = requestedBillingProfileId
     ? 'explicit'
@@ -103,6 +119,7 @@ export async function applyDraftBillingProfileChange(
 
   return {
     changed: true,
+    ...(termPatch && { termPatch }),
     billingProfileId: terms.billingProfileId,
     dueDate: explicitDueDateProvided ? undefined : terms.dueDate,
     paymentMethod: explicitPaymentMethodProvided ? undefined : terms.paymentMethod,

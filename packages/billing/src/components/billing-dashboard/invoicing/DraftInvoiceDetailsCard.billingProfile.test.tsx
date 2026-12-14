@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   updateDraftInvoiceProperties: vi.fn(),
   loadProfiles: vi.fn(),
+  loadTerms: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
@@ -23,6 +24,7 @@ vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({
 }));
 vi.mock('@alga-psa/billing/actions/billingProfileActions', () => ({
   getClientBillingProfilesForBilling: mocks.loadProfiles,
+  getInvoiceTermChoices: mocks.loadTerms,
 }));
 vi.mock('@alga-psa/ui/lib', () => ({
   useCurrencyFormat: () => ({ money: (value: number) => `$${(value / 100).toFixed(2)}` }),
@@ -84,6 +86,7 @@ describe('draft invoice details — the profile it bills', () => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     mocks.loadProfiles.mockResolvedValue(segmented);
+    mocks.loadTerms.mockResolvedValue(null);
     mocks.updateDraftInvoiceProperties.mockResolvedValue({
       invoiceId: 'invoice-1',
       invoiceNumber: 'INV001012',
@@ -96,6 +99,18 @@ describe('draft invoice details — the profile it bills', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('previews a stored calendar rule and offers to restore it after a manual date', async () => {
+    const term = { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 }, active: true };
+    mocks.loadTerms.mockResolvedValue({ catalog: [term], inherited: term, date: '2026-09-25' });
+    render(<DraftInvoiceDetailsCard invoice={invoice({
+      payment_term_id: '211e04f6-d409-4ec8-92af-b88cc7f5af49', payment_term_source: 'invoice',
+      payment_term_rule: { kind: 'next_month_day', days: 1 }, payment_term_name: 'First day', due_date_overridden: true,
+    })} />);
+    expect(await screen.findByText('namedTerms.calculated 2026-10-01')).toBeTruthy();
+    fireEvent.click(screen.getByText('namedTerms.restore'));
+    expect(screen.queryByText('namedTerms.restore')).toBeNull();
   });
 
   it('names the profile the draft was raised against', async () => {

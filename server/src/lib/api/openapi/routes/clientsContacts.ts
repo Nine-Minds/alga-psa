@@ -74,7 +74,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
           description: 'Deprecated legacy input. Send tax_id_number instead.',
         }),
       }).catchall(zOpenApi.unknown()).optional(),
-      payment_terms: zOpenApi.string().optional(),
+      payment_terms: zOpenApi.string().nullable().optional().describe('Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default.'),
       billing_cycle: zOpenApi.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
       credit_limit: zOpenApi.number().min(0).optional(),
       default_currency_code: zOpenApi.string().min(3).max(3).optional(),

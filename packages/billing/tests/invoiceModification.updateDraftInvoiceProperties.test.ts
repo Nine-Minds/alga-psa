@@ -208,12 +208,16 @@ describe('updateDraftInvoiceProperties', () => {
         if (profileId === 'profile-b') {
           return {
             billingProfileId: 'profile-b',
+            term: { id: 'net_15', name: 'Net 15', rule: { kind: 'days', days: 15 } },
+            source: 'profile',
             dueDate: '2026-05-05',
             paymentMethod: 'credit_card',
           };
         }
         return {
           billingProfileId: 'profile-default',
+          term: { id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } },
+          source: 'system',
           dueDate: '2026-05-20',
           paymentMethod: 'bank_transfer',
         };
@@ -352,6 +356,11 @@ describe('updateDraftInvoiceProperties', () => {
         table: 'invoices',
         payload: {
           billing_profile_id: 'profile-b',
+          payment_term_source: 'profile',
+          payment_term_id: 'net_15',
+          payment_term_name: 'Net 15',
+          payment_term_rule: { kind: 'days', days: 15 },
+          due_date_overridden: false,
           due_date: '2026-05-05',
           payment_method: 'credit_card',
         },
@@ -398,7 +407,11 @@ describe('updateDraftInvoiceProperties', () => {
           billing_profile_source: expect.objectContaining({ bindings: ['explicit'] }),
         }),
       },
-      { table: 'invoices', payload: { billing_profile_id: 'profile-b' } },
+      { table: 'invoices', payload: {
+        billing_profile_id: 'profile-b', payment_term_source: 'profile',
+        payment_term_id: 'net_15', payment_term_name: 'Net 15',
+        payment_term_rule: { kind: 'days', days: 15 }, due_date_overridden: true, due_date: null,
+      } },
     ]);
   });
 
@@ -472,6 +485,11 @@ describe('updateDraftInvoiceProperties', () => {
       table: 'invoices',
       payload: {
         billing_profile_id: 'profile-default',
+        payment_term_source: 'system',
+        payment_term_id: 'net_30',
+        payment_term_name: 'Net 30',
+        payment_term_rule: { kind: 'days', days: 30 },
+        due_date_overridden: false,
         due_date: '2026-05-20',
         payment_method: 'bank_transfer',
       },

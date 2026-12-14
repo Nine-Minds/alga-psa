@@ -298,7 +298,7 @@ export function ClientBillingProfileSettings({
         {selectField(
           'payment_terms',
           t('clientBillingProfileSettings.paymentTerms', { defaultValue: 'Payment terms' }),
-          paymentTermsOptions(tBilling, clientValues.terms, draft.payment_terms),
+          paymentTermsOptions(tBilling, clientValues.terms, typeof draft.payment_terms === 'string' ? draft.payment_terms : null),
           // With no client terms an invoice under this profile falls back to
           // the tenant default (Billing Settings), then Net 30.
           t('clientBillingProfileSettings.inheritFromClient', {
