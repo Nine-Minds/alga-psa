@@ -1451,6 +1451,10 @@ export const updateTemplateTask = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
     await checkPermission(user, 'project', 'update', trx);
 
+    const previousTask = await tenantScopedTable(trx, 'project_template_tasks', tenant)
+      .where({ template_task_id: taskId })
+      .forUpdate().first();
+
     const [updated] = await tenantScopedTable(trx, 'project_template_tasks', tenant)
       .where({ template_task_id: taskId })
       .update(data)
@@ -1461,7 +1465,7 @@ export const updateTemplateTask = withAuth(async (
     }
 
     if (data.description !== undefined || data.description_rich_text !== undefined) {
-      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template');
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template', previousTask);
     }
 
     // Get phase to update template timestamp

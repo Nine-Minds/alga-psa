@@ -97,7 +97,7 @@ vi.mock('../lib/projectReadAuthorization', () => ({
   assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
 }));
-import { createTemplateFromProject, duplicateTemplate } from './projectTemplateActions';
+import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from './projectTemplateActions';
 import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from './projectTemplateWizardActions';
 import './inboundActions';
 import { getAction } from '@alga-psa/shared/inboundWebhooks/actions/registry';
@@ -734,6 +734,65 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const documents = await db('documents');
     expect(await db.transaction(trx => deniedTaskDocuments(trx, auth.tenant, auth.user as any, documents))).toEqual(new Set());
   });
+  async function seedTemplateWithMissingImage(tenant = auth.tenant, rich = true) {
+    const [template] = await db('project_templates').insert({ tenant, template_name: 'Existing' }).returning('*');
+    const [phase] = await db('project_template_phases').insert({ tenant, template_id: template.template_id, phase_name: 'Phase' }).returning('*');
+    const description = serializeTaskDescriptions(blocks);
+    const [task] = await db('project_template_tasks').insert({
+      tenant, template_phase_id: phase.template_phase_id, task_name: 'Before',
+      ...description, description_rich_text: rich ? description.description_rich_text : null,
+    }).returning('*');
+    return { template, task };
+  }
+
+  function templateEdit(task: any, description = task) {
+    return {
+      template_name: 'Renamed template', phases: [{ temp_id: 'phase', phase_name: 'Phase', order_number: 0 }],
+      tasks: [{ temp_id: task.template_task_id, phase_temp_id: 'phase', task_name: 'Renamed task', order_number: 0,
+        description: description.description, description_rich_text: description.description_rich_text }],
+    } as any;
+  }
+
+  describe.each(['task edit', 'template replacement'])('missing template images: %s', operation => {
+    it.each([false, true])('saves a title-only edit with unchanged missing images (rich=%s)', async rich => {
+      const { template, task } = await seedTemplateWithMissingImage(auth.tenant, rich);
+      // The form submits the stored description even when only the title changes.
+      const result = operation === 'task edit'
+        ? await updateTemplateTask(task.template_task_id, { task_name: 'Renamed task',
+          description: task.description, description_rich_text: task.description_rich_text })
+        : await updateTemplateFromEditor(template.template_id, templateEdit(task));
+      if (operation === 'task edit') expect(result).toMatchObject({ task_name: 'Renamed task' });
+      else expect(result).toBeUndefined();
+      const [saved] = await db('project_template_tasks');
+      expect(saved).toMatchObject({ task_name: 'Renamed task', description: task.description,
+        description_rich_text: task.description_rich_text });
+      expect(await db('project_template_task_images')).toHaveLength(0);
+    });
+
+    it('rejects newly introduced missing images and rolls back the edit', async () => {
+      const { template, task } = await seedTemplateWithMissingImage();
+      const description = serializeTaskDescriptions([...blocks, {
+        type: 'image', props: { url: `/api/documents/view/${randomUUID()}` },
+      }]);
+      await expect(operation === 'task edit'
+        ? updateTemplateTask(task.template_task_id, { task_name: 'Renamed task', ...description })
+        : updateTemplateFromEditor(template.template_id, templateEdit(task, description)))
+        .rejects.toThrow('A description image is no longer available');
+      expect(await db('project_template_tasks')).toEqual([task]);
+      expect((await db('project_templates').first()).template_name).toBe('Existing');
+    });
+  });
+
+  it.each(['new task', 'another template', 'another tenant'])('does not inherit missing references from %s during template replacement', async source => {
+    const { template, task } = await seedTemplateWithMissingImage();
+    const other = source === 'new task' ? { template_task_id: randomUUID() }
+      : (await seedTemplateWithMissingImage(source === 'another tenant' ? randomUUID() : auth.tenant)).task;
+    await expect(updateTemplateFromEditor(template.template_id, templateEdit({ ...task, template_task_id: other.template_task_id })))
+      .rejects.toThrow('A description image is no longer available');
+    expect(await db('project_template_tasks').where({ template_task_id: task.template_task_id })).toEqual([task]);
+    expect((await db('project_templates').where({ template_id: template.template_id }).first()).template_name).toBe('Existing');
+  });
+
   it('creates, edits and copies real templates after the source task is deleted', async () => {
     await upload(); await save(); auth.enforceParent = true;
     const templateId = await createTemplateFromProject(projectId, { template_name: 'Images' }, { copyChecklists: false }) as string;
