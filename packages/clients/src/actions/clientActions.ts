@@ -2153,7 +2153,9 @@ export const importClientsFromCSV = withAuth(async (
       console.error('Error processing client:', clientData, error);
       results.push({
         success: false,
-        message: error instanceof Error ? error.message : 'Unknown error occurred',
+        message: error instanceof InvalidPaymentTermError
+          ? await clientActionMessageFrom(error, error.message)
+          : error instanceof Error ? error.message : 'Unknown error occurred',
         originalData: clientData
       });
     }

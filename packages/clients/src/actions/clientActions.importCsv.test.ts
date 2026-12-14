@@ -25,6 +25,9 @@ type ServerAction = (...args: unknown[]) => unknown;
 
 vi.mock('@alga-psa/auth', () => ({
   preCheckDeletion: vi.fn(),
+  localizeActionError: async (error: { messageKey?: string }) =>
+    error.messageKey === 'msp/clients:errors.billingProfile.invalidPaymentTerms'
+      ? { actionError: 'Choisissez l’une des conditions de paiement proposées.' } : error,
   withAuth: (fn: ServerAction) => (...args: unknown[]) =>
     fn(authUserRef.value, { tenant: 'tenant-1' }, ...args),
   withOptionalAuth: (fn: ServerAction) => (...args: unknown[]) =>
@@ -551,12 +554,23 @@ describe('importClientsFromCSV', () => {
     });
   });
 
+  it('localizes invalid terms on a new row and continues importing valid clients', async () => {
+    const [invalid, valid] = await importClients([
+      csvRow({ payment_terms: 'By agreement' }),
+      csvRow({ client_name: 'Second client', payment_terms: 'net_7' }),
+    ]);
+    expect(invalid).toMatchObject({ success: false, message: 'Choisissez l’une des conditions de paiement proposées.' });
+    expect(valid.success).toBe(true);
+    expect(state.clients).toMatchObject([{ client_name: 'Second client', payment_terms: 'net_7' }]);
+  });
+
   it.each(['', 'net_7', 'unlisted'])('validates CSV terms without replacing an existing assignment (%s)', async payment_terms => {
     state.clients.push({
       tenant: 'tenant-1', client_id: 'client-existing', client_name: 'Harborview Dental Group', payment_terms: 'net_14',
     });
     const [result] = await importClients([csvRow({ payment_terms })], true);
     expect(result.success).toBe(payment_terms !== 'unlisted');
+    if (!result.success) expect(result.message).toBe('Choisissez l’une des conditions de paiement proposées.');
     expect(state.clients[0].payment_terms).toBe('net_14');
   });
 

@@ -1836,7 +1836,8 @@ export function registerClientActions(): void {
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            duplicateRow as CreateClientWithDefaultsData
+            duplicateRow as CreateClientWithDefaultsData,
+            { inheritIfPaymentTermUnavailable: true }
           );
         } catch (error) {
           rethrowAsStandardError(ctx, error);

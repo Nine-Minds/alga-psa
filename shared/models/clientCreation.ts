@@ -13,7 +13,7 @@
  * locations, tags, external-entity mappings, and the post-commit CLIENT_CREATED
  * publish — all of those belong to the caller, which owns the transaction.
  */
-import { assertPaymentTermAssignment } from '../billingClients/paymentTermValidation';
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '../billingClients/paymentTermValidation';
 import type { Knex } from 'knex';
 // Subpath import, not the package barrel: the barrel re-exports the Knex
 // turbopack shim (`import.meta.url`-based CJS patch), which blows up with
@@ -29,6 +29,8 @@ import { ensureDefaultContractForClientIfBillingConfigured } from '../billingCli
 import { initializeClientDefaultTax } from '../billingClients/defaultTaxRate';
 
 export interface CreateClientWithDefaultsOptions {
+  /** Duplicates inherit the tenant default if the source term cannot be assigned anew. */
+  inheritIfPaymentTermUnavailable?: boolean;
   /**
    * Whether to skip default tax initialization. Authoritative when supplied —
    * for callers that already resolved the tenant's product code once for a
@@ -56,8 +58,13 @@ export async function createClientWithDefaults(
   options: CreateClientWithDefaultsOptions = {}
 ): Promise<IClient> {
   const db = tenantDb(trx, tenant);
-  await assertPaymentTermAssignment(trx, tenant, data.payment_terms);
   const clientData: Record<string, unknown> = { ...data };
+  try {
+    await assertPaymentTermAssignment(trx, tenant, data.payment_terms);
+  } catch (error) {
+    if (!options.inheritIfPaymentTermUnavailable || !(error instanceof InvalidPaymentTermError)) throw error;
+    clientData.payment_terms = null;
+  }
 
   // url and properties.website are two views of one value; whichever side the
   // caller filled in populates the other.
