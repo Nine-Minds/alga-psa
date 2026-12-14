@@ -279,6 +279,30 @@ export const checkoutCheckinRequestedEventPayloadSchema = BaseDomainEventPayload
 
 export type CheckoutCheckinRequestedEventPayload = z.infer<typeof checkoutCheckinRequestedEventPayloadSchema>;
 
+export const ASSET_CHECKIN_DUE_PHASES = ['reminder', 'due', 'overdue'] as const;
+
+/**
+ * Emitted by the `asset.checkin_due` date source (hourly scan, once per phase per expected check-in):
+ * `reminder` on the tenant-local date `reminder_lead_days` before the due date, `due` on the due date (the checkout is
+ * not overdue yet), `overdue` once it is actually overdue and still open (the tenant-local midnight after a date-only
+ * due date, or a timed deadline itself). Only the `overdue` phase feeds the `checkout.overdue` webhook.
+ */
+export const assetCheckinDueEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  checkoutId: checkoutIdSchema,
+  itemKind: checkoutItemKindSchema,
+  itemId: checkoutItemIdSchema,
+  assetId: assetIdSchema.optional(),
+  clientId: clientIdSchema,
+  holderKind: checkoutHolderKindSchema,
+  holderId: checkoutHolderIdSchema,
+  holderName: z.string().optional(),
+  expectedCheckinAt: z.string().datetime(),
+  phase: z.enum(ASSET_CHECKIN_DUE_PHASES),
+  daysUntilDue: z.number().int().nonnegative(),
+}).describe('Payload for ASSET_CHECKIN_DUE');
+
+export type AssetCheckinDueEventPayload = z.infer<typeof assetCheckinDueEventPayloadSchema>;
+
 export const fileUploadedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
   fileId: fileIdSchema,
   uploadedByUserId: userIdSchema.optional(),

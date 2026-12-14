@@ -202,6 +202,17 @@ export const DATE_TRIGGER_OCCURRENCE_RULES: Record<WorkflowDateTriggerSourceId, 
       return occursOn ? { occursOn, payload: { dueDate: occursOn } } : null;
     },
   },
+  'asset.checkin_due': {
+    recordKind: 'asset',
+    payloadDateField: 'dueDate',
+    // The scheduler fires per open checkout: a `due` occurrence on the expected check-in date and, when a
+    // reminder lead time is set, a `reminder` earlier. The Run dialog has no checkout picker, so a picked
+    // asset's open-checkout date stands in for a test payload (the `due` phase).
+    fromRecord: (record) => {
+      const occursOn = toIsoDateOnly(record.expected_checkin_at ?? record.due_date);
+      return occursOn ? { occursOn, payload: { dueDate: occursOn, phase: 'due', daysUntilDue: 0 } } : null;
+    },
+  },
   'ticket.due_date': {
     recordKind: 'ticket',
     payloadDateField: 'dueDate',

@@ -554,3 +554,32 @@ export function buildCheckoutCheckinRequestedPayload(params: {
     checkinRequestedAt: normalizeChangeValue(params.checkinRequestedAt),
   });
 }
+
+export function buildAssetCheckinDuePayload(params: {
+  checkoutId: string;
+  itemKind: CheckoutEventItemKind;
+  itemId: string;
+  assetId?: string | null;
+  clientId: string;
+  holderKind: CheckoutEventHolderKind;
+  holderId: string;
+  holderName?: string | null;
+  expectedCheckinAt: Date | string;
+  phase: 'reminder' | 'due' | 'overdue';
+  daysUntilDue: number;
+}): Record<string, unknown> & BuiltWorkflowPayload<'ASSET_CHECKIN_DUE'> {
+  const holderName = nonEmptyString(params.holderName);
+  return builtWorkflowPayload('ASSET_CHECKIN_DUE', {
+    checkoutId: params.checkoutId,
+    itemKind: params.itemKind,
+    itemId: params.itemId,
+    ...(params.assetId ? { assetId: params.assetId } : {}),
+    clientId: params.clientId,
+    holderKind: params.holderKind,
+    holderId: params.holderId,
+    ...(holderName ? { holderName } : {}),
+    expectedCheckinAt: normalizeChangeValue(params.expectedCheckinAt),
+    phase: params.phase,
+    daysUntilDue: Math.max(0, Math.trunc(params.daysUntilDue)),
+  });
+}
