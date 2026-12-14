@@ -339,11 +339,18 @@ export async function resolveEquipmentRequest(
     return { ok: true, kind: 'asset', id: asset.asset_id, name, stockLocationId: null };
   }
 
-  const service = (await db
-    .table('service_catalog')
-    .where({ service_id: ref.id })
-    .first('service_id', 'service_name', 'sku')) as
-    | { service_id: string; service_name: string | null; sku: string | null }
+  // One lookup through the product's inventory settings: the portal needs the product's name
+  // (name or SKU, never prices) and whether it is requestable. A product with no inventory
+  // settings is not stock-tracked, so it can never be requested.
+  const productQuery = db.table('product_inventory_settings as pis').where('pis.service_id', ref.id);
+  db.tenantJoin(productQuery, 'service_catalog as sc', 'pis.service_id', 'sc.service_id');
+  const service = (await productQuery.first(
+    'pis.service_id',
+    'pis.requestable',
+    'sc.service_name',
+    'sc.sku',
+  )) as
+    | { service_id: string; requestable: boolean | null; service_name: string | null; sku: string | null }
     | undefined;
   if (!service) {
     return refuse('not_found', 'The requested product was not found');
@@ -354,11 +361,7 @@ export async function resolveEquipmentRequest(
   if (pools.length === 0) {
     // Either the product is not requestable / not tracked, or the client has no pool for it.
     // Distinguish a product that exists in another client's pool only, without naming that client.
-    const settings = (await db
-      .table('product_inventory_settings')
-      .where({ service_id: service.service_id })
-      .first('requestable')) as { requestable: boolean | null } | undefined;
-    return settings?.requestable === true
+    return service.requestable === true
       ? refuse('wrong_client', `"${name}" is not stocked for the requester's client`)
       : refuse('not_requestable', `"${name}" is no longer requestable`);
   }

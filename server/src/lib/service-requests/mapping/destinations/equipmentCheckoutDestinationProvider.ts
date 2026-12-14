@@ -115,7 +115,7 @@ async function resolveEquipmentCheckout(ctx: MappingResolveContext): Promise<Res
   }
 
   const resolved = await resolveEquipmentRequest(knex, tenant, submission.clientId, answer);
-  if (!resolved.ok) {
+  if (resolved.ok === false) {
     return fail('failed_validation', resolved.detail);
   }
   return {

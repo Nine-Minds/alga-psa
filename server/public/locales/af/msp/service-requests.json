@@ -105,7 +105,8 @@
         "text": "Instruksies",
         "callout": "Uitgeligte nota",
         "divider": "Skeidslyn",
-        "rating": "Gradering"
+        "rating": "Gradering",
+        "equipment": "Toerusting"
       },
       "visibility": {
         "title": "Wys wanneer…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "’n Telling op ’n skaal met emoji’s, sterre of getalle"
+      },
+      "equipment": {
+        "description": "Een van die kliënt se aanvraagbare bates of produkte"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Kies {{minDate}} of later.",
         "maxDate": "Kies {{maxDate}} of vroeër.",
         "minSelected": "Kies minstens {{minSelected}}.",
-        "maxSelected": "Kies hoogstens {{maxSelected}}."
+        "maxSelected": "Kies hoogstens {{maxSelected}}.",
+        "equipment": "Hierdie item is nie meer beskikbaar om aan te vra nie."
       }
     },
     "templates": {
