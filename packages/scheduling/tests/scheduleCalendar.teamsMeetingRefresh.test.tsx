@@ -453,6 +453,23 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
   });
 
 
+  it('waits for an out-of-week drop to persist and refresh before resolving', async () => {
+    const entry = baseEntry({ entry_id: 'outside-week' });
+    serverEvents = [entry];
+    render(<ScheduleCalendar />);
+    await screen.findByTestId('calendar-event-outside-week');
+    await waitFor(() => expect(calendarSurface.props.view).toBe('week'));
+    const dropStart = new Date(calendarSurface.props.date);
+    dropStart.setDate(dropStart.getDate() + 21);
+    dropStart.setHours(14, 30, 0, 0);
+    const dropEnd = new Date(dropStart.getTime() + 3600000);
+    await act(async () => {
+      await calendarSurface.props.onEventDrop({ event: entry, start: dropStart, end: dropEnd, isAllDay: false });
+      expect(updateScheduleEntry).toHaveBeenCalledTimes(1);
+      expect(getScheduleEntries).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it.each(['save', 'resize', 'drop'] as const)('surfaces a provider warning after a successful local %s without reverting it', async (gesture) => {
     const warning = 'Entry moved, but the Microsoft Teams meeting could not be rescheduled. Please update it manually in Teams.';
     const entry = baseEntry({ entry_id: 'entry-warning', notes: `Join Teams Meeting: ${JOIN_URL}` });
@@ -708,7 +725,9 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     else if (change === 'filter') fireEvent.click(screen.getByTestId('test-calendar-filter'));
     else await act(async () => calendarSurface.props.onEventDrop({ event: calendarSurface.props.events[0], start: new Date('2026-09-04T15:00:00Z'), end: new Date('2026-09-04T16:00:00Z') }));
 
-    await waitFor(() => expect(getScheduleEntries).toHaveBeenCalledTimes(3));
+    // An out-of-week drop can read once for navigation and again after its
+    // save. Both are replacement reads; neither may admit the pending page.
+    await waitFor(() => expect(getScheduleEntries.mock.calls.filter(args => !args[4]).length).toBeGreaterThanOrEqual(2));
     await act(async () => {
       resolveOldPage({ success: true, entries: [baseEntry({ entry_id: 'stale-page-a' })], hasMore: true, nextCursor: 'stale-cursor' });
       await oldPage;

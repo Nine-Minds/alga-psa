@@ -3315,7 +3315,19 @@
         "noImportableRecords": "Hierdie invoer het geen rekords bevat wat voorberei kon word nie.",
         "checksumMismatch": "Die gestoorde pakket het ná validering verander. Niks is dus vir invoer voorberei nie. Laai dit weer op.",
         "stagingFailed": "Die gevalideerde pakket kon nie vir invoer voorberei word nie. Probeer weer.",
-        "unknown": "Hierdie invoer kon nie voorberei word nie."
+        "unknown": "Hierdie invoer kon nie voorberei word nie.",
+        "sourceAuthFailed": "Die bronstelsel het hierdie aanmeldbesonderhede geweier. Gaan dit in die bron na en stoor dan die verbinding weer.",
+        "sourcePermissionMissing": "Die bron het die aanmeldbesonderhede aanvaar, maar gee nie data terug nie. Gee daardie rekening toestemming om die data deur die API te lees en probeer dan weer.",
+        "sourceUnreachable": "Die bronstelsel het nie geantwoord nie. Gaan die adres na en maak seker dat dit verbindings vanaf hierdie installasie aanvaar. Probeer dan weer.",
+        "sourceAddressRefused": "’n Migrasie mag nie aan daardie adres koppel nie. Data kan slegs van openbare adresse gehaal word; vir ’n bron op ’n private netwerk moet u administrateur toegang toelaat.",
+        "sourceTlsFailed": "Die geënkripteerde verbinding met die bron kon nie bewerkstellig word nie. Gaan die sertifikaat na of laat ’n onvertroude sertifikaat op die verbinding toe.",
+        "sourceFeedMissing": "Van die data wat hierdie invoer nodig het, is nie in die bron beskikbaar nie. Die afdeling oor kopiëring lys wat nie gelees kon word nie.",
+        "sourceConnectionRemoved": "Die gestoorde verbinding waarvandaan hierdie invoer data haal, is verwyder. Stoor dit weer om voort te gaan.",
+        "sourcePullStalled": "Die bron het opgehou om data te stuur, dus is die haal van data gestop. Probeer weer: dit hervat waar dit opgehou het.",
+        "sourcePullFailed": "Die haal van data kon nie voltooi word nie. Probeer weer: dit hervat waar dit opgehou het.",
+        "sourcePullIncomplete": "Van die gekopieerde data kon nie meer gevind word nie en is dus nie ingevoer nie. Probeer weer om dit van voor af te kopieer.",
+        "pullProxyUnavailable": "Hierdie installasie stuur migrasieverkeer deur ’n instaanbediener wat nie bereik kon word nie. Vra u administrateur om dit na te gaan; die fout lê nie by die bronstelsel nie.",
+        "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie."
       },
       "snipeIt": {
         "instructions": "Koppel aan Snipe-IT via die leesalleen-API om maatskappye, liggings, gebruikers, kategorieë, vervaardigers, modelle, statusetikette, verskaffers, hardeware met pasgemaakte velde, oop uitreikings en die geskiedenis van uitreikingsaktiwiteite te gaan haal. U kan ook JSON-lêers oplaai wat met alga-migrate snipeit pull gestoor is.",

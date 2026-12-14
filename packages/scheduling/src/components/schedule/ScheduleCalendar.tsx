@@ -1093,13 +1093,12 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
 
       if (weekOffset !== 0) {
         setDate(moment(date).add(weekOffset, 'weeks').toDate());
-        setTimeout(async () => {
-          const result = await updateScheduleEntry(event.entry_id, updatedEvent);
-          if (!result.success) {
-            console.error("Drop failed:", result.error);
-          }
-          await fetchEventsRef.current();
-        }, 150);
+        await new Promise<void>(resolve => setTimeout(resolve, 150));
+        const result = await updateScheduleEntry(event.entry_id, updatedEvent);
+        if (!result.success) {
+          console.error("Drop failed:", result.error);
+        }
+        await fetchEventsRef.current();
         return;
       }
     }

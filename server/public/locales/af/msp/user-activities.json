@@ -33,7 +33,9 @@
     },
     "actions": {
       "refresh": "Verfris",
-      "print": "Druk"
+      "print": "Druk",
+      "loadingMore": "Laai tans…",
+      "loadMoreSchedule": "Laai meer skeduleaktiwiteite"
     },
     "viewSwitcher": {
       "flat": "Ongegroepeer",
@@ -158,7 +160,8 @@
     "contact": "Kontakpersoon",
     "linkedQuotes": "Gekoppelde kwotasies",
     "openOpportunity": "Maak verkoopsgeleentheid oop",
-    "opportunityNotFound": "Die verkoopsgeleentheid is nie gevind nie."
+    "opportunityNotFound": "Die verkoopsgeleentheid is nie gevind nie.",
+    "scheduleEntrySearchTruncated": "Die skeduleresultate is onvolledig. Maak die skedule oop om hierdie inskrywing te vind."
   },
   "groupedView": {
     "addGroup": "Voeg groep by",

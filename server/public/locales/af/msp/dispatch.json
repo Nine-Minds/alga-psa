@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "Die data vir die ad hoc-inskrywing kon nie gelaai word nie.",
       "failedToLoadInteractionData": "Die data vir die interaksie kon nie gelaai word nie.",
       "failedToLoadAppointmentRequestData": "Die data vir die afspraakversoek kon nie gelaai word nie.",
-      "failedToLoadOpportunityStepData": "Die data vir die stap in die verkoopsgeleentheid kon nie gelaai word nie."
+      "failedToLoadOpportunityStepData": "Die data vir die stap in die verkoopsgeleentheid kon nie gelaai word nie.",
+      "scheduleResultsTruncated": "Die skeduleresultate is onvolledig. Maak die skedule oop om hierdie inskrywing te vind."
     },
     "errors": {
       "loadUsers": "Die gebruikers kon nie gelaai word nie. Probeer om die bladsy te verfris.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Die taak is suksesvol bygewerk.",
       "scheduleEntryUpdated": "Die skedule-inskrywing is suksesvol bygewerk.",
       "scheduleEntryCreated": "Die skedule-inskrywing is suksesvol geskep."
-    }
+    },
+    "scheduleResultsTruncated": "Meer skedule-inskrywings is beskikbaar. Laai die volgende bladsy om hulle te sien.",
+    "loadMore": "Laai meer",
+    "loading": "Laai tans…"
   },
   "events": {
     "actions": {
