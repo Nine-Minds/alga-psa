@@ -535,6 +535,7 @@
         "renewal": "avtalets beslutsdatum för förnyelse",
         "contractEnd": "avtalets slutdatum",
         "warrantyEnd": "tillgångens slutdatum för garantin",
+        "licenseExpiration": "licensens utgångsdatum (eller påminnelsedatum)",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
@@ -799,6 +800,7 @@
       "dateSourceRenewal": "Beslutsdatum för avtalsförnyelse",
       "dateSourceContractEnd": "Avtalets slutdatum",
       "dateSourceWarranty": "Tillgångens garantislut",
+      "dateSourceLicenseExpiration": "Licensen löper ut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",

@@ -27,6 +27,9 @@ To reuse the resulting map on a **later** candidate, supply
 `--state test-results/test-impact/state.json`. The map must come from the base or an
 ancestor of the base, and never from the revision being predicted. Actions caches
 only main push observations and checks ancestry within the fetched history.
+The PR comparison and cache lookup use the tested merge commit's first parent
+when the second parent matches the PR head. This excludes unrelated changes
+that reached main since the PR event was created.
 A missing or unrelated map gives a cold start. The cache is disposable and
 concurrent main runs can lose recent failure history.
 
@@ -38,26 +41,80 @@ The job summary and the server-unit-impact artifact compare these strategies.
   TypeScript resolution and root/server aliases. Computed imports and Vitest-only
   aliases can escape this graph.
 - **runtime** selects prior tests with executed V8 code in changed files, including
-  module initialization. **union** combines those observations and static imports.
-- **combined** keeps changed tests, prior named function hits and tests that failed
+  module initialization.
+- **inputs** uses prior reads of tracked files and directory listings, including
+  recursive scans. **union** combines input, runtime and static import evidence.
+- **combined** keeps changed tests, input matches, prior named function hits and tests that failed
   alongside previously touched files. It ranks remaining candidates by import
   distance, file execution, name overlap and optional model scores, discounting
   expensive tests. Named function matches are approximate, especially for
   anonymous functions and duplicate names. History keeps the last 50 observed
   main runs with final assertion failures. These are associations, not causal labels.
+- **combinedWithoutInputs** repeats the same allocation without mandatory input
+  matches. Compare it with **combined** to measure the cost of broad scans.
+- **runtimeFloor** adds a requirement that each changed module with known runtime
+  consumers has at least one selected consumer. It reuses mandatory tests first,
+  then favors proximity in the import graph and lower worker cost. This can catch
+  changed constants without named function matches. It stays a separate experiment.
 - All plans include changed test files. Missing diffs and certain shared configuration
   changes select everything. Unknown dependencies can still produce empty selections.
 
 The combined plan defaults to a soft budget of 20% of estimated fork time.
 Use `--fraction 0.4` to try 40%. Mandatory selections can exceed the budget.
 The budget and weights are experimental. The prediction uses committed historical
-durations and is written before the CLI reads candidate results or V8 observations.
+durations, then prior observed times for tests absent from that sample. A test
+missing both receives the sample median. The CLI writes predictions before it
+reads candidate results or V8 observations.
 
-The opt-in local `--jev` experiment requires TYPESAFE_API_KEY. It sends up to
-30 changed paths with function names and up to 100 candidate test paths to
-TypeSafe. Use it only with data approved for that service. It scores a shortlist
-of lexical and dependency matches. Its separate result is conditional on this
-shortlist. CI does not enable model calls.
+## File and directory discovery
+
+The existing isolated Vitest coverage workers observe Node file reads, read
+streams, and directory enumeration. The journal retains repository-relative
+paths in Git, never contents. A changed file matches a previous reader.
+Adding or removing a child matches a directory listing. Editing the contents
+of an existing child alone leaves its parent's listing unchanged. A file read
+in a child process, a direct file descriptor operation, an untracked generated
+artifact or a newly introduced dependency can escape observation.
+
+Existing caches remain usable. The first main run with tracing seeds the input
+map for subsequent runs. Broad contract tests can legitimately match thousands
+of files. Jev never scores these mandatory matches and receives no input map.
+
+See the [independent mutation experiment](../../tools/mutation/README.md#mutation-experiment-for-test-selection)
+for reproducible comparisons against deliberately changed behavior.
+
+## Jev shadow comparison
+
+The separate **Jev test impact shadow** workflow runs after completed production
+regression runs on main and same-repository PRs, including failures. It uses
+default-branch code to read the prediction artifact. Only the scoring step has
+access to TYPESAFE_API_KEY. Forks are excluded. A model failure appears in that
+workflow and cannot block the original checks or change what they execute.
+
+Each eligible comparison sends TypeSafe up to 30 changed file paths with up to
+15 function identifiers each, plus up to 100 candidate test paths in batches
+of ten. It sends no source bodies, test results, or timings. The shortlist
+prioritizes candidates with only name overlap. Mandatory tests are exempt from
+scoring. Full-selection runs and empty shortlists make no model calls.
+
+Compare the four plans in the job summary and jev-impact artifact.
+
+- **combined** is the original model-free plan.
+- **shortlistControl** keeps the evidence-backed portion of combined and adds
+  every shortlisted test. It isolates the effect of limiting the candidate pool.
+- **jevFiltered** keeps that same evidence-backed portion and adds shortlisted
+  tests scoring at least 0.5. Compare it with shortlistControl to measure Jev's
+  incremental effect. The threshold is experimental.
+- **jevRanked** adds five times each relevance score to the original ranking
+  before applying the same worker time budget.
+
+The report stores model versions, scores, request count, tokens and elapsed time.
+After scoring, it reads the matching observation for failures and per-file worker
+times. Reports predating per-file observations are explicitly marked estimated.
+Replay a completed run with its numeric ID from the Actions workflow page or
+with `gh workflow run jev-impact.yml --ref main -f run_id=RUN_ID`. The named
+attempt must still have its impact artifact. The local CLI's optional `--jev`
+uses the same shortlist and requires TYPESAFE_API_KEY.
 
 ## Measuring the tradeoff
 

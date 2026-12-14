@@ -75,7 +75,8 @@
       "taxRates": "Taxes",
       "usageTracking": "Suivi de l'utilisation",
       "reports": "Rapports",
-      "accountingExports": "Exportations comptables"
+      "accountingExports": "Exportations comptables",
+      "payments": "Paiements"
     },
     "schedule": "Planning",
     "technicianDispatch": "Répartition des techniciens",

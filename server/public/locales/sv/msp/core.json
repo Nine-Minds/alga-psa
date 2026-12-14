@@ -86,7 +86,8 @@
       "taxRates": "Skatt",
       "usageTracking": "Förbrukningsuppföljning",
       "reports": "Rapporter",
-      "accountingExports": "Bokföringsexporter"
+      "accountingExports": "Bokföringsexporter",
+      "payments": "Betalningar"
     },
     "schedule": "Schema",
     "technicianDispatch": "Resursplanering",

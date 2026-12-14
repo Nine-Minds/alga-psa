@@ -176,6 +176,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.billing.billingCycles',
       'nav.billing.servicePeriods',
       'nav.billing.credits',
+      'nav.billing.payments',
       'nav.billing.quotes',
       'nav.billing.quoteBusinessTemplates',
       'nav.billing.quoteLayouts',

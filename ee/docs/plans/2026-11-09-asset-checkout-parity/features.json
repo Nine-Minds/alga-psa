@@ -126,7 +126,7 @@
   {
     "id": "F016",
     "description": "Tenant asset checkout settings: default checkout period, reminder lead time, default requires-acceptance, email holders on checkout/check-in, notify effective holder, and versioned agreement text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-C C1",
@@ -136,7 +136,7 @@
   {
     "id": "F017",
     "description": "Assets settings tab lets an admin edit the checkout settings",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes"
     ]
@@ -193,7 +193,7 @@
   {
     "id": "F024",
     "description": "Full asset form and quick-add offer a holder field for all kinds that checks out through the engine",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B7"
     ]
@@ -201,7 +201,7 @@
   {
     "id": "F025",
     "description": "Asset drawer, client Assets tab and contact page render the holder chip for all holder kinds",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B8"
     ]
@@ -306,7 +306,7 @@
   {
     "id": "F038",
     "description": "Migration seeds the Assets notification category, its subtypes, and checkout receipt, check-in receipt, acceptance request, check-in reminder and overdue email templates in every supported locale",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E3"
     ]
@@ -314,7 +314,7 @@
   {
     "id": "F039",
     "description": "Asset email subscriber sends checkout and check-in receipts to contact and user holders when enabled and requested",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -347,7 +347,7 @@
   {
     "id": "F043",
     "description": "Location and asset holders receive no email; effective-contact notification follows the notify-effective-holder setting",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E5"
     ]
@@ -405,7 +405,7 @@
   {
     "id": "F050",
     "description": "Date-trigger source license.expiration fires at expiration and at the reminder lead time",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F5"
     ]
@@ -609,7 +609,7 @@
   {
     "id": "F075",
     "description": "CSV asset import accepts holder columns (email, username or location name) and expected check-in and checks assets out on import",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I5"
     ]
@@ -617,7 +617,7 @@
   {
     "id": "F076",
     "description": "Asset CSV export includes holder kind, holder name and due date",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I6"
     ]
@@ -642,7 +642,7 @@
   {
     "id": "F079",
     "description": "Snipe-IT connector pulls licenses and seats, accessories, consumables and components",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -666,7 +666,7 @@
   {
     "id": "F082",
     "description": "Snipe-IT licenses, accessories, consumables and components import into licenses and client stock locations with holders mapped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4"
     ]
@@ -674,7 +674,7 @@
   {
     "id": "F083",
     "description": "Snipe-IT checkout activity history imports as closed ledger rows",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J5"
     ]
@@ -682,7 +682,7 @@
   {
     "id": "F084",
     "description": "Snipe-IT connector runs through migration preview/apply and is idempotent on re-run",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J6"
     ]
@@ -725,15 +725,15 @@
   {
     "id": "F089",
     "description": "Checkouts can start as requested: nothing is held and no stock moves until approved; approve opens it, reject closes it with a note; approver must differ from requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A10"
     ]
   },
   {
     "id": "F090",
-    "description": "Separation of duties: a checkout of an MSP-owned item to the acting user is recorded as requested; nobody can approve, mark-accepted or check in on behalf of a checkout they hold",
-    "implemented": false,
+    "description": "Two-person custody with a strict-custody tenant setting (default off, stored in asset_checkout_settings.strict_custody, hidden until S25). Always: nobody approves or marks accepted a checkout they hold, the approver differs from the requester, reject records its note. Off: a self check-out of an MSP-owned item opens, the holder may check in or transfer it, and requestCheckin fails with no side effects. On: a self check-out is recorded as requested; the holder (Admin and approvers included) can never check in or transfer their own checkout; only the user holder of an open checkout may request check-in (idempotent, one CHECKOUT_CHECKIN_REQUESTED event); while a request is pending, check-in, transfer, edit-form reassignment and approved transfer need a different authenticated actor holding asset_checkout:approve (verified in the engine against the actor's roles) who also passes asset update and client scope; holder and request are read from the FOR UPDATE row, never from caller input; both request fields clear in the closing update; a refusal leaves no row, stock, event or webhook side effect; applies to asset, license seat and product",
+    "implemented": true,
     "prdRefs": [
       "FR-A A11"
     ]
@@ -741,7 +741,7 @@
   {
     "id": "F091",
     "description": "asset_checkout:approve permission (MSP only) is added to default roles and required to approve or reject requested checkouts",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]
@@ -749,7 +749,7 @@
   {
     "id": "F092",
     "description": "Contacts of the tenant's own client are valid holders for MSP-owned items, and the holder picker groups MSP users and own-company contacts under Internal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A12",
       "UX / UI Notes"
@@ -758,7 +758,7 @@
   {
     "id": "F093",
     "description": "Requested checkouts show a Requested badge with Approve / Reject for approvers and a pending state for the requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-A A10"
@@ -792,7 +792,7 @@
   {
     "id": "F097",
     "description": "Receiving, inventory delivery that creates assets, and project staging install reuse an existing asset matched by serial then tag before creating one",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M1"
     ]
@@ -800,7 +800,7 @@
   {
     "id": "F098",
     "description": "Deploying staged or delivered equipment checks the asset out through the engine with source staging or delivery, and custody intake leaves an open checkout unchanged",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M2"
     ]

@@ -37,7 +37,7 @@ export const readServerUnitDurations = root => readShardDurations(root, 'server-
 // the tests themselves one third. A journal cut short of the queued event
 // falls back to the started one, and a file that ran more than once keeps its
 // longest span.
-export function durationsFromProgressJournal(journal) {
+export function durationsFromProgressJournal(journal, directory = 'server') {
   const opened = new Map();
   const durations = {};
   for (const line of journal.split('\n')) {
@@ -49,7 +49,7 @@ export function durationsFromProgressJournal(journal) {
     if (!Number.isFinite(at)) continue;
     if (event.event === 'module-queued' || (event.event === 'module-started' && !opened.has(key))) opened.set(key, at);
     if (event.event === 'module-finished' && opened.has(key)) {
-      const file = event.file.startsWith('../') ? event.file.slice(3) : `server/${event.file}`;
+      const file = path.posix.join(directory, event.file);
       durations[file] = Math.max(durations[file] ?? 0, at - opened.get(key));
       opened.delete(key);
     }

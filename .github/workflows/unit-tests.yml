@@ -336,6 +336,9 @@ jobs:
       SERVER_UNIT_SHARD_TOTAL: '4'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Include both parents so the shadow diff can identify the actual PR merge base.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -431,6 +434,18 @@ jobs:
 
       # Shadow only. Use the installed compiler and already downloaded shard
       # journals. Keep prediction, evaluation and cache outside readiness.
+      - name: Resolve test impact baseline
+        id: impact-base
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base="$(node scripts/ci/resolve-base.mjs)"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - name: Restore previous main test impact map
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -438,7 +453,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: test-results/test-impact/state.json
-          key: unit-impact-v1-${{ github.event.pull_request.base.sha || github.event.before }}
+          key: unit-impact-v1-${{ steps.impact-base.outputs.sha }}
           restore-keys: unit-impact-v1-
       - name: Compare server unit selection strategies
         id: impact
@@ -446,7 +461,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         env:
-          IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          IMPACT_BASE: ${{ steps.impact-base.outputs.sha }}
         run: |
           # Verify an older cache entry when main has advanced since the last
           # completed run. Shallow history beyond this window gives a cold start.

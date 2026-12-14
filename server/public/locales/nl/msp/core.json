@@ -75,7 +75,8 @@
       "taxRates": "Belastingen",
       "usageTracking": "Gebruikstracking",
       "reports": "Rapporten",
-      "accountingExports": "Boekhoudexports"
+      "accountingExports": "Boekhoudexports",
+      "payments": "Betalingen"
     },
     "schedule": "Planning",
     "technicianDispatch": "Technicus-dispatch",

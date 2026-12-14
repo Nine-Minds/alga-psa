@@ -2569,7 +2569,9 @@ export class ApiProjectController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        // runWithApiKeyContext (not bare runWithTenant): the delivered asset for a serialized product is created after
+        // commit by the createAsset server action, which resolves its caller via getCurrentUser().
+        return await this.runWithApiKeyContext(apiRequest, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const { projectId } = this.materialPathIds(req);
@@ -2577,10 +2579,11 @@ export class ApiProjectController extends ApiBaseController {
           const projectGate = await this.assertProjectReadAllowed(apiRequest, projectId, knex);
           const data = await this.validateData(apiRequest, createProjectMaterialSchema);
 
-          const material = await this.projectService.addProjectMaterial(projectId, data, apiRequest.context!);
+          const { warnings, ...material } = await this.projectService.addProjectMaterial(projectId, data, apiRequest.context!);
           const projection = reprojectUnderDecision(projectGate, material, PROJECT_MATERIAL_SOURCE);
           if (!projection) throw new NotFoundError('Project not found');
-          return createSuccessResponse(projection, 201, undefined, apiRequest);
+          // Warnings are not record data, so they are attached after reprojection rather than passed through redaction.
+          return createSuccessResponse(warnings?.length ? { ...projection, warnings } : projection, 201, undefined, apiRequest);
         });
       } catch (error) {
         return handleApiError(error);

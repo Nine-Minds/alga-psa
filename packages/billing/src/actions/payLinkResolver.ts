@@ -18,10 +18,10 @@ import { verifyPaymentLinkToken } from '../lib/payments/paymentLinkToken';
 import {
   buildPortalInvoiceUrl,
   isInvoiceLinkEligible,
-  isInvoiceOnlinePaymentAllowed,
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
 import { getPaymentService } from './paymentActions';
+import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 
 export type PayLinkFallbackReason =
   | 'invalid'
@@ -97,9 +97,12 @@ export async function resolvePayLink(
 
   try {
     const invoice = await deps.loadInvoice(tenantId, invoiceId);
-    if (!invoice || !isInvoiceLinkEligible(invoice) || !isInvoiceOnlinePaymentAllowed(invoice)) {
-      return fallback('not_payable');
-    }
+    if (!invoice || !isInvoiceLinkEligible(invoice)) return fallback('not_payable');
+
+    // Only a direct-owned invoice may mint a Checkout session. The provider itself
+    // is still probed by getCheckoutUrl, so the probe is skipped here.
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, invoice, skipProviderProbe: true });
+    if (owner !== 'direct') return fallback('not_payable');
 
     const url = await deps.getCheckoutUrl(tenantId, invoiceId);
     if (!url) return fallback('not_payable');

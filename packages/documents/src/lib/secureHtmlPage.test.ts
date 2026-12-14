@@ -90,6 +90,36 @@ describe('shared secure Chromium HTML policy', () => {
     expect(page.html).toContain('aria-label="b"');
   });
 
+  it('reserves aggregate byte budget before starting concurrent image fetches', async () => {
+    const page = fakePage();
+    let finishFirst!: (result: { bytes: Buffer; contentType: string }) => void;
+    const fetchAsset = vi.fn((url: string) => {
+      if (url.endsWith('/first')) {
+        return new Promise<{ bytes: Buffer; contentType: string }>((resolve) => { finishFirst = resolve; });
+      }
+      return Promise.resolve({ bytes: Buffer.alloc(4), contentType: 'image/png' });
+    });
+    const render = setSecureHtmlContent(
+      page as any,
+      '<img src="https://public.example/first"><img src="https://public.example/second">',
+      { fetchAsset, maxRemoteAssetBytes: 6 },
+    );
+
+    await vi.waitFor(() => expect(fetchAsset).toHaveBeenCalledTimes(1));
+    finishFirst({ bytes: Buffer.alloc(4), contentType: 'image/png' });
+    await render;
+
+    expect(fetchAsset).toHaveBeenNthCalledWith(1, 'https://public.example/first', {
+      maxBytes: 6,
+      timeoutMs: 5000,
+    });
+    expect(fetchAsset).toHaveBeenNthCalledWith(2, 'https://public.example/second', {
+      maxBytes: 2,
+      timeoutMs: 5000,
+    });
+    expect(page.html.match(/data:image\/png;base64,/g)).toHaveLength(1);
+  });
+
   it('caps aggregate resolution time even when an injected fetch does not settle', async () => {
     const page = fakePage();
     const fetchAsset = vi.fn(() => new Promise<{ bytes: Buffer; contentType: string }>(() => undefined));

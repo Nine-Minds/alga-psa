@@ -8,7 +8,14 @@ const h = vi.hoisted(() => ({
   inserts: [] as Array<{ table: string; row: Record<string, unknown> }>,
   deletes: [] as Array<{ table: string; where: Record<string, unknown> }>,
   firsts: {} as Record<string, unknown>,
+  resolveAssetMatch: vi.fn(),
+  checkOut: vi.fn(),
+  checkIn: vi.fn(),
 }));
+// S44: matching and checkout have their own suites (assetMatchResolver.test.ts, assetIdentityReuse integration);
+// here the matcher reports "no match" so the original create-and-link behaviour is what is asserted.
+vi.mock('@alga-psa/assets/lib/assetMatchResolver', () => ({ resolveAssetMatch: h.resolveAssetMatch }));
+vi.mock('@alga-psa/shared/models/assetCheckoutModel', () => ({ checkOut: h.checkOut, checkIn: h.checkIn }));
 vi.mock('@alga-psa/assets/actions', () => ({ createAsset: h.createAsset }));
 vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => h.revalidatePath(...args) }));
 vi.mock('@alga-psa/db', () => ({
@@ -22,6 +29,9 @@ function database() {
   const db: any = (table: string) => {
     const builder: any = {
       where(w: Record<string, unknown>) { builder._where = w; return builder; },
+      whereNull() { return builder; },
+      whereNot() { return builder; },
+      whereIn() { return builder; },
       select() { return builder; },
       orderBy() { return builder; },
       first: async () => (table in h.firsts ? h.firsts[table] : undefined),
@@ -38,6 +48,9 @@ function database() {
 
 describe('delivered inventory asset identity', () => {
   beforeEach(() => {
+    h.resolveAssetMatch.mockReset();
+    h.resolveAssetMatch.mockResolvedValue({ outcome: 'none' });
+    h.checkOut.mockReset();
     h.createAsset.mockReset();
     h.createAsset.mockResolvedValue({ asset_id: 'asset-1', asset_tag: 'FTS-00431' });
     h.revalidatePath.mockReset();
@@ -195,6 +208,26 @@ describe('unwindDeliveredAsset', () => {
     h.updates = [];
     h.deletes = [];
     h.firsts = {};
+    h.checkIn.mockReset();
+  });
+
+  it('checks in, through the engine, the open checkout this delivery opened — before retiring the asset', async () => {
+    h.firsts.stock_units = { asset_id: 'asset-9' };
+    h.firsts.stock_movements = { created_at: new Date('2026-11-01T10:00:00Z') };
+    h.firsts.assets = { created_at: new Date('2026-11-01T10:00:01Z') };
+    h.firsts.checkouts = { checkout_id: 'checkout-1' };
+    h.checkIn.mockImplementation(async () => { expect(h.updates).toHaveLength(0); });
+    await unwind('ticket', 'ticket-1');
+    expect(h.checkIn).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tenant-1', 'checkout-1', expect.any(Object));
+    expect(h.updates).toHaveLength(2);
+  });
+
+  it('checks in nothing when this delivery opened no checkout', async () => {
+    h.firsts.stock_units = { asset_id: 'asset-9' };
+    h.firsts.stock_movements = { created_at: new Date('2026-11-01T10:00:00Z') };
+    h.firsts.assets = { created_at: new Date('2026-10-01T10:00:00Z') };
+    await unwind('ticket', 'ticket-1');
+    expect(h.checkIn).not.toHaveBeenCalled();
   });
 
   it('is a no-op when the unit never produced an asset', async () => {

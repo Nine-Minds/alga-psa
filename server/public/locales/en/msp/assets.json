@@ -425,7 +425,8 @@
       "group": "Group",
       "groupSharedWorkspace": "{{name}} · shared workspace",
       "groupBundle": "{{name}} · bundle",
-      "importedFrom": "Imported from"
+      "importedFrom": "Imported from",
+      "heldBy": "Held by"
     },
     "typeDetails": {
       "workstation": "Workstation details",
@@ -653,13 +654,16 @@
       "validation": "Please fix the highlighted fields before saving.",
       "contactsLoadFailed": "Unable to load contacts for this client",
       "mspDefaultCompanyMissing": "No default company is configured for your organization. Set a default company in settings before saving an MSP-owned asset.",
-      "mspDefaultCompanyLoadFailed": "Unable to load your default company record."
+      "mspDefaultCompanyLoadFailed": "Unable to load your default company record.",
+      "holderSaveFailed": "Asset saved, but the holder was not changed: {{message}}",
+      "holderSaveFailedCreate": "Asset {{tag}} was created, but it could not be checked out: {{message}}"
     },
     "actions": {
       "viewClient": "View client",
       "manageClientLocations": "Manage client locations",
       "saveChanges": "Save Changes",
-      "createVendor": "Create vendor"
+      "createVendor": "Create vendor",
+      "clearHolder": "Clear holder"
     },
     "alerts": {
       "noLocationsSaved": "This client doesn’t have any saved locations yet. Use custom entry or create one from the client record."
@@ -715,7 +719,8 @@
       "purchaseCost": "Purchase cost",
       "orderNumber": "Order no.",
       "billingProfile": "Billing profile",
-      "ownership": "Ownership"
+      "ownership": "Ownership",
+      "heldBy": "Held by"
     },
     "placeholders": {
       "loadingClients": "Loading clients…",
@@ -771,7 +776,8 @@
     "additionalFields": "Additional fields",
     "help": {
       "assignedTo": "In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.",
-      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}})."
+      "mspOwnedClient": "MSP-owned assets belong to your own company ({{companyName}}).",
+      "heldBy": "Saving checks the asset out to this holder. Clear it to check the asset in."
     },
     "ownership": {
       "client": "Client-owned",
@@ -1075,7 +1081,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Failed to fetch clients",
-      "createFailed": "Failed to create asset"
+      "createFailed": "Failed to create asset",
+      "holderCheckoutFailed": "Asset created, but it could not be checked out: {{message}}"
     },
     "validation": {
       "client": "Client",
@@ -2414,7 +2421,9 @@
       "printLabel": "Print asset label",
       "openAsset": "Open asset",
       "close": "Close",
-      "inCustodyOption": "{{asset}} — In custody: {{location}}"
+      "inCustodyOption": "{{asset}} — In custody: {{location}}",
+      "transferPrompt": "You can move this asset to this ticket's client and receive it. The asset's client changes and the change is recorded in its history. You need permission to update the asset.",
+      "transferConfirm": "Transfer to this client and receive"
     },
     "photos": {
       "limit": "Up to 20 photos, 10 MB total. Photos are hidden from clients.",
@@ -2575,7 +2584,8 @@
       "user": "User",
       "location": "Location",
       "asset": "Asset",
-      "client": "Client"
+      "client": "Client",
+      "internal": "Internal"
     },
     "acceptance": {
       "pending": "Acceptance pending",
@@ -2602,7 +2612,9 @@
       "transfer": "Transfer"
     },
     "badges": {
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "requested": "Requested",
+      "rejected": "Rejected"
     },
     "states": {
       "open": "Open"
@@ -2620,6 +2632,7 @@
       "submit": "Check out",
       "submitting": "Checking out...",
       "success": "Asset checked out",
+      "requested": "Checkout requested — awaiting approval",
       "emptyAssets": "No other assets available for this client",
       "placeholders": {
         "selectUser": "Select a user",
@@ -2640,7 +2653,9 @@
       "transferSubmit": "Transfer",
       "transferring": "Transferring...",
       "transferSuccess": "Asset transferred",
-      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client."
+      "clientOwnedClientHint": "Client-owned assets can only be checked out to their own client.",
+      "emailHolderLabel": "Email the holder",
+      "checkOutToOwnClient": "Check out to {{client}}"
     },
     "checkIn": {
       "title": "Check in asset",
@@ -2657,7 +2672,8 @@
       },
       "errors": {
         "failed": "Failed to check in asset."
-      }
+      },
+      "emailHolderLabel": "Email the holder"
     },
     "panel": {
       "title": "Checkouts",
@@ -2675,6 +2691,33 @@
         "checkedIn": "Checked in",
         "details": "Details"
       }
+    },
+    "internal": {
+      "usersGroup": "MSP users",
+      "contactsGroup": "Company contacts",
+      "placeholder": "Select an MSP user or company contact",
+      "search": "Search people...",
+      "empty": "No internal people found"
+    },
+    "requests": {
+      "pendingApproval": "Requested, awaiting approval",
+      "requestedBy": "Requested by {{name}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveSuccess": "Checkout approved",
+      "approveFailed": "Failed to approve checkout.",
+      "rejectTitle": "Reject checkout request",
+      "rejectNoteLabel": "Reason for rejection",
+      "rejectNoteRequired": "Enter a reason for rejecting this request.",
+      "rejectConfirm": "Reject request",
+      "rejectSuccess": "Request rejected",
+      "rejectFailed": "Failed to reject request.",
+      "requestCheckin": "Request check-in",
+      "checkinRequestSuccess": "Check-in requested",
+      "checkinRequestFailed": "Failed to request check-in.",
+      "checkinPending": "Check-in requested, awaiting an approver",
+      "checkinRequestedBy": "Check-in requested by {{name}}",
+      "rejectionReason": "Reason: {{note}}"
     }
   },
   "holderEquipment": {
@@ -2751,7 +2794,8 @@
         "accessories": "No accessories currently held.",
         "components": "No components installed in held assets."
       }
-    }
+    },
+    "heldBy": "Held by"
   },
   "licenses": {
     "title": "Licenses",

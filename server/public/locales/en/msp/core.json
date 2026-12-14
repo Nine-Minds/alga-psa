@@ -88,7 +88,8 @@
       "taxRates": "Tax",
       "usageTracking": "Usage Tracking",
       "reports": "Reports",
-      "accountingExports": "Accounting Exports"
+      "accountingExports": "Accounting Exports",
+      "payments": "Payments"
     },
     "schedule": "Schedule",
     "technicianDispatch": "Technician Dispatch",

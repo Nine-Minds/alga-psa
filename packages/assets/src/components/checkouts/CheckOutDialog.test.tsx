@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCheckOutAsset = vi.fn();
+const mockGetAssetCheckoutSettings = vi.fn();
 const mockListAssets = vi.fn();
 const mockGetClientById = vi.fn();
 const mockGetClientContacts = vi.fn();
@@ -33,6 +34,10 @@ vi.mock('react-hot-toast', () => ({
 
 vi.mock('../../actions/assetCheckoutActions', () => ({
   checkOutAsset: (...args: unknown[]) => mockCheckOutAsset(...args),
+}));
+
+vi.mock('../../actions/assetCheckoutSettingsActions', () => ({
+  getAssetCheckoutSettings: (...args: unknown[]) => mockGetAssetCheckoutSettings(...args),
 }));
 
 vi.mock('../../actions/assetActions', () => ({
@@ -188,6 +193,7 @@ const CLIENT_ID = 'client-1';
 describe('CheckOutDialog (F019)', () => {
   beforeEach(() => {
     mockCheckOutAsset.mockReset();
+    mockGetAssetCheckoutSettings.mockReset();
     mockListAssets.mockReset();
     mockGetClientById.mockReset();
     mockGetClientContacts.mockReset();
@@ -197,6 +203,22 @@ describe('CheckOutDialog (F019)', () => {
     mockToastSuccess.mockReset();
     mockToastError.mockReset();
 
+    mockGetAssetCheckoutSettings.mockResolvedValue({
+      tenant: 'tenant-1',
+      default_checkout_period_days: null,
+      reminder_lead_days: 3,
+      default_requires_acceptance: false,
+      email_holders_on_checkout: false,
+      email_holders_on_checkin: false,
+      notify_effective_holder: false,
+      agreement_text: '',
+      agreement_version: 1,
+      agreement_text_hash: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      agreement_updated_at: null,
+      updated_by: null,
+      created_at: null,
+      updated_at: null,
+    });
     mockGetClientById.mockResolvedValue({ client_id: CLIENT_ID, client_name: 'Acme Customer' });
     mockGetClientContacts.mockImplementation(async (cid: string) => {
       if (cid === 'client-2') {
@@ -456,6 +478,28 @@ describe('CheckOutDialog (F019)', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([
+    ['requested', 'Checkout requested — awaiting approval', 'Asset checked out'],
+    ['open', 'Asset checked out', 'Checkout requested — awaiting approval'],
+  ])('shows the right toast when checkout state is %s', async (state, expected, unexpected) => {
+    mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1', state }, previousCheckout: null });
+    const onClose = vi.fn();
+
+    render(
+      <CheckOutDialog isOpen={true} onClose={onClose} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+
+    fireEvent.click(document.getElementById('asset-checkout-dialog-kind-user')!);
+    fireEvent.change(document.getElementById('asset-checkout-dialog-user-picker')!, {
+      target: { value: 'user-active' },
+    });
+    fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+    await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith(expected));
+    expect(mockToastSuccess).not.toHaveBeenCalledWith(unexpected);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('switches across location and asset kinds and excludes self from asset-holder options', async () => {
     render(
       <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
@@ -502,6 +546,155 @@ describe('CheckOutDialog (F019)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Asset is already checked out');
     expect(mockToastError).toHaveBeenCalledWith('Asset is already checked out');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('prefills expectedCheckinDate from tenant default_checkout_period_days and submits null when cleared', async () => {
+    const today = new Date();
+    const expectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14);
+    const expectedIsoDate = `${expectedDate.getFullYear()}-${String(expectedDate.getMonth() + 1).padStart(2, '0')}-${String(expectedDate.getDate()).padStart(2, '0')}`;
+
+    mockGetAssetCheckoutSettings.mockResolvedValue({
+      tenant: 'tenant-1',
+      default_checkout_period_days: 14,
+      reminder_lead_days: 3,
+      default_requires_acceptance: true,
+      email_holders_on_checkout: true,
+      email_holders_on_checkin: true,
+      notify_effective_holder: false,
+      agreement_text: 'Policy',
+      agreement_version: 2,
+      agreement_text_hash: 'sha256:abc',
+      agreement_updated_at: '2026-12-01T00:00:00.000Z',
+      updated_by: null,
+      created_at: '2026-12-01T00:00:00.000Z',
+      updated_at: '2026-12-01T00:00:00.000Z',
+    });
+    mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-2' }, previousCheckout: null });
+
+    const { rerender } = render(
+      <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+
+    const dateInput = document.getElementById('asset-checkout-dialog-expected-checkin') as HTMLInputElement;
+    await waitFor(() => {
+      expect(dateInput.value).toBe(expectedIsoDate);
+    });
+
+    // S31 control is still excluded; the S32 receipt checkbox now shows for the default contact holder.
+    expect(screen.queryByText(/requires acceptance/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/email the holder/i)).toBeInTheDocument();
+
+    // Clearing the prefilled date submits explicit null so engine creates an open-ended checkout
+    fireEvent.change(dateInput, { target: { value: '' } });
+    expect(dateInput.value).toBe('');
+
+    await waitFor(() => {
+      const select = document.getElementById('asset-checkout-dialog-contact-picker') as HTMLSelectElement;
+      expect(select.options.length).toBeGreaterThan(1);
+    });
+    fireEvent.change(document.getElementById('asset-checkout-dialog-contact-picker')!, {
+      target: { value: 'contact-1' },
+    });
+    fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+    await waitFor(() => {
+      expect(mockCheckOutAsset).toHaveBeenCalledWith(
+        SELF_ASSET_ID,
+        { kind: 'contact', id: 'contact-1' },
+        {
+          expectedCheckinAt: null,
+          note: null,
+          source: 'manual',
+          transfer: false,
+          notifyHolder: true,
+        }
+      );
+    });
+
+    // Re-opening after close prefills again cleanly
+    rerender(
+      <CheckOutDialog isOpen={false} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+    rerender(
+      <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+    await waitFor(() => {
+      const reopenedInput = document.getElementById('asset-checkout-dialog-expected-checkin') as HTMLInputElement;
+      expect(reopenedInput.value).toBe(expectedIsoDate);
+    });
+  });
+
+  it('leaves expectedCheckinDate blank when tenant default is null or settings fetch fails without blocking checkout', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockGetAssetCheckoutSettings.mockRejectedValue(new Error('network glitch'));
+    mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-3' }, previousCheckout: null });
+
+    render(
+      <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+
+    await waitFor(() => {
+      const select = document.getElementById('asset-checkout-dialog-contact-picker') as HTMLSelectElement;
+      expect(select.options.length).toBeGreaterThan(1);
+    });
+
+    const dateInput = document.getElementById('asset-checkout-dialog-expected-checkin') as HTMLInputElement;
+    expect(dateInput.value).toBe('');
+
+    fireEvent.change(document.getElementById('asset-checkout-dialog-contact-picker')!, {
+      target: { value: 'contact-1' },
+    });
+    fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+    await waitFor(() => {
+      expect(mockCheckOutAsset).toHaveBeenCalledWith(
+        SELF_ASSET_ID,
+        { kind: 'contact', id: 'contact-1' },
+        {
+          expectedCheckinAt: null,
+          note: null,
+          source: 'manual',
+          transfer: false,
+        }
+      );
+    });
+    consoleSpy.mockRestore();
+  });
+
+  it('does not overwrite a manual date change if settings resolve afterwards', async () => {
+    let resolveSettings!: (value: unknown) => void;
+    mockGetAssetCheckoutSettings.mockImplementation(
+      () => new Promise((resolve) => { resolveSettings = resolve; })
+    );
+
+    render(
+      <CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />
+    );
+
+    const dateInput = document.getElementById('asset-checkout-dialog-expected-checkin') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '2027-03-15' } });
+    expect(dateInput.value).toBe('2027-03-15');
+
+    resolveSettings({
+      tenant: 'tenant-1',
+      default_checkout_period_days: 7,
+      reminder_lead_days: 3,
+      default_requires_acceptance: false,
+      email_holders_on_checkout: false,
+      email_holders_on_checkin: false,
+      notify_effective_holder: false,
+      agreement_text: '',
+      agreement_version: 1,
+      agreement_text_hash: 'sha256:abc',
+      agreement_updated_at: null,
+      updated_by: null,
+      created_at: null,
+      updated_at: null,
+    });
+
+    await waitFor(() => {
+      expect(dateInput.value).toBe('2027-03-15');
+    });
   });
 
   it('supports client holder kind (showing clientName, never raw clientId) and optional product checkout props', async () => {
@@ -561,5 +754,107 @@ describe('CheckOutDialog (F019)', () => {
     expect(summary).toHaveTextContent('This client');
     expect(summary).not.toHaveTextContent(CLIENT_ID);
     expect(document.getElementById('asset-checkout-dialog-submit')).toBeDisabled();
+  });
+  describe('Email the holder (F039)', () => {
+    const settingsWith = (patch: Record<string, unknown>) =>
+      mockGetAssetCheckoutSettings.mockResolvedValue({
+        tenant: 'tenant-1',
+        default_checkout_period_days: null,
+        reminder_lead_days: 3,
+        default_requires_acceptance: false,
+        email_holders_on_checkout: true,
+        email_holders_on_checkin: true,
+        notify_effective_holder: false,
+        agreement_text: '',
+        agreement_version: 1,
+        ...patch,
+      });
+    const checkbox = () => document.getElementById('asset-checkout-dialog-email-holder') as HTMLInputElement | null;
+
+    it('shows the checkbox for a contact holder, defaults it on, and sends notifyHolder', async () => {
+      settingsWith({});
+      mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1' }, previousCheckout: null });
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} defaultHolderKind="contact" />);
+
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      expect(checkbox()!.checked).toBe(true);
+
+      fireEvent.change(document.getElementById('asset-checkout-dialog-contact-picker')!, { target: { value: 'contact-1' } });
+      fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+      await waitFor(() => {
+        expect(mockCheckOutAsset).toHaveBeenCalledWith(
+          SELF_ASSET_ID,
+          { kind: 'contact', id: 'contact-1' },
+          expect.objectContaining({ notifyHolder: true })
+        );
+      });
+    });
+
+    it('omits notifyHolder when the technician unticks the box', async () => {
+      settingsWith({});
+      mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1' }, previousCheckout: null });
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} defaultHolderKind="contact" />);
+
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      fireEvent.click(checkbox()!);
+      expect(checkbox()!.checked).toBe(false);
+
+      fireEvent.change(document.getElementById('asset-checkout-dialog-contact-picker')!, { target: { value: 'contact-1' } });
+      fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+
+      await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalled());
+      expect(mockCheckOutAsset.mock.calls[0][2]).not.toHaveProperty('notifyHolder');
+    });
+
+    it('shows it unchecked for a user holder (opt-in)', async () => {
+      settingsWith({});
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-user')!);
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      expect(checkbox()!.checked).toBe(false);
+    });
+
+    it('is hidden when the tenant setting is off', async () => {
+      settingsWith({ email_holders_on_checkout: false });
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} defaultHolderKind="contact" />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+    });
+
+    it('is hidden for location, asset and client holders unless notify_effective_holder is on, and never for location or client', async () => {
+      settingsWith({});
+      const { unmount } = render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
+      for (const kind of ['location', 'asset', 'client']) {
+        fireEvent.click(document.getElementById(`asset-checkout-dialog-kind-${kind}`)!);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(checkbox()).toBeNull();
+      }
+      unmount();
+
+      settingsWith({ notify_effective_holder: true });
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalledTimes(2));
+      // A location has no effective contact, so no box even with the setting on.
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-location')!);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+      // An asset holder resolves to its effective contact, so the box shows.
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-asset')!);
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-client')!);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+    });
+
+    it('is hidden for custom onConfirm flows', async () => {
+      settingsWith({});
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} clientId={CLIENT_ID} defaultHolderKind="contact" onConfirm={vi.fn()} />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+    });
   });
 });
