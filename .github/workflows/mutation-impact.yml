@@ -1,0 +1,37 @@
+name: Mutation test selection experiment
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 6 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Compare shadow plans against the reference suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install -g npm@11
+      - name: Install dependencies
+        env:
+          FFMPEG_STATIC_DOWNLOAD_RETRY: 'true'
+        run: node scripts/install-api-test-dependencies.mjs
+      - run: npm run test:mutation:impact
+      - name: Retain reference outcomes and predictions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-impact-${{ github.sha }}-${{ github.run_attempt }}
+          path: reports/mutation/impact/
+          retention-days: 30
+          if-no-files-found: error

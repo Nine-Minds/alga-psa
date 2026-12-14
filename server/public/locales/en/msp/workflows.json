@@ -535,6 +535,7 @@
         "renewal": "the contract's renewal decision date",
         "contractEnd": "the contract's end date",
         "warrantyEnd": "the asset's warranty end date",
+        "licenseExpiration": "the license's expiration date (or its reminder date)",
         "maintenanceDue": "the asset maintenance due date",
         "ticketDueDate": "the ticket's due date",
         "ticketStatusAge": "the day the ticket reaches the number of days in status"
@@ -741,6 +742,7 @@
       "pauseTitle": "Active: new events start runs. Click to pause.",
       "pausedBadge": "Paused",
       "activeBadge": "Active",
+      "autoPausedTitle": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.",
       "runPausedReason": "Paused: resume the workflow to run it.",
       "pauseTitleDate": "Active: runs start on the dates this workflow watches. Click to pause.",
       "resumeTitleDate": "Paused: watched dates don’t start runs. Click to make it active.",
@@ -798,6 +800,7 @@
       "dateSourceRenewal": "Contract renewal decision date",
       "dateSourceContractEnd": "Contract end date",
       "dateSourceWarranty": "Asset warranty end",
+      "dateSourceLicenseExpiration": "License expiration",
       "dateSourceMaintenanceDue": "Asset maintenance due",
       "dateOffset": "Days",
       "dateDirection": "Timing",
@@ -1046,6 +1049,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pause or Resume Asset Maintenance",
         "description": "Pause or resume a maintenance plan."
+      },
+      "assets.find": {
+        "label": "Find Assets",
+        "description": "Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status."
       }
     },
     "validation": {
@@ -1165,6 +1172,10 @@
           "label": "Ticket",
           "description": "Ticket actions"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Select the devices matching a condition, such as pending patches or a stale check-in."
+        },
         "contact": {
           "label": "Contact",
           "description": "Contact actions"
@@ -1193,6 +1204,10 @@
           "label": "CRM",
           "description": "CRM actions"
         },
+        "activities": {
+          "label": "Activities",
+          "description": "Resolve user activity groups and file activities like tickets into them."
+        },
         "transform": {
           "label": "Transform",
           "description": "Transform actions"
@@ -1208,6 +1223,10 @@
         "maintenance": {
           "label": "Maintenance",
           "description": "Find asset maintenance, create linked tickets, complete or skip occurrences, and pause or resume plans."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Add or remove tags on tickets, clients, contacts, and other taggable records."
         }
       },
       "noMatches": {
@@ -1273,6 +1292,7 @@
       "autoPauseFailureRate": "Auto-pause on failure rate",
       "failureRateThreshold": "Failure rate threshold",
       "minRunsBeforeAutoPause": "Min runs before auto-pause",
+      "autoPausedNotice": "Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).",
       "resizeHint": "Drag to resize. Double-click to widen or narrow."
     },
     "trigger": {
@@ -1456,7 +1476,6 @@
         "not_contains_ci": "does not contain, ignoring case",
         "starts_with": "starts with",
         "ends_with": "ends with",
-        "not_contains": "does not contain",
         "not_starts_with": "does not start with",
         "not_ends_with": "does not end with",
         "is_empty": "is empty",

@@ -128,12 +128,13 @@ async function setup(opts: {
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   for (const table of [
     'prepaid_balance_alert_deliveries', 'prepaid_balance_alerts', 'hour_block_time_allocations', 'hour_block_audit',
     'hour_block_service_scopes', 'hour_blocks', 'contract_line_block_issuances', 'transactions', 'invoice_charge_details',
     'invoice_charges', 'invoices', 'client_billing_cycles', 'client_billing_profiles', 'contract_line_prepaid_blocks', 'contract_line_services', 'client_billing_settings',
-    'contract_lines', 'client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'next_number', 'tenants',
+    'tenant_settings', 'default_billing_settings', 'contract_lines', 'client_contracts', 'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'next_number', 'tenants',
   ]) {
     if (await db.schema.hasTable(table)) await db(table).where({ tenant }).delete();
   }
@@ -218,6 +219,78 @@ describe.runIf(enabled)('Prepaid Block usage-triggered follow-on', () => {
     expect(await pendingBlocks()).toHaveLength(0);
     expect(await db('invoices').where({ tenant })).toHaveLength(0);
     expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(0);
+  });
+
+  it.each([
+    ['auto', false, 'manual', 'pending', true],
+    ['manual', true, 'auto', 'pending', true],
+    ['none', true, 'auto', 'snoozed', true],
+    ['auto', false, 'none', 'renewing', true],
+    ['auto', false, 'manual', 'non_renewing', false],
+    ['manual', true, 'auto', 'completed', false],
+    ['manual', false, 'auto', 'pending', false],
+    ['none', false, 'auto', 'pending', false],
+  ] as const)('replenishes by effective mode and decision: %s/defaults=%s/%s/%s', async (mode, useDefaults, tenantMode, status, continues) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const w = await setup({ contractEnd: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) });
+    await db('default_billing_settings').insert({ tenant, default_renewal_mode: tenantMode });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      renewal_mode: mode, use_tenant_renewal_defaults: useDefaults, status, decision_due_date: status === 'non_renewing' || status === 'completed'
+        ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : today,
+    });
+    await evaluate(w);
+    const summary = await replenish(w);
+    expect(summary).toMatchObject({ created: continues ? 1 : 0, skipped: continues ? 0 : 1, failed: 0 });
+    expect(await db('invoices').where({ tenant })).toHaveLength(continues ? 1 : 0);
+    expect(await db('contract_line_block_issuances').where({ tenant })).toHaveLength(continues ? 1 : 0);
+    if (continues) {
+      expect((await alerts())[0].replenishment_error).toBeNull();
+      expect((await replenish(w)).created).toBe(0);
+    }
+  });
+
+  it('uses the tenant last day when UTC has already crossed the auto-renew boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T02:00:00Z'));
+    const w = await setup({ contractEnd: '2026-12-01' });
+    await db('tenant_settings').insert({ tenant, settings: { timezone: 'America/New_York' } });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      renewal_mode: 'auto', use_tenant_renewal_defaults: false, status: 'pending', decision_due_date: '2026-12-01',
+    });
+    await evaluate(w);
+    expect((await replenish(w)).created).toBe(1);
+    const issuance = await db('contract_line_block_issuances').where({ tenant }).first();
+    expect(new Date(issuance.due_date).toISOString().slice(0, 10)).toBe('2026-12-01');
+  });
+
+  it.each([false, true])('client-wide credit continues when any assignment auto-renews (all declined=%s)', async (allDeclined) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    const w = await setup({ contractEnd: end });
+    await db('default_billing_settings').insert({ tenant, default_renewal_mode: 'auto' });
+    await db('client_contracts').where({ tenant, client_contract_id: w.clientContractId }).update({
+      renewal_mode: 'manual', use_tenant_renewal_defaults: true,
+      status: allDeclined ? 'non_renewing' : 'pending', decision_due_date: today,
+    });
+    // A terminating assignment alongside it must not suppress a continuing client's credit.
+    const contractId = uuidv4();
+    await db('contracts').insert({ tenant, contract_id: contractId, contract_name: 'Ending', status: 'active', is_active: true });
+    await db('client_contracts').insert({
+      tenant, client_contract_id: uuidv4(), client_id: w.clientId, contract_id: contractId,
+      start_date: '2020-01-01', end_date: end, is_active: true, renewal_mode: 'none', use_tenant_renewal_defaults: false,
+    });
+    await db('client_billing_settings').insert({
+      tenant, client_id: w.clientId, zero_dollar_invoice_handling: 'normal', suppress_zero_dollar_invoices: false,
+      prepaid_replenishment_tier: 'draft', prepaid_credit_replenishment_amount: 5000,
+    });
+    const alertId = uuidv4();
+    await db('prepaid_balance_alerts').insert({
+      tenant, alert_id: alertId, client_id: w.clientId, alert_type: 'credit', dedupe_key: `credit:${w.clientId}:exhausted`,
+      credit_currency_code: 'EUR',
+    });
+    const summary = await replenish(w);
+    expect(summary).toMatchObject({ created: allDeclined ? 0 : 1, skipped: allDeclined ? 1 : 0, failed: 0 });
+    expect(await db('invoices').where({ tenant })).toHaveLength(allDeclined ? 0 : 1);
   });
 
   it('refuses when an open scheduled issuance exists, and supersedes only a pending expiry issuance', async () => {

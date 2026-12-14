@@ -254,6 +254,9 @@
       },
       "formBuilder": {
         "title": "Editor de formulário"
+      },
+      "submit": {
+        "title": "Enviar solicitação de serviço"
       }
     },
     "surveys": {
@@ -272,7 +275,10 @@
       "settings": {
         "title": "Configurações de pesquisas"
       },
-      "title": "Pesquisas"
+      "title": "Pesquisas",
+      "formBuilder": {
+        "title": "Formulário de resposta do inquérito"
+      }
     },
     "technicianDispatch": {
       "title": "Alocação de Técnicos"
@@ -396,6 +402,10 @@
       "audits": {
         "title": "Auditorias de locais",
         "detailTitle": "Auditoria de local"
+      },
+      "licenses": {
+        "title": "Licenças",
+        "detailTitle": "Licença"
       }
     },
     "createContact": {

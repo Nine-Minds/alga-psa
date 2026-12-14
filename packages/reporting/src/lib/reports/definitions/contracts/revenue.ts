@@ -2,6 +2,7 @@
 // Shows monthly recurring revenue and year-to-date billing by contract
 
 import { ReportDefinition } from '../../core/types';
+import { monthlyRevenueFrequency, monthlyRevenueJoins } from './monthlyRevenue';
 
 export const contractRevenueReport: ReportDefinition = {
   id: 'contracts.revenue',
@@ -52,9 +53,11 @@ export const contractRevenueReport: ReportDefinition = {
               { left: 'client_contracts.contract_id', right: 'contract_lines.contract_id' },
               { left: 'client_contracts.tenant', right: 'contract_lines.tenant' }
             ]
-          }
+          },
+          ...monthlyRevenueJoins,
         ],
         fields: ['COALESCE(contract_lines.custom_rate, 0)'],
+        monthlyRecurringFrequency: monthlyRevenueFrequency,
         aggregation: 'sum',
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },

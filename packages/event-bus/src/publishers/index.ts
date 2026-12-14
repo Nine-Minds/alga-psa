@@ -49,7 +49,10 @@ const EMAIL_EVENT_TYPES = new Set<Event['eventType']>([
   'APPOINTMENT_REQUEST_CREATED',
   'APPOINTMENT_REQUEST_APPROVED',
   'APPOINTMENT_REQUEST_DECLINED',
-  'APPOINTMENT_REQUEST_CANCELLED'
+  'APPOINTMENT_REQUEST_CANCELLED',
+  // Holder receipts (assetEmailSubscriber). The subscriber sends only when the payload carries notifyHolder.
+  'ASSET_CHECKED_OUT',
+  'ASSET_CHECKED_IN'
 ]);
 
 const INTERNAL_NOTIFICATION_EVENT_TYPES = new Set<Event['eventType']>([

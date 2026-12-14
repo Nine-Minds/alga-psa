@@ -51,6 +51,7 @@ type PendingDialog =
 
 export interface StopwatchProviderProps {
   children: React.ReactNode;
+  initialSession?: PromiseLike<Awaited<ReturnType<typeof getMyStopwatch>>>;
 }
 
 /**
@@ -58,12 +59,13 @@ export interface StopwatchProviderProps {
  * state is refreshed by polling, focus and a same-browser BroadcastChannel, and the displayed
  * time is always re-derived from the session segments plus the server clock offset.
  */
-export function StopwatchProvider({ children }: StopwatchProviderProps) {
+export function StopwatchProvider({ children, initialSession }: StopwatchProviderProps) {
   const [session, setSession] = useState<StopwatchSessionView | null>(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [dialog, setDialog] = useState<PendingDialog | null>(null);
 
+  const pendingInitialSession = useRef(initialSession);
   const sessionRef = useRef<StopwatchSessionView | null>(null);
   const offsetRef = useRef(0);
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -92,7 +94,9 @@ export function StopwatchProvider({ children }: StopwatchProviderProps) {
   const fetchOpenSession = useCallback(async () => {
     const versionAtStart = versionRef.current;
     try {
-      const result = await getMyStopwatch();
+      const initial = pendingInitialSession.current;
+      pendingInitialSession.current = undefined;
+      const result = await (initial ?? getMyStopwatch());
       if (versionAtStart !== versionRef.current) return;
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         // Users without time entry access simply have no stopwatch.

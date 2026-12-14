@@ -9,6 +9,7 @@ import {
 const GATED_OFF: TicketCapabilityKey[] = [
   'billing', 'quickInvoice', 'materials', 'credentials', 'bundles', 'delete', 'duplicate',
   'emailLogs', 'survey', 'scheduling', 'createTemplate', 'createWorkflow', 'categoryCreate',
+  'createProjectTask', 'interactions', 'watchListAllContacts',
 ];
 
 describe('SEAT_TECHNICIAN_TICKET_CAPABILITIES (F047)', () => {
@@ -24,17 +25,21 @@ describe('runGatedPreloads (F048)', () => {
     const billing = vi.fn(async () => 'rollup');
     const materials = vi.fn(async () => ['m']);
     const interactions = vi.fn(async () => ['i']);
+    const timeline = vi.fn(async () => ['t']);
     const out = runGatedPreloads(SEAT_TECHNICIAN_TICKET_CAPABILITIES, {
       billing: gatedPreload<string | null>('billing', billing, null),
       materials: gatedPreload<string[]>('materials', materials, []),
-      interactions: gatedPreload<string[]>(null, interactions, []),
+      interactions: gatedPreload<string[]>('interactions', interactions, []),
+      timeline: gatedPreload<string[]>(null, timeline, []),
     });
     await expect(out.billing).resolves.toBeNull();
     await expect(out.materials).resolves.toEqual([]);
-    await expect(out.interactions).resolves.toEqual(['i']);
+    await expect(out.interactions).resolves.toEqual([]);
+    await expect(out.timeline).resolves.toEqual(['t']);
     expect(billing).not.toHaveBeenCalled();
     expect(materials).not.toHaveBeenCalled();
-    expect(interactions).toHaveBeenCalledTimes(1);
+    expect(interactions).not.toHaveBeenCalled();
+    expect(timeline).toHaveBeenCalledTimes(1);
   });
 
   it('calls every loader once for the native set', async () => {

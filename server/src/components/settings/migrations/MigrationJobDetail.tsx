@@ -13,12 +13,17 @@ import MigrationConfigurePanel from './MigrationConfigurePanel';
 import MigrationPreflightPanel from './MigrationPreflightPanel';
 import MigrationRunPanel from './MigrationRunPanel';
 import MigrationResultsPanel from './MigrationResultsPanel';
+import { translateConversionDiagnostic } from './migrationConversionMessages';
+import { translateMigrationMessage } from './migrationMessages';
 import {
   MIGRATION_STEPS,
-  MIGRATION_STEP_LABELS,
+  migrationStepLabel,
   formatMigrationTimestamp,
   isMigrationStateTransient,
-  migrationErrorMessage,
+  migrationDiagnosticMessage,
+  migrationDisplayErrorMessage,
+  type MigrationDisplayError,
+  migrationFailureMessage,
   migrationOutcomeBadge,
   migrationStepForState,
   migrationStepsAvailable,
@@ -33,14 +38,10 @@ interface MigrationJobDetailProps {
 }
 
 const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
-  // Loaders read the latest translator through a ref so a new `t` (namespace load,
-  // language switch) never re-triggers the fetch.
-  const tRef = useRef(t);
-  tRef.current = t;
+  const { t, i18n } = useTranslation('msp/settings');
   const [details, setDetails] = useState<MigrationJobDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MigrationDisplayError | null>(null);
   // Operator-chosen step within the steps the state allows; null follows the state.
   const [stepOverride, setStepOverride] = useState<MigrationStep | null>(null);
   const isMountedRef = useRef(true);
@@ -62,7 +63,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
       return next;
     } catch (error) {
       if (isMountedRef.current) {
-        setLoadError(migrationErrorMessage(error, tRef.current('importExport.migration.errors.loadJob', { defaultValue: 'Failed to load the migration job.' })));
+        setLoadError({ error, key: 'importExport.migration.errors.loadJob', defaultValue: 'Failed to load the migration job.' });
       }
       return null;
     } finally {
@@ -116,12 +117,13 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     );
   }
 
-  if (loadError || !details) {
+  // A failed refresh must not take a loaded job off the screen; the next poll retries.
+  if (!details) {
     return (
       <Card>
         <CardContent className="space-y-4 pt-6">
           <Alert variant="destructive">
-            <AlertDescription>{loadError ?? t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
+            <AlertDescription>{loadError ? migrationDisplayErrorMessage(loadError, t) : t('importExport.migration.errors.jobNotFound', { defaultValue: 'Migration job not found.' })}</AlertDescription>
           </Alert>
           <Button id="amp-job-error-back-button" variant="outline" onClick={onBack}>
             {t('importExport.migration.actions.back', { defaultValue: 'Back to migrations' })}
@@ -135,6 +137,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <Alert variant="destructive">
+          <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
@@ -147,7 +154,7 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
                 ? t('importExport.migration.detail.source', { defaultValue: 'Source: {{system}}', system: details.sourceSystem })
                 : t('importExport.migration.detail.sourceNotDeclared', { defaultValue: 'Source system not declared' })}
               {details.producer ? ` · ${t('importExport.migration.detail.producer', { defaultValue: 'Producer: {{producer}}', producer: details.producer })}` : ''}
-              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt) })}`}
+              {` · ${t('importExport.migration.detail.uploaded', { defaultValue: 'Uploaded {{timestamp}}', timestamp: formatMigrationTimestamp(details.createdAt, i18n.language) })}`}
             </CardDescription>
           </div>
           <Button id="amp-back-to-jobs-button" variant="outline" onClick={onBack} className="w-full md:w-auto">
@@ -157,6 +164,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
         <CardContent className="space-y-6">
           {details.state === 'rejected' ? (
             <RejectionPanel details={details} />
+          ) : details.state === 'failed' && details.failureCode ? (
+            // A preparation failure is not a run that went wrong: there is no
+            // staged data to configure or report on, only a reason.
+            <PreparationFailurePanel details={details} />
           ) : (
             <>
               <MigrationStepper
@@ -167,9 +178,11 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
               {details.error && details.state !== 'failed' && (
                 <Alert variant="destructive">
-                  <AlertDescription>{details.error}</AlertDescription>
+                  <AlertDescription>{translateMigrationMessage(details.error, t)}</AlertDescription>
                 </Alert>
               )}
+
+              <ConversionNotes details={details} />
 
               {activeStep === 'inspect' && <InspectPanel details={details} />}
               {activeStep === 'configure' && (
@@ -229,7 +242,7 @@ const MigrationStepper = ({
               }`}
             >
               <span className="text-xs tabular-nums">{index + 1}</span>
-              {MIGRATION_STEP_LABELS[step]}
+              {migrationStepLabel(step, t)}
             </button>
           </li>
         );
@@ -240,14 +253,106 @@ const MigrationStepper = ({
 
 const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
+  // Conversion and staging are separate waits now, and they take different
+  // lengths of time: say which one the operator is looking at.
+  const converting = details.state === 'uploaded' || details.state === 'converting';
   return (
     <div className="flex items-center gap-3 rounded-md border border-border bg-muted/40 p-4">
       <Spinner size="sm" />
       <p className="text-sm text-muted-foreground">
-        {t('importExport.migration.detail.inspecting', { defaultValue: 'The package is being inspected and staged' })}
+        {converting
+          ? t('importExport.migration.detail.converting', { defaultValue: 'The uploaded files are being converted and validated in the background' })
+          : t('importExport.migration.detail.inspecting', { defaultValue: 'The package is being inspected and staged' })}
         {details.packageId ? ` ${t('importExport.migration.detail.packageSuffix', { defaultValue: '(package {{packageId}})', packageId: details.packageId })}` : ''}
         {t('importExport.migration.detail.inspectingRefresh', { defaultValue: '. This view refreshes automatically.' })}
       </p>
+    </div>
+  );
+};
+
+/**
+ * What the converter noticed about the source, as persisted by the prepare job.
+ *
+ * Not a refusal: this package is valid and about to be configured. The dialog
+ * used to show exactly this list after a successful stage, so an ignored client
+ * or name column was visible before apply; the conversion now outlives the
+ * dialog, so the list belongs on the job.
+ */
+const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  // Optional in practice as well as in type: a job prepared before this field
+  // existed, or a response from a server that predates it, has no notes.
+  const notes = details.conversionNotes ?? [];
+  if (notes.length === 0) return null;
+  const hidden = (details.conversionNoteCount ?? notes.length) - notes.length;
+  return (
+    <div className="rounded-md border border-border bg-muted/40 p-4" data-testid="amp-job-conversion-notes">
+      <h4 className="text-sm font-semibold text-foreground">
+        {t('importExport.migration.detail.conversionNotes', { defaultValue: 'What the conversion skipped or changed' })}
+      </h4>
+      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
+        {notes.map((note, index) => (
+          <li key={`${note.code}-${index}`} className="flex items-start gap-2">
+            <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{note.code}</Badge>
+            <span className="break-words text-muted-foreground">{translateConversionDiagnostic(note, t)}</span>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t('importExport.migration.detail.conversionNotesMore', { defaultValue: '{{notes}} more are not shown.', notes: hidden })}
+        </p>
+      )}
+    </div>
+  );
+};
+
+/**
+ * The validator's findings, as persisted on the job. Same list the upload
+ * dialog used to show while it waited for a conversion; it lives here now
+ * because the conversion outlives the dialog.
+ */
+const DiagnosticsList = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
+  const { t } = useTranslation('msp/settings');
+  if (details.failureDiagnostics.length === 0) return null;
+  return (
+    <div className="rounded-md border border-border bg-muted/40 p-4" data-testid="amp-job-findings">
+      <h4 className="text-sm font-semibold text-foreground">
+        {t('importExport.migration.detail.findings', { defaultValue: 'What the validator found' })}
+      </h4>
+      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-sm">
+        {details.failureDiagnostics.map((diagnostic, index) => (
+          <li key={`${diagnostic.code}-${index}`} className="flex items-start gap-2">
+            <Badge variant="outline" size="sm" className="mt-0.5 shrink-0 font-mono">{diagnostic.code}</Badge>
+            <span className="break-words text-muted-foreground">
+              {migrationDiagnosticMessage(diagnostic, t)}
+              {diagnostic.table ? ` ${t('importExport.migration.upload.tableCaption', { defaultValue: '(table: {{table}})', table: diagnostic.table })}` : ''}
+              {diagnostic.recordId ? ` ${t('importExport.migration.upload.recordCaption', { defaultValue: '(record: {{recordId}})', recordId: diagnostic.recordId })}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
+  const { t } = useTranslation('msp/settings');
+  const reason = migrationFailureMessage(details.failureCode, t);
+  return (
+    <div className="space-y-4">
+      <Alert variant="destructive">
+        <AlertDescription>
+          {reason ?? t('importExport.migration.failures.unknown', { defaultValue: 'This import could not be prepared.' })}
+        </AlertDescription>
+      </Alert>
+      <DiagnosticsList details={details} />
+      {details.error && (
+        <div className="rounded-md border border-border bg-muted/40 p-4">
+          <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
+        </div>
+      )}
     </div>
   );
 };
@@ -261,6 +366,8 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
           {t('importExport.migration.detail.rejectedBody', { defaultValue: 'This package was rejected during inspection; nothing was staged and nothing will be imported from it. Fix the package in the source system and upload a new one.' })}
         </AlertDescription>
       </Alert>
+      <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>

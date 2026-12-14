@@ -1,7 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const mocks = vi.hoisted(() => ({ publish: vi.fn(), wait: vi.fn(async () => undefined) }));
+const mocks = vi.hoisted(() => ({
+  publish: vi.fn(),
+  wait: vi.fn(async () => undefined),
+  prepare: vi.fn(async () => undefined),
+  apply: vi.fn(async (..._args: any[]) => undefined),
+  heartbeat: vi.fn(),
+  cancellation: new AbortController(),
+}));
+vi.mock('@alga-psa/jobs/handlers/migrationApplyHandler', () => ({ handleMigrationApplyJob: mocks.apply }));
+vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({
+  heartbeat: mocks.heartbeat, cancellationSignal: mocks.cancellation.signal,
+  info: { taskQueue: 'alga-jobs', workflowNamespace: 'mc3', attempt: 1 },
+}) } }));
+// The prepare handler runs natively here, so the test stubs it rather than its
+// whole graph; what is under test is which side of the boundary it is on.
+vi.mock('@alga-psa/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrationPrepareJob: mocks.prepare }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: mocks.publish, publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/jobs/lib/forwardedJobCompletion', () => ({
   beginForwardedJobExecution: (metadata: Record<string, unknown>, executionId: string) => ({
@@ -26,53 +43,121 @@ vi.mock('@alga-psa/db', async original => ({
   }) }) }),
 }));
 
-import { EventSchemas } from '@alga-psa/event-schemas';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { executeJobHandler, initializeJobHandlersForWorker } from '../job-activities';
 
-describe('migration_apply Temporal forwarding', () => {
+describe('migration_apply native Temporal execution', () => {
+  afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); mocks.cancellation = new AbortController(); });
+  const input = () => ({ jobName: 'migration_apply', jobId: randomUUID(), tenantId: randomUUID(), jobExecutionId: randomUUID(), data: { userId: randomUUID(), migrationJobId: randomUUID() } });
+
+  it('executes the self-tenanted handler without publishing or waiting on the server', async () => {
+    await initializeJobHandlersForWorker();
+    const request = input();
+    expect(await executeJobHandler(request)).toEqual({ success: true });
+    expect(mocks.apply).toHaveBeenCalledWith({ id: request.jobId, data: expect.objectContaining({ ...request.data, tenantId: request.tenantId }) }, { signal: expect.any(AbortSignal) });
+    expect(mocks.heartbeat).toHaveBeenCalledOnce();
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.wait).not.toHaveBeenCalled();
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).not.toContain('registerForwardedJobHandler(MIGRATION_APPLY_JOB');
+  });
+
+  it('heartbeats a long apply and propagates activity cancellation', async () => {
+    await initializeJobHandlersForWorker();
+    vi.useFakeTimers();
+    let finish!: () => void;
+    mocks.apply.mockImplementationOnce(async () => new Promise<void>(resolve => { finish = resolve; }));
+    const pending = executeJobHandler(input());
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(3);
+    const signal = mocks.apply.mock.calls[0][1].signal as AbortSignal;
+    mocks.cancellation.abort();
+    expect(signal.aborted).toBe(true);
+    finish();
+    await pending;
+    const count = mocks.heartbeat.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(count);
+  });
+
+  it('retries interruptions and returns terminal errors without retrying a failed migration', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.apply.mockRejectedValueOnce(new MigrationApplyInterruptedError());
+    await expect(executeJobHandler(input())).rejects.toBeInstanceOf(MigrationApplyInterruptedError);
+    mocks.apply.mockRejectedValueOnce(new Error('terminal domain error'));
+    expect(await executeJobHandler(input())).toEqual({ success: false, error: 'terminal domain error' });
+  });
+});
+
+describe('migration_prepare in the Temporal worker', () => {
   afterEach(() => vi.clearAllMocks());
 
-  it('publishes a strict server request with migration identifiers and propagates publication failures', async () => {
+  it('runs natively instead of being forwarded to a web pod', async () => {
     await initializeJobHandlersForWorker();
     const tenantId = randomUUID();
     const userId = randomUUID();
     const migrationJobId = randomUUID();
     const jobId = randomUUID();
-    mocks.publish.mockResolvedValue(undefined);
 
     expect(await executeJobHandler({
-      jobName: 'migration_apply',
+      jobName: 'migration_prepare',
       jobId,
       tenantId,
       jobExecutionId: randomUUID(),
       data: { tenantId, userId, migrationJobId },
     })).toEqual({ success: true });
 
-    expect(mocks.publish).toHaveBeenCalledOnce();
-    expect(mocks.wait).toHaveBeenCalledOnce();
-    const [event, options] = mocks.publish.mock.calls[0];
-    expect(options).toEqual({ strict: true });
-    const validated = EventSchemas.MAINTENANCE_JOB_REQUESTED.parse({
-      id: randomUUID(),
-      timestamp: new Date().toISOString(),
-      ...event,
-    });
-    expect(validated.payload).toMatchObject({
-      tenantId,
-      jobId,
-      jobName: 'migration_apply',
-      data: { tenantId, userId, migrationJobId },
-    });
+    // The worker's own handler ran, and nothing was published: conversion does
+    // not travel back to a web pod (FR15).
+    expect(mocks.prepare).toHaveBeenCalledOnce();
+    expect(mocks.prepare.mock.calls[0]).toEqual([jobId, expect.objectContaining({ tenantId, userId, migrationJobId })]);
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.wait).not.toHaveBeenCalled();
+  });
 
-    mocks.publish.mockRejectedValueOnce(new Error('Redis unavailable'));
+  it('lets a retryable preparation failure reach the activity retry policy', async () => {
+    await initializeJobHandlersForWorker();
+    const tenantId = randomUUID();
+    const jobId = randomUUID();
+    // The handler rethrows only what a second conversion could survive, and
+    // declares two attempts for it. A returned `{ success: false }` fails the
+    // workflow instead of the activity, so that policy would never apply.
+    mocks.prepare.mockRejectedValueOnce(new Error('Migration source file is no longer stored'));
+
+    await expect(executeJobHandler({
+      jobName: 'migration_prepare',
+      jobId,
+      tenantId,
+      jobExecutionId: randomUUID(),
+      data: { tenantId, userId: randomUUID(), migrationJobId: randomUUID() },
+    })).rejects.toThrow('Migration source file is no longer stored');
+
+    // A terminal apply error remains a workflow failure.
+    mocks.apply.mockRejectedValueOnce(new Error('terminal apply failure'));
     expect(await executeJobHandler({
       jobName: 'migration_apply',
       jobId,
       tenantId,
       jobExecutionId: randomUUID(),
-      data: { tenantId, userId, migrationJobId },
-    })).toEqual({ success: false, error: 'Redis unavailable' });
-    expect(mocks.publish).toHaveBeenLastCalledWith(expect.anything(), { strict: true });
-    expect(mocks.wait).toHaveBeenCalledOnce();
+      data: { tenantId, userId: randomUUID(), migrationJobId: randomUUID() },
+    })).toEqual({ success: false, error: 'terminal apply failure' });
+  });
+
+  it('removes the forwarded staging job because prepare stages in-process', () => {
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).not.toContain('registerForwardedJobHandler(MIGRATION_STAGE_JOB');
+    expect(source).not.toContain("const MIGRATION_STAGE_JOB");
+  });
+
+  it('loads the handler from @alga-psa/jobs, not the Next server tree', () => {
+    // Running a job here natively means its handler has to be in a horizontal
+    // package: this worker is plain Node ESM and the `@/` alias its tsconfig
+    // carries points at server/src, which would compile OSS server source into
+    // the worker's dist. Asserted on the source because a `@/…` import of the
+    // same handler type-checks, passes every other test here, and only shows
+    // up in the shipped image.
+    const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
+    expect(source).toContain("from '@alga-psa/jobs/handlers/migrationPrepareHandler'");
+    expect(source).not.toMatch(/from '@\/[^']*migrationPrepareHandler'/);
   });
 });

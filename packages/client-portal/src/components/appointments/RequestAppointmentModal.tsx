@@ -56,6 +56,7 @@ interface Ticket {
   ticket_id: string;
   ticket_number: string;
   title: string;
+  source_ticket_numbers?: string[];
 }
 
 interface TimeSlot {
@@ -430,7 +431,8 @@ export function RequestAppointmentModal({
     const query = ticketSearchQuery.toLowerCase();
     return tickets.filter(ticket =>
       ticket.ticket_number.toLowerCase().includes(query) ||
-      ticket.title.toLowerCase().includes(query)
+      ticket.title.toLowerCase().includes(query) ||
+      ticket.source_ticket_numbers?.some(number => number.toLowerCase().includes(query))
     );
   }, [tickets, ticketSearchQuery]);
 

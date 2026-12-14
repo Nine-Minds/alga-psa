@@ -3,6 +3,7 @@ import {
   FilePlus,
   FileMinus,
   FileOutput,
+  CreditCard,
   Percent,
   Layers3,
   FolderTree,
@@ -31,6 +32,7 @@ export type BillingTabValue =
   | 'contract-lines'
   | 'invoicing'
   | 'invoice-templates'
+  | 'payments'
   | 'billing-cycles'
   | 'service-periods'
   | 'products'
@@ -98,6 +100,14 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.invoiceLayouts',
     href: '/msp/billing?tab=invoice-templates',
     icon: FileMinus
+  },
+  {
+    value: 'payments',
+    label: 'Payments',
+    labelKey: 'dashboard.tabs.payments',
+    href: '/msp/billing?tab=payments',
+    icon: CreditCard,
+    requiredPermission: 'algapay:manage_connection'
   },
   {
     value: 'tax-rates',

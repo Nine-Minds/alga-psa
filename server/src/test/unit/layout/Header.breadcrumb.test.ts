@@ -34,6 +34,12 @@ describe('getMenuItemNameByPath', () => {
 });
 
 describe('getBreadcrumbTrailByPath', () => {
+  it('names the co-managed export workspace page instead of the Dashboard fallback', () => {
+    const trail = getBreadcrumbTrailByPath('/msp/co-management/export', translate);
+    expect(trail[trail.length - 1].name).toBe('Export workspace');
+    expect(trailNames('/msp/co-management/export')).not.toContain('Dashboard');
+  });
+
   it('names the parent section ahead of the sub-page', () => {
     expect(trailNames('/msp/assets/custody')).toEqual(['Assets', 'Equipment in custody']);
     expect(trailNames('/msp/assets/maintenance')).toEqual(['Assets', 'Maintenance']);

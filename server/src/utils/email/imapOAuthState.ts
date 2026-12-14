@@ -17,9 +17,8 @@ export interface ImapOAuthState {
 
 async function getSigningKey(): Promise<string> {
   const secretProvider = await getSecretProviderInstance();
-  const key = process.env.NEXTAUTH_SECRET ||
-    await secretProvider.getAppSecret('NEXTAUTH_SECRET') ||
-    await secretProvider.getAppSecret('nextauth_secret');
+  const key = process.env.OAUTH_STATE_SIGNING_KEY ||
+    await secretProvider.getAppSecret('OAUTH_STATE_SIGNING_KEY');
   if (!key) throw new Error('IMAP OAuth state signing key is not configured');
   return key;
 }

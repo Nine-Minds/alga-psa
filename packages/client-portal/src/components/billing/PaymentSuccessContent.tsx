@@ -8,6 +8,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { verifyClientPortalPayment } from '@alga-psa/client-portal/actions/clientPaymentActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 interface PaymentSuccessContentProps {
   invoiceId: string;
@@ -19,6 +20,7 @@ type PaymentStatus = 'verifying' | 'success' | 'pending' | 'failed';
 export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentSuccessContentProps) {
   const { t } = useTranslation('client-portal');
   const { money } = useCurrencyFormat();
+  const { formatDate } = usePortalDateFormatter();
   const [status, setStatus] = useState<PaymentStatus>('verifying');
   const [invoiceNumber, setInvoiceNumber] = useState<string>('');
   const [amount, setAmount] = useState<number>(0);
@@ -40,9 +42,11 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
           setInvoiceNumber(result.data.invoiceNumber || '');
           setAmount(result.data.amount || 0);
           setCurrencyCode(result.data.currencyCode || 'USD');
+          // The period bounds arrive as calendar dates; the summary reads them
+          // the way the rest of the portal writes a date.
           setServicePeriodSummary(
             result.data.servicePeriodStart || result.data.servicePeriodEnd
-              ? `${result.data.servicePeriodStart ?? t('billing.paymentSuccess.unknownStart', { defaultValue: 'Unknown start' })} - ${result.data.servicePeriodEnd ?? t('billing.paymentSuccess.unknownEnd', { defaultValue: 'Unknown end' })}`
+              ? `${result.data.servicePeriodStart ? formatDate(result.data.servicePeriodStart) : t('billing.paymentSuccess.unknownStart', { defaultValue: 'Unknown start' })} - ${result.data.servicePeriodEnd ? formatDate(result.data.servicePeriodEnd) : t('billing.paymentSuccess.unknownEnd', { defaultValue: 'Unknown end' })}`
               : null
           );
 
@@ -66,7 +70,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
     };
 
     verifyPayment();
-  }, [invoiceId, sessionId, t]);
+  }, [invoiceId, sessionId, t, formatDate]);
 
   // Tenant locale via CurrencyFormatProvider; the paid invoice's own currency
   // (from the verify response) overrides the tenant default.

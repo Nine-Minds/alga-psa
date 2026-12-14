@@ -535,6 +535,7 @@
         "renewal": "das Entscheidungsdatum für die Vertragsverlängerung",
         "contractEnd": "das Vertragsende",
         "warrantyEnd": "das Ende der Garantie des Assets",
+        "licenseExpiration": "das Ablaufdatum der Lizenz (oder ihr Erinnerungsdatum)",
         "maintenanceDue": "das Fälligkeitsdatum der Asset-Wartung",
         "ticketDueDate": "das Fälligkeitsdatum des Tickets",
         "ticketStatusAge": "der Tag, an dem das Ticket die festgelegte Anzahl von Tagen im Status erreicht"
@@ -741,6 +742,7 @@
       "pauseTitle": "Aktiv: Neue Ereignisse starten Ausführungen. Klicken, um ihn zu pausieren.",
       "pausedBadge": "Pausiert",
       "activeBadge": "Aktiv",
+      "autoPausedTitle": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen). Klicken, um ihn zu aktivieren.",
       "runPausedReason": "Pausiert: Setzen Sie den Workflow fort, um ihn auszuführen.",
       "pauseTitleDate": "Aktiv: Ausführungen starten an den Daten, die dieser Workflow beobachtet. Klicken, um ihn zu pausieren.",
       "resumeTitleDate": "Pausiert: Beobachtete Daten starten keine Ausführungen. Klicken, um ihn zu aktivieren.",
@@ -798,6 +800,7 @@
       "dateSourceRenewal": "Entscheidungsdatum für die Vertragsverlängerung",
       "dateSourceContractEnd": "Vertragsenddatum",
       "dateSourceWarranty": "Garantieende des Assets",
+      "dateSourceLicenseExpiration": "Ablauf der Lizenz",
       "dateSourceMaintenanceDue": "Fällige Asset-Wartung",
       "dateOffset": "Tage",
       "dateDirection": "Zeitpunkt",
@@ -1100,6 +1103,10 @@
       "assets.set_maintenance_paused": {
         "label": "Asset-Wartung pausieren oder fortsetzen",
         "description": "Einen Wartungsplan pausieren oder fortsetzen."
+      },
+      "assets.find": {
+        "label": "Assets suchen",
+        "description": "Geräte auswählen, die eine Bedingung erfüllen — ausstehende Patches, fehlgeschlagene Patches, Agentenstatus, veraltete letzte Verbindung, Zeit seit dem letzten Neustart, Garantie, Festplattenauslastung oder Antivirus-Status."
       }
     },
     "validation": {
@@ -1287,6 +1294,10 @@
           "label": "Ticket",
           "description": "Ticket-Aktionen"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Geräte auswählen, die eine Bedingung erfüllen, etwa ausstehende Patches oder eine veraltete letzte Verbindung."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontakt-Aktionen"
@@ -1315,6 +1326,10 @@
           "label": "CRM",
           "description": "CRM-Aktionen"
         },
+        "activities": {
+          "label": "Aktivitäten",
+          "description": "Aktivitätsgruppen von Benutzern auflösen und Aktivitäten wie Tickets darin einordnen."
+        },
         "transform": {
           "label": "Transformieren",
           "description": "Transformations-Aktionen"
@@ -1330,6 +1345,10 @@
         "maintenance": {
           "label": "Wartung",
           "description": "Wartungen finden, Tickets verknüpfen, Vorgänge abschließen oder überspringen und Pläne pausieren oder fortsetzen."
+        },
+        "tags": {
+          "label": "Tags",
+          "description": "Tags zu Tickets, Kunden, Kontakten und anderen taggbaren Datensätzen hinzufügen oder entfernen."
         }
       },
       "noMatches": {
@@ -1395,6 +1414,7 @@
       "autoPauseFailureRate": "Automatisch pausieren bei Fehlerrate",
       "failureRateThreshold": "Fehlerraten-Schwellenwert",
       "minRunsBeforeAutoPause": "Mindestausführungen vor automatischer Pause",
+      "autoPausedNotice": "Automatisch pausiert nach {{rate}} % Fehlern ({{failed}} von {{finished}} Ausführungen).",
       "resizeHint": "Ziehen zum Ändern der Größe. Doppelklick zum Verbreitern oder Verschmälern."
     },
     "trigger": {
@@ -1578,7 +1598,6 @@
         "not_contains_ci": "enthält nicht, Groß-/Kleinschreibung ignorierend",
         "starts_with": "beginnt mit",
         "ends_with": "endet mit",
-        "not_contains": "enthält nicht",
         "not_starts_with": "beginnt nicht mit",
         "not_ends_with": "endet nicht mit",
         "is_empty": "ist leer",

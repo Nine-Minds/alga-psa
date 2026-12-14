@@ -196,6 +196,11 @@ function emailTemplateDefs() {
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/billing/prepaidBucketThresholdReached.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketCommentAddedClient.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/tickets/ticketClosedClient.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckoutReceipt.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckinReceipt.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetAcceptanceRequest.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckinReminder.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckoutOverdue.cjs')).getTemplate());
   return defs;
 }
 
@@ -206,7 +211,9 @@ function emailTemplateDefs() {
 // first of those then shipped without a Swedish variant unnoticed.
 function internalTemplateDefs() {
   const { ALL_TEMPLATES } = require(path.join(migrationsDir, '20260924071125_add_swedish_internal_notification_templates.cjs'));
-  return [...ALL_TEMPLATES];
+  // Templates added after that migration froze its list.
+  const { ALL_SCHEDULE_REMINDER_TEMPLATES } = require(path.join(migrationsDir, 'utils/templates/internal/scheduleEntryReminder.cjs'));
+  return [...ALL_TEMPLATES, ...ALL_SCHEDULE_REMINDER_TEMPLATES];
 }
 
 /**

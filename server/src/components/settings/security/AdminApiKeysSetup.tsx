@@ -2,11 +2,12 @@
 
 // Auth-owned admin API key management UI.
 
-import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -23,7 +24,7 @@ import {
   type ApiRateLimitSettingsView,
 } from '@/lib/actions/apiKeyRateLimitActions';
 import { ApiKeyPrincipalCell } from '@enterprise/components/service-principals/ApiKeyPrincipalCell';
-import { Search, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -44,30 +45,6 @@ export interface AdminApiKey {
   expires_at: Date | null;
   active: boolean;
 }
-
-const AdminSearchInput = memo(({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  placeholder: string;
-}) => (
-  <div className="relative p-0.5">
-    <Input
-      id="search-admin-api-keys"
-      type="text"
-      placeholder={placeholder}
-      className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
-      value={value}
-      onChange={onChange}
-      preserveCursor={true}
-    />
-    <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-  </div>
-));
-AdminSearchInput.displayName = 'AdminSearchInput';
 
 export default function AdminApiKeysSetup() {
   const { t } = useTranslation('msp/profile');
@@ -505,7 +482,10 @@ export default function AdminApiKeysSetup() {
           </div>
         )}
         <div className="flex items-center mb-4 gap-4 flex-wrap">
-          <AdminSearchInput
+          <SearchInput
+            id="search-admin-api-keys"
+            className="w-64 h-9 text-sm"
+            onClear={() => setSearchInput('')}
             value={searchInput}
             onChange={handleSearchInputChange}
             placeholder={t('security.apiKeys.admin.searchPlaceholder')}

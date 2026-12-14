@@ -6,8 +6,7 @@ const hasPermission = vi.fn(async () => true);
 const authorizedDocument = vi.fn(async (): Promise<any> => ({ document_id: 'doc-1', content: '' }));
 
 let fragmentLength = 0;
-const providerDestroy = vi.fn();
-const ydocDestroy = vi.fn();
+const connectionDestroy = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   hasPermission,
@@ -32,11 +31,9 @@ vi.mock('@shared/lib/documentRoomToken', () => ({
 
 vi.mock('@alga-psa/ui/editor', () => ({
   createYjsProvider: vi.fn(() => ({
-    provider: { synced: true, on: vi.fn(), off: vi.fn(), destroy: providerDestroy },
-    ydoc: {
-      getXmlFragment: vi.fn(() => ({ length: fragmentLength })),
-      destroy: ydocDestroy,
-    },
+    provider: { synced: true, on: vi.fn(), off: vi.fn() },
+    ydoc: { getXmlFragment: vi.fn(() => ({ length: fragmentLength })) },
+    destroy: connectionDestroy,
   })),
 }));
 
@@ -72,8 +69,7 @@ describe('syncCollabSnapshot', () => {
     // and all). The caller falls back to the browser's editor JSON instead.
     expect(persistCollabSnapshot).not.toHaveBeenCalled();
     expect(result.success).toBe(false);
-    expect(providerDestroy).toHaveBeenCalled();
-    expect(ydocDestroy).toHaveBeenCalled();
+    expect(connectionDestroy).toHaveBeenCalledTimes(1);
   });
 
   it('persists the snapshot when the room has content', async () => {
@@ -86,6 +82,7 @@ describe('syncCollabSnapshot', () => {
 
     expect(persistCollabSnapshot).toHaveBeenCalledWith('tenant-abc', 'doc-1', doc, 'signed-room-token');
     expect(result.success).toBe(true);
+    expect(connectionDestroy).toHaveBeenCalledTimes(1);
   });
 
   it('does not persist a snapshot when the authorized projection redacts content', async () => {
@@ -97,6 +94,6 @@ describe('syncCollabSnapshot', () => {
 
     expect(result).toMatchObject({ success: false, message: expect.stringContaining('Permission denied') });
     expect(persistCollabSnapshot).not.toHaveBeenCalled();
-    expect(providerDestroy).not.toHaveBeenCalled();
+    expect(connectionDestroy).not.toHaveBeenCalled();
   });
 });

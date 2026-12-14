@@ -104,7 +104,8 @@
         "section": "Sezione",
         "text": "Istruzioni",
         "callout": "Nota in evidenza",
-        "divider": "Separatore"
+        "divider": "Separatore",
+        "rating": "Valutazione"
       },
       "visibility": {
         "title": "Mostra quando…",
@@ -131,9 +132,11 @@
           "is-true": "è selezionato / vero",
           "is-false": "non è selezionato / falso",
           "has-value": "ha un valore",
-          "is-empty": "è vuoto"
+          "is-empty": "è vuoto",
+          "at-most": "è al massimo",
+          "at-least": "è almeno"
         },
-        "advancedJson": "Avanzate (JSON)",
+        "advancedJson": "Modifica come JSON",
         "advancedJsonHelp": "La configurazione salvata completa, inclusi i valori predefiniti di contesto. Le regole di visibilità si modificano più facilmente con «Mostra quando…» su ogni campo. Le modifiche non salvate qui vengono scartate se lì si modifica una regola."
       },
       "openBuilder": "Apri l'editor del modulo",
@@ -190,14 +193,53 @@
         "save": "Salva impostazioni del workflow"
       },
       "advanced": {
-        "title": "Comportamento avanzato del modulo",
+        "title": "Mostra o nascondi campi (avanzato)",
         "config": "Configurazione del comportamento del modulo (oggetto JSON)",
-        "save": "Salva configurazione del comportamento del modulo"
+        "save": "Salva configurazione del comportamento del modulo",
+        "help": {
+          "whatItIs": "Questo pannello salva la visibilità dei campi e i valori precompilati in formato JSON. «Mostra quando…» su ogni campo è il modo normale per configurare la visibilità. Usa questo pannello per modifiche in blocco e per contextDefaults, che non hanno altri editor.",
+          "ruleShapeTitle": "Regole di visibilità",
+          "ruleShape": "Ogni voce di visibilityRules ha queste proprietà. value serve solo per gli operatori equals e not-equals.",
+          "ruleAll": "Tutte le condizioni di un campo devono essere soddisfatte. Le condizioni sono combinate solo con AND.",
+          "ruleNone": "Un campo senza condizioni è sempre visibile.",
+          "ruleSource": "source è una chiave di campo, oppure uno tra context.requesterUserId, context.clientId e context.contactId.",
+          "ruleEarlier": "Un campo usato come source dovrebbe comparire nel modulo prima del campo che controlla. Un campo successivo viene accettato ma non è supportato e potrebbe non comportarsi come previsto, perché i campi vengono valutati dall’alto verso il basso.",
+          "ruleHidden": "Un campo nascosto conta come vuoto. Se nascondi un campo di controllo, anche i campi che dipendono da esso vengono valutati con un valore vuoto, quindi risultano nascosti o visibili in base a quell’esito.",
+          "ruleHiddenAnswers": "Le risposte ai campi nascosti, compresi i valori precompilati, non vengono inviate con la richiesta.",
+          "operatorsTitle": "Operatori",
+          "operatorsIntro": "operator deve essere uno dei seguenti:",
+          "contextTitle": "Valori precompilati (contextDefaults)",
+          "contextIntro": "contextDefaults associa una chiave di campo al valore iniziale di quel campo. Questi segnaposto vengono sostituiti con i dati dell’utente del cliente che apre il modulo:",
+          "placeholders": {
+            "clientId": "il cliente dell’utente richiedente",
+            "contactId": "il contatto dell’utente richiedente (vuoto se non ce n’è)",
+            "requesterUserId": "l’utente richiedente"
+          },
+          "timingTitle": "Quando si applica",
+          "timing": "I valori precompilati vengono inseriti quando il cliente apre il modulo. Le condizioni vengono controllate nel browser mentre il cliente compila il modulo e di nuovo all’invio.",
+          "editionTitle": "Disponibilità",
+          "edition": "Questo pannello richiede il provider di comportamento del modulo avanzato di Enterprise.",
+          "examplesTitle": "Esempi",
+          "examples": {
+            "showWhen": {
+              "title": "Mostra «Tell us more» solo quando «Reason» è uguale a «Other»"
+            },
+            "hideWhen": {
+              "title": "Nascondi «Company» quando «I am the end user» è selezionato"
+            },
+            "clientScoped": {
+              "title": "Mostra «Site code» solo per un cliente e precompila «Client reference» con l’ID del cliente",
+              "note": "Sostituisci l’ID cliente dell’esempio con l’ID del tuo cliente. Apri il cliente nel portale MSP e copia l’ID dall’indirizzo, /msp/clients/<ID cliente>. Il valore precompilato è un ID e il cliente può vederlo e modificarlo nel modulo."
+            }
+          },
+          "copy": "Copia",
+          "copied": "Esempio copiato",
+          "copyFailed": "Impossibile copiare l’esempio"
+        }
       },
       "visibility": {
-        "title": "Configurazione della visibilità",
-        "config": "Configurazione della visibilità (oggetto JSON)",
-        "save": "Salva configurazione della visibilità",
+        "title": "Chi può vedere questo modulo",
+        "description": "Controlla quali utenti del cliente possono aprire questa richiesta. Non mostra né nasconde le risposte all’interno del modulo.",
         "audience": {
           "removedReferences": "Le selezioni del pubblico non disponibili sono state rimosse. Controlla e salva il pubblico.",
           "reference_client_id": "Cliente",
@@ -289,8 +331,17 @@
       "title": "Invii",
       "empty": "Nessun invio per questa definizione.",
       "viewDetail": "Visualizza dettaglio",
+      "cancel": "Annulla richiesta",
+      "delete": "Elimina",
       "detailTitle": "Dettaglio dell'invio",
       "submissionId": "ID invio",
+      "status": "Stato",
+      "statuses": {
+        "pending": "In attesa",
+        "succeeded": "Riuscito",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato"
+      },
       "requesterUser": "Utente richiedente",
       "client": "Cliente",
       "contact": "Contatto",
@@ -305,10 +356,20 @@
       "historyTitle": "Cronologia",
       "historyEmpty": "Nessuna cronologia registrata per questo invio.",
       "historyActor": "da {{actor}}",
+      "deleteDialog": {
+        "title": "Elimina l'invio",
+        "message": "«{{name}}» verrà rimosso definitivamente, insieme ai suoi allegati e alle sue esecuzioni di mappatura. Il richiedente non lo vedrà più. L'operazione non può essere annullata.",
+        "confirm": "Elimina l'invio"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Questa richiesta ha un pagamento Stripe in corso e deve essere conservata per poter abbinare il pagamento. Annulla la richiesta invece di eliminarla.",
+        "licenseOrderLicenseIssued": "Questa richiesta contiene i dati della licenza emessa e deve essere conservata. Annulla la richiesta invece di eliminarla."
+      },
       "historyOperations": {
         "service_request_submission_created": "Invio creato",
         "service_request_submission_execution_succeeded": "Esecuzione riuscita",
         "service_request_submission_execution_failed": "Esecuzione non riuscita",
+        "service_request_submission_cancelled": "Invio annullato",
         "service_request_submission_mapping_applied": "Mappatura delle risposte applicata",
         "service_request_submission_mapping_field_applied": "Campo mappato aggiornato",
         "service_request_submission_mapping_field_failed": "Campo mappato non riuscito"
@@ -317,11 +378,11 @@
         "title": "Mappatura delle risposte",
         "description": "Applica la mappatura pubblicata per aggiornare l’account e i suoi asset a partire da questo invio. La risposta originale non viene mai modificata.",
         "noPublishedMapping": "Nessuna mappatura pubblicata per questa definizione. Pubblicane una nella sezione «Mappatura delle risposte» qui sopra.",
-        "preview": "Anteprima",
-        "previewing": "Anteprima in corso…",
+        "preview": "Simulazione",
+        "previewing": "Simulazione in corso…",
         "apply": "Applica mappatura",
         "applying": "Applicazione…",
-        "previewTitle": "Anteprima (nessuna modifica scritta) · mappatura v{{version}}",
+        "previewTitle": "Simulazione (nessuna modifica scritta) · mappatura v{{version}}",
         "resultsTitle": "Esecuzioni applicate",
         "noRuns": "A questo invio non è ancora stata applicata alcuna mappatura.",
         "runLabel": "Esecuzione {{date}} · {{status}}",
@@ -437,7 +498,7 @@
         "saveFailed": "Impossibile salvare la regola",
         "removeFailed": "Impossibile rimuovere la regola",
         "publishFailed": "Impossibile pubblicare la mappatura",
-        "previewFailed": "Impossibile generare l’anteprima",
+        "previewFailed": "Impossibile eseguire la simulazione",
         "applyFailed": "Impossibile applicare la mappatura",
         "applied": "Mappatura delle risposte applicata"
       }
@@ -486,7 +547,9 @@
       "formBehaviorConfigUpdated": "Configurazione del comportamento del modulo aggiornata",
       "visibilityConfigUpdated": "Configurazione della visibilità aggiornata",
       "audienceUpdated": "Destinatari aggiornati",
-      "definitionDeleted": "Modulo di richiesta di servizio eliminato"
+      "definitionDeleted": "Modulo di richiesta di servizio eliminato",
+      "submissionCancelled": "Invio annullato",
+      "submissionDeleted": "Invio eliminato"
     },
     "error": {
       "loadFailed": "Impossibile caricare le richieste di servizio",
@@ -507,11 +570,11 @@
       "workflowConfigurationInvalid": "JSON di configurazione del workflow non valido",
       "formBehaviorNotObject": "La configurazione del comportamento del modulo deve essere un oggetto JSON",
       "formBehaviorInvalid": "JSON del comportamento del modulo non valido",
-      "visibilityNotObject": "La configurazione della visibilità deve essere un oggetto JSON",
-      "visibilityInvalid": "JSON della visibilità non valido",
       "saveAllPartial": "Impossibile salvare alcune sezioni: {{sections}}",
       "audienceSaveFailed": "Impossibile aggiornare i destinatari",
-      "deleteFailed": "Impossibile eliminare il modulo di richiesta di servizio"
+      "deleteFailed": "Impossibile eliminare il modulo di richiesta di servizio",
+      "submissionCancelFailed": "Impossibile annullare l'invio",
+      "submissionDeleteFailed": "Impossibile eliminare l'invio"
     }
   },
   "designer": {
@@ -648,6 +711,9 @@
       },
       "divider": {
         "description": "Una linea tra gli elementi"
+      },
+      "rating": {
+        "description": "Un punteggio su una scala, con emoji, stelle o numeri"
       }
     },
     "inspector": {
@@ -714,7 +780,9 @@
         "is-true": "selezionata",
         "is-false": "non selezionata",
         "has-value": "compilata",
-        "is-empty": "lasciata vuota"
+        "is-empty": "lasciata vuota",
+        "at-most": "al massimo",
+        "at-least": "almeno"
       },
       "addVisibilityRule": "Aggiungi una condizione",
       "formSettings": {
@@ -728,7 +796,17 @@
         "submitLabel": "Testo del pulsante di invio",
         "submitLabelPlaceholder": "Invia la richiesta",
         "successMessage": "Messaggio dopo l'invio",
-        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo."
+        "successMessagePlaceholder": "Grazie: abbiamo ricevuto la richiesta e Le risponderemo.",
+        "appearance": "Colori",
+        "appearanceHelp": "Lascia un colore non impostato per mantenere i colori della pagina in cui compare il modulo.",
+        "appearanceClear": "Cancella",
+        "appearanceContrastWarning": "{{first}} su {{second}} ha un contrasto di {{ratio}}:1, difficile da leggere.",
+        "appearanceColors": {
+          "accent": "Pulsanti",
+          "pageBackground": "Sfondo della pagina",
+          "cardBackground": "Sfondo del modulo",
+          "text": "Testo"
+        }
       },
       "startWithThisAnswer": "Inizia con questa risposta",
       "startWithThisAnswerHelp": "Il modulo si apre con questo già compilato. Si può cambiare.",
@@ -739,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Questo elemento ha anche una regola impostata fuori dal generatore, che continua a valere.",
       "renameBreaksTemplates": "L'oggetto o la descrizione del ticket fa ancora riferimento a «{{key}}». Aggiornalo nella pagina della richiesta.",
       "renameKeyEmpty": "La chiave di risposta non può essere vuota. Resta in uso la chiave precedente.",
-      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente."
+      "renameKeyTaken": "Un’altra domanda usa già la chiave di risposta «{{key}}». Resta in uso la chiave precedente.",
+      "rating": {
+        "title": "Valutazione",
+        "description": "La scala con cui si risponde a questa domanda. I suoi simboli e i suoi testi sono anche quelli dell'e-mail di invito.",
+        "marks": "Simboli",
+        "marksOptions": {
+          "stars": "Stelle",
+          "numbers": "Numeri",
+          "emojis": "Emoticon"
+        },
+        "scale": "Scala",
+        "scaleOption": "da 1 a {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Scarso",
+            "2": "Buono",
+            "3": "Eccellente"
+          },
+          "5": {
+            "1": "Molto scarso",
+            "2": "Scarso",
+            "3": "Nella media",
+            "4": "Buono",
+            "5": "Eccellente"
+          },
+          "10": {
+            "1": "Pessimo",
+            "2": "Molto scarso",
+            "3": "Scarso",
+            "4": "Sotto la media",
+            "5": "Nella media",
+            "6": "Sopra la media",
+            "7": "Buono",
+            "8": "Molto buono",
+            "9": "Eccellente",
+            "10": "Perfetto"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Le risposte su questa schermata non vengono salvate. Regole e controlli si comportano come per un cliente.",
@@ -848,5 +964,35 @@
   },
   "deleteDialog": {
     "confirmation": "«{{name}}» e tutte le sue versioni verranno rimossi definitivamente. L'operazione non può essere annullata."
+  },
+  "submit": {
+    "title": "Invia richiesta di servizio",
+    "description": "Invia una richiesta di servizio pubblicata per un contatto del cliente. Il contatto viene registrato come richiedente e tu come mittente.",
+    "client": "Cliente",
+    "clientPlaceholder": "Seleziona cliente",
+    "contact": "Richiedente (contatto)",
+    "contactPlaceholder": "Seleziona contatto",
+    "definition": "Richiesta di servizio",
+    "definitionPlaceholder": "Seleziona una richiesta di servizio",
+    "loadError": "Impossibile caricare le richieste di servizio per questo contatto.",
+    "emptyCatalog": "Questo contatto non può vedere alcuna richiesta di servizio pubblicata.",
+    "notAvailable": "Questa richiesta di servizio non è disponibile per questo contatto.",
+    "unableToSubmit": "Impossibile inviare",
+    "noFields": "Questa richiesta non ha campi.",
+    "optionLabel": "Opzione {{index}}",
+    "selectOption": "Seleziona un'opzione",
+    "datePlaceholder": "Seleziona una data",
+    "submit": "Invia richiesta",
+    "requiredField": "Questo campo è obbligatorio",
+    "submitted": "Richiesta di servizio inviata",
+    "alreadySubmitted": "Questa richiesta è già stata inviata",
+    "viewTicket": "Visualizza il ticket",
+    "noTicket": "Per questa richiesta non è stato creato alcun ticket.",
+    "action": "Invia per conto di…",
+    "actionShort": "Invia per un cliente",
+    "noAccess": {
+      "title": "Non puoi inviare richieste di servizio",
+      "description": "Inviare una richiesta per un contatto cliente richiede l'autorizzazione a creare ticket e a visualizzare clienti e contatti. Chiedi a un amministratore di concederti l'accesso."
+    }
   }
 }

@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { runWithTenant } from '@alga-psa/db';
 import type { EmailAttachment } from '../../../types/email.types';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { resolveProviderAttachmentBudget } from '../../notifications/providerAttachmentBudget';
 
 const IMG_SRC_REGEX = /<img\b[^>]*\bsrc=(["'])(.*?)\1/gi;
 const DOCUMENT_VIEW_PATH_REGEX = /^\/api\/documents\/view\/([^/?#]+)$/i;
@@ -43,8 +44,15 @@ function parsePositiveInteger(
   return Math.max(1, Math.min(max, Math.floor(parsed)));
 }
 
+/**
+ * The configured limits, never above what the tenant's provider accepts
+ * (`providerBudgetBytes`, `undefined` when that is unknown). An attachment the
+ * provider refuses costs the whole email, so an image that does not fit keeps
+ * its URL instead.
+ */
 function resolveInlineImageRewriteLimits(
-  limits?: Partial<InlineImageRewriteLimits>
+  limits?: Partial<InlineImageRewriteLimits>,
+  providerBudgetBytes?: number
 ): InlineImageRewriteLimits {
   const maxInlineImageBytes = parsePositiveInteger(
     process.env.TICKET_COMMENT_EMAIL_INLINE_IMAGE_MAX_BYTES,
@@ -62,30 +70,30 @@ function resolveInlineImageRewriteLimits(
     50
   );
 
+  // A provider ceiling of 0 (it takes no attachments at all) must win over the
+  // one-byte floor the configured limits keep.
+  const providerCeiling = providerBudgetBytes === undefined ? Number.POSITIVE_INFINITY : providerBudgetBytes;
+  const clamp = (value: number, hardCap: number) =>
+    Math.min(providerCeiling, Math.max(1, Math.min(hardCap, Math.floor(value))));
+
   return {
-    maxInlineImageBytes: Math.max(
-      1,
-      Math.min(
-        50 * 1024 * 1024,
-        Math.floor(limits?.maxInlineImageBytes ?? maxInlineImageBytes)
-      )
-    ),
-    maxInlineImageTotalBytes: Math.max(
-      1,
-      Math.min(
-        100 * 1024 * 1024,
-        Math.floor(limits?.maxInlineImageTotalBytes ?? maxInlineImageTotalBytes)
-      )
-    ),
+    maxInlineImageBytes: clamp(limits?.maxInlineImageBytes ?? maxInlineImageBytes, 50 * 1024 * 1024),
+    maxInlineImageTotalBytes: clamp(limits?.maxInlineImageTotalBytes ?? maxInlineImageTotalBytes, 100 * 1024 * 1024),
     maxInlineImageCount: Math.max(1, Math.min(50, Math.floor(limits?.maxInlineImageCount ?? maxInlineImageCount))),
   };
 }
 
-export interface RewriteTicketCommentImagesResult {
+export interface RewriteTicketImagesResult {
   html: string;
   attachments: EmailAttachment[];
   outcomes: InlineImageRewriteOutcome[];
 }
+
+/**
+ * Which part of the ticket the rewritten HTML comes from. It only names the CID,
+ * so a description image and a comment image of the same file stay distinct parts.
+ */
+export type TicketImageCidScope = 'comment' | 'description';
 
 export function extractImageSourcesFromHtml(html: string): string[] {
   if (!html || typeof html !== 'string') return [];
@@ -122,23 +130,50 @@ function rewriteHtmlImageSources(html: string, replacementMap: Map<string, strin
   });
 }
 
-function buildInlineCid(params: { ticketId: string; fileId: string; index: number }): string {
-  const { ticketId, fileId, index } = params;
-  return `ticket-comment-${ticketId}-${fileId}-${index + 1}@alga-psa`;
+function buildInlineCid(params: {
+  scope: TicketImageCidScope;
+  ticketId: string;
+  fileId: string;
+  index: number;
+}): string {
+  const { scope, ticketId, fileId, index } = params;
+  return `ticket-${scope}-${ticketId}-${fileId}-${index + 1}@alga-psa`;
+}
+
+/** Must stay in sync with `buildInlineCid`. */
+const INLINE_CID_REGEX = /^ticket-(?:comment|description)-.+@alga-psa$/;
+
+/**
+ * True only for the CIDs this module mints. Those parts exist solely because the
+ * rewritten body points at them, so one that the finally rendered body does not
+ * reference is dead weight. Other senders assign a CID to a part that is also an
+ * attachment in its own right (a comment's image file, which the "Attached
+ * files" list deliberately omits), and dropping those would lose the file.
+ */
+export function isInlineTicketImageCid(cid: string | undefined): boolean {
+  return Boolean(cid && INLINE_CID_REGEX.test(cid));
 }
 
 function isImageMimeType(mimeType: string | null | undefined): boolean {
   return Boolean(mimeType && mimeType.toLowerCase().startsWith('image/'));
 }
 
-export async function rewriteTicketCommentImagesToCid(params: {
+/**
+ * Turns the `/api/documents/view/...` images of one ticket rendition (a comment
+ * body or the ticket description) into CID attachments. Every image must be a
+ * document of this ticket; anything else keeps its URL, and so does an image
+ * that does not fit the configured limits or the tenant provider's attachment
+ * allowance — a provider refuses an oversized attachment by refusing the
+ * message, which would cost the notification itself.
+ */
+export async function rewriteTicketImagesToCid(params: {
   db: Knex;
   tenantId: string;
   ticketId: string;
   html: string;
+  cidScope: TicketImageCidScope;
   limits?: Partial<InlineImageRewriteLimits>;
-}): Promise<RewriteTicketCommentImagesResult> {
-  const limits = resolveInlineImageRewriteLimits(params.limits);
+}): Promise<RewriteTicketImagesResult> {
   const imageSources = extractImageSourcesFromHtml(params.html);
   if (imageSources.length === 0) {
     return {
@@ -194,6 +229,13 @@ export async function rewriteTicketCommentImagesToCid(params: {
       .map((doc: any) => [doc.file_id as string, doc])
   );
 
+  // Asked for only once there is a ticket image to weigh, so an email with no
+  // inline image never pays for a provider-settings read.
+  const limits = resolveInlineImageRewriteLimits(
+    params.limits,
+    documentByFileId.size > 0 ? await resolveProviderAttachmentBudget(params.tenantId) : undefined
+  );
+
   const attachments: EmailAttachment[] = [];
   let totalInlineAttachmentBytes = 0;
   const replacementMap = new Map<string, string>();
@@ -230,8 +272,11 @@ export async function rewriteTicketCommentImagesToCid(params: {
       continue;
     }
 
+    // A provider that accepts no attachments leaves no room for any image, so
+    // none is downloaded first.
     const declaredSize = Number(document.file_size || 0);
-    if (Number.isFinite(declaredSize) && declaredSize > 0 && declaredSize > limits.maxInlineImageBytes) {
+    const declaredTooLarge = Number.isFinite(declaredSize) && declaredSize > 0 && declaredSize > limits.maxInlineImageBytes;
+    if (limits.maxInlineImageBytes <= 0 || declaredTooLarge) {
       outcomes.push({
         sourceUrl: source,
         resolvedFileId: fileId,
@@ -267,6 +312,7 @@ export async function rewriteTicketCommentImagesToCid(params: {
         continue;
       }
       const cid = buildInlineCid({
+        scope: params.cidScope,
         ticketId: params.ticketId,
         fileId,
         index: attachments.length,

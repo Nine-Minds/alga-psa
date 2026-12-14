@@ -26,6 +26,7 @@ import {
   WEBHOOK_EVENT_NAMES,
   WEBHOOK_EVENT_REGISTRY,
   internalToPublicMap,
+  isKnownLegacyWebhookEvent,
   type WebhookEntity,
 } from '../eventRegistry';
 import { SUPPORTED_WEBHOOK_EVENTS, deliveryEnvelopeSchema } from '../deliveryRetry';
@@ -76,19 +77,32 @@ describe('webhook event registry contract', () => {
       'quote.sent', 'quote.viewed', 'quote.approved', 'quote.accepted', 'quote.rejected',
       'quote.expired', 'quote.converted', 'quote.conversion_reverted', 'quote.superseded', 'quote.cancelled',
     ]));
-    expect(registryNames).toHaveLength(40);
+    expect(registryNames.filter((n) => n.startsWith('asset.'))).toEqual(sorted([
+      'asset.created', 'asset.updated', 'asset.deleted', 'asset.checked_out', 'asset.checked_in',
+    ]));
+    expect(registryNames.filter((n) => n.startsWith('checkout.'))).toEqual(sorted([
+      'checkout.requested', 'checkout.approved', 'checkout.rejected', 'checkout.checkin_requested',
+    ]));
+    expect(registryNames).toHaveLength(49);
   });
 
   it('no *.archived alias exists', () => {
     expect(registryNames.filter((n) => n.endsWith('.archived'))).toEqual([]);
   });
 
-  it('retired legacy names are not advertised', () => {
+  it('retired legacy names are not advertised and isKnownLegacyWebhookEvent narrows around registered asset.* events', () => {
     for (const legacy of [
-      'time.entry.created', 'invoice.created', 'asset.created', 'system.backup.completed',
+      'time.entry.created', 'invoice.created', 'asset.retired', 'asset.assigned', 'system.backup.completed',
       'workflow.execution.started', 'custom.event',
     ]) {
       expect(registryNames).not.toContain(legacy);
+      expect(isKnownLegacyWebhookEvent(legacy), legacy).toBe(true);
+    }
+    for (const registeredAssetEvent of [
+      'asset.created', 'asset.updated', 'asset.deleted', 'asset.checked_out', 'asset.checked_in',
+    ]) {
+      expect(registryNames).toContain(registeredAssetEvent);
+      expect(isKnownLegacyWebhookEvent(registeredAssetEvent), registeredAssetEvent).toBe(false);
     }
   });
 

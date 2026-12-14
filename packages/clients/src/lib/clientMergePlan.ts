@@ -424,10 +424,21 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
     conflictKeyColumns: ['user_id'],
     onCollision: 'drop',
   },
+  // A knowledge base article restricted to the merged client stays restricted to the surviving one.
+  // Where the article already names the target, that row is the answer and the source's is dropped —
+  // never left behind on the tombstone, and never turned into "no restriction", which would publish
+  // the article to every client.
+  {
+    table: 'kb_article_clients',
+    label: 'knowledge base article client restriction',
+    conflictKeyColumns: ['article_id'],
+    onCollision: 'drop',
+  },
   // Client-scoped checklist and ticket templates keep applying to the surviving client's tickets.
   { table: 'checklist_templates', label: 'checklist template' },
   { table: 'ticket_templates', label: 'ticket template' },
   { table: 'ticket_materials', label: 'ticket material' },
+  { table: 'ticket_fixed_fee_services', label: 'ticket fixed-fee service' },
   { table: 'project_materials', label: 'project material' },
   { table: 'survey_invitations', label: 'survey invitation' },
   { table: 'survey_responses', label: 'survey response' },
@@ -458,6 +469,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // resolves the invoice client from, so an order left behind would raise an
   // invoice against the tombstone and its empty system-managed default profile.
   { table: 'sales_orders', label: 'sales order' },
+  { table: 'stock_locations', label: 'stock location' },
   { table: 'stock_units', label: 'stock unit' },
   { table: 'rma_cases', label: 'RMA case' },
 
@@ -548,6 +560,13 @@ export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: str
     reason: "The tenant's own client record. SOURCE_IS_TENANT_DEFAULT refuses the merge instead.",
   },
   {
+    table: 'software_licenses',
+    reason:
+      'Dark software licenses table (asset checkout parity S14): no UI, REST route, or server action '
+      + 'creates or reads rows yet, and moving it now would add a visible license count to the client '
+      + 'merge preview. Follow-up slices that surface licenses will wire client-merge moves.',
+  },
+  {
     table: 'client_plan_bundles',
     reason:
       'Dropped by migration 20251008000003, which asserts it is gone. It reappears only where '
@@ -627,6 +646,7 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY = [
   'client_billing_profiles',
   'client_contracts',
   'client_portal_visibility_groups',
+  'checkouts',
 ] as const;
 
 /**

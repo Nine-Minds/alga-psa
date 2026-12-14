@@ -197,9 +197,10 @@ describe('MSP clients/contacts/assets/onboarding locale batch', () => {
     // These routes can also open ticket details (including the shared SLA
     // badge and time-entry launcher), so they carry those namespaces too.
     const clientNamespaces = ['common', 'msp/core', 'msp/clients', 'msp/licensing', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/billing', 'features/documents'];
-    expect(getNamespacesForRoute('/msp/clients')).toEqual(clientNamespaces);
+    expect(getNamespacesForRoute('/msp/clients')).toEqual(['common', 'msp/core', 'msp/clients']);
     expect(getNamespacesForRoute('/msp/clients/client-1')).toEqual(clientNamespaces);
-    expect(getNamespacesForRoute('/msp/contacts')).toEqual(['common', 'msp/core', 'msp/contacts', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
+    expect(getNamespacesForRoute('/msp/contacts')).toEqual(['common', 'msp/core', 'msp/contacts', 'msp/clients']);
+    expect(getNamespacesForRoute('/msp/contacts/contact-1')).toEqual(['common', 'msp/core', 'msp/contacts', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
     expect(getNamespacesForRoute('/msp/interactions')).toEqual(['common', 'msp/core', 'msp/clients', 'msp/integrations', 'msp/time-entry', 'msp/schedule']);
     expect(getNamespacesForRoute('/msp/assets')).toEqual(['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
     expect(getNamespacesForRoute('/msp/assets/maintenance')).toEqual(['common', 'msp/core', 'msp/assets', 'features/tickets', 'msp/time-entry', 'msp/schedule', 'features/documents']);
@@ -259,6 +260,23 @@ describe('MSP clients/contacts/assets/onboarding locale batch', () => {
 
     for (const [source, key, maxLength] of lengthChecks) {
       expect(getValue(source, key).length).toBeLessThanOrEqual(maxLength);
+    }
+  });
+
+  it('onboarding address copy: every locale carries the description and prefill keys', () => {
+    const english = readLocaleJson('en', 'onboarding');
+    const englishDescription = getValue(english, 'clientInfoStep.address.description');
+    expect(englishDescription).toBe('This address appears on your invoices and quotes.');
+
+    for (const locale of [...productionLocales, ...pseudoLocales]) {
+      const bundle = readLocaleJson(locale, 'onboarding');
+      const description = getValue(bundle, 'clientInfoStep.address.description');
+      const prefill = getValue(bundle, 'clientInfoStep.address.prefilledFromBilling');
+      expect(typeof description, `${locale} description`).toBe('string');
+      expect(typeof prefill, `${locale} prefilledFromBilling`).toBe('string');
+      expect(prefill.length, `${locale} prefilledFromBilling`).toBeGreaterThan(0);
+      // The neutral description no longer claims a prefill.
+      expect(description).not.toMatch(/Prefilled|Préremplie|Vorausgefüllt/i);
     }
   });
 });

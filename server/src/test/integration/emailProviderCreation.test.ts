@@ -19,14 +19,18 @@ import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { getImapOauthSecretNames } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createUser } from '../../../test-utils/testDataFactory';
 import { createEmailProvider, testEmailProviderConnection, updateEmailProvider } from '@alga-psa/integrations/actions/email-actions/emailProviderActions';
 
 // This suite exercises persistence with a real database. Authorization is
 // covered behaviorally in the action unit suite, so grant the action boundary
 // here rather than depending on the test fixture user's roles.
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The IMAP OAuth route's shared mutation gate imports the source alias rather
+// than the package entrypoint used by the email actions above.
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: async () => ({ user_id: 'admin-1', tenant: testTenant, user_type: 'internal' }),
+  getCurrentUser: async () => ({ user_id: oauthTestUserId, tenant: testTenant, user_type: 'internal' }),
 }));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: async () => {},
@@ -65,6 +69,7 @@ vi.mock('imapflow', () => ({ ImapFlow: vi.fn() }));
 
 let testDb: Knex;
 let testTenant: string;
+let oauthTestUserId: string;
 let microsoftProfileId: string;
 let microsoftProfileSecretRef: string;
 let microsoftProfileSecretEnvKey: string;
@@ -144,6 +149,7 @@ describe('Email Provider Creation', () => {
       created_at: new Date(),
       updated_at: new Date()
     });
+    oauthTestUserId = await createUser(testDb, testTenant, { username: 'email-provider-oauth-admin' });
 
     microsoftProfileId = uuidv4();
     microsoftProfileSecretRef = `microsoft_profile_${microsoftProfileId}_client_secret`;
@@ -186,6 +192,8 @@ describe('Email Provider Creation', () => {
     await tenantTable('google_email_provider_config').delete();
     await tenantTable('microsoft_email_provider_config').delete();
     await tenantTable('imap_oauth_states').delete();
+    await tenantTable('email_oauth_grants').delete();
+    await tenantTable('users').where({ user_id: oauthTestUserId }).delete();
     await tenantTable('email_providers').delete();
     await tenantTable('microsoft_profile_consumer_bindings').delete();
     await tenantTable('microsoft_profiles').delete();
@@ -522,6 +530,7 @@ describe('Email Provider Creation', () => {
       expect(created).toHaveProperty('provider.id');
       const providerId = created.provider.id;
       const secretProvider = await getSecretProviderInstance();
+      const originalSigningKey = process.env.OAUTH_STATE_SIGNING_KEY;
       const names = [0, 1].flatMap((version) => [issuerA, issuerB].map((endpoint) =>
         getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: version })
       ));
@@ -534,6 +543,9 @@ describe('Email Provider Creation', () => {
       };
 
       try {
+        // OAuth state signing is required by the public route. Keep this
+        // database integration independent of the runner's deployment env.
+        process.env.OAUTH_STATE_SIGNING_KEY = 'email-provider-integration-test-signing-key';
         for (const key of environmentKeys) process.env[key] = 'old-fallback-credential';
         const getSecretSpy = vi.spyOn(secretProvider, 'getTenantSecret');
         try {
@@ -570,9 +582,16 @@ describe('Email Provider Creation', () => {
             expect(initiated.status).toBe(200);
             const { state, authUrl } = await initiated.json();
             expect(new URL(authUrl).searchParams.get('state')).toBe(state);
+            const grant = await tenantTable<any>('email_oauth_grants')
+              .where({ tenant: testTenant, provider_id: providerId })
+              .orderBy('created_at', 'desc')
+              .first();
+            const statePayload = JSON.parse(Buffer.from(state.split('.')[0], 'base64url').toString('utf8'));
+            expect(grant.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+            expect(grant.nonce).toBe(statePayload.nonce);
             const persistedStates = await tenantTable<any>('imap_oauth_states').select('*');
             expect(persistedStates).toHaveLength(1);
-            expect(persistedStates[0].state).toMatchObject({ tenant: testTenant, providerId, userId: 'admin-1' });
+            expect(persistedStates[0].state).toMatchObject({ tenant: testTenant, providerId, userId: oauthTestUserId });
             getSecretSpy.mockClear();
             vi.mocked(outboundRequest).mockClear();
             vi.mocked(outboundRequest).mockImplementation(async (_url, options) => {
@@ -606,6 +625,8 @@ describe('Email Provider Creation', () => {
           getSecretSpy.mockRestore();
         }
       } finally {
+        if (originalSigningKey === undefined) delete process.env.OAUTH_STATE_SIGNING_KEY;
+        else process.env.OAUTH_STATE_SIGNING_KEY = originalSigningKey;
         for (const key of environmentKeys) delete process.env[key];
         await Promise.all(secretNames.map((name) => secretProvider.deleteTenantSecret(testTenant, name)));
       }
