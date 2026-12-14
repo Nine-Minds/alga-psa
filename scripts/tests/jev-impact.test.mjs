@@ -33,7 +33,7 @@ test('compares Jev on the same shortlist without exposing outcomes to prediction
     assert.deepEqual(state.changes, [{ file: p.changed[0], functions: ['computeTax'] }]);
     assert.deepEqual(Object.keys(state), ['changes', 'candidates']);
     assert.deepEqual(state.candidates.map(row => row.ref), Object.keys(questions));
-    for (const item of state.candidates) assert.deepEqual(Object.keys(item), ['ref', 'test']);
+    for (const item of state.candidates) assert.deepEqual(Object.keys(item), ['ref', 'test', 'loaded', 'importDistance', 'nearbyInput']);
     scored = true;
     return Response.json(response(state, name => name === missed ? 0.95 : 0.1));
   });
@@ -42,6 +42,7 @@ test('compares Jev on the same shortlist without exposing outcomes to prediction
     return { revision, failed: [missed], durations: { [direct]: 50, [weak]: 200, [missed]: 100 } };
   }, client);
   assert.deepEqual(p, original);
+  assert.deepEqual(report.retrieval, { failed: 1, shortlisted: 1, outsideCombined: 1, shortlistedOutsideCombined: 1 });
   assert.equal(report.results.combined.detected, false);
   assert.equal(report.results.jevFiltered.detected, true);
   assert.deepEqual(report.plans.jevFiltered, [direct, missed]);
@@ -103,4 +104,35 @@ test('filesystem dependencies stay in every paired plan without spending a Jev v
   });
   assert.equal(report.status, 'scored');
   for (const plan of Object.values(report.plans)) assert.ok(plan.includes(reader.test));
+});
+
+test('retrieval shares a bounded shortlist across competing signals and preserves the runtime minimum', async () => {
+  const p = prediction(500);
+  for (const row of p.rows) {
+    delete row.distance;
+    row.overlap = 4;
+  }
+  const [floor, neighbor, imported, executed, remote] = p.rows.slice(-5);
+  Object.assign(floor, { loaded: true, runtimeFloor: true, ms: 50000 });
+  Object.assign(neighbor, { overlap: 0, relatedInput: true });
+  Object.assign(imported, { distance: 1, overlap: 0 });
+  Object.assign(executed, { loaded: true, overlap: 0 });
+  Object.assign(remote, { test: 'shared/edge/test.ts', overlap: 1 });
+  p.plans.combined = [floor.test];
+  const seen = new Map();
+  const report = await runShadow(p, () => ({ revision, failed: [neighbor.test, floor.test] }), {
+    async systemOne({ state }) {
+      for (const item of state.candidates) seen.set(item.test, item);
+      return response(state, name => name === neighbor.test ? 1 : 0);
+    },
+  });
+  assert.equal(seen.size, 100);
+  assert.ok(!seen.has(floor.test));
+  assert.equal(seen.get(neighbor.test).nearbyInput, true);
+  assert.equal(seen.get(imported.test).importDistance, 1);
+  assert.equal(seen.get(executed.test).loaded, true);
+  assert.ok(seen.has(remote.test));
+  for (const plan of Object.values(report.plans)) assert.ok(plan.includes(floor.test));
+  assert.ok(report.plans.jevFiltered.includes(neighbor.test));
+  assert.equal(report.retrieval.shortlistedOutsideCombined, 1);
 });
