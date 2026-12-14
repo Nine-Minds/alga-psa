@@ -2287,7 +2287,9 @@
       "projectTasks": "Projektaufgaben",
       "timeAndBilling": "Zeit & Abrechnung",
       "useContactLocation": "Standort des Kontakts übernehmen",
-      "remote": "Im Homeoffice"
+      "remote": "Im Homeoffice",
+      "contactPhone": "Kontakttelefon",
+      "clientPhone": "Kundentelefon"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",

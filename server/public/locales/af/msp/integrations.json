@@ -5040,6 +5040,20 @@
           "queue": "Nommers sonder ’n passing of met meer as een moontlike passing kom in ’n tou. Só kan u oproepe toewys sonder om te raai.",
           "providers": "Teams Phone is reeds beskikbaar. Toekomstige verskaffers sal dieselfde oproepstelsel gebruik."
         }
+      },
+      "softphoneLink": {
+        "title": "Softphone-skakel",
+        "description": "Plak dit in u telefoonstelsel se instelling “maak URL oop by beantwoording”. Dit maak ’n klaargemaakte ondersteuningskaartjie-skerm oop met die beller reeds opgespoor. Werk met enige telefoonstelsel, of dit hier gekoppel is of nie.",
+        "copy": "Kopieer",
+        "copied": "Gekopieer",
+        "hint": "Vervang {number} met wat ook al u telefoonstelsel die beller-ID noem. U kan ook &callId= en &direction=inbound byvoeg."
+      },
+      "autoTicketKinds": {
+        "legend": "Watter oproepe",
+        "answered_incoming": "Beantwoorde inkomende oproepe",
+        "missed": "Gemiste oproepe",
+        "outgoing": "Uitgaande oproepe",
+        "none": "Solank geen blokkie gemerk is nie, skep geen oproep outomaties ’n ondersteuningskaartjie nie."
       }
     },
     "qbd": {

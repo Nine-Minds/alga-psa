@@ -2433,7 +2433,9 @@
       "projectTasks": "Projektake",
       "timeAndBilling": "Tyd en rekeningadministrasie",
       "useContactLocation": "Gebruik die kontakpersoon se ligging",
-      "remote": "Op afstand"
+      "remote": "Op afstand",
+      "contactPhone": "Kontakpersoon se telefoonnommer",
+      "clientPhone": "Kliënt se telefoonnommer"
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",

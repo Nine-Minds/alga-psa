@@ -233,6 +233,32 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
+/**
+ * Scalar projection of a contact's phone rows for an existing contact query.
+ * `contacts.*` carries no numbers — they live in contact_phone_numbers — and the
+ * ticket page needs them, so they ride along on the contact row instead of
+ * costing the hottest page another statement
+ * (server/src/test/contract/hotPathQueryBudget.json). The tenant is bound inside
+ * the subquery, which is what keeps it single-shard on Citus.
+ * `entityIdColumn` is an outer query identifier, never a value or SQL expression.
+ */
+function contactPhoneNumbersForEntityQuery(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  entityIdColumn: string
+): Knex.QueryBuilder {
+  return tenantScopedTable(conn, 'contact_phone_numbers as cpn', tenant)
+    .where('cpn.contact_name_id', conn.ref(entityIdColumn))
+    .select(conn.raw(`COALESCE(jsonb_agg(jsonb_build_object(
+      'contact_phone_number_id', cpn.contact_phone_number_id,
+      'phone_number', cpn.phone_number,
+      'extension', cpn.extension,
+      'canonical_type', cpn.canonical_type,
+      'is_default', cpn.is_default,
+      'display_order', cpn.display_order
+    ) ORDER BY cpn.is_default DESC, cpn.display_order ASC), '[]'::jsonb)`));
+}
+
 function tenantLeftJoin(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -941,7 +967,8 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       contactInfo = await tenantScopedTable(trx, 'contacts', tenant)
         .select(
           'contacts.*',
-          displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 'contacts.contact_name_id').as('displayTags')
+          displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 'contacts.contact_name_id').as('displayTags'),
+          contactPhoneNumbersForEntityQuery(trx, tenant, 'contacts.contact_name_id').as('phone_numbers')
         )
         .where({
           contact_name_id: ticket.contact_name_id
@@ -957,6 +984,23 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     }
     if (contactInfo) {
       [contactInfo] = await attachContactLocations(trx, tenant, [contactInfo], (contact) => contact.contact_name_id);
+      // The numbers rode along with the contact row (contactPhoneNumbersForEntityQuery);
+      // the page used to fall through to the client and show the wrong number, or none,
+      // for a contact who has a direct line.
+      const phoneRows: Array<{ phone_number?: string | null; is_default?: boolean | null }> =
+        Array.isArray(contactInfo.phone_numbers) ? contactInfo.phone_numbers : [];
+      contactInfo.phone_numbers = phoneRows;
+      contactInfo.default_phone_number =
+        phoneRows.find((row) => row.is_default)?.phone_number
+        ?? phoneRows[0]?.phone_number
+        ?? null;
+    }
+
+    // `clients` has no phone column: the client-level number is its default
+    // location's, which is what the fallback has to read.
+    if (client) {
+      const defaultLocation = locations.find((location: any) => location.is_default) ?? locations[0];
+      client.phone_no = client.phone_no ?? defaultLocation?.phone ?? null;
     }
 
     const displayTags = {

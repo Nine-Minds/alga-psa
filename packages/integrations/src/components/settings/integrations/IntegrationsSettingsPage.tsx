@@ -31,7 +31,6 @@ import { EmailProviderConfiguration } from '../../email/EmailProviderConfigurati
 import { ProviderCredentialsWorkbench } from './ProviderCredentialsWorkbench';
 import { CalendarEnterpriseIntegrationSettings } from './CalendarEnterpriseIntegrationSettings';
 import { TeamsEnterpriseIntegrationSettings } from './TeamsEnterpriseIntegrationSettings';
-import { TelephonyEnterpriseIntegrationSettings } from './telephony/TelephonyEnterpriseIntegrationSettings';
 import dynamic from 'next/dynamic';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -80,6 +79,25 @@ const HuduIntegrationSettings = dynamic(
   {
     loading: () => (
       <IntegrationLoadingCard i18nKey="integrations.loading.hudu" defaultValue="Loading Hudu integration settings..." />
+    ),
+    ssr: false,
+  }
+);
+
+// Dynamic import for Telephony. Every category's content mounts at once
+// (CustomTabs renders all Tabs.Content, hiding inactive ones with CSS rather
+// than skipping them), so a statically-imported Telephony tree is compiled
+// into this page's own chunk on the very first visit to *any* category —
+// including ones nothing to do with calls. Splitting it the same way as Hudu
+// and Stripe above keeps its growth off that shared path.
+const TelephonyEnterpriseIntegrationSettings = dynamic(
+  () =>
+    import('./telephony/TelephonyEnterpriseIntegrationSettings').then(
+      (mod) => mod.TelephonyEnterpriseIntegrationSettings,
+    ),
+  {
+    loading: () => (
+      <IntegrationLoadingCard i18nKey="integrations.loading.telephony" defaultValue="Loading telephony settings..." />
     ),
     ssr: false,
   }
