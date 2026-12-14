@@ -475,6 +475,14 @@ export const getProjectClientQuickView = withAuth(async (
   if (!client) return null;
   const masked = { ...client } as Record<string, unknown>;
   for (const field of Object.keys(masked)) {
+    if (field === 'properties' && client.properties && typeof client.properties === 'object') {
+      const visibleProperties: Record<string, unknown> = { ...client.properties };
+      for (const property of Object.keys(visibleProperties)) {
+        if (isClientQuickViewFieldHidden(decision, `properties.${property}`)) visibleProperties[property] = null;
+      }
+      masked.properties = visibleProperties;
+      continue;
+    }
     if (isClientQuickViewFieldHidden(decision, field)) masked[field] = null;
   }
   const identitySensitiveImage = isClientQuickViewFieldHidden(decision, 'client_name')
@@ -675,6 +683,17 @@ export const updateProjectClientQuickView = withAuth(async (
 
   const safePatch = { ...updateData } as Record<string, unknown>;
   for (const field of Object.keys(safePatch)) {
+    if (field === 'properties' && safePatch.properties && typeof safePatch.properties === 'object' && !Array.isArray(safePatch.properties)) {
+      const permittedProperties = { ...safePatch.properties as Record<string, unknown> };
+      for (const property of Object.keys(permittedProperties)) {
+        if (isClientQuickViewFieldHidden(authorized.redactedFields, `properties.${property}`)) delete permittedProperties[property];
+      }
+      // updateClient merges this partial JSONB patch with the current stored
+      // object. Omitting redacted keys keeps their latest stored values intact.
+      if (Object.keys(permittedProperties).length) safePatch.properties = permittedProperties;
+      else delete safePatch.properties;
+      continue;
+    }
     if (CLIENT_QUICK_VIEW_READ_ONLY_FIELDS.has(field) || isClientQuickViewFieldHidden(authorized.redactedFields, field)) {
       delete safePatch[field];
     }

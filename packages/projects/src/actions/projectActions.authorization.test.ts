@@ -286,6 +286,51 @@ describe('project action authorization boundaries', () => {
     expect(JSON.stringify(result)).not.toContain('SECRET');
   });
 
+  it('updates visible nested properties while preserving and masking a redacted website', async () => {
+    const stored = { website: 'https://stored.example', industry: 'Old industry', notes: 'keep me' };
+    state.clientRows = [{ client_id: 'c1', properties: stored, url: stored.website, billing_contact_id: null, billing_email: null }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['properties.website'] });
+    state.getQuickViewClient.mockImplementation(async () => ({
+      client_id: 'c1', properties: { ...(state.clientRows[0].properties as object) }, url: state.clientRows[0].url,
+    }));
+    state.updateQuickViewClient.mockImplementation(async (_id: string, patch: any) => {
+      state.clientRows[0].properties = { ...state.clientRows[0].properties, ...patch.properties };
+      state.clientRows[0].url = patch.url ?? state.clientRows[0].url;
+      return { client_id: 'c1' };
+    });
+
+    const initial = await getProjectClientQuickView('c1');
+    expect(initial?.properties).toEqual({ website: null, industry: 'Old industry', notes: 'keep me' });
+
+    const saved = await updateProjectClientQuickView('c1', {
+      properties: { website: 'https://attacker.example', industry: 'Updated industry' },
+    } as any);
+
+    expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
+      properties: { industry: 'Updated industry' },
+    }));
+    expect(state.clientRows[0].properties).toEqual({ website: 'https://stored.example', industry: 'Updated industry', notes: 'keep me' });
+    expect(saved?.properties).toEqual({ website: null, industry: 'Updated industry', notes: 'keep me' });
+    expect(JSON.stringify(saved)).not.toContain('https://stored.example');
+    expect(JSON.stringify(saved)).not.toContain('https://attacker.example');
+    const subsequentRead = await getProjectClientQuickView('c1');
+    expect(subsequentRead?.properties).toEqual({ website: null, industry: 'Updated industry', notes: 'keep me' });
+    expect(JSON.stringify(subsequentRead)).not.toContain('https://stored.example');
+  });
+
+  it('continues to apply unrestricted nested-property edits', async () => {
+    state.clientRows = [{ client_id: 'c1', properties: { industry: 'Old', notes: 'keep' }, billing_contact_id: null, billing_email: null }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: [] });
+    state.getQuickViewClient.mockImplementation(async () => ({ client_id: 'c1', properties: state.clientRows[0].properties }));
+    state.updateQuickViewClient.mockImplementation(async (_id: string, patch: any) => {
+      state.clientRows[0].properties = { ...state.clientRows[0].properties, ...patch.properties };
+      return { client_id: 'c1' };
+    });
+
+    await updateProjectClientQuickView('c1', { properties: { industry: 'Updated', custom: 'value' } } as any);
+    expect(state.clientRows[0].properties).toEqual({ industry: 'Updated', notes: 'keep', custom: 'value' });
+  });
+
   it('requires client:update before the quick-view mutation runs', async () => {
     state.permission.mockImplementation(async (_user: unknown, resource: string, action: string) =>
       resource !== 'client' || action !== 'update');
