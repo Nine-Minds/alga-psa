@@ -1533,7 +1533,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     setVisibleColumnIds((prev) => {
       if (prev.includes('held_by') && prev.includes('due')) return prev;
       const withoutHeld = prev.filter((key) => key !== 'held_by' && key !== 'due' && key !== 'contact_name');
-      const anchor = ['client_name', 'name'].map((key) => withoutHeld.indexOf(key)).find((index) => index !== -1);
+      const anchor = ['client_name', 'name'].map((key) => withoutHeld.findIndex((column) => column === key)).find((index) => index !== -1);
       const actionsIndex = withoutHeld.indexOf('actions');
       const at = anchor !== undefined ? anchor + 1 : actionsIndex === -1 ? withoutHeld.length : actionsIndex;
       return [...withoutHeld.slice(0, at), 'held_by', 'due', ...withoutHeld.slice(at)];
