@@ -2091,5 +2091,31 @@
       "reactivated": "Preisliste erstellt.",
       "withdrawn": "Preisliste zurückgezogen."
     }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay is not enabled for this account.",
+      "permissionDenied": "Permission denied: algapay:manage_connection is required.",
+      "invalidInput": "Invalid request.",
+      "not_found": "AlgaPay connection not found.",
+      "no_credentials": "The AlgaPay connection has no credentials. Start or reauthorize the connection.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "invalid_state": "This action is not allowed in the current connection state.",
+      "identity_mismatch": "The AlgaPay connection does not match this installation.",
+      "not_connected": "AlgaPay is not connected.",
+      "connection_unusable": "The AlgaPay connection is not usable for this operation.",
+      "remote_revoke_pending": "The previous AlgaPay connection still has a pending remote disconnect.",
+      "no_default_merchant": "No active default AlgaPay merchant is configured for this account.",
+      "mapping_not_active": "This merchant mapping is not active.",
+      "transfer_reconciliation_pending": "An installation transfer is pending reconciliation.",
+      "immutable_routing": "Existing delegated invoices cannot be re-routed to another merchant or connection.",
+      "missing_grant": "The AlgaPay connection does not hold the required permission grant.",
+      "capability_disabled": "The requested AlgaPay capability is not enabled for this merchant.",
+      "stale_writer_generation": "This installation has been superseded by a newer authorized writer. Complete installation transfer and reconciliation.",
+      "connection_revoked": "This AlgaPay connection has been revoked.",
+      "notConfigured": "AlgaPay is not configured for this installation.",
+      "remote": "AlgaPay could not be reached or refused the request. No changes were made.",
+      "failed": "The AlgaPay action failed."
+    }
   }
 }

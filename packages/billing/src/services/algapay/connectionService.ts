@@ -106,6 +106,8 @@ export interface AlgaPayConnectionView {
   revokedAt: string | null;
   /** Fees AlgaPay last advertised; null until approval completes. */
   feeSchedule: AlgaPayFeeScheduleView | null;
+  /** Independent AlgaPay merchant console URL advertised on GET /connections/current. */
+  consoleUrl: string | null;
   /** Last known writer generation synced from AlgaPay (null before approval completes). */
   writerGeneration: number | null;
   /** Active transfer stage if an installation transfer / writer rotation is in progress. */
@@ -317,6 +319,7 @@ export function mapConnectionCurrentToPatch(
     terms: { ...current.active_terms_reference },
     degraded_reason: current.health.degraded_reason ?? null,
     fee_schedule: current.fee_schedule ? structuredClone(current.fee_schedule) : null,
+    console_url: current.console_url ?? null,
   };
   const patch: AlgapayConnectionPatch = {
     status,
@@ -371,6 +374,7 @@ export function toConnectionView(row: AlgapayConnectionRow): AlgaPayConnectionVi
     remoteRevokeDetail: caps.remote_revoke_pending?.detail ?? null,
     revokedAt: row.revoked_at ? new Date(row.revoked_at).toISOString() : null,
     feeSchedule: toFeeScheduleView(caps.fee_schedule),
+    consoleUrl: typeof caps.console_url === 'string' && caps.console_url.length > 0 ? caps.console_url : null,
     writerGeneration: typeof caps.writer_generation === 'number' ? caps.writer_generation : null,
     transferState: caps.transfer?.state ?? null,
     writerFenced: !!caps.writer_fenced,

@@ -52,7 +52,8 @@
       "serviceTypes": "Types de service",
       "serviceCategories": "Catégories de service",
       "serviceCatalog": "Services",
-      "products": "Produits"
+      "products": "Produits",
+      "payments": "Paiements"
     }
   },
   "overview": {
@@ -826,5 +827,223 @@
     "row": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facture à chaque période {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facturerait à chaque période {{cycle}}",
     "more": "et {{count}} de plus"
+  },
+  "payments": {
+    "header": {
+      "title": "AlgaPay payments",
+      "description": "Manage your AlgaPay merchant connection, review capabilities and processing fees, and select the default merchant for future obligations."
+    },
+    "states": {
+      "accessDeniedTitle": "Access denied",
+      "accessDeniedDescription": "You do not have permission to manage AlgaPay payment connections."
+    },
+    "status": {
+      "ready": "Ready",
+      "pendingAuthorization": "Pending authorization",
+      "pendingRequirements": "Pending requirements",
+      "restricted": "Restricted",
+      "offline": "Offline",
+      "disconnected": "Disconnected"
+    },
+    "verificationState": {
+      "unverified": "Unverified",
+      "pending": "Pending verification",
+      "verified": "Verified",
+      "restricted": "Restricted",
+      "rejected": "Rejected"
+    },
+    "badges": {
+      "stale": "Stale"
+    },
+    "meta": {
+      "lastSync": "Last synced {{date}}",
+      "neverSynced": "Not synced yet",
+      "revokedAt": "Disconnected {{date}}",
+      "supportedCurrencies": "Currencies: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Start hosted onboarding",
+      "connectAlgaPay": "Connect AlgaPay",
+      "starting": "Starting onboarding...",
+      "checkStatus": "Check status",
+      "checkTransferStatus": "Check transfer status",
+      "restartOnboarding": "Restart onboarding",
+      "startNewOnboardingLink": "Generate new approval link",
+      "refreshStatus": "Refresh status",
+      "openMerchantConsole": "Open Merchant Console",
+      "disconnect": "Disconnect",
+      "resumeVerification": "Resume verification",
+      "resolveRequirements": "Reauthorize and resolve requirements",
+      "reauthorize": "Reauthorize connection",
+      "startWriterRotation": "Start transfer / writer rotation",
+      "restartTransfer": "Restart transfer",
+      "reconcileTransfer": "Reconcile transfer",
+      "reconciling": "Reconciling..."
+    },
+    "onboarding": {
+      "title": "Connect AlgaPay",
+      "reconnectTitle": "Connect AlgaPay",
+      "subtitle": "Review scope, data sharing, and payment methods before starting hosted onboarding with AlgaPay.",
+      "terms": {
+        "title": "Terms and scope",
+        "body": "AlgaPay handles post-invoice payment collection while AlgaPSA remains the sole invoice author. No processor keys or public appliance URL are required. Enrollment is opt-in with no retroactive invoice publication."
+      },
+      "dataSharing": {
+        "title": "Data sharing",
+        "body": "Only the minimum invoice summary is shared by default. Contact details and invoice descriptions are configured separately, PDF transfer requires explicit opt-in, and structured line items are never shared."
+      },
+      "methods": {
+        "title": "Payment methods and fees",
+        "body": "Supports online ACH debit and card collection. Merchant-specific processing rates and supported currencies are loaded from AlgaPay once your connection is approved."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Complete hosted onboarding in AlgaPay",
+      "reauthorizeTitle": "Complete authorization in AlgaPay",
+      "transferTitle": "Approve installation transfer in AlgaPay",
+      "description": "Open the single-use AlgaPay approval link in a new tab to approve this connection. This screen checks for updates automatically.",
+      "expiresAt": "Link expires {{date}}",
+      "openLink": "Open AlgaPay approval"
+    },
+    "pendingAuthorization": {
+      "title": "AlgaPay onboarding",
+      "awaitingTitle": "Awaiting merchant approval",
+      "awaitingBody": "Finish approving the connection in AlgaPay, then select Check status to complete setup.",
+      "expiredTitle": "Onboarding link expired",
+      "expiredBody": "The previous AlgaPay approval link expired before authorization completed. Restart onboarding to generate a fresh single-use link.",
+      "abandonedTitle": "Onboarding was cancelled",
+      "abandonedBody": "The previous onboarding session was abandoned before approval. Restart onboarding whenever you are ready to connect."
+    },
+    "pendingRequirements": {
+      "title": "Additional verification required",
+      "description": "Complete the remaining verification requirements in AlgaPay before live payment collection can begin."
+    },
+    "restricted": {
+      "title": "Merchant account restricted",
+      "description": "New payment collection attempts are paused while this merchant connection is restricted."
+    },
+    "offline": {
+      "title": "AlgaPay connection is offline",
+      "description": "This installation cannot currently reach AlgaPay or its credentials need reauthorization. Displayed capabilities and fees are stale.",
+      "writerFencedTitle": "Installation superseded by a newer writer",
+      "writerFencedBody": "This installation was fenced because a newer authorized writer is active for this merchant. Start writer rotation and reconcile existing references before publishing new requests."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Installation transfer awaiting approval",
+      "awaitingApprovalBody": "Approve the installation transfer in AlgaPay, then check transfer status to proceed to reconciliation.",
+      "reconciliationPendingTitle": "Transfer reconciliation required",
+      "reconciliationPendingBody": "Installation transfer approval is complete. Reconcile existing payment requests from AlgaPay before allowing outbound writes."
+    },
+    "disconnected": {
+      "title": "AlgaPay connection",
+      "historyPreserved": "New AlgaPay collection attempts are blocked. Existing financial history, invoices, and allocations are preserved."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Remote disconnect pending confirmation",
+      "pendingBody": "Local access is blocked while waiting for AlgaPay to confirm revocation. Reconnecting is blocked until disconnect completes.",
+      "reconciliationTitle": "Remote disconnect needs reconciliation",
+      "reconciliationBody": "Local access is blocked, but remote revocation at AlgaPay is unconfirmed. Reconnecting is blocked until disconnect is reconciled.",
+      "reconciliationGuidance": "Verify the connection status in the AlgaPay Merchant Console as an authorized administrator, then retry verification.",
+      "cleanupTitle": "Disconnect confirmed — credential cleanup pending",
+      "cleanupBody": "AlgaPay confirmed this connection is revoked. Finish removing the local credentials before reconnecting.",
+      "retryDisconnect": "Retry disconnect",
+      "retryVerification": "Retry verification",
+      "finishCleanup": "Finish cleanup"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay did not recognize the connection identifier during disconnect verification.",
+      "remote_refused_connection_revoked": "AlgaPay refused access because the connection appears revoked, but did not return a signed confirmation.",
+      "credentials_missing": "Local credentials are missing, so this installation cannot verify remote revocation automatically.",
+      "refresh_failed": "Stored credentials could not be refreshed to confirm disconnect with AlgaPay.",
+      "transport_failure": "AlgaPay could not be reached while confirming the disconnect.",
+      "malformed_response": "AlgaPay returned an unexpected response while verifying disconnect.",
+      "identity_mismatch": "The remote disconnect response did not match this installation and tenant identity.",
+      "not_revoked": "AlgaPay did not confirm a revoked state with a valid revocation timestamp.",
+      "remote_rejected": "AlgaPay rejected the disconnect confirmation request.",
+      "unknown": "Remote disconnect could not be confirmed automatically. Reconcile directly in the Merchant Console before retrying."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "This installation was superseded by a newer authorized writer.",
+      "credentials_rejected": "AlgaPay rejected the stored credentials. Reauthorize the connection.",
+      "connection_revoked": "This connection was revoked at AlgaPay.",
+      "verification_required": "Additional merchant verification is required.",
+      "account_restricted": "The merchant account is currently restricted.",
+      "compliance_hold": "The merchant account is under compliance review.",
+      "service_unavailable": "AlgaPay is temporarily unavailable.",
+      "network_error": "Could not reach AlgaPay over the network."
+    },
+    "requirements": {
+      "bank_account": "Connect a settlement bank account",
+      "business_verification": "Complete business verification",
+      "tax_id": "Verify tax identification details",
+      "beneficial_owners": "Confirm beneficial owners",
+      "identity_document": "Provide identity verification",
+      "terms_acceptance": "Accept updated merchant terms"
+    },
+    "capabilities": {
+      "title": "Enabled capabilities and terms",
+      "achDebit": "Online ACH debit",
+      "card": "Card payments",
+      "autopay": "Autopay",
+      "delegatedDelivery": "Delegated invoice delivery",
+      "pdfTransfer": "Invoice PDF transfer",
+      "refunds": "Refunds",
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "terms": {
+      "version": "Terms {{version}}",
+      "acceptedAt": "Accepted {{date}}"
+    },
+    "fees": {
+      "title": "Fee schedule",
+      "unavailable": "Fees unavailable. Rates will appear once AlgaPay publishes an active fee schedule.",
+      "staleNotice": "Showing the last synced fee schedule. Refresh when the connection is back online.",
+      "cardLabel": "Card processing",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "ACH debit",
+      "returnFeeLabel": "Return fee",
+      "disputeFeeLabel": "Dispute fee",
+      "zeroFeeFormatted": "{{amount}} (no fee)",
+      "version": "Schedule {{version}}",
+      "effectiveAt": "Effective {{date}}"
+    },
+    "merchants": {
+      "title": "Default merchant",
+      "futureOnlyNote": "Switching the default merchant applies to future obligations only. Existing delegated invoices stay pinned to their original merchant and connection.",
+      "unnamedMerchant": "Connected merchant",
+      "defaultBadge": "Default",
+      "selectorAriaLabel": "Select default AlgaPay merchant",
+      "saveDefault": "Set as default merchant",
+      "status": {
+        "active": "Active",
+        "transferring": "Transferring",
+        "retired": "Retired",
+        "unavailable": "Unavailable"
+      }
+    },
+    "console": {
+      "independentNote": "The independent Merchant Console uses its own sign-in and access checks."
+    },
+    "disconnectDialog": {
+      "title": "Disconnect AlgaPay?",
+      "description": "Disconnecting immediately blocks new AlgaPay collection attempts from this installation.",
+      "descriptionNamed": "Disconnecting {{merchant}} immediately blocks new AlgaPay collection attempts from this installation.",
+      "historyPreserved": "Existing financial history, invoice records, and allocations are preserved. Any in-flight payments remain available for reconciliation.",
+      "cancel": "Cancel",
+      "confirm": "Disconnect AlgaPay",
+      "disconnecting": "Disconnecting..."
+    },
+    "notices": {
+      "refreshed": "Connection status refreshed.",
+      "staleSnapshot": "The latest refresh failed. Showing the last synced capabilities and fee schedule as stale.",
+      "transferReconciled": "Installation transfer reconciled. Outbound collection is unblocked.",
+      "disconnectCompleted": "Disconnect confirmed and local credentials cleaned up.",
+      "defaultMerchantUpdated": "Default merchant updated for future obligations."
+    },
+    "errors": {
+      "title": "Action could not be completed",
+      "generic": "The AlgaPay action could not be completed. Please try again."
+    }
   }
 }

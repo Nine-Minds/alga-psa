@@ -75,7 +75,8 @@
       "taxRates": "Steuern",
       "usageTracking": "Nutzungsverfolgung",
       "reports": "Berichte",
-      "accountingExports": "Buchhaltungsexporte"
+      "accountingExports": "Buchhaltungsexporte",
+      "payments": "Zahlungen"
     },
     "schedule": "Zeitplan",
     "technicianDispatch": "Techniker-Dispatch",

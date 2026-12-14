@@ -112,6 +112,8 @@ export interface AlgapayConnectionStateJson {
     return_fee: number;
     dispute_fee: number;
   } | null;
+  /** Independent AlgaPay merchant console URL last advertised by GET /connections/current. */
+  console_url?: string | null;
   [key: string]: unknown;
 }
 
