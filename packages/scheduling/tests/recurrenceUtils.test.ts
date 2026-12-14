@@ -493,46 +493,47 @@ describe('bounded recurrence generation', () => {
   const endless = makeEntry({ is_recurring: true, scheduled_start: new Date('1970-01-01T09:00:00Z'),
     scheduled_end: new Date('1970-01-01T10:00:00Z'), recurrence_pattern: makePattern({ startDate: new Date('1970-01-01T00:00:00Z') }) });
 
-  it.each([
-    ['daily interval alignment and large COUNT', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), interval: 3, count: 100000 })],
-    ['daily weekday filter and large COUNT', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), interval: 2, daysOfWeek: [0, 2, 4], count: 100000 })],
-    ['weekly interval and week boundary', makePattern({ frequency: 'weekly', startDate: new Date('2020-01-08T00:00:00Z'), interval: 2, daysOfWeek: [0, 3] })],
-    ['weekly COUNT across interval weeks', makePattern({ frequency: 'weekly', startDate: new Date('2020-01-08T00:00:00Z'), interval: 2, daysOfWeek: [0, 3], count: 100000 })],
-    ['weekly COUNT beginning mid-week', makePattern({ frequency: 'weekly', startDate: new Date('2026-11-04T00:00:00Z'), daysOfWeek: [0, 3], count: 1 })],
-    ['daily UNTIL', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, endDate: new Date('2026-11-20T00:00:00Z') })],
-    ['daily COUNT ordinal', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, count: 2000 })],
-    ['daily COUNT with month selector', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 100000, monthOfYear: 11 })],
-    ['daily COUNT with day selector', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 100000, dayOfMonth: 1 })],
-    ['daily COUNT ending within a selected month', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 250, monthOfYear: 11 })],
-    ['daily COUNT exhausted before a selected day', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 106, dayOfMonth: 1 })],
-    ['daily COUNT ending on a selected day', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 107, dayOfMonth: 1 })],
-    ['negative month days and interval phase', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), count: 100000, interval: 3, dayOfMonth: -1 })],
-    ['calendar selectors with weekday and interval phase', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), count: 100000, interval: 3, monthOfYear: 11, daysOfWeek: [0, 2, 4] })],
-    ['leap-century COUNT exhaustion', makePattern({ startDate: new Date('1896-01-01T00:00:00Z'), count: 2, monthOfYear: 2, dayOfMonth: 29 })],
-    ['exclusions', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, exceptions: [new Date('2026-11-03T00:00:00Z')] })],
-    ['timezone boundary dates', makePattern({ frequency: 'weekly', startDate: new Date('2024-03-03T00:00:00Z'), daysOfWeek: [0] })],
-  ])('matches rrule.between exactly for %s', (_name, pattern) => {
-    const entry = { ...endless, scheduled_start: new Date(pattern.startDate),
-      scheduled_end: new Date(new Date(pattern.startDate).getTime() + 60 * 60 * 1000), recurrence_pattern: pattern };
-    const start = new Date('2026-11-01T00:00:00');
-    const end = new Date('2026-11-30T00:00:00');
-    const dtstart = new Date(pattern.startDate);
-    dtstart.setHours(0, 0, 0, 0);
-    let until: Date | undefined;
-    if (pattern.endDate) { until = new Date(pattern.endDate); until.setHours(23, 59, 59, 999); }
-    const rule = new RRule({
-      freq: RRule[pattern.frequency.toUpperCase() as 'DAILY' | 'WEEKLY'], interval: pattern.interval, dtstart, until, count: pattern.count,
-      byweekday: pattern.daysOfWeek?.map(day => [RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR, RRule.SA, RRule.SU][day]),
-      bymonthday: pattern.dayOfMonth, bymonth: pattern.monthOfYear,
+  describe.each([false, true])('rrule equivalence (all-day: %s)', (allDay) => {
+    it.each([
+      ['daily interval alignment and large COUNT', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), interval: 3, count: 100000 })],
+      ['daily weekday filter and large COUNT', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), interval: 2, daysOfWeek: [0, 2, 4], count: 100000 })],
+      ['weekly interval and week boundary', makePattern({ frequency: 'weekly', startDate: new Date('2020-01-08T00:00:00Z'), interval: 2, daysOfWeek: [0, 3] })],
+      ['weekly COUNT across interval weeks', makePattern({ frequency: 'weekly', startDate: new Date('2020-01-08T00:00:00Z'), interval: 2, daysOfWeek: [0, 3], count: 100000 })],
+      ['weekly COUNT beginning mid-week', makePattern({ frequency: 'weekly', startDate: new Date('2026-11-04T00:00:00Z'), daysOfWeek: [0, 3], count: 1 })],
+      ['daily UNTIL', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, endDate: new Date('2026-11-20T00:00:00Z') })],
+      ['daily COUNT ordinal', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, count: 2000 })],
+      ['daily COUNT with month selector', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 100000, monthOfYear: 11 })],
+      ['daily COUNT with day selector', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 100000, dayOfMonth: 1 })],
+      ['daily COUNT ending within a selected month', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 250, monthOfYear: 11 })],
+      ['daily COUNT exhausted before a selected day', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 106, dayOfMonth: 1 })],
+      ['daily COUNT ending on a selected day', makePattern({ startDate: new Date('2018-01-01T00:00:00Z'), count: 107, dayOfMonth: 1 })],
+      ['negative month days and interval phase', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), count: 100000, interval: 3, dayOfMonth: -1 })],
+      ['calendar selectors with weekday and interval phase', makePattern({ startDate: new Date('2018-01-03T00:00:00Z'), count: 100000, interval: 3, monthOfYear: 11, daysOfWeek: [0, 2, 4] })],
+      ['leap-century COUNT exhaustion', makePattern({ startDate: new Date('1896-01-01T00:00:00Z'), count: 2, monthOfYear: 2, dayOfMonth: 29 })],
+      ['exclusions', makePattern({ startDate: new Date('2020-01-01T00:00:00Z'), interval: 2, exceptions: [new Date('2026-11-03T00:00:00Z')] })],
+      ['timezone boundary dates', makePattern({ frequency: 'weekly', startDate: new Date('2024-03-03T00:00:00Z'), daysOfWeek: [0] })],
+    ])('matches rrule.between exactly for %s', (_name, pattern) => {
+      const entry = { ...endless, is_all_day: allDay, scheduled_start: new Date(pattern.startDate),
+        scheduled_end: new Date(new Date(pattern.startDate).getTime() + 60 * 60 * 1000), recurrence_pattern: { ...pattern, timeZone: 'UTC' } };
+      const start = new Date('2026-11-01T00:00:00Z');
+      const end = new Date('2026-11-30T00:00:00Z');
+      const dtstart = new Date(pattern.startDate);
+      dtstart.setUTCHours(0, 0, 0, 0);
+      let until: Date | undefined;
+      if (pattern.endDate) { until = new Date(pattern.endDate); until.setUTCHours(23, 59, 59, 999); }
+      const rule = new RRule({
+        freq: RRule[pattern.frequency.toUpperCase() as 'DAILY' | 'WEEKLY'], interval: pattern.interval, dtstart, until, count: pattern.count,
+        byweekday: pattern.daysOfWeek?.map(day => [RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR, RRule.SA, RRule.SU][day]),
+        bymonthday: pattern.dayOfMonth, bymonth: pattern.monthOfYear,
+      });
+      const rangeStart = new Date(start); rangeStart.setUTCHours(0, 0, 0, 0); rangeStart.setUTCSeconds(rangeStart.getUTCSeconds() - 1);
+      const rangeEnd = new Date(end); rangeEnd.setUTCHours(23, 59, 59, 999);
+      const expected = rule.between(rangeStart, rangeEnd, true)
+        .filter(date => !pattern.exceptions?.some(exception => new Date(exception).toISOString().slice(0, 10) === date.toISOString().slice(0, 10)))
+        .map(date => date.toISOString());
+      const actual = generateOccurrences(entry, start, end, { includeMaster: true, maxOccurrences: 1000 }).map(date => date.toISOString());
+      expect(actual).toEqual(expected);
     });
-    const rangeStart = new Date(start); rangeStart.setHours(0, 0, 0, 0); rangeStart.setSeconds(rangeStart.getSeconds() - 1);
-    const rangeEnd = new Date(end); rangeEnd.setHours(23, 59, 59, 999);
-    const expected = rule.between(rangeStart, rangeEnd, true)
-      .map(day => applyTimeToDate(day, entry.scheduled_start))
-      .filter(date => !pattern.exceptions?.some(exception => new Date(exception).toISOString().slice(0, 10) === date.toISOString().slice(0, 10)))
-      .map(date => date.toISOString());
-    const actual = generateOccurrences(entry, start, end, { includeMaster: true, maxOccurrences: 1000 }).map(date => date.toISOString());
-    expect(actual).toEqual(expected);
   });
 
   it('seeks old daily series without charging periods before the requested window', () => {

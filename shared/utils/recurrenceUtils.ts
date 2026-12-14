@@ -28,7 +28,7 @@ function formatDateString(date: Date, utc = false): string {
   const year = utc ? date.getUTCFullYear() : date.getFullYear();
   const month = String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0');
   const day = String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${String(year).padStart(4, '0')}-${month}-${day}`;
 }
 
 /**
@@ -616,73 +616,14 @@ export function generateOccurrences(
       if (maxOccurrences < 1) throw new RecurrenceOccurrenceLimitError(maxOccurrences, 0);
       return [new Date(entry.scheduled_start)];
     }
-    const pattern = entry.recurrence_pattern;
+    const series = compileScheduleRecurrence(entry);
+    if (!series || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
+      return [new Date(entry.scheduled_start)];
+    }
     const recurrenceWork = workBudget ?? { remaining: maxOccurrences };
-    const allDay = entry.is_all_day === true;
-
-    // Validate and normalize start date
-    const dtstart = new Date(pattern.startDate);
-    if (isNaN(dtstart.getTime())) {
-      console.error('[generateOccurrences] Invalid start date:', pattern.startDate);
-      return [new Date(entry.scheduled_start)];
-    }
-    if (allDay) dtstart.setUTCHours(0, 0, 0, 0);
-    else dtstart.setHours(0, 0, 0, 0);
-
-    // If end date exists, validate and normalize it
-    let until: Date | undefined;
-    if (pattern.endDate) {
-      until = new Date(pattern.endDate);
-      if (isNaN(until.getTime())) {
-        console.error('[generateOccurrences] Invalid end date:', pattern.endDate);
-        return [new Date(entry.scheduled_start)];
-      }
-      if (allDay) until.setUTCHours(23, 59, 59, 999);
-      else until.setHours(23, 59, 59, 999);
-    }
-
-    // Create RRule with error handling for frequency
-    const freqKey = pattern.frequency.toUpperCase() as keyof typeof RRule;
-    if (!(freqKey in RRule)) {
-      console.error('[generateOccurrences] Invalid frequency:', pattern.frequency);
-      return [new Date(entry.scheduled_start)];
-    }
-    const rrule = new RRule({
-      freq: RRule[freqKey] as Frequency,
-      interval: pattern.interval,
-      dtstart,
-      until,
-      byweekday: pattern.daysOfWeek?.map((day): Weekday => {
-        const days = 'MO TU WE TH FR SA SU'.split(' ');
-        if (day < 0 || day >= days.length) {
-          console.error('[generateOccurrences] Invalid day of week:', day);
-          return RRule.MO;
-        }
-        return RRule[days[day] as keyof typeof RRule] as Weekday;
-      }),
-      bymonthday: pattern.dayOfMonth,
-      bymonth: pattern.monthOfYear,
-      count: pattern.count
-    });
-
-    // Normalize and validate range dates
-    const rangeStart = new Date(start);
-    if (isNaN(rangeStart.getTime())) {
-      console.error('[generateOccurrences] Invalid range start date:', start);
-      return [new Date(entry.scheduled_start)];
-    }
-    if (allDay) rangeStart.setUTCHours(0, 0, 0, 0);
-    else rangeStart.setHours(0, 0, 0, 0);
-    if (allDay) rangeStart.setTime(rangeStart.getTime() - 1000);
-    else rangeStart.setSeconds(rangeStart.getSeconds() - 1);
-
-    const rangeEnd = new Date(end);
-    if (isNaN(rangeEnd.getTime())) {
-      console.error('[generateOccurrences] Invalid range end date:', end);
-      return [new Date(entry.scheduled_start)];
-    }
-    if (allDay) rangeEnd.setUTCHours(23, 59, 59, 999);
-    else rangeEnd.setHours(23, 59, 59, 999);
+    const rangeStart = series.dayOf(start);
+    const rangeEnd = series.dayOf(end);
+    if (series.until && series.until < rangeStart) return [];
 
     // The upstream callback is invoked only for dates surviving BY* filters.
     // Iterate with a period charge so even empty/sparse rules stop within the
@@ -705,7 +646,7 @@ export function generateOccurrences(
       getValue: () => baseOccurrences,
     };
     try {
-      iterateRRuleBounded(rrule.options, result, () => {
+      iterateRRuleBounded(series.rule.options, result, () => {
         if (recurrenceWork.remaining <= 0) {
           traversalExceeded = true;
           throw new RecurrencePeriodLimitError();
@@ -717,69 +658,10 @@ export function generateOccurrences(
     }
     if (traversalExceeded) throw new RecurrenceOccurrenceLimitError(visitLimit, occurrencesVisited);
 
-    // Validate and get the original time
-    const originalTime = new Date(entry.scheduled_start);
-    if (isNaN(originalTime.getTime())) {
-      console.error('[generateOccurrences] Invalid scheduled start time:', entry.scheduled_start);
-      return baseOccurrences;
-    }
-
-    // Filter out the master entry's start date and apply the original time to each occurrence
-    const masterStartDate = new Date(entry.scheduled_start);
-    const occurrencesWithTime = baseOccurrences
-      .filter((date): boolean => {
-        const dateStr = date.toISOString().split('T')[0];
-        const masterStr = masterStartDate.toISOString().split('T')[0];
-        return options?.includeMaster === true || dateStr !== masterStr;
-      })
-      .map((date): Date => allDay ? new Date(date.setUTCHours(0, 0, 0, 0)) : applyTimeToDate(date, originalTime));
-
-    // Apply exceptions with validation
-    let filteredOccurrences = occurrencesWithTime;
-    if (pattern.exceptions && Array.isArray(pattern.exceptions)) {
-      try {
-        const validExceptions = pattern.exceptions
-          .map((d): Date | null => {
-            try {
-              const date = d instanceof Date ? d : new Date(d);
-              if (isNaN(date.getTime())) {
-                return null;
-              }
-              return date;
-            } catch {
-              return null;
-            }
-          })
-          .filter((d): d is Date => d !== null);
-
-        const exceptionDates = validExceptions.map((d): string => d.toISOString().split('T')[0]);
-
-        filteredOccurrences = occurrencesWithTime.filter((date: Date): boolean => {
-          const dateStr = date.toISOString().split('T')[0];
-          return !exceptionDates.includes(dateStr);
-        });
-      } catch (error) {
-        console.error('[generateOccurrences] Error processing exceptions:', error);
-      }
-    }
-
-    // Filter out holidays (unified holidays table - used by SLA and scheduling)
-    if (options?.holidays && options.holidays.length > 0) {
-      filteredOccurrences = filteredOccurrences.filter(
-        (date: Date): boolean => !isHolidayDate(date, options.holidays!, allDay)
-      );
-    }
-
-    // Typed exceptions are used for exact occurrence edits and imported EXDATE
-    // values. The bounded calendar path must honor them just like the legacy
-    // date-only exception list above.
-    if (pattern.occurrenceExceptions?.length) {
-      const { dayOf } = scheduleCalendar(entry);
-      filteredOccurrences = filteredOccurrences.filter((date) =>
-        !compileExceptionMatcher(pattern)(date, dayOf(date))
-      );
-    }
-    return filteredOccurrences;
+    return baseOccurrences.flatMap((day) => {
+      const occurrence = series.occurrence(day, options);
+      return occurrence ? [occurrence] : [];
+    });
   } catch (error) {
     if (error instanceof RecurrenceOccurrenceLimitError) throw error;
     console.error('[generateOccurrences] Unexpected error:', error);

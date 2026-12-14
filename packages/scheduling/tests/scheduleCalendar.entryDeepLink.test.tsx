@@ -425,7 +425,7 @@ describe('ScheduleCalendar ?entryId= deep link', () => {
       expect(rangeStarts()).toContain(apr13);
     });
     // The dialog edits the occurrence, not the series: its start is the occurrence and it is not the master.
-    expect((document.getElementById('scheduled_start') as HTMLInputElement).value).toBe('2031-04-14T15:00:00.000Z');
+    await waitFor(() => expect((document.getElementById('scheduled_start') as HTMLInputElement | null)?.value).toBe('2031-04-14T15:00:00.000Z'));
   });
 
   it.each([

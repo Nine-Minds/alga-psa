@@ -77,6 +77,7 @@ type ScheduleActionError = ActionMessageError | ActionPermissionError;
 
 function scheduleActionErrorMessage(error: unknown, fallback: string): string {
   // Provider-side errors are matched by discriminator; native code never imports the provider package.
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return error.message;
   if (error instanceof Error && (error.name === 'NativeScheduleError' || error.name === 'NativeScheduleRelationError' || error.name === 'NativeScheduleLimitError')) return error.message;
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
 
@@ -184,7 +185,12 @@ export const getScheduleEntries = withAuth(async (
     const current = await scheduleSeam.delegate(tenant, p => p.readSchedules(db, tenant, () => resolveSharedWorkBrowserActor(user, tenant), {
       calendar: { start: rangeStart.toISOString(), end: rangeEnd.toISOString(), technicianIds, calendarIds, afterEntryId },
     }));
-    if (current.handled) return { success: true, entries: current.entries.map(nativeScheduleView), hasMore: current.hasMore, nextCursor: current.nextCursor };
+    if (current.handled) {
+      const entries = current.entries.length === 0 ? [] : await withTransaction(db, async (trx: Knex.Transaction) =>
+        maskEntriesOutsideReadScope(trx, await createScheduleEntryReadScope(trx, tenant, user),
+          current.entries.map(nativeScheduleView), delegatedViewAccess(user.user_id)));
+      return { success: true, entries, hasMore: current.hasMore, nextCursor: current.nextCursor };
+    }
 
     const canRead = await hasPermission(user, 'user_schedule', 'read', db);
     if (!canRead) {
@@ -268,7 +274,9 @@ export const getScheduleEntries = withAuth(async (
       }
       if (candidates.hasMore && !outputBoundaryHasMore) cursorPosition = { entryId: candidates.entries[candidates.entries.length - 1].entry_id };
       const hasMore = outputBoundaryHasMore || (candidates.hasMore && projected.length < 2000);
-      return { entries: projected, hasMore, nextCursor: hasMore && cursorPosition ? createScheduleReadCursor(scope, cursorPosition) : null };
+      const entries = projected.length === 0 ? [] : await maskEntriesOutsideReadScope(
+        trx, await createScheduleEntryReadScope(trx, tenant, user), projected, access);
+      return { entries, hasMore, nextCursor: hasMore && cursorPosition ? createScheduleReadCursor(scope, cursorPosition) : null };
     });
 
     return { success: true, ...page };
@@ -1422,7 +1430,9 @@ export const getScheduleEntryById = withAuth(async (
         return maskEntry(selected, access);
       }
 
-      return { ...selected, access: 'full', can_edit: decision.canEdit };
+      const [masked] = await maskEntriesOutsideReadScope(trx, await createScheduleEntryReadScope(trx, tenant, user),
+        [{ ...selected, access: 'full', can_edit: decision.canEdit }], access);
+      return masked;
     });
   } catch (error) {
     console.error('Error fetching schedule entry by ID:', error);

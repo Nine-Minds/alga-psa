@@ -22,17 +22,19 @@ function section(source: string, startMarker: string, endMarker: string): string
 }
 
 describe('schedule reads mask work items the viewer may not read', () => {
-  it('getScheduleEntries bounds native reads and delegates authorization to the provider', () => {
+  it('getScheduleEntries bounds both read paths and masks each page through the viewer read scope', () => {
     const body = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
     expect(body).toContain('validateCalendarRange(start, end)');
     expect(body).toContain('p.readSchedules(');
     expect(body).toContain('current.entries.map(nativeScheduleView)');
     expect(body).toContain('limit: 500');
+    expect(body.match(/maskEntriesOutsideReadScope\(/g)).toHaveLength(2);
+    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2);
   });
 
-  it('getScheduleEntryById masks delegated entries through the shared read scope', () => {
+  it('getScheduleEntryById masks native and delegated entries through the shared read scope', () => {
     const body = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(1);
+    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2);
     expect(body).toContain('maskEntriesOutsideReadScope(');
     expect(body).toContain('await createScheduleEntryReadScope(trx, tenant, user)');
     expect(body).toContain('delegatedViewAccess(user.user_id)');
@@ -81,6 +83,7 @@ describe('ticket lookups and work item search apply ticket read narrowing', () =
     const delegatedById = section(byId, 'if (current.handled)', 'const canRead');
     expect(delegatedList).toContain('p.readSchedules(');
     expect(delegatedList).toContain('current.entries.map(nativeScheduleView)');
+    expect(delegatedList).toContain('maskEntriesOutsideReadScope(');
     expect(delegatedById).toContain('maskEntriesOutsideReadScope(');
     expect(delegatedById).toContain('delegatedViewAccess(user.user_id)');
   });

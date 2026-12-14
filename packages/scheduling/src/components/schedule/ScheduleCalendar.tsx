@@ -653,9 +653,9 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
     // selection or allow an in-flight lookup to reopen its dialog.
     if (entrySelectionKey && locallyDismissedEntrySelectionKey.current === entrySelectionKey) return;
     if (!entrySelection) {
-      setBusyEntry(null);
-      setShowEntryPopup(false);
-      setSelectedEvent(null);
+      // A query change without URL selection must preserve a manually opened
+      // entry (including the legacy deep-link path). Selection removal was
+      // already handled above when the key changed.
       return;
     }
 

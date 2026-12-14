@@ -29,6 +29,7 @@ vi.mock('@alga-psa/db', () => {
     andWhere: () => builder,
     whereRaw: () => builder,
     whereNull: () => builder,
+    whereNotNull: () => builder,
     whereIn: () => builder,
     orderBy: () => builder,
     limit: (...args: any[]) => { scheduleQueryLimitMock(...args); return builder; },

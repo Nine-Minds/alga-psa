@@ -278,7 +278,8 @@ const ScheduleEntry = {
       if (list.length >= MAX_CALENDAR_ASSIGNEES_PER_ENTRY) throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
       list.push(row.user_id);
     }
-    return { entries: entries.map(entry => ({ ...entry, assigned_user_ids: assignments[entry.entry_id] ?? [] })), hasMore };
+    const resolvedEntries = await resolveScheduleWeekStarts(knexOrTrx, tenant, entries, { onUnresolved: 'keep' });
+    return { entries: resolvedEntries.map(entry => ({ ...entry, assigned_user_ids: assignments[entry.entry_id] ?? [] })), hasMore };
   },
   /**
    * Helper method to fetch assigned user IDs for schedule entries.
@@ -420,14 +421,15 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting recurring entries');
     }
-    const range = validateCalendarRange(start, end);
+    // Model callers also use an inclusive single-instant lookup.
+    const range = validateCalendarRange(start, end.getTime() === start.getTime() ? new Date(end.getTime() + 1) : end);
     start = range.start;
-    end = range.end;
+    // Preserve the inclusive endpoint, including point lookups.
 
     // Load holidays for the tenant (unified holidays table - shared with SLA system)
     // Include global holidays (schedule_id IS NULL) that apply to all schedules
-    const startDateStr = start.toISOString().split('T')[0];
-    const endDateStr = end.toISOString().split('T')[0];
+    const startDateStr = new Date(start.getTime() - 86400000).toISOString().split('T')[0];
+    const endDateStr = new Date(end.getTime() + 86400000).toISOString().split('T')[0];
     let holidays: IHoliday[] = [];
     try {
       const holidayRows = await tenantScopedTable(knexOrTrx, 'holidays', tenant)
@@ -458,16 +460,7 @@ const ScheduleEntry = {
     // Get master recurring entries that might have occurrences in the range
     const masterQuery = tenantScopedTable(knexOrTrx, 'schedule_entries', tenant);
     applyVisibilityFilter(knexOrTrx, masterQuery, tenant, visibility);
-    const masterEntries = await masterQuery
-      .where('is_recurring', true)
-      .whereNotNull('recurrence_pattern')
-      .whereNull('original_entry_id')
-      .where('scheduled_start', '<=', end)
-      .andWhere(function () {
-        this.where('scheduled_end', '>=', start)
-          .orWhereRaw("(recurrence_pattern->>'endDate')::date >= ?", [start])
-          .orWhereRaw("(recurrence_pattern->>'endDate') IS NULL");
-      })
+    const masterEntries = await constrainScheduleRecurrenceMasters(masterQuery, 'schedule_entries', start, end)
       .orderBy('entry_id', 'asc')
       .limit(MAX_SCHEDULE_CANDIDATES + 1)
       .select('*') as unknown as IScheduleEntry[];
@@ -509,37 +502,14 @@ const ScheduleEntry = {
       if (!entry.recurrence_pattern) continue;
 
       try {
-        // If recurrence_pattern is a string (from DB), parse it
-        if (typeof entry.recurrence_pattern === 'string') {
-          const pattern = JSON.parse(entry.recurrence_pattern) as IRecurrencePattern;
-          if (!pattern || Object.keys(pattern).length === 0) continue;
-
-          pattern.startDate = new Date(pattern.startDate);
-          if (entry.is_all_day) pattern.startDate.setUTCHours(0, 0, 0, 0);
-          else pattern.startDate.setHours(0, 0, 0, 0);
-
-          if (pattern.endDate) {
-            pattern.endDate = new Date(pattern.endDate);
-            if (pattern.endDate < start) continue;
-          }
-          if (pattern.exceptions) {
-            pattern.exceptions = (pattern.exceptions || []).map((d): Date => new Date(d));
-          }
-          entry.recurrence_pattern = pattern;
-        }
-
-        // Calculate occurrences within the range, respecting endDate
-        const effectiveEnd =
-          entry.recurrence_pattern.endDate && entry.recurrence_pattern.endDate < end
-            ? entry.recurrence_pattern.endDate
-            : end;
-        const occurrences = generateOccurrences(entry, start, effectiveEnd, {
+        const pattern = ScheduleEntry.parseRecurrencePattern(entry.recurrence_pattern);
+        if (!pattern || Object.keys(pattern).length === 0) continue;
+        entry.recurrence_pattern = pattern;
+        const occurrences = generateOccurrences(entry, start, end, {
           holidays,
           maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER,
           workBudget,
-          // getAll excludes stored recurring masters, so all-day series must
-          // materialize their first date too (including newly split masters).
-          includeMaster: entry.is_all_day === true,
+          includeMaster: true,
         });
 
         // Create virtual entries for each occurrence
@@ -582,9 +552,10 @@ const ScheduleEntry = {
     if (!tenant) {
       throw new Error('Tenant context is required for getting schedule entries');
     }
-    const range = validateCalendarRange(start, end);
+    // Model callers also use an inclusive single-instant lookup.
+    const range = validateCalendarRange(start, end.getTime() === start.getTime() ? new Date(end.getTime() + 1) : end);
     start = range.start;
-    end = range.end;
+    // Preserve the inclusive endpoint, including point lookups.
 
     // Get all non-virtual, non-recurring-master entries.
     // Recurring masters are excluded here because they are represented
@@ -617,7 +588,8 @@ const ScheduleEntry = {
       visibility
     );
 
-    const allEntries = [...regularEntries, ...virtualEntries];
+    const allEntries = [...regularEntries, ...virtualEntries].sort((a, b) =>
+      new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime());
     if (allEntries.length > MAX_SCHEDULE_RESULTS) throw new Error('Schedule results exceeded the calendar output limit.');
     if (allEntries.length === 0) return allEntries;
 
