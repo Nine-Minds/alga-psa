@@ -699,15 +699,41 @@ describe('AssetAuditService record-level asset authorization', () => {
   });
 
   describe('7. cancel', () => {
-    it('throws not_found for an unreadable audit (open or completed)', async () => {
-      await expectAuditError(service.cancel('audit-out-of-scope', makeContext()), 'not_found');
-      await expectAuditError(service.cancel('audit-out-of-scope-completed', makeContext()), 'not_found');
-    });
-
-    it('succeeds on a readable audit even when items are read-only without touching assets', async () => {
+    it('throws not_found (never permission_denied or conflict) for an unreadable audit with zero writes', async () => {
+      const beforeAudits = JSON.stringify(h.state.rows.asset_audits);
+      const beforeItems = JSON.stringify(h.state.rows.asset_audit_items);
       const beforeAssets = JSON.stringify(h.state.rows.assets);
 
-      const cancelled = await service.cancel('audit-readable-readonly', makeContext());
+      await expectAuditError(service.cancel('audit-out-of-scope', makeContext()), 'not_found');
+      await expectAuditError(service.cancel('audit-out-of-scope-completed', makeContext()), 'not_found');
+      await expectAuditError(service.cancel('audit-mixed-unreadable-item', makeContext()), 'not_found');
+
+      expect(h.state.rows.asset_history).toHaveLength(0);
+      expect(JSON.stringify(h.state.rows.asset_audits)).toBe(beforeAudits);
+      expect(JSON.stringify(h.state.rows.asset_audit_items)).toBe(beforeItems);
+      expect(JSON.stringify(h.state.rows.assets)).toBe(beforeAssets);
+    });
+
+    it('refuses atomically with permission_denied when a readable audit has any non-updatable item', async () => {
+      const beforeAudits = JSON.stringify(h.state.rows.asset_audits);
+      const beforeItems = JSON.stringify(h.state.rows.asset_audit_items);
+      const beforeAssets = JSON.stringify(h.state.rows.assets);
+
+      await expectAuditError(service.cancel('audit-readable-readonly', makeContext()), 'permission_denied');
+
+      expect(h.state.rows.asset_audits.find((a) => a.audit_id === 'audit-readable-readonly')?.status).toBe(
+        'in_progress',
+      );
+      expect(h.state.rows.asset_history).toHaveLength(0);
+      expect(JSON.stringify(h.state.rows.asset_audits)).toBe(beforeAudits);
+      expect(JSON.stringify(h.state.rows.asset_audit_items)).toBe(beforeItems);
+      expect(JSON.stringify(h.state.rows.assets)).toBe(beforeAssets);
+    });
+
+    it('cancels when every item in the audit is readable and updatable without touching assets', async () => {
+      const beforeAssets = JSON.stringify(h.state.rows.assets);
+
+      const cancelled = await service.cancel('audit-readable-updatable', makeContext());
 
       expect(cancelled.status).toBe('cancelled');
       expect(h.state.rows.asset_history).toHaveLength(0);

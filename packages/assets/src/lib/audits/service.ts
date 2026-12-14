@@ -282,17 +282,7 @@ export class AssetAuditService extends BaseService<any> {
       const authCtx = await this.authContext(trx, context);
       const { audit, itemAssets } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
 
-      if (itemAssets.length === 0) {
-        const clientAllowed = await isAssetClientActionAllowed(trx, context.tenant, authCtx, audit.client_id, 'update');
-        if (!clientAllowed) {
-          throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
-        }
-      } else {
-        const allowed = await filterAssetsAllowedForAction(trx, context.tenant, authCtx, itemAssets, 'update');
-        if (allowed.length !== itemAssets.length) {
-          throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
-        }
-      }
+      await this.requireAuditUpdateAllowed(trx, context.tenant, authCtx, audit, itemAssets);
 
       await scoped(trx, context.tenant, 'asset_audit_items')
         .where({ audit_id: auditId, result: 'expected' })
@@ -363,7 +353,9 @@ export class AssetAuditService extends BaseService<any> {
 
     return withTransaction(knex, async (trx) => {
       const authCtx = await this.authContext(trx, context);
-      const { audit } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
+      const { audit, itemAssets } = await this.requireInProgress(trx, context.tenant, authCtx, auditId);
+
+      await this.requireAuditUpdateAllowed(trx, context.tenant, authCtx, audit, itemAssets);
 
       await scoped(trx, context.tenant, 'asset_audits')
         .where({ audit_id: auditId })
@@ -736,6 +728,31 @@ export class AssetAuditService extends BaseService<any> {
       throw new AssetAuditError('not_found', 'Audit not found');
     }
     return itemAssets;
+  }
+
+  /**
+   * Require atomic `update` authorization across every asset in an audit (or
+   * `audit.client_id` for zero-item audits) before closing or cancelling it.
+   */
+  private async requireAuditUpdateAllowed(
+    conn: Knex | Knex.Transaction,
+    tenant: string,
+    authCtx: AssetReadAuthorizationContext,
+    audit: Pick<AssetAuditRecord, 'client_id'>,
+    itemAssets: AssetAuthorizationInput[],
+  ): Promise<void> {
+    if (itemAssets.length === 0) {
+      const clientAllowed = await isAssetClientActionAllowed(conn, tenant, authCtx, audit.client_id, 'update');
+      if (!clientAllowed) {
+        throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
+      }
+      return;
+    }
+
+    const allowed = await filterAssetsAllowedForAction(conn, tenant, authCtx, itemAssets, 'update');
+    if (allowed.length !== itemAssets.length) {
+      throw new AssetAuditError('permission_denied', 'Permission denied: Cannot update all assets in this audit');
+    }
   }
 
   /** Require client-level and per-asset `update` authorization for a scope. */
