@@ -9,6 +9,10 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { assertInvoiceNotExported } from '../services/accountingSync/invoiceExportGuards';
 import {
+  resolveEffectiveTaxSourceForClientInternal,
+  type ClientTaxSourceInfo,
+} from '../lib/billing/resolveEffectiveTaxSource';
+import {
   actionError,
   isActionMessageError,
   isActionPermissionError,
@@ -17,60 +21,9 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-/**
- * Client-specific tax source resolution result.
- * Note: The accounting adapter is determined automatically based on which system
- * the invoice is exported to (from tenant_external_entity_mappings), not configured here.
- */
-export interface ClientTaxSourceInfo {
-  taxSource: TaxSource;
-  isOverride: boolean;
-}
+export type { ClientTaxSourceInfo };
 
 type TaxSourceActionError = ActionMessageError | ActionPermissionError;
-
-/**
- * Internal helper to read a client's effective tax source on an existing
- * tenant-scoped connection/transaction once the caller has already authorized
- * the parent billing or invoice operation.
- */
-export async function resolveEffectiveTaxSourceForClientInternal(
-  knex: Knex | Knex.Transaction,
-  tenant: string | null | undefined,
-  clientId: string,
-): Promise<ClientTaxSourceInfo> {
-  if (!tenant) {
-    return {
-      taxSource: 'internal',
-      isOverride: false,
-    };
-  }
-
-  const db = tenantDb(knex, tenant);
-
-  // First check if the client has an override
-  const clientSettings = await db.table('client_tax_settings')
-    .where({ client_id: clientId })
-    .select('tax_source_override')
-    .first();
-
-  if (clientSettings?.tax_source_override) {
-    return {
-      taxSource: clientSettings.tax_source_override as TaxSource,
-      isOverride: true,
-    };
-  }
-
-  // Fall back to tenant settings
-  const tenantSettings = await db.table('tenant_settings')
-    .select('default_tax_source', 'allow_external_tax_override')
-    .first();
-
-  return {
-    taxSource: (tenantSettings?.default_tax_source as TaxSource) || 'internal',
-    isOverride: false,
-  };
-}
 
 /**
  * Get the effective tax source for a client.

@@ -2024,8 +2024,12 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
-      // Validate template line exists
-      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx);
+      // Validate template line exists (assignment clones a template line onto a client contract,
+      // so a matching contract_template_lines row is expected and must not trigger the
+      // /api/v1/contract-lines template-line guard).
+      const templateLine = await this.getExistingPlan(data.contract_line_id, context, trx, {
+        allowTemplateLine: true,
+      });
 
       // Validate client exists
       await this.validateClientExists(data.client_id, context, trx);
@@ -3012,10 +3016,13 @@ export class ContractLineService extends BaseService<IContractLine> {
   private async getExistingPlan(
     planId: string,
     context: ServiceContext,
-    trx?: Knex.Transaction
+    trx?: Knex.Transaction,
+    options: { allowTemplateLine?: boolean } = {},
   ): Promise<IContractLine> {
     const { knex } = trx ? { knex: trx } : await this.getKnex();
-    await this.assertNotContractTemplateLine(planId, context, knex);
+    if (!options.allowTemplateLine) {
+      await this.assertNotContractTemplateLine(planId, context, knex);
+    }
     
     const plan = await tenantDb(knex, context.tenant).table('contract_lines')
       .where('contract_line_id', planId)

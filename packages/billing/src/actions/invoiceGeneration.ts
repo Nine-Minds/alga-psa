@@ -84,7 +84,7 @@ import {
 } from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
-import { resolveEffectiveTaxSourceForClientInternal } from './taxSourceActions';
+import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {

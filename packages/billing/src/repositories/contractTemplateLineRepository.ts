@@ -113,7 +113,7 @@ function assertNonNegativeTemplateRate(value: unknown, label = 'Rate'): void {
   }
 }
 
-function buildCanonicalTemplateLineQuery(knex: TenantScopedKnex, tenant: string) {
+export function buildCanonicalTemplateLineQuery(knex: TenantScopedKnex, tenant: string) {
   const db = tenantDb(knex, tenant);
   const query = db.table('contract_template_lines as lines');
   db.tenantJoin(
