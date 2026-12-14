@@ -11,6 +11,7 @@ const actions = vi.hoisted(() => ({
   updateClientQuickView: vi.fn(),
   loadClientQuickViewLocations: vi.fn(async (): Promise<ClientLocationView[]> => []),
   updateClientQuickViewLocation: vi.fn(async () => undefined),
+  mutateClientQuickViewLocation: vi.fn(async () => undefined),
   getUnrestrictedLocations: vi.fn(async (..._args: unknown[]) => { throw new Error('quick-view must not use the unrestricted location action'); }),
   getSlaPolicies: vi.fn(async () => []),
   startEntraSync: vi.fn(),
@@ -53,6 +54,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     updateClientQuickView: actions.updateClientQuickView,
     loadClientQuickViewLocations: actions.loadClientQuickViewLocations,
     updateClientQuickViewLocation: actions.updateClientQuickViewLocation,
+    mutateClientQuickViewLocation: actions.mutateClientQuickViewLocation,
     renderQuickAddTicket: ({ open, onOpenChange }: any) => open ? <button onClick={() => onOpenChange(false)}>Ticket form</button> : null,
     renderSurveySummaryCard: () => null,
     getSlaPolicies: actions.getSlaPolicies,
@@ -131,6 +133,7 @@ describe('ClientQuickView project drawer workflows', () => {
       redactedFields: ['email', 'phone', 'address_line1', 'city', 'country_code', 'country_name'],
     }]);
     actions.updateClientQuickViewLocation.mockReset().mockResolvedValue(undefined);
+    actions.mutateClientQuickViewLocation.mockReset().mockResolvedValue(undefined);
     actions.startEntraSync.mockReset();
     actions.entraFeatureEnabled = false;
     actions.entraCanManage = false;

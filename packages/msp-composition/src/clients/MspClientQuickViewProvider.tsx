@@ -16,6 +16,7 @@ import {
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
+  mutateProjectClientLocationQuickView,
 } from '@alga-psa/projects/actions';
 
 // Lightweight cross-feature provider for the client quick-view drawer
@@ -83,6 +84,7 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
       updateClientQuickViewLocation: updateProjectClientLocationQuickView,
+      mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       renderSurveySummaryCard: noopRender,
       getSlaPolicies,
