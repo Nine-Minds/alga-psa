@@ -2622,7 +2622,22 @@
     "holderRow": {
       "heldBy": "Innehas av",
       "available": "Tillgänglig",
-      "dueDate": "Förfaller {{date}}"
+      "dueDate": "Förfaller {{date}}",
+      "editDueDate": "Redigera förväntat återlämningsdatum",
+      "editDueDateShort": "Redigera",
+      "setDueDate": "Ange förfallodatum"
+    },
+    "editExpectedCheckin": {
+      "title": "Redigera förväntad återlämning",
+      "dateLabel": "Förväntat återlämningsdatum",
+      "heldBy": "Innehas av:",
+      "submit": "Spara",
+      "submitting": "Sparar...",
+      "success": "Förväntat återlämningsdatum uppdaterat",
+      "errors": {
+        "dateRequired": "Välj ett förväntat återlämningsdatum.",
+        "failed": "Det gick inte att uppdatera det förväntade återlämningsdatumet."
+      }
     },
     "checkOut": {
       "title": "Lämna ut tillgång",

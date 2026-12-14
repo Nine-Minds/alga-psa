@@ -3457,7 +3457,9 @@
       "{{value}}%",
       "#{{number}} {{title}}",
       "EHR",
-      "QBO"
+      "QBO",
+      "Data",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "agent",

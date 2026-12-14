@@ -136,7 +136,7 @@
   {
     "id": "T015",
     "description": "Integration: asset.checkin_due emits once at lead time and once at due date for a checkout, not again on rescan, re-arms after the expected date changes, and loaner checkouts appear overdue",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F028",
       "F029"

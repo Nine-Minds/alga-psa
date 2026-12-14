@@ -537,6 +537,7 @@
         "warrantyEnd": "die einddatum van die bate se waarborg",
         "licenseExpiration": "die vervaldatum van die lisensie (of die datum van die herinnering)",
         "maintenanceDue": "die sperdatum vir bateonderhoud",
+        "checkinDue": "die bate se verwagte terugbesorgingsdatum",
         "ticketDueDate": "die ondersteuningskaartjie se sperdatum",
         "ticketStatusAge": "die dag waarop die ondersteuningskaartjie die gekose status vir die vasgestelde aantal dae behou het"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Einde van batewaarborg",
       "dateSourceLicenseExpiration": "Vervaldatum van lisensie",
       "dateSourceMaintenanceDue": "Sperdatum vir bateonderhoud",
+      "dateSourceCheckinDue": "Sperdatum vir bateterugbesorging",
       "dateOffset": "Dae",
       "dateDirection": "Tydsberekening",
       "before": "Voor",

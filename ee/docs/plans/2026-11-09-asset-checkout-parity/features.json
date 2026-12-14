@@ -217,7 +217,7 @@
   {
     "id": "F027",
     "description": "Overdue is derived consistently (open and expected check-in in the past) and exposed in UI and API",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C2"
     ]
@@ -225,7 +225,7 @@
   {
     "id": "F028",
     "description": "Editing expected check-in on an open checkout is allowed from the holder row and API and re-arms the due trigger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C4"
     ]
@@ -233,7 +233,7 @@
   {
     "id": "F029",
     "description": "Date-trigger source asset.checkin_due emits once per checkout at the due date and once at the reminder lead time, deduped via date_trigger_emissions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C3"
     ]

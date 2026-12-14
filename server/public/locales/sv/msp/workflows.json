@@ -537,6 +537,7 @@
         "warrantyEnd": "tillgångens slutdatum för garantin",
         "licenseExpiration": "licensens utgångsdatum (eller påminnelsedatum)",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
+        "checkinDue": "tillgångens förväntade återlämningsdatum",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Tillgångens garantislut",
       "dateSourceLicenseExpiration": "Licensen löper ut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
+      "dateSourceCheckinDue": "Återlämning av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",
       "before": "Före",

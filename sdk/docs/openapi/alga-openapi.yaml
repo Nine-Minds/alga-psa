@@ -202,6 +202,7 @@ components:
         - asset.deleted
         - asset.checked_out
         - asset.checked_in
+        - checkout.overdue
         - checkout.requested
         - checkout.approved
         - checkout.rejected
