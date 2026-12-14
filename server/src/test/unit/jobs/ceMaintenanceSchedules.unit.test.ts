@@ -43,7 +43,7 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', () => ({ ve
 vi.mock('@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler', () => ({ renewGoogleGmailWatchSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-google-gmail-watch', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingArtifactWebhookHandler', () => ({ renewTeamsMeetingArtifactSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-teams-meeting-artifact-subscriptions', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/workflowQuotaResumeScanHandler', () => ({ workflowQuotaResumeScanHandler: (...a: unknown[]) => systemHandlerMock('workflow-quota-resume-scan', ...a) }));
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
+vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', () => ({ cleanupTemporaryFormsJob: (...a: unknown[]) => systemHandlerMock('cleanup-temporary-workflow-forms', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', () => ({ cleanupWebhookDeliveriesJob: (...a: unknown[]) => systemHandlerMock('cleanup-webhook-deliveries', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupInboundEmailQuarantineJob', () => ({ cleanupInboundEmailQuarantineJob: (...a: unknown[]) => systemHandlerMock('cleanup-inbound-email-quarantine', ...a) }));
@@ -79,11 +79,28 @@ beforeAll(() => {
 });
 const cronOf = (jobName: string) => catalog.find((e) => e.jobName === jobName)?.cron;
 
-function firesBetween(cron: string, start: string, end: string, tz = 'UTC'): number {
-  const it = parseExpression(cron, { tz, currentDate: new Date(new Date(start).getTime() - 1), endDate: new Date(end) });
+function firesBetween(
+  cron: string,
+  start: string,
+  end: string,
+  tz = 'UTC',
+  maxCount = Number.POSITIVE_INFINITY,
+): number {
+  const endMs = new Date(end).getTime();
+  const it = parseExpression(cron, {
+    tz,
+    currentDate: new Date(new Date(start).getTime() - 1),
+    endDate: new Date(endMs),
+  });
   let n = 0;
-  for (;;) {
-    try { const d = it.next(); if (d.getTime() >= new Date(end).getTime()) break; n += 1; } catch { break; }
+  while (n < maxCount) {
+    try {
+      const d = it.next();
+      if (d.getTime() >= endMs) break;
+      n += 1;
+    } catch {
+      break;
+    }
   }
   return n;
 }
@@ -104,9 +121,11 @@ describe('CE maintenance schedule catalog', () => {
   });
 
   it('every entry fires at least once a day', () => {
+    // Only need the first firing in [start, end) — counting all 1,440 firings per */1 job is O(minutes/day) and flakes under CI load.
     for (const { jobName, cron } of catalog) {
-      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), jobName).toBeGreaterThanOrEqual(1);
+      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1), jobName).toBe(1);
     }
+    expect(firesBetween('0 0 2 1 *', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1)).toBe(0);
   });
 
   it('shares crons with the EE catalog and lists each name once', () => {

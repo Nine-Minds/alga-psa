@@ -218,7 +218,12 @@ export const WORKSPACE_MAPPING = {
     state: 'status',
     review_due_at: 'next_review_due',
     review_days: 'review_cycle_days',
+    client_scope: 'client_scope',
     published_at: 'published_at',
+  } },
+  knowledge_article_clients: { table: 'kb_article_clients', key: 'article_id', identity: ['article_id', 'client_id'], columns: {
+    article_package_record_id: 'article_id',
+    organization_package_record_id: 'client_id',
   } },
   knowledge_relations: { table: 'kb_article_relations', key: 'relation_id', columns: {
     source_package_record_id: 'source_article_id',

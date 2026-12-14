@@ -31,15 +31,18 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 650 unique ordered names, including catalog price books, comment attachment drafts, and board notification rule escalations', () => {
+  it('has 667 unique ordered names, including catalog price books, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables and the close-delivery ledger', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(650);
-    expect(new Set(order).size).toBe(650);
+    expect(order).toHaveLength(667);
+    expect(new Set(order).size).toBe(667);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+    // A restricted article's client rows go before the article they belong to.
+    expect(order).toContain('kb_article_clients');
+    expect(order.indexOf('kb_article_clients')).toBeLessThan(order.indexOf('kb_articles'));
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {

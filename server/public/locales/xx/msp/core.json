@@ -88,7 +88,8 @@
       "taxRates": "⟦Ŧȧẋ⟧",
       "usageTracking": "⟦Ŭşȧɠḗ Ŧřȧƈķīƞɠ⟧",
       "reports": "⟦Řḗƥȯřŧş⟧",
-      "accountingExports": "⟦Ȧƈƈȯŭƞŧīƞɠ Ḗẋƥȯřŧş⟧"
+      "accountingExports": "⟦Ȧƈƈȯŭƞŧīƞɠ Ḗẋƥȯřŧş⟧",
+      "payments": "⟦Ƥȧẏḿḗƞŧş⟧"
     },
     "schedule": "⟦Şƈħḗḓŭŀḗ⟧",
     "technicianDispatch": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧",
@@ -109,6 +110,7 @@
     "ticketsRecurring": "⟦Řḗƈŭřřīƞɠ Ŧīƈķḗŧş⟧",
     "ticketsTemplates": "⟦Ŧīƈķḗŧ Ŧḗḿƥŀȧŧḗş⟧",
     "assetsCustody": "⟦Ḗʠŭīƥḿḗƞŧ īƞ ƈŭşŧȯḓẏ⟧",
+    "assetsLicenses": "⟦Ŀīƈḗƞşḗş⟧",
     "ticketsCannedResponses": "⟦Ƈȧƞƞḗḓ Řḗşƥȯƞşḗş⟧",
     "ticketsCustomer": "⟦Ƈŭşŧȯḿḗř Ŧīƈķḗŧş⟧",
     "profile": "⟦Ƥřȯƒīŀḗ⟧",

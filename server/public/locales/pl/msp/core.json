@@ -75,7 +75,8 @@
       "taxRates": "Podatki",
       "usageTracking": "Śledzenie użycia",
       "reports": "Raporty",
-      "accountingExports": "Eksporty księgowe"
+      "accountingExports": "Eksporty księgowe",
+      "payments": "Płatności"
     },
     "schedule": "Harmonogram",
     "technicianDispatch": "Dyspozycja techników",
@@ -107,6 +108,7 @@
     "ticketsRecurring": "Zgłoszenia cykliczne",
     "ticketsTemplates": "Szablony zgłoszeń",
     "assetsCustody": "Sprzęt w przechowaniu",
+    "assetsLicenses": "Licencje",
     "ticketsCannedResponses": "Gotowe odpowiedzi",
     "ticketsCustomer": "Zgłoszenia klientów",
     "profile": "Profil",

@@ -13,6 +13,8 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   const ref = async (field: string, target: AmpEntityType) => {
     if (row[field] == null) return null;
     const resolved = await context.resolveReference(trx, target, String(row[field]));
+    // Locations without an address are left out at preflight; dependents import without one.
+    if (!resolved && target === 'locations') return null;
     if (!resolved) throw new Error(`Unapplied dependency ${entity}.${field}`);
     return resolved;
   };

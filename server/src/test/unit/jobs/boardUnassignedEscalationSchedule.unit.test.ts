@@ -69,7 +69,7 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', stub('verif
 vi.mock('@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler', stub('renewGoogleGmailWatchSubscriptions'));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingArtifactWebhookHandler', stub('renewTeamsMeetingArtifactSubscriptions'));
 vi.mock('@alga-psa/jobs/handlers/workflowQuotaResumeScanHandler', stub('workflowQuotaResumeScanHandler'));
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', stub('cleanupAiSessionKeysHandler'));
+vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', stub('cleanupAiSessionKeysHandler'));
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', stub('cleanupTemporaryFormsJob'));
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', stub('cleanupWebhookDeliveriesJob'));
 vi.mock('@alga-psa/jobs/handlers/cleanupInboundEmailQuarantineJob', stub('cleanupInboundEmailQuarantineJob'));

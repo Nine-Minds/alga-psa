@@ -78,6 +78,13 @@ vi.mock('next/cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/cache')>()),
   revalidatePath: vi.fn(),
 }));
+// Session users in this suite carry no user_type, so evaluate the commercial-read rule against the
+// same grant set as hasPermission (service:read or billing:read) instead of the internal-user check.
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
+  hasCommercialReadPermission: vi.fn(async () =>
+    permissionGrants.allowed.has('service:read') || permissionGrants.allowed.has('billing:read')),
+}));
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => {
@@ -217,6 +224,16 @@ async function applyMigrationThroughIsolatedTemporal(fixture: Fixture, migration
   let resetRunner: (() => void) | undefined;
   let eventBus: { close(): Promise<void> } | undefined;
   try {
+    // Earlier tests in this file may have initialized the process-wide EventBus
+    // singleton against the default Redis endpoint; close and clear it before
+    // resetting modules so this test binds cleanly to its isolated Redis container.
+    const eventBusKey = Symbol.for('alga.eventBus.v1');
+    const existingBus = (globalThis as Record<symbol, { close?: () => Promise<void> } | undefined>)[eventBusKey];
+    if (existingBus?.close) {
+      await existingBus.close().catch(() => undefined);
+    }
+    delete (globalThis as Record<symbol, unknown>)[eventBusKey];
+
     // Native domain writes still publish events. Keep those off shared Redis,
     // even though migration_apply no longer forwards through the event bus.
     vi.resetModules();
@@ -481,6 +498,10 @@ function legacySampleRows(): AmpPackageRows {
   delete rows.services;
   delete rows.catalog_prices;
   delete rows.vendor_products;
+  delete rows.checkouts;
+  delete rows.licenses;
+  delete rows.stock_locations;
+  delete rows.product_stock;
   return rows;
 }
 
@@ -675,6 +696,10 @@ describe('AMP migration pipeline integration', () => {
       services: 0,
       catalog_prices: 0,
       vendor_products: 0,
+      checkouts: 0,
+      licenses: 0,
+      stock_locations: 0,
+      product_stock: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,
@@ -2876,6 +2901,7 @@ describe('AMP migration pipeline integration', () => {
     }, HOOK_TIMEOUT);
 
     it('creates blank-price items per plan §6 while keeping provisional default_rate unpriced across quotes, billing, preview, snapshots, and later edits', async () => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'billing:read', 'service:update', 'service:create']);
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const today = new Date().toISOString().slice(0, 10);
@@ -3089,6 +3115,7 @@ describe('AMP migration pipeline integration', () => {
     }, HOOK_TIMEOUT);
 
     it('keeps historically committed item-only imports unpriced in the ordinary quote picker', async () => {
+      permissionGrants.allowed = new Set(['billing:read', 'service:update']);
       const fixture = await createFixture();
       const typeId = await tenantWith(fixture, 'CAD');
       const legacyImport = await stageImport(fixture,
@@ -3154,6 +3181,7 @@ describe('AMP migration pipeline integration', () => {
     }, HOOK_TIMEOUT);
 
     it('scopes picker currency_rate and has_currency_prices to the caller tenant for overlapping service IDs', async () => {
+      permissionGrants.allowed = new Set(['billing:read', 'service:update']);
       const caller = await createFixture();
       const otherTenant = await createFixture();
       const callerType = await tenantWith(caller, 'CAD');

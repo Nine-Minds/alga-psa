@@ -7,7 +7,8 @@
       "apiKeys": "Chiavi API",
       "notifications": "Notifiche",
       "calendar": "Calendario",
-      "keyboardShortcuts": "Scorciatoie da tastiera"
+      "keyboardShortcuts": "Scorciatoie da tastiera",
+      "equipment": "Dotazione"
     },
     "basicInfo": {
       "title": "Informazioni di base"
@@ -551,6 +552,15 @@
           "source": "Origine",
           "acceptance_state": "Stato di accettazione",
           "note": "Nota",
+          "requested_by_user_id": "ID utente richiedente",
+          "requested_at": "Richiesto il",
+          "approved_by_user_id": "ID utente approvatore",
+          "approved_at": "Approvato il",
+          "rejected_by_user_id": "ID utente che ha rifiutato",
+          "rejected_at": "Rifiutato il",
+          "rejection_note": "Nota di rifiuto",
+          "checkin_requested_by_user_id": "ID utente richiedente della restituzione",
+          "checkin_requested_at": "Restituzione richiesta il",
           "transfer": "Trasferimento",
           "previous_checkout_id": "ID assegnazione precedente",
           "purchase_cost": "Costo di acquisto",

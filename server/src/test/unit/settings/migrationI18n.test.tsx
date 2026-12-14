@@ -64,7 +64,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
   <div role="dialog" aria-label={title}><p>{message}</p><button disabled={isConfirming} onClick={onConfirm}>{confirmLabel}</button><button onClick={onClose}>{cancelLabel}</button></div>
 ) : null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null,
+  Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';

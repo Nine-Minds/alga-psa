@@ -1814,7 +1814,10 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       );
     }
 
-    const isNumeric = type === 'number' || type === 'integer';
+    // A nullable number (zod `.nullable()` -> anyOf [number, null]) has no direct type; read its
+    // non-null variant so the field is a number input and submits a number, not a string.
+    const concreteType = type ? undefined : normalizeSchemaType(resolveConcreteFieldSchema(resolved, rootSchema));
+    const isNumeric = type === 'number' || type === 'integer' || concreteType === 'number' || concreteType === 'integer';
     const dateFormat = !isNumeric ? getRunDialogDateFormat(resolveConcreteFieldSchema(resolved, rootSchema)) : null;
 
     if (dateFormat) {

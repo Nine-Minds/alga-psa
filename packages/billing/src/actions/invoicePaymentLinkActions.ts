@@ -5,9 +5,10 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
-import { isInvoiceLinkEligible, isInvoiceOnlinePaymentAllowed } from './invoiceEmailLinkContext';
+import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
 import { getPaymentService } from './paymentActions';
+import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 
 export type InvoicePaymentLinkRefusalReason =
   | 'invoice-not-found'
@@ -84,11 +85,18 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     if (status === 'draft' || !invoice.finalized_at) return refuse('invoice-not-finalized');
     return refuse('nothing-due');
   }
-  if (!isInvoiceOnlinePaymentAllowed(eligibilityFields)) return refuse('offline-payment-method');
-
   try {
-    const paymentService = await getPaymentService(tenant);
-    if (!paymentService || !(await paymentService.hasEnabledProvider())) {
+    const resolution = await resolveInvoiceCollectionOwner({
+      tenantId: tenant,
+      invoiceId: invoice.invoice_id,
+      invoice: eligibilityFields,
+      deps: { getPaymentService },
+    });
+    if (resolution.owner === 'offline') return refuse('offline-payment-method');
+    // An initialisation/probe failure surfaces as link-unavailable, as before.
+    if (resolution.providerError) throw resolution.providerError;
+    const paymentService = resolution.paymentService;
+    if (resolution.owner !== 'direct' || !paymentService) {
       return refuse('online-payments-off');
     }
     const settings = await paymentService.getPaymentSettings();

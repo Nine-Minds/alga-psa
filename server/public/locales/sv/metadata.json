@@ -224,6 +224,10 @@
       "audits": {
         "title": "Platsgranskningar",
         "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
       }
     },
     "billing": {

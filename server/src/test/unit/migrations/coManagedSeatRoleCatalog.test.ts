@@ -39,7 +39,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
 
   marketing: 'sales', opportunities: 'sales', quotes: 'sales', sales_order: 'sales',
 
-  billing: 'billing', 'billing.recurring_service_periods': 'billing', billing_profile_report: 'billing',
+  algapay: 'billing', billing: 'billing', 'billing.recurring_service_periods': 'billing', billing_profile_report: 'billing',
   billing_settings: 'billing', credit: 'billing', invoice: 'billing', service: 'billing', tax: 'billing',
 
   accounting_integrations: 'accounting', financial: 'accounting', purchase_order: 'accounting',
@@ -54,8 +54,8 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
   user_schedule: 'user-administration',
 
   // Not one of the five closed categories, and not seat work either.
-  credential: 'withheld', cycle_count: 'withheld', interaction: 'withheld', inventory: 'withheld', job: 'withheld',
-  list_view: 'withheld', recurring_ticket: 'withheld', reports: 'withheld', rmm: 'withheld',
+  asset_checkout: 'withheld', credential: 'withheld', cycle_count: 'withheld', interaction: 'withheld', inventory: 'withheld', job: 'withheld',
+  license: 'withheld', list_view: 'withheld', recurring_ticket: 'withheld', reports: 'withheld', rmm: 'withheld',
   stock_location: 'withheld', stock_transfer: 'withheld', technician_dispatch: 'withheld',
   ticket_template: 'withheld', time_period: 'withheld', warranty: 'withheld',
 };

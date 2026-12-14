@@ -14,6 +14,9 @@ export function registerKbArticleRoutes(
   const articleType = zOpenApi.enum(['how_to', 'faq', 'troubleshooting', 'reference']);
   const audience = zOpenApi.enum(['internal', 'client', 'public']);
   const status = zOpenApi.enum(['draft', 'review', 'published', 'archived']);
+  const clientScope = zOpenApi.enum(['all', 'restricted']);
+  const clientScopeDescription =
+    'all (the default: every client may see it, subject to status and audience) or restricted to client_ids. A restricted article with no client_ids is visible to no client, and restricted is not allowed with audience public.';
 
   const KbArticle = registry.registerSchema(
     'KbArticle',
@@ -28,6 +31,9 @@ export function registerKbArticleRoutes(
         audience,
         status,
         category_id: zOpenApi.string().guid().nullable().optional(),
+        client_scope: clientScope.optional().describe(clientScopeDescription),
+        client_ids: zOpenApi.array(zOpenApi.string().guid()).optional()
+          .describe('Clients a restricted article is visible to. Present on a single-article read.'),
         review_cycle_days: zOpenApi.number().int().nullable().optional(),
         next_review_date: zOpenApi.string().nullable().optional(),
         published_at: zOpenApi.string().nullable().optional(),
@@ -60,6 +66,9 @@ export function registerKbArticleRoutes(
       review_cycle_days: zOpenApi.number().int().optional(),
       content: zOpenApi.string().optional().describe('Initial body content.'),
       content_format: zOpenApi.enum(['markdown', 'blocknote']).optional().describe('Defaults to markdown.'),
+      client_scope: clientScope.optional().describe(clientScopeDescription),
+      client_ids: zOpenApi.array(zOpenApi.string().guid()).optional()
+        .describe('Clients a restricted article is visible to; must belong to the tenant.'),
     }),
   );
 
@@ -73,6 +82,9 @@ export function registerKbArticleRoutes(
       category_id: zOpenApi.string().guid().optional(),
       review_cycle_days: zOpenApi.number().int().optional(),
       status: status.optional(),
+      client_scope: clientScope.optional().describe(clientScopeDescription),
+      client_ids: zOpenApi.array(zOpenApi.string().guid()).optional()
+        .describe('Replaces the restricted article\'s clients. Omitted leaves them as they are.'),
     }),
   );
 
@@ -94,6 +106,7 @@ export function registerKbArticleRoutes(
       article_type: articleType.optional(),
       category_id: zOpenApi.string().guid().optional(),
       search: zOpenApi.string().optional(),
+      client_id: zOpenApi.string().guid().optional().describe('Only articles restricted to this client.'),
     }),
   );
 
@@ -164,7 +177,7 @@ export function registerKbArticleRoutes(
     method: 'get',
     path: '/api/v1/kb-articles',
     summary: 'List knowledge base articles',
-    description: 'Returns a paginated list of KB articles for the tenant, with optional status, audience, article_type, category_id, and free-text search filters. Each row includes the joined document name.',
+    description: 'Returns a paginated list of KB articles for the tenant, with optional status, audience, article_type, category_id, client_id (articles restricted to that client) and free-text search filters. Each row includes the joined document name and its client_scope.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: KbArticleListQuery },

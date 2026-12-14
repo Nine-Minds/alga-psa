@@ -1,7 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EmulatorHost, loadScenarioDir, loadScenarioFile, runScenario } from '@alga-psa/emulator-host';
 import { retargetScenario } from '@alga-psa/emulator-levelio';
-import { SUITE_EMULATORS } from '../src/index';
+import { DEFAULT_EMULATORS, SUITE_EMULATORS, selectEmulators } from '../src/index';
 
 let host: EmulatorHost;
 let control: string;
@@ -28,6 +29,7 @@ describe('emulator suite', () => {
     const catalog = ((await (await fetch(`${control}/control/catalog`)).json()) as any).result;
     expect(catalog.emulators.map((emu: any) => emu.id).sort()).toEqual([
       'action1',
+      'algapay',
       'google-calendar',
       'huntress',
       'levelio',
@@ -38,6 +40,7 @@ describe('emulator suite', () => {
       'threecx',
       'webhook-sink',
       'xero',
+      'yeastar',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);
@@ -46,10 +49,43 @@ describe('emulator suite', () => {
     }
   });
 
+  it('serves exactly the e2e workflow\'s pinned algasim catalog when no opt-in is set', () => {
+    const workflowUrl = new URL('../../../../.github/workflows/e2e-fresh-install-tests.yaml', import.meta.url);
+    expect(existsSync(workflowUrl)).toBe(true);
+    const match = readFileSync(workflowUrl, 'utf8').match(/\[\.result\.emulators\[\]\.id\] \| sort == (\[[^\]]+\])/);
+    expect(match).not.toBeNull();
+    const pinnedInCi = JSON.parse(match![1]) as string[];
+    const defaultIds = selectEmulators(undefined).map((emulator) => emulator.id).sort();
+    expect(defaultIds).toEqual(pinnedInCi);
+    expect(selectEmulators('').map((emulator) => emulator.id).sort()).toEqual(pinnedInCi);
+  });
+
+  it('adds algapay to the served catalog only when ALGASIM_OPT_IN names it', () => {
+    expect(DEFAULT_EMULATORS.some((emulator) => emulator.id === 'algapay')).toBe(false);
+    const ids = selectEmulators(' algapay , algapay').map((emulator) => emulator.id);
+    expect(ids.filter((id) => id === 'algapay')).toHaveLength(1);
+    expect(ids.sort()).toEqual(SUITE_EMULATORS.map((emulator) => emulator.id).sort());
+    expect(() => selectEmulators('algapay,nope')).toThrow(/unknown emulator "nope"/);
+  });
+
   it('threecx owns its listener through serve() so the PBX WebSocket shares the port', () => {
     const threecx = SUITE_EMULATORS.find((emulator) => emulator.id === 'threecx')!;
     expect(typeof threecx.serve).toBe('function');
     expect(threecx.wire).toBeUndefined();
+  });
+
+  it('T010: yeastar is a plain HTTP surface, so it rides the shared transport faults', () => {
+    const yeastar = SUITE_EMULATORS.find((emulator) => emulator.id === 'yeastar')!;
+    expect(typeof yeastar.wire).toBe('function');
+    expect(yeastar.serve).toBeUndefined();
+    expect(yeastar.defaultPort).toBe(4120);
+  });
+
+  it('algapay is a plain HTTP surface on port 4130, so it rides the shared transport faults', () => {
+    const algapay = SUITE_EMULATORS.find((emulator) => emulator.id === 'algapay')!;
+    expect(typeof algapay.wire).toBe('function');
+    expect(algapay.serve).toBeUndefined();
+    expect(algapay.defaultPort).toBe(4130);
   });
 
   it('runs the bundled scenarios end to end', async () => {
@@ -73,6 +109,7 @@ describe('emulator suite', () => {
       'single-tenant-common-rejected',
       'single-tenant-tenant-authority-ok',
       'token-trouble',
+      'yeastar-call-journey',
     ]);
 
     const run = await fetch(`${control}/control/scenarios/demo-billing-cycle/run`, { method: 'POST' });
