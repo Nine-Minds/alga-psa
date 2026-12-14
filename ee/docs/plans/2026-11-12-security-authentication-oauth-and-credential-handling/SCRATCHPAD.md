@@ -67,7 +67,7 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 
 ## Acceptance evidence to record (fill during implementation)
 
-- Smoke test (T021, card 1403e09c): tested git revision `<record exact SHA>`; Settings > Teams result; /msp/tickets result; seeded canary values searched in action and RSC responses: `<record>`.
+- Smoke test (T021, card 1403e09c): tested git revision `ffed45618aebd0d986b0c77b5fbfcd5a67839c78` (prod build of that revision, 2026-12-14). Canary user review.canary@emeraldcity.oz (hashed_password and two_factor_secret set to unique canary strings) in a seeded team with the QA admin. /msp/tickets: full document, `RSC: 1` flight response and hydrated `__next_f` chunks scanned. Settings > Teams: all 15 server-action responses captured in the browser while opening the Teams tab and the canary team. Result: no `hashed_password`, `two_factor_secret`, bcrypt hash or canary value in any response, while the canary user record itself was present in those responses (positive control). PASS.
 - Source-string/import-presence tests are not accepted as regression proof for the credential-leak features (F014-F016); use real action invocations with recursive scans (T005, T006, T020).
 - Token key rotation (F023): operator runbook step is verified by T026 (old-key and `default` tokens rejected after rotation).
 - Token endpoint CORS (F009): decision on which MCP endpoints keep CORS is recorded here and asserted by T025.
@@ -107,7 +107,7 @@ No finding was found fixed on main. If an implementer finds one fixed, keep the 
 - MCP CORS: authorize pair same-origin only; /api/mcp, token, revoke get explicit ACAO * without credentials.
 
 ## Outstanding
-- T021 live smoke test (tested revision: not yet recorded).
+- T021 live smoke test: done at ffed45618a (see Smoke test above).
 - Teams callback still posts to '*' (handleTeamsAuthCallback.ts:101), out of scope.
 - revokeRememberDeviceTokensForUser not yet wired into password change / 2FA reset.
 - Operator: rotate token_secret_key (compose/appliance secret, Helm TOKEN_SECRET_KEY), restart server; outstanding reset/registration links die.
@@ -131,5 +131,5 @@ Each consume site was temporarily reverted to pre-fix code, the test run, then r
 
 ### Deferred / outstanding
 - Teams callback still posts to '*' (ee/packages/microsoft-teams/src/lib/teams/handleTeamsAuthCallback.ts:101): out of scope, plan requires Teams iframes keep working.
-- T021 live smoke test (Settings > Teams, /msp/tickets with canary users) still outstanding; tested revision not recorded.
+- T021 live smoke test: done at ffed45618a, PASS (see Smoke test above).
 - Operator key rotation (not performed): generate new token_secret_key (compose/appliance secrets/token_secret_key; Helm TOKEN_SECRET_KEY), restart server; outstanding registration/reset links die; the server now refuses to boot with no secret.
