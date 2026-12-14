@@ -98,10 +98,13 @@ const canaryRows = {
     { client_id: 'client-redacted', client_name: 'CANARY-NAME', client_type: 'company', is_inactive: false,
       tax_id_number: 'CANARY-REDACTED', notes: 'CANARY-REDACTED-NOTES' },
   ],
+  users: [{ user_id: 'agent-visible', first_name: 'Visible', last_name: 'Agent',
+    user_type: 'internal', is_inactive: false, hashed_password: 'CANARY-PASSWORD-HASH',
+    two_factor_secret: 'CANARY-TOTP-SECRET', date_of_birth: 'CANARY-BIRTH-DATE' }],
 };
 
 function queryFor(table: string) {
-  const rows = table.includes('clients') ? canaryRows.clients : [];
+  const rows = table.includes('clients') ? canaryRows.clients : table === 'users' ? canaryRows.users : [];
   const query: any = {
     select: (...columns: string[]) => { if (table.includes('clients')) state.selectedColumns.push(...columns); return query; },
     where: () => query, whereRaw: () => query, whereIn: () => query, orderBy: () => query,
@@ -172,6 +175,17 @@ describe('getTicketFormOptions client data boundary', () => {
     expect(serialized).not.toContain('CANARY-');
     expect(state.logoLookups).toEqual([]);
     expect(state.tagLookups).toEqual([]);
+  });
+
+  it('keeps assignee options usable without serializing user credentials or private profile fields', async () => {
+    const options = await getTicketFormOptions();
+    expect(options.users).toEqual([{ user_id: 'agent-visible', first_name: 'Visible', last_name: 'Agent',
+      user_type: 'internal', is_inactive: false }]);
+    expect(options.agentOptions).toContainEqual({ value: 'agent-visible', label: 'Visible Agent' });
+    const response = JSON.stringify(await getConsolidatedTicketListData({} as any, 1, 10));
+    for (const secret of ['CANARY-PASSWORD-HASH', 'CANARY-TOTP-SECRET', 'CANARY-BIRTH-DATE']) {
+      expect(response).not.toContain(secret);
+    }
   });
 
   it('does not emit a consolidated response when ticket read is denied', async () => {

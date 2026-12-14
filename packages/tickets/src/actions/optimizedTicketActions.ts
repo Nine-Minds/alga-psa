@@ -2504,6 +2504,7 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         })(),
 
       tenantScopedTable(trx, 'users', tenant)
+        .select('user_id', 'first_name', 'last_name', 'user_type', 'is_inactive')
         .orderBy('first_name', 'asc'),
 
       // Fetch all unique tags for tickets (with colors, filtering orphans)
@@ -2612,7 +2613,15 @@ export const getTicketFormOptions = withAuth(async (user, { tenant }) => {
         agentOptions,
         categories,
         clients: clientsWithLogos, // Return clients with logos
-        users,
+        // Picker consumers need identity, display names and eligibility only.
+        // Never serialize authentication or private profile columns.
+        users: users.map((user: any) => ({
+          user_id: user.user_id,
+          first_name: user.first_name,
+          last_name: user.last_name,
+          user_type: user.user_type,
+          is_inactive: user.is_inactive,
+        })),
         contactTagDefinitions,
         clientTagDefinitions,
         tags: (tags || []).map((tag: any) => ({
