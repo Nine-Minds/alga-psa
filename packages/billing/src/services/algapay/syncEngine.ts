@@ -29,6 +29,7 @@ import {
 } from './connectionConfig';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { AlgaPayPublishGate } from './publishGate';
+import { assertDelegationMatchesMapping, type ResolvedAlgaPayRoute } from './routing';
 import {
   getAlgaPaySyncObservability,
   type AlgaPaySyncObservabilityOptions,
@@ -45,6 +46,7 @@ import {
   sanitizeSyncDetail,
   sanitizeSyncErrorCode,
   type AlgaPayOutboxRetryPolicy,
+  type OutboxCommandErrorClassification,
 } from './syncPolicy';
 import {
   AlgaPaySyncHandlerRegistry,
@@ -415,75 +417,93 @@ export class AlgaPaySyncEngine {
     if (claimed.length === 0) return summary;
 
     let stopConnectionReason: string | null = null;
+    const unfinalizedIds = new Set(claimed.map((c) => c.command_id));
 
-    for (let i = 0; i < claimed.length; i += 1) {
-      const command = claimed[i];
-      if (stopConnectionReason) {
-        // Release remaining claimed commands back to `pending` so they aren't stranded in_flight.
-        await this.releaseClaimedCommand(tenant, connectionId, command.command_id, stopConnectionReason);
-        summary.deferred += 1;
-        continue;
-      }
+    try {
+      for (let i = 0; i < claimed.length; i += 1) {
+        const command = claimed[i];
+        if (stopConnectionReason) {
+          // Release remaining claimed commands back to `pending` so they aren't stranded in_flight.
+          await this.releaseClaimedCommand(tenant, connectionId, command.command_id, stopConnectionReason);
+          unfinalizedIds.delete(command.command_id);
+          summary.deferred += 1;
+          continue;
+        }
 
-      const handler = this.registry.getCommandHandler(command.operation);
-      if (!handler) {
-        await this.finalizeCommand(tenant, connectionId, command.command_id, {
-          status: 'failed',
-          last_error_code: 'unknown_operation',
-          completed_at: null,
-        });
-        summary.parked += 1;
-        continue;
-      }
-
-      // Reload connection + delegation fresh for each command to observe state changes immediately.
-      const currentConn = await this.deps.store.findById(tenant, connectionId);
-      if (!currentConn) {
-        stopConnectionReason = 'not_found';
-        await this.releaseClaimedCommand(tenant, connectionId, command.command_id, stopConnectionReason);
-        summary.deferred += 1;
-        continue;
-      }
-      const delegation = command.delegation_id
-        ? await this.deps.store.findDelegationById(tenant, command.delegation_id)
-        : null;
-
-      const gateDecision = evaluateCommandDispatchGate({
-        connection: currentConn,
-        delegation,
-        category: handler.category ?? 'mutation',
-        requiresUsableAuthority: handler.requiresUsableAuthority,
-        requiresSyncedState: handler.requiresSyncedState,
-        now: this.clock(),
-      });
-
-      if (!gateDecision.allowed) {
-        if (gateDecision.action === 'block') {
+        const handler = this.registry.getCommandHandler(command.operation);
+        if (!handler) {
           await this.finalizeCommand(tenant, connectionId, command.command_id, {
             status: 'failed',
-            last_error_code: gateDecision.code,
+            last_error_code: 'unknown_operation',
             completed_at: null,
           });
+          unfinalizedIds.delete(command.command_id);
           summary.parked += 1;
-        } else {
-          await this.releaseClaimedCommand(tenant, connectionId, command.command_id, gateDecision.code);
+          continue;
+        }
+
+        // Reload connection + delegation fresh for each command to observe state changes immediately.
+        const currentConn = await this.deps.store.findById(tenant, connectionId);
+        if (!currentConn) {
+          stopConnectionReason = 'not_found';
+          await this.releaseClaimedCommand(tenant, connectionId, command.command_id, stopConnectionReason);
+          unfinalizedIds.delete(command.command_id);
           summary.deferred += 1;
+          continue;
         }
-        if (gateDecision.stopConnection) {
-          stopConnectionReason = gateDecision.code;
+        const delegation = command.delegation_id
+          ? await this.deps.store.findDelegationById(tenant, command.delegation_id)
+          : null;
+
+        const gateDecision = evaluateCommandDispatchGate({
+          connection: currentConn,
+          delegation,
+          category: handler.category ?? 'mutation',
+          requiresUsableAuthority: handler.requiresUsableAuthority,
+          requiresSyncedState: handler.requiresSyncedState,
+          now: this.clock(),
+        });
+
+        if (!gateDecision.allowed) {
+          if (gateDecision.action === 'block') {
+            await this.finalizeCommand(tenant, connectionId, command.command_id, {
+              status: 'failed',
+              last_error_code: gateDecision.code,
+              completed_at: null,
+            });
+            summary.parked += 1;
+          } else {
+            await this.releaseClaimedCommand(tenant, connectionId, command.command_id, gateDecision.code);
+            summary.deferred += 1;
+          }
+          unfinalizedIds.delete(command.command_id);
+          if (gateDecision.stopConnection) {
+            stopConnectionReason = gateDecision.code;
+          }
+          continue;
         }
-        continue;
+
+        const outcome = await this.executeClaimedCommand(tenant, connectionId, command, handler);
+        unfinalizedIds.delete(command.command_id);
+        if (outcome.kind === 'succeeded') summary.succeeded += 1;
+        else if (outcome.kind === 'retried') summary.retried += 1;
+        else if (outcome.kind === 'deferred') summary.deferred += 1;
+        else if (outcome.kind === 'parked') summary.parked += 1;
+        else if (outcome.kind === 'cancelled') summary.cancelled += 1;
+
+        if (outcome.stopConnectionReason) {
+          stopConnectionReason = outcome.stopConnectionReason;
+        }
       }
-
-      const outcome = await this.executeClaimedCommand(tenant, connectionId, command, handler);
-      if (outcome.kind === 'succeeded') summary.succeeded += 1;
-      else if (outcome.kind === 'retried') summary.retried += 1;
-      else if (outcome.kind === 'deferred') summary.deferred += 1;
-      else if (outcome.kind === 'parked') summary.parked += 1;
-      else if (outcome.kind === 'cancelled') summary.cancelled += 1;
-
-      if (outcome.stopConnectionReason) {
-        stopConnectionReason = outcome.stopConnectionReason;
+    } finally {
+      // Ensure no claimed command is ever left stranded in `in_flight` on unexpected failure.
+      for (const commandId of unfinalizedIds) {
+        await this.releaseClaimedCommand(
+          tenant,
+          connectionId,
+          commandId,
+          stopConnectionReason ?? 'dispatch_aborted',
+        ).catch(() => undefined);
       }
     }
 
@@ -491,12 +511,149 @@ export class AlgaPaySyncEngine {
     return summary;
   }
 
-  private checkHardStopConnection(conn: AlgapayConnectionRow): string | null {
+  private checkHardStopConnection(
+    conn: AlgapayConnectionRow,
+  ):
+    | 'remote_revoke_pending'
+    | 'connection_revoked'
+    | 'stale_writer_generation'
+    | 'transfer_reconciliation_pending'
+    | null {
     if (conn.capabilities?.remote_revoke_pending) return 'remote_revoke_pending';
     if (conn.revoked_at || conn.status === 'disconnected') return 'connection_revoked';
     if (conn.capabilities?.writer_fenced) return 'stale_writer_generation';
     if (conn.capabilities?.transfer) return 'transfer_reconciliation_pending';
     return null;
+  }
+
+  private async resolveReadReconcileRoute(
+    tenant: string,
+    connectionId: string,
+    command: AlgapayCommandOutboxRow,
+    handler: AlgaPayCommandHandler,
+  ): Promise<ResolvedAlgaPayRoute> {
+    const connection = await this.deps.store.findById(tenant, connectionId);
+    if (!connection) {
+      throw new AlgaPayPublishGateError('not_found', 'AlgaPay connection not found.', {
+        connectionId,
+      });
+    }
+    const hardStop = this.checkHardStopConnection(connection);
+    if (hardStop) {
+      throw new AlgaPayPublishGateError(
+        hardStop,
+        `AlgaPay connection is not eligible for read reconciliation (${hardStop}).`,
+        { connectionId, connectionStatus: connection.status },
+      );
+    }
+    if (connection.status === 'pending_authorization' || connection.status === 'offline') {
+      throw new AlgaPayPublishGateError(
+        'connection_unusable',
+        `AlgaPay connection is ${connection.status}; read reconciliation cannot run.`,
+        { connectionId, connectionStatus: connection.status },
+      );
+    }
+    if (connection.installation_ref !== deriveInstallationRef(this.deps.config)) {
+      throw new AlgaPayPublishGateError(
+        'identity_mismatch',
+        'AlgaPay connection belongs to a different installation.',
+        { connectionId, connectionStatus: connection.status },
+      );
+    }
+
+    let delegation: AlgapayInvoiceDelegationRow | undefined;
+    let mapping: AlgapayMerchantMappingRow | null = null;
+    if (command.delegation_id) {
+      const found = await this.deps.store.findDelegationById(tenant, command.delegation_id);
+      if (!found) {
+        throw new AlgaPayPublishGateError('not_found', 'AlgaPay invoice delegation not found.', {
+          connectionId,
+          delegationId: command.delegation_id,
+        });
+      }
+      if (found.connection_id !== connectionId) {
+        throw new AlgaPayPublishGateError(
+          'immutable_routing',
+          'Delegation does not belong to the command connection.',
+          { connectionId, delegationId: found.delegation_id },
+        );
+      }
+      delegation = found;
+      mapping = await this.deps.store.findMappingById(tenant, found.mapping_id);
+      if (!mapping) {
+        throw new AlgaPayPublishGateError('not_found', 'AlgaPay merchant mapping not found for delegation.', {
+          connectionId,
+          mappingId: found.mapping_id,
+          delegationId: found.delegation_id,
+        });
+      }
+      assertDelegationMatchesMapping(delegation, mapping);
+    } else {
+      const mappings = await this.deps.store.listMappings(tenant, { connectionId });
+      mapping =
+        mappings.find((m) => m.is_default && m.status === 'active') ??
+        mappings.find((m) => m.status === 'active') ??
+        mappings[0] ??
+        null;
+      if (!mapping) {
+        throw new AlgaPayPublishGateError(
+          'no_default_merchant',
+          'No merchant mapping exists for the specified AlgaPay connection.',
+          { connectionId, connectionStatus: connection.status },
+        );
+      }
+    }
+
+    const meta = {
+      connectionId,
+      mappingId: mapping.mapping_id,
+      delegationId: delegation?.delegation_id,
+      connectionStatus: connection.status,
+    };
+
+    const requiredGrants = handler.requiredGrant
+      ? Array.isArray(handler.requiredGrant)
+        ? handler.requiredGrant
+        : [handler.requiredGrant]
+      : [];
+    const granted = new Set(connection.grants?.granted ?? []);
+    for (const grant of requiredGrants) {
+      if (!granted.has(grant)) {
+        throw new AlgaPayPublishGateError(
+          'missing_grant',
+          `AlgaPay connection is missing required grant "${grant}".`,
+          meta,
+        );
+      }
+    }
+
+    const requiredCapabilities = handler.requiredCapability
+      ? Array.isArray(handler.requiredCapability)
+        ? handler.requiredCapability
+        : [handler.requiredCapability]
+      : [];
+    const enabled = connection.capabilities?.enabled ?? {};
+    for (const capability of requiredCapabilities) {
+      if (enabled[capability] !== true) {
+        throw new AlgaPayPublishGateError(
+          'capability_disabled',
+          `AlgaPay capability "${capability}" is disabled on this connection.`,
+          meta,
+        );
+      }
+    }
+
+    return {
+      tenant,
+      connectionId,
+      mappingId: mapping.mapping_id,
+      merchantRef: mapping.merchant_ref,
+      provider: mapping.provider,
+      writerGeneration: mapping.writer_generation,
+      connection,
+      mapping,
+      ...(delegation ? { delegation } : {}),
+    };
   }
 
   private async executeClaimedCommand(
@@ -510,28 +667,40 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
-      const execResult = await this.publishGate.execute(
-        {
+      const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
+        const ctx: AlgaPayCommandHandlerContext = {
           tenant,
           connectionId,
-          delegationId: command.delegation_id ?? undefined,
-          requiredGrant: handler.requiredGrant,
-          requiredCapability: handler.requiredCapability,
-        },
-        async ({ client, route }) => {
-          const ctx: AlgaPayCommandHandlerContext = {
-            tenant,
-            connectionId,
-            command,
-            client,
-            route,
-            store: this.deps.store,
-            clock: this.clock,
-          };
-          capturedContext = ctx;
-          return handler.execute(ctx);
-        },
-      );
+          command,
+          client,
+          route,
+          store: this.deps.store,
+          clock: this.clock,
+        };
+        capturedContext = ctx;
+        return handler.execute(ctx);
+      };
+
+      // `read_reconcile` commands are permitted on `restricted` / `pending_requirements` connections
+      // (CONTRACT §3), while mutations remain strictly behind `AlgaPayPublishGate` (`status === 'ready'`).
+      const execResult =
+        handler.category === 'read_reconcile'
+          ? await (async () => {
+              const route = await this.resolveReadReconcileRoute(tenant, connectionId, command, handler);
+              return this.withAuthenticatedReadClient(tenant, connectionId, (client) =>
+                runWithContext(client, route),
+              );
+            })()
+          : await this.publishGate.execute(
+              {
+                tenant,
+                connectionId,
+                delegationId: command.delegation_id ?? undefined,
+                requiredGrant: handler.requiredGrant,
+                requiredCapability: handler.requiredCapability,
+              },
+              ({ client, route }) => runWithContext(client, route),
+            );
 
       await this.finalizeCommand(
         tenant,
@@ -560,55 +729,67 @@ export class AlgaPaySyncEngine {
         );
       }
 
-      if (classification.kind === 'fenced') {
-        await this.releaseClaimedCommand(tenant, connectionId, command.command_id, classification.code);
-        return { kind: 'deferred', stopConnectionReason: classification.code };
-      }
-
-      if (classification.kind === 'offline') {
-        if (classification.markRepairRequired) {
-          await this.markConnectionNeedsRepair(tenant, connectionId, classification.code);
-        }
-        const nextAttemptAt = new Date(
-          this.clock().getTime() +
-            computeNextAttemptDelayMs(command.attempt_count + 1, {
-              policy: this.outboxPolicy,
-              rng: this.rng,
-            }),
-        );
-        await this.finalizeCommand(tenant, connectionId, command.command_id, {
-          status: 'pending',
-          next_attempt_at: nextAttemptAt,
-          last_error_code: classification.code,
-        });
-        return { kind: 'deferred', stopConnectionReason: classification.code };
-      }
-
-      if (classification.kind === 'transient') {
-        const nextAttemptCount = command.attempt_count + 1;
-        const delayMs = computeNextAttemptDelayMs(nextAttemptCount, {
-          retryAfterMs: classification.retryAfterMs,
-          policy: this.outboxPolicy,
-          rng: this.rng,
-        });
-        const nextAttemptAt = new Date(this.clock().getTime() + delayMs);
-        await this.finalizeCommand(tenant, connectionId, command.command_id, {
-          status: 'pending',
-          attempt_count: nextAttemptCount,
-          next_attempt_at: nextAttemptAt,
-          last_error_code: classification.code,
-        });
-        return { kind: 'retried' };
-      }
-
-      // Permanent / validation failure -> park for correction without automatic retries.
-      await this.finalizeCommand(tenant, connectionId, command.command_id, {
-        status: 'failed',
-        last_error_code: classification.code,
-        completed_at: null,
-      });
-      return { kind: 'parked' };
+      return this.applyClassifiedCommandFailure(tenant, connectionId, command, classification);
     }
+  }
+
+  private async applyClassifiedCommandFailure(
+    tenant: string,
+    connectionId: string,
+    command: AlgapayCommandOutboxRow,
+    classification: Exclude<OutboxCommandErrorClassification, { kind: 'conflict' }>,
+  ): Promise<{
+    kind: 'retried' | 'deferred' | 'parked';
+    stopConnectionReason?: string;
+  }> {
+    if (classification.kind === 'fenced') {
+      await this.releaseClaimedCommand(tenant, connectionId, command.command_id, classification.code);
+      return { kind: 'deferred', stopConnectionReason: classification.code };
+    }
+
+    if (classification.kind === 'offline') {
+      if (classification.markRepairRequired) {
+        await this.markConnectionNeedsRepair(tenant, connectionId, classification.code);
+      }
+      const nextAttemptAt = new Date(
+        this.clock().getTime() +
+          computeNextAttemptDelayMs(command.attempt_count + 1, {
+            policy: this.outboxPolicy,
+            rng: this.rng,
+          }),
+      );
+      await this.finalizeCommand(tenant, connectionId, command.command_id, {
+        status: 'pending',
+        next_attempt_at: nextAttemptAt,
+        last_error_code: classification.code,
+      });
+      return { kind: 'deferred', stopConnectionReason: classification.code };
+    }
+
+    if (classification.kind === 'transient') {
+      const nextAttemptCount = command.attempt_count + 1;
+      const delayMs = computeNextAttemptDelayMs(nextAttemptCount, {
+        retryAfterMs: classification.retryAfterMs,
+        policy: this.outboxPolicy,
+        rng: this.rng,
+      });
+      const nextAttemptAt = new Date(this.clock().getTime() + delayMs);
+      await this.finalizeCommand(tenant, connectionId, command.command_id, {
+        status: 'pending',
+        attempt_count: nextAttemptCount,
+        next_attempt_at: nextAttemptAt,
+        last_error_code: classification.code,
+      });
+      return { kind: 'retried' };
+    }
+
+    // Permanent / validation failure -> park for correction without automatic retries.
+    await this.finalizeCommand(tenant, connectionId, command.command_id, {
+      status: 'failed',
+      last_error_code: classification.code,
+      completed_at: null,
+    });
+    return { kind: 'parked' };
   }
 
   private async handleCommandConflict(
@@ -631,13 +812,55 @@ export class AlgaPaySyncEngine {
       return { kind: 'parked' };
     }
 
-    const currentState = await this.resolveCanonicalConflictState(
-      capturedContext,
-      handler,
-      conflictError,
-    );
+    let resolution;
+    try {
+      const currentState = await this.resolveCanonicalConflictState(
+        capturedContext,
+        handler,
+        conflictError,
+      );
+      resolution = await handler.onConflict(capturedContext, conflictError, currentState);
+    } catch (conflictHandlingError) {
+      // Secondary GET / onConflict runs outside publishGate.execute; ensure auth fencing/revocation
+      // still fences or revokes locally and stops the connection cleanly.
+      if (conflictHandlingError instanceof AlgaPayAuthError) {
+        if (conflictHandlingError.code === 'stale_writer_generation') {
+          await this.fenceLocalStaleWriter(
+            tenant,
+            connectionId,
+            capturedContext.route.writerGeneration,
+          );
+          await this.releaseClaimedCommand(
+            tenant,
+            connectionId,
+            command.command_id,
+            'stale_writer_generation',
+          );
+          return { kind: 'deferred', stopConnectionReason: 'stale_writer_generation' };
+        }
+        if (conflictHandlingError.code === 'connection_revoked') {
+          await this.markLocalRevoked(tenant, connectionId);
+          await this.releaseClaimedCommand(
+            tenant,
+            connectionId,
+            command.command_id,
+            'connection_revoked',
+          );
+          return { kind: 'deferred', stopConnectionReason: 'connection_revoked' };
+        }
+      }
 
-    const resolution = await handler.onConflict(capturedContext, conflictError, currentState);
+      const classified = classifyOutboxCommandError(conflictHandlingError);
+      if (classified.kind === 'conflict') {
+        await this.finalizeCommand(tenant, connectionId, command.command_id, {
+          status: 'failed',
+          last_error_code: classified.code,
+          completed_at: null,
+        });
+        return { kind: 'parked' };
+      }
+      return this.applyClassifiedCommandFailure(tenant, connectionId, command, classified);
+    }
 
     if (resolution.outcome === 'succeeded') {
       await this.finalizeCommand(
@@ -734,12 +957,18 @@ export class AlgaPaySyncEngine {
       (typeof rawState?.request_id === 'string' ? rawState.request_id : undefined);
 
     // Always prefer an authoritative GET /payment-requests/{id} when a request ID is known,
-    // falling back to the 409 error envelope's current_state if the GET fails or isn't applicable.
+    // falling back to the 409 error envelope's current_state only on non-fencing errors.
     if (requestId) {
       try {
         return await ctx.client.getPaymentRequest(requestId);
-      } catch {
-        // Fall through to error.currentState below.
+      } catch (error) {
+        if (
+          (error instanceof AlgaPayAuthError || error instanceof AlgaPayPublishGateError) &&
+          (error.code === 'stale_writer_generation' || error.code === 'connection_revoked')
+        ) {
+          throw error;
+        }
+        // Fall through to error.currentState below for non-fencing lookup errors.
       }
     }
 
@@ -968,10 +1197,14 @@ export class AlgaPaySyncEngine {
 
       const cursorRow = await tx.findEventCursor(tenant, connectionId);
       const lastSequence = cursorRow ? Number(cursorRow.last_sequence) : 0;
+      // Only consider events at or below the committed cursor sequence as "already seen".
+      // Un-advanced quarantined rows (sequence > lastSequence, e.g. unknown financial schema_version)
+      // must NOT be treated as duplicates on re-poll before snapshot repair advances the cursor.
       const seenEventIds = await tx.listEventIdsInInbox(
         tenant,
         connectionId,
         events.map((e) => e.event_id),
+        { maxSequence: lastSequence },
       );
 
       const evaluation = evaluateEventBatch(events, {
@@ -1536,7 +1769,37 @@ export class AlgaPaySyncEngine {
 
     if (!options.skipPoll) {
       if (conn.capabilities?.sync?.repair_required) {
-        initialRepair = await this.repairFromSnapshot(tenant, connectionId);
+        try {
+          initialRepair = await this.repairFromSnapshot(tenant, connectionId);
+        } catch (error) {
+          if (
+            error instanceof AlgaPayPublishGateError &&
+            (error.code === 'stale_writer_generation' || error.code === 'connection_revoked')
+          ) {
+            return {
+              connectionId,
+              skipped: true,
+              skipReason: error.code,
+              initialRepair: null,
+              poll: null,
+              outbox: null,
+            };
+          }
+          if (
+            error instanceof AlgaPayConnectionError &&
+            (error.code === 'credentials_rejected' || error.code === 'no_credentials')
+          ) {
+            return {
+              connectionId,
+              skipped: true,
+              skipReason: error.code,
+              initialRepair: null,
+              poll: null,
+              outbox: null,
+            };
+          }
+          throw error;
+        }
       }
       poll = await this.pollEvents(tenant, connectionId, options.poll);
     }

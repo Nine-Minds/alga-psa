@@ -81,6 +81,7 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
     tenant: string,
     connectionId: string,
     eventIds: readonly string[],
+    options?: { maxSequence?: number },
   ): Promise<Set<string>>;
   listEventInboxByConnection(
     tenant: string,
@@ -185,13 +186,16 @@ function syncReadsFor(
         .orderBy('created_at', 'asc');
       return rows as AlgapayCommandOutboxRow[];
     },
-    async listEventIdsInInbox(tenant, connectionId, eventIds) {
+    async listEventIdsInInbox(tenant, connectionId, eventIds, options) {
       if (eventIds.length === 0) return new Set<string>();
-      const rows = await algapayTables(conn, tenant)
+      let qb = algapayTables(conn, tenant)
         .eventInbox()
         .where({ connection_id: connectionId })
-        .whereIn('event_id', [...eventIds])
-        .select('event_id');
+        .whereIn('event_id', [...eventIds]);
+      if (options?.maxSequence !== undefined) {
+        qb = qb.andWhere('sequence', '<=', options.maxSequence);
+      }
+      const rows = await qb.select('event_id');
       return new Set((rows as Array<{ event_id: string }>).map((r) => r.event_id));
     },
     async listEventInboxByConnection(tenant, connectionId, filter) {
@@ -441,7 +445,6 @@ export function createKnexAlgaPaySyncStore(
         await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
           `algapay:sync:${tenant}:${connectionId}`,
         ]);
-        const trxBase = createKnexAlgaPayConnectionStore(trx, now);
         // Build a connection-tx adapter on the current transaction without spawning a nested tx.
         const baseTx: AlgaPayConnectionTx = {
           findLatest: (t) =>
@@ -610,7 +613,6 @@ export function createKnexAlgaPaySyncStore(
             return row as never;
           },
         };
-        void trxBase;
         return fn(buildSyncTx(trx, baseTx, now));
       });
     },

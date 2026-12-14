@@ -98,10 +98,20 @@ function createMemorySyncStore(now: () => Date) {
         .filter((c) => c.tenant === tenant)
         .sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
     },
-    async listEventIdsInInbox(tenant: string, connectionId: string, eventIds: readonly string[]) {
+    async listEventIdsInInbox(
+      tenant: string,
+      connectionId: string,
+      eventIds: readonly string[],
+      options?: { maxSequence?: number },
+    ) {
       const found = new Set<string>();
       for (const id of eventIds) {
-        if (inbox.has(inboxKey(tenant, connectionId, id))) found.add(id);
+        const row = inbox.get(inboxKey(tenant, connectionId, id));
+        if (!row) continue;
+        if (options?.maxSequence !== undefined && Number(row.sequence) > options.maxSequence) {
+          continue;
+        }
+        found.add(id);
       }
       return found;
     },
@@ -410,7 +420,6 @@ describe('syncPolicy helpers', () => {
       kind: 'transient',
       code: 'transport_timeout',
       retryAfterMs: null,
-      markRepairRequired: true,
     });
     expect(
       classifyOutboxCommandError(new AlgaPayRateLimitError({ message: 'slow down', retryAfterMs: 12_000 })),
@@ -418,7 +427,6 @@ describe('syncPolicy helpers', () => {
       kind: 'transient',
       code: 'rate_limited',
       retryAfterMs: 12_000,
-      markRepairRequired: false,
     });
     expect(
       classifyOutboxCommandError(
@@ -428,7 +436,6 @@ describe('syncPolicy helpers', () => {
       kind: 'transient',
       code: 'service_unavailable',
       retryAfterMs: null,
-      markRepairRequired: false,
     });
 
     const conflict = new AlgaPayConflictError({ code: 'revision_conflict', message: 'stale' });
@@ -739,6 +746,356 @@ describe('AlgaPaySyncEngine event poller & outbox unit behavior', () => {
     expect(recovered.claimed).toBe(1);
     expect(recovered.succeeded).toBe(1);
     expect(execSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-polling after an un-repaired unknown financial schema_version (2.0) still stops instead of treating it as a duplicate', async () => {
+    const t0 = new Date('2026-12-13T12:00:00Z');
+    let currentTime = t0;
+    const mem = createMemorySyncStore(() => currentTime);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, t0);
+
+    const handlerSpy = vi.fn(async () => undefined);
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerEventHandler('payment.*', handlerSpy);
+
+    const v2Event: AlgaPayEventEnvelope = {
+      event_id: 'evt_v2_unrepaired',
+      sequence: 1,
+      schema_version: '2.0',
+      occurred_at: t0.toISOString(),
+      type: 'payment.succeeded',
+      external_reference: 'inv_1',
+      request_id: 'pr_1',
+      revision: 1,
+      payload: { future_field: true },
+    };
+
+    const fakeClient = {
+      listEvents: vi.fn(async () => ({
+        data: [v2Event],
+        next_cursor: formatEventCursor(1),
+        has_more: false,
+      })),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry,
+      clock: () => currentTime,
+      clientFactory: () => fakeClient,
+    });
+
+    // First poll with autoRepair: false -> quarantines 2.0 event, cursor stays at 0
+    const first = await engine.pollEvents(tenant, conn.connection_id, { autoRepair: false });
+    expect(first.stoppedReason).toBe('unknown_financial_schema_version');
+    expect(first.lastSequence).toBe(0);
+    expect(first.duplicatesSkipped).toBe(0);
+    expect(first.eventsQuarantined).toBe(1);
+
+    // Advance clock and re-poll before snapshot repair has succeeded
+    currentTime = new Date('2026-12-13T12:05:00Z');
+    const second = await engine.pollEvents(tenant, conn.connection_id, { autoRepair: false });
+    expect(second.stoppedReason).toBe('unknown_financial_schema_version');
+    expect(second.lastSequence).toBe(0);
+    expect(second.duplicatesSkipped).toBe(0);
+    expect(handlerSpy).not.toHaveBeenCalled();
+
+    // last_sync_at must NOT have advanced to 12:05 and repair_required stays true
+    const refreshedConn = (await mem.store.findById(tenant, conn.connection_id))!;
+    expect(refreshedConn.last_sync_at?.toISOString()).toBe(t0.toISOString());
+    expect(refreshedConn.capabilities.sync?.repair_required).toBe(true);
+    expect(refreshedConn.capabilities.sync?.repair_reason).toBe('unknown_financial_schema_version');
+  });
+
+  it('never leaves claimed commands stranded in_flight when onConflict throws', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    const secondSpy = vi.fn(async () => undefined);
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerCommandHandler({
+      operation: 'op.conflict_throw',
+      execute: async () => {
+        throw new AlgaPayConflictError({
+          code: 'revision_conflict',
+          message: 'stale',
+          currentState: { request_id: 'pr_1', revision: 2 },
+        });
+      },
+      onConflict: async () => {
+        throw new AlgaPayServerError({
+          status: 503,
+          code: 'service_unavailable',
+          message: 'transient error inside onConflict',
+        });
+      },
+    });
+    registry.registerCommandHandler({
+      operation: 'op.second',
+      execute: secondSpy,
+    });
+
+    const fakeClient = {
+      getPaymentRequest: vi.fn(async () => {
+        throw new AlgaPayServerError({ status: 503, code: 'service_unavailable', message: 'busy' });
+      }),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry,
+      clock: () => now,
+      rng: () => 0.5,
+      clientFactory: () => fakeClient,
+    });
+
+    const first = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      operation: 'op.conflict_throw',
+      idempotencyKey: 'idem_ct_1',
+      payload: {},
+    });
+    const second = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      operation: 'op.second',
+      idempotencyKey: 'idem_ct_2',
+      payload: {},
+    });
+
+    const tick = await engine.dispatchOutbox(tenant, conn.connection_id);
+    expect(tick).toMatchObject({ claimed: 2, retried: 1, succeeded: 1 });
+    expect(secondSpy).toHaveBeenCalledTimes(1);
+
+    const firstRow = (await mem.store.findCommandById(tenant, conn.connection_id, first.command.command_id))!;
+    const secondRow = (await mem.store.findCommandById(tenant, conn.connection_id, second.command.command_id))!;
+    expect(firstRow.status).toBe('pending');
+    expect(firstRow.attempt_count).toBe(1);
+    expect(firstRow.last_error_code).toBe('service_unavailable');
+    expect(secondRow.status).toBe('succeeded');
+    expect(mem.commands().filter((c) => c.status === 'in_flight')).toHaveLength(0);
+  });
+
+  it('re-throws and fences locally when GET /payment-requests/{id} inside 409 conflict resolution returns 403 stale_writer_generation', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    const onConflictSpy = vi.fn();
+    const secondSpy = vi.fn();
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerCommandHandler({
+      operation: 'op.conflict_fence',
+      getRemoteRequestId: () => 'pr_fenced',
+      execute: async () => {
+        throw new AlgaPayConflictError({
+          code: 'revision_conflict',
+          message: 'stale',
+          currentState: { request_id: 'pr_fenced', revision: 2 },
+        });
+      },
+      onConflict: onConflictSpy,
+    });
+    registry.registerCommandHandler({
+      operation: 'op.after_fence',
+      execute: secondSpy,
+    });
+
+    const fakeClient = {
+      getPaymentRequest: vi.fn(async () => {
+        throw new AlgaPayAuthError({
+          status: 403,
+          code: 'stale_writer_generation',
+          message: 'writer generation 1 is stale',
+        });
+      }),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry,
+      clock: () => now,
+      clientFactory: () => fakeClient,
+    });
+
+    await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      operation: 'op.conflict_fence',
+      idempotencyKey: 'idem_cf_1',
+      payload: {},
+    });
+    await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      operation: 'op.after_fence',
+      idempotencyKey: 'idem_cf_2',
+      payload: {},
+    });
+
+    const tick = await engine.dispatchOutbox(tenant, conn.connection_id);
+    expect(tick.stoppedReason).toBe('stale_writer_generation');
+    expect(tick.deferred).toBe(2);
+    expect(onConflictSpy).not.toHaveBeenCalled();
+    expect(secondSpy).not.toHaveBeenCalled();
+
+    // Connection must be fenced locally and zero commands stranded in_flight
+    const connAfter = (await mem.store.findById(tenant, conn.connection_id))!;
+    expect(connAfter.status).toBe('offline');
+    expect(connAfter.capabilities.writer_fenced?.reason).toBe('stale_writer_generation');
+    expect(mem.commands().filter((c) => c.status === 'in_flight')).toHaveLength(0);
+    expect(mem.commands().every((c) => c.status === 'pending')).toBe(true);
+  });
+
+  it('allows read_reconcile commands on restricted connections while deferring mutations', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn, mapping } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    // Move connection to `restricted` and create a delegation with expired authority
+    const delegation = await mem.store.transaction(tenant, async (tx) => {
+      await tx.update(tenant, conn.connection_id, { status: 'restricted', health: 'degraded' });
+      return tx.insertDelegation(tenant, {
+        connection_id: conn.connection_id,
+        invoice_id: randomUUID(),
+        mapping_id: mapping.mapping_id,
+        merchant_ref: mapping.merchant_ref,
+        provider: ALGAPAY_PROVIDER,
+        remote_request_id: 'pr_restricted_1',
+        state: 'collection_pending',
+        authority_expires_at: new Date(now.getTime() - 60_000),
+      });
+    });
+
+    const readSpy = vi.fn(async ({ client, route }: any) => {
+      const pr = await client.getPaymentRequest(route.delegation.remote_request_id);
+      return { delegationPatch: { revision: pr.revision, state: pr.state } };
+    });
+    const mutationSpy = vi.fn(async () => undefined);
+
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registry.registerCommandHandler({
+      operation: 'op.read_reconcile',
+      category: 'read_reconcile',
+      requiredGrant: 'payment_requests:read',
+      execute: readSpy,
+    });
+    registry.registerCommandHandler({
+      operation: 'op.mutation',
+      category: 'mutation',
+      execute: mutationSpy,
+    });
+
+    const fakeClient = {
+      getPaymentRequest: vi.fn(async () => ({
+        request_id: 'pr_restricted_1',
+        revision: 3,
+        state: 'paid',
+      })),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry,
+      clock: () => now,
+      clientFactory: () => fakeClient,
+    });
+
+    const readCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      delegationId: delegation.delegation_id,
+      operation: 'op.read_reconcile',
+      idempotencyKey: 'idem_rr_1',
+      payload: {},
+    });
+    const mutCmd = await engine.enqueueCommand({
+      tenant,
+      connectionId: conn.connection_id,
+      delegationId: delegation.delegation_id,
+      operation: 'op.mutation',
+      idempotencyKey: 'idem_mut_1',
+      payload: {},
+    });
+
+    const tick = await engine.dispatchOutbox(tenant, conn.connection_id);
+    expect(tick).toMatchObject({ claimed: 2, succeeded: 1, deferred: 1, stoppedReason: 'connection_unusable' });
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    expect(mutationSpy).not.toHaveBeenCalled();
+
+    const readRow = (await mem.store.findCommandById(tenant, conn.connection_id, readCmd.command.command_id))!;
+    const mutRow = (await mem.store.findCommandById(tenant, conn.connection_id, mutCmd.command.command_id))!;
+    expect(readRow.status).toBe('succeeded');
+    expect(mutRow.status).toBe('pending');
+    expect(mutRow.last_error_code).toBe('connection_unusable');
+
+    const updatedDel = (await mem.store.findDelegationById(tenant, delegation.delegation_id))!;
+    expect(updatedDel.revision).toBe(3);
+    expect(updatedDel.state).toBe('paid');
+  });
+
+  it('returns clean skipped result from runConnectionSync when initialRepair hits fencing, revocation, or missing credentials', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    // Mark repair_required so runConnectionSync runs initialRepair first
+    await mem.store.connectionTransaction(tenant, conn.connection_id, async (tx) => {
+      await tx.update(tenant, conn.connection_id, {
+        capabilities: {
+          ...(conn.capabilities ?? {}),
+          sync: { repair_required: true, repair_reason: 'sequence_gap' },
+        },
+      });
+    });
+
+    const fakeClient = {
+      fetchCompleteSnapshot: vi.fn(async () => {
+        throw new AlgaPayAuthError({
+          status: 403,
+          code: 'stale_writer_generation',
+          message: 'fenced during snapshot',
+        });
+      }),
+    } as unknown as AlgaPayClient;
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      clock: () => now,
+      clientFactory: () => fakeClient,
+    });
+
+    const res = await engine.runConnectionSync(tenant, conn.connection_id);
+    expect(res).toEqual({
+      connectionId: conn.connection_id,
+      skipped: true,
+      skipReason: 'stale_writer_generation',
+      initialRepair: null,
+      poll: null,
+      outbox: null,
+    });
   });
 });
 

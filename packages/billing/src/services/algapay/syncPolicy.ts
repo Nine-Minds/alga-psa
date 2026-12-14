@@ -178,7 +178,7 @@ export type OutboxCommandErrorClassification =
   | { kind: 'fenced'; code: string; stopConnection: true }
   | { kind: 'offline'; code: string; stopConnection: true; markRepairRequired: boolean }
   | { kind: 'conflict'; code: string; error: AlgaPayConflictError }
-  | { kind: 'transient'; code: string; retryAfterMs: number | null; markRepairRequired: boolean }
+  | { kind: 'transient'; code: string; retryAfterMs: number | null }
   | { kind: 'park'; code: string };
 
 const FENCED_GATE_CODES = new Set([
@@ -272,7 +272,6 @@ export function classifyOutboxCommandError(error: unknown): OutboxCommandErrorCl
       kind: 'transient',
       code: sanitizeSyncErrorCode(error.code),
       retryAfterMs: error.retryAfterMs,
-      markRepairRequired: false,
     };
   }
 
@@ -281,7 +280,6 @@ export function classifyOutboxCommandError(error: unknown): OutboxCommandErrorCl
       kind: 'transient',
       code: sanitizeSyncErrorCode(error.code),
       retryAfterMs: null,
-      markRepairRequired: false,
     };
   }
 
@@ -290,7 +288,6 @@ export function classifyOutboxCommandError(error: unknown): OutboxCommandErrorCl
       kind: 'transient',
       code: error.timedOut ? 'transport_timeout' : 'transport_error',
       retryAfterMs: null,
-      markRepairRequired: true,
     };
   }
 
@@ -306,7 +303,6 @@ export function classifyOutboxCommandError(error: unknown): OutboxCommandErrorCl
     kind: 'transient',
     code: 'unexpected_error',
     retryAfterMs: null,
-    markRepairRequired: false,
   };
 }
 
