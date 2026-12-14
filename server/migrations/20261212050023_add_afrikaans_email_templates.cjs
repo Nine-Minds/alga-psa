@@ -210,6 +210,7 @@ function buildAfrikaansRows(subtypes, now = new Date()) {
 
 async function upsertAfrikaansEmailRows(knex, rows) {
   if (rows.length === 0) return;
+  // migration-lint: allow 5 - the fixed TEMPLATE_GETTERS list bounds the upsert to one af row per email template
   await knex('system_email_templates')
     .insert(rows)
     .onConflict(['name', 'language_code'])
@@ -217,6 +218,7 @@ async function upsertAfrikaansEmailRows(knex, rows) {
 }
 
 async function deleteAfrikaansEmailRows(knex) {
+  // migration-lint: allow 5 - rollback targets only the unique (name, language_code) keys for af in the fixed template list
   await knex('system_email_templates')
     .where({ language_code: 'af' })
     .whereIn('name', templateNames())

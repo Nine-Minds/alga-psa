@@ -78,6 +78,7 @@ function buildAfrikaansRows(subtypes) {
 
 async function upsertAfrikaansInternalRows(knex, rows) {
   if (rows.length === 0) return;
+  // migration-lint: allow 8 - all tenants share these notification defaults and the upsert targets only af variants by name and language
   await knex('internal_notification_templates')
     .insert(rows)
     .onConflict(['name', 'language_code'])
@@ -89,6 +90,7 @@ async function upsertAfrikaansInternalRows(knex, rows) {
 }
 
 async function deleteAfrikaansInternalRows(knex) {
+  // migration-lint: allow 8 - rollback removes only the shared af defaults named by this migration's notification template list
   await knex('internal_notification_templates')
     .where({ language_code: 'af' })
     .whereIn('name', templateNames())
