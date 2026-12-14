@@ -47,6 +47,15 @@ function buildModule(overrides: Partial<AccountingMappingModule> = {}): Accounti
 
 const context = { realmId: 'realm-123', connectionId: 'conn-1' };
 
+beforeAll(() => {
+  // Both the add and edit dialogs scroll the selected option into view.
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    value: vi.fn(),
+    configurable: true,
+    writable: true,
+  });
+});
+
 describe('AccountingMappingModuleView external label rendering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -282,7 +291,6 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
     for (const [name, impl] of [
       ['hasPointerCapture', vi.fn(() => false)],
       ['releasePointerCapture', vi.fn()],
-      ['scrollIntoView', vi.fn()],
     ] as const) {
       Object.defineProperty(HTMLElement.prototype, name, {
         value: impl,
