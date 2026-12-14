@@ -1,6 +1,5 @@
 'use server'
 
-import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
@@ -395,9 +394,7 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       console.log('Update contains is_inactive:', 'is_inactive' in updateObject, 'value:', updateObject.is_inactive);
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
-      if (updateObject.payment_terms !== currentClient.payment_terms || paymentTermIdSchema.safeParse(updateObject.payment_terms).success) {
-        await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
-      }
+      await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
@@ -1952,7 +1949,6 @@ export const importClientsFromCSV = withAuth(async (
           };
           if (clientData.payment_terms !== undefined) {
             await assertPaymentTermAssignment(trx, tenant, clientData.payment_terms, existingClient.payment_terms);
-            updateData.payment_terms = clientData.payment_terms || null;
           }
           if (clientData.website !== undefined || clientData.url !== undefined) {
             updateData.url = clientData.website || clientData.url || '';

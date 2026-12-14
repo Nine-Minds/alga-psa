@@ -4,7 +4,7 @@
  * Zod validation schemas for client data.
  */
 
-import { paymentTermAssignmentSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import type { ClientLifecycleStatus } from '@alga-psa/types';
 import { partialWithoutDefaults } from '@alga-psa/validation/lib/partialWithoutDefaults';
@@ -60,7 +60,7 @@ export const ClientSchema = z.object({
   tax_id_number: z.string().optional(),
   notes: z.string().optional(),
   properties: ClientPropertiesSchema,
-  payment_terms: paymentTermAssignmentSchema,
+  payment_terms: storedPaymentTermSchema,
   billing_cycle: z.string(),
   credit_limit: z.number().optional(),
   preferred_payment_method: z.string().optional(),
@@ -100,6 +100,7 @@ export const CreateClientSchema = z.object({
  * Schema for updating an existing client
  */
 export const UpdateClientSchema = partialWithoutDefaults(CreateClientSchema).extend({
+  payment_terms: storedPaymentTermSchema,
   is_inactive: z.boolean().optional(),
 });
 

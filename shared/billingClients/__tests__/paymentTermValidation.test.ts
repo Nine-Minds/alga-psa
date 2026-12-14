@@ -23,6 +23,11 @@ describe('assignment validation', () => {
   it.each(['foreign', 'archived'])('rejects new %s assignments', async tenant => {
     await expect(assertPaymentTermAssignment(trx, tenant, id)).rejects.toThrow(InvalidPaymentTermError);
   });
+  it('allows only identical legacy text on the original record', async () => {
+    await assertPaymentTermAssignment(trx, 'active', '30 days', '30 days');
+    await expect(assertPaymentTermAssignment(trx, 'active', '30 days', '20 days')).rejects.toThrow(InvalidPaymentTermError);
+    await expect(assertPaymentTermAssignment(trx, 'active', 30, 30)).rejects.toThrow(InvalidPaymentTermError);
+  });
   it('only grandfathers an unchanged local archived reference', async () => {
     await assertPaymentTermAssignment(trx, 'archived', id, id);
     await expect(assertPaymentTermAssignment(trx, 'foreign', id, id)).rejects.toThrow(InvalidPaymentTermError);

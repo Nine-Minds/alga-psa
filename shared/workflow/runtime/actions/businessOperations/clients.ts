@@ -1,4 +1,4 @@
-import { paymentTermAssignmentSchema } from '../../../../billingClients/paymentTermRules';
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
 import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
@@ -164,7 +164,7 @@ const clientUpdatePatchSchema = z
     state: z.string().nullable().optional(),
     zip: z.string().nullable().optional(),
     country: z.string().nullable().optional(),
-    payment_terms: paymentTermAssignmentSchema,
+    payment_terms: storedPaymentTermSchema,
     default_currency_code: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
     client_since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'client_since must be a YYYY-MM-DD date').nullable().optional(),

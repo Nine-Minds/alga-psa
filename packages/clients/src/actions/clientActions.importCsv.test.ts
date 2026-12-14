@@ -551,6 +551,15 @@ describe('importClientsFromCSV', () => {
     });
   });
 
+  it.each(['', 'net_7', 'unlisted'])('validates CSV terms without replacing an existing assignment (%s)', async payment_terms => {
+    state.clients.push({
+      tenant: 'tenant-1', client_id: 'client-existing', client_name: 'Harborview Dental Group', payment_terms: 'net_14',
+    });
+    const [result] = await importClients([csvRow({ payment_terms })], true);
+    expect(result.success).toBe(payment_terms !== 'unlisted');
+    expect(state.clients[0].payment_terms).toBe('net_14');
+  });
+
   it('normalizes case-variant client types on create and update', async () => {
     const createResults = await importClients([
       csvRow({ client_name: 'Case Folded Co', client_type: ' Company ' }),

@@ -6,7 +6,7 @@
  * Legacy client.ts exports are maintained for backward compatibility.
  */
 
-import { paymentTermAssignmentSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -120,6 +120,7 @@ function rejectClientLocationFields(data: Record<string, unknown>, ctx: z.Refine
 export const createClientSchema = clientBodySchema;
 export const updateClientSchema = createUpdateSchema(clientBodySchema)
   .extend({
+    payment_terms: storedPaymentTermSchema,
     // With is_inactive=true: also deactivate the client's contacts and portal users (default) or
     // leave them active (false). Ignored otherwise; never written to the clients row.
     deactivate_contacts: z.boolean().optional(),

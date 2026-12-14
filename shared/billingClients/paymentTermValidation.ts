@@ -14,7 +14,11 @@ export async function assertPaymentTermAssignment(
   trx: Knex, tenant: string, value: unknown, previous?: unknown,
 ): Promise<void> {
   const parsed = paymentTermAssignmentSchema.safeParse(value);
-  if (!parsed.success) throw new InvalidPaymentTermError();
+  if (!parsed.success) {
+    // Existing free text can round-trip, but never become a new assignment.
+    if (typeof value === 'string' && value === previous) return;
+    throw new InvalidPaymentTermError();
+  }
   const id = parsed.data;
   if (!id || isPaymentTerms(id)) return;
 

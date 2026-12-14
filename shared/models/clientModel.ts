@@ -4,7 +4,7 @@
  * server actions and used by both server actions and workflow actions.
  */
 
-import { paymentTermAssignmentSchema } from '../billingClients/paymentTermRules';
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../billingClients/paymentTermRules';
 import { assertPaymentTermAssignment } from '../billingClients/paymentTermValidation';
 import { assertClientPatchKeepsSeatArrangement } from '@alga-psa/core/config/deletion';
 import { Knex } from 'knex';
@@ -77,7 +77,7 @@ export const clientSchema = z.object({
   // mapping engine. Optional/nullable so existing callers are unaffected; Zod
   // would otherwise strip these keys before the UPDATE.
   tax_id_number: z.string().nullable().optional(),
-  payment_terms: paymentTermAssignmentSchema,
+  payment_terms: storedPaymentTermSchema,
   billing_cycle: z.string().nullable().optional(),
   credit_limit: z.number().nullable().optional(),
   preferred_payment_method: z.string().nullable().optional(),

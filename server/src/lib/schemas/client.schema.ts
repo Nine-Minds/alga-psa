@@ -1,4 +1,4 @@
-import { paymentTermAssignmentSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 
 export const ClientPropertiesSchema = z.object({
@@ -39,7 +39,7 @@ export const ClientSchema = z.object({
   tax_id_number: z.string().optional(),
   notes: z.string().optional(),
   properties: ClientPropertiesSchema,
-  payment_terms: paymentTermAssignmentSchema,
+  payment_terms: storedPaymentTermSchema,
   billing_cycle: z.string(),
   credit_limit: z.number().optional(),
   preferred_payment_method: z.string().optional(),
