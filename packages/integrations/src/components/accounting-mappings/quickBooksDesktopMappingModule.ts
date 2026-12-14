@@ -94,7 +94,7 @@ export function createQuickBooksDesktopMappingModule(
         : entity === 'client'
         ? [] // searched on the server (algaSearch); the engine names the mapped clients
         : entity === 'payment_term'
-        ? await getMappingPaymentTerms()
+        ? unwrap(await getMappingPaymentTerms())
         : [{ id: AUTOMATIC_DISCOUNT_MAPPING_ID, name: title }];
       return { mappings: mappings as ExternalEntityMapping[], algaEntities, externalEntities: [] };
     },

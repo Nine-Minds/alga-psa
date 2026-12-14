@@ -759,10 +759,17 @@ async function writeMappingAudit(
 
 // ─── Read ────────────────────────────────────────────────────────────────────
 
+function mappingViewPermissionError() {
+  return permissionError(
+    'Permission denied: You do not have permission to view accounting mappings.',
+    'msp/integrations:errors.mappings.viewPermission'
+  );
+}
+
 export const getMappingPaymentTerms = withAuth(async (user, { tenant }) => {
   const { knex } = await createTenantKnex();
   if (!await hasPermission(user, 'accounting_integrations', 'catalog_read', knex)) {
-    throw new Error('Permission denied');
+    return mappingViewPermissionError();
   }
   return listPaymentTerms(knex, tenant, true);
 });
@@ -775,10 +782,7 @@ export const getExternalEntityMappings = withAuth(async (
   const { knex } = await createTenantKnex();
   const allowed = await hasPermission(user, 'accounting_integrations', 'catalog_read', knex);
   if (!allowed) {
-    return permissionError(
-      'Permission denied: You do not have permission to view accounting mappings.',
-      'msp/integrations:errors.mappings.viewPermission'
-    );
+    return mappingViewPermissionError();
   }
 
   // A mapping read is always scoped to one integration, one local entity type,

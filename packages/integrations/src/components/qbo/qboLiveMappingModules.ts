@@ -533,6 +533,7 @@ async function loadMappings<TAlga>({
     loadExternalEntities(context)
   ]);
   throwIfActionError(mappings);
+  throwIfActionError(algaEntities);
 
   return {
     mappings: mappings as ExternalEntityMapping[],

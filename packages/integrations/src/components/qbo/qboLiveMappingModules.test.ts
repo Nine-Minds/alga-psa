@@ -8,6 +8,8 @@ const getQboTaxCodesMock = vi.hoisted(() => vi.fn());
 const getQboAutomatedSalesTaxModeMock = vi.hoisted(() => vi.fn());
 const getQboCompanyCountryInfoMock = vi.hoisted(() => vi.fn());
 const getQboTermsMock = vi.hoisted(() => vi.fn());
+const getMappingPaymentTermsMock = vi.hoisted(() => vi.fn().mockImplementation(async () =>
+  (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms));
 const createExternalEntityMappingMock = vi.hoisted(() => vi.fn());
 const createExternalEntityMappingsMock = vi.hoisted(() => vi.fn());
 
@@ -20,7 +22,7 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   getQboAutomatedSalesTaxMode: getQboAutomatedSalesTaxModeMock,
   getQboCompanyCountryInfo: getQboCompanyCountryInfoMock,
   getQboTaxCodes: getQboTaxCodesMock,
-  getMappingPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
+  getMappingPaymentTerms: getMappingPaymentTermsMock,
   getQboTerms: getQboTermsMock,
   getServices: getServicesMock,
   getTaxRegions: getTaxRegionsMock,
@@ -161,6 +163,12 @@ describe('QBO live mapping modules', () => {
       algaEntityType: 'payment_term',
       externalRealmId: 'realm-xyz'
     });
+  });
+
+  it('shows the translated catalog denial when loading payment terms', async () => {
+    const [, , termModule] = createQboLiveMappingModules();
+    getMappingPaymentTermsMock.mockResolvedValueOnce({ permissionError: 'Accès refusé' });
+    await expect(termModule.load({ realmId: 'realm-xyz' })).rejects.toThrow('Accès refusé');
   });
 
   it('T036: service module load returns externalEntities from getQboItems', async () => {

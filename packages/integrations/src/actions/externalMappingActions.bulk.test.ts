@@ -100,7 +100,7 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
-import { createExternalEntityMappings } from './externalMappingActions';
+import { createExternalEntityMappings, getMappingPaymentTerms } from './externalMappingActions';
 
 const realm = 'xero-org-1';
 const row = (id: string, external: string, kind: 'item' | 'account') => ({
@@ -142,6 +142,16 @@ beforeEach(() => {
   mocks.withTransaction.mockImplementation(async (_knex: unknown, cb: any) =>
     cb({ raw: vi.fn(async () => undefined) })
   );
+});
+
+it('returns the localized mapping permission key when the term catalog is denied', async () => {
+  mocks.hasPermission.mockResolvedValue(false);
+  const result = await (getMappingPaymentTerms as any)({ user_id: 'u' }, { tenant: 't1' });
+  expect(mocks.hasPermission).toHaveBeenCalledWith({ user_id: 'u' }, 'accounting_integrations', 'catalog_read', expect.anything());
+  expect(result).toMatchObject({
+    permissionError: expect.any(String),
+    messageKey: 'msp/integrations:errors.mappings.viewPermission',
+  });
 });
 
 describe('createExternalEntityMappings', () => {
