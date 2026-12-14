@@ -271,6 +271,32 @@ async function lastAccountingAudit(tenantId: string, operation: string) {
 }
 
 describe('createExternalEntityMapping — the generic surface is constrained', () => {
+  it('creates and re-saves an archived term mapping without allowing new client assignments', async () => {
+    const { createClientWithDefaults } = await import('@alga-psa/shared/models/clientCreation');
+    const id = uuidv4();
+    await db('tenant_payment_terms').insert({
+      tenant: tenantA, payment_term_id: id, name: 'Archived twenty', kind: 'days', days: 20, is_active: false,
+    });
+    const input = {
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term', alga_entity_id: id,
+      external_entity_id: '20', external_realm_id: realmA,
+    };
+    try {
+      qboReadMock.mockResolvedValue({ Id: '20', Type: 'STANDARD', DueDays: 20 });
+      const saved = await (createExternalEntityMapping as any)({ user_id: 'u' }, { tenant: tenantA }, input);
+      expect(saved).toMatchObject(input);
+      const updated = await (updateExternalEntityMapping as any)(
+        { user_id: 'u' }, { tenant: tenantA }, saved.id, { alga_entity_id: id, external_entity_id: '20' },
+      );
+      expect(updated).toMatchObject({ id: saved.id, metadata: { paymentTermRule: { kind: 'days', days: 20 } } });
+      await expect(db.transaction(trx => createClientWithDefaults(trx, tenantA, {
+        client_name: 'New client', payment_terms: id,
+      }))).rejects.toThrow('Choose one of the listed payment terms.');
+    } finally {
+      await db('tenant_payment_terms').where({ tenant: tenantA, payment_term_id: id }).delete();
+    }
+  });
+
   it('checks tenant ownership and the live rule on create and after a term edit', async () => {
     const id = uuidv4();
     const term = { tenant: tenantA, payment_term_id: id, name: 'Twenty', kind: 'days', days: 20 };

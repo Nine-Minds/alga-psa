@@ -67,6 +67,23 @@ describe('AccountingMappingModuleView external label rendering', () => {
     expect(screen.queryByText(/different or unknown rule/)).not.toBeInTheDocument();
   });
 
+  it('marks archived terms in the mapping table and keeps them available for mapping', async () => {
+    const rule = { kind: 'days', days: 20 };
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'old', external_entity_id: '20' }],
+      algaEntities: [
+        { id: 'old', name: 'Old terms', active: false, rule },
+        { id: 'other', name: 'Other terms', active: false, rule },
+      ],
+      externalEntities: [{ id: '20', name: 'Net 20', rule }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText('Old terms (Archived)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Tax Code Mapping' }));
+    fireEvent.click(await screen.findByText('Select Alga Tax Region...'));
+    expect(await screen.findByText('Other terms (Archived)')).toBeInTheDocument();
+  });
+
   it('explains conditional term export for matching days of the following and current month', async () => {
     loadMock.mockResolvedValue({
       mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],

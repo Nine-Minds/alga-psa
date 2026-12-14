@@ -85,12 +85,17 @@ export function AccountingMappingModuleView({
           )
         : result.algaEntities;
 
-      setAlgaOptions(module.algaEntityType === 'payment_term' ? algaEntities.filter(term => term.active !== false) : algaEntities);
+      const labeledEntities = module.algaEntityType === 'payment_term'
+        ? algaEntities.map(term => term.active === false
+          ? { ...term, name: `${term.name} (${tBilling('namedTerms.archived', { defaultValue: 'Archived' })})` }
+          : term)
+        : algaEntities;
+      setAlgaOptions(labeledEntities);
       setExternalOptions(result.externalEntities);
 
       const display = enrichMappings(
         result.mappings,
-        algaEntities,
+        labeledEntities,
         result.externalEntities,
         module
       );
@@ -100,7 +105,7 @@ export function AccountingMappingModuleView({
     } finally {
       if (!options?.silent) setIsLoading(false);
     }
-  }, [context, module, overrides, t]);
+  }, [context, module, overrides, t, tBilling]);
 
   useEffect(() => {
     void loadData();

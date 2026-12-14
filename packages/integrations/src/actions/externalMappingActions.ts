@@ -288,7 +288,7 @@ async function assertLocalEntityOwnership(
       return;
     }
     case 'payment_term': {
-      if (!(await findPaymentTerm(trx, tenant, entityId))?.active) {
+      if (!(await findPaymentTerm(trx, tenant, entityId))) {
         throw new ExpectedExternalMappingError(
           `Cannot map payment term ${entityId}: unknown payment term.`
         );
@@ -489,7 +489,7 @@ async function paymentMappingMetadata(
   realm: string | null, metadata?: Record<string, unknown> | null, catalogs = createRemoteCatalogs(),
 ) {
   const term = await findPaymentTerm(trx, tenant, id);
-  if (!term?.active) throw new ExpectedExternalMappingError('Choose an active payment term.');
+  if (!term) throw new ExpectedExternalMappingError('Choose a payment term that exists for this tenant.');
   const remote = adapter === 'quickbooks_online'
     ? realm && quickBooksTermRule(await (await catalogs.qboClient(tenant, realm)).read<QuickBooksTermFields>('Term', external))
     : fileTermRule(external, term.rule);
