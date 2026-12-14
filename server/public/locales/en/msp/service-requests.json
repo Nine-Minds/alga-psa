@@ -105,7 +105,8 @@
         "text": "Instructions",
         "callout": "Highlighted note",
         "divider": "Divider",
-        "rating": "Rating"
+        "rating": "Rating",
+        "equipment": "Equipment"
       },
       "visibility": {
         "title": "Show when…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "A score on a scale, shown as emoji, stars or numbers"
+      },
+      "equipment": {
+        "description": "One of the client's requestable assets or products"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Pick {{minDate}} or later.",
         "maxDate": "Pick {{maxDate}} or earlier.",
         "minSelected": "Pick at least {{minSelected}}.",
-        "maxSelected": "Pick {{maxSelected}} at most."
+        "maxSelected": "Pick {{maxSelected}} at most.",
+        "equipment": "This item is no longer available to request."
       }
     },
     "templates": {

@@ -153,6 +153,8 @@ export const assetSchema = z.object({
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  // S41 / F064: offered on service-request Equipment fields when true.
+  requestable: z.boolean().optional(),
   owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
@@ -276,6 +278,7 @@ const createAssetBaseSchema = z.object({
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  requestable: z.boolean().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),

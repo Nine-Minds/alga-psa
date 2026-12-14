@@ -435,7 +435,25 @@ export interface FormAnswerField {
   options?: ReadonlyArray<{ label?: unknown; value?: unknown }> | unknown;
 }
 
+/**
+ * Where a submission keeps the names of the items an Equipment answer refers to
+ * (`{ "asset:<id>": "Dell Latitude (LT-1)" }`), so an answer reads back as words, never as an id.
+ */
+export const EQUIPMENT_NAMES_PAYLOAD_KEY = '__equipment_names';
+
+export function readEquipmentNames(payload: unknown): Record<string, string> {
+  const raw = (payload as Record<string, unknown> | null | undefined)?.[EQUIPMENT_NAMES_PAYLOAD_KEY];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  );
+}
+
 export interface FormAnswerDisplayFormat {
+  /** Item names for an Equipment answer, from `readEquipmentNames`. */
+  itemNames?: Record<string, string>;
   /** BCP-47 locale. Given, a date answer reads as a calendar date; omitted, it stays raw. */
   locale?: string;
   /** Wording for a checked / unchecked checkbox. */
@@ -535,6 +553,11 @@ export function describeFormAnswer(
 
   if (isFormAnswerMissing(field, value)) {
     return empty;
+  }
+
+  // An Equipment answer is an item reference; only the item's name is ever shown.
+  if (definition?.key === 'equipment') {
+    return format.itemNames?.[String(value).trim()] ?? '';
   }
 
   if ((definition?.key === 'date' || definition?.key === 'date-time') && format.locale) {

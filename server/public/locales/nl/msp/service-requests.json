@@ -105,7 +105,8 @@
         "text": "Toelichting",
         "callout": "Uitgelichte notitie",
         "divider": "Scheidingslijn",
-        "rating": "Beoordeling"
+        "rating": "Beoordeling",
+        "equipment": "Apparatuur"
       },
       "visibility": {
         "title": "Tonen wanneer…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "Een score op een schaal, als emoji, sterren of cijfers"
+      },
+      "equipment": {
+        "description": "Een van de aan te vragen assets of producten van de klant"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Kies {{minDate}} of later.",
         "maxDate": "Kies {{maxDate}} of eerder.",
         "minSelected": "Kies er ten minste {{minSelected}}.",
-        "maxSelected": "Kies er hoogstens {{maxSelected}}."
+        "maxSelected": "Kies er hoogstens {{maxSelected}}.",
+        "equipment": "Dit item kan niet meer worden aangevraagd."
       }
     },
     "templates": {

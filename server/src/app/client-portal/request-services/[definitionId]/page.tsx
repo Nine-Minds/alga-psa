@@ -105,6 +105,7 @@ export default async function RequestServiceDetailPage(props: RequestServiceDeta
               context: visibilityContext ?? { requesterUserId: '', clientId: '', contactId: null },
             }}
             clientSubmissionKey={clientSubmissionKey}
+            equipmentItems={detail.equipmentItems}
             labels={{
               selectPlaceholder: t('detail.selectOption'),
               datePlaceholder: t('detail.datePlaceholder'),
@@ -121,6 +122,13 @@ export default async function RequestServiceDetailPage(props: RequestServiceDeta
                 maxDate: t('detail.validation.maxDate'),
                 minSelected: t('detail.validation.minSelected'),
                 maxSelected: t('detail.validation.maxSelected'),
+                equipment: t('detail.validation.equipment'),
+              },
+              equipment: {
+                none: t('detail.equipment.none'),
+                available: t('detail.equipment.available'),
+                unavailable: t('detail.equipment.unavailable'),
+                availableCount: t('detail.equipment.availableCount'),
               },
             }}
           />

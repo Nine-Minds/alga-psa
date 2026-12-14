@@ -278,7 +278,7 @@
   {
     "id": "T030",
     "description": "Playwright (portal + MSP): requestable asset offered in an Equipment service-request field; submitting creates a requested checkout that the MSP approves, opening it for the requester with source request",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F064",
       "F065",

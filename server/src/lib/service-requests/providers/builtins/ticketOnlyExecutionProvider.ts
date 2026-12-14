@@ -16,6 +16,7 @@ import {
 } from '../../ticketTextTemplate';
 import {
   describeFormAnswer,
+  readEquipmentNames,
   getFieldElementKind,
   groupFormElementsBySection,
 } from '../../formSchema';
@@ -184,7 +185,14 @@ export function buildTicketDescription(
         rows: table.keys.map((key) => {
           const field = fieldByKey.get(key);
           const label = typeof field?.label === 'string' && field.label.trim() ? field.label.trim() : key;
-          return { cells: [textCell(label, true), textCell(describeAnswer(field, payload[key], text.format))] };
+          return {
+            cells: [
+              textCell(label, true),
+              textCell(
+                describeAnswer(field, payload[key], { ...text.format, itemNames: readEquipmentNames(payload) })
+              ),
+            ],
+          };
         }),
       },
     });

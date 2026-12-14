@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Tillbehör",
         "assetRoleConsumable": "Förbrukningsvara",
         "assetRoleComponent": "Komponent",
-        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer."
+        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer.",
+        "requestable": "Kan begäras via serviceförfrågningar"
       },
       "barcode": {
         "label": "Streckkod (UPC/EAN)"

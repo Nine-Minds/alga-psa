@@ -720,7 +720,8 @@
       "orderNumber": "Ordernr.",
       "billingProfile": "Factureringsprofiel",
       "ownership": "Eigendom",
-      "heldBy": "In bezit van"
+      "heldBy": "In bezit van",
+      "requestable": "Aanvraagbaar"
     },
     "placeholders": {
       "loadingClients": "Klanten laden…",

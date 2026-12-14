@@ -108,6 +108,11 @@ export interface Asset {
   status: string;
   /** Who owns the device: the client (default) or the MSP. Custody intake only ever handles client-owned devices. */
   ownership?: AssetOwnership;
+  /**
+   * Whether a client's contacts may request this asset through a service request's Equipment
+   * field (S41 / F064). Defaults to false; only meaningful for client-owned assets.
+   */
+  requestable?: boolean;
   /** Derived owner summary (client or MSP); read-only. */
   owner?: AssetOwnerSummary | null;
   location_id?: string | null;
@@ -573,6 +578,8 @@ export interface CreateAssetRequest {
   status: string;
   /** Who owns the device. Defaults to 'client' server-side. */
   ownership?: 'client' | 'msp';
+  /** Offer this asset on service-request Equipment fields; defaults to false. */
+  requestable?: boolean;
   location_id?: string | null;
   contact_name_id?: string | null;
   location?: string;

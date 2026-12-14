@@ -720,7 +720,8 @@
       "orderNumber": "Order no.",
       "billingProfile": "Billing profile",
       "ownership": "Ownership",
-      "heldBy": "Held by"
+      "heldBy": "Held by",
+      "requestable": "Requestable"
     },
     "placeholders": {
       "loadingClients": "Loading clients…",

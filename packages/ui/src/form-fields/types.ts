@@ -34,7 +34,8 @@ export type FieldInputTypeKey =
   | 'date'
   | 'date-time'
   | 'file-upload'
-  | 'rating';
+  | 'rating'
+  | 'equipment';
 
 export type FieldDisplayTypeKey = 'section' | 'text' | 'callout' | 'divider';
 
@@ -59,6 +60,7 @@ export type FieldControlKey =
   | 'date-time'
   | 'file'
   | 'rating'
+  | 'equipment'
   | 'none';
 
 export type FieldValidationRuleKey =
@@ -98,7 +100,7 @@ export interface FieldOption {
 
 /** A validation failure, as data: the caller decides the wording and the locale. */
 export interface FieldValidationIssue {
-  rule: FieldValidationRuleKey | 'required' | 'type';
+  rule: FieldValidationRuleKey | 'required' | 'type' | 'equipment';
   /** Interpolation values for the rule's message, e.g. `{ max: 10 }`. */
   params?: Record<string, string | number>;
   /** The author's custom message for the field, when they set one. */

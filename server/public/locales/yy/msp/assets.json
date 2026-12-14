@@ -720,7 +720,8 @@
       "orderNumber": "〖Ȯřḓḗř ƞȯ. ····〗",
       "billingProfile": "〖Ɓīŀŀīƞɠ ƥřȯƒīŀḗ ······〗",
       "ownership": "〖Ȯẇƞḗřşħīƥ ····〗",
-      "heldBy": "〖Ħḗŀḓ ƀẏ ···〗"
+      "heldBy": "〖Ħḗŀḓ ƀẏ ···〗",
+      "requestable": "〖Řḗʠŭḗşŧȧƀŀḗ ·····〗"
     },
     "placeholders": {
       "loadingClients": "〖Ŀȯȧḓīƞɠ ƈŀīḗƞŧş… ·······〗",

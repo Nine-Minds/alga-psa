@@ -720,7 +720,8 @@
       "orderNumber": "N.º do pedido",
       "billingProfile": "Perfil de faturamento",
       "ownership": "Propriedade",
-      "heldBy": "Em posse de"
+      "heldBy": "Em posse de",
+      "requestable": "Solicitável"
     },
     "placeholders": {
       "loadingClients": "Carregando clientes…",
