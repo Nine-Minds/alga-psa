@@ -1,4 +1,5 @@
 exports.up = async function (knex) {
+  if (await knex.schema.hasTable('project_task_description_upload_sessions')) return;
   await knex.schema.createTable('project_task_description_upload_sessions', table => {
     table.uuid('tenant').notNullable();
     table.uuid('session_id').notNullable();
@@ -15,7 +16,7 @@ exports.up = async function (knex) {
     table.primary(['tenant', 'session_id']);
     table.index(['tenant', 'created_by', 'state']);
   });
-  await knex.raw('CREATE INDEX task_description_session_documents_idx ON project_task_description_upload_sessions USING gin (document_ids)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS task_description_session_documents_idx ON project_task_description_upload_sessions USING gin (document_ids)');
   const citus = await knex.raw("SELECT 1 FROM pg_extension WHERE extname = 'citus'");
   if (citus.rows.length) {
     await knex.raw("SELECT create_distributed_table('project_task_description_upload_sessions', 'tenant')");
