@@ -16,9 +16,10 @@ const state = vi.hoisted(() => ({
   eventsBeforeCommit: [] as any[],
   locale: 'en',
   lockedTicketReads: [] as string[],
+  deniedPermission: '',
 }));
 const associateImages = vi.hoisted(() => vi.fn(async (..._args: any[]) => undefined));
-vi.mock('@alga-psa/shared/lib/taskDescriptionUploadSession', () => ({ associateTicketDescriptionImages: associateImages }));
+vi.mock('@alga-psa/shared/lib/taskDescriptionUploadSession', () => ({ associateCreatedTicketDescriptionImages: associateImages }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), ticketId = id(2), teamId = id(3), lead = id(4), member = id(5), otherMember = id(6);
@@ -120,7 +121,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
     return { t: i18n.getFixedT(state.locale, namespace) };
   },
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => `${resource}:${action}` !== state.deniedPermission }));
 vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
@@ -166,6 +167,7 @@ import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/team
 import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../../db/src/lib/seatTicketWork';
 import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -175,6 +177,7 @@ beforeEach(() => {
   state.committedRows = {}; state.beforeCommitRows = {}; state.assignmentReads = []; state.failCommit = false;
   state.locale = 'en';
   state.lockedTicketReads = [];
+  state.deniedPermission = '';
   state.rows = {
     tickets: [{ ticket_id: ticketId, tenant, title: 'Before', assigned_to: null, assigned_team_id: null,
       master_ticket_id: master, board_id: board, status_id: status, client_id: client, priority_id: priority }],
@@ -433,6 +436,7 @@ describe('implicit bundle assignment refusal localization', () => {
 
 describe('Quick Add inherited description images', () => {
   it.each([false, true])('associates inherited blocks inside ticket creation (denied=%s)', async denied => {
+    state.deniedPermission = 'ticket:update';
     const description = JSON.stringify([
       { type: 'paragraph', content: [{ type: 'text', text: 'Before', styles: {} }] },
       { type: 'image', props: { url: `/api/documents/view/${id(70)}` } },
@@ -447,6 +451,7 @@ describe('Quick Add inherited description images', () => {
       const created = state.rows.tickets.find(row => row.ticket_id === createdId);
       expect(JSON.parse(created.attributes).description).toBe(description);
       expect(state.committedRows.tickets).toEqual(before);
+      expect(assertTicketCreateAllowed).toHaveBeenCalledWith(trx, tenant, expect.objectContaining({ user_id: actor }), expect.objectContaining({ client_id: client, board_id: board }));
       if (denied) throw new Error('Permission denied: Cannot share description images');
     });
     const form = new FormData();
@@ -461,6 +466,21 @@ describe('Quick Add inherited description images', () => {
       expect(created.ticket_id).toBeTruthy();
       expect(state.committedRows.tickets).toHaveLength(before.length + 1);
     }
+  });
+
+  it.each(['rbac', 'record'])('requires ticket creation authorization before sharing images (%s)', async denial => {
+    if (denial === 'rbac') state.deniedPermission = 'ticket:create';
+    else vi.mocked(assertTicketCreateAllowed).mockRejectedValueOnce(new Error('Permission denied: Cannot create ticket'));
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ title: 'Inherited screenshot',
+      description: JSON.stringify([{ type: 'image', props: { url: `/api/documents/view/${id(70)}` } }]),
+      client_id: client, board_id: board, status_id: status, priority_id: priority })) form.set(key, value);
+    const before = structuredClone(state.rows.tickets);
+    const result: any = await addTicket(form);
+    expect(result.ticket_id).toBeUndefined();
+    expect(associateImages).not.toHaveBeenCalled();
+    expect(state.rows.tickets).toEqual(before);
+    expect(state.events).toEqual([]);
   });
 });
 

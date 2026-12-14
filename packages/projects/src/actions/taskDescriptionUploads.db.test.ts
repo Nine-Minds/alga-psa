@@ -83,7 +83,7 @@ import { getActionRegistryV2 } from '@shared/workflow/runtime/registries/actionR
 import { deniedTaskDescriptionDrafts } from '@shared/lib/taskDescriptionDraftAuthorization';
 import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from './projectTaskActions';
 
-import { associateTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
+import { associateCreatedTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
@@ -204,7 +204,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     const ticketId = randomUUID();
     await withTransaction(db, async trx => {
       await trx('tickets').insert({ tenant: auth.tenant, ticket_id: ticketId, attributes: { description: JSON.stringify(blocks) } });
-      await associateTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
+      await associateCreatedTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
       if (fail) throw new Error('ticket save failed');
     });
     return ticketId;
@@ -250,12 +250,25 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     expect(auth.deleteFile).not.toHaveBeenCalled();
   });
 
-  it.each(['document:read', 'document:update', 'document:associate', 'ticket:update', 'ticket record', 'project', 'document record', 'user', 'tenant'])('rejects unauthorized ticket image transfer: %s', async denial => {
+  it.each([false, true])('creates a ticket with images without ticket update access (saved source=%s)', async saved => {
+    await upload();
+    if (saved) await addTaskToPhase(phaseId, { task_name: 'Source', ...serializeTaskDescriptions(blocks) }, [], scope);
+    auth.denied = 'ticket:update';
+    auth.ticketAllowed = false;
+    const ticketId = await createInheritedTicket();
+    expect((await db('tickets').first()).attributes.description).toBe(JSON.stringify(blocks));
+    expect(await db('document_associations').where({ entity_type: 'ticket', entity_id: ticketId }))
+      .toMatchObject([{ document_id: documentId }]);
+    await discardTaskDescriptionImages(scope);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+    expect(await db('documents')).toHaveLength(1);
+  });
+
+  it.each(['document:read', 'document:update', 'document:associate', 'project', 'document record', 'user', 'tenant'])('rejects unauthorized ticket image transfer: %s', async denial => {
     await upload();
     const user = { ...auth.user };
     try {
-      if (denial === 'ticket record') auth.ticketAllowed = false;
-      else if (denial === 'project') auth.projectAllowed = false;
+      if (denial === 'project') auth.projectAllowed = false;
       else if (denial === 'document record') auth.documentAllowed = false;
       else if (denial === 'user') auth.user = { ...user, user_id: randomUUID() };
       else if (denial === 'tenant') await db('documents').update({ tenant: randomUUID() });
@@ -273,7 +286,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     try {
       const ticketId = randomUUID();
       await trx('tickets').insert({ tenant: auth.tenant, ticket_id: ticketId, attributes: { description: JSON.stringify(blocks) } });
-      await associateTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
+      await associateCreatedTicketDescriptionImages(trx, auth.tenant, auth.user as any, ticketId, JSON.stringify(blocks));
       const discard = discardTaskDescriptionImages(scope);
       await trx.commit();
       expect((await discard).failures).toEqual([]);

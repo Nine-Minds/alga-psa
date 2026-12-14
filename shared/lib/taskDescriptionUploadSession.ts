@@ -4,7 +4,6 @@ import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
-import { canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -263,15 +262,16 @@ export async function associateCopiedTaskDescriptionImages(
  * Quick Add can inherit unsaved task blocks. Transfer their ownership in the
  * ticket transaction, keeping the permanent URLs and the task editor intact.
  * Session locks precede document locks, just as in task save and discard.
+ * Call only for a ticket inserted in this transaction after ticket:create and
+ * assertTicketCreateAllowed authorize it. Creation does not require update access.
  */
-export async function associateTicketDescriptionImages(
+export async function associateCreatedTicketDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, ticketId: string,
   content: TaskDescriptionContent,
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
-  if (user.tenant !== tenant || !await hasPermission(user, 'ticket', 'update', trx) ||
-      !await canWriteTicket(trx, tenant, user.user_id, ticketId) ||
+  if (user.tenant !== tenant ||
       !await hasPermission(user, 'document', 'read', trx) ||
       !await hasPermission(user, 'document', 'update', trx) ||
       !await isDocumentAssociationCreateAllowed(trx, {
