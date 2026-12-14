@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { saveCustomer } from '../../lib/stripe/coManagedUpgradeCheckout';
+import { bindStripeCustomerId, StripeOwnershipError } from '../../lib/stripe/stripeCustomerOwnership';
 
 const require = createRequire(import.meta.url);
 const migration = require('../../../migrations/20261031090000_create_stripe_customer_bindings.cjs');
@@ -195,17 +196,17 @@ function pauseAfterFirstStripeCustomersQuery(trx: Knex.Transaction) {
   return { wrappedTrx, stripeCustomersQueried, releaseQuery };
 }
 
-async function waitForAnyOwnershipMigrationTableLock(timeoutMs = 5_000): Promise<string> {
+async function waitForAnyOwnershipMigrationTableLock(timeoutMs = 5_000): Promise<{ query: string; mode: string }> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const { rows } = await admin.raw(`
-      SELECT a.query
+      SELECT a.query, l.mode
       FROM pg_stat_activity a
       JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted
       WHERE a.application_name = 'stripe-binding-migration-regression'
         AND a.query ILIKE 'LOCK TABLE stripe_customer%'
       LIMIT 1`);
-    if (rows.length > 0) return String(rows[0].query);
+    if (rows.length > 0) return { query: String(rows[0].query), mode: String(rows[0].mode) };
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('Ownership migration did not block on a Stripe customer table lock in time');
@@ -229,33 +230,45 @@ async function ownershipConstraintState() {
   return rows;
 }
 
-async function waitForMigrationLock(timeoutMs = 5_000) {
+async function bindingTriggerExists() {
+  const { rows } = await db.raw(
+    "SELECT 1 FROM pg_trigger WHERE tgname = ? AND tgrelid = 'stripe_customers'::regclass AND NOT tgisinternal",
+    [migration.bindingTrigger]
+  );
+  return rows.length > 0;
+}
+
+async function waitForMigrationLock(timeoutMs = 5_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const { rows } = await admin.raw(`
-      SELECT 1
+    const { rows } = await admin.raw(
+      `
+      SELECT l.mode
       FROM pg_stat_activity a
       JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted
       WHERE a.application_name = 'stripe-binding-migration-regression'
-        AND a.query ILIKE 'LOCK TABLE stripe_customers%'
-      LIMIT 1`);
-    if (rows.length > 0) return;
+        AND l.relation = ?::regclass
+        AND (a.query ILIKE '%CREATE TRIGGER%' OR a.query ILIKE '%ADD CONSTRAINT%')
+      LIMIT 1`,
+      [`${schema}.stripe_customers`]
+    );
+    if (rows.length > 0) return String(rows[0].mode);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('Migration did not wait on the legacy writer lock in time');
 }
 
-async function waitForBindingMigrationLock(timeoutMs = 5_000) {
+async function waitForBindingMigrationLock(timeoutMs = 5_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const { rows } = await admin.raw(`
-      SELECT 1
+      SELECT l.mode
       FROM pg_stat_activity a
       JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted
       WHERE a.application_name = 'stripe-binding-migration-regression'
         AND a.query ILIKE 'LOCK TABLE stripe_customer_bindings%'
       LIMIT 1`);
-    if (rows.length > 0) return;
+    if (rows.length > 0) return String(rows[0].mode);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('Migration did not wait on the binding writer lock in time');
@@ -275,6 +288,22 @@ async function waitForQueuedLegacyCustomerWrite(timeoutMs = 5_000) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('Legacy customer insert did not queue behind the ownership migration lock');
+}
+
+async function waitForBlockedBindingWrite(timeoutMs = 5_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const { rows } = await admin.raw(`
+      SELECT 1
+      FROM pg_stat_activity a
+      WHERE a.application_name = 'stripe-binding-migration-regression'
+        AND a.wait_event_type = 'Lock'
+        AND (a.query ILIKE 'insert into%stripe_customers%' OR a.query ILIKE 'insert into%stripe_customer_bindings%')
+      LIMIT 1`);
+    if (rows.length > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('Competing writer did not block on the binding lock in time');
 }
 
 suite('Stripe customer binding migration ownership enforcement', () => {
@@ -409,6 +438,51 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       .then(() => null, (error: Error) => error);
     expect(await rejectedConflictingUpdate).toBeInstanceOf(Error);
 
+    const rejectedTenantReassignment = db('stripe_customers')
+      .where({ tenant: tenantA, stripe_customer_external_id: 'cus_valid_a' })
+      .update({ tenant: tenantB })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedTenantReassignment).toBeInstanceOf(Error);
+
+    const rejectedBindingMutation = db('stripe_customer_bindings')
+      .where({ stripe_customer_external_id: 'cus_valid_a', tenant: tenantA })
+      .update({ tenant: tenantB })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedBindingMutation).toBeInstanceOf(Error);
+
+    const rejectedBindingDelete = db('stripe_customer_bindings')
+      .where({ stripe_customer_external_id: 'cus_valid_a', tenant: tenantA })
+      .delete()
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedBindingDelete).toBeInstanceOf(Error);
+
+    if (!isCitus) {
+      // On PostgreSQL (trigger-capable), un-upgraded legacy INSERT and UPDATE
+      // to unbound IDs succeed during rolling deploy and populate bindings.
+      expect(await bindingTriggerExists()).toBe(true);
+      await db('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_legacy_unbound' });
+      expect(
+        await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_legacy_unbound' }).first('tenant')
+      ).toEqual({ tenant: tenantA });
+
+      await db('stripe_customers')
+        .where({ tenant: tenantA, stripe_customer_external_id: 'cus_legacy_unbound' })
+        .update({ stripe_customer_external_id: 'cus_legacy_updated_unbound' });
+      expect(
+        await db('stripe_customer_bindings')
+          .where({ stripe_customer_external_id: 'cus_legacy_updated_unbound' })
+          .first('tenant')
+      ).toEqual({ tenant: tenantA });
+    } else {
+      // On Citus distributed stripe_customers, triggers are unsupported so the
+      // composite FK remains authoritative and rejects unbound writes.
+      expect(await bindingTriggerExists()).toBe(false);
+      const rejectedUnboundDistributedWrite = db('stripe_customers')
+        .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_distributed_unbound' })
+        .then(() => null, (error: Error) => error);
+      expect(await rejectedUnboundDistributedWrite).toBeInstanceOf(Error);
+    }
+
     await db.transaction(async (trx) => {
       await trx('stripe_customer_bindings').insert({ stripe_customer_external_id: 'cus_new', tenant: tenantA });
       await trx('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_new' });
@@ -432,8 +506,8 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       `${schema}.stripe_customer_bindings`,
     ]);
 
-    // Hold a legacy write open while migration requests its lock. It must
-    // commit before migration scans, then receive a binding under the fence.
+    // Hold a legacy write open while migration requests its trigger-install lock.
+    // It must commit before migration scans, then receive a binding under the fence.
     const legacyWriter = await db.transaction();
     await legacyWriter('stripe_customers').insert({
       tenant: tenantA,
@@ -443,26 +517,34 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       () => ({ error: null }),
       (error: Error) => ({ error })
     );
-    await waitForMigrationLock();
+    const migrationLockMode = await waitForMigrationLock();
+    expect(migrationLockMode).toBe('ShareRowExclusiveLock');
 
-    // This legacy write queues behind the migration lock and resumes only
-    // after the ownership FK is committed; it must then fail without a claim.
+    // This legacy write queues behind the trigger install and resumes once the
+    // trigger is committed; during rolling deploy it succeeds and claims its
+    // binding atomically.
     const queuedLegacyInsert = db('stripe_customers')
       .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_local_queued_legacy' })
       .then(() => null, (error: Error) => error);
     await waitForQueuedLegacyCustomerWrite();
     await legacyWriter.commit();
     expect((await migrationResult).error).toBeNull();
-    expect(await queuedLegacyInsert).toBeInstanceOf(Error);
+    expect(await queuedLegacyInsert).toBeNull();
 
     await forwardMigration.up(db);
     await validateMigration.up(db);
+    expect(await bindingTriggerExists()).toBe(true);
     expect(await db('stripe_customer_bindings')
-      .whereIn('stripe_customer_external_id', ['cus_local_existing', 'cus_local_race_before_lock'])
+      .whereIn('stripe_customer_external_id', [
+        'cus_local_existing',
+        'cus_local_queued_legacy',
+        'cus_local_race_before_lock',
+      ])
       .orderBy('stripe_customer_external_id')
       .select('stripe_customer_external_id', 'tenant'))
       .toEqual([
         { stripe_customer_external_id: 'cus_local_existing', tenant: tenantA },
+        { stripe_customer_external_id: 'cus_local_queued_legacy', tenant: tenantA },
         { stripe_customer_external_id: 'cus_local_race_before_lock', tenant: tenantA },
       ]);
 
@@ -472,10 +554,26 @@ suite('Stripe customer binding migration ownership enforcement', () => {
         AND conname = 'stripe_customers_binding_owner_fk'`);
     expect(ownershipConstraint.rows).toEqual([{ convalidated: true }]);
 
-    const rejectedMissingBinding = db('stripe_customers')
-      .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_local_missing_binding' })
-      .then(() => null, (error: Error) => error);
-    expect(await rejectedMissingBinding).toBeInstanceOf(Error);
+    // Legacy unbound INSERT and UPDATE succeed on coordinator-local Citus
+    // stripe_customers and populate stripe_customer_bindings via the trigger.
+    await db('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_local_unbound_legacy',
+    });
+    expect(
+      await db('stripe_customer_bindings')
+        .where({ stripe_customer_external_id: 'cus_local_unbound_legacy' })
+        .first('tenant')
+    ).toEqual({ tenant: tenantA });
+
+    await db('stripe_customers')
+      .where({ tenant: tenantA, stripe_customer_external_id: 'cus_local_unbound_legacy' })
+      .update({ stripe_customer_external_id: 'cus_local_unbound_legacy_updated' });
+    expect(
+      await db('stripe_customer_bindings')
+        .where({ stripe_customer_external_id: 'cus_local_unbound_legacy_updated' })
+        .first('tenant')
+    ).toEqual({ tenant: tenantA });
 
     await db('stripe_customer_bindings').insert({
       stripe_customer_external_id: 'cus_local_wrong_owner',
@@ -528,6 +626,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       WHERE conname = 'stripe_customers_binding_owner_fk'
         AND conrelid = 'stripe_customers'::regclass`);
     expect(constraint.rows).toHaveLength(0);
+    expect(await bindingTriggerExists()).toBe(false);
   });
 
   it('rejects stale conflicting bindings without leaving an FK or accepting an owner', async () => {
@@ -547,6 +646,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       WHERE conname = 'stripe_customers_binding_owner_fk'
         AND conrelid = 'stripe_customers'::regclass`);
     expect(constraint.rows).toHaveLength(0);
+    expect(await bindingTriggerExists()).toBe(false);
   });
 
   it('upgrades an installation where the original binding migration is already recorded', async () => {
@@ -562,10 +662,22 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_forward' }).first('tenant'))
       .toEqual({ tenant: tenantA });
     expect(await ownershipConstraintState()).toEqual([{ convalidated: false }]);
-    const rejectedUnboundWrite = db('stripe_customers')
-      .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_forward_unbound' })
+    const rejectedCrossTenant = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_forward' })
       .then(() => null, (error: Error) => error);
-    expect(await rejectedUnboundWrite).toBeInstanceOf(Error);
+    expect(await rejectedCrossTenant).toBeInstanceOf(Error);
+
+    if (!isCitus) {
+      await db('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_forward_unbound' });
+      expect(
+        await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_forward_unbound' }).first('tenant')
+      ).toEqual({ tenant: tenantA });
+    } else {
+      const rejectedUnboundWrite = db('stripe_customers')
+        .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_forward_unbound' })
+        .then(() => null, (error: Error) => error);
+      expect(await rejectedUnboundWrite).toBeInstanceOf(Error);
+    }
 
     await validateMigration.up(db);
     expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
@@ -600,6 +712,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       WHERE conname = 'stripe_customers_binding_owner_fk'
         AND conrelid = 'stripe_customers'::regclass`);
     expect(constraint.rows).toHaveLength(0);
+    expect(await bindingTriggerExists()).toBe(false);
     expect(Number((await db('stripe_customer_bindings').count('* as count').first())?.count)).toBe(0);
   });
 
@@ -612,7 +725,8 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       () => ({ error: null }),
       (error: Error) => ({ error })
     );
-    await waitForMigrationLock();
+    const lockMode = await waitForMigrationLock();
+    expect(lockMode).toBe('ShareRowExclusiveLock');
     await writer('stripe_customers')
       .where({ tenant: tenantA, stripe_customer_external_id: 'cus_update_before' })
       .update({ stripe_customer_external_id: 'cus_update_race' });
@@ -638,7 +752,8 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       () => ({ error: null }),
       (error: Error) => ({ error })
     );
-    await waitForBindingMigrationLock();
+    const bindingLockMode = await waitForBindingMigrationLock();
+    expect(bindingLockMode).toBe('ShareRowExclusiveLock');
     await writer('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_binding_race' });
     await writer.commit();
     expect((await migrationResult).error).toBeNull();
@@ -679,7 +794,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       );
 
     await hookReady;
-    let blockedQuery = '';
+    let blockedLock = { query: '', mode: '' };
     let migrationResult!: Promise<{ error: (Error & { code?: string }) | null }>;
     try {
       await stripeCustomersQueried;
@@ -687,7 +802,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
         () => ({ error: null as (Error & { code?: string }) | null }),
         (error: Error & { code?: string }) => ({ error })
       );
-      blockedQuery = await waitForAnyOwnershipMigrationTableLock();
+      blockedLock = await waitForAnyOwnershipMigrationTableLock();
     } finally {
       releaseQuery();
     }
@@ -695,7 +810,8 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     const [saveOutcome, migrationOutcome] = await Promise.all([saveResult, migrationResult]);
     expect(saveOutcome.error).toBeNull();
     expect(migrationOutcome.error).toBeNull();
-    expect(blockedQuery).toMatch(/LOCK TABLE stripe_customer_bindings/i);
+    expect(blockedLock.query).toMatch(/LOCK TABLE stripe_customer_bindings IN SHARE ROW EXCLUSIVE MODE/i);
+    expect(blockedLock.mode).toBe('ShareRowExclusiveLock');
     expect(await ownershipConstraintState()).toEqual([{ convalidated: false }]);
     expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: customer.id }).first('tenant'))
       .toEqual({ tenant: tenantA });
@@ -708,7 +824,7 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     ).toEqual({ customer_id: customer.id });
   });
 
-  it('saveCustomer locks stripe_customer_bindings before stripe_customers so concurrent validate_stripe_customer_binding_ownership never deadlocks', async () => {
+  it('validate_stripe_customer_binding_ownership completes concurrently without blocking on saveCustomer or taking ACCESS EXCLUSIVE', async () => {
     const { purchase, customer } = await createCoManagedCheckoutFixture({
       operationId: '00000000-0000-4000-8000-000000000102',
       customerId: 'cus_comanaged_validate_concurrent',
@@ -737,23 +853,24 @@ suite('Stripe customer binding migration ownership enforcement', () => {
       );
 
     await hookReady;
-    let blockedQuery = '';
-    let migrationResult!: Promise<{ error: (Error & { code?: string }) | null }>;
+    let validateOutcome!: { error: (Error & { code?: string }) | null };
     try {
       await stripeCustomersQueried;
-      migrationResult = validateMigration.up(db).then(
+      // Because VALIDATE CONSTRAINT uses SHARE UPDATE EXCLUSIVE on stripe_customers
+      // and ROW SHARE on stripe_customer_bindings, it must finish while saveCustomer
+      // is still paused holding ROW EXCLUSIVE on stripe_customer_bindings and
+      // ACCESS SHARE on stripe_customers.
+      validateOutcome = await validateMigration.up(db).then(
         () => ({ error: null as (Error & { code?: string }) | null }),
         (error: Error & { code?: string }) => ({ error })
       );
-      blockedQuery = await waitForAnyOwnershipMigrationTableLock();
     } finally {
       releaseQuery();
     }
 
-    const [saveOutcome, migrationOutcome] = await Promise.all([saveResult, migrationResult]);
+    const saveOutcome = await saveResult;
+    expect(validateOutcome.error).toBeNull();
     expect(saveOutcome.error).toBeNull();
-    expect(migrationOutcome.error).toBeNull();
-    expect(blockedQuery).toMatch(/LOCK TABLE stripe_customer_bindings/i);
     expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
     expect(await db('stripe_customer_bindings').where({ stripe_customer_external_id: customer.id }).first('tenant'))
       .toEqual({ tenant: tenantA });
@@ -843,10 +960,18 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     await validateMigration.up(db);
     expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
 
-    const rejectedUnboundWrite = db('stripe_customers')
-      .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_unbound_after_undistribute' })
-      .then(() => null, (error: Error) => error);
-    expect(await rejectedUnboundWrite).toBeInstanceOf(Error);
+    // On coordinator-local Citus stripe_customers, the rolling-deploy trigger
+    // claims unbound legacy writes atomically while still blocking cross-tenant conflicts.
+    expect(await bindingTriggerExists()).toBe(true);
+    await db('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_unbound_after_undistribute',
+    });
+    expect(
+      await db('stripe_customer_bindings')
+        .where({ stripe_customer_external_id: 'cus_unbound_after_undistribute' })
+        .first('tenant')
+    ).toEqual({ tenant: tenantA });
 
     const rejectedCrossTenantWrite = db('stripe_customers')
       .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_preexisting_local_fk' })
@@ -866,5 +991,239 @@ suite('Stripe customer binding migration ownership enforcement', () => {
     expect(
       await db('stripe_customers').where({ stripe_customer_external_id: 'cus_valid_after_undistribute' }).first('tenant')
     ).toEqual({ tenant: tenantB });
+  });
+
+  it('serializes concurrent legacy vs legacy and legacy vs upgraded writers on the same external id without deadlocking', async () => {
+    // Coordinator-local fixture exercises the trigger path on both PostgreSQL and Citus.
+    await createFixture({ distributeCustomers: false, includeCustomerMetadata: true });
+    await db.raw(`CREATE TABLE ${fixtureTable('tenants')} (tenant uuid PRIMARY KEY)`);
+    await db.raw(`CREATE TABLE ${fixtureTable('license_state')} (id integer PRIMARY KEY)`);
+    await db.raw(`
+      CREATE TABLE ${fixtureTable('co_managed_upgrade_purchases')} (
+        tenant uuid NOT NULL,
+        operation_id uuid NOT NULL,
+        requested_by uuid NOT NULL,
+        quantity integer NOT NULL,
+        billing_interval text NOT NULL,
+        price_id text NOT NULL,
+        state text NOT NULL,
+        customer_id text,
+        checkout_session_id text,
+        subscription_id text,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (tenant, operation_id)
+      )`);
+    await db('tenants').insert([{ tenant: tenantA }, { tenant: tenantB }]);
+    await migration.up(db);
+    await validateMigration.up(db);
+    expect(await bindingTriggerExists()).toBe(true);
+
+    // 1. Legacy vs legacy cross-tenant race: first committer wins, second fails with 23505 (no deadlock).
+    const legacy1 = await db.transaction();
+    await legacy1('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_race_legacy_vs_legacy',
+    });
+    const legacy2Result = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_race_legacy_vs_legacy' })
+      .then(() => null, (error: Error & { code?: string }) => error);
+    await waitForBlockedBindingWrite();
+    await legacy1.commit();
+    const legacy2Error = await legacy2Result;
+    expect(legacy2Error).toBeInstanceOf(Error);
+    expect(legacy2Error?.code).toBe('23505');
+    expect(
+      await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_race_legacy_vs_legacy' }).first('tenant')
+    ).toEqual({ tenant: tenantA });
+
+    // 2. Legacy vs legacy when first writer rolls back: second writer succeeds cleanly.
+    const legacyAbort = await db.transaction();
+    await legacyAbort('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_race_legacy_abort',
+    });
+    const legacyWinner = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_race_legacy_abort' })
+      .then(() => null, (error: Error) => error);
+    await waitForBlockedBindingWrite();
+    await legacyAbort.rollback();
+    expect(await legacyWinner).toBeNull();
+    expect(
+      await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_race_legacy_abort' }).first('tenant')
+    ).toEqual({ tenant: tenantB });
+
+    // 3. Upgraded (bindStripeCustomerId) starts first vs legacy racing cross-tenant: no deadlock.
+    const upgradedFirst = await db.transaction();
+    await bindStripeCustomerId(upgradedFirst, tenantA, 'cus_race_upgraded_first');
+    const legacySecondResult = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_race_upgraded_first' })
+      .then(() => null, (error: Error & { code?: string }) => error);
+    await waitForBlockedBindingWrite();
+    await upgradedFirst('stripe_customers').insert({
+      tenant: tenantA,
+      stripe_customer_external_id: 'cus_race_upgraded_first',
+    });
+    await upgradedFirst.commit();
+    const legacySecondError = await legacySecondResult;
+    expect(legacySecondError).toBeInstanceOf(Error);
+    expect(legacySecondError?.code).toBe('23505');
+    expect(
+      await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_race_upgraded_first' }).first('tenant')
+    ).toEqual({ tenant: tenantA });
+
+    // 4. Legacy starts first vs upgraded (saveCustomer) racing cross-tenant: no deadlock.
+    const opId = '00000000-0000-4000-8000-000000000199';
+    const now = new Date();
+    const [purchase] = await db<CoManagedUpgradePurchase>('co_managed_upgrade_purchases')
+      .insert({
+        tenant: tenantA,
+        operation_id: opId,
+        requested_by: '00000000-0000-4000-8000-000000000201',
+        quantity: 1,
+        billing_interval: 'month',
+        price_id: 'price_test_monthly',
+        state: 'preparing',
+        customer_id: null,
+        checkout_session_id: null,
+        subscription_id: null,
+        created_at: now,
+        updated_at: now,
+      })
+      .returning('*');
+    const racedCustomer = {
+      id: 'cus_race_legacy_first',
+      object: 'customer',
+      email: 'billing@tenant-a.example',
+      name: 'Tenant A',
+      metadata: { tenant_id: tenantA, operation_id: opId },
+    } as unknown as Stripe.Customer;
+
+    const legacyFirst = await db.transaction();
+    await legacyFirst('stripe_customers').insert({
+      tenant: tenantB,
+      stripe_customer_external_id: 'cus_race_legacy_first',
+    });
+    const saveRaceResult = db
+      .transaction((trx) => saveCustomer(trx, purchase, racedCustomer))
+      .then(() => null, (error: Error) => error);
+    await waitForBlockedBindingWrite();
+    await legacyFirst.commit();
+    const saveRaceError = await saveRaceResult;
+    expect(saveRaceError).toBeInstanceOf(StripeOwnershipError);
+    expect((saveRaceError as StripeOwnershipError).code).toBe('already_bound');
+    expect(
+      await db('stripe_customer_bindings').where({ stripe_customer_external_id: 'cus_race_legacy_first' }).first('tenant')
+    ).toEqual({ tenant: tenantB });
+
+    // 5. Parallel burst of mixed legacy and upgraded writers across shared & distinct IDs: zero deadlocks.
+    const burstOutcomes = await Promise.all(
+      Array.from({ length: 16 }, (_, idx) => {
+        const externalId = `cus_burst_${idx % 6}`;
+        const tenant = idx % 2 === 0 ? tenantA : tenantB;
+        const isUpgraded = idx % 3 === 0;
+        const op = isUpgraded
+          ? db.transaction(async (trx) => {
+              await bindStripeCustomerId(trx, tenant, externalId);
+              await trx('stripe_customers')
+                .insert({ tenant, stripe_customer_external_id: externalId })
+                .onConflict(['tenant', 'stripe_customer_external_id'])
+                .ignore();
+            })
+          : db('stripe_customers')
+              .insert({ tenant, stripe_customer_external_id: externalId })
+              .onConflict(['tenant', 'stripe_customer_external_id'])
+              .ignore();
+        return op.then(
+          () => ({ ok: true as const, code: undefined as string | undefined }),
+          (error: Error & { code?: string }) => ({ ok: false as const, code: error.code })
+        );
+      })
+    );
+    expect(burstOutcomes.filter((o) => o.code === '40P01')).toHaveLength(0);
+    const burstMismatches = await db.raw(`
+      SELECT sc.stripe_customer_external_id
+      FROM stripe_customers sc
+      LEFT JOIN stripe_customer_bindings b USING (stripe_customer_external_id)
+      WHERE sc.stripe_customer_external_id LIKE 'cus_burst_%'
+        AND (b.tenant IS NULL OR b.tenant <> sc.tenant)`);
+    expect(burstMismatches.rows).toHaveLength(0);
+  });
+
+  it('rolls back newly installed fence when an in-flight legacy writer commits a duplicate before the fence', async () => {
+    await db('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_race_dup' });
+
+    const conflictingWriter = await db.transaction();
+    await conflictingWriter('stripe_customers').insert({
+      tenant: tenantB,
+      stripe_customer_external_id: 'cus_race_dup',
+    });
+
+    const migrationResult = migration.up(db).then(
+      () => ({ error: null as Error | null }),
+      (error: Error) => ({ error })
+    );
+    await waitForMigrationLock();
+    await conflictingWriter.commit();
+
+    const { error } = await migrationResult;
+    expect(error).toBeInstanceOf(Error);
+    expect(error?.message).toMatch(/conflicting tenants/);
+    expect(await bindingTriggerExists()).toBe(false);
+    expect(await ownershipConstraintState()).toHaveLength(0);
+    expect(Number((await db('stripe_customer_bindings').count('* as count').first())?.count)).toBe(0);
+  });
+
+  citusIt('skips trigger creation on Citus distributed stripe_customers where Citus rejects triggers, keeping the composite FK authoritative', async () => {
+    await createFixture({ distributeCustomers: true });
+    await db('stripe_customers').insert({ tenant: tenantA, stripe_customer_external_id: 'cus_dist_existing' });
+
+    await migration.up(db);
+    await validateMigration.up(db);
+
+    expect(await bindingTriggerExists()).toBe(false);
+    expect(await ownershipConstraintState()).toEqual([{ convalidated: true }]);
+
+    // Confirm the Citus platform boundary directly: Citus rejects CREATE TRIGGER
+    // on distributed tables unless unsafe triggers are enabled.
+    await db.raw(`
+      CREATE OR REPLACE FUNCTION ${fixtureTable('citus_trigger_probe')}()
+      RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$`);
+    const triggerCreationError = await db
+      .raw(
+        `CREATE TRIGGER citus_trigger_probe_trg BEFORE INSERT ON ${fixtureTable('stripe_customers')}
+         FOR EACH ROW EXECUTE FUNCTION ${fixtureTable('citus_trigger_probe')}()`
+      )
+      .then(() => null, (error: Error) => error);
+    expect(triggerCreationError).toBeInstanceOf(Error);
+    expect(triggerCreationError?.message).toMatch(/triggers on distributed tables|not supported/i);
+
+    const rejectedUnbound = db('stripe_customers')
+      .insert({ tenant: tenantA, stripe_customer_external_id: 'cus_dist_unbound' })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedUnbound).toBeInstanceOf(Error);
+
+    const rejectedCrossTenant = db('stripe_customers')
+      .insert({ tenant: tenantB, stripe_customer_external_id: 'cus_dist_existing' })
+      .then(() => null, (error: Error) => error);
+    expect(await rejectedCrossTenant).toBeInstanceOf(Error);
+  });
+
+  it('down migrations drop trigger, function, FK, and table idempotently', async () => {
+    await migration.up(db);
+    await validateMigration.up(db);
+
+    await forwardMigration.down(db);
+    await forwardMigration.down(db);
+    expect(await bindingTriggerExists()).toBe(false);
+    expect(await ownershipConstraintState()).toHaveLength(0);
+    expect(await db.schema.hasTable('stripe_customer_bindings')).toBe(true);
+
+    await migration.up(db);
+    await migration.down(db);
+    await migration.down(db);
+    expect(await bindingTriggerExists()).toBe(false);
+    expect(await ownershipConstraintState()).toHaveLength(0);
+    expect(await db.schema.hasTable('stripe_customer_bindings')).toBe(false);
   });
 });

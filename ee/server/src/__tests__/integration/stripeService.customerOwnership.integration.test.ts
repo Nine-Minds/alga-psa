@@ -93,6 +93,7 @@ beforeEach(async () => {
   await db.raw('TRUNCATE tenants, stripe_customers, stripe_subscriptions, audit_logs');
   // Qualify fixture DDL: until the migration recreates it, an unqualified
   // stripe_customer_bindings would resolve through search_path to public's.
+  await db.raw(`DROP TRIGGER IF EXISTS ${migration.bindingTrigger} ON ${SCHEMA}.stripe_customers`);
   await db.raw(`ALTER TABLE ${SCHEMA}.stripe_customers DROP CONSTRAINT IF EXISTS stripe_customers_binding_owner_fk`);
   await db.raw(`DROP TABLE IF EXISTS ${SCHEMA}.stripe_customer_bindings`);
   await db('tenants').insert([
@@ -104,6 +105,7 @@ beforeEach(async () => {
 
 describe('migration: global uniqueness of stripe_customer_external_id', () => {
   it('pre-flight fails listing cross-tenant duplicates, changes nothing, and does not auto-resolve', async () => {
+    await db.raw(`DROP TRIGGER IF EXISTS ${migration.bindingTrigger} ON ${SCHEMA}.stripe_customers`);
     await db.raw('ALTER TABLE stripe_customers DROP CONSTRAINT stripe_customers_binding_owner_fk');
     await db.raw('DROP TABLE stripe_customer_bindings');
     await db('stripe_customers').insert([
@@ -117,6 +119,7 @@ describe('migration: global uniqueness of stripe_customer_external_id', () => {
   });
 
   it('backfills bindings from existing rows when there are no duplicates', async () => {
+    await db.raw(`DROP TRIGGER IF EXISTS ${migration.bindingTrigger} ON ${SCHEMA}.stripe_customers`);
     await db.raw('ALTER TABLE stripe_customers DROP CONSTRAINT stripe_customers_binding_owner_fk');
     await db.raw('DROP TABLE stripe_customer_bindings');
     await db('stripe_customers').insert({ tenant: TENANT_A, stripe_customer_external_id: 'cus_old', email: 'x' });
@@ -176,6 +179,7 @@ describe('getOrImportCustomer ownership proof', () => {
   ])('refuses an existing mapping when %s before downstream work', async (_name, bindingMode, remote, code) => {
     if (bindingMode === 'matching') await seedExistingMapping();
     if (bindingMode === 'none') {
+      await db.raw(`DROP TRIGGER IF EXISTS ${migration.bindingTrigger} ON ${SCHEMA}.stripe_customers`);
       await db.raw('ALTER TABLE stripe_customers DROP CONSTRAINT stripe_customers_binding_owner_fk');
       await db('stripe_customers').insert({
         tenant: TENANT_A, stripe_customer_external_id: 'cus_existing', billing_tenant: MASTER,
@@ -183,6 +187,7 @@ describe('getOrImportCustomer ownership proof', () => {
       });
     }
     if (bindingMode === 'foreign') {
+      await db.raw(`DROP TRIGGER IF EXISTS ${migration.bindingTrigger} ON ${SCHEMA}.stripe_customers`);
       await db.raw('ALTER TABLE stripe_customers DROP CONSTRAINT stripe_customers_binding_owner_fk');
       await db('stripe_customer_bindings').insert({ stripe_customer_external_id: 'cus_existing', tenant: TENANT_B });
       await db('stripe_customers').insert({
