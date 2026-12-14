@@ -267,6 +267,18 @@ describe('createExternalEntityMappings', () => {
     expect(store.mappings).toHaveLength(1);
   });
 
+  it('maps a built-in and a custom term with the same rule to one QuickBooks term', async () => {
+    const id = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
+    store.terms.push({ payment_term_id: id, name: 'Thirty days', is_active: true, kind: 'days', days: 30 });
+    mocks.qboRead.mockResolvedValue({ Type: 'STANDARD', DueDays: 30 });
+    const results = await call(['net_30', id].map(alga_entity_id => ({
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term',
+      alga_entity_id, external_entity_id: '30', external_realm_id: 'qbo-realm',
+    })));
+    expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(store.mappings.map(m => m.external_entity_id)).toEqual(['30', '30']);
+  });
+
   it('saves the following-month rule only for the same QuickBooks day with zero cutoff', async () => {
     const id = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
     const rule = { kind: 'next_month_day', days: 1 };
