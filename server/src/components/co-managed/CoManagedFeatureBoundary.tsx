@@ -7,7 +7,11 @@ import { useCapability } from '@alga-psa/ui/hooks';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import CoManagedAcceptanceBoundary from './CoManagedAcceptanceBoundary';
+import dynamic from 'next/dynamic';
+
+// Only a co-managed customer workspace reaches this gate, so its code stays out of the PSA shell. SSR is kept and
+// the placeholder is empty: content never renders outside the boundary while it loads.
+const CoManagedAcceptanceBoundary = dynamic(() => import('./CoManagedAcceptanceBoundary'));
 
 /**
  * Presentation only; the server adapters are the authority. `admits` (the

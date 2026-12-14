@@ -47,7 +47,8 @@
     "statuses": {
       "pending": "In attesa",
       "succeeded": "Completata",
-      "failed": "Fallita"
+      "failed": "Fallita",
+      "cancelled": "Annullata"
     },
     "noTicket": "Nessun ticket"
   },
@@ -66,7 +67,8 @@
     "historyOperations": {
       "service_request_submission_created": "Richiesta inviata",
       "service_request_submission_execution_succeeded": "Elaborazione completata",
-      "service_request_submission_execution_failed": "Elaborazione non riuscita"
+      "service_request_submission_execution_failed": "Elaborazione non riuscita",
+      "service_request_submission_cancelled": "Richiesta annullata"
     },
     "unnamedAttachment": "Allegato"
   },

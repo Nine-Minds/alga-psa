@@ -13,9 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Budgets asserted:
  * - the capability gate itself: zero SQL and zero PostHog calls for a tenant
  *   with no resolvers;
- * - the root-layout bootstrap: one PostHog evaluation per tenant per flag-cache
- *   window (60 s) and one `tenants` SELECT per tenant per
- *   TENANT_FLAG_PROPERTIES_TTL_MS (5 min), however many requests arrive.
+ * - the root-layout bootstrap: no PostHog evaluation and no `tenants` SELECT at
+ *   all, however many requests arrive — no gate carries a release flag, so the
+ *   bootstrap is capability verdicts only;
+ * - the flag evaluator itself, for whichever flags still have consumers: the
+ *   tenant subject, and one `tenants` SELECT per tenant per
+ *   TENANT_FLAG_PROPERTIES_TTL_MS (5 min).
  */
 
 const db = vi.hoisted(() => ({
@@ -64,7 +67,8 @@ import {
 } from '../../../lib/feature-flags/featureFlags';
 import { resolveCapabilityBootstrap } from '../../../lib/capability/bootstrap';
 
-const FLAG = 'release-v2-0-feature';
+/** Stands in for a future release flag: no capability is keyed on it. */
+const SAMPLE_FLAG = 'sample-release-flag';
 const tenantReads = () => db.tenantDb.mock.calls.length;
 const sqlCalls = () =>
   db.createTenantKnex.mock.calls.length +
@@ -106,28 +110,18 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(sqlCalls()).toBe(0);
   });
 
-  it('bounds unavailable flag calls across page bootstraps without turning fallback into flag-off', async () => {
-    // The production checker preserves availability for lifecycle admission.
-    registerFeatureFlagChecker((flag, ctx) => featureFlags.evaluate(flag, ctx));
+  it('an entitled, participating tenant is bootstrapped open on every request without consulting PostHog', async () => {
     registerCapabilityEligibility('co-managed', async () => true);
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => tenantIds);
-    // posthog-node returns undefined when its remote evaluation fails.
+    // A remote evaluation that fails (posthog-node returns undefined) cannot reach the verdict.
     posthogNode.isFeatureEnabled.mockResolvedValue(undefined);
     for (let request = 0; request < 5; request++) {
       const bootstrap = await resolveCapabilityBootstrap('emerald');
-      expect(bootstrap).not.toHaveProperty(FLAG);
-      expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: true, admitted: false });
-      expect((await admits('co-managed', 'emerald')).reasons.admitted).toBe('flag-unavailable');
+      expect(resolveClientCapability({ capability: 'co-managed', bootstrap })).toMatchObject({ enabled: true, admitted: true });
+      expect((await admits('co-managed', 'emerald')).reasons.admitted).toBe('open');
     }
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(1);
-    expect(tenantReads()).toBe(1);
-
-    posthogNode.isFeatureEnabled.mockResolvedValue(true);
-    await vi.advanceTimersByTimeAsync(60_001);
-    const recovered = await resolveCapabilityBootstrap('emerald');
-    expect(recovered[FLAG]).toBe(true);
-    expect(resolveClientCapability({ capability: 'co-managed', bootstrap: recovered })).toMatchObject({ enabled: true, admitted: true });
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(2);
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
+    expect(tenantReads()).toBe(0);
   });
 
   it('co-managed-seat is as free as co-managed: closed, zero SQL, zero PostHog calls', async () => {
@@ -147,56 +141,45 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(sqlCalls()).toBe(0);
   });
 
-  it('bootstrap: one PostHog evaluation and one tenant read on a cold tenant, none for the capability', async () => {
+  it('bootstrap: capability verdicts only, with zero PostHog calls and zero SQL on a cold tenant', async () => {
     const bootstrap = await resolveCapabilityBootstrap('kansas');
     expect(bootstrap).toEqual({
-      [FLAG]: false,
       [capabilityServedBootstrapKey('co-managed')]: false,
       [capabilityAdmitBootstrapKey('co-managed')]: false,
       [capabilityServedBootstrapKey('co-managed-seat')]: false,
       [capabilityAdmitBootstrapKey('co-managed-seat')]: false,
     });
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(1);
-    expect(posthogNode.isFeatureEnabled.mock.calls[0][0]).toBe(FLAG);
-    expect(tenantReads()).toBe(1);
-    expect(db.createTenantKnex).toHaveBeenCalledTimes(1);
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
+    expect(sqlCalls()).toBe(0);
   });
 
-  it('bootstrap cost is amortised: steady-state requests are free, the tenant read outlives the flag cache', async () => {
-    await resolveCapabilityBootstrap('kansas');
+  it('bootstrap cost stays nil across many requests and across every cache window', async () => {
     for (let i = 0; i < 100; i += 1) await resolveCapabilityBootstrap('kansas');
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(1);
-    expect(tenantReads()).toBe(1);
-
-    // Flag cache (60 s) expires: PostHog is asked again, the tenant row is not re-read.
     await vi.advanceTimersByTimeAsync(61_000);
     await resolveCapabilityBootstrap('kansas');
-    expect(posthogNode.isFeatureEnabled).toHaveBeenCalledTimes(2);
-    expect(tenantReads()).toBe(1);
-
-    // Tenant-properties TTL expires: one more read.
     await vi.advanceTimersByTimeAsync(TENANT_FLAG_PROPERTIES_TTL_MS);
     await resolveCapabilityBootstrap('kansas');
-    expect(tenantReads()).toBe(2);
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
+    expect(sqlCalls()).toBe(0);
   });
 
-  it('concurrent cold requests for one tenant share a single tenant read', async () => {
+  it('concurrent cold requests for one tenant read nothing', async () => {
     await Promise.all(Array.from({ length: 20 }, () => resolveCapabilityBootstrap('kansas')));
-    expect(tenantReads()).toBe(1);
+    expect(sqlCalls()).toBe(0);
   });
 
-  it('a failed tenant read is not cached', async () => {
+  it('a failed tenant read is not cached by flag enrichment', async () => {
     db.tenantsFirst.mockRejectedValueOnce(new Error('db down'));
-    await resolveCapabilityBootstrap('kansas');
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'kansas' });
     featureFlags.clearCache();
-    await resolveCapabilityBootstrap('kansas');
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'kansas' });
     expect(tenantReads()).toBe(2);
   });
 
-  it('the flag is evaluated for the tenant subject (tenant_<id>, group tenant), never a user', async () => {
-    await resolveCapabilityBootstrap('emerald');
+  it('a flag with a tenant context is evaluated for the tenant subject (tenant_<id>, group tenant), never a user', async () => {
+    await featureFlags.isEnabled(SAMPLE_FLAG, { tenantId: 'emerald' });
     const [flag, distinctId, opts] = posthogNode.isFeatureEnabled.mock.calls[0];
-    expect(flag).toBe(FLAG);
+    expect(flag).toBe(SAMPLE_FLAG);
     expect(distinctId).toBe('tenant_emerald');
     expect(opts.groups).toEqual({ tenant: 'emerald' });
     expect(opts.personProperties).toMatchObject({ tenant: 'emerald', tenant_status: 'active' });
@@ -211,13 +194,10 @@ describe('capability neutrality on the real evaluator path', () => {
     expect(client.admitted).toBe(server.admitted);
   });
 
-  it('flag off (Kansas) and flag on (Emerald) differ only in the Timeline flag', async () => {
+  it('a tenant a flag rule would target (Emerald) bootstraps exactly like one it would not (Kansas)', async () => {
     const kansas = await resolveCapabilityBootstrap('kansas');
     const emerald = await resolveCapabilityBootstrap('emerald');
-    const { [FLAG]: kFlag, ...kRest } = kansas;
-    const { [FLAG]: eFlag, ...eRest } = emerald;
-    expect(kFlag).toBe(false);
-    expect(eFlag).toBe(true);
-    expect(eRest).toEqual(kRest);
+    expect(emerald).toEqual(kansas);
+    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
   });
 });

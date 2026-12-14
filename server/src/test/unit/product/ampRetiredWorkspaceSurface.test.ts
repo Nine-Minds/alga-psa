@@ -56,6 +56,15 @@ function walk(directory: string, visit: (path: string) => void): void {
 // Historical migrations created these tables and must stay untouched; only the deletion migration may mention them.
 const MIGRATION_EXEMPT = /^(?:server|ee\/server)\/migrations\/\d+_(?:.*portable.*|amp_workspace_import)\.cjs$/;
 
+/** Tables of the retired restore stack that stay in place until a later contract migration (upgrade-order N-1 gate). */
+const RETIRED_RESTORE_TABLES = [
+  'portable_restore_suspensions', 'portable_workspace_restores', 'portable_workspace_restore_uploads', 'portable_workspace_activations',
+];
+/** True when migration code (comments already stripped) drops or otherwise references a retired restore table. */
+function touchesRetiredRestoreTable(code: string): boolean {
+  return RETIRED_RESTORE_TABLES.some(table => new RegExp(`\\b${table}\\b`, 'i').test(code));
+}
+
 describe('retired workspace archive surface', () => {
   it('resolves the current ESM export and exposes no retired package entry point', () => {
     expect(withCoManagedExportAdmin).toBeTypeOf('function');
@@ -117,8 +126,16 @@ describe('retired workspace archive surface', () => {
     // them (upgrade-order gate); a later contract migration does, once no deployed release references them.
     for (const name of migrations.filter(name => name >= deletion)) {
       const code = readFileSync(join(root, 'server/migrations', name), 'utf8').replace(/\/\/.*$/gm, '');
-      expect(code, name).not.toMatch(/dropTable|DROP\s+TABLE/i);
+      expect(touchesRetiredRestoreTable(code), name).toBe(false);
     }
     expect(source).toMatch(/exports\.down = async function down\(\) \{\s*throw new Error/);
+  });
+
+  it('flags a later migration that drops a retired restore table but not one that rolls back its own table', () => {
+    expect(touchesRetiredRestoreTable("await knex.schema.dropTableIfExists('portable_workspace_restores');")).toBe(true);
+    expect(touchesRetiredRestoreTable('await knex.raw(`DROP TABLE IF EXISTS portable_restore_suspensions CASCADE`);')).toBe(true);
+    expect(touchesRetiredRestoreTable("const T = 'portable_workspace_activations'; await knex.schema.dropTable(T);")).toBe(true);
+    expect(touchesRetiredRestoreTable("const TABLE = 'checkouts';\nawait knex.schema.dropTableIfExists(TABLE);")).toBe(false);
+    expect(touchesRetiredRestoreTable("await knex.raw('DROP TABLE IF EXISTS some_new_table');")).toBe(false);
   });
 });

@@ -104,7 +104,8 @@
         "section": "Section",
         "text": "Consignes",
         "callout": "Encadré",
-        "divider": "Séparateur"
+        "divider": "Séparateur",
+        "rating": "Évaluation"
       },
       "visibility": {
         "title": "Afficher quand…",
@@ -131,9 +132,11 @@
           "is-true": "est coché / vrai",
           "is-false": "est décoché / faux",
           "has-value": "a une valeur",
-          "is-empty": "est vide"
+          "is-empty": "est vide",
+          "at-most": "est au plus",
+          "at-least": "est au moins"
         },
-        "advancedJson": "Avancé (JSON)",
+        "advancedJson": "Modifier en JSON",
         "advancedJsonHelp": "La configuration enregistrée complète, y compris les valeurs par défaut du contexte. Les règles de visibilité se modifient plus facilement avec « Afficher quand… » sur chaque champ. Les modifications non enregistrées ici sont abandonnées si une règle y est modifiée."
       },
       "openBuilder": "Ouvrir l'éditeur de formulaire",
@@ -190,14 +193,53 @@
         "save": "Enregistrer les paramètres du workflow"
       },
       "advanced": {
-        "title": "Comportement avancé du formulaire",
+        "title": "Afficher ou masquer des champs (avancé)",
         "config": "Configuration du comportement du formulaire (objet JSON)",
-        "save": "Enregistrer la configuration du comportement du formulaire"
+        "save": "Enregistrer la configuration du comportement du formulaire",
+        "help": {
+          "whatItIs": "Ce panneau enregistre la visibilité des champs et les valeurs préremplies au format JSON. « Afficher quand… » sur chaque champ est la méthode habituelle pour configurer la visibilité. Utilisez ce panneau pour les modifications en masse et pour contextDefaults, qui n’ont pas d’autre éditeur.",
+          "ruleShapeTitle": "Règles de visibilité",
+          "ruleShape": "Chaque entrée de visibilityRules possède ces propriétés. value n’est nécessaire que pour les opérateurs equals et not-equals.",
+          "ruleAll": "Toutes les conditions d’un champ doivent être remplies. Les conditions sont combinées uniquement avec AND.",
+          "ruleNone": "Un champ sans condition est toujours affiché.",
+          "ruleSource": "source est une clé de champ, ou l’une de context.requesterUserId, context.clientId et context.contactId.",
+          "ruleEarlier": "Un champ utilisé comme source devrait apparaître dans le formulaire avant le champ qu’il contrôle. Un champ situé plus bas est accepté mais n’est pas pris en charge, et il peut ne pas se comporter comme prévu, car les champs sont évalués de haut en bas.",
+          "ruleHidden": "Un champ masqué compte comme vide. Si vous masquez un champ de contrôle, les champs qui en dépendent sont aussi évalués avec une valeur vide : ils sont donc masqués ou affichés selon ce résultat.",
+          "ruleHiddenAnswers": "Les réponses aux champs masqués, y compris les valeurs préremplies, ne sont pas envoyées avec la demande.",
+          "operatorsTitle": "Opérateurs",
+          "operatorsIntro": "operator doit être l’une des valeurs suivantes :",
+          "contextTitle": "Valeurs préremplies (contextDefaults)",
+          "contextIntro": "contextDefaults associe une clé de champ à la valeur initiale de ce champ. Ces marqueurs sont remplacés par les informations de l’utilisateur du client qui ouvre le formulaire :",
+          "placeholders": {
+            "clientId": "le client de l’utilisateur demandeur",
+            "contactId": "le contact de l’utilisateur demandeur (vide s’il n’y en a pas)",
+            "requesterUserId": "l’utilisateur demandeur"
+          },
+          "timingTitle": "Quand cela s’applique",
+          "timing": "Les valeurs préremplies sont renseignées à l’ouverture du formulaire par le client. Les conditions sont vérifiées dans le navigateur pendant que le client remplit le formulaire, puis une nouvelle fois à l’envoi.",
+          "editionTitle": "Disponibilité",
+          "edition": "Ce panneau nécessite le fournisseur de comportement de formulaire avancé Enterprise.",
+          "examplesTitle": "Exemples",
+          "examples": {
+            "showWhen": {
+              "title": "Afficher « Tell us more » uniquement lorsque « Reason » est égal à « Other »"
+            },
+            "hideWhen": {
+              "title": "Masquer « Company » lorsque « I am the end user » est coché"
+            },
+            "clientScoped": {
+              "title": "Afficher « Site code » uniquement pour un client et préremplir « Client reference » avec l’ID du client",
+              "note": "Remplacez l’ID de client de l’exemple par l’ID de votre client. Ouvrez le client dans le portail MSP et copiez l’ID depuis l’adresse, /msp/clients/<ID du client>. La valeur préremplie est un ID, et le client peut la voir et la modifier dans le formulaire."
+            }
+          },
+          "copy": "Copier",
+          "copied": "Exemple copié",
+          "copyFailed": "Impossible de copier l’exemple"
+        }
       },
       "visibility": {
-        "title": "Configuration de la visibilité",
-        "config": "Configuration de la visibilité (objet JSON)",
-        "save": "Enregistrer la configuration de la visibilité",
+        "title": "Qui peut voir ce formulaire",
+        "description": "Détermine quels utilisateurs du client peuvent ouvrir cette demande. Cela n’affiche ni ne masque les réponses dans le formulaire.",
         "audience": {
           "removedReferences": "Les sélections de public indisponibles ont été supprimées. Vérifiez et enregistrez le public.",
           "reference_client_id": "Client",
@@ -289,8 +331,17 @@
       "title": "Soumissions",
       "empty": "Aucune soumission pour cette définition pour le moment.",
       "viewDetail": "Voir le détail",
+      "cancel": "Annuler la demande",
+      "delete": "Supprimer",
       "detailTitle": "Détail de la soumission",
       "submissionId": "ID de soumission",
+      "status": "Statut",
+      "statuses": {
+        "pending": "En attente",
+        "succeeded": "Réussie",
+        "failed": "Échouée",
+        "cancelled": "Annulée"
+      },
       "requesterUser": "Utilisateur demandeur",
       "client": "Client",
       "contact": "Contact",
@@ -305,10 +356,20 @@
       "historyTitle": "Historique",
       "historyEmpty": "Aucun historique enregistré pour cette soumission.",
       "historyActor": "par {{actor}}",
+      "deleteDialog": {
+        "title": "Supprimer la soumission",
+        "message": "« {{name}} » sera supprimée définitivement, avec ses pièces jointes et ses exécutions de correspondance. Le demandeur ne la verra plus. Cette action est irréversible.",
+        "confirm": "Supprimer la soumission"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Cette demande a un paiement Stripe en cours et doit être conservée pour que le paiement puisse lui être rattaché. Annulez plutôt la demande.",
+        "licenseOrderLicenseIssued": "Cette demande contient les informations de la licence émise et doit être conservée. Annulez plutôt la demande."
+      },
       "historyOperations": {
         "service_request_submission_created": "Soumission créée",
         "service_request_submission_execution_succeeded": "Exécution réussie",
         "service_request_submission_execution_failed": "Échec de l'exécution",
+        "service_request_submission_cancelled": "Soumission annulée",
         "service_request_submission_mapping_applied": "Correspondance des réponses appliquée",
         "service_request_submission_mapping_field_applied": "Champ mappé mis à jour",
         "service_request_submission_mapping_field_failed": "Échec du champ mappé"
@@ -317,11 +378,11 @@
         "title": "Correspondance des réponses",
         "description": "Appliquez la correspondance publiée pour mettre à jour le compte et ses actifs à partir de cette soumission. La réponse d’origine n’est jamais modifiée.",
         "noPublishedMapping": "Aucune correspondance publiée pour cette définition. Publiez-en une dans la section « Correspondance des réponses » ci-dessus.",
-        "preview": "Aperçu",
-        "previewing": "Aperçu en cours…",
+        "preview": "Simulation",
+        "previewing": "Simulation en cours…",
         "apply": "Appliquer la correspondance",
         "applying": "Application…",
-        "previewTitle": "Aperçu (aucune modification écrite) · correspondance v{{version}}",
+        "previewTitle": "Simulation (aucune modification écrite) · correspondance v{{version}}",
         "resultsTitle": "Exécutions appliquées",
         "noRuns": "Aucune correspondance n’a encore été appliquée à cette soumission.",
         "runLabel": "Exécution {{date}} · {{status}}",
@@ -437,7 +498,7 @@
         "saveFailed": "Impossible d’enregistrer la règle",
         "removeFailed": "Impossible de supprimer la règle",
         "publishFailed": "Impossible de publier la correspondance",
-        "previewFailed": "Impossible de générer l’aperçu",
+        "previewFailed": "Impossible d’exécuter la simulation",
         "applyFailed": "Impossible d’appliquer la correspondance",
         "applied": "Correspondance des réponses appliquée"
       }
@@ -486,7 +547,9 @@
       "formBehaviorConfigUpdated": "Configuration du comportement du formulaire mise à jour",
       "visibilityConfigUpdated": "Configuration de la visibilité mise à jour",
       "audienceUpdated": "Audience mise à jour",
-      "definitionDeleted": "Formulaire de demande de service supprimé"
+      "definitionDeleted": "Formulaire de demande de service supprimé",
+      "submissionCancelled": "Soumission annulée",
+      "submissionDeleted": "Soumission supprimée"
     },
     "error": {
       "loadFailed": "Échec du chargement des demandes de service",
@@ -507,11 +570,11 @@
       "workflowConfigurationInvalid": "Configuration JSON du workflow non valide",
       "formBehaviorNotObject": "La configuration du comportement du formulaire doit être un objet JSON",
       "formBehaviorInvalid": "JSON du comportement du formulaire non valide",
-      "visibilityNotObject": "La configuration de la visibilité doit être un objet JSON",
-      "visibilityInvalid": "JSON de visibilité non valide",
       "saveAllPartial": "Certaines sections n'ont pas pu être enregistrées : {{sections}}",
       "audienceSaveFailed": "Échec de la mise à jour de l'audience",
-      "deleteFailed": "Échec de la suppression du formulaire de demande de service"
+      "deleteFailed": "Échec de la suppression du formulaire de demande de service",
+      "submissionCancelFailed": "Échec de l'annulation de la soumission",
+      "submissionDeleteFailed": "Échec de la suppression de la soumission"
     }
   },
   "designer": {
@@ -648,6 +711,9 @@
       },
       "divider": {
         "description": "Une ligne entre les éléments"
+      },
+      "rating": {
+        "description": "Une note sur une échelle, en émojis, étoiles ou chiffres"
       }
     },
     "inspector": {
@@ -714,7 +780,9 @@
         "is-true": "cochée",
         "is-false": "non cochée",
         "has-value": "renseignée",
-        "is-empty": "laissée vide"
+        "is-empty": "laissée vide",
+        "at-most": "au plus",
+        "at-least": "au moins"
       },
       "addVisibilityRule": "Ajouter une condition",
       "formSettings": {
@@ -728,7 +796,17 @@
         "submitLabel": "Libellé du bouton d'envoi",
         "submitLabelPlaceholder": "Envoyer la demande",
         "successMessage": "Message après l'envoi",
-        "successMessagePlaceholder": "Merci : votre demande est bien reçue, nous reviendrons vers vous."
+        "successMessagePlaceholder": "Merci : votre demande est bien reçue, nous reviendrons vers vous.",
+        "appearance": "Couleurs",
+        "appearanceHelp": "Laissez une couleur vide pour conserver les couleurs de la page où le formulaire s'affiche.",
+        "appearanceClear": "Effacer",
+        "appearanceContrastWarning": "{{first}} sur {{second}} a un contraste de {{ratio}}:1, difficile à lire.",
+        "appearanceColors": {
+          "accent": "Boutons",
+          "pageBackground": "Arrière-plan de la page",
+          "cardBackground": "Arrière-plan du formulaire",
+          "text": "Texte"
+        }
       },
       "startWithThisAnswer": "Commencer avec cette réponse",
       "startWithThisAnswerHelp": "Le formulaire s’ouvre avec ceci prérempli. On peut le modifier.",
@@ -739,7 +817,45 @@
       "legacyRuleOutsideBuilder": "Cet élément a aussi une règle définie hors du générateur, qui continue de s’appliquer.",
       "renameBreaksTemplates": "L’objet ou la description du ticket fait encore référence à « {{key}} ». Mettez-le à jour sur la page de la demande.",
       "renameKeyEmpty": "Une clé de réponse ne peut pas être vide. La clé précédente reste en place.",
-      "renameKeyTaken": "Une autre question utilise déjà la clé de réponse « {{key}} ». La clé précédente reste en place."
+      "renameKeyTaken": "Une autre question utilise déjà la clé de réponse « {{key}} ». La clé précédente reste en place.",
+      "rating": {
+        "title": "Évaluation",
+        "description": "L'échelle sur laquelle cette question est notée. Ses symboles et son libellé sont aussi ceux de l'e-mail d'invitation.",
+        "marks": "Symboles",
+        "marksOptions": {
+          "stars": "Étoiles",
+          "numbers": "Chiffres",
+          "emojis": "Émojis"
+        },
+        "scale": "Échelle",
+        "scaleOption": "1 à {{scale}}",
+        "defaultLabels": {
+          "3": {
+            "1": "Mauvais",
+            "2": "Bon",
+            "3": "Excellent"
+          },
+          "5": {
+            "1": "Très mauvais",
+            "2": "Mauvais",
+            "3": "Moyen",
+            "4": "Bon",
+            "5": "Excellent"
+          },
+          "10": {
+            "1": "Horrible",
+            "2": "Très mauvais",
+            "3": "Mauvais",
+            "4": "Sous la moyenne",
+            "5": "Moyen",
+            "6": "Au-dessus de la moyenne",
+            "7": "Bon",
+            "8": "Très bon",
+            "9": "Excellent",
+            "10": "Parfait"
+          }
+        }
+      }
     },
     "tryIt": {
       "banner": "Les réponses saisies ici ne sont enregistrées nulle part. Les règles et vérifications se comportent comme pour un client.",

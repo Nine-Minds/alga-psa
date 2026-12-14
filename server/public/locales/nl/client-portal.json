@@ -124,7 +124,8 @@
           "_default": "Serviceverzoek: {{name}}",
           "pending": "Serviceverzoek ingediend: {{name}}",
           "succeeded": "Serviceverzoek afgehandeld: {{name}}",
-          "failed": "Serviceverzoek mislukt: {{name}}"
+          "failed": "Serviceverzoek mislukt: {{name}}",
+          "cancelled": "Serviceverzoek geannuleerd: {{name}}"
         },
         "appointment": {
           "_default": "Afspraak: {{name}}",
@@ -657,7 +658,9 @@
       "cropFromWide": "Uitsnijden uit breed logo",
       "recropSuccess": "Beeldmerk bijgewerkt.",
       "recropError": "Het beeldmerk kon niet worden bijgewerkt.",
-      "fileNameLabel": "Opgeslagen bestand"
+      "fileNameLabel": "Opgeslagen bestand",
+      "changeLogo": "Logo wijzigen",
+      "changeAvatar": "Avatar wijzigen"
     },
     "validation": {
       "clientNameRequired": "Bedrijfsnaam is verplicht",
@@ -857,6 +860,7 @@
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
+    "toastOpen": "Openen",
     "markAsRead": "Markeren als gelezen",
     "markAllAsRead": "Alles als gelezen markeren",
     "noNotifications": "Geen nieuwe notificaties",
@@ -984,6 +988,13 @@
       "endDate": "Einddatum",
       "apply": "Filter toepassen"
     },
+    "export": {
+      "csv": "CSV exporteren",
+      "client": "Klant",
+      "dateRange": "Datumbereik",
+      "period": "Periode",
+      "rangeValue": "{{start}} tot {{end}}"
+    },
     "usageMetrics": {
       "title": "Gebruiksstatistieken",
       "bucketHistoryTitle": "Gebruiksgeschiedenis van de urenbundel",
@@ -994,9 +1005,19 @@
       "empty": {
         "title": "Geen gebruiksstatistieken beschikbaar",
         "description": "Er zijn geen gebruiksstatistieken geregistreerd voor het geselecteerde datumbereik."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Begin periode",
+          "periodEnd": "Einde periode",
+          "hoursUsed": "Gebruikte uren",
+          "hoursTotal": "Totaal aantal uren",
+          "percentUsed": "% gebruikt"
+        }
       }
     },
     "hoursByService": {
+      "title": "Uren per dienst",
       "columns": {
         "serviceType": "Servicetype",
         "hours": "Uren"
@@ -1079,13 +1100,24 @@
       }
     },
     "segments": {
+      "title": "Facturatie per segment",
       "allSegments": "Hele organisatie",
       "organizationTotalLabel": "Totaal van uw organisatie",
       "periodLabel": "{{start}} tot {{end}}",
       "selectorLabel": "Tonen",
       "empty": "Geen gefactureerde kosten in deze periode.",
       "chargesTitle": "Kosten in dit segment",
-      "noCharges": "Geen kosten in deze periode."
+      "noCharges": "Geen kosten in deze periode.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Totaal",
+        "share": "Aandeel %",
+        "currency": "Valuta",
+        "description": "Beschrijving",
+        "invoiceNumber": "Factuurnummer",
+        "invoiceDate": "Factuurdatum",
+        "amount": "Bedrag"
+      }
     }
   },
   "assets": {

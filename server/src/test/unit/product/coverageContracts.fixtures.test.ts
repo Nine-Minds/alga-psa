@@ -42,6 +42,26 @@ export async function listTickets() {
 }`;
 
 describe('coverage contracts on fixtures (S20, T021)', () => {
+  it('keeps relocated public db reads visible without charging their callers for infrastructure reads', () => {
+    const core = path.join(repositoryRoot, 'packages/db/src/lib/getUserWithRolesCore.ts');
+    const wrapper = path.join(repositoryRoot, 'packages/db/src/lib/getUserWithRoles.ts');
+    const source = `export async function getUserWithRoles() { return trx('contacts').select('*'); }`;
+    const analyzeCore = (body: string) => analyzeFiles(new Program({
+      [core]: body,
+      [wrapper]: `'use server'; import { getUserWithRoles as core } from './getUserWithRolesCore';
+        export async function getUserWithRoles() { return core(); }`,
+    }), [core, wrapper]).analyzed;
+    const expected = ['packages/db/src/lib/getUserWithRolesCore.ts#getUserWithRoles'];
+    const analyzed = analyzeCore(source);
+    expect(readCoverageViolations(analyzed).map(({ entry }) => entryId(entry))).toEqual(expected);
+    expect(permissionCoverageViolations(analyzed).map(({ entry }) => entryId(entry))).toEqual(expected);
+    // A real permission fix must still retire the pin, rather than the explicit
+    // library entry manufacturing a permanent violation.
+    const fixed = analyzeCore(source.replace("return trx", "await hasPermission(user, 'contact', 'read'); await authorizeResource(); return trx"));
+    expect(permissionCoverageViolations(fixed)).toEqual([]);
+    expect(readCoverageViolations(fixed)).toEqual([]);
+  });
+
   it('1. flags an action that reads a covered table without reaching an authorization entry point', () => {
     const violations = readCoverageViolations(analyze({ 'a.ts': unauthorizedRead }));
     expect(violations.map((v) => v.entry.export)).toEqual(['listTickets']);

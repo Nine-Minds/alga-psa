@@ -14,7 +14,7 @@
 import axios, { AxiosError } from 'axios';
 import type { Knex } from 'knex';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
@@ -519,7 +519,7 @@ export async function createTacticalAssetRecord(
     status?: string;
   }
 ): Promise<{ asset_id: string }> {
-  return knex.transaction(async (trx) => {
+  return withTransaction(knex, async (trx) => {
     const now = new Date().toISOString();
     const identity = await prepareAssetIdentity(trx, { tenant: args.tenant, clientId: args.clientId });
     const [asset] = await tenantScopedTable(trx, 'assets', args.tenant)

@@ -34,6 +34,8 @@ const SUBTYPES = [
   { category: 'tickets', name: 'ticket-board-created', description: 'Ticket created on a board with a notification rule for you' },
   { category: 'tickets', name: 'ticket-board-status-entered', description: 'Ticket entered a status with a board notification rule for you' },
   { category: 'tickets', name: 'ticket-board-client-reply-unassigned', description: 'Client replied on an unassigned ticket on a board with a notification rule for you' },
+  { category: 'tickets', name: 'ticket-board-customer-reply', description: 'Customer replied on a ticket on a board with a notification rule for you' },
+  { category: 'tickets', name: 'ticket-board-unassigned-escalation', description: 'Unassigned ticket escalation reminder on a board with a notification rule for you' },
   { category: 'tickets', name: 'ticket-handed-to-client-it', description: 'Ticket handed to client IT (co-managed seat)' },
   { category: 'tickets', name: 'ticket-handed-to-msp', description: 'Ticket handed to the MSP by client IT (co-managed seat)' },
   { category: 'tickets', name: 'ticket-agent-assigned-client', description: 'Agent assigned to existing ticket (client-facing)' },

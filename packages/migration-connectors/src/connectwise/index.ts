@@ -2,13 +2,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
-  parseSpreadsheet,
+  streamSpreadsheet,
   normalizeDateOnly,
   normalizeTimestamp,
   type CsvValueTransform,
-  type EntityRowsInput,
+  type StreamingEntityRowsInput,
 } from '../csv/index';
 
 /**
@@ -217,9 +218,9 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       );
     }
 
-    const inputs: EntityRowsInput[] = [];
+    const inputs: StreamingEntityRowsInput[] = [];
     for (const file of CONNECTWISE_FILES) {
-      const sheet = await parseSpreadsheet(join(inputDir, file.fileName));
+      const sheet = await streamSpreadsheet(join(inputDir, file.fileName));
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
@@ -238,14 +239,16 @@ export const connectwisePsaCsvConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `connectwise-psa-csv produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics,
+        result.validationDiagnosticCount
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics, diagnosticCount: result.diagnosticCount };
   },
 };
 
@@ -261,9 +264,9 @@ function requireNonEmpty(value: string, name: string): void {
  * is never reported as an unmapped column.
  */
 function withDuplicatedColumns(
-  sheet: { headers: string[]; rows: Array<Record<string, string>> },
+  sheet: { headers: string[]; rows: AsyncIterable<Record<string, string>> },
   file: ConnectWiseFile
-): Pick<EntityRowsInput, 'headers' | 'rows' | 'mapping'> {
+): Pick<StreamingEntityRowsInput, 'headers' | 'rows' | 'mapping'> {
   const duplicates = Object.entries(file.duplicateColumns ?? {}).filter(([source]) =>
     sheet.headers.includes(source)
   );
@@ -276,12 +279,12 @@ function withDuplicatedColumns(
     headers.push(`__copy_${target}`);
     mapping[`__copy_${target}`] = target;
   }
-  const rows = sheet.rows.map((row) => {
+  const rows = { async *[Symbol.asyncIterator]() { for await (const row of sheet.rows) {
     const copy = { ...row };
     for (const [source, target] of duplicates) {
       copy[`__copy_${target}`] = row[source];
     }
-    return copy;
-  });
+    yield copy;
+  } } };
   return { headers, rows, mapping };
 }

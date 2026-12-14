@@ -1,8 +1,14 @@
+import { DOCUMENT_TARGET_TYPES } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
+export { DOCUMENT_TARGET_TYPES } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
+
+// Export materializes each entity on the web process; import limits must not
+// silently increase that allocation budget.
+const WORKSPACE_EXPORT_ROWS_PER_ENTITY = 500_000;
 
 export const workspaceId = (entity: string, id: unknown): string => {
   const prefix: Record<string, string> = { organizations: 'org-', contacts: 'contact-', locations: 'loc-', tickets: 'ticket-', ticket_comments: 'comment-', assets: 'asset-' };
@@ -33,12 +39,12 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
     const missing = [...columns].filter(column => !info[column]);
     if (missing.length) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`);
     for (const column of missing) columns.delete(column);
-    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(AMP_LIMITS.rowsPerEntity + 1);
+    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
     let native = await query;
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new Error(`AMP ${entity} row limit exceeded`);
+    if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new Error(`AMP ${entity} row limit exceeded`);
     if (entity === 'time_records') {
       const operational: typeof native = [];
       for (const row of native) {
@@ -47,7 +53,7 @@ export async function exportWorkspaceRecords(trx: Knex.Transaction, tenant: stri
       if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`);
       native = operational;
     }
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new Error(`AMP ${entity} row limit exceeded`);
+    if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new Error(`AMP ${entity} row limit exceeded`);
     const standardNames = new Map<string, string>();
     if (entity === 'project_states') {
       const referenced = [...new Set(native.map(row => row.standard_status_id).filter(Boolean))];
@@ -201,10 +207,3 @@ function timestamp(value: unknown): string | null {
 }
 
 /** Native association kinds are translated to AMP entity names at the producer boundary. */
-export const DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
-  ...Object.fromEntries(AMP_LINK_TARGETS.map(entity => [entity, entity])),
-  team: 'teams',
-  tenant: 'workspaces', ticket: 'tickets', client: 'organizations', contact: 'contacts', asset: 'assets', user: 'people',
-  project: 'projects', project_task: 'work_items', document: 'documents', interaction: 'interactions',
-  schedule_entry: 'calendar_entries', kb_article: 'knowledge_articles',
-};

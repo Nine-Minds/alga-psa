@@ -182,7 +182,7 @@ export class Program {
 // Entries: exported server actions and REST handlers
 // ---------------------------------------------------------------------------------------------
 
-export type EntryKind = 'server-action' | 'controller-method' | 'route-handler';
+export type EntryKind = 'server-action' | 'controller-method' | 'route-handler' | 'library-function';
 
 /** A body the analysis can walk, with the class context `this` resolves against. */
 export interface Unit {
@@ -231,12 +231,12 @@ function exportedValues(tree: ts.SourceFile): Array<{ name: string; node: ts.Nod
 
 const isFunctionValue = (node: ts.Node) => ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isCallExpression(node);
 
-export function findEntries(tree: ts.SourceFile, file: string): Entry[] {
+export function findEntries(tree: ts.SourceFile, file: string, includeLibraryExports = false): Entry[] {
   const entries: Entry[] = [];
   const normalized = file.split(path.sep).join('/');
-  if (hasUseServer(tree)) {
+  if (hasUseServer(tree) || includeLibraryExports) {
     for (const { name, node } of exportedValues(tree)) {
-      if (isFunctionValue(node)) entries.push({ file, export: name, kind: 'server-action', unit: { node } });
+      if (isFunctionValue(node)) entries.push({ file, export: name, kind: hasUseServer(tree) ? 'server-action' : 'library-function', unit: { node } });
     }
   }
   if (/(^|\/)app\/api\/.*\/route\.tsx?$/.test(normalized)) {

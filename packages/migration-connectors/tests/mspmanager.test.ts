@@ -431,6 +431,90 @@ describe('mspmanager-odata', () => {
     await expect(produce(inputDir, 'duplicates')).rejects.toThrow(/Customers has duplicate files.*Keep one export per feed/);
   });
 
+  /** The Excel route: every feed pulled into one workbook, one worksheet each. */
+  async function writeWorkbook(dir: string, options: { sheetName?: (feed: string, index: number) => string; omit?: string | string[]; extraSheet?: boolean; extraSheets?: Record<string, string[]> } = {}) {
+    await mkdir(dir, { recursive: true });
+    const workbook = new ExcelJS.Workbook();
+    if (options.extraSheet) workbook.addWorksheet('Summary').addRows([['CustomerId', 'Total'], ['n/a', 3]]);
+    // Reverse order, so nothing depends on sheet position.
+    const feeds = ['Users', 'TicketsResponses', 'TicketsNotes', 'TicketsView', 'AssetsView', 'Contacts', 'Locations', 'Customers'];
+    for (const [index, feed] of feeds.entries()) {
+      if ([options.omit].flat().includes(feed)) continue;
+      const payload = JSON.parse(await readFile(join(fixturesDir, `${feed}.json`), 'utf8')) as { value: Array<Record<string, unknown>> };
+      const headers = [...new Set(payload.value.flatMap((row) => Object.keys(row)))];
+      const sheet = workbook.addWorksheet(options.sheetName ? options.sheetName(feed, index) : feed);
+      sheet.addRow(headers.map((header) => header.replace(/([a-z])([A-Z])/g, '$1 $2')));
+      for (const row of payload.value) {
+        sheet.addRow(headers.map((header) => {
+          const value = row[header];
+          return value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        }));
+      }
+    }
+    for (const [name, headers] of Object.entries(options.extraSheets ?? {})) {
+      workbook.addWorksheet(name).addRows([headers, headers.map(() => 'x')]);
+    }
+    await workbook.xlsx.writeFile(join(dir, 'mspmanagerdata1.xlsx'));
+  }
+
+  it('reads all feeds from one workbook whose worksheets are named after them', async () => {
+    const dir = join(workDir, 'workbook-named');
+    await writeWorkbook(dir, { sheetName: (feed) => feed.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() });
+    const { outputPath, rowCounts } = await produce(dir, 'workbook-named');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    expect(checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS }).validation.diagnostics).toEqual([]);
+  });
+
+  it('recognizes feeds by their columns when worksheets have generic names, ignoring unrelated sheets', async () => {
+    const dir = join(workDir, 'workbook-generic');
+    await writeWorkbook(dir, { sheetName: (_feed, index) => `Sheet${index + 1}`, extraSheet: true });
+    const { outputPath, rowCounts } = await produce(dir, 'workbook-generic');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('tickets').map((row) => row.source_ticket_number).sort()).toEqual(['10421', '10488']);
+      expect(reader.allRows('ticket_comments')).toHaveLength(EXPECTED_COUNTS.ticket_comments);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it('matches worksheets carrying the suffix Excel adds to a repeated query name', async () => {
+    const dir = join(workDir, 'workbook-suffixed');
+    await writeWorkbook(dir, { sheetName: (feed) => `${feed} (2)` });
+    const { rowCounts } = await produce(dir, 'workbook-suffixed');
+    expect(rowCounts).toEqual(EXPECTED_COUNTS);
+  });
+
+  it('does not take a sheet that only references a feed, or a plain table, for the feed itself', async () => {
+    const dir = join(workDir, 'workbook-raw-tables');
+    await writeWorkbook(dir, {
+      sheetName: (feed) => `${feed} (2)`,
+      omit: ['Customers', 'AssetsView', 'TicketsView'],
+      extraSheets: {
+        'ServiceItems (2)': ['ServiceItemId', 'ServiceItemName', 'StartDate', 'EndDate', 'CustomerId'],
+        'Outages (2)': ['OutageId', 'Description', 'StartDate', 'EndDate', 'AssetId', 'TicketId', 'CustomerId'],
+        'Tickets (2)': ['TicketId', 'TicketNumber', 'Title', 'Description', 'CompletedDate', 'CreatedDate', 'UpdatedDate', 'ContactId', 'LocationId'],
+      },
+    });
+    const failure = await produce(dir, 'workbook-raw-tables').catch((error: unknown) => error as Error & { feeds?: string[] });
+    expect(failure).toMatchObject({ name: 'MspManagerMissingFeedsError', feeds: ['Customers', 'AssetsView', 'TicketsView'] });
+    expect((failure as Error).message).toMatch(/workbook mspmanagerdata1\.xlsx is missing feed\(s\): Customers, AssetsView, TicketsView\./);
+    expect((failure as Error).message).toMatch(/"Tickets \(2\)" is the plain Tickets table.*export TicketsView instead/);
+    expect((failure as Error).message).toMatch(/Worksheets not used: .*"ServiceItems \(2\)".*"Outages \(2\)"/);
+  });
+
+  it('names the feeds a workbook lacks and refuses a feed exported twice', async () => {
+    const dir = join(workDir, 'workbook-missing');
+    await writeWorkbook(dir, { sheetName: (_feed, index) => `Sheet${index + 1}`, omit: 'Locations' });
+    await expect(produce(dir, 'workbook-missing')).rejects.toMatchObject({ name: 'MspManagerMissingFeedsError', feeds: ['Locations'] });
+
+    const duplicated = join(workDir, 'workbook-duplicate');
+    await writeWorkbook(duplicated);
+    await writeFile(join(duplicated, 'Customers.json'), await readFile(join(fixturesDir, 'Customers.json')));
+    await expect(produce(duplicated, 'workbook-duplicate')).rejects.toThrow(/Customers has duplicate exports.*Keep one export per feed/);
+  });
+
   it('refuses a dump directory that is missing a feed, naming it', async () => {
     const emptyDir = join(workDir, 'empty-dump');
     await mkdir(emptyDir, { recursive: true });

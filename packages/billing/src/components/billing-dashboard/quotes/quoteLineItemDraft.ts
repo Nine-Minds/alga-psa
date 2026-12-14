@@ -102,10 +102,10 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
 
 export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCurrencyCode?: string): DraftQuoteItem {
   const hasCurrencyRate = item.currency_rate != null;
-  // Only flag needs_price when the service has multi-currency pricing configured
-  // but no rate for the quote's currency. Services without any service_prices rows
-  // use default_rate as their universal price.
-  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate && Boolean(item.has_currency_prices);
+  // A default_rate is currency-neutral legacy data only when the picker has
+  // already resolved it as applicable in the requested tenant currency.
+  // Missing or retired quote-currency rates must remain unresolved.
+  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate;
 
   return {
     local_id: buildDraftLocalId(),

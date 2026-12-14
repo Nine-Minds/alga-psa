@@ -46,6 +46,7 @@ export default defineConfig({
       // revisions — listed explicitly so this package's own `npm test` target
       // covers the stale-source comparison, not only the server-wide glob.
       'src/lib/billing/recurringPricingIdentity.test.ts',
+      'src/lib/billing/__tests__/**/*.test.ts',
       'src/schemas/**/*.test.ts',
       'src/services/quoteAccessLinks.test.ts',
       'src/services/quoteAccessLinks.revoke.test.ts',
@@ -283,6 +284,11 @@ export default defineConfig({
   resolve: {
     alias: [
       serverOnlyAlias,
+      // AlgaPay connection tests run the S1 simulator in-process (emulator packages are not linked/built).
+      {
+        find: /^@alga-psa\/emulator-host$/,
+        replacement: path.resolve(__dirname, '../emulators/host/src/index.ts'),
+      },
       {
         find: /^@alga-psa\/core\/net\/safeFetch$/,
         replacement: path.resolve(__dirname, '../core/src/lib/net/safeFetch.ts'),

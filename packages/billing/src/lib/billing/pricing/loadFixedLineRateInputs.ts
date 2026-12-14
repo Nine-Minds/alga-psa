@@ -8,6 +8,9 @@
  */
 
 import type { Knex } from "knex";
+import { onlyPublishedPriceBookRows } from "../../catalog/priceBooks";
+import { priceBookCreatedCatalogItemIds } from "../../catalog/publishedPriceBookRows";
+import { DEFAULT_BILLING_CURRENCY } from "../../catalog/tenantDefaultCurrency";
 import { tenantDb } from "@alga-psa/db";
 import { toCalendarDateString } from "@alga-psa/core";
 import type {
@@ -19,16 +22,45 @@ import type {
   UnitPricingRevisionRateRow,
 } from "./resolveFixedLineRate";
 
+export interface ClientAssignmentRateContext {
+  clientId: string;
+  isActive: boolean;
+  startDate: string | null;
+  endDate: string | null;
+  billingCycle: string;
+  billingCycleAnchors: { dayOfMonth: number | null; monthOfYear: number | null; dayOfWeek: number | null; referenceDate: string | null };
+}
+
 export interface FixedLineRateInputBundle {
   contractLineId: string;
   contractLineName: string | null;
   contractId: string | null;
   contractName: string | null;
+  contractOwnerClientId: string | null;
   clientId: string | null;
   currency: string;
+  billingFrequency: string;
+  billingTiming: string;
+  contractLineType: string;
+  assignmentStartDate: string | null;
+  assignmentEndDate: string | null;
+  /** Contract end date, independent of any one client assignment. */
+  contractEndDate: string | null;
+  /** Every client assignment on the contract, so previews can price each one. */
+  assignments: ClientAssignmentRateContext[];
+  assignmentExists: boolean;
+  assignmentIsActive: boolean;
+  cadenceOwner: string;
+  clientBillingCycle: string;
+  clientBillingCycleAnchors: { dayOfMonth: number | null; monthOfYear: number | null; dayOfWeek: number | null; referenceDate: string | null };
   contractIsActive: boolean;
+  /** Contract status alone, without the selected assignment's state. */
+  contractRecordActive: boolean;
   contractHasEnded: boolean;
   lineIsActive: boolean;
+  lineStartDate: string | null;
+  lineEndDate: string | null;
+  lineEnableProration: boolean;
   line: ContractLineRateRow;
   planServices: PlanServiceRateRow[];
   schedules: PricingScheduleRateRow[];
@@ -47,7 +79,7 @@ export interface LoadFixedLineRateInputsOptions {
 function calendarDate(value: unknown): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
-    return value.toISOString().slice(0, 10);
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
   }
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? ""));
   return match ? match[1] : null;
@@ -90,7 +122,7 @@ export async function loadFixedLineRateInputs(
         query.where("rate_provenance", options.provenance);
       }
     })
-    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active");
+    .select("contract_line_id", "contract_line_name", "custom_rate", "rate_provenance", "contract_id", "is_active", "billing_frequency", "billing_timing", "contract_line_type", "cadence_owner", "start_date", "end_date", "enable_proration");
 
   if (lineRows.length === 0) {
     return result;
@@ -112,6 +144,7 @@ export async function loadFixedLineRateInputs(
           .select(
             "contract_id",
             "contract_name",
+            "owner_client_id",
             "currency_code",
             "is_active",
             "status",
@@ -131,10 +164,22 @@ export async function loadFixedLineRateInputs(
       : [];
   const assignmentByContract = new Map<string, any>();
   for (const row of assignmentRows as any[]) {
-    if (!assignmentByContract.has(String(row.contract_id))) {
+    // Prefer an active assignment. Inactive historical assignments must not
+    // supply the client, currency, or cadence for a currently-unassigned line.
+    if (!assignmentByContract.has(String(row.contract_id)) || (row.is_active === true && assignmentByContract.get(String(row.contract_id))?.is_active !== true)) {
       assignmentByContract.set(String(row.contract_id), row);
     }
   }
+
+  const clientIdsForCadence = [...new Set((assignmentRows as any[]).map((row) => row.client_id).filter(Boolean).map(String))];
+  const cadenceClients = clientIdsForCadence.length > 0
+    ? await db.table("clients").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle")
+    : [];
+  const clientBillingCycleById = new Map((cadenceClients as any[]).map((row) => [String(row.client_id), String(row.billing_cycle ?? "monthly")]));
+  const billingSettings = clientIdsForCadence.length > 0
+    ? await db.table("client_billing_settings").whereIn("client_id", clientIdsForCadence).select("client_id", "billing_cycle_anchor_day_of_month", "billing_cycle_anchor_month_of_year", "billing_cycle_anchor_day_of_week", "billing_cycle_anchor_reference_date")
+    : [];
+  const billingSettingsByClient = new Map((billingSettings as any[]).map((row) => [String(row.client_id), row]));
 
   const planServiceQuery = db.table<any>("contract_line_services as cls");
   db.tenantJoin(
@@ -156,15 +201,18 @@ export async function loadFixedLineRateInputs(
     { type: "left" },
   );
   db.tenantJoin(planServiceQuery, "service_catalog as sc", "sc.service_id", "cls.service_id");
+  db.tenantJoin(planServiceQuery, "contract_line_service_hourly_configs as hcfg", "hcfg.config_id", "clsc.config_id", { type: "left" });
+  db.tenantJoin(planServiceQuery, "contract_line_service_usage_config as ucfg", "ucfg.config_id", "clsc.config_id", { type: "left" });
 
   const planServiceRows = await planServiceQuery
     .whereIn("cls.contract_line_id", uniqueIds)
-    .whereNot("sc.item_kind", "product")
     .select(
       "cls.contract_line_id as source_contract_line_id",
       "sc.service_id",
+      "sc.item_kind",
       "sc.default_rate",
       "cls.quantity as service_quantity",
+      "cls.custom_rate as service_line_custom_rate",
       "clsc.quantity as configuration_quantity",
       "clsc.custom_rate as configuration_custom_rate",
       "clsc.config_id",
@@ -172,11 +220,51 @@ export async function loadFixedLineRateInputs(
       "clsfc.base_rate_basis as base_rate_basis",
       "clsfc.rate_provenance as base_rate_provenance",
       "clsfc.pricing_basis as pricing_basis",
+      "hcfg.hourly_rate as hourly_rate",
+      "ucfg.enable_tiered_pricing as usage_tiered",
     );
 
+  const configIds = [...new Set((planServiceRows as any[]).map((row) => String(row.config_id)))];
+  const userTypeRateRows = configIds.length > 0
+    ? await db.table("user_type_rates").where({ tenant }).whereIn("config_id", configIds).orderBy("user_type").select("config_id", "user_type", "rate")
+    : [];
+  const userTypeRateCounts = new Map<string, number>();
+  const userTypeRates = new Map<string, Array<{ userType: string; rateCents: number }>>();
+  for (const row of userTypeRateRows as Array<{ config_id: string }>) {
+    const key = String(row.config_id);
+    userTypeRateCounts.set(key, (userTypeRateCounts.get(key) ?? 0) + 1);
+    const record = row as { config_id: string; user_type: string; rate: number | string };
+    const values = userTypeRates.get(key) ?? [];
+    values.push({ userType: String(record.user_type), rateCents: Number(record.rate) });
+    userTypeRates.set(key, values);
+  }
+  const usageTierRows = configIds.length > 0
+    ? await db.table("contract_line_service_rate_tiers").where({ tenant }).whereIn("config_id", configIds).orderBy("min_quantity", "asc").select("config_id", "min_quantity", "max_quantity", "rate")
+    : [];
+  const usageTierCounts = new Map<string, number>();
+  const usageTiers = new Map<string, Array<{ minQuantity: number; maxQuantity: number | null; rateCents: number }>>();
+  for (const row of usageTierRows as Array<{ config_id: string }>) {
+    const key = String(row.config_id);
+    usageTierCounts.set(key, (usageTierCounts.get(key) ?? 0) + 1);
+    const tier = row as { config_id: string; min_quantity: number | string; max_quantity: number | string | null; rate: number | string };
+    const values = usageTiers.get(key) ?? [];
+    values.push({ minQuantity: Number(tier.min_quantity), maxQuantity: tier.max_quantity == null ? null : Number(tier.max_quantity), rateCents: Number(tier.rate) });
+    usageTiers.set(key, values);
+  }
+
+  const priceBookCreatedIds = await priceBookCreatedCatalogItemIds(
+    trx,
+    tenant,
+    [...new Set((planServiceRows as any[]).map((row) => String(row.service_id)))],
+  );
   const planServicesByLine = new Map<string, PlanServiceRateRow[]>();
   const serviceIdsByLine = new Map<string, Set<string>>();
   for (const row of planServiceRows as any[]) {
+    row.legacy_catalog_rate_eligible = !priceBookCreatedIds.has(String(row.service_id));
+    row.user_type_rate_count = userTypeRateCounts.get(String(row.config_id)) ?? 0;
+    row.user_type_rates = userTypeRates.get(String(row.config_id)) ?? [];
+    row.usage_tier_count = usageTierCounts.get(String(row.config_id)) ?? 0;
+    row.usage_tiers = usageTiers.get(String(row.config_id)) ?? [];
     const lineId = String(row.source_contract_line_id);
     const list = planServicesByLine.get(lineId) ?? [];
     list.push(row);
@@ -223,7 +311,9 @@ export async function loadFixedLineRateInputs(
       "service_id",
       "config_id",
       "effective_period_start",
+      "quantity",
       "unit_rate_cents",
+      "price_policy",
       "created_at",
     );
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
@@ -241,10 +331,9 @@ export async function loadFixedLineRateInputs(
   ];
   const priceRows =
     allServiceIds.length > 0
-      ? await db
-          .table("service_prices")
+      ? await onlyPublishedPriceBookRows(db.table("service_prices"), "service_prices")
           .whereIn("service_id", allServiceIds)
-          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at")
+          .select("price_id", "service_id", "currency_code", "rate", "effective_date", "created_at", "display_order", "is_retired")
       : [];
 
   const tenantSettings = await db
@@ -252,7 +341,7 @@ export async function loadFixedLineRateInputs(
     .select("default_currency_code")
     .first();
   const tenantDefaultCurrency =
-    (tenantSettings?.default_currency_code as string | undefined)?.trim() || "USD";
+    (tenantSettings?.default_currency_code as string | undefined)?.trim() || DEFAULT_BILLING_CURRENCY;
 
   const today = todayCalendarDate();
 
@@ -261,29 +350,66 @@ export async function loadFixedLineRateInputs(
     const contract = contractById.get(String(line.contract_id)) ?? null;
     const assignment = assignmentByContract.get(String(line.contract_id)) ?? null;
 
-    const contractIsActive =
+    const contractRecordActive =
       contract?.is_active !== false &&
-      String(contract?.status ?? "active").toLowerCase() !== "inactive" &&
-      assignment?.is_active !== false;
-    const contractEnd = calendarDate(
-      assignment?.end_date ?? contract?.end_date ?? null,
-    );
-    const contractHasEnded = contractEnd !== null && contractEnd < today;
+      String(contract?.status ?? "active").toLowerCase() !== "inactive";
+    const contractIsActive = contractRecordActive && assignment?.is_active !== false;
+    const contractEnd = calendarDate(contract?.end_date ?? null);
+    const assignmentEnd = calendarDate(assignment?.end_date ?? null);
+    const endDates = [contractEnd, assignmentEnd].filter((value): value is string => value !== null);
+    const effectiveEnd = endDates.sort()[0] ?? null;
+    const contractHasEnded = effectiveEnd !== null && effectiveEnd < today;
 
     const serviceIds = [...(serviceIdsByLine.get(lineId) ?? new Set<string>())];
     const currency =
-      (contract?.currency_code as string | undefined)?.trim() || "USD";
+      (contract?.currency_code as string | undefined)?.trim() || tenantDefaultCurrency;
+    const anchorsFor = (clientId: string | null | undefined) => {
+      const settings = billingSettingsByClient.get(String(clientId ?? ''));
+      return {
+        dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
+        monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
+        dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
+        referenceDate: settings?.billing_cycle_anchor_reference_date ? calendarDate(settings.billing_cycle_anchor_reference_date) : null,
+      };
+    };
+    const assignments: ClientAssignmentRateContext[] = (assignmentRows as any[])
+      .filter((row) => String(row.contract_id) === String(line.contract_id))
+      .map((row) => ({
+        clientId: String(row.client_id),
+        isActive: row.is_active !== false,
+        startDate: calendarDate(row.start_date),
+        endDate: calendarDate(row.end_date),
+        billingCycle: clientBillingCycleById.get(String(row.client_id)) ?? 'monthly',
+        billingCycleAnchors: anchorsFor(row.client_id),
+      }));
 
     result.set(lineId, {
       contractLineId: lineId,
       contractLineName: line.contract_line_name ?? null,
       contractId: line.contract_id ? String(line.contract_id) : null,
       contractName: contract?.contract_name ?? null,
+      contractOwnerClientId: contract?.owner_client_id ? String(contract.owner_client_id) : null,
       clientId: assignment?.client_id ? String(assignment.client_id) : null,
       currency,
+      billingFrequency: String(line.billing_frequency ?? 'monthly'),
+      billingTiming: String(line.billing_timing ?? 'arrears'),
+      contractLineType: String(line.contract_line_type ?? 'Fixed'),
+      assignmentStartDate: calendarDate(assignment?.start_date ?? null),
+      assignmentEndDate: effectiveEnd,
+      contractEndDate: contractEnd,
+      assignments,
+      assignmentExists: assignment !== null,
+      assignmentIsActive: assignment?.is_active !== false,
+      cadenceOwner: String(line.cadence_owner ?? 'client'),
+      clientBillingCycle: clientBillingCycleById.get(String(assignment?.client_id ?? '')) ?? 'monthly',
+      clientBillingCycleAnchors: anchorsFor(assignment?.client_id),
       contractIsActive,
+      contractRecordActive,
       contractHasEnded,
       lineIsActive: line.is_active !== false,
+      lineStartDate: calendarDate(line.start_date),
+      lineEndDate: calendarDate(line.end_date),
+      lineEnableProration: line.enable_proration === true,
       line: {
         contract_line_id: lineId,
         custom_rate: line.custom_rate ?? null,

@@ -113,15 +113,16 @@ export async function finishDelivery(
   tenant: string,
   key: DeliveryKey,
   state: DeliveryFinishState,
-  outcome?: { error?: string; errorCode?: string },
-): Promise<void> {
+  outcome?: { error?: string; errorCode?: string; notificationId?: string },
+): Promise<number> {
   const { tenant: _tenant, ...where } = qualify(ledger, tenant, key);
-  await tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
+  return tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
     state,
     updated_at: new Date(),
     last_error: outcome?.error || null,
     error_code: outcome?.errorCode || null,
     requires_reconciliation: state === 'sending',
+    ...(outcome?.notificationId ? { notification_id: outcome.notificationId } : {}),
   });
 }
 
@@ -154,9 +155,10 @@ export const CO_MANAGED_LEDGER: DeliveryLedger = {
 };
 
 /**
- * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead). `entry_id` is the master entry
- * for recurring series. `occurrence_start` is timestamptz and `lead_minutes` an integer; build keys with
- * `scheduleReminderKey` so both are canonical (ISO-8601 UTC, decimal).
+ * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead).
+ * Split segments keep existing keys in their assigned time ranges and use
+ * separate keys if their rules later overlap.
+ * `scheduleReminderKey` normalizes the timestamp and lead for ledger queries.
  */
 export const SCHEDULE_REMINDER_LEDGER: DeliveryLedger = {
   table: 'schedule_entry_reminder_deliveries',

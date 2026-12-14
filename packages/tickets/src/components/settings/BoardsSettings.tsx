@@ -1,11 +1,11 @@
 'use client'
 
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell, Trash2 } from "lucide-react";
-import { IBoard, ITeam, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
+import { Plus, MoreVertical, HelpCircle, ChevronDown, ArrowLeft, AlertTriangle, CheckCircle2, Settings2, Users, ListChecks, Mail, Zap, Clock, Inbox, Star, LayoutGrid, EyeOff, Bell } from "lucide-react";
+import { IBoard, ITeam, ITicketCategory, CategoryType, PriorityType, IPriority, IUser, DeletionValidationResult, DeletionDependency, isSenderActionFailure, type SenderActionFailure } from '@alga-psa/types';
 import {
   getAllBoards,
   getBoardListStats,
@@ -32,8 +32,11 @@ import {
 import type { IBoardAutoCloseRule } from '../../actions/close-rules/closeRuleActions';
 import {
   getBoardNotificationSettings,
+  listAvailableChatNotificationChannelsAction,
   saveBoardNotificationSettings,
 } from '../../actions/board-actions/boardNotificationActions';
+import type { ChatChannelProviderListResult } from '@alga-psa/shared/lib/notifications/chatChannelProvider';
+import { getTicketCategoriesByBoard } from '../../actions/ticketCategoryActions';
 import type { BoardListStats } from '../../actions/board-actions/boardActions';
 import type { BoardTypeSwitchSummary } from '../../services/boardLifecycle';
 import { CLOSE_RULE_REQUIRED_FIELDS, CLOSE_RULE_REQUIRED_FIELD_LABELS } from '@alga-psa/tickets/lib';
@@ -43,9 +46,7 @@ import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
-import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import MultiUserPicker from '@alga-psa/ui/components/MultiUserPicker';
-import { EmailRecipientsInput } from '@alga-psa/ui/components/EmailRecipientsInput';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
@@ -82,6 +83,14 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
+import {
+  BoardNotificationRuleCard,
+  createEmptyNotificationRule,
+  ESCALATION_DEFAULT_MAX_REMINDERS,
+  isValidEscalationMaxReminders,
+  validateEditableNotificationRule,
+  type EditableNotificationRule,
+} from './BoardNotificationRuleCard';
 
 type TicketStatusSeedMode = 'copy_existing' | 'create_inline';
 
@@ -129,31 +138,6 @@ function createEmptyCloseRulesForm(): CloseRulesFormState {
     require_checklist_complete: false,
     require_no_open_children: false,
     required_fields: [],
-    is_enabled: true,
-  };
-}
-
-interface EditableNotificationRule {
-  temp_id: string;
-  rule_id?: string;
-  notify_on_create: boolean;
-  notify_on_unassigned_client_reply: boolean;
-  status_ids: string[];
-  user_ids: string[];
-  team_ids: string[];
-  email_addresses: string[];
-  is_enabled: boolean;
-}
-
-function createEmptyNotificationRule(index: number): EditableNotificationRule {
-  return {
-    temp_id: `notification-rule-${Date.now()}-${index}`,
-    notify_on_create: true,
-    notify_on_unassigned_client_reply: false,
-    status_ids: [],
-    user_ids: [],
-    team_ids: [],
-    email_addresses: [],
     is_enabled: true,
   };
 }
@@ -672,6 +656,10 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
   // Free-text entries the chip input rejected, keyed by rule temp_id. Not persisted; any entry blocks save.
   const [invalidNotificationEmails, setInvalidNotificationEmails] = useState<Record<string, string[]>>({});
   const [defaultWatcherUserIds, setDefaultWatcherUserIds] = useState<string[]>([]);
+  const [boardCategories, setBoardCategories] = useState<ITicketCategory[]>([]);
+  const [chatChannelProviders, setChatChannelProviders] = useState<ChatChannelProviderListResult[]>([]);
+  const [isLoadingChatChannelProviders, setIsLoadingChatChannelProviders] = useState(false);
+  const chatChannelProvidersRequestRef = useRef(0);
   // Accordion editor: per-section collapse state + dirty tracking against an on-open baseline
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(collapsedExceptFirstSection);
   const [formSnapshot, setFormSnapshot] = useState<Record<string, string> | null>(null);
@@ -789,21 +777,47 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
   };
 
-  // Prevent saving a mismatched default priority when toggling ITIL compliance on new boards.
+  // Prevent saving a mismatched default priority or priority filters when toggling ITIL compliance on new boards.
   useEffect(() => {
     if (editingBoard) return;
-    if (!formData.default_priority_id) return;
-    const match = priorities.find(p => p.priority_id === formData.default_priority_id);
-    if (!match) {
-      setFormData(prev => ({ ...prev, default_priority_id: '' }));
-      return;
+    const effectivePriorityType: PriorityType = formData.is_itil_compliant ? 'itil' : 'custom';
+    const allowedPriorityIds = new Set(
+      filterPrioritiesForBoard(
+        priorities.filter((p) => p.item_type === 'ticket'),
+        effectivePriorityType
+      ).map((p) => p.priority_id)
+    );
+
+    if (formData.default_priority_id) {
+      const match = priorities.find(p => p.priority_id === formData.default_priority_id);
+      if (!match || !priorityFitsBoardKind(match, effectivePriorityType)) {
+        setFormData(prev => ({ ...prev, default_priority_id: '' }));
+      }
     }
 
-    const effectivePriorityType: PriorityType = formData.is_itil_compliant ? 'itil' : 'custom';
-    if (!priorityFitsBoardKind(match, effectivePriorityType)) {
-      setFormData(prev => ({ ...prev, default_priority_id: '' }));
-    }
+    setNotificationRules((prev) => {
+      const hasMismatch = prev.some((rule) =>
+        rule.filter_priority_ids.some((id) => !allowedPriorityIds.has(id))
+      );
+      if (!hasMismatch) return prev;
+      return prev.map((rule) => ({
+        ...rule,
+        filter_priority_ids: rule.filter_priority_ids.filter((id) => allowedPriorityIds.has(id)),
+      }));
+    });
   }, [editingBoard, formData.default_priority_id, formData.is_itil_compliant, priorities]);
+
+  const boardPriorityOptions = useMemo(() => {
+    const effectivePriorityType: PriorityType = editingBoard
+      ? formData.priority_type
+      : (formData.is_itil_compliant ? 'itil' : 'custom');
+    return filterPrioritiesForBoard(
+      priorities.filter((p) => p.item_type === 'ticket'),
+      effectivePriorityType
+    )
+      .slice()
+      .sort((a, b) => (a.order_number - b.order_number) || a.priority_name.localeCompare(b.priority_name));
+  }, [editingBoard, formData.priority_type, formData.is_itil_compliant, priorities]);
 
   /**
    * The board's stored default priority is of the other family (or gone): such boards exist, and
@@ -895,6 +909,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
   };
 
+  const loadChatChannelProviders = useCallback(async () => {
+    const requestId = ++chatChannelProvidersRequestRef.current;
+    setIsLoadingChatChannelProviders(true);
+    try {
+      const result = await listAvailableChatNotificationChannelsAction();
+      if (chatChannelProvidersRequestRef.current !== requestId) return;
+      if (Array.isArray(result)) {
+        setChatChannelProviders(result);
+      } else {
+        setChatChannelProviders([]);
+      }
+    } catch (loadError) {
+      if (chatChannelProvidersRequestRef.current !== requestId) return;
+      console.error('Error loading chat notification channels:', loadError);
+      setChatChannelProviders([]);
+    } finally {
+      if (chatChannelProvidersRequestRef.current === requestId) {
+        setIsLoadingChatChannelProviders(false);
+      }
+    }
+  }, []);
+
   // Loads a board's persisted editor data (ticket statuses + close/auto-close rules)
   // and toggles the loading flags. Used on edit-open and again after an in-place save,
   // so the dirty baseline reflects what is actually stored (and re-saving doesn't
@@ -938,28 +974,79 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     }
 
     try {
-      const notificationSettings = await getBoardNotificationSettings(board.board_id!);
-      if (isReturnedActionError(notificationSettings)) {
-        setDialogError(getErrorMessage(notificationSettings));
+      const [notificationResult, categoryResult] = await Promise.allSettled([
+        getBoardNotificationSettings(board.board_id!),
+        getTicketCategoriesByBoard(board.board_id!),
+        loadChatChannelProviders(),
+      ]);
+
+      if (notificationResult.status === 'fulfilled') {
+        const notificationSettings = notificationResult.value;
+        if (isReturnedActionError(notificationSettings)) {
+          setDialogError(getErrorMessage(notificationSettings));
+        } else {
+          setNotificationRules(
+            notificationSettings.rules.map((rule) => {
+              const escalationEnabled =
+                rule.unassigned_escalation_minutes !== null &&
+                rule.unassigned_escalation_minutes !== undefined;
+              return {
+                temp_id: rule.rule_id,
+                rule_id: rule.rule_id,
+                notify_on_create: rule.notify_on_create,
+                notify_on_unassigned_client_reply: rule.notify_on_unassigned_client_reply ?? false,
+                notify_on_customer_reply: rule.notify_on_customer_reply ?? false,
+                only_when_unassigned: rule.only_when_unassigned ?? false,
+                exclude_automated_alerts: rule.exclude_automated_alerts ?? false,
+                filter_priority_ids: rule.filter_priority_ids ?? [],
+                filter_category_ids: rule.filter_category_ids ?? [],
+                filter_ticket_origins: rule.filter_ticket_origins ?? [],
+                deliver_email: rule.deliver_email ?? true,
+                deliver_in_app: rule.deliver_in_app ?? true,
+                escalation_enabled: escalationEnabled,
+                unassigned_escalation_minutes: escalationEnabled
+                  ? (rule.unassigned_escalation_minutes ?? null)
+                  : null,
+                escalation_repeat_minutes: escalationEnabled
+                  ? (rule.escalation_repeat_minutes ?? null)
+                  : null,
+                escalation_max_reminders: rule.escalation_max_reminders ?? ESCALATION_DEFAULT_MAX_REMINDERS,
+                status_ids: rule.status_ids ?? [],
+                user_ids: rule.user_ids ?? [],
+                team_ids: rule.team_ids ?? [],
+                email_addresses: rule.email_addresses ?? [],
+                chat_channels: rule.chat_channels ?? [],
+                is_enabled: rule.is_enabled,
+              };
+            })
+          );
+          setDefaultWatcherUserIds(notificationSettings.default_watcher_user_ids);
+        }
       } else {
-        setNotificationRules(
-          notificationSettings.rules.map((rule) => ({
-            temp_id: rule.rule_id,
-            rule_id: rule.rule_id,
-            notify_on_create: rule.notify_on_create,
-            notify_on_unassigned_client_reply: rule.notify_on_unassigned_client_reply ?? false,
-            status_ids: rule.status_ids,
-            user_ids: rule.user_ids,
-            team_ids: rule.team_ids,
-            email_addresses: rule.email_addresses ?? [],
-            is_enabled: rule.is_enabled,
-          }))
+        console.error('Error loading board notification settings:', notificationResult.reason);
+        setDialogError(
+          notificationResult.reason instanceof Error
+            ? notificationResult.reason.message
+            : t('ticketing.boards.editor.sections.notificationsFetchFailed', 'Failed to load notification settings')
         );
-        setDefaultWatcherUserIds(notificationSettings.default_watcher_user_ids);
       }
-    } catch (loadError) {
-      console.error('Error loading board notification settings:', loadError);
-      setDialogError(loadError instanceof Error ? loadError.message : t('ticketing.boards.editor.sections.notificationsFetchFailed', 'Failed to load notification settings'));
+
+      if (categoryResult.status === 'fulfilled') {
+        const categoryData = categoryResult.value;
+        if (categoryData && !isReturnedActionError(categoryData)) {
+          const categories = Array.isArray(categoryData)
+            ? categoryData
+            : Array.isArray(categoryData.categories)
+              ? categoryData.categories
+              : [];
+          setBoardCategories(categories);
+        } else {
+          setBoardCategories([]);
+        }
+      } else {
+        console.error('Error loading board categories:', categoryResult.reason);
+        setBoardCategories([]);
+      }
     } finally {
       setIsLoadingCloseRules(false);
     }
@@ -1000,6 +1087,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     setNotificationRules([]);
     setInvalidNotificationEmails({});
     setDefaultWatcherUserIds([]);
+    setBoardCategories([]);
+    setChatChannelProviders([]);
 
     await reloadBoardEditorData(board);
   };
@@ -1194,16 +1283,35 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
   const persistNotificationSettings = (boardId: string, rulesToSave: EditableNotificationRule[] = notificationRules) =>
     saveBoardNotificationSettings(boardId, {
-      rules: rulesToSave.map((rule) => ({
-        rule_id: rule.rule_id,
-        notify_on_create: rule.notify_on_create,
-        notify_on_unassigned_client_reply: rule.notify_on_unassigned_client_reply,
-        status_ids: rule.status_ids,
-        user_ids: rule.user_ids,
-        team_ids: rule.team_ids,
-        email_addresses: rule.email_addresses,
-        is_enabled: rule.is_enabled,
-      })),
+      rules: rulesToSave.map((rule) => {
+        const validMaxReminders = isValidEscalationMaxReminders(rule.escalation_max_reminders)
+          ? rule.escalation_max_reminders
+          : ESCALATION_DEFAULT_MAX_REMINDERS;
+        return {
+          rule_id: rule.rule_id,
+          notify_on_create: rule.notify_on_create,
+          notify_on_unassigned_client_reply: rule.notify_on_unassigned_client_reply,
+          notify_on_customer_reply: rule.notify_on_customer_reply,
+          only_when_unassigned: rule.only_when_unassigned,
+          exclude_automated_alerts: rule.exclude_automated_alerts,
+          filter_priority_ids: rule.filter_priority_ids,
+          filter_category_ids: rule.filter_category_ids,
+          filter_ticket_origins: rule.filter_ticket_origins,
+          deliver_email: rule.deliver_email,
+          deliver_in_app: rule.deliver_in_app,
+          unassigned_escalation_minutes: rule.escalation_enabled ? rule.unassigned_escalation_minutes : null,
+          escalation_repeat_minutes: rule.escalation_enabled ? rule.escalation_repeat_minutes : null,
+          escalation_max_reminders: rule.escalation_enabled
+            ? (rule.escalation_max_reminders ?? ESCALATION_DEFAULT_MAX_REMINDERS)
+            : validMaxReminders,
+          status_ids: rule.status_ids,
+          user_ids: rule.user_ids,
+          team_ids: rule.team_ids,
+          email_addresses: rule.email_addresses,
+          chat_channels: rule.chat_channels,
+          is_enabled: rule.is_enabled,
+        };
+      }),
       default_watcher_user_ids: defaultWatcherUserIds,
     });
 
@@ -1247,16 +1355,54 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
       }
 
       for (const rule of notificationRules) {
-        if (!rule.notify_on_create && !rule.notify_on_unassigned_client_reply && rule.status_ids.length === 0) {
-          failInSection('notifications', t('ticketing.boards.editor.sections.notificationsTriggerRequired', 'Each notification rule needs at least one trigger: ticket creation, a client reply on an unassigned ticket, or a status.'));
-          return;
-        }
-        if ((invalidNotificationEmails[rule.temp_id] ?? []).length > 0) {
-          failInSection('notifications', t('ticketing.boards.editor.sections.notificationsEmailInvalid', 'Fix or remove the invalid email addresses in the notification rules.'));
-          return;
-        }
-        if (rule.user_ids.length === 0 && rule.team_ids.length === 0 && rule.email_addresses.length === 0) {
-          failInSection('notifications', t('ticketing.boards.editor.sections.notificationsRecipientRequired', 'Each notification rule needs at least one user, team or email address to notify.'));
+        const ruleError = validateEditableNotificationRule(rule, invalidNotificationEmails[rule.temp_id] ?? []);
+        if (ruleError) {
+          let message: string;
+          switch (ruleError) {
+            case 'notificationsEscalationThresholdInvalid':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsEscalationThresholdInvalid',
+                'Unassigned escalation threshold must be a whole number between 5 and 10080 minutes.'
+              );
+              break;
+            case 'notificationsEscalationRepeatInvalid':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsEscalationRepeatInvalid',
+                'Escalation repeat interval must be blank or a whole number between 5 and 10080 minutes.'
+              );
+              break;
+            case 'notificationsEscalationMaxRemindersInvalid':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsEscalationMaxRemindersInvalid',
+                'Escalation max reminders must be a whole number between 1 and 20.'
+              );
+              break;
+            case 'notificationsTriggerRequired':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsTriggerRequired',
+                'Each notification rule needs at least one trigger: ticket creation, customer reply, a client reply on an unassigned ticket, a status, or unassigned escalation.'
+              );
+              break;
+            case 'notificationsEmailInvalid':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsEmailInvalid',
+                'Fix or remove the invalid email addresses in the notification rules.'
+              );
+              break;
+            case 'notificationsRecipientRequired':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsRecipientRequired',
+                'Each notification rule needs at least one user, team, email address, or chat channel to notify.'
+              );
+              break;
+            case 'notificationsDeliveryPathRequired':
+              message = t(
+                'ticketing.boards.editor.sections.notificationsDeliveryPathRequired',
+                'Each notification rule needs an active delivery channel for its recipients (enable Email or In-App & Mobile Push, or add a chat channel).'
+              );
+              break;
+          }
+          failInSection('notifications', message);
           return;
         }
       }
@@ -1625,6 +1771,10 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     setNotificationRules([]);
     setInvalidNotificationEmails({});
     setDefaultWatcherUserIds([]);
+    setBoardCategories([]);
+    chatChannelProvidersRequestRef.current += 1;
+    setChatChannelProviders([]);
+    setIsLoadingChatChannelProviders(false);
     setCollapsedSections(collapsedExceptFirstSection());
     setFormSnapshot(null);
   };
@@ -1678,7 +1828,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
     if (isLoadingBoardStatuses || isLoadingCloseRules || formSnapshot) return;
     setFormSnapshot(serializeSections());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAddEditDialog, isLoadingBoardStatuses, isLoadingCloseRules]);
+  }, [showAddEditDialog, isLoadingBoardStatuses, isLoadingCloseRules, formSnapshot]);
 
   const currentSections = serializeSections();
   const isSectionDirty = (id: string) => !!formSnapshot && formSnapshot[id] !== currentSections[id];
@@ -1887,10 +2037,14 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 });
                 setCollapsedSections(collapsedForCreate());
                 setNotificationRules([]);
+                setInvalidNotificationEmails({});
                 setDefaultWatcherUserIds([]);
+                setBoardCategories([]);
+                setChatChannelProviders([]);
                 setShowAddEditDialog(true);
                 setIsLoadingBoardStatuses(false);
                 setIsLoadingCloseRules(false);
+                void loadChatChannelProviders();
               }}
             >
               <Plus className="h-4 w-4 mr-2" /> {t('ticketing.boards.actions.addBoard')}
@@ -2416,144 +2570,44 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
             </div>
 
             {notificationRules.map((rule, index) => {
-              const boardStatuses = formData.ticket_statuses.filter((status) => status.status_id);
+              const boardStatuses = formData.ticket_statuses.filter(
+                (status): status is ManagedTicketStatus & { status_id: string } => Boolean(status.status_id)
+              );
               const updateRule = (updates: Partial<EditableNotificationRule>) =>
                 setNotificationRules((prev) =>
                   prev.map((r) => (r.temp_id === rule.temp_id ? { ...r, ...updates } : r))
                 );
               return (
-                <div
+                <BoardNotificationRuleCard
                   key={rule.temp_id}
-                  id={`board-notification-rule-${index}`}
-                  className="space-y-3 rounded-md border border-gray-100 bg-gray-50 p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-900">
-                      {t('ticketing.boards.editor.sections.notificationsRuleTitle', { defaultValue: 'Rule {{number}}', number: index + 1 })}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-2">
-                        <Label htmlFor={`board-notification-rule-${index}-enabled`}>
-                          {t('ticketing.boards.editor.sections.notificationsRuleEnabled', 'Enabled')}
-                        </Label>
-                        <Switch
-                          id={`board-notification-rule-${index}-enabled`}
-                          checked={rule.is_enabled}
-                          onCheckedChange={(checked) => updateRule({ is_enabled: checked })}
-                        />
-                      </div>
-                      <Button
-                        id={`board-notification-rule-${index}-remove`}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t('ticketing.boards.editor.sections.notificationsRemoveRule', 'Remove rule')}
-                        onClick={() =>
-                          setNotificationRules((prev) => prev.filter((r) => r.temp_id !== rule.temp_id))
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id={`board-notification-rule-${index}-create`}
-                        checked={rule.notify_on_create}
-                        onChange={(e) => updateRule({ notify_on_create: (e.target as HTMLInputElement).checked })}
-                      />
-                      <Label htmlFor={`board-notification-rule-${index}-create`}>
-                        {t('ticketing.boards.editor.sections.notificationsOnCreate', 'When a ticket is created on this board')}
-                      </Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id={`board-notification-rule-${index}-client-reply`}
-                        checked={rule.notify_on_unassigned_client_reply}
-                        onChange={(e) => updateRule({ notify_on_unassigned_client_reply: (e.target as HTMLInputElement).checked })}
-                      />
-                      <Label htmlFor={`board-notification-rule-${index}-client-reply`}>
-                        {t('ticketing.boards.editor.sections.notificationsOnClientReplyUnassigned', 'When a client replies on an unassigned ticket')}
-                      </Label>
-                    </div>
-                    <div>
-                      <Label>{t('ticketing.boards.editor.sections.notificationsOnStatus', 'When a ticket enters')}</Label>
-                      {boardStatuses.length === 0 ? (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {t('ticketing.boards.editor.sections.notificationsNoStatuses', 'Statuses can be selected once the board has been saved.')}
-                        </p>
-                      ) : (
-                        <div className="mt-1 grid grid-cols-2 gap-1">
-                          {boardStatuses.map((status) => (
-                            <div key={status.status_id} className="flex items-center gap-2">
-                              <Checkbox
-                                id={`board-notification-rule-${index}-status-${status.status_id}`}
-                                checked={rule.status_ids.includes(status.status_id!)}
-                                onChange={(e) => {
-                                  const checked = (e.target as HTMLInputElement).checked;
-                                  updateRule({
-                                    status_ids: checked
-                                      ? [...rule.status_ids.filter((id) => id !== status.status_id), status.status_id!]
-                                      : rule.status_ids.filter((id) => id !== status.status_id),
-                                  });
-                                }}
-                              />
-                              <Label htmlFor={`board-notification-rule-${index}-status-${status.status_id}`}>
-                                {status.name}
-                              </Label>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label htmlFor={`board-notification-rule-${index}-recipients`}>
-                      {t('ticketing.boards.editor.sections.notificationsRecipients', 'Notify')}
-                    </Label>
-                    <MultiUserAndTeamPicker
-                      id={`board-notification-rule-${index}-recipients`}
-                      values={rule.user_ids}
-                      onValuesChange={(values) => updateRule({ user_ids: values })}
-                      teamValues={rule.team_ids}
-                      onTeamValuesChange={(values) => updateRule({ team_ids: values })}
-                      users={users}
-                      teams={teams}
-                      getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                      getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                      placeholder={t('ticketing.boards.editor.sections.notificationsRecipientsPlaceholder', 'Select users and teams...')}
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {t('ticketing.boards.editor.sections.notificationsRecipientsHelp', 'Team members are looked up each time a notification is sent.')}
-                    </p>
-
-                    <div className="mt-3">
-                      <Label htmlFor={`board-notification-rule-${index}-emails`}>
-                        {t('ticketing.boards.editor.sections.notificationsEmails', 'Email addresses')}
-                      </Label>
-                      <EmailRecipientsInput
-                        id={`board-notification-rule-${index}-emails`}
-                        value={rule.email_addresses.map((email) => ({ email }))}
-                        onChange={(chips) => updateRule({ email_addresses: chips.map((chip) => chip.email) })}
-                        invalidEntries={invalidNotificationEmails[rule.temp_id] ?? []}
-                        onInvalidEntriesChange={(entries) =>
-                          setInvalidNotificationEmails((prev) => ({ ...prev, [rule.temp_id]: entries }))
-                        }
-                        placeholder={t('ticketing.boards.editor.sections.notificationsEmailsPlaceholder', 'Add a distribution list or shared mailbox...')}
-                      />
-                      <p
-                        id={`board-notification-rule-${index}-emails-warning`}
-                        className="mt-1 flex items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-700"
-                      >
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>{t('ticketing.boards.editor.sections.notificationsEmailsHelp', 'These addresses receive the full ticket details for every matching ticket on this board, even though they are not Alga users and no permission check applies. Use for distribution lists you control. To notify a person who has an Alga account, choose them above instead.')}</span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                  rule={rule}
+                  index={index}
+                  hasSavedBoard={Boolean(editingBoard?.board_id)}
+                  boardStatuses={boardStatuses}
+                  boardPriorities={boardPriorityOptions}
+                  allPriorities={priorities}
+                  boardCategories={boardCategories}
+                  users={users}
+                  teams={teams}
+                  chatChannelProviders={chatChannelProviders}
+                  isLoadingChatChannelProviders={isLoadingChatChannelProviders}
+                  invalidEmails={invalidNotificationEmails[rule.temp_id] ?? []}
+                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                  getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                  onUpdate={updateRule}
+                  onRemove={() => {
+                    setNotificationRules((prev) => prev.filter((r) => r.temp_id !== rule.temp_id));
+                    setInvalidNotificationEmails((prev) => {
+                      if (!(rule.temp_id in prev)) return prev;
+                      const next = { ...prev };
+                      delete next[rule.temp_id];
+                      return next;
+                    });
+                  }}
+                  onInvalidEmailsChange={(entries) =>
+                    setInvalidNotificationEmails((prev) => ({ ...prev, [rule.temp_id]: entries }))
+                  }
+                />
               );
             })}
 

@@ -21,6 +21,24 @@ export { getConnection, withTransaction, createTenantKnex, runWithTenant, runWit
 export { isTenantScopedQuery } from './lib/tenantScopedQuery';
 export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
+export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
+export type {
+  AlgapayAllocationIdentityRow,
+  AlgapayAttemptReservationRow,
+  AlgapayCommandOutboxRow,
+  AlgapayCommandStatus,
+  AlgapayCommunicationKind,
+  AlgapayConnectionGrantsJson,
+  AlgapayConnectionRow,
+  AlgapayConnectionStateJson,
+  AlgapayConnectionStatus,
+  AlgapayDeliveryRecordRow,
+  AlgapayEventCursorRow,
+  AlgapayEventInboxRow,
+  AlgapayInvoiceDelegationRow,
+  AlgapayMerchantMappingRow,
+  AlgapayTransactionIdentityRow,
+} from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';
 export { advanceSeatTicketWork, liveSeatArrangement, prepareTicketAssigneeChange, recordSeatTicketCreated, recordTicketAssigneeChange, registerSeatResponsibilityObserver, releaseSeatTicketOnMove, seatTicketWork } from './lib/seatTicketWork';
 export type { SeatResponsibilityChange } from './lib/seatTicketWork';
@@ -162,7 +180,7 @@ export { isTenantSuspended, suspendTenant, resumeTenant } from './lib/tenantSusp
 export type { TenantSuspensionReason } from './lib/tenantSuspension';
 
 // User with Roles utilities (session-independent)
-export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRoles';
+export { getUserWithRoles, getUserWithRolesByEmail } from './lib/getUserWithRolesCore';
 
 // DB models (tenant-scoped data access patterns)
 export * from './models/index';
@@ -290,3 +308,6 @@ export {
   type ProjectTaskCommentEvent,
   type TicketCommentEvent,
 } from './lib/commentEventRegistry';
+
+// Generic acceptance engine (signed-link decisions); consumers arrive in S31/S33.
+export * from './services/acceptance/acceptanceEngine';

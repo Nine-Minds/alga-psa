@@ -241,7 +241,10 @@
       "settings": {
         "title": "Enquête-instellingen"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Antwoordformulier enquête"
+      }
     },
     "tickets": {
       "export": {
@@ -370,6 +373,10 @@
       "audits": {
         "title": "Locatieaudits",
         "detailTitle": "Locatieaudit"
+      },
+      "licenses": {
+        "title": "Licenties",
+        "detailTitle": "Licentie"
       }
     },
     "chat": {

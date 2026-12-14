@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPayloadAllowlist,
   ALWAYS_INCLUDED_KEYS_BY_ENTITY,
+  defaultSelectablePayloadFieldsForEntity,
+  OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY,
   payloadFieldsByEntitySchema,
+  WEBHOOK_ASSET_PAYLOAD_FIELDS,
+  WEBHOOK_CHECKOUT_PAYLOAD_FIELDS,
+  WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS,
   WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY,
 } from '../payloadFields';
 
@@ -102,6 +107,34 @@ describe('webhook payload fields', () => {
       task_name: 'Plan rollout',
     });
   });
+
+  it('allows selecting and projecting ticket_origin and source on ticket payloads', () => {
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('ticket_origin');
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.ticket).toContain('source');
+    expect(
+      payloadFieldsByEntitySchema.safeParse({
+        ticket: ['ticket_origin', 'source'],
+      }).success,
+    ).toBe(true);
+
+    const payload = {
+      ticket_id: 'ticket-1',
+      title: 'Alert',
+      ticket_origin: 'api',
+      source: 'ninjaone',
+    };
+
+    expect(applyPayloadAllowlist('ticket', payload, ['ticket_origin', 'source'])).toEqual({
+      ticket_id: 'ticket-1',
+      ticket_origin: 'api',
+      source: 'ninjaone',
+    });
+
+    expect(applyPayloadAllowlist('ticket', payload, ['title'])).toEqual({
+      ticket_id: 'ticket-1',
+      title: 'Alert',
+    });
+  });
 });
 
 describe('client / contact / client_location payload fields', () => {
@@ -119,5 +152,98 @@ describe('client / contact / client_location payload fields', () => {
     expect(
       applyPayloadAllowlist('contact', { contact_id: 'c', client_id: 'k', changed_fields: ['x'] }, []),
     ).toEqual({ contact_id: 'c' });
+  });
+});
+
+describe('asset and checkout payload fields (F109)', () => {
+  it('registers asset and checkout allowlists and always-included keys', () => {
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.asset).toEqual(WEBHOOK_ASSET_PAYLOAD_FIELDS);
+    expect(WEBHOOK_PAYLOAD_FIELDS_BY_ENTITY.checkout).toEqual(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS);
+    expect(ALWAYS_INCLUDED_KEYS_BY_ENTITY.asset).toEqual(['asset_id']);
+    expect(ALWAYS_INCLUDED_KEYS_BY_ENTITY.checkout).toEqual(['checkout_id']);
+    expect(WEBHOOK_ASSET_PAYLOAD_FIELDS).not.toContain('asset_id');
+    expect(WEBHOOK_ASSET_PAYLOAD_FIELDS).toContain('checkout_id');
+    expect(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS).not.toContain('checkout_id');
+    expect(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS).toContain('asset_id');
+    expect(OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY.asset).toEqual(WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS);
+    expect(OPT_IN_ONLY_PAYLOAD_FIELDS_BY_ENTITY.checkout).toEqual(WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS);
+  });
+
+  it('excludes commercial fields by default (allowedFields === null) and delivers them only when explicitly selected', () => {
+    const fullPayload = {
+      asset_id: 'asset-1',
+      client_id: 'client-1',
+      name: 'MacBook Pro',
+      asset_tag: 'AST-001',
+      holder_kind: 'contact',
+      holder_id: 'contact-1',
+      holder_name: 'Jane Doe',
+      purchase_cost: 249900,
+      purchase_cost_currency: 'USD',
+      purchase_date: '2026-01-15T00:00:00.000Z',
+      order_number: 'PO-9001',
+      vendor_id: 'vendor-1',
+    };
+
+    const defaultDelivered = applyPayloadAllowlist('asset', fullPayload, null);
+    expect(defaultDelivered).toEqual({
+      asset_id: 'asset-1',
+      client_id: 'client-1',
+      name: 'MacBook Pro',
+      asset_tag: 'AST-001',
+      holder_kind: 'contact',
+      holder_id: 'contact-1',
+      holder_name: 'Jane Doe',
+    });
+    for (const commercialField of WEBHOOK_COMMERCIAL_PAYLOAD_FIELDS) {
+      expect(defaultDelivered).not.toHaveProperty(commercialField);
+      expect(defaultSelectablePayloadFieldsForEntity('asset')).not.toContain(commercialField);
+      expect(defaultSelectablePayloadFieldsForEntity('checkout')).not.toContain(commercialField);
+    }
+
+    const optedIn = applyPayloadAllowlist('asset', fullPayload, ['name', 'purchase_cost', 'purchase_cost_currency']);
+    expect(optedIn).toEqual({
+      asset_id: 'asset-1',
+      name: 'MacBook Pro',
+      purchase_cost: 249900,
+      purchase_cost_currency: 'USD',
+    });
+
+    const checkoutDefault = applyPayloadAllowlist(
+      'checkout',
+      { checkout_id: 'co-1', asset_id: 'asset-1', purchase_cost: 9900, vendor_id: 'v-1' },
+      null,
+    );
+    expect(checkoutDefault).toEqual({ checkout_id: 'co-1', asset_id: 'asset-1' });
+  });
+
+  it('rejects license key fields in schema and never retains them', () => {
+    for (const secretField of ['product_key', 'license_key', 'serial_key']) {
+      expect(WEBHOOK_ASSET_PAYLOAD_FIELDS).not.toContain(secretField);
+      expect(WEBHOOK_CHECKOUT_PAYLOAD_FIELDS).not.toContain(secretField);
+      expect(
+        payloadFieldsByEntitySchema.safeParse({ asset: [secretField] }).success,
+        `asset:${secretField}`,
+      ).toBe(false);
+      expect(
+        payloadFieldsByEntitySchema.safeParse({ checkout: [secretField] }).success,
+        `checkout:${secretField}`,
+      ).toBe(false);
+    }
+
+    expect(
+      payloadFieldsByEntitySchema.safeParse({
+        asset: ['name', 'holder_name', 'purchase_cost', 'vendor_id'],
+        checkout: ['asset_id', 'holder_kind', 'order_number'],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      applyPayloadAllowlist(
+        'asset',
+        { asset_id: 'asset-1', name: 'Server', product_key: 'SECRET-KEY', license_key: 'SECRET-2' },
+        ['name'],
+      ),
+    ).toEqual({ asset_id: 'asset-1', name: 'Server' });
   });
 });

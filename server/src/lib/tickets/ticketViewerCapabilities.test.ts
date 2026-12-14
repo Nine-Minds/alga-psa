@@ -26,7 +26,7 @@ describe('getViewerTicketCapabilities', () => {
     vi.mocked(getCurrentProductPrincipal).mockResolvedValue({ productCode: 'psa' });
     expect(await getViewerTicketCapabilities()).toBe(NATIVE_TICKET_CAPABILITIES);
   });
-  it('is reduced for a seat principal, whatever the release flag says', async () => {
+  it('is reduced for a seat principal, whatever the capability gate says', async () => {
     vi.mocked(getCurrentProductPrincipal).mockResolvedValue({ productCode: 'psa', surfaceKind: 'co_managed_seat' });
     expect(await getViewerTicketCapabilities()).toBe(SEAT_TECHNICIAN_TICKET_CAPABILITIES);
   });

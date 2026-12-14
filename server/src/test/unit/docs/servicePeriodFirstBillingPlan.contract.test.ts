@@ -356,6 +356,9 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/test/unit/billing/billingEngine.endExclusiveQueries.test.ts',
   'server/src/test/unit/billing/bucketUsageService.periods.test.ts',
   'server/src/test/unit/billing/contractPurchaseOrderSupport.ui.test.tsx',
+  // Default billing settings fallback regression suite builds recurring
+  // service-period selector-input fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/unit/billing/invoiceGeneration.defaultBillingSettingsFallback.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.duplicate.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.emptyResult.test.ts',
   'server/src/test/unit/billing/invoiceGeneration.selectorInputGenerate.test.ts',
@@ -461,6 +464,19 @@ const servicePeriodPostInventoryRefs = new Set([
   'packages/jobs/tests/autoRenewalExtension.db.test.ts',
   'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
   'server/src/test/unit/billing/renewalActivationCompletion.db.test.ts',
+  // Catalog pricebooks & CSV bulk import/reactivation impact preview/apply flows
+  // resolve effective service periods when previewing contract-line rate changes.
+  'packages/billing/src/lib/catalog/previewCatalogPriceChanges.ts',
+  'server/scripts/prepare-pricebook-review-periods.ts',
+  'server/src/components/settings/billing/PriceBookImportDialog.tsx',
+  'server/src/components/settings/billing/PriceBooksTab.tsx',
+  'server/src/lib/migrations/priceBookImportActions.ts',
+  'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
+  'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
+  'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',
+  'server/src/test/integration/billing/pricebookCatalogPricing.integration.test.ts',
+  'server/src/test/unit/PriceBooksTab.i18n.test.tsx',
+  'server/src/test/unit/PriceBooksTab.reactivationImpact.test.tsx',
 ]);
 
 // Files whose persisted service-period field references were removed after the

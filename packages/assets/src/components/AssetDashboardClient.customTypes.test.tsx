@@ -429,7 +429,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, or serial number'), { target: { value: 'Door' } });
+    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, serial number, or source ID'), { target: { value: 'Door' } });
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'Door' }));
@@ -462,7 +462,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
       throw new Error(`Unexpected asset search: ${params.search}`);
     });
 
-    const search = screen.getByPlaceholderText('Search by name, tag, or serial number');
+    const search = screen.getByPlaceholderText('Search by name, tag, serial number, or source ID');
     fireEvent.change(search, { target: { value: 'slow' } });
     await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'slow' })));
     fireEvent.change(search, { target: { value: 'fast' } });

@@ -151,6 +151,26 @@ describe('client and contact reads narrowed by a client-scoped bundle (real kern
       expect([...ids].sort()).toEqual([clients.a, clients.b].sort());
     }, HOOK_TIMEOUT);
 
+    it('reports the same total for a short, a full and a past-the-end page', async () => {
+      asUser(restrictedId);
+      // Short first page (2 in scope, room for 10): the total comes from the rows, not a count query.
+      const short = await getAllClientsPaginated({ page: 1, pageSize: 10, sortBy: 'client_name', sortDirection: 'asc' } as any);
+      expect(short.clients.map((c: any) => c.client_name)).toEqual([`Alpha ${mark}`, `Bravo ${mark}`]);
+      expect(short.totalCount).toBe(2);
+      expect(short.totalPages).toBe(1);
+      // Exactly full first page: counted.
+      const full = await getAllClientsPaginated({ page: 1, pageSize: 2, sortBy: 'client_name', sortDirection: 'asc' } as any);
+      expect(full.totalCount).toBe(2);
+      // Past the end: counted, no rows.
+      const past = await getAllClientsPaginated({ page: 5, pageSize: 2 } as any);
+      expect(past.clients).toEqual([]);
+      expect(past.totalCount).toBe(2);
+      // A filter that matches nothing yields an empty first page and a zero total.
+      const none = await getAllClientsPaginated({ page: 1, pageSize: 10, searchTerm: `no-such-${mark}` } as any);
+      expect(none.clients).toEqual([]);
+      expect(none.totalCount).toBe(0);
+    }, HOOK_TIMEOUT);
+
     it('denies detail for the third client and returns the in-scope ones', async () => {
       asUser(restrictedId);
       expect(await getClientById(clients.c)).toBeNull();

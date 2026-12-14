@@ -129,6 +129,44 @@ const kbArticleImportActivities = proxyActivities<{
   },
 });
 
+// AMP preparation converts and validates a whole source export in this
+// worker. The benchmark's 2-CPU container converts 0.125 MB of source per
+// second, so the largest input the storage upload limit allows needs over an
+// hour: the generic 10-minute activity timeout would kill it mid-conversion.
+// Two attempts, because the job is restartable from its stored sources but an
+// input that exhausts the memory ceiling will exhaust it again.
+// The workflow gets the same four hours for all of its attempts — the runner
+// reads the handler's declared `timeoutMs` instead of the one hour it used to
+// hard-code — and the conversion's own three-hour backstop is what leaves room
+// inside that budget for the second attempt.
+const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const migrationPrepareActivities = proxyActivities<{
+  executeJobHandler(input: {
+    jobId: string;
+    jobName: string;
+    tenantId: string;
+    jobExecutionId: string;
+    data: Record<string, unknown>;
+  }): Promise<{ success: boolean; error?: string; result?: Record<string, unknown> }>;
+}>({
+  startToCloseTimeout: '4h',
+  retry: {
+    maximumAttempts: 2,
+    backoffCoefficient: 2.0,
+    initialInterval: '5s',
+    maximumInterval: '60s',
+  },
+});
+
+// Apply resumes committed records through its identity ledger. Heartbeats
+// detect a lost worker promptly; the workflow budget covers all three attempts.
+const MIGRATION_APPLY_JOB = 'migration_apply';
+const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '4h',
+  heartbeatTimeout: '2m',
+  retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
+});
+
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -253,7 +291,11 @@ export async function genericJobWorkflow(
 
     const handlerActivities = jobName === KB_ARTICLE_IMPORT_JOB
       ? kbArticleImportActivities
-      : activities;
+      : jobName === MIGRATION_PREPARE_JOB
+        ? migrationPrepareActivities
+        : jobName === MIGRATION_APPLY_JOB
+          ? migrationApplyActivities
+          : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

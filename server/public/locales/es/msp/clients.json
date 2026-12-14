@@ -331,7 +331,8 @@
       "retry": "Reintentar"
     },
     "audits": "Auditorías",
-    "submitServiceRequest": "Enviar solicitud de servicio"
+    "submitServiceRequest": "Enviar solicitud de servicio",
+    "editDetails": "Editar detalles"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Responsable de cuenta",
       "additionalInfo": "Información adicional",
+      "clientName": "Nombre del cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contacto predeterminado",
       "edit": "Editar",
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
+    "contactsLoadError": "Error al cargar los contactos del cliente",
     "unknownError": "algo salió mal"
   },
   "clientServiceOverlapMatrix": {
@@ -1370,7 +1373,8 @@
         "unnamed": "Ubicación sin nombre",
         "contactCount_one": "1 contacto",
         "contactCount_other": "{{count}} contactos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamiento"
       },
       "dialog": {
         "addTitle": "Agregar nueva ubicación",
@@ -1746,7 +1750,8 @@
         "agent": "Agente",
         "patching": "Parches",
         "coverage": "Cobertura",
-        "assignedTo": "Asignado a"
+        "assignedTo": "Asignado a",
+        "heldBy": "En poder de"
       },
       "details": {
         "local": "Local",
