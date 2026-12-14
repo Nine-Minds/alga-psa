@@ -215,7 +215,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
       <thead>
         <tr>
           {columns.map((column: any, colIndex: number) => (
-            <th key={colIndex} data-column={String(column.dataIndex)} data-width={column.width ?? ''} />
+            <th key={colIndex} data-column={String(column.dataIndex)} />
           ))}
         </tr>
       </thead>
@@ -427,14 +427,17 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     expect(screen.queryByTestId('asset-due-a3')).not.toBeInTheDocument();
   });
 
-  it('flag on: Held by and Due declare widths so the table keeps them visible ahead of the optional columns', async () => {
+  it('flag on: Held by and Due sit right after Client so the table auto-fit keeps them ahead of Location', async () => {
     setFlag(true);
     await renderDashboard();
 
-    // DataTable's auto-fit keeps columns with an explicit width first; without one, Due was the first
-    // column hidden at a 1600px viewport.
-    expect(document.querySelector('th[data-column="held_by"]')?.getAttribute('data-width')).toBe('180px');
-    expect(document.querySelector('th[data-column="due"]')?.getAttribute('data-width')).toBe('140px');
+    // DataTable hides columns from the end of the order when space runs out; before Actions, Due was the first to go.
+    const order = Array.from(document.querySelectorAll('th[data-column]')).map((th) => th.getAttribute('data-column'));
+    const client = order.indexOf('client_name');
+    expect(client).toBeGreaterThan(-1);
+    expect(order.slice(client + 1, client + 3)).toEqual(['held_by', 'due']);
+    expect(order.indexOf('location')).toBeGreaterThan(order.indexOf('due'));
+    expect(order).not.toContain('contact_name');
   });
 
   it('flag on: the holder kind, overdue and acceptance filters are sent to listAssets', async () => {

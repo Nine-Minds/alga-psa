@@ -1320,9 +1320,6 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     held_by: {
       dataIndex: 'held_by',
       title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
-      // Explicit widths give Held by and Due fit priority over the optional telemetry columns, so the
-      // table's auto-hide drops Agent/Patching/Coverage before these on narrower screens.
-      width: '180px',
       sortable: false,
       render: (_: unknown, record: Asset) => {
         if (!record.holder_kind || !record.holder_id) {
@@ -1359,7 +1356,6 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     due: {
       dataIndex: 'due',
       title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
-      width: '140px',
       sortable: false,
       render: (_: unknown, record: Asset) => {
         const checkout = record.open_checkout;
@@ -1532,12 +1528,14 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
   useEffect(() => {
     if (!checkoutEnabled) return;
-    // Flag turned on: show Held by and Due by default, ahead of the actions column.
+    // Flag turned on: show Held by and Due by default, right after Client. DataTable's auto-fit hides columns from
+    // the end of the order when space runs out, so this keeps them ahead of Location rather than first to go.
     setVisibleColumnIds((prev) => {
       if (prev.includes('held_by') && prev.includes('due')) return prev;
       const withoutHeld = prev.filter((key) => key !== 'held_by' && key !== 'due' && key !== 'contact_name');
+      const anchor = ['client_name', 'name'].map((key) => withoutHeld.indexOf(key)).find((index) => index !== -1);
       const actionsIndex = withoutHeld.indexOf('actions');
-      const at = actionsIndex === -1 ? withoutHeld.length : actionsIndex;
+      const at = anchor !== undefined ? anchor + 1 : actionsIndex === -1 ? withoutHeld.length : actionsIndex;
       return [...withoutHeld.slice(0, at), 'held_by', 'due', ...withoutHeld.slice(at)];
     });
   }, [checkoutEnabled]);
