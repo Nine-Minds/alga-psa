@@ -298,18 +298,37 @@ Controls access to the AlgaPay payment connection and collection integration acr
 - When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection server action refuses before checking permissions or touching persistence.
 - When enabled: Users with `algapay:manage_connection` can access Billing → Payments in both Essentials (CE) and Pro (EE) to review terms/data sharing/fees, onboard and manage AlgaPay connections, select default merchants, handle transfer/reconciliation, and disconnect. Users without `algapay:manage_connection` do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
 
+### 16. `release-v2-0-feature`
+Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)). The
+2.0 release shipped with it: the projects Timeline and the `co-managed` capability no longer read
+it, so turning it on for a tenant affects ticket conversations only.
+
+**Affected Areas:**
+- **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
+  eligible, so the flag alone admits it; it is not served until its participation resolver is
+  registered. No conversation UI exists yet.
+
+**Behavior:**
+- When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
+- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
+- `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
+
 ## Capabilities
 
-`@alga-psa/core/capability` is a registry of capability gates. `co-managed` and
-`co-managed-seat` each have their own resolvers and their own `FORCE_CAPABILITIES` key.
-Neither carries a release flag any more: both shipped with 2.0. A gate may still declare one
-(`registerCapabilityGate({ capability, featureFlag })`) while a capability is rolling out, and
-then `admits` is flag AND eligibility.
+`@alga-psa/core/capability` is a registry of capability gates. `co-managed`,
+`co-managed-seat` and `ticket-conversations` each have their own resolvers and their own
+`FORCE_CAPABILITIES` key. The keys are listed once in `CAPABILITY_KEYS`; the bootstrap, the probe
+route and the middleware exemption all derive from it, so adding a capability is one key plus one
+row in the seed table. `co-managed` and `co-managed-seat` shipped with 2.0 and carry no release
+flag. A gate may declare one (`featureFlag` in its seed row, or `registerCapabilityGate`) while a
+capability is rolling out, and then `admits` is flag AND eligibility; `ticket-conversations` does,
+on `release-v2-0-feature`.
 
 | Capability | Admits | Serves |
 | --- | --- | --- |
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
+| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so `release-v2-0-feature` alone admits it | unregistered until the conversations package registers it; an admitted tenant is meanwhile not served (`resolver-unregistered`) |
 
 **Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
 `serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
@@ -337,7 +356,7 @@ trial deadline and the base-subscription access end.
 
 - `admits(capability, tenantId)`: may start new state. Forced value, else eligibility (AND the
   gate's release flag while it declares one). Eligibility defaults to false until a resolver is
-  registered.
+  registered (or the key's seed supplies one).
 - `serves(capability, tenantId)` / `filterServed`: keep serving existing state (workers,
   reads, inbound). Forced value, else participation. Never evaluates a flag.
 - Every branch fails closed; errors never escape the gate. Decisions are cached for
@@ -346,7 +365,7 @@ trial deadline and the base-subscription access end.
   `NotFoundError` body), RSC (`notFound()`), job (`job_skipped_capability_closed`), subscriber
   (fall-through), Temporal (`CapabilitySkip`). Next-bound adapters are in
   `@alga-psa/core/capability/server`; workers import only `@alga-psa/core/capability`.
-- Browser: `useCapability('co-managed')` reads the server bootstrap and never evaluates
+- Browser: `useCapability('<key>')` (e.g. `'co-managed'`, `'ticket-conversations'`) reads the server bootstrap and never evaluates
   anything itself.
 - `registerCapabilityGate` merges into the existing definition; resolvers registered
   separately survive a re-declaration. Remove one explicitly with
@@ -367,13 +386,17 @@ elsewhere costs one PostHog evaluation per tenant per 60 s (flag cache) and one 
 per tenant per 5 min (`TENANT_FLAG_PROPERTIES_TTL_MS`, the person properties every server flag
 evaluation sends).
 
-**Probe:** `GET /api/v1/capabilities/co-managed` (authenticated MSP session; the probe path is exempted from the middleware API-key check by exact match (`exactApiKeySkipPaths`) because the route authenticates the session itself; other paths under `/api/v1/capabilities/` still need an API key) returns the
+**Probe:** `GET /api/v1/capabilities/<key>` for each key in `CAPABILITY_KEYS` (authenticated MSP session; each probe path is exempted from the middleware API-key check by exact match, generated from `CAPABILITY_KEYS` in `exactApiKeySkipPaths`, because the route authenticates the session itself; other paths under `/api/v1/capabilities/` still need an API key) returns the
 caller's own tenant decision and reasons with `Cache-Control: no-store`, or the standard 404
-while the gate is closed. It accepts no parameters.
+while the gate is closed. An unknown key gets the same 404, so the probe cannot be used to list
+capabilities. It accepts no parameters. With the flag on, `/api/v1/capabilities/ticket-conversations`
+answers `admitted: true, served: false` (`reasons.served: resolver-unregistered`).
 
 **Kill switch `FORCE_CAPABILITIES`** (server env): comma-separated `key:on|off`, e.g.
-`co-managed:off`. A malformed value on a known key forces that capability off. It overrides the
-resolvers (and any declared flag) for that capability only, and no feature flag is affected.
+`co-managed:off` or `ticket-conversations:off`. A malformed value on a known key forces that capability off. It overrides the
+resolvers (and any declared flag) for that capability only, and no feature flag is affected:
+`ticket-conversations:off` closes ticket conversations everywhere without touching `co-managed`,
+`co-managed-seat` or any other tenant's flag.
 Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.

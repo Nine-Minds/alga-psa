@@ -39,6 +39,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
     });
 
     const combined = await resolveRootFeatureFlagBootstrap(TENANT_A);
@@ -61,6 +63,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
     });
     expect(Object.prototype.hasOwnProperty.call(combined, ASSET_CHECKOUT_FEATURE_FLAG)).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(combined, ALGA_PAY_FEATURE_FLAG)).toBe(false);
@@ -76,6 +80,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
       [ASSET_CHECKOUT_FEATURE_FLAG]: true,
       [ALGA_PAY_FEATURE_FLAG]: false,
     });
@@ -91,6 +97,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
     });
     expect(checker).not.toHaveBeenCalledWith(ASSET_CHECKOUT_FEATURE_FLAG, expect.anything());
   });
@@ -105,6 +113,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
       [ASSET_CHECKOUT_FEATURE_FLAG]: false,
       [ALGA_PAY_FEATURE_FLAG]: true,
     });
@@ -118,6 +128,8 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout & alga-pay)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': false,
     });
     expect(checker).not.toHaveBeenCalledWith(ALGA_PAY_FEATURE_FLAG, expect.anything());
   });

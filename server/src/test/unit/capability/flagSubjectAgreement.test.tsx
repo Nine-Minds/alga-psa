@@ -102,6 +102,7 @@ describe('server/client agreement through the real evaluator', () => {
     // Only capability verdicts are bootstrapped; no raw release flag rides along.
     expect(Object.keys(bootstrap).sort()).toEqual([
       'capability:co-managed', 'capability:co-managed-seat', 'capability:co-managed-seat:admit', 'capability:co-managed:admit',
+      'capability:ticket-conversations', 'capability:ticket-conversations:admit',
     ]);
 
     // posthog-js (person subject) answers the opposite for the sample flag.
@@ -123,7 +124,8 @@ describe('server/client agreement through the real evaluator', () => {
       resolved: true,
     });
     expect(result.current.capability.admitted).toBe(expected);
-    // The server's verdict never asked PostHog: the gate has no flag term.
-    expect(posthogNode.isFeatureEnabled).not.toHaveBeenCalled();
+    // co-managed's verdict never asked PostHog (its gate has no flag term); the only server-side ask is
+    // ticket-conversations' own rollout flag.
+    for (const [flagKey] of posthogNode.isFeatureEnabled.mock.calls) expect(flagKey).toBe('release-v2-0-feature');
   });
 });

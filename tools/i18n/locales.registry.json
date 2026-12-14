@@ -46,5 +46,11 @@
     "glossary": "glossary.json",
     "reviewState": "review-state.json",
     "dialect": "sv-SE"
+  },
+  "af": {
+    "dir": "tools/i18n/af",
+    "glossary": "glossary.json",
+    "reviewState": "review-state.json",
+    "dialect": "af-ZA"
   }
 }

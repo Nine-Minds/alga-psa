@@ -22,6 +22,7 @@ const COPY = {
   it: { subject: 'Azione richiesta: accetti {{asset.name}}', headerLabel: 'Richiesta di accettazione', intro: '<strong>{{asset.name}}</strong> le è stato consegnato. La preghiamo di verificarlo e accettarlo.', cta: 'Verifica e accetta', closing: 'Se non si aspettava questo elemento, ci contatti.' },
   pl: { subject: 'Wymagane działanie: zaakceptuj {{asset.name}}', headerLabel: 'Prośba o akceptację', intro: 'Zasób <strong>{{asset.name}}</strong> został Ci wydany. Sprawdź go i zaakceptuj.', cta: 'Sprawdź i zaakceptuj', closing: 'Jeśli nie spodziewałeś(-aś) się tego elementu, skontaktuj się z nami.' },
   pt: { subject: 'Ação necessária: aceite {{asset.name}}', headerLabel: 'Pedido de aceitação', intro: '<strong>{{asset.name}}</strong> foi entregue a você. Revise e aceite.', cta: 'Revisar e aceitar', closing: 'Se você não esperava este item, entre em contato conosco.' },
+  af: { subject: 'Optrede nodig: Aanvaar {{asset.name}}', headerLabel: 'Versoek om aanvaarding', intro: '<strong>{{asset.name}}</strong> is aan u uitgereik. Gaan asseblief die besonderhede na en aanvaar die bate.', cta: 'Gaan na en aanvaar', closing: 'Kontak ons asseblief as u nie hierdie bate verwag het nie.' },
   sv: { subject: 'Åtgärd krävs: godkänn {{asset.name}}', headerLabel: 'Begäran om godkännande', intro: '<strong>{{asset.name}}</strong> har lämnats ut till dig. Granska och godkänn den.', cta: 'Granska och godkänn', closing: 'Om du inte väntade dig detta, kontakta oss.' },
 };
 /* eslint-enable max-len */
