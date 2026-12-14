@@ -167,7 +167,12 @@
       "model": "Modelo",
       "group": "Grupo",
       "importSource": "Origem da importação",
-      "moreImportSources": "+{{count}} mais"
+      "moreImportSources": "+{{count}} mais",
+      "heldBy": "Em posse de",
+      "heldVia": "Contato efetivo: {{name}}",
+      "due": "Vencimento",
+      "noDueDate": "—",
+      "overdue": "Atrasado"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Sem auditoria há 90 dias"
       },
       "sourceIdPlaceholder": "ID de origem",
-      "sourceIdLabel": "Filtrar por ID de origem"
+      "sourceIdLabel": "Filtrar por ID de origem",
+      "holderKind": {
+        "any": "Qualquer detentor"
+      },
+      "overdue": {
+        "any": "Qualquer vencimento",
+        "overdue": "Atrasado"
+      },
+      "acceptance": {
+        "any": "Qualquer aceitação"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nome do cliente",
       "location": "localização",
       "actions": "ações",
-      "import_source": "origem da importação"
+      "import_source": "origem da importação",
+      "held_by": "Em posse de",
+      "due": "Vencimento"
     },
     "print": {
       "title": "Ativos",
@@ -290,7 +307,9 @@
         "assignContact": "Atribuir a contato",
         "addToGroup": "Adicionar ao grupo",
         "printLabels": "Imprimir etiquetas",
-        "printLabelsLimit": "Você pode imprimir no máximo {{max}} etiquetas por vez"
+        "printLabelsLimit": "Você pode imprimir no máximo {{max}} etiquetas por vez",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "actions": {
         "apply": "Aplicar",
@@ -299,7 +318,9 @@
         "deleting": "Excluindo...",
         "updateLocation": "Atualização de localização",
         "updateStatus": "Atualização de status",
-        "assignContact": "Atribuição"
+        "assignContact": "Atribuição",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "deleteDialog": {
         "description": "Exclua o(s) ativo(s) selecionado(s) {{count}}. Os ativos com dependências podem ser ignorados.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Não foi possível excluir os ativos selecionados.",
         "updateLocationFailed": "Não foi possível atualizar os locais dos ativos selecionados.",
         "updateStatusFailed": "Não foi possível atualizar os recursos selecionados.",
-        "assignFailed": "Não foi possível atribuir os ativos selecionados."
+        "assignFailed": "Não foi possível atribuir os ativos selecionados.",
+        "checkOutFailed": "Não foi possível entregar os ativos selecionados.",
+        "checkInFailed": "Não foi possível devolver os ativos selecionados."
       },
       "locationDialog": {
         "clearLocation": "Limpar localização",
@@ -336,6 +359,15 @@
         "title": "Adicionar ao grupo",
         "description": "Adicionar {{count}} ativo(s) selecionado(s) a um grupo deste cliente ou criar um novo.",
         "newGroup": "Criar um novo grupo"
+      },
+      "checkInNoneOpen": "Nenhum dos ativos selecionados está entregue.",
+      "checkOutDialog": {
+        "title": "Entregar ativos selecionados",
+        "summary": "Entregar {{count}} ativo(s) selecionado(s) a um detentor."
+      },
+      "checkInDialog": {
+        "title": "Devolver ativos selecionados",
+        "message": "Devolver cada ativo selecionado com uma entrega em aberto ({{count}} selecionados). Ativos não entregues são ignorados."
       }
     }
   },

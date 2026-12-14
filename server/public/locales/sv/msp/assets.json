@@ -167,7 +167,12 @@
       "model": "Modell",
       "group": "Grupp",
       "importSource": "Importkälla",
-      "moreImportSources": "+{{count}} till"
+      "moreImportSources": "+{{count}} till",
+      "heldBy": "Innehas av",
+      "heldVia": "Faktisk kontakt: {{name}}",
+      "due": "Förfaller",
+      "noDueDate": "—",
+      "overdue": "Försenad"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Inte inventerad de senaste 90 dagarna"
       },
       "sourceIdPlaceholder": "Käll-ID",
-      "sourceIdLabel": "Filtrera efter käll-ID"
+      "sourceIdLabel": "Filtrera efter käll-ID",
+      "holderKind": {
+        "any": "Valfri innehavare"
+      },
+      "overdue": {
+        "any": "Valfritt förfallodatum",
+        "overdue": "Försenad"
+      },
+      "acceptance": {
+        "any": "Valfritt godkännande"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "Kundnamn",
       "location": "Plats",
       "actions": "Åtgärder",
-      "import_source": "Importkälla"
+      "import_source": "Importkälla",
+      "held_by": "Innehas av",
+      "due": "Förfaller"
     },
     "print": {
       "title": "Tillgångar",
@@ -290,7 +307,9 @@
         "assignContact": "Tilldela till kontakt",
         "addToGroup": "Lägg till i grupp",
         "printLabels": "Skriv ut etiketter",
-        "printLabelsLimit": "Du kan skriva ut högst {{max}} etiketter åt gången"
+        "printLabelsLimit": "Du kan skriva ut högst {{max}} etiketter åt gången",
+        "checkOut": "Lämna ut",
+        "checkIn": "Lämna tillbaka"
       },
       "actions": {
         "apply": "Tillämpa",
@@ -299,7 +318,9 @@
         "deleting": "Raderar…",
         "updateLocation": "Platsuppdatering",
         "updateStatus": "Statusuppdatering",
-        "assignContact": "Tilldelning"
+        "assignContact": "Tilldelning",
+        "checkOut": "Lämna ut",
+        "checkIn": "Lämna tillbaka"
       },
       "deleteDialog": {
         "description": "Radera markerade tillgångar ({{count}}). Tillgångar med beroenden kan hoppas över.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Det gick inte att radera de markerade tillgångarna.",
         "updateLocationFailed": "Det gick inte att uppdatera platserna för de markerade tillgångarna.",
         "updateStatusFailed": "Det gick inte att uppdatera de markerade tillgångarna.",
-        "assignFailed": "Kunde inte tilldela de valda tillgångarna."
+        "assignFailed": "Kunde inte tilldela de valda tillgångarna.",
+        "checkOutFailed": "Det gick inte att lämna ut valda tillgångar.",
+        "checkInFailed": "Det gick inte att lämna tillbaka valda tillgångar."
       },
       "locationDialog": {
         "clearLocation": "Rensa plats",
@@ -336,6 +359,15 @@
         "title": "Lägg till i grupp",
         "description": "Lägg till {{count}} valda tillgångar i en grupp hos den här kunden, eller skapa en ny.",
         "newGroup": "Skapa en ny grupp"
+      },
+      "checkInNoneOpen": "Ingen av de valda tillgångarna är utlämnad.",
+      "checkOutDialog": {
+        "title": "Lämna ut valda tillgångar",
+        "summary": "Lämna ut {{count}} vald(a) tillgång(ar) till en innehavare."
+      },
+      "checkInDialog": {
+        "title": "Lämna tillbaka valda tillgångar",
+        "message": "Lämna tillbaka varje vald tillgång som har en öppen utlämning ({{count}} valda). Tillgångar som inte är utlämnade hoppas över."
       }
     }
   },
