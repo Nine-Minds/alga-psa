@@ -6,6 +6,7 @@
  * Legacy client.ts exports are maintained for backward compatibility.
  */
 
+import { paymentTermAssignmentSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -85,7 +86,7 @@ const clientBodySchema = z.object({
   tax_id_number: z.string().optional(),
   notes: z.string().optional(),
   properties: clientPropertiesInputSchema,
-  payment_terms: z.string().optional(),
+  payment_terms: paymentTermAssignmentSchema,
   billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
   credit_limit: z.number().min(0).optional(),
   default_currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()).optional(),
