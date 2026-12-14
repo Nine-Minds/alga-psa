@@ -260,6 +260,12 @@ export async function associateCopiedTaskDescriptionImages(
   for (const doc of documents) {
     const pending = await db.table(DESCRIPTION_SESSIONS)
       .whereRaw('document_ids @> ?::jsonb', [JSON.stringify([doc.document_id])]).first();
+    // Lock ticket ownership before checking its audience: comment withdrawal
+    // reconciles these rows in the same order.
+    const ticketCommentOwner = await db.table('ticket_comment_attachments')
+      .where({ document_id: doc.document_id }).forUpdate().first();
+    const commentOwner = await db.table('comment_attachment_drafts')
+      .where({ document_id: doc.document_id }).forUpdate().first();
     if (pending || !doc.mime_type?.startsWith('image/') ||
         !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', identify)) {
       throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share this description image');
@@ -267,13 +273,12 @@ export async function associateCopiedTaskDescriptionImages(
     const existing = destination === 'template'
       ? await db.table('project_template_task_images').where({ template_task_id: taskId, document_id: doc.document_id }).first()
       : await db.table('document_associations').where({ entity_type: 'project_task', entity_id: taskId, document_id: doc.document_id }).first();
-    const commentOwner = await db.table('comment_attachment_drafts')
-      .where({ entity_type: 'project_task', document_id: doc.document_id }).first();
     // A comment association alone does not grant independent description
     // ownership. Publishing its image in a description requires sharing access,
     // even when both destinations are on the same task.
-    if (existing && !commentOwner) continue;
-    if (commentOwner && commentOwner.state !== 'attached') {
+    if (existing && !commentOwner && !ticketCommentOwner) continue;
+    if ((commentOwner && commentOwner.state !== 'attached') ||
+        (ticketCommentOwner && ticketCommentOwner.state !== 'attached')) {
       throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share this description image');
     }
     if (!await permitted('document', 'update') ||
@@ -298,11 +303,13 @@ export async function associateCopiedTaskDescriptionImages(
     } else {
       await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId);
     }
-    if (commentOwner) {
+    if (commentOwner || ticketCommentOwner) {
       // The authorized description now owns the durable association. Release
       // the exclusive comment lifecycle only after its read/audience and sharing
       // checks succeed; comment-only images retain their existing privacy gate.
-      await db.table('comment_attachment_drafts').where({ draft_id: commentOwner.draft_id }).delete();
+      if (ticketCommentOwner) await db.table('ticket_comment_attachments')
+        .where({ attachment_id: ticketCommentOwner.attachment_id }).delete();
+      if (commentOwner) await db.table('comment_attachment_drafts').where({ draft_id: commentOwner.draft_id }).delete();
       const occurredAt = new Date().toISOString();
       registerAfterCommit(trx, () => publishEvent({ eventType: 'DOCUMENT_UPDATED', payload: {
         tenantId: tenant, occurredAt, documentId: doc.document_id, updatedByUserId: user.user_id,

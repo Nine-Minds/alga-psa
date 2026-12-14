@@ -44,6 +44,13 @@ let descriptionSource = nativeProjectDataSource;
 let pendingDependencies: any[] = [];
 let lastTagPickerProps: any = null;
 
+// A stable translator matches the app provider and prevents lookup effects
+// from rerunning on every render in this standalone form harness.
+vi.mock('react-i18next', () => {
+  const t = (key: string, options?: string | { defaultValue?: string }) =>
+    typeof options === 'string' ? options : options?.defaultValue ?? key;
+  return { useTranslation: () => ({ t }) };
+});
 
 vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
   useDocumentsCrossFeature: () => ({
@@ -478,10 +485,13 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     const discard = vi.fn().mockResolvedValue({ deletedDocumentIds: [], failures: [] });
     descriptionSource = { ...nativeProjectDataSource, descriptionUploads: { upload, discard, status: vi.fn() } };
     const onClose = vi.fn();
-    renderForm({ task: existingTask, onClose, inDrawer: false });
-    await waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    // Flush the initial user lookup before pasting; upload capability alone
+    // does not mean the uploader has received the authenticated user yet.
+    await act(async () => { renderForm({ task: existingTask, onClose, inDrawer: false }); });
+    await waitFor(() => expect(screen.getByPlaceholderText('Add task description...').getAttribute('data-upload-enabled')).toBe('true'));
     fireEvent.paste(screen.getByPlaceholderText('Add task description...'), { clipboardData: { files: [new File(['pixels'], 'shot.png', { type: 'image/png' })] } });
     await waitFor(() => expect(lastTaskTicketLinksProps.taskData.description).toContain('/api/documents/view/ticket-file'));
+    expect(upload).toHaveBeenCalledOnce();
     expect(JSON.parse(lastTaskTicketLinksProps.taskData.description)).toEqual(liveEditorBlocks);
     act(() => lastTaskTicketLinksProps.onTicketCreated({ ticket_id: 'kept-ticket', ticket_number: 'T-1', title: 'Screenshot' }));
     fireEvent.click(document.querySelector('#cancel-button')!);

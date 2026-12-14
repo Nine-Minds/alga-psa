@@ -116,7 +116,7 @@ import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@a
 import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
 import { createTaskCommentWithDb, updateTaskCommentWithDb, deleteTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
-import { canReadCommentAttachment } from '@shared/lib/ticketCommentAttachments';
+import { canReadCommentAttachment, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 
 const url = process.env.TASK_DESCRIPTION_TEST_DATABASE_URL;
 if (url && !new URL(url).pathname.includes('mc15')) throw new Error('Description test database name must contain mc15');
@@ -197,14 +197,21 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.unique(['tenant', 'document_id', 'entity_id', 'entity_type']);
       t.foreign(['tenant', 'document_id']).references(['tenant', 'document_id']).inTable('documents');
     });
-    await db.schema.createTable('comments', t => { t.uuid('tenant'); t.text('note'); });
+    await db.schema.createTable('comments', t => {
+      for (const col of ['tenant', 'comment_id', 'ticket_id', 'thread_id']) t.uuid(col);
+      t.text('note'); t.text('publish_state'); t.boolean('is_internal'); t.timestamp('deleted_at');
+    });
     await db.schema.createTable('project_task_comments', t => {
       for (const col of ['tenant', 'task_comment_id', 'task_id', 'thread_id', 'parent_comment_id', 'user_id']) t.uuid(col);
       for (const col of ['note', 'markdown_content', 'author_type']) t.text(col);
       for (const col of ['created_at', 'updated_at', 'edited_at', 'deleted_at']) t.timestamp(col);
     });
     await db.schema.createTable('project_task_comment_reactions', t => { t.uuid('tenant'); t.uuid('task_comment_id'); });
-    await db.schema.createTable('ticket_comment_attachments', t => { t.uuid('tenant'); t.uuid('document_id'); });
+    await db.schema.createTable('ticket_comment_attachments', t => {
+      t.uuid('attachment_id').defaultTo(db.raw('gen_random_uuid()'));
+      for (const col of ['tenant', 'document_id', 'ticket_id', 'comment_id', 'created_by']) t.uuid(col);
+      t.text('state'); t.timestamp('expires_at');
+    });
     await db.schema.createTable('comment_threads', t => {
       for (const col of ['tenant', 'thread_id', 'ticket_id', 'project_task_id', 'root_comment_id', 'created_by']) t.uuid(col);
       t.text('collaboration_audience'); t.boolean('is_internal'); t.integer('reply_count'); t.timestamp('last_activity_at'); t.timestamp('created_at');
@@ -229,7 +236,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
     auth.enforceParent = false; auth.readableProject = null; auth.failChecklist = false; auth.lookupPhase = false; auth.denied = ''; auth.projectAllowed = true; auth.governed = false; auth.documentAllowed = true;
     auth.deleteFile.mockReset().mockResolvedValue(undefined);
-    for (const table of ['project_template_task_images', 'project_template_tasks', 'project_template_phases', 'project_templates', 'project_status_mappings', 'document_associations', 'tickets', DESCRIPTION_SESSIONS, 'documents', 'external_files', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_threads', 'comment_attachment_drafts']) await db(table).delete();
+    for (const table of ['project_template_task_images', 'project_template_tasks', 'project_template_phases', 'project_templates', 'project_status_mappings', 'document_associations', 'ticket_comment_attachments', 'tickets', DESCRIPTION_SESSIONS, 'documents', 'external_files', 'project_tasks', 'project_phases', 'projects', 'comments', 'project_task_comments', 'comment_threads', 'comment_attachment_drafts']) await db(table).delete();
     scope = { sessionId: randomUUID(), phaseId };
     await db('projects').insert({ tenant: auth.tenant, project_id: projectId });
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
@@ -457,6 +464,98 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.denied = ''; auth.deniedUpdateDocument = null;
     expect(await updateTaskWithChecklist(taskId, content, scope)).toMatchObject({ task_id: taskId });
     expect(await db('comment_attachment_drafts')).toHaveLength(0);
+  });
+
+  async function seedTicketCommentImage(scoped = true) {
+    await upload();
+    await db(DESCRIPTION_SESSIONS).update({ document_ids: '[]' });
+    const ticketId = randomUUID(), commentId = randomUUID(), threadId = randomUUID();
+    await db('tickets').insert({ tenant: auth.tenant, ticket_id: ticketId });
+    await db('comments').insert({ tenant: auth.tenant, comment_id: commentId, ticket_id: ticketId,
+      thread_id: threadId, note: JSON.stringify(blocks), publish_state: 'published', is_internal: true });
+    await db('comment_threads').insert({ tenant: auth.tenant, thread_id: threadId, ticket_id: ticketId, is_internal: true });
+    await db('ticket_comment_attachments').insert({ tenant: auth.tenant, document_id: documentId,
+      ticket_id: ticketId, comment_id: commentId, created_by: auth.user.user_id, state: 'attached' });
+    if (scoped) await db('comment_attachment_drafts').insert({ tenant: auth.tenant, document_id: documentId,
+      file_id: fileId, entity_type: 'ticket', entity_id: ticketId, comment_id: commentId,
+      created_by: auth.user.user_id, state: 'attached' });
+    await db('document_associations').insert({ tenant: auth.tenant, document_id: documentId, entity_type: 'ticket', entity_id: ticketId });
+    await db('project_tasks').insert({ tenant: auth.tenant, task_id: taskId, phase_id: phaseId, task_name: 'Destination', description: 'Original' });
+    auth.enforceComment = true;
+    return commentId;
+  }
+
+  it.each(['task', 'existing task association', 'legacy ticket attachment', 'template'])('keeps copied ticket-comment images readable after withdrawal: %s', async destination => {
+    const commentId = await seedTicketCommentImage(destination !== 'legacy ticket attachment');
+    expect(await canReadCommentAttachment(db, auth.tenant, auth.user, documentId)).toBe(true);
+    if (destination === 'existing task association') await db('document_associations').insert({
+      tenant: auth.tenant, document_id: documentId, entity_type: 'project_task', entity_id: taskId,
+    });
+    if (destination === 'template') {
+      const { task } = await seedTemplateWithMissingImage();
+      await updateTemplateTask(task.template_task_id, serializeTaskDescriptions(blocks));
+      expect(await db('project_template_task_images')).toMatchObject([{ document_id: documentId }]);
+    } else {
+      expect(await updateTaskWithChecklist(taskId, serializeTaskDescriptions(blocks))).toMatchObject({ task_id: taskId });
+      expect(parseTaskRichTextContent((await db('project_tasks').first()).description_rich_text)).toEqual(blocks);
+      expect(await db('document_associations').where({ entity_type: 'project_task' })).toHaveLength(1);
+    }
+    expect(await db('ticket_comment_attachments')).toHaveLength(0);
+    expect(await db('comment_attachment_drafts')).toHaveLength(0);
+    await db.transaction(async trx => {
+      await trx('comments').where({ comment_id: commentId }).update({ deleted_at: new Date() });
+      await withdrawCommentAttachments(trx, auth.tenant, commentId);
+    });
+    expect(await canReadCommentAttachment(db, auth.tenant, { ...auth.user, seat_reader: false }, documentId)).toBe(true);
+    expect((await discardTaskDescriptionImages(scope)).failures).toEqual([]);
+    expect(await db('documents')).toHaveLength(1);
+    expect(auth.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it.each(['document:read', 'document:update', 'document:associate', 'record', 'ticket', 'audience', 'draft', 'withdrawn', 'rollback'])('retains ticket-comment ownership on denied or failed sharing: %s', async denial => {
+    const commentId = await seedTicketCommentImage();
+    if (denial === 'record') auth.deniedUpdateDocument = documentId;
+    else if (denial === 'ticket') auth.ticketAllowed = false;
+    else if (denial === 'audience') {
+      auth.user.user_type = 'client';
+      await db('users').where({ user_id: auth.user.user_id }).update({ user_type: 'client' });
+    } else if (denial === 'draft') {
+      await db('ticket_comment_attachments').update({ state: 'draft', expires_at: new Date(Date.now() + 60000) });
+      await db('comment_attachment_drafts').update({ state: 'draft' });
+    } else if (denial === 'withdrawn') await db.transaction(trx => withdrawCommentAttachments(trx, auth.tenant, commentId));
+    else if (denial !== 'rollback') auth.denied = denial;
+    const original = await db('ticket_comment_attachments');
+    const drafts = await db('comment_attachment_drafts');
+    await expect(withTransaction(db, async trx => {
+      await associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, taskId, serializeTaskDescriptions(blocks));
+      if (denial === 'rollback') throw new Error('save failed');
+    })).rejects.toThrow(denial === 'rollback' ? 'save failed' : 'Permission denied');
+    expect(await db('ticket_comment_attachments')).toEqual(original);
+    expect(await db('comment_attachment_drafts')).toEqual(drafts);
+    expect(await db('document_associations').where({ entity_type: 'project_task' })).toHaveLength(0);
+    expect((await db('project_tasks').first()).description).toBe('Original');
+  });
+
+  it.each(['save', 'withdraw'])('serializes ticket-comment withdrawal with description sharing when %s owns the lock', async first => {
+    const commentId = await seedTicketCommentImage();
+    const trx = await db.transaction();
+    try {
+      if (first === 'save') {
+        await associateCopiedTaskDescriptionImages(trx, auth.tenant, auth.user as any, taskId, serializeTaskDescriptions(blocks));
+        const withdraw = db.transaction(other => withdrawCommentAttachments(other, auth.tenant, commentId));
+        await trx.commit();
+        await withdraw;
+        expect(await canReadCommentAttachment(db, auth.tenant, { ...auth.user, seat_reader: false }, documentId)).toBe(true);
+        expect(await db('document_associations').where({ entity_type: 'project_task' })).toHaveLength(1);
+      } else {
+        await withdrawCommentAttachments(trx, auth.tenant, commentId);
+        const save = expect(db.transaction(other => associateCopiedTaskDescriptionImages(other, auth.tenant, auth.user as any, taskId, serializeTaskDescriptions(blocks)))).rejects.toThrow('Permission denied');
+        await trx.commit();
+        await save;
+        expect(await db('document_associations').where({ entity_type: 'project_task' })).toHaveLength(0);
+        expect((await db('ticket_comment_attachments').first()).state).toBe('removed');
+      }
+    } finally { if (!trx.isCompleted()) await trx.rollback(); }
   });
 
   it('preserves missing legacy images during comment text edits, including a pending transfer', async () => {

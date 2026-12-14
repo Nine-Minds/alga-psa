@@ -1,5 +1,27 @@
 Task description image verification
 
+Ticket-comment ownership and handoff verification (mc15)
+
+- Description saves now release both ticket-comment ownership records after
+  source audience/read and destination sharing checks succeed. Ownership row
+  locks serialize sharing with comment withdrawal; denied or rolled-back saves
+  retain the original ownership. Existing associations still require sharing
+  authorization before releasing comment ownership.
+- The ticket-handoff component test uses a stable translator, matching adjacent
+  form suites, and flushes the initial user lookup before pasting. This prevents
+  repeated background lookups and pasting before the uploader has a user.
+- 269 tests passed across six focused suites: 155 isolated PostgreSQL cases,
+  107 description/form/comment/serialization cases, and seven shared upload
+  cases. Database coverage includes ticket-comment withdrawal, legacy ownership,
+  existing associations, templates, denied sharing, rollback and concurrent
+  save/withdrawal, plus migration up/down/repeated-up. Authorization decisions
+  and storage are mocked; comment lifecycle checks and transactions are real.
+- Migration lint against origin/main reports zero violations. No browser or
+  application runtime ran; clipboard rendering and image loading remain blocked
+  until an authorized isolated runtime is available.
+- Removed the disposable `description-ticket-owner-mc15` database container and
+  its storage after verification.
+
 Comment ownership and team retry review (mc15)
 
 - Saving a comment-owned image into a description now requires document
