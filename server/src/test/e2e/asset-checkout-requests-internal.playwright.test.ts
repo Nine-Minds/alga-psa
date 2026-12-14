@@ -123,6 +123,9 @@ async function signInAs(
   tenant: TenantTestData['tenant'],
   user: { userId: string; email: string },
 ): Promise<void> {
+  // Leave the app first: an in-flight request from the previous user's page can otherwise
+  // refresh that user's session cookie after it was cleared.
+  await page.goto('about:blank');
   await page.context().clearCookies();
   await setupAuthSession(page, { tenant, adminUser: { userId: user.userId, email: user.email } }, getBaseUrl(), db);
 }
