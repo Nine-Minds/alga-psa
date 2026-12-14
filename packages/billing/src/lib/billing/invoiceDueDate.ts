@@ -2,6 +2,9 @@ import type { Knex } from 'knex';
 import type { ISO8601String } from '@alga-psa/types';
 import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
 import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
+import { findPaymentTerm } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { builtInTerms, type PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
+import type { PaymentTermsSource, EffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 
 export { dueDateForPaymentTerms };
@@ -19,6 +22,8 @@ export interface InvoiceBillingTerms {
   /** The profile actually resolved: the one passed in, else the client default. */
   billingProfileId: string;
   dueDate: ISO8601String;
+  term: PaymentTerm;
+  source: PaymentTermsSource | 'invoice';
   paymentMethod: PreferredPaymentMethod | null;
 }
 
@@ -37,11 +42,25 @@ export async function resolveInvoiceBillingTerms(
   clientId: string,
   invoiceDate: ISO8601String,
   billingProfileId?: string | null,
+  selection?: string | null,
 ): Promise<InvoiceBillingTerms> {
   const identity = await resolveEffectiveBillingIdentity(trx, tenant, clientId, billingProfileId);
+  const selected = selection ? await findPaymentTerm(trx, tenant, selection) : null;
+  if (selection && !selected?.active) throw new Error('Invalid payment term');
+  return invoiceTermsFromIdentity(identity, invoiceDate, selected);
+}
+
+export function invoiceTermsFromIdentity(
+  identity: EffectiveBillingIdentity,
+  invoiceDate: ISO8601String,
+  selected?: PaymentTerm | null,
+): InvoiceBillingTerms {
+  const term = selected ?? identity.paymentTerm ?? builtInTerms.find(item => item.id === identity.paymentTerms) ?? builtInTerms[0];
   return {
     billingProfileId: identity.billingProfileId,
-    dueDate: dueDateForPaymentTerms(invoiceDate, identity.paymentTerms),
+    term,
+    source: selected ? 'invoice' : identity.paymentTermsSource,
+    dueDate: dueDateForPaymentTerms(invoiceDate, term.rule),
     paymentMethod: identity.preferredPaymentMethod,
   };
 }
