@@ -168,6 +168,8 @@ const FieldContainer: React.FC<{
 
 export interface ClientDetailsTabContentProps {
   id: string;
+  /** Enforce quick-view capabilities when this shared content is hosted by a secure drawer. */
+  enforceQuickViewAccess?: boolean;
   editedClient: IClient;
   tags: ITag[];
   internalUsers: IUser[];
@@ -217,6 +219,7 @@ export interface ClientDetailsTabContentProps {
 
 export function ClientDetailsTabContent({
   id,
+  enforceQuickViewAccess = false,
   editedClient,
   tags,
   internalUsers,
@@ -261,11 +264,12 @@ export function ClientDetailsTabContent({
 }: ClientDetailsTabContentProps) {
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const { t } = useTranslation('msp/clients');
+  const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
 
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <fieldset disabled={editedClient.quickViewAccess?.canUpdate !== true} className="space-y-6 min-w-0">
+        <fieldset disabled={!quickViewCanUpdate} className="space-y-6 min-w-0">
           <TextDetailItem
             label={t('clientDetails.clientName', { defaultValue: 'Client name' })}
             value={editedClient.client_name}
@@ -718,7 +722,7 @@ export function ClientDetailsTabContent({
         <Button
           id="save-client-changes-btn"
           onClick={onSave}
-          disabled={isSaving || editedClient.quickViewAccess?.canUpdate !== true}
+          disabled={isSaving || !quickViewCanUpdate}
         >
           {isSaving
             ? t('common.actions.saving', { defaultValue: 'Saving...' })

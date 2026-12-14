@@ -1136,6 +1136,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
             content: (
               <ClientDetailsTabContent
                 id={id}
+                enforceQuickViewAccess
                 editedClient={editedClient}
                 tags={tags}
                 internalUsers={internalUsers}
