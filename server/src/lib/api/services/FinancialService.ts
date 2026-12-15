@@ -32,6 +32,7 @@ import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import {
@@ -748,6 +749,9 @@ export class FinancialService extends BaseService<ITransaction> {
         request.requested_amount
       ));
     } catch (error) {
+      if (isAlgaPayDelegationBlockedError(error)) {
+        throw new ConflictError(error.message);
+      }
       // The remote-affecting branch of credit application is gated by
       // accounting_integrations:remote_mutate inside the apply engine; surface
       // that denial as a 403 rather than an unhandled 500.

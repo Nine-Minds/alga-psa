@@ -9,6 +9,7 @@ import type {
 } from '@alga-psa/shared/lib/algapay';
 import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
+import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
 import { registerAlgaPayPublishHandlers } from './publishHandlers';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
@@ -32,6 +33,10 @@ export interface AlgaPayCommandHandlerContext {
 }
 
 export interface AlgaPayCommandExecutionResult {
+  outcome?: 'succeeded' | 'defer' | 'park' | 'cancelled';
+  errorCode?: string;
+  delayMs?: number;
+  detail?: string;
   delegationPatch?: AlgapayDelegationReconciliationPatch;
 }
 
@@ -281,6 +286,7 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
   if (!defaultServerRegistryInitialized) {
     defaultServerRegistryInitialized = true;
     registerAlgaPayPublishHandlers(defaultServerRegistry);
+    registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }

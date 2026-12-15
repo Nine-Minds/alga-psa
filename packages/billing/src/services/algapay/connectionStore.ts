@@ -41,7 +41,15 @@ export type AlgapayInvoiceDelegationInsert = Pick<
   Partial<
     Pick<
       AlgapayInvoiceDelegationRow,
-      'revision' | 'state' | 'remote_request_id' | 'hosted_url' | 'authority_expires_at' | 'writer_generation'
+      | 'revision'
+      | 'state'
+      | 'remote_request_id'
+      | 'hosted_url'
+      | 'authority_expires_at'
+      | 'writer_generation'
+      | 'effective_amount_minor'
+      | 'pending_amount_minor'
+      | 'coordination_state'
     >
   >;
 
@@ -53,7 +61,15 @@ export type AlgapayInvoiceDelegationInsert = Pick<
 export type AlgapayDelegationReconciliationPatch = Partial<
   Pick<
     AlgapayInvoiceDelegationRow,
-    'remote_request_id' | 'hosted_url' | 'revision' | 'state' | 'authority_expires_at' | 'writer_generation'
+    | 'remote_request_id'
+    | 'hosted_url'
+    | 'revision'
+    | 'state'
+    | 'authority_expires_at'
+    | 'writer_generation'
+    | 'effective_amount_minor'
+    | 'pending_amount_minor'
+    | 'coordination_state'
   >
 >;
 
@@ -272,20 +288,31 @@ function txFor(trx: Knex.Transaction, now: () => Date): AlgaPayConnectionTx {
       return rows as AlgapayMerchantMappingRow[];
     },
     async insertDelegation(tenant, values) {
+      const insertValues: Record<string, unknown> = { ...values, tenant };
+      if ('coordination_state' in values) {
+        insertValues.coordination_state =
+          values.coordination_state == null ? null : JSON.stringify(values.coordination_state);
+      }
       const [row] = await algapayTables(trx, tenant)
         .invoiceDelegations()
-        .insert({ ...values, tenant } as never)
+        .insert(insertValues as never)
         .returning('*');
       return row as AlgapayInvoiceDelegationRow;
     },
     async updateDelegationReconciliation(tenant, connectionId, delegationId, patch) {
-      const safePatch: AlgapayDelegationReconciliationPatch = {};
+      const safePatch: Record<string, unknown> = {};
       if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
       if ('hosted_url' in patch) safePatch.hosted_url = patch.hosted_url;
       if ('revision' in patch) safePatch.revision = patch.revision;
       if ('state' in patch) safePatch.state = patch.state;
       if ('authority_expires_at' in patch) safePatch.authority_expires_at = patch.authority_expires_at;
       if ('writer_generation' in patch) safePatch.writer_generation = patch.writer_generation;
+      if ('effective_amount_minor' in patch) safePatch.effective_amount_minor = patch.effective_amount_minor;
+      if ('pending_amount_minor' in patch) safePatch.pending_amount_minor = patch.pending_amount_minor;
+      if ('coordination_state' in patch) {
+        safePatch.coordination_state =
+          patch.coordination_state == null ? null : JSON.stringify(patch.coordination_state);
+      }
       const [row] = await algapayTables(trx, tenant)
         .invoiceDelegations()
         .where({ connection_id: connectionId, delegation_id: delegationId })

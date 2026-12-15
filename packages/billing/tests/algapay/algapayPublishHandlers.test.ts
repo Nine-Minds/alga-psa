@@ -202,6 +202,16 @@ describe('AlgaPay S7 publish handlers', () => {
         state: 'open',
         authority_expires_at: new Date('2027-01-02T12:00:00.000Z'),
         writer_generation: 2,
+        effective_amount_minor: 45000,
+        pending_amount_minor: null,
+        coordination_state: {
+          pending_action: null,
+          blocked_reason: null,
+          reconciliation_required: false,
+          remote_amount_paid_minor: 0,
+          remote_amount_remaining_minor: 45000,
+          last_reconciled_at: '2027-01-01T12:00:00.000Z',
+        },
       },
     });
   });
@@ -295,6 +305,16 @@ describe('AlgaPay S7 publish handlers', () => {
         state: 'open',
         authority_expires_at: new Date('2027-01-02T12:00:00.000Z'),
         writer_generation: 2,
+        effective_amount_minor: 45000,
+        pending_amount_minor: null,
+        coordination_state: {
+          pending_action: null,
+          blocked_reason: null,
+          reconciliation_required: false,
+          remote_amount_paid_minor: 0,
+          remote_amount_remaining_minor: 45000,
+          last_reconciled_at: '2027-01-01T12:00:00.000Z',
+        },
       },
     });
 

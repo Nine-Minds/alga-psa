@@ -43,6 +43,7 @@ import { resolveTemplatePrintSettingsFromAst } from '../../../lib/invoice-templa
 import DraftInvoiceDetailsCard, { type DraftInvoiceDetailsSummary } from './DraftInvoiceDetailsCard';
 import DraftInvoiceAdjustmentsCard from './DraftInvoiceAdjustmentsCard';
 import DraftInvoicePaymentsNotice from './DraftInvoicePaymentsNotice';
+import AlgaPayDelegationStatusBanner from './AlgaPayDelegationStatusBanner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -910,6 +911,16 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         ) : detailedInvoiceData && selectedTemplate ? (
           <>
             <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
+
+            {algaPayEnabled && isFinalized && invoiceId ? (
+              <AlgaPayDelegationStatusBanner
+                invoiceId={invoiceId}
+                isFinalized={isFinalized}
+                readOnly={readOnly}
+                refreshKey={previewRefreshCounter}
+                onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+              />
+            ) : null}
 
             {paymentLinkRefusal ? (
               <Alert variant="info" className="mb-4" id="invoice-payment-link-refusal">
