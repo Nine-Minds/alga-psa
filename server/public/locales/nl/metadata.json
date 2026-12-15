@@ -377,6 +377,9 @@
       "licenses": {
         "title": "Licenties",
         "detailTitle": "Licentie"
+      },
+      "checkouts": {
+        "title": "Uitgiften"
       }
     },
     "chat": {

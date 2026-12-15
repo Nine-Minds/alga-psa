@@ -2099,7 +2099,8 @@
       "updateAssets": "Autorisation refusée : impossible de mettre à jour les actifs",
       "readUsers": "Autorisation refusée : impossible de lire les utilisateurs",
       "readContacts": "Autorisation refusée : impossible de lire les contacts",
-      "readClients": "Autorisation refusée : impossible de lire les clients"
+      "readClients": "Autorisation refusée : impossible de lire les clients",
+      "readCheckouts": "Autorisation refusée : impossible de lire les attributions"
     },
     "asset": {
       "tagAlreadyExists": "Cette étiquette d’actif est déjà utilisée ou réservée. Scannez-la pour retrouver l’actif existant ou saisissez une autre étiquette.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Installé depuis la préparation",
       "staging_released": "Libéré de la préparation"
     }
+  },
+  "checkoutLedger": {
+    "title": "Attributions",
+    "description": "Toutes les attributions d'actifs, de licences et de stock : qui détient quoi, la date de restitution prévue et l'état d'acceptation.",
+    "filters": {
+      "itemKind": "Type d'élément",
+      "holderKind": "Type de détenteur",
+      "client": "Client",
+      "status": "Statut",
+      "acceptance": "Acceptation",
+      "from": "Attribué à partir du",
+      "to": "Attribué jusqu'au",
+      "clear": "Effacer les filtres",
+      "allItemKinds": "Tous les types d'élément",
+      "allHolderKinds": "Tous les types de détenteur",
+      "allClients": "Tous les clients",
+      "allStatuses": "Tous les statuts",
+      "allAcceptance": "Tous les états d'acceptation"
+    },
+    "itemKinds": {
+      "asset": "Actif",
+      "license": "Licence",
+      "product": "Produit"
+    },
+    "statuses": {
+      "open": "Ouvert",
+      "overdue": "En retard",
+      "closed": "Clôturé"
+    },
+    "columns": {
+      "item": "Élément",
+      "holder": "Détenteur",
+      "client": "Client",
+      "checkedOut": "Attribué le",
+      "due": "Échéance",
+      "checkedIn": "Restitué le",
+      "acceptance": "Acceptation",
+      "source": "Source",
+      "note": "Note",
+      "quantity": "Quantité",
+      "checkedOutBy": "Attribué par"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Aucune attribution n'a encore été enregistrée.",
+    "emptyFiltered": "Aucune attribution ne correspond à ces filtres.",
+    "loading": "Chargement des attributions…",
+    "loadError": "Impossible de charger le registre des attributions.",
+    "exportFailed": "Impossible d'exporter le registre des attributions.",
+    "exportTruncated": "Seules les {{cap}} premières attributions sur {{total}} ont été exportées. Affinez les filtres pour exporter le reste."
   }
 }

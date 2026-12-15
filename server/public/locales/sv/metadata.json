@@ -228,6 +228,9 @@
       "licenses": {
         "title": "Licenser",
         "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {

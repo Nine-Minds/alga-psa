@@ -5,6 +5,7 @@ import { TIER_FEATURES } from '@alga-psa/types';
 import { MSP_SUBMIT_PERMISSION_KEYS } from '../lib/service-requests/mspSubmitPermissions';
 import {
   Activity,
+  ArrowRightLeft,
   AtSign,
   Bell,
   BookOpen,
@@ -219,6 +220,8 @@ export const navigationSections: NavigationSection[] = [
           { name: 'Maintenance', translationKey: 'nav.assetsMaintenance', icon: Wrench, href: '/msp/assets/maintenance' },
           { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' },
           { name: 'Licenses', translationKey: 'nav.assetsLicenses', icon: FileKey, href: '/msp/assets/licenses' },
+          // Hidden in SidebarWithFeatureFlags unless `asset-checkout` is on.
+          { name: 'Checkouts', translationKey: 'nav.assetsCheckouts', icon: ArrowRightLeft, href: '/msp/assets/checkouts' },
           { name: 'Site audits', translationKey: 'nav.assetsAudits', icon: ClipboardCheck, href: '/msp/assets/audits' }
         ]
       },

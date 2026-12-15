@@ -406,6 +406,9 @@
       "licenses": {
         "title": "Licenças",
         "detailTitle": "Licença"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "createContact": {

@@ -2099,7 +2099,8 @@
       "updateAssets": "Permesso negato: impossibile aggiornare gli asset",
       "readUsers": "Autorizzazione negata: impossibile leggere gli utenti",
       "readContacts": "Autorizzazione negata: impossibile leggere i contatti",
-      "readClients": "Autorizzazione negata: impossibile leggere i clienti"
+      "readClients": "Autorizzazione negata: impossibile leggere i clienti",
+      "readCheckouts": "Autorizzazione negata: impossibile leggere le assegnazioni"
     },
     "asset": {
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Installato dalla predisposizione",
       "staging_released": "Rilasciato dalla predisposizione"
     }
+  },
+  "checkoutLedger": {
+    "title": "Assegnazioni",
+    "description": "Tutte le assegnazioni di asset, licenze e scorte: chi detiene cosa, quando è prevista la riconsegna e se è stata accettata.",
+    "filters": {
+      "itemKind": "Tipo di articolo",
+      "holderKind": "Tipo di assegnatario",
+      "client": "Cliente",
+      "status": "Stato",
+      "acceptance": "Accettazione",
+      "from": "Assegnato dal",
+      "to": "Assegnato fino al",
+      "clear": "Cancella filtri",
+      "allItemKinds": "Tutti i tipi di articolo",
+      "allHolderKinds": "Tutti i tipi di assegnatario",
+      "allClients": "Tutti i clienti",
+      "allStatuses": "Tutti gli stati",
+      "allAcceptance": "Tutti gli stati di accettazione"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Licenza",
+      "product": "Prodotto"
+    },
+    "statuses": {
+      "open": "Aperto",
+      "overdue": "Scaduto",
+      "closed": "Chiuso"
+    },
+    "columns": {
+      "item": "Articolo",
+      "holder": "Assegnatario",
+      "client": "Cliente",
+      "checkedOut": "Assegnato",
+      "due": "Scadenza",
+      "checkedIn": "Riconsegnato",
+      "acceptance": "Accettazione",
+      "source": "Origine",
+      "note": "Nota",
+      "quantity": "Quantità",
+      "checkedOutBy": "Assegnato da"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Non è ancora stata registrata alcuna assegnazione.",
+    "emptyFiltered": "Nessuna assegnazione corrisponde a questi filtri.",
+    "loading": "Caricamento delle assegnazioni…",
+    "loadError": "Impossibile caricare il registro delle assegnazioni.",
+    "exportFailed": "Impossibile esportare il registro delle assegnazioni.",
+    "exportTruncated": "Sono state esportate solo le prime {{cap}} assegnazioni su {{total}}. Restringi i filtri per esportare le altre."
   }
 }
