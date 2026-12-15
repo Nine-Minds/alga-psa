@@ -2862,6 +2862,8 @@
       "comment": {
         "heading": "Von der Asset-Regel dieses Zeitplans erfasste Geräte: {{total}}",
         "moreLines": "und {{total}} weitere, die mit diesem Ticket verknüpft sind",
+        "notLinked": "Zutreffend, aber nicht verknüpft, da die eigene Asset-Liste des Kunden bereits die {{cap}} Verknüpfungen dieses Tickets belegt: {{total}}",
+        "moreNotLinked": "und {{total}} weitere, die nicht verknüpft sind",
         "truncated": "Es trafen mehr Geräte zu, als ein Ticket verknüpfen kann ({{cap}}); grenzen Sie die Regel ein, wenn die übrigen ebenfalls Arbeit benötigen."
       }
     }

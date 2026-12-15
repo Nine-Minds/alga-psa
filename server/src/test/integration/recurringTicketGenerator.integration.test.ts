@@ -661,6 +661,46 @@ describe('recurring ticket generator (integration)', () => {
       expect(await linkedAssetIds(f, occurrence.ticket_id)).toEqual([fixedOnly, patchy].sort());
     });
 
+    it('names the matches the fixed list left no link for, instead of dropping them quietly', async () => {
+      // The boundary: a client whose own asset list already fills the ticket's 500 links. The rule's
+      // devices cannot be linked on top of them, so the note has to say which devices were matched and
+      // that they are not linked — otherwise the schedule reads as though nothing matched at all.
+      const { RECURRING_ASSET_RULE_LINK_CAP } = await import('@alga-psa/tickets/lib/recurring/assetRule');
+      const f = await createFixture();
+      const { definitionId, definitionClientId } = await createDefinition(f, { evaluatedThrough: '2026-02-28T12:00:00Z' });
+      const fixed = await insertTestAssets(db, Array.from({ length: RECURRING_ASSET_RULE_LINK_CAP }, (_, index) => ({
+        tenant: f.tenant,
+        asset_id: uuidv4(),
+        client_id: f.clientId,
+        asset_type: 'workstation',
+        asset_tag: `FIXED-${String(index).padStart(3, '0')}`,
+        name: `FIXED-${String(index).padStart(3, '0')}`,
+        status: 'active',
+      })));
+      await tenantDb(db, f.tenant).table('recurring_ticket_client_assets').insert(fixed.map((asset) => ({
+        tenant: f.tenant,
+        definition_client_id: definitionClientId,
+        asset_id: asset.asset_id,
+      })));
+      const patchy = await seedAsset(f, 'LAPTOP04', { pending_patches: 12 });
+      const alsoPatchy = await seedAsset(f, 'LAPTOP05', { pending_patches: 3 });
+      await applyRule(f, definitionId, { pending_patches_at_least: 1 });
+
+      await sweep(f, '2026-03-01T14:00:00Z');
+      const [occurrence] = await occurrences(f, definitionClientId);
+      expect(occurrence.status).toBe('created');
+      const linked = await linkedAssetIds(f, occurrence.ticket_id);
+      expect(linked).toHaveLength(RECURRING_ASSET_RULE_LINK_CAP);
+      expect(linked).not.toContain(patchy);
+      expect(linked).not.toContain(alsoPatchy);
+
+      const comment = await firstComment(f, occurrence.ticket_id);
+      expect(comment.markdown_content).toContain("Devices matched by this schedule's asset rule: 2");
+      expect(comment.markdown_content).toContain(`fills this ticket's ${RECURRING_ASSET_RULE_LINK_CAP} links: 2`);
+      expect(comment.markdown_content).toContain('LAPTOP04 (TAG-LAPTOP04) — pending patches: 12');
+      expect(comment.markdown_content).toContain('LAPTOP05 (TAG-LAPTOP05) — pending patches: 3');
+    }, 120_000);
+
     it('skips the occurrence with a reason when the rule matches nothing and it was asked to', async () => {
       const f = await createFixture();
       const { definitionId, definitionClientId } = await createDefinition(f, { evaluatedThrough: '2026-02-28T12:00:00Z' });

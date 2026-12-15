@@ -3008,6 +3008,8 @@
       "comment": {
         "heading": "Appareils retenus par la règle d'actifs de ce planning : {{total}}",
         "moreLines": "et {{total}} autres liés à ce ticket",
+        "notLinked": "Correspondants mais non liés, car la liste d'actifs propre au client occupe déjà les {{cap}} liens de ce ticket : {{total}}",
+        "moreNotLinked": "et {{total}} autres non liés",
         "truncated": "Plus d'appareils correspondaient qu'un ticket ne peut en lier ({{cap}}) ; restreignez la règle si les autres demandent aussi du travail."
       }
     }

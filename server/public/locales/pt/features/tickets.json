@@ -3008,6 +3008,8 @@
       "comment": {
         "heading": "Dispositivos selecionados pela regra de ativos desta agenda: {{total}}",
         "moreLines": "e mais {{total}} vinculados a este ticket",
+        "notLinked": "Correspondem, mas não foram vinculados, porque a própria lista de ativos do cliente já ocupa os {{cap}} vínculos deste ticket: {{total}}",
+        "moreNotLinked": "e mais {{total}} não vinculados",
         "truncated": "Corresponderam mais dispositivos do que um ticket vincula ({{cap}}); restrinja a regra se os demais também precisarem de trabalho."
       }
     }

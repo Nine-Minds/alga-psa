@@ -3008,6 +3008,8 @@
       "comment": {
         "heading": "Dispositivi selezionati dalla regola degli asset di questa pianificazione: {{total}}",
         "moreLines": "e altri {{total}} collegati a questo ticket",
+        "notLinked": "Corrispondenti ma non collegati, perché l'elenco di asset del cliente occupa già i {{cap}} collegamenti di questo ticket: {{total}}",
+        "moreNotLinked": "e altri {{total}} non collegati",
         "truncated": "Hanno corrisposto più dispositivi di quanti un ticket possa collegarne ({{cap}}); restringi la regola se anche gli altri richiedono lavoro."
       }
     }

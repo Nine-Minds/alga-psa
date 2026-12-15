@@ -2862,6 +2862,8 @@
       "comment": {
         "heading": "Enheter som schemats tillgångsregel valde ut: {{total}}",
         "moreLines": "och {{total}} till kopplade till det här ärendet",
+        "notLinked": "Matchar men kopplas inte, eftersom kundens egen tillgångslista redan fyller det här ärendets {{cap}} kopplingar: {{total}}",
+        "moreNotLinked": "och {{total}} till som inte kopplas",
         "truncated": "Fler enheter matchade än ett ärende kopplar ({{cap}}); snäva in regeln om även de övriga behöver åtgärd."
       }
     }

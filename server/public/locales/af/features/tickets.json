@@ -3008,6 +3008,8 @@
       "comment": {
         "heading": "Toestelle wat hierdie skedule se batereël gekies het: {{total}}",
         "moreLines": "en nog {{total}} wat aan hierdie kaartjie geskakel is",
+        "notLinked": "Voldoen maar nie geskakel nie, omdat die kliënt se eie batelys reeds hierdie kaartjie se {{cap}} skakels vul: {{total}}",
+        "moreNotLinked": "en nog {{total}} wat nie geskakel is nie",
         "truncated": "Meer toestelle het voldoen as wat een kaartjie skakel ({{cap}}); vernou die reël as die res ook werk nodig het."
       }
     }

@@ -3018,6 +3018,8 @@
       "comment": {
         "heading": "Urządzenia wybrane przez regułę zasobów tego harmonogramu: {{total}}",
         "moreLines": "oraz {{total}} więcej powiązanych z tym zgłoszeniem",
+        "notLinked": "Dopasowane, ale niepowiązane, ponieważ własna lista zasobów klienta zajmuje już {{cap}} powiązań tego zgłoszenia: {{total}}",
+        "moreNotLinked": "oraz {{total}} więcej niepowiązanych",
         "truncated": "Dopasowano więcej urządzeń, niż jedno zgłoszenie może powiązać ({{cap}}); zawęź regułę, jeśli pozostałe także wymagają pracy."
       }
     }

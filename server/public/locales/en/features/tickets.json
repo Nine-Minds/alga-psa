@@ -3008,6 +3008,8 @@
       "comment": {
         "heading": "Devices matched by this schedule's asset rule: {{total}}",
         "moreLines": "and {{total}} more linked to this ticket",
+        "notLinked": "Matched but not linked, because the client's own asset list already fills this ticket's {{cap}} links: {{total}}",
+        "moreNotLinked": "and {{total}} more not linked",
         "truncated": "More devices matched than one ticket links ({{cap}}); narrow the rule if the rest also need work."
       }
     }

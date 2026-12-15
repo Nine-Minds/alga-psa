@@ -7,6 +7,7 @@ import {
   type AssetSummaryTranslate,
 } from '@alga-psa/shared/lib/assets/assetConditionsSchema';
 import { createTicketRichTextParagraph } from '../ticketRichText';
+import { RECURRING_ASSET_RULE_LINK_CAP } from './assetRule';
 
 /**
  * The device list a rule-driven recurring ticket opens with: which devices matched, and the reading
@@ -19,11 +20,17 @@ import { createTicketRichTextParagraph } from '../ticketRichText';
 export const ASSET_RULE_COMMENT_MAX_LINES = 50;
 
 export interface AssetRuleCommentInput {
-  /** The matched devices, already capped to what the ticket links. */
+  /** The matched devices the ticket links. */
   assets: readonly AssetConditionSignalRecord[];
+  /**
+   * Matched devices the ticket could not link, because the client's fixed asset list already fills the
+   * {@link RECURRING_ASSET_RULE_LINK_CAP} links. Named all the same: a match the ticket says nothing
+   * about is a match nobody acts on.
+   */
+  unlinkedAssets?: readonly AssetConditionSignalRecord[];
   /** The signals the rule matched on, so each line says why that device is listed. */
   fields: ReadonlyArray<keyof AssetConditionSignals>;
-  /** More devices matched than were linked: the ticket is a sample, and says so. */
+  /** The match read stopped at the cap: more devices match than were even looked at. */
   truncated: boolean;
   /**
    * The tenant's own `t`, bound to `features/tickets`. Absent on a caller with no locale to honour
@@ -52,24 +59,43 @@ export function buildAssetRuleCommentText(input: AssetRuleCommentInput): string 
   const t = translator(input.translate);
   const summaryTranslate: AssetSummaryTranslate = (key, defaultValue, params) =>
     t(`recurring.assetRule.summary.${key}`, defaultValue, params);
+  const describe = (asset: AssetConditionSignalRecord) =>
+    formatAssetConditionSummary(asset, { fields: input.fields, translate: summaryTranslate });
+  const unlinkedAssets = input.unlinkedAssets ?? [];
 
   const lines: string[] = [
     t('recurring.assetRule.comment.heading', 'Devices matched by this schedule\'s asset rule: {{total}}', {
-      total: input.assets.length,
+      total: input.assets.length + unlinkedAssets.length,
     }),
   ];
-  for (const asset of input.assets.slice(0, ASSET_RULE_COMMENT_MAX_LINES)) {
-    lines.push(formatAssetConditionSummary(asset, { fields: input.fields, translate: summaryTranslate }));
-  }
-  const hidden = input.assets.length - ASSET_RULE_COMMENT_MAX_LINES;
+  const listed = input.assets.slice(0, ASSET_RULE_COMMENT_MAX_LINES);
+  for (const asset of listed) lines.push(describe(asset));
+  const hidden = input.assets.length - listed.length;
   if (hidden > 0) {
     lines.push(t('recurring.assetRule.comment.moreLines', 'and {{total}} more linked to this ticket', { total: hidden }));
   }
+
+  // The devices the links had no room for, under their own heading so the list never implies they are
+  // linked. They share the line budget with the linked ones: this is a ticket, not a report.
+  if (unlinkedAssets.length > 0) {
+    lines.push(t(
+      'recurring.assetRule.comment.notLinked',
+      'Matched but not linked, because the client\'s own asset list already fills this ticket\'s {{cap}} links: {{total}}',
+      { cap: RECURRING_ASSET_RULE_LINK_CAP, total: unlinkedAssets.length }
+    ));
+    const listedUnlinked = unlinkedAssets.slice(0, Math.max(0, ASSET_RULE_COMMENT_MAX_LINES - listed.length));
+    for (const asset of listedUnlinked) lines.push(describe(asset));
+    const hiddenUnlinked = unlinkedAssets.length - listedUnlinked.length;
+    if (hiddenUnlinked > 0) {
+      lines.push(t('recurring.assetRule.comment.moreNotLinked', 'and {{total}} more not linked', { total: hiddenUnlinked }));
+    }
+  }
+
   if (input.truncated) {
     lines.push(t(
       'recurring.assetRule.comment.truncated',
       'More devices matched than one ticket links ({{cap}}); narrow the rule if the rest also need work.',
-      { cap: input.assets.length }
+      { cap: RECURRING_ASSET_RULE_LINK_CAP }
     ));
   }
   return lines.join('\n');
@@ -86,7 +112,7 @@ export async function insertAssetRuleComment(
   ticketId: string,
   input: AssetRuleCommentInput
 ): Promise<void> {
-  if (input.assets.length === 0) return;
+  if (input.assets.length === 0 && (input.unlinkedAssets?.length ?? 0) === 0) return;
   const text = buildAssetRuleCommentText(input);
   const now = new Date().toISOString();
   const generated = await trx.raw('SELECT gen_random_uuid() AS comment_id, gen_random_uuid() AS thread_id');

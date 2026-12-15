@@ -435,7 +435,12 @@ async function generateOccurrence(args: {
   // links. The fixed list is a deliberate choice by a human, so it keeps its place when the cap bites.
   const ruleAssetIds = (ruleMatch?.assets ?? []).map((asset) => asset.asset_id);
   const assetIds = [...new Set([...fixedAssetIds, ...ruleAssetIds])].slice(0, RECURRING_ASSET_RULE_LINK_CAP);
-  const linkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => assetIds.includes(asset.asset_id));
+  const linked = new Set(assetIds);
+  const linkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => linked.has(asset.asset_id));
+  // A fixed list long enough to fill the cap on its own leaves the rule's devices outside the ticket's
+  // links. They are what the ticket is about, so the note still names them and says they are unlinked —
+  // dropping them silently would make the schedule look as though nothing matched.
+  const unlinkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => !linked.has(asset.asset_id));
 
   const contact = definitionClient.contact_id
     ? await db.table('contacts').where({ contact_name_id: definitionClient.contact_id }).first('full_name')
@@ -473,11 +478,12 @@ async function generateOccurrence(args: {
   });
 
   // 4. What the rule found, on the ticket itself: which devices and the reading that selected them.
-  if (ruleMatch && linkedRuleAssets.length > 0) {
+  if (ruleMatch && ruleMatch.assets.length > 0) {
     await insertAssetRuleComment(trx, tenant, ticketId, {
       assets: linkedRuleAssets,
+      unlinkedAssets: unlinkedRuleAssets,
       fields: ruleMatch.fields,
-      truncated: ruleMatch.truncated || linkedRuleAssets.length < ruleAssetIds.length,
+      truncated: ruleMatch.truncated,
       translate: options.translate,
     });
   }
