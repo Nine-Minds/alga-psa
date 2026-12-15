@@ -180,6 +180,14 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
+// Forwarded exports may spend an hour capturing files on the server. The
+// 65-minute completion watchdog must finish before this activity times out.
+const TENANT_EXPORT_JOB = 'tenant_export';
+const tenantExportActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '70m',
+  retry: { maximumAttempts: 1 },
+});
+
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -310,7 +318,9 @@ export async function genericJobWorkflow(
           ? migrationPullActivities
           : jobName === MIGRATION_APPLY_JOB
             ? migrationApplyActivities
-            : activities;
+            : jobName === TENANT_EXPORT_JOB
+              ? tenantExportActivities
+              : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

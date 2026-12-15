@@ -220,7 +220,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // plain-Node-ESM worker cannot load, so they run server-side: forward the job to
   // the server (which has them registered via registerAllHandlers) over the event
   // bus and let a subscriber execute the real handler for the tenant.
-  const forwardJobToServer = (jobName: string, options?: { strict: boolean }) =>
+  const forwardJobToServer = (jobName: string, options?: { strict: boolean; timeoutMs?: number }) =>
     async (jobId: string, data: Record<string, unknown>) => {
       const tenantId = (data?.tenantId as string) ?? SYSTEM_TENANT_ID;
       const executionId = String(data?.jobExecutionId ?? '');
@@ -263,7 +263,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
           executionId,
           data: data ?? {},
         },
-      }, options);
+      }, options ? { strict: options.strict } : undefined);
       // Redis publication is only a handoff. The server subscriber writes a
       // serverExecution outcome after its registered handler has actually
       // returned, so Temporal must wait for that durable completion signal.
@@ -289,7 +289,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
                 : typeof metadata?.error === 'string' ? metadata.error : undefined,
             };
           },
-        ), executionId);
+        ), executionId, { timeoutMs: options?.timeoutMs });
       } catch (error) {
         if (error instanceof Error && error.message.startsWith('Timed out waiting for the application server')) {
           await failForwardedJobOnTimeout(
@@ -302,7 +302,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
         throw error;
       }
     };
-  const registerForwardedJobHandler = (jobName: string, options?: { strict: boolean }) => {
+  const registerForwardedJobHandler = (jobName: string, options?: { strict: boolean; timeoutMs?: number }) => {
     forwardedJobHandlers.add(jobName);
     registerJobHandlerForActivities(jobName, forwardJobToServer(jobName, options));
   };
@@ -339,8 +339,9 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // A tenant data export reads the workspace through the server's own
   // extractors (server/src/lib/migrations/workspaceExport), which reach
   // src-consumed vertical packages this plain-Node-ESM worker cannot load, so
-  // Temporal forwards it the way AMP apply was forwarded before it went native.
-  registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true });
+  // Give the server its full one-hour budget plus time to persist completion.
+  // The matching activity and workflow budgets must outlive this wait.
+  registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true, timeoutMs: 65 * 60 * 1000 });
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
     const activity = Context.current();

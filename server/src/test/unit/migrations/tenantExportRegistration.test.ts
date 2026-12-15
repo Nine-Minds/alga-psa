@@ -24,6 +24,6 @@ describe('tenant_export handler registration', () => {
   it('is forwarded strictly from the Temporal worker', () => {
     const source = read('../ee/temporal-workflows/src/activities/job-activities.ts');
     expect(source).toContain(`const TENANT_EXPORT_JOB = '${TENANT_EXPORT_JOB_NAME}'`);
-    expect(source).toContain('registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true })');
+    expect(source).toContain('registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true, timeoutMs: 65 * 60 * 1000 })');
   });
 });

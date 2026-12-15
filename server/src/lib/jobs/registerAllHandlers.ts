@@ -597,6 +597,7 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 1 },
       timeoutMs: 3600000, // 1 hour for a whole book of business with files
+      workflowExecutionTimeoutMs: 75 * 60 * 1000, // forwarded completion plus workflow bookkeeping
     },
     registerOpts
   );

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
-  wait: vi.fn(async () => undefined),
+  wait: vi.fn(async (..._args: any[]) => undefined),
   prepare: vi.fn(async () => undefined),
   pull: vi.fn(async (..._args: any[]) => undefined),
   apply: vi.fn(async (..._args: any[]) => undefined),
@@ -226,5 +226,31 @@ describe('migration_pull in the Temporal worker', () => {
     await initializeJobHandlersForWorker();
     mocks.pull.mockRejectedValueOnce(new Error('The source did not answer in time'));
     await expect(executeJobHandler(pullInput('pull'))).rejects.toThrow('The source did not answer in time');
+  });
+});
+
+
+describe('tenant_export forwarded execution', () => {
+  afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
+
+  it('waits for an export beyond the generic nine-minute deadline', async () => {
+    await initializeJobHandlersForWorker();
+    vi.useFakeTimers();
+    const { waitForForwardedJobCompletion } = await vi.importActual<typeof import('@alga-psa/jobs/lib/forwardedJobCompletion')>('@alga-psa/jobs/lib/forwardedJobCompletion');
+    let completed = false;
+    mocks.wait.mockImplementationOnce(async (_read, executionId, options) => {
+      await waitForForwardedJobCompletion(async () => ({
+        executionId, status: completed ? 'completed' : 'processing',
+      }), executionId, options);
+    });
+    const executionId = randomUUID();
+    const pending = executeJobHandler({ jobName: 'tenant_export', jobId: randomUUID(), tenantId: randomUUID(), jobExecutionId: executionId, data: { exportJobId: randomUUID() } });
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+    expect(mocks.wait).toHaveBeenCalledWith(expect.any(Function), executionId, { timeoutMs: 65 * 60 * 1000 });
+    completed = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await pending).toEqual({ success: true });
+    expect(mocks.publish).toHaveBeenCalledOnce();
+    expect(mocks.publish.mock.calls[0][1]).toEqual({ strict: true });
   });
 });
