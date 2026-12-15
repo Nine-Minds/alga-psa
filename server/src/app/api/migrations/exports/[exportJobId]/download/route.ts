@@ -75,13 +75,18 @@ export async function GET(
 
     let stream: Readable;
     try {
-      stream = await new StorageService().getFileReadStream(artifact.fileId);
+      stream = await new StorageService().getTenantExportArtifactReadStream(artifact.fileId, exportJobId, artifact.kind);
     } catch {
       return failure(410, 'EXPORT_ARTIFACT_UNAVAILABLE');
     }
     // Attribution is part of the export's record, so it is written before the
     // first byte leaves rather than after a download the client may abandon.
-    await repository.recordDownload(exportJobId, artifact.kind, user.user_id);
+    try {
+      await repository.recordDownload(exportJobId, artifact.kind, user.user_id);
+    } catch (error) {
+      stream.destroy();
+      throw error;
+    }
     if (request.signal.aborted) stream.destroy();
     else request.signal.addEventListener('abort', () => stream.destroy(), { once: true });
 

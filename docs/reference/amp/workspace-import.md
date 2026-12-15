@@ -129,6 +129,13 @@ Stored artifacts are product output, not tenant content: their file-store rows c
 (`PRODUCT_ARTIFACTS`), and the estimate does not count their bytes. Without that, each export would
 embed the ones before it.
 
+The marker also keeps these files out of generic download, stream, seekable-input,
+metadata and delete APIs. Export downloads go through the export route, which checks
+internal-user permission, tenant, same origin and expiry, binds the stored file to the
+export job and format, and writes an audit record before returning bytes. Even a user
+who knows the underlying file ID must use that route. Retention has a separate cleanup
+path; it does not publish a document-deletion event.
+
 Text cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with an
 apostrophe, so no spreadsheet executes exported text. Numbers the writer formats itself — a
 minor-unit money column and the decimal column beside it — are written as numbers, negative amounts

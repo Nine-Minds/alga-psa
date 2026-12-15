@@ -161,9 +161,9 @@ export async function startTenantExport(input: {
 
   // The export must run on the same edition-aware runner that registers its
   // worker handler: pg-boss on CE, Temporal on EE.
-  await initializeJobRunner();
-  const runner = await getJobRunner();
   try {
+    await initializeJobRunner();
+    const runner = await getJobRunner();
     const scheduled = await runner.scheduleJob(TENANT_EXPORT_JOB_NAME, {
       tenantId: tenant,
       metadata: { user_id: userId, exportJobId: record.exportJobId },
@@ -175,7 +175,8 @@ export async function startTenantExport(input: {
     }
     await repository.linkRunner(record.exportJobId, scheduled.jobId);
   } catch (error) {
-    // Nothing can have run yet, so the slot is ours to give back.
+    // Includes runner startup failures. Release only a still-queued row;
+    // a worker that already claimed it owns its lifecycle from that point.
     await repository.releaseUnscheduled(record.exportJobId);
     throw error;
   }

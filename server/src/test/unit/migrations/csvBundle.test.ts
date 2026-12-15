@@ -77,6 +77,22 @@ afterEach(async () => {
 });
 
 describe('CSV bundle layout', () => {
+  it.each([false, true])('preserves business paths when includeFiles is %s', async (includeFiles) => {
+    const entities = ['document_folders', 'document_folder_rules', 'software_installations'] as const;
+    const rows = Object.fromEntries(entities.map(entity => [entity, [
+      { package_record_id: `${entity}:1`, path: '/Customers/Archive' },
+    ]])) as unknown as AmpPackageRows;
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles, manifest });
+    try {
+      for (const entity of entities) {
+        const [header, record] = parseCsv(await entryText(bundle.path, `${entity}.csv`));
+        expect(record[header.indexOf('path')]).toBe('/Customers/Archive');
+      }
+    } finally {
+      await bundle.dispose();
+    }
+  });
+
   it('writes one CSV per non-empty entity and none for empty ones', async () => {
     const bundle = await writeCsvBundle({ rows: baseRows(), attachments: [], includeFiles: false, manifest });
     try {

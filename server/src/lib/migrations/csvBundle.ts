@@ -311,9 +311,11 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
         const bytes = byteColumns.length ? bytesByOwner.get(String(record.package_record_id)) : undefined;
         await writer.writeRow(
           columns.map(column => {
-            if (column === 'path') return bytes?.name ?? null;
-            if (column === 'sha256') return bytes?.staged.sha256 ?? null;
-            if (column === 'byte_size') return bytes?.staged.size ?? null;
+            if (byteColumns.includes(column)) {
+              if (column === 'path') return bytes?.name ?? null;
+              if (column === 'sha256') return bytes?.staged.sha256 ?? null;
+              if (column === 'byte_size') return bytes?.staged.size ?? null;
+            }
             const minorColumn = decimals.get(column);
             if (minorColumn) {
               const amount = record[minorColumn];

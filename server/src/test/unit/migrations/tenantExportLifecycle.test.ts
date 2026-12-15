@@ -70,6 +70,16 @@ const row = (exportJobId: string) =>
   fixture.sqlite.prepare('SELECT * FROM tenant_export_jobs WHERE export_job_id = ?').get(exportJobId) as Record<string, string>;
 
 describe('a running export and the recovery that may outlive it', () => {
+  it('releases an unscheduled slot but never deletes a claimed worker row', async () => {
+    const first = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
+    await repository.releaseUnscheduled(first.exportJobId);
+    expect(await repository.get(first.exportJobId)).toBeNull();
+    const retry = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
+    expect(await repository.claim(retry.exportJobId, 'runner-1')).toBe(true);
+    await repository.releaseUnscheduled(retry.exportJobId);
+    expect((await repository.get(retry.exportJobId))?.state).toBe('running');
+  });
+
   it('lets exactly one attempt finish the row', async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
     expect(await repository.claim(record.exportJobId, 'runner-1')).toBe(true);

@@ -96,6 +96,13 @@ function changeFileExtension(filename: string, newExtension: string): string {
   }
   return `${nameParts.join('.')}.${newExtension}`;
 }
+
+/** Export packages have their own permission, expiry and download audit boundary. */
+function assertOrdinaryFile(file: FileStore): void {
+  if (file.metadata?.alga_artifact === 'tenant-export') {
+    throw new Error('Tenant export artifacts require the export download route');
+  }
+}
  
 export class StorageService {
   async getFileReadStream(fileId: string, range?: { start: number; end: number }): Promise<Readable> {
@@ -104,9 +111,26 @@ export class StorageService {
     if (!file) {
       throw new Error('File not found');
     }
+    assertOrdinaryFile(file);
 
     const provider = await StorageProviderFactory.createProvider();
     return provider.getReadStream(file.storage_path, range);
+  }
+
+  /**
+   * Only for the export route after it authorizes the user and checks the job's
+   * state/expiry. Bind the file to that job and format as well as the tenant
+   * context; generic file APIs must never opt into this access path.
+   */
+  async getTenantExportArtifactReadStream(fileId: string, exportJobId: string, kind: 'amp' | 'csv'): Promise<Readable> {
+    const { knex } = await createTenantKnex();
+    const file = await FileStoreModel.findById(knex, fileId);
+    if (!file || file.metadata?.alga_artifact !== 'tenant-export'
+      || file.metadata.export_job_id !== exportJobId || file.metadata.artifact_kind !== kind) {
+      throw new Error('Export artifact not found');
+    }
+    const provider = await StorageProviderFactory.createProvider();
+    return provider.getReadStream(file.storage_path);
   }
     /**
      * Seekable location of a stored file for external tools (ffmpeg): an absolute path (local)
@@ -118,6 +142,7 @@ export class StorageService {
       if (!file) {
         throw new Error('File not found');
       }
+      assertOrdinaryFile(file);
       const provider = await StorageProviderFactory.createProvider();
       if (!provider.getSeekableInput) {
         throw new Error('Storage provider does not support seekable input');
@@ -568,6 +593,7 @@ export class StorageService {
             if (!fileRecord) {
                 throw new Error('File not found');
             }
+            assertOrdinaryFile(fileRecord);
 
             // Get storage provider
             const provider = await StorageProviderFactory.createProvider();
@@ -642,6 +668,7 @@ export class StorageService {
         if (!fileRecord) {
             throw new Error('File not found');
         }
+        assertOrdinaryFile(fileRecord);
 
         // Get storage provider
         const provider = await StorageProviderFactory.createProvider();
@@ -719,6 +746,7 @@ export class StorageService {
         if (!file) {
           throw new Error('File not found');
         }
+        assertOrdinaryFile(file);
         return file;
       } catch (error) {
         throw new Error('Failed to get file metadata: ' + (error as Error).message);
@@ -728,6 +756,9 @@ export class StorageService {
     static async updateFileMetadata(fileId: string, metadata: Record<string, unknown>): Promise<void> {
       try {
         const { knex } = await createTenantKnex();
+        const file = await FileStoreModel.findById(knex, fileId);
+        if (!file) throw new Error('File not found');
+        assertOrdinaryFile(file);
         await FileStoreModel.updateMetadata(knex, fileId, metadata);
       } catch (error) {
         throw new Error('Failed to update file metadata: ' + (error as Error).message);
