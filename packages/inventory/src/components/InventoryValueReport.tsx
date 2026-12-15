@@ -13,6 +13,7 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 import { downloadCsv } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
+import { isReportAccessRefusal } from '@alga-psa/reporting/catalog/reportRefusal';
 import { Download } from 'lucide-react';
 import {
   inventoryValueDetailReport,
@@ -20,6 +21,7 @@ import {
   type InventoryValueDetailRow,
 } from '../actions/inventoryReportingActions';
 import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
+import InventoryReportNoAccess from './InventoryReportNoAccess';
 import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventoryValueCsv';
 
 /**
@@ -39,6 +41,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   const { formatCurrency } = useFormatters();
   const [report, setReport] = useState<InventoryValueDetailReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
   const hosted = hostedRange !== undefined;
 
   const money = useCallback(
@@ -50,11 +53,20 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
     setLoading(true);
     try {
       const result = await inventoryValueDetailReport();
+      // A refusal from the report catalog stands in place of the report, with its own sentence: telling a
+      // viewer who was refused that there is "no stock on hand" is a false statement about their shelves.
+      // An ordinary failure stays a toast, over whatever the screen already holds.
+      if (isReportAccessRefusal(result)) {
+        setReport(null);
+        setNoAccess(getErrorMessage(result));
+        return;
+      }
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setReport(null);
         toast.error(getErrorMessage(result));
         return;
       }
+      setNoAccess(null);
       setReport(result);
     } catch (error: any) {
       toast.error(error?.message || t('inventoryValue.runFailed', "Couldn't run the inventory value report."));
@@ -180,6 +192,14 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
   const emptyMessage = t('inventoryValue.empty', 'No stock on hand.');
 
+  if (noAccess) {
+    return (
+      <div className={hosted ? '' : 'p-6'} id="inventory-value-report-page">
+        <InventoryReportNoAccess id="inventory-value-no-access" message={noAccess} />
+      </div>
+    );
+  }
+
   return (
     <div className={hosted ? 'space-y-5' : 'space-y-5 p-6'} id="inventory-value-report-page">
       {hosted ? null : (
@@ -209,12 +229,14 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       )}
 
       {report ? (
-        <>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3" id="inventory-value-totals">
-            {report.totals.length === 0 ? (
-              <div className="rounded border border-[rgb(var(--color-border-200))] p-3 text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</div>
-            ) : (
-              report.totals.map((total) => (
+        // Totals are derived from the rows, so with no stock there is nothing to total: one sentence,
+        // not an empty tile above an empty table.
+        rows.length === 0 ? (
+          <p className="text-sm text-[rgb(var(--color-text-500))]" id="inventory-value-empty">{emptyMessage}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3" id="inventory-value-totals">
+              {report.totals.map((total) => (
                 <div className="rounded border border-[rgb(var(--color-border-200))] p-3" key={total.currency_code}>
                   <div className="text-xs text-[rgb(var(--color-text-500))]">
                     {t('inventoryValue.totalForCurrency', 'Stock value ({{currency}})', {
@@ -228,16 +250,12 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
                     {t('inventoryValue.unitsOnHand', '{{count}} on hand', { count: total.quantity })}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
 
-          {rows.length === 0 ? (
-            <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</p>
-          ) : (
             <DataTable id="inventory-value-table" data={rows} columns={columns} />
-          )}
-        </>
+          </>
+        )
       ) : loading ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">{t('inventoryValue.loading', 'Loading inventory value…')}</p>
       ) : (
