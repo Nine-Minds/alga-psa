@@ -642,7 +642,7 @@
     "owner": "Eienaar",
     "recipientSkipped": "’n Ontvanger is oorgeslaan: {{reason}}",
     "sendNowQueued": "Die verslag word nou gestuur.",
-    "deleteTitle": "Vee hierdie geskeduleerde verslag uit?",
+    "deleteTitle": "Skrap hierdie geskeduleerde verslag?",
     "deleteMessage": "Dit sal nie meer per e-pos gestuur word nie. Die uitvoeringsgeskiedenis word ook verwyder.",
     "defaultName": "{{report}}-opsomming",
     "status": {
@@ -699,15 +699,15 @@
       "weekday": "Dag van die week",
       "monthDay": "Dag van die maand",
       "sendTime": "Stuurtyd",
-      "range": "Tydperk gedek",
+      "range": "Gedekte tydperk",
       "noRange": "Hierdie verslag dek alle aktiewe werk en gebruik geen datumreeks nie.",
       "client": "Kliënt",
       "internalRecipients": "Interne ontvangers",
       "internalRecipientsHint": "Slegs gebruikers wat self hierdie verslag mag sien, kan bygevoeg word.",
       "noEligibleUsers": "Geen gebruiker in hierdie werkruimte mag hierdie verslag ontvang nie.",
-      "contactRecipients": "Kliëntkontakte",
-      "noContacts": "Kies ’n kliënt om kontakte te kies.",
-      "contactsNotAllowed": "Hierdie verslag mag nie met kliëntkontakte gedeel word nie.",
+      "contactRecipients": "Kliëntkontakpersone",
+      "noContacts": "Kies eers ’n kliënt om kontakpersone te kies.",
+      "contactsNotAllowed": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
       "formats": "Aanhegsels",
       "includeLink": "Sluit ’n skakel na die huidige verslag in (slegs interne ontvangers)"
     },
@@ -718,7 +718,7 @@
       "pause": "Onderbreek",
       "resume": "Hervat",
       "edit": "Wysig",
-      "delete": "Vee uit"
+      "delete": "Skrap"
     },
     "pausedReason": {
       "manual": "Handmatig onderbreek",
@@ -737,10 +737,10 @@
       "saveFailed": "Die skedule kon nie gestoor word nie.",
       "recipientRefused": "’n Ontvanger kan nie hierdie verslag ontvang nie: {{reason}}",
       "notOwner": "Slegs die skedule se eienaar of ’n administrateur kan dit verander.",
-      "cannotRead": "U het nie toestemming om verslae te sien nie.",
+      "cannotRead": "U het nie toestemming om verslae te bekyk nie.",
       "cannotCreate": "U het nie toestemming om verslae te skeduleer nie.",
       "cannotUpdate": "U het nie toestemming om geskeduleerde verslae te verander nie.",
-      "cannotDelete": "U het nie toestemming om geskeduleerde verslae uit te vee nie.",
+      "cannotDelete": "U het nie toestemming om geskeduleerde verslae te skrap nie.",
       "notFound": "Daardie skedule bestaan nie meer nie.",
       "notAvailable": "Daardie skedule is nie vir u beskikbaar nie.",
       "invalidPayload": "Hierdie skedule is onvolledig: {{detail}}",
@@ -757,19 +757,19 @@
       "productNotIncluded": "Hierdie verslag is nie deel van die werkruimte se produk nie.",
       "tierNotIncluded": "Hierdie verslag is nie by die werkruimte se plan ingesluit nie.",
       "clientNotInScope": "Daardie kliënt val buite hul kliënttoegang.",
-      "clientNarrowedUser": "Hierdie verslag dek die hele werkruimte, wat hul kliënttoegang nie dek nie."
+      "clientNarrowedUser": "Hierdie verslag dek die hele werkruimte, maar hul kliënttoegang dek dit nie."
     },
     "recipientRefusal": {
       "userMissing": "Daardie gebruiker bestaan nie meer nie.",
       "userNoEmail": "Daardie gebruiker het geen e-posadres nie.",
-      "contactMissing": "Daardie kontak bestaan nie meer nie.",
-      "contactInactive": "Daardie kontak is onaktief.",
-      "contactNoEmail": "Daardie kontak het geen e-posadres nie.",
-      "contactOtherClient": "Daardie kontak behoort aan ’n ander kliënt as die verslag.",
-      "notShareable": "Hierdie verslag mag nie met kliëntkontakte gedeel word nie.",
-      "financialReport": "’n Finansiële verslag word nooit per e-pos aan kliëntkontakte gestuur nie.",
-      "notificationDisabled": "Geskeduleerde verslag-e-posse is vir hierdie werkruimte afgeskakel.",
-      "notificationOptedOut": "Daardie ontvanger het geskeduleerde verslag-e-posse op hul profiel afgeskakel.",
+      "contactMissing": "Daardie kontakpersoon bestaan nie meer nie.",
+      "contactInactive": "Daardie kontakpersoon is onaktief.",
+      "contactNoEmail": "Daardie kontakpersoon het geen e-posadres nie.",
+      "contactOtherClient": "Daardie kontakpersoon behoort aan ’n ander kliënt as die verslag.",
+      "notShareable": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
+      "financialReport": "’n Finansiële verslag word nooit per e-pos aan kliëntkontakpersone gestuur nie.",
+      "notificationDisabled": "E-posboodskappe vir geskeduleerde verslae is in hierdie werkruimte afgeskakel.",
+      "notificationOptedOut": "Daardie ontvanger het e-posboodskappe vir geskeduleerde verslae op hul profiel afgeskakel.",
       "sendFailed": "Die boodskap kon nie afgelewer word nie."
     },
     "runError": {
@@ -783,8 +783,8 @@
       "unknownCause": "geen rede verskaf nie"
     },
     "rosterScope": {
-      "self": "Hierdie verslag dek slegs die skedule se eienaar se werk.",
-      "managed": "Hierdie verslag dek die skedule se eienaar en die mense wat hulle bestuur."
+      "self": "Hierdie verslag dek slegs die werk van die skedule se eienaar.",
+      "managed": "Hierdie verslag dek die skedule se eienaar en die mense wat deur die eienaar bestuur word."
     }
   }
 }
