@@ -426,18 +426,25 @@ export function AssetDetailScreen({ route, navigation }: Props) {
             {asset.asset_type ? <FieldRow label={t("identity.type", "Type")} value={asset.asset_type} /> : null}
             {asset.client_name ? <FieldRow label={t("identity.client", "Client")} value={asset.client_name} /> : null}
             {/* FR-C6: who has the device, read-only on mobile. A shared
-                workspace has users rather than one assignee, so it shows the
-                workspace instead. */}
+                workspace has users rather than one assignee, so its row is
+                shown in addition to the holder line, never instead of it.
+                Once the ledger read returns, the holder line always renders
+                (the Check in button below depends on that). If the read
+                failed, a shared workspace shows only its row; other assets
+                fall back to the legacy "Assigned to" line. */}
             {asset.group?.kind === "shared_workspace" ? (
               <FieldRow
                 label={t("identity.sharedWorkspace", "Shared workspace")}
                 value={asset.group.name}
               />
-            ) : checkout === undefined ? (
-              <FieldRow
-                label={t("identity.assignedTo", "Assigned to")}
-                value={asset.contact_name || t("identity.unassigned", "Unassigned")}
-              />
+            ) : null}
+            {checkout === undefined ? (
+              asset.group?.kind === "shared_workspace" ? null : (
+                <FieldRow
+                  label={t("identity.assignedTo", "Assigned to")}
+                  value={asset.contact_name || t("identity.unassigned", "Unassigned")}
+                />
+              )
             ) : checkout === null ? (
               <FieldRow
                 testID="asset-holder"
@@ -519,7 +526,7 @@ export function AssetDetailScreen({ route, navigation }: Props) {
                 </PrimaryButton>
               </View>
             </View>
-            {features.assetsUpdate && checkout ? (
+            {features.assetsUpdate && checkout !== undefined && checkout !== null ? (
               <PrimaryButton
                 testID="asset-checkin"
                 onPress={() => {

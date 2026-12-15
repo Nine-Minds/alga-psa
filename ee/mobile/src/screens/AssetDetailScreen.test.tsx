@@ -546,6 +546,49 @@ describe("AssetDetailScreen", () => {
       expect(hosts(tree, "asset-checkin")).toHaveLength(0);
     });
 
+    describe("shared-workspace assets", () => {
+      const sharedAsset = () =>
+        mockGetAsset.mockResolvedValue(
+          ok({ data: { ...asset, contact_name: "Old Assignee", group: { kind: "shared_workspace", name: "Front Desk Pool" } } }),
+        );
+
+      it("shows the workspace row, holder line and Check in for an open checkout", async () => {
+        sharedAsset();
+        withCheckout();
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Shared workspace");
+        expect(text).toContain("Front Desk Pool");
+        expect(hosts(tree, "asset-holder")).toHaveLength(1);
+        expect(hosts(tree, "asset-holder-due")).toHaveLength(1);
+        expect(text).toContain("Jane Doe (Contact)");
+        expect(byLabel(tree, "Acceptance pending").length).toBeGreaterThan(0);
+        expect(hosts(tree, "asset-checkin")).toHaveLength(1);
+      });
+
+      it("shows the workspace row and Not checked out, without Check in, when nobody holds it", async () => {
+        sharedAsset();
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Front Desk Pool");
+        expect(text).toContain("Not checked out");
+        expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+      });
+
+      it("shows only the workspace row when the ledger read fails", async () => {
+        sharedAsset();
+        mockListCheckouts.mockResolvedValue({ ok: false, error: { kind: "http", status: 404, message: "nope" } });
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Front Desk Pool");
+        expect(hosts(tree, "asset-holder")).toHaveLength(0);
+        expect(text).not.toContain("Not checked out");
+        expect(text).not.toContain("Assigned to");
+        expect(text).not.toContain("Old Assignee");
+        expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+      });
+    });
+
     it("T034 hides Check in without asset update permission", async () => {
       withCheckout();
       mockFeatures = { assetsUpdate: false };
