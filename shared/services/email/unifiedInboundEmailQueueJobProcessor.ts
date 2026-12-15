@@ -20,6 +20,7 @@ import {
   recordImapOauthAuthRetry,
   recordMessageOutcome,
 } from './inboundEmailMetrics';
+import { deriveReplyIdentity } from './inboundEmailMimeHelpers';
 import { GmailAdapter } from '@alga-psa/shared/services/email/providers/GmailAdapter';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { resolveInboundHeaders } from '@alga-psa/shared/lib/email/inboundHeaderBag';
@@ -83,30 +84,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
   return Promise.race([promise, timeoutPromise]).finally(() => {
     if (timer) clearTimeout(timer);
   });
-}
-
-function extractMessageIds(value: unknown): string[] {
-  const entries: string[] = Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : typeof value === 'string'
-      ? [value]
-      : [];
-
-  const normalized = new Set<string>();
-  for (const entry of entries) {
-    const trimmed = entry.trim();
-    if (!trimmed) continue;
-    const matches = trimmed.match(/<[^<>]+>/g);
-    if (matches?.length) {
-      for (const match of matches) {
-        const cleaned = match.trim();
-        if (cleaned.length > 2) normalized.add(cleaned);
-      }
-      continue;
-    }
-    if (trimmed.length > 2) normalized.add(trimmed);
-  }
-  return Array.from(normalized);
 }
 
 function normalizeExternalMessageIdentity(params: {
@@ -346,9 +323,9 @@ function mapParsedMimeToEmailMessageDetails(params: {
     providerType: params.provider,
     providerMessageId: params.fallbackMessageId,
   })?.normalized;
-  const references = extractMessageIds(params.parsed.references);
-  const inReplyTo = extractMessageIds(params.parsed.inReplyTo)[0];
-  const threadId = references[0] || inReplyTo;
+  const replyIdentity = deriveReplyIdentity({
+    headers: { references: params.parsed?.references, 'in-reply-to': params.parsed?.inReplyTo },
+  });
 
   const resolved = resolveInboundHeaders(params.parsed);
   if (resolved.listRewrite) {
@@ -401,9 +378,7 @@ function mapParsedMimeToEmailMessageDetails(params: {
           };
         })
       : [],
-    threadId: threadId || undefined,
-    references: references.length ? references : undefined,
-    inReplyTo: inReplyTo || undefined,
+    ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     headers: resolved.headers,
   };

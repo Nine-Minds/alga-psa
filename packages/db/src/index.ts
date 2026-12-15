@@ -37,6 +37,8 @@ export type {
   AlgapayEventInboxRow,
   AlgapayInvoiceDelegationRow,
   AlgapayMerchantMappingRow,
+  AlgapayOnlinePaymentMethod,
+  AlgapayPreferencesJson,
   AlgapayTransactionIdentityRow,
 } from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';

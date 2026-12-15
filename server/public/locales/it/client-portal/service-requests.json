@@ -31,6 +31,7 @@
       "maxSelected": "Scegline al massimo {{maxSelected}}.",
       "equipment": "Questo articolo non è più disponibile per la richiesta."
     },
+    "unsupportedField": "Questa domanda non è disponibile.",
     "equipment": {
       "none": "Non c'è nulla di disponibile da richiedere.",
       "available": "Disponibile",
@@ -77,7 +78,8 @@
       "service_request_submission_execution_failed": "Elaborazione non riuscita",
       "service_request_submission_cancelled": "Richiesta annullata"
     },
-    "unnamedAttachment": "Allegato"
+    "unnamedAttachment": "Allegato",
+    "lookupUnavailable": "(non più disponibile)"
   },
   "recent": {
     "title": "Le tue richieste recenti",

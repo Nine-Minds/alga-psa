@@ -146,6 +146,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
     unscoped: (table: string) => makeBuilder(table),
     tenantJoin: () => undefined,
   }),
+  // The zone resolver lives inside @alga-psa/db and reads through the package's own tenantDb,
+  // which the override above cannot reach; these doubles have no profile or tenant zone.
+  resolveEffectiveTimeZone: async () => 'UTC',
   getConnection: async () => fakeKnex,
   createTenantKnex: async (tenant?: string) => ({ knex: fakeKnex, tenant }),
 }));

@@ -2,10 +2,10 @@
  * What the "Add" tab offers, grouped by purpose. Each entry is a field type plus the element
  * the author gets when they click or drop it.
  *
- * Phase 2 adds a "Data" group here (pickers backed by the client's own data); phase 3 adds
+ * The "Data" group holds pickers backed by the client's own data (lookup); phase 3 adds
  * containers (steps, repeatable groups). Both are new rows in this table, nothing more.
  */
-import type { FieldTypeKey } from '@alga-psa/ui/form-fields';
+import { defaultLookupDescriptor, type FieldTypeKey } from '@alga-psa/ui/form-fields';
 import {
   normalizeRatingConfig,
   type BasicFormField,
@@ -18,6 +18,7 @@ export const FORM_PALETTE_CATEGORY_ORDER = [
   'choices',
   'datesAndNumbers',
   'files',
+  'data',
   'layout',
 ] as const;
 
@@ -49,6 +50,9 @@ export const FORM_PALETTE_ENTRIES: readonly FormPaletteEntry[] = [
   { id: 'date-time', category: 'datesAndNumbers', icon: 'CalendarClock', sortOrder: 3 },
 
   { id: 'file-upload', category: 'files', icon: 'Paperclip', sortOrder: 1 },
+
+  // Data-sourced questions: the choices are the requester's own records, resolved on the server.
+  { id: 'lookup', category: 'data', icon: 'Users', sortOrder: 1 },
 
   // S41: offered only while `asset-checkout` is on; see FormBuilder.
   { id: 'equipment', category: 'choices', icon: 'Laptop', sortOrder: 6 },
@@ -82,6 +86,9 @@ export function buildPaletteElement(
       { label: optionLabels?.optionOne ?? 'Option 1', value: 'option_1' },
       { label: optionLabels?.optionTwo ?? 'Option 2', value: 'option_2' },
     ];
+  }
+  if (type === 'lookup') {
+    element.lookup = defaultLookupDescriptor();
   }
   if (type === 'callout') {
     element.display = { tone: 'info' };

@@ -953,8 +953,10 @@
         "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
         "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
         "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
-        "link-unavailable": "The payment link could not be created right now. Please try again."
-      }
+        "link-unavailable": "The payment link could not be created right now. Please try again.",
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment."
+      },
+      "retry": "Retry"
     }
   },
   "templateEditor": {
