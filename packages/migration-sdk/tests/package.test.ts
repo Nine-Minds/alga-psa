@@ -64,6 +64,20 @@ describe('AMP package round trip', () => {
     expect(validateAmpPackage(invalid).diagnostics.map(d => d.table)).toEqual(expect.arrayContaining(['contracts', 'time_entries']));
   });
 
+  it.each([
+    ['2026-02-29', null, 'starts_on'],
+    ['2026-02-28', '2026-01-01', 'ends_on'],
+  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field) => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.contracts = [{ package_record_id: 'agreement', source_record_id: '12', external_identifier_namespace: 'fixture',
+      organization_package_record_id: 'org-acme', name: 'Support', starts_on, ends_on }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'contracts', field,
+    }));
+  });
+
   it('reads rows back through the reader seam in deterministic batches', () => {
     const path = nextPath();
     buildSamplePackage(path);

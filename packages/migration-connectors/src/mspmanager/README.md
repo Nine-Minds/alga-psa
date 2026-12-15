@@ -168,15 +168,15 @@ matched through the Users feed.
 
 ### Users (lookup only)
 
-Read to turn a note's `UserId` into a readable author name. It produces no AMP
-rows: an imported note keeps its writer's name as text, and no Alga user is
-ever created or guessed.
+Include this required feed even if it has no rows. It resolves `UserId` to a
+note author's name or a time entry technician's identity. The import creates
+no Alga users. Map technicians to existing users in Configure.
 
 ## Value conventions
 
 - `CreatedDate`, `UpdatedDate` and `CompletedDate` are OData `DateTimeOffset`,
   so they carry their own offset and convert to RFC 3339 UTC unambiguously.
-- Date-only AMP columns (`purchase_date`) keep the calendar date as written.
+- Date-only AMP columns (`purchase_date`, `starts_on`, `ends_on`) keep the calendar date as written.
   N-able documents some date fields as local time, so shifting them by a zone
   this connector cannot know would move real dates.
 - The public schemas type `Description` as a string without declaring HTML or
@@ -204,8 +204,10 @@ it does not invent a timestamp when an export omits one.
 
 - `ServiceItems` maps each `ServiceItemId` and `CustomerId` to an inactive draft
   contract. Names, descriptions, dates and source status travel with it. AMP
-  extensions retain hourly rates, limits and renewal codes. Review terms and
-  dates before activating a contract manually.
+  extensions retain hourly rates, limits and renewal codes. The client assignment
+  stays inactive. Resume the contract under Contracts → Drafts to review dates
+  and add services before manual activation. A missing start date defaults to
+  the tenant's import date or an earlier end date.
 - `ServiceItemRates` maps `ServiceItemRateId`, `RateName` and `Rate` to named
   service prices. The pull reads the collection via `ServiceItems?$expand=ServiceItemRates`.
   Uploads may include `Currency` (ISO code). Otherwise configure the tenant currency.

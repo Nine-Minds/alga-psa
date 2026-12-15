@@ -108,7 +108,9 @@ are preserved into each record's `extension_json`).
 - `agreements.csv` uses `AGR_Header_RecID`, `Company_RecID`, `AGR_Name`,
   `Description`, `Status`, `Date_Start`, `Date_End` and `Billing_Frequency`.
   Rates and limits (`Rate`, `Hour_Limit`, `Dollar_Limit`) stay in AMP extensions.
-  Agreements arrive as inactive drafts. Review terms and dates before manual activation.
+  Agreements appear under Contracts → Drafts with an inactive client assignment.
+  Resume the draft to review dates and add services before manual activation.
+  A missing start date defaults to the tenant's import date or an earlier end date.
 - `time_entries.csv` uses `Time_RecID`, `SR_Service_RecID`, `Member_RecID`,
   `Member_Email`, `Member_Name`, `Time_Start_UTC`, `Time_End_UTC`, `Hours_Actual`,
   `Notes` and `Billable_Flag`. Map technicians to active MSP users in Configure.

@@ -70,6 +70,7 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { createClientContractAssignment, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import {
@@ -2772,13 +2773,22 @@ export class ContractMigrationApplier implements EntityApplier {
     if (!client) throw new Error('Contract owner has not been applied.');
     const id = randomUUID();
     const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
-    // Source activation dates and limits stay in staging. Never create a billing assignment.
+    // The wizard resumes drafts through their inactive client assignment. It
+    // needs a start date even when the source only supplied an end date.
+    const start = record.starts_on ?? await getTenantLocalToday(trx, context.tenant);
+    const end = record.ends_on ?? null;
     await tenantDb(trx, context.tenant).table('contracts').insert({
       tenant: context.tenant, contract_id: id, owner_client_id: client,
       contract_name: record.name, contract_description: record.description ?? null,
+      start_date: record.starts_on ?? null, end_date: end,
       billing_frequency: record.billing_frequency || 'monthly',
       ...(currency ? { currency_code: currency } : {}),
       is_template: false, status: 'draft', is_active: false,
+    });
+    await createClientContractAssignment(trx, context.tenant, {
+      client_id: client, contract_id: id, is_active: false,
+      start_date: !record.starts_on && end && end < start ? end : start,
+      end_date: end,
     });
     return { targetEntityType: this.targetEntityType, targetEntityId: id };
   }

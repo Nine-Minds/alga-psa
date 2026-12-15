@@ -50,6 +50,12 @@ const AMP_ZIP_HEADER = '504b0304';
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+// PostgreSQL rejects impossible dates that JavaScript rolls into the next month.
+function isContractDate(value: string): boolean {
+  const date = new Date(value);
+  return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
+}
+
 const ENTITY_TIMESTAMP_COLUMNS = [
   'created_at',
   'updated_at',
@@ -578,6 +584,11 @@ function validateEntityRow(
     }
   }
 
+  if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
+    && row.ends_on < row.starts_on) {
+    diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
+  }
+
   if (table === 'time_entries') {
     const minutes = row.duration_minutes;
     if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
@@ -686,7 +697,8 @@ function validateEntityRow(
       continue;
     }
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !DATE_ONLY.test(value))) {
+    if (value == null) continue;
+    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isContractDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
         message: `"${field}" must be a YYYY-MM-DD date.`,

@@ -25,6 +25,7 @@ import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { activateDuePriceBookItems, discardDraftPriceBook, findOrCreateDraftPriceBook, loadCatalogAsOf, withdrawScheduledPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMakePriceBookActiveAgainAction } from '@alga-psa/billing/actions/priceBookActions';
+import { getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -58,17 +59,22 @@ const HOOK_TIMEOUT = 180_000;
 // permission answer is a per-test allow list rather than a seeded role graph.
 const permissionGrants = vi.hoisted(() => ({ allowed: new Set<string>(), asked: [] as string[] }));
 const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string } }));
+const withSessionUser = vi.hoisted(() => vi.fn((handler: any) => async (...args: any[]) => {
+  if (!sessionUser.value) throw new Error('Test session user is not configured');
+  return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
+}));
 vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/user-composition/actions')>()),
   getCurrentUser: vi.fn(async () => sessionUser.value),
 }));
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
-  withAuth: vi.fn((handler: any) => async (...args: any[]) => {
-    if (!sessionUser.value) throw new Error('Test session user is not configured');
-    return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
-  }),
+  withAuth: withSessionUser,
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => permissionGrants.allowed.has(`${resource}:${action}`)),
+}));
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
+  withAuth: withSessionUser,
 }));
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
@@ -710,13 +716,17 @@ describe('AMP migration pipeline integration', () => {
     }
   });
 
-  it('stages draft agreements and operational work on an existing tenant and skips unmapped technicians', async () => {
+  it.each([
+    { starts_on: '2025-02-03', ends_on: '2027-02-03' },
+    { starts_on: null, ends_on: null },
+  ])('stages draft agreements ($starts_on) and operational work and skips unmapped technicians', async ({ starts_on, ends_on }) => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
     const rows = legacySampleRows();
     const identity = { external_identifier_namespace: 'support' };
     rows.contracts = [{ ...identity, package_record_id: 'agreement', source_record_id: 'a1',
-      organization_package_record_id: 'org-acme', name: 'Support', status: 'active', currency: 'EUR' }];
+      organization_package_record_id: 'org-acme', name: 'Support', status: 'active', currency: 'EUR',
+      starts_on, ends_on }];
     rows.time_entries = ['tech', 'unmapped'].map(key => ({
       ...identity, package_record_id: key, source_record_id: key, technician_external_identifier: key,
       ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1,
@@ -737,10 +747,32 @@ describe('AMP migration pipeline integration', () => {
     expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
     const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
     expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
-    expect(await tenantTable(tenantId, 'contracts')).toMatchObject([{
-      owner_client_id: await migratedClientId(tenantId), status: 'draft', is_active: false, currency_code: 'EUR',
+    const clientId = await migratedClientId(tenantId);
+    const contracts = await tenantTable(tenantId, 'contracts');
+    expect(contracts).toMatchObject([{
+      owner_client_id: clientId, status: 'draft', is_active: false, currency_code: 'EUR',
     }]);
-    expect(await tenantTable(tenantId, 'client_contracts')).toHaveLength(0);
+    expect(contracts[0].start_date?.toISOString().slice(0, 10) ?? null).toBe(starts_on);
+    expect(contracts[0].end_date?.toISOString().slice(0, 10) ?? null).toBe(ends_on);
+    const contractId = contracts[0].contract_id;
+    expect(await tenantTable(tenantId, 'client_contracts')).toMatchObject([{
+      client_id: clientId, contract_id: contractId, is_active: false,
+    }]);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['billing:create', 'billing:update']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        const { getDraftContractForResume } = await import('@alga-psa/billing/actions/contractWizardActions');
+        expect(await getDraftContractForResume(contractId)).toMatchObject({
+          contract_id: contractId, client_id: clientId, contract_name: 'Support', is_draft: true,
+          start_date: starts_on ?? await getTenantLocalToday(db, tenantId), end_date: ends_on ?? undefined, currency_code: 'EUR',
+        });
+      });
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
     const ticket = await tenantTable(tenantId, 'tickets').first();
     const work = await tenantTable(tenantId, 'time_entries');
     expect(work).toMatchObject([{ user_id: ownerUserId, work_item_id: ticket.ticket_id, work_item_type: 'ticket',

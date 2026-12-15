@@ -218,7 +218,7 @@ export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
   },
   knownOmissions: [
     'Time entries require mapped technicians and import as nonbillable work.',
-    'Agreements import as inactive drafts. Agreement additions and billing assignments are omitted.',
+    'Agreements import as inactive client drafts. Agreement additions and active billing assignments are omitted.',
     'Invoices and other billing records are not exported.',
     'SQL cannot read file contents. Ticket attachments with metadata appear in exclusions.',
     'Boards, members, statuses, and workflow rules are tenant taxonomy; only their names travel on tickets.',
