@@ -19,6 +19,7 @@ vi.mock('@alga-psa/auth', async () => {
   return createAuthModuleMock();
 });
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
+import { mappedInvoiceTerm } from '@alga-psa/billing/adapters/accounting/invoicePaymentTerm';
 import { InvoiceService } from '@/lib/api/services/InvoiceService';
 import { manualInvoiceRequestSchema } from '@/lib/api/schemas/invoiceSchemas';
 
@@ -277,8 +278,20 @@ describe('REST manual invoice creation takes terms from the effective billing id
       });
     });
 
-    it('rejects a billing_profile_id change once a payment is recorded', async () => {
+    it('allows changing the profile of a sent, unpaid invoice without changing its terms', async () => {
       const header = await create();
+      const where = { tenant: context.tenantId, invoice_id: header.invoice_id };
+      await context.db('invoices').where(where).update({ status: 'sent', finalized_at: new Date() });
+      const otherProfileId = await createBillingProfile(context, context.clientId, 'Second');
+      await updateAs(header.invoice_id, { billing_profile_id: otherProfileId });
+      expect(await context.db('invoices').where(where).first()).toMatchObject({
+        billing_profile_id: otherProfileId, payment_term_id: header.payment_term_id, due_date: header.due_date,
+      });
+    });
+
+    it.each(['draft', 'sent'])('rejects a billing_profile_id change on a %s invoice once a payment is recorded', async status => {
+      const header = await create();
+      await context.db('invoices').where({ tenant: context.tenantId, invoice_id: header.invoice_id }).update({ status });
       const otherProfileId = await createBillingProfile(context, context.clientId, 'Second');
       await context.db('invoice_payments').insert({
         tenant: context.tenantId,
@@ -564,6 +577,25 @@ describe('REST manual invoice creation takes terms from the effective billing id
     function updateAsGeneric(id: string, data: Record<string, unknown>) {
       return serviceUnderTest().update(id, data as any, ctx());
     }
+
+    it.each([['2026-03-31', false], ['2026-04-01', true]] as const)(
+      'only flags a differing REST due date as manual (%s)', async (due_date, overridden) => {
+        const profile = await profileWith('Thirty', 'net_30', 'check');
+        const created = await serviceUnderTest().create({ ...base(), billing_profile_id: profile, due_date } as any, ctx());
+        const id = (created as any).invoice_id;
+        const row = await headerOf(id);
+        expect(row).toMatchObject({ payment_term_source: 'profile', payment_term_id: 'net_30', due_date_overridden: overridden });
+        const term = mappedInvoiceTerm({
+          resolvePaymentTermMapping: async () => ({ external_entity_id: 'Net 30', source: 'payment_term' }),
+        }, { tenantId: context.tenantId, adapterType: 'quickbooks_csv' });
+        expect(await term(row)).toBe(overridden ? '' : 'Net 30');
+
+        await updateAsGeneric(id, { payment_term_id: row.payment_term_id, due_date });
+        expect(await headerOf(id)).toMatchObject({ payment_term_source: 'profile', due_date_overridden: overridden });
+        await updateAsGeneric(id, { invoice_date: '2026-03-03' });
+        expect(dateOnly((await headerOf(id)).due_date)).toBe(overridden ? due_date : '2026-04-02');
+      },
+    );
 
     it('fills profile, method and due_date from the identity when create omits them', async () => {
       await context.db('clients')

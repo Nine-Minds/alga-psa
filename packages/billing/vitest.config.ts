@@ -13,6 +13,8 @@ export default defineConfig({
     include: [
       'tests/**/*.test.ts',
       'tests/**/*.test.tsx',
+      'src/adapters/accounting/exportCurrencyScaling.test.ts',
+      'src/adapters/accounting/xeroAdapter.invoiceNumber.test.ts',
       'src/lib/invoice-template-ast/printSettings.test.ts',
       'src/lib/invoice-template-ast/previewSheet.test.ts',
       // Preview framing (sheet, guide, page caption) must never reach a PDF.

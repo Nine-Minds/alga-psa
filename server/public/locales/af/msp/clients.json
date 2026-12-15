@@ -2119,6 +2119,7 @@
       "otherClient": "Daardie faktureringsprofiel behoort aan ’n ander kliënt.",
       "archived": "Daardie faktureringsprofiel is geargiveer.",
       "selectionNotThisClient": "Een van die gekose faktureringsprofiele behoort nie aan hierdie kliënt nie.",
+      "ignoredPaymentTerm": "Onbekende betalingsvoorwaarde “{{value}}” is geïgnoreer.",
       "invalidPaymentTerms": "Kies een van die gelyste betalingsvoorwaardes.",
       "invalidPaymentMethod": "Kies een van die gelyste betaalmetodes."
     },

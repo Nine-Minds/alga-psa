@@ -1,3 +1,6 @@
+import { quickBooksTermRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Accounting export adapter - intentionally bridges billing and QuickBooks integration APIs */
 import logger from '@alga-psa/core/logger';
@@ -70,7 +73,7 @@ const QBO_MAX_UNIT_PRICE_DECIMALS = 7;
  * taxability. Opting a line out therefore requires sending NON explicitly.
  */
 
-type DbInvoice = {
+type DbInvoice = InvoiceTermSnapshot & {
   invoice_id: string;
   invoice_number: string;
   po_number?: string | null;
@@ -108,8 +111,8 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
-  billing_email?: string | null;
   payment_terms?: string | null;
+  billing_email?: string | null;
 };
 
 type MappingRowRaw = {
@@ -351,7 +354,13 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
     const linesByInvoice = groupBy(context.lines, (line) => line.document_id);
     const documents: AccountingExportDocument[] = [];
     const taxCodeCache = new Map<string, string | null>();
-    const paymentTermCache = new Map<string, string | null>();
+    let termClient: QboClientService | undefined;
+    const getTerm = mappedInvoiceTerm(resolver, {
+      tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
+    }, async id => {
+      termClient ??= await QboClientService.create(tenantId, context.batch.target_realm ?? null);
+      return quickBooksTermRule(await termClient.read<QuickBooksTermFields>('Term', id));
+    });
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
       const invoice = invoicesById.get(invoiceId);
@@ -690,23 +699,8 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         qboInvoice.DepartmentRef = { value: tenantDefaultDepartmentRef.value };
       }
 
-      if (clientRow?.payment_terms) {
-        let termRef = paymentTermCache.get(clientRow.payment_terms);
-        if (termRef === undefined) {
-          const termMapping = await resolver.resolvePaymentTermMapping({
-            tenantId: context.batch.tenant,
-            adapterType: this.type,
-            paymentTermId: clientRow.payment_terms,
-            targetRealm: context.batch.target_realm
-          });
-          const resolvedTermRef = termMapping?.external_entity_id ?? null;
-          termRef = resolvedTermRef;
-          paymentTermCache.set(clientRow.payment_terms, resolvedTermRef);
-        }
-        if (termRef) {
-          qboInvoice.SalesTermRef = { value: termRef };
-        }
-      }
+      const termRef = await getTerm(invoice, clientRow?.payment_terms);
+      if (termRef) qboInvoice.SalesTermRef = { value: termRef };
 
       if (invoice.currency_code) {
         qboInvoice.CurrencyRef = { value: invoice.currency_code };
@@ -1369,6 +1363,7 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
         'po_number',
         'invoice_date',
         'due_date',
+        'payment_term_id', 'payment_term_name', 'payment_term_rule', 'payment_term_source', 'due_date_overridden',
         'total_amount',
         'client_id',
         'currency_code',

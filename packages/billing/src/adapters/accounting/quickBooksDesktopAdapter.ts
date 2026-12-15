@@ -17,6 +17,8 @@
  * nothing falls back to an Alga identifier, and every invoice line names an item.
  */
 
+import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
 import { AppError, currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { Knex } from 'knex';
@@ -97,7 +99,7 @@ interface ListRecordEntity {
   algaEntityId: string;
 }
 
-type DbInvoice = {
+type DbInvoice = InvoiceTermSnapshot & {
   invoice_id: string;
   invoice_number: string;
   po_number?: string | null;
@@ -257,6 +259,9 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     const settings = this.readSettings(context.adapterSettings);
     const { knex } = await createTenantKnex();
     const resolver = await AccountingMappingResolver.create();
+    const getTerm = mappedInvoiceTerm(resolver, {
+      tenantId, adapterType: MAPPING_ADAPTER_TYPE, targetRealm: context.batch.target_realm,
+    });
 
     const invoicesById = await this.loadInvoices(knex, tenantId, context);
     const loadedCharges = await this.loadCharges(knex, tenantId, context);
@@ -303,16 +308,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       this.assertListName(customerName, MAX_CUSTOMER_NAME_LENGTH, 'customer', invoiceNumber,
         'Add a Clients mapping with the exact QuickBooks Desktop customer name.');
 
-      const termMapping = client.payment_terms
-        ? await resolver.resolvePaymentTermMapping({
-            tenantId,
-            adapterType: MAPPING_ADAPTER_TYPE,
-            paymentTermId: client.payment_terms,
-            targetRealm: context.batch.target_realm
-          })
-        : null;
-      // Unmapped terms stay blank: an Alga term id would be created as a new QuickBooks term.
-      const terms = nonEmptyString(termMapping?.external_entity_id) ?? '';
+      const terms = await getTerm(invoice, client.payment_terms);
 
       const invoiceListNames = { customers: [] as string[], items: [] as string[] };
       const invoiceListEntities: ListRecordEntity[] = [];
@@ -939,6 +935,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         'po_number',
         'invoice_date',
         'due_date',
+        'payment_term_id', 'payment_term_name', 'payment_term_rule', 'payment_term_source', 'due_date_overridden',
         'total_amount',
         'client_id',
         'currency_code',
@@ -999,7 +996,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     }
 
     const rows = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'payment_terms', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'payment_terms')
       .whereIn('client_id', clientIds);
 
     return new Map(rows.map((row) => [row.client_id, row]));
