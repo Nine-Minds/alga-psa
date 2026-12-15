@@ -114,7 +114,10 @@ export async function insertAssetRuleComment(
     thread_id: ids.thread_id,
     ticket_id: ticketId,
     user_id: null,
-    author_type: 'system',
+    // comment_author_type is internal|client|unknown — there is no 'system' member, and a non-unknown
+    // author owes a user_id this note has none of. System authorship is carried by is_system_generated,
+    // which is what the reader resolves the "System" author from.
+    author_type: 'unknown',
     note: JSON.stringify(text.split('\n').flatMap((line) => createTicketRichTextParagraph(line))),
     markdown_content: text,
     is_internal: true,

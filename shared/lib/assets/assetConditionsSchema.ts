@@ -294,4 +294,3 @@ export function formatAssetConditionSummary(
     : record.name ?? record.asset_tag ?? record.asset_id;
   return parts.length ? `${head} — ${parts.join(', ')}` : head;
 }
-
