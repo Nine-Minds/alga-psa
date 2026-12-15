@@ -158,7 +158,11 @@ export async function planCatalogPrices(
   const products = await loadStaged<AmpProductRecord>(db, migrationJobId, 'products');
   const services = await loadStaged<AmpServiceRecord>(db, migrationJobId, 'services');
   const itemOutcomeRows = await db.table('migration_record_outcomes as outcome')
-    .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+    .join('migration_staged_records as staged', function joinStaged() {
+      // Tenant in the join keeps this on one shard instead of a repartition join.
+      this.on('staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+        .andOn('staged.tenant', 'outcome.tenant');
+    })
     .where({ 'outcome.migration_job_id': migrationJobId })
     .whereIn('staged.entity_type', ['products', 'services'])
     .orderBy('outcome.attempt', 'desc')

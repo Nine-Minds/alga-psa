@@ -16,6 +16,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     const b: any = {
       where: () => b,
       forUpdate: () => b,
+      sum: () => b,
       first: async () => (table === 'invoices' ? mocks.existing : undefined),
       update: async (data: any) => {
         if (table === 'invoices') mocks.invoiceUpdate(data);

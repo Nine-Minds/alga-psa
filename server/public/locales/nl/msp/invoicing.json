@@ -958,6 +958,40 @@
         "algapay-provisioning-pending": "De AlgaPay-betaallink wordt nog voorbereid. Probeer het zo meteen opnieuw."
       },
       "retry": "Opnieuw proberen"
+    },
+    "algapay": {
+      "title": "AlgaPay-incasso",
+      "effectiveBalance": "Effectief saldo (AlgaPay):",
+      "pendingBalance": "Openstaand saldo in wachtrij (AlgaPSA):",
+      "awaitingConfirmation": "Wacht op bevestiging",
+      "activeReservation": "Er loopt een AlgaPay-incassopoging. Kredieten, annuleringen, bewerkingen en intrekkingen zijn geblokkeerd totdat de poging is afgerond en afgestemd. Externe betalingen kunnen nog steeds worden vastgelegd en worden gemarkeerd voor controle.",
+      "reconciliationRequired": "Afstemming is vereist voordat de incassomachtiging kan worden verlengd.",
+      "authorityExpired": "De AlgaPay-incassomachtiging is verlopen. Nieuwe incasso’s en saldowijzigingen zijn gepauzeerd; tot na afstemming en verlenging zijn alleen statuscontroles en lopende afrondingen toegestaan.",
+      "withdrawPending": "Intrekking uit AlgaPay wacht op bevestiging. Lokale acties die een voltooide intrekking vereisen blijven gepauzeerd totdat AlgaPay bevestigt.",
+      "amendPending": "Een saldowijziging staat in de wachtrij om met AlgaPay te synchroniseren. Het effectieve saldo toont wat AlgaPay momenteel aanhoudt totdat de synchronisatie klaar is.",
+      "authorityUpdatePending": "Het lokale saldo is gewijzigd terwijl de incassomachtiging was verlopen of niet beschikbaar was. Trek de incasso in of breng deze in lijn voordat u de machtiging verlengt.",
+      "refreshStatus": "Status vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "statusRefreshed": "AlgaPay-statusvernieuwing in wachtrij geplaatst.",
+      "markReconciled": "Als afgestemd markeren",
+      "reconciling": "Opslaan...",
+      "reconciled": "AlgaPay-verschil als afgestemd gemarkeerd.",
+      "renewAuthority": "Machtiging verlengen",
+      "renewing": "Verlengen...",
+      "renewQueued": "Verlenging van de AlgaPay-incassomachtiging is in de wachtrij geplaatst.",
+      "withdraw": "Intrekken uit AlgaPay",
+      "withdrawing": "Intrekken...",
+      "withdrawQueued": "AlgaPay-intrekking is in de wachtrij geplaatst.",
+      "withdrawDialogTitle": "Factuur intrekken uit AlgaPay",
+      "withdrawDialogBody": "Intrekken stopt de AlgaPay-incasso voor deze factuur. De factuur blijft in AlgaPSA beschikbaar voor handmatige of alternatieve incasso.",
+      "withdrawReasonLabel": "Reden",
+      "withdrawReasonPlaceholder": "bijv. Klant betaalt per bankoverschrijving",
+      "confirmWithdraw": "Intrekking bevestigen",
+      "reconcileDialogTitle": "AlgaPay-verschil als afgestemd markeren",
+      "reconcileDialogBody": "Bevestig dat externe betalingen en AlgaPay-gegevens zijn gecontroleerd en afgestemd. Hiermee wordt de verlengingsblokkade opgeheven zonder automatische terugbetalingen of afboekingen.",
+      "reconcileNoteLabel": "Oplossingsnotitie",
+      "reconcileNotePlaceholder": "bijv. Chequebetaling gecontroleerd met het AlgaPay-grootboek",
+      "confirmReconcile": "Afstemming bevestigen"
     }
   },
   "templateEditor": {
@@ -1216,7 +1250,30 @@
       "scheduleFailed": "Factuure-mail inplannen mislukt"
     },
     "invoiceCancelledRefusal": "Deze factuur is geannuleerd en kan daarom niet per e-mail worden verzonden.",
-    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs."
+    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs.",
+    "deliveryMode": {
+      "label": "Bezorgmethode",
+      "automatic": "Automatisch (voorkeur voor lokale afzender)",
+      "local": "Lokale e-mailafzender",
+      "delegated": "Gedelegeerde bezorging via AlgaPay",
+      "nonpayment": "Lokale e-mail zonder betaallink"
+    },
+    "resend": {
+      "label": "Verzenden als opzettelijke herverzending (maakt een nieuwe bezorging aan)",
+      "hint": "Laat uitgeschakeld om veilig opnieuw te proberen zonder een reeds verzonden factuur te dupliceren.",
+      "previousDelivery": "Vorige bezorgstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Er is geen geconfigureerde lokale e-mailafzender beschikbaar voor deze tenant. Configureer de instellingen voor uitgaande e-mail of kies voor gedelegeerde bezorging via AlgaPay.",
+      "connectionUnusable": "Gedelegeerde bezorging via AlgaPay is niet beschikbaar omdat de AlgaPay-verbinding niet actief en gereed is.",
+      "missingDeliveryGrants": "Gedelegeerde bezorging via AlgaPay vereist de machtigingen deliveries:write en deliveries:read op de AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "Gedelegeerde bezorging via AlgaPay is niet ingeschakeld voor deze handelaarsverbinding.",
+      "delegationNotPublished": "Deze factuur wordt nog ingericht in AlgaPay. Wacht tot de publicatie is voltooid, probeer de synchronisatie opnieuw of kies voor lokale bezorging of bezorging zonder betaallink.",
+      "delegationNotFound": "Gedelegeerde bezorging via AlgaPay vereist een actieve AlgaPay-delegatie voor deze factuur.",
+      "pdfTransferProhibited": "Gedelegeerde bezorging via AlgaPay kan de factuur-PDF niet bijvoegen omdat toestemming voor PDF-deling of de mogelijkheid pdf_transfer is uitgeschakeld.",
+      "contactSharingProhibited": "Gedelegeerde bezorging via AlgaPay vereist vooraf toestemming om de contactgegevens van de ontvanger te delen.",
+      "communicationOwnerConflict": "Deze factuurcommunicatie behoort al tot een ander bezorgkanaal en kan niet van eigenaar wisselen."
+    }
   },
   "generateTab": {
     "fields": {

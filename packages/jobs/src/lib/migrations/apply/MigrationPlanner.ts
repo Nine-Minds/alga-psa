@@ -854,14 +854,15 @@ export class MigrationPlanner {
         (query) =>
           query
             .whereRaw(`payload ->> 'product_package_record_id' IS NULL`)
+            // Two NOT EXISTS, not NOT (EXISTS OR EXISTS): Citus refuses the OR of two subqueries.
+            .whereRaw(`NOT ${existingSku('migration_staged_records', 'product_sku')}`, [this.tenant])
             .whereRaw(
-              `NOT (${existingSku('migration_staged_records', 'product_sku')} OR EXISTS (
+              `NOT EXISTS (
                 SELECT 1 FROM migration_staged_records p
                 WHERE p.tenant = migration_staged_records.tenant
                   AND p.migration_job_id = migration_staged_records.migration_job_id
                   AND p.entity_type = 'products'
-                  AND btrim(p.payload ->> 'sku') = btrim(migration_staged_records.payload ->> 'product_sku')))`,
-              [this.tenant]
+                  AND btrim(p.payload ->> 'sku') = btrim(migration_staged_records.payload ->> 'product_sku'))`
             ),
         { code: 'VENDOR_PRODUCT_UNRESOLVED', message: 'No existing or staged product has this product SKU.' }
       );

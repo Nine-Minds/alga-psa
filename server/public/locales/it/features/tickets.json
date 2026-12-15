@@ -651,6 +651,7 @@
     "clientPortal": "Creato tramite Portale Clienti",
     "inboundEmail": "Creato tramite e-mail in entrata",
     "api": "Creato tramite API",
+    "import": "Creato tramite importazione",
     "other": "Creato tramite altra origine",
     "recurring": "Creato da pianificazione ricorrente"
   },

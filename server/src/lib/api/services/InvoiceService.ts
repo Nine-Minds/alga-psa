@@ -47,6 +47,11 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationBlockedError,
+  isAlgaPayDelegationGuardBlocked,
+} from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/balanceDue';
 import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
@@ -977,6 +982,34 @@ export class InvoiceService extends BaseService<IInvoice> {
         }
       }
 
+      // Single canonical AlgaPay delegation guard for finalized header edits.
+      if (existing.status !== 'draft' && submittedKeys.length > 0) {
+        const incompatibleHeaderChange =
+          (data.billing_profile_id !== undefined &&
+            data.billing_profile_id !== existing.billing_profile_id) ||
+          (data.payment_method !== undefined &&
+            (data.payment_method ?? null) !== (existing.payment_method ?? null));
+        const paidRow = await tenantDb(trx, context.tenant)
+          .table('invoice_payments')
+          .where({ invoice_id: id })
+          .sum('amount as total')
+          .first();
+        const headerGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+          trx,
+          tenant: context.tenant,
+          invoiceId: id,
+          mutationKind: 'header_edit',
+          totalAmount: Number(existing.total_amount ?? 0),
+          creditApplied: Number(existing.credit_applied ?? 0),
+          totalPaid: Number(paidRow?.total ?? 0),
+          incompatibleHeaderChange,
+          actorUserId: context.userId,
+        });
+        if (isAlgaPayDelegationGuardBlocked(headerGuard)) {
+          throw new ConflictError(headerGuard.message);
+        }
+      }
+
       // Prepare update data. `items` and `tax_source` are handled separately.
       const { items: _items, tax_source: _taxSource, payment_term_id: selection, due_date_overridden: override, ...headerData } = data;
       const updateData: any = await this.addUpdateAuditFields(trx, headerData, context, 'invoices');
@@ -1686,6 +1719,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -1705,7 +1739,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         payment_date: data.payment_date || new Date().toISOString().split('T')[0],
         reference_number: data.reference_number,
         notes: data.notes,
-        created_by: context.userId,
+        // invoice_payments has no created_by column; attribution goes in metadata
+        metadata: { recorded_by: context.userId },
         tenant: context.tenant,
         created_at: new Date()
       };
@@ -1782,6 +1817,24 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (newStatus === 'paid') {
         await settlePrepaidReplenishmentInvoice(trx, context.tenant, data.invoice_id);
       }
+
+      // Real outside settlements are always accepted immediately; coordinate
+      // AlgaPay amend/withdraw or flag reconciliation mismatch atomically in `trx`.
+      await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: context.tenant,
+        invoiceId: data.invoice_id,
+        mutationKind: 'outside_payment',
+        totalAmount: Number(invoice.total_amount ?? 0),
+        creditApplied,
+        totalPaid: totalPayments,
+        outsidePayment: {
+          paymentId: paymentData.payment_id,
+          method: String(data.payment_method ?? 'manual'),
+          amountMinor: Number(data.payment_amount),
+        },
+        actorUserId: context.userId,
+      });
 
         const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, data.invoice_id);
 
@@ -1903,6 +1956,9 @@ export class InvoiceService extends BaseService<IInvoice> {
         data.credit_amount
       ));
     } catch (error) {
+      if (isAlgaPayDelegationBlockedError(error)) {
+        throw new ConflictError(error.message);
+      }
       // The remote-affecting branch of credit application is gated by
       // accounting_integrations:remote_mutate inside the apply engine; surface
       // that denial as a 403 rather than an unhandled 500.
@@ -2048,6 +2104,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -2067,6 +2124,23 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (data.refund_amount > totalPayments) {
         throw new BadRequestError('Refund amount cannot exceed total payments');
+      }
+
+      // Single canonical AlgaPay delegation guard before recording the refund.
+      const projectedNetPaid = totalPayments - data.refund_amount;
+      const refundGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: context.tenant,
+        invoiceId: data.invoice_id,
+        mutationKind: 'refund',
+        totalAmount: Number(invoice.total_amount ?? 0),
+        creditApplied: Number(invoice.credit_applied ?? 0),
+        totalPaid: projectedNetPaid,
+        reason: data.reason,
+        actorUserId: context.userId,
+      });
+      if (isAlgaPayDelegationGuardBlocked(refundGuard)) {
+        throw new ConflictError(refundGuard.message);
       }
 
       // Insert refund as negative payment
@@ -2209,6 +2283,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         try {
           const invoice = await tenantDb(trx, context.tenant).table('invoices')
             .where({ invoice_id: invoiceId })
+            .forUpdate()
             .first();
 
           if (!invoice) {
@@ -2221,6 +2296,20 @@ export class InvoiceService extends BaseService<IInvoice> {
           const blocked = describeStatusChangeBlock(invoice.status, data.status);
           if (blocked) {
             results.errors.push(`${blocked} (invoice ${invoiceId})`);
+            continue;
+          }
+
+          // Single canonical AlgaPay delegation guard per invoice.
+          const bulkStatusGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+            trx,
+            tenant: context.tenant,
+            invoiceId,
+            mutationKind: 'status_change',
+            targetStatus: data.status,
+            actorUserId: context.userId,
+          });
+          if (isAlgaPayDelegationGuardBlocked(bulkStatusGuard)) {
+            results.errors.push(`${bulkStatusGuard.message} (invoice ${invoiceId})`);
             continue;
           }
 

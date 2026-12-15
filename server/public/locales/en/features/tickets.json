@@ -651,6 +651,7 @@
     "clientPortal": "Created via Client Portal",
     "inboundEmail": "Created via Inbound Email",
     "api": "Created via API",
+    "import": "Created via Import",
     "other": "Created via Other",
     "recurring": "Created by Recurring Schedule"
   },

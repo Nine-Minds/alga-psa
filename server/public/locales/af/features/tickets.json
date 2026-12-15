@@ -651,6 +651,7 @@
     "clientPortal": "Via die kliënteportaal geskep",
     "inboundEmail": "Via inkomende e-pos geskep",
     "api": "Via API geskep",
+    "import": "Via invoer geskep",
     "other": "Op ’n ander manier geskep",
     "recurring": "Volgens ’n herhalende skedule geskep"
   },

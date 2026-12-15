@@ -266,6 +266,20 @@ export function wire(router: Router, core: AlgaPayEmulatorCore): void {
     }),
   );
 
+  api.patch(
+    '/deliveries/:sendReference',
+    operation('PATCH /deliveries/:sendReference'),
+    route((req: AuthedRequest, res) => {
+      const result = core.updateDeliveryStatus(
+        requireAuth(req),
+        String(req.params.sendReference),
+        req.body,
+        headerStr(req, ALGAPAY_HEADERS.idempotencyKey),
+      );
+      sendOrLoseResponse('PATCH /deliveries/:sendReference', res, result.status, result.body);
+    }),
+  );
+
   // ── Confirmations ────────────────────────────────────────────────────────
 
   api.post('/confirmations', operation('POST /confirmations'), route((req: AuthedRequest, res) => {

@@ -958,6 +958,40 @@
         "algapay-provisioning-pending": "Le lien de paiement AlgaPay est encore en cours de préparation. Veuillez réessayer dans un instant."
       },
       "retry": "Réessayer"
+    },
+    "algapay": {
+      "title": "Encaissement AlgaPay",
+      "effectiveBalance": "Solde effectif (AlgaPay) :",
+      "pendingBalance": "Solde en attente (AlgaPSA) :",
+      "awaitingConfirmation": "En attente de confirmation",
+      "activeReservation": "Une tentative d’encaissement AlgaPay est en cours. Les avoirs, annulations, modifications et retraits sont bloqués jusqu’à la fin et au rapprochement de la tentative. Les paiements externes peuvent encore être enregistrés et seront signalés pour vérification.",
+      "reconciliationRequired": "Un rapprochement est requis avant de pouvoir renouveler l’autorisation d’encaissement.",
+      "authorityExpired": "L’autorisation d’encaissement AlgaPay a expiré. Les nouveaux encaissements et ajustements de solde sont en pause ; seules les vérifications de statut et les opérations en cours sont autorisées avant rapprochement et renouvellement.",
+      "withdrawPending": "Le retrait d’AlgaPay est en attente de confirmation. Les actions locales exigeant une révocation achevée restent en pause jusqu’à la confirmation d’AlgaPay.",
+      "amendPending": "Une mise à jour du solde est en file d’attente pour synchronisation avec AlgaPay. Le solde effectif reflète le montant actuellement détenu par AlgaPay jusqu’à la fin de la synchronisation.",
+      "authorityUpdatePending": "Le solde local a changé alors que l’autorisation d’encaissement était expirée ou indisponible. Retirez ou réalignez l’encaissement avant de renouveler l’autorisation.",
+      "refreshStatus": "Actualiser le statut",
+      "refreshing": "Actualisation...",
+      "statusRefreshed": "Actualisation du statut AlgaPay mise en file d’attente.",
+      "markReconciled": "Marquer comme rapproché",
+      "reconciling": "Enregistrement...",
+      "reconciled": "Écart AlgaPay marqué comme rapproché.",
+      "renewAuthority": "Renouveler l’autorisation",
+      "renewing": "Renouvellement...",
+      "renewQueued": "Le renouvellement de l’autorisation d’encaissement AlgaPay a été mis en file d’attente.",
+      "withdraw": "Retirer d’AlgaPay",
+      "withdrawing": "Retrait en cours...",
+      "withdrawQueued": "Le retrait d’AlgaPay a été mis en file d’attente.",
+      "withdrawDialogTitle": "Retirer la facture d’AlgaPay",
+      "withdrawDialogBody": "Le retrait arrête l’encaissement AlgaPay pour cette facture. La facture reste dans AlgaPSA pour un encaissement manuel ou alternatif.",
+      "withdrawReasonLabel": "Motif",
+      "withdrawReasonPlaceholder": "ex. Le client règle par virement bancaire",
+      "confirmWithdraw": "Confirmer le retrait",
+      "reconcileDialogTitle": "Marquer l’écart AlgaPay comme rapproché",
+      "reconcileDialogBody": "Confirmez que les paiements externes et les écritures AlgaPay ont été vérifiés et rapprochés. Cela lève le blocage de renouvellement sans remboursement ni passation en perte automatique.",
+      "reconcileNoteLabel": "Note de résolution",
+      "reconcileNotePlaceholder": "ex. Paiement par chèque vérifié dans le grand livre AlgaPay",
+      "confirmReconcile": "Confirmer le rapprochement"
     }
   },
   "templateEditor": {
@@ -1216,7 +1250,30 @@
       "scheduleFailed": "Échec de la programmation de l’e-mail de facture"
     },
     "invoiceCancelledRefusal": "Cette facture a été annulée ; elle ne peut pas être envoyée par e-mail.",
-    "paidReceiptNotice": "Cette facture est payée : l'e-mail sera envoyé comme reçu de paiement."
+    "paidReceiptNotice": "Cette facture est payée : l'e-mail sera envoyé comme reçu de paiement.",
+    "deliveryMode": {
+      "label": "Mode d’envoi",
+      "automatic": "Automatique (privilégier l’expéditeur local)",
+      "local": "Expéditeur d’e-mails local",
+      "delegated": "Envoi délégué AlgaPay",
+      "nonpayment": "E-mail local sans lien de paiement"
+    },
+    "resend": {
+      "label": "Envoyer en tant que renvoi intentionnel (crée un nouvel envoi)",
+      "hint": "Laissez décoché pour réessayer en toute sécurité sans dupliquer une facture déjà envoyée.",
+      "previousDelivery": "Statut de l’envoi précédent : {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Aucun expéditeur d’e-mails local configuré n’est disponible pour ce locataire. Configurez les paramètres d’e-mails sortants ou choisissez l’envoi délégué AlgaPay.",
+      "connectionUnusable": "L’envoi délégué AlgaPay est indisponible car la connexion AlgaPay n’est pas active et prête.",
+      "missingDeliveryGrants": "L’envoi délégué AlgaPay nécessite les autorisations deliveries:write et deliveries:read sur la connexion AlgaPay.",
+      "delegatedDeliveryUnsupported": "L’envoi délégué AlgaPay n’est pas activé sur cette connexion marchand.",
+      "delegationNotPublished": "Cette facture est encore en cours de provisionnement dans AlgaPay. Attendez la fin de la publication, relancez la synchronisation ou choisissez l’envoi local ou sans lien de paiement.",
+      "delegationNotFound": "L’envoi délégué AlgaPay nécessite une délégation AlgaPay active pour cette facture.",
+      "pdfTransferProhibited": "L’envoi délégué AlgaPay ne peut pas joindre le PDF de la facture car le consentement au partage du PDF ou la capacité pdf_transfer est désactivé.",
+      "contactSharingProhibited": "L’envoi délégué AlgaPay nécessite le consentement au partage des coordonnées du destinataire avant l’envoi.",
+      "communicationOwnerConflict": "Cette communication de facture appartient déjà à un autre canal d’envoi et ne peut pas changer de propriétaire."
+    }
   },
   "generateTab": {
     "fields": {

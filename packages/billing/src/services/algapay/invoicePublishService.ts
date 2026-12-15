@@ -12,6 +12,7 @@ import {
   loadAlgaPayServerConfig,
   type AlgaPayServerConfig,
 } from './connectionConfig';
+import { resolvePublishOriginalDeliveryOwner } from './deliveryPolicy';
 import {
   assertAlgaPayPublishAllowed,
   pinInvoiceDelegationInTx,
@@ -98,6 +99,74 @@ export interface RecordAlgaPayFinalizationIntentInput {
   config?: AlgaPayServerConfig;
   /** Optional clock override for deterministic `authority_until` calculation in tests. */
   now?: Date;
+  /** Optional override for whether the tenant has a configured local email sender (defaults to checking tenant_email_settings in trx). */
+  hasConfiguredLocalSender?: boolean;
+}
+
+async function hasConfiguredLocalSenderInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+): Promise<boolean> {
+  const catalog = await trx.raw<{
+    rows: Array<{ has_settings: boolean; has_senders: boolean; has_domains: boolean }>;
+  }>(
+    `SELECT
+       to_regclass('public.tenant_email_settings') IS NOT NULL AS has_settings,
+       to_regclass('public.email_sender_addresses') IS NOT NULL AS has_senders,
+       to_regclass('public.email_domains') IS NOT NULL AS has_domains`,
+  );
+  const flags = catalog.rows?.[0] ?? { has_settings: false, has_senders: false, has_domains: false };
+  if (!flags.has_settings) return false;
+
+  const db = tenantDb(trx, tenant);
+  const settings = await db
+    .table('tenant_email_settings')
+    .first<{ email_provider?: string | null; provider_configs?: unknown }>(
+      'email_provider',
+      'provider_configs',
+    );
+  if (!settings) return false;
+
+  let configs: unknown[] = [];
+  if (Array.isArray(settings.provider_configs)) {
+    configs = settings.provider_configs;
+  } else if (typeof settings.provider_configs === 'string' && settings.provider_configs.trim()) {
+    try {
+      const parsed = JSON.parse(settings.provider_configs);
+      if (Array.isArray(parsed)) configs = parsed;
+    } catch {
+      configs = [];
+    }
+  }
+  if (configs.some((c) => Boolean(c && typeof c === 'object' && (c as { isEnabled?: unknown }).isEnabled === true))) {
+    return true;
+  }
+
+  const provider = typeof settings.email_provider === 'string' ? settings.email_provider.trim().toLowerCase() : '';
+  if (provider === 'resend') {
+    if (flags.has_domains) {
+      const verifiedDomain = await db
+        .table('email_domains')
+        .where({ status: 'verified' })
+        .first('domain_name');
+      if (verifiedDomain) return true;
+    }
+    if (flags.has_senders) {
+      const verifiedSender = await db
+        .table('email_sender_addresses')
+        .where({ verification_status: 'verified' })
+        .first('sender_id');
+      if (verifiedSender) return true;
+    }
+  }
+  if (provider === 'microsoft' && flags.has_senders) {
+    const msSender = await db
+      .table('email_sender_addresses')
+      .whereNotNull('microsoft_provider_id')
+      .first('sender_id');
+    if (msSender) return true;
+  }
+  return false;
 }
 
 async function checkDirectPinnedTablesInTx(
@@ -308,6 +377,8 @@ export async function recordAlgaPayFinalizationIntentInTx(
     },
     state: 'pending',
     revision: 1,
+    effectiveAmountMinor: null,
+    pendingAmountMinor: decision.amountMinor,
     requiredGrant: ALGAPAY_PUBLISH_REQUIRED_GRANTS,
   });
 
@@ -358,6 +429,21 @@ export async function recordAlgaPayFinalizationIntentInTx(
   });
   const displayReference = (invoice.invoice_number?.trim() || 'Invoice').slice(0, 120);
 
+  const hasLocalSender =
+    input.hasConfiguredLocalSender !== undefined
+      ? input.hasConfiguredLocalSender
+      : await hasConfiguredLocalSenderInTx(trx, tenant);
+  const originalDeliveryOwner = resolvePublishOriginalDeliveryOwner({
+    deliveryMode: decision.preferences.deliveryMode,
+    hasConfiguredLocalSender: hasLocalSender,
+    grants: route.connection.grants?.granted ?? [],
+    connectionCapabilities: route.connection.capabilities,
+    sharingConsent: {
+      shareContact: decision.sharingConsent.shareContact,
+      sharePdf: decision.sharingConsent.sharePdf,
+    },
+  });
+
   const payload: PaymentRequestPublishCommandPayload = {
     version: 1,
     invoice_id: invoice.invoice_id,
@@ -374,7 +460,7 @@ export async function recordAlgaPayFinalizationIntentInTx(
     allowed_methods: decision.allowedMethods,
     authority_until: authorityUntil,
     delivery: {
-      original: 'psa',
+      original: originalDeliveryOwner,
       reminders: 'none',
       receipts: 'none',
     },

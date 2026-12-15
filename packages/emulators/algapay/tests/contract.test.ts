@@ -615,6 +615,26 @@ describe('AlgaPay v1 consumer contract tests (AlgaPayClient <-> @alga-psa/emulat
     const bounced = await singleAttemptClient.getDelivery(delivery.send_reference);
     expect(bounced.status).toBe('bounced');
     expect(bounced.bounce_reason).toBe('550 5.1.1 Mailbox unavailable');
+
+    // Outbound PATCH /v1/deliveries/:sendReference updates status idempotently and updates request delivery_status.
+    const delayedUpdate = await singleAttemptClient.updateDeliveryStatus(
+      delivery.send_reference,
+      ALGAPAY_V1_FIXTURES.deliveries.updateStatusDelayedRequest,
+      { idempotencyKey: 'patch-delay-1' },
+    );
+    expect(delayedUpdate.status).toBe('delayed');
+    expect(delayedUpdate.delay_reason).toBe(ALGAPAY_V1_FIXTURES.deliveries.updateStatusDelayedRequest.delay_reason);
+
+    const deliveredUpdate = await singleAttemptClient.updateDeliveryStatus(
+      delivery.send_reference,
+      ALGAPAY_V1_FIXTURES.deliveries.updateStatusDeliveredRequest,
+      { idempotencyKey: 'patch-delivered-1' },
+    );
+    expect(deliveredUpdate.status).toBe('delivered');
+    expect(deliveredUpdate.bounce_reason).toBeNull();
+    expect(deliveredUpdate.delay_reason).toBeNull();
+    const updatedPr = await singleAttemptClient.getPaymentRequest(pr.request_id);
+    expect(updatedPr.delivery_status.original).toBe('delivered');
   });
 
   it('Gate 5: detects duplicate, reordered, gapped events and unknown financial schema_version, then repairs via paginated snapshot', async () => {

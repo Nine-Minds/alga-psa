@@ -986,6 +986,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
         api: t('origin.api', 'Created via API'),
         recurring: t('origin.recurring', 'Created by Recurring Schedule'),
+        imported: t('origin.import', 'Created via Import'),
         other: t('origin.other', 'Created via Other'),
     }), [t]);
     const [ticketInfoDirtyFields, setTicketInfoDirtyFields] = useState<string[]>([]);

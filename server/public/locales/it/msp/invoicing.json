@@ -958,6 +958,40 @@
         "algapay-provisioning-pending": "Il link di pagamento AlgaPay è ancora in preparazione. Riprova tra un momento."
       },
       "retry": "Riprova"
+    },
+    "algapay": {
+      "title": "Incasso AlgaPay",
+      "effectiveBalance": "Saldo effettivo (AlgaPay):",
+      "pendingBalance": "Saldo in sospeso (AlgaPSA):",
+      "awaitingConfirmation": "In attesa di conferma",
+      "activeReservation": "È in corso un tentativo di incasso AlgaPay. Crediti, annullamenti, modifiche e ritiri sono bloccati finché il tentativo non termina e viene riconciliato. I pagamenti esterni possono ancora essere registrati e verranno contrassegnati per la revisione.",
+      "reconciliationRequired": "È necessaria la riconciliazione prima di poter rinnovare l’autorizzazione di incasso.",
+      "authorityExpired": "L’autorizzazione di incasso AlgaPay è scaduta. I nuovi incassi e le modifiche al saldo sono in pausa; fino alla riconciliazione e al rinnovo sono consentiti solo controlli di stato e completamenti in corso.",
+      "withdrawPending": "Il ritiro da AlgaPay è in attesa di conferma. Le azioni locali che richiedono una revoca completata restano in pausa fino alla conferma di AlgaPay.",
+      "amendPending": "Un aggiornamento del saldo è in coda per la sincronizzazione con AlgaPay. Il saldo effettivo riflette quanto attualmente registrato da AlgaPay fino al completamento della sincronizzazione.",
+      "authorityUpdatePending": "Il saldo locale è cambiato mentre l’autorizzazione di incasso era scaduta o non disponibile. Ritira o riallinea l’incasso prima di rinnovare l’autorizzazione.",
+      "refreshStatus": "Aggiorna stato",
+      "refreshing": "Aggiornamento...",
+      "statusRefreshed": "Aggiornamento dello stato AlgaPay accodato.",
+      "markReconciled": "Segna come riconciliato",
+      "reconciling": "Salvataggio...",
+      "reconciled": "Discrepanza AlgaPay segnata come riconciliata.",
+      "renewAuthority": "Rinnova autorizzazione",
+      "renewing": "Rinnovo...",
+      "renewQueued": "Il rinnovo dell’autorizzazione di incasso AlgaPay è stato accodato.",
+      "withdraw": "Ritira da AlgaPay",
+      "withdrawing": "Ritiro in corso...",
+      "withdrawQueued": "Il ritiro da AlgaPay è stato accodato.",
+      "withdrawDialogTitle": "Ritira fattura da AlgaPay",
+      "withdrawDialogBody": "Il ritiro interrompe l’incasso AlgaPay per questa fattura. La fattura rimane in AlgaPSA per l’incasso manuale o alternativo.",
+      "withdrawReasonLabel": "Motivo",
+      "withdrawReasonPlaceholder": "es. Il cliente paga tramite bonifico bancario",
+      "confirmWithdraw": "Conferma ritiro",
+      "reconcileDialogTitle": "Segna discrepanza AlgaPay come riconciliata",
+      "reconcileDialogBody": "Conferma che i pagamenti esterni e i registri AlgaPay sono stati verificati e riconciliati. Questo rimuove il blocco del rinnovo senza emettere rimborsi o storni automatici.",
+      "reconcileNoteLabel": "Nota di risoluzione",
+      "reconcileNotePlaceholder": "es. Pagamento tramite assegno verificato nel registro AlgaPay",
+      "confirmReconcile": "Conferma riconciliazione"
     }
   },
   "templateEditor": {
@@ -1216,7 +1250,30 @@
       "scheduleFailed": "Impossibile programmare l’e-mail della fattura"
     },
     "invoiceCancelledRefusal": "Questa fattura è stata annullata, quindi non può essere inviata via e-mail.",
-    "paidReceiptNotice": "Questa fattura è pagata: l'e-mail verrà inviata come ricevuta di pagamento."
+    "paidReceiptNotice": "Questa fattura è pagata: l'e-mail verrà inviata come ricevuta di pagamento.",
+    "deliveryMode": {
+      "label": "Metodo di recapito",
+      "automatic": "Automatico (preferisci mittente locale)",
+      "local": "Mittente email locale",
+      "delegated": "Recapito delegato AlgaPay",
+      "nonpayment": "Email locale senza link di pagamento"
+    },
+    "resend": {
+      "label": "Invia come reinvio intenzionale (genera un nuovo recapito)",
+      "hint": "Lascia deselezionato per riprovare in sicurezza senza duplicare una fattura già inviata.",
+      "previousDelivery": "Stato del recapito precedente: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Nessun mittente email locale configurato è disponibile per questo tenant. Configura le impostazioni email in uscita oppure scegli il recapito delegato AlgaPay.",
+      "connectionUnusable": "Il recapito delegato AlgaPay non è disponibile perché la connessione AlgaPay non è attiva e pronta.",
+      "missingDeliveryGrants": "Il recapito delegato AlgaPay richiede le autorizzazioni deliveries:write e deliveries:read sulla connessione AlgaPay.",
+      "delegatedDeliveryUnsupported": "Il recapito delegato AlgaPay non è abilitato su questa connessione esercente.",
+      "delegationNotPublished": "Questa fattura è ancora in fase di provisioning in AlgaPay. Attendi il completamento della pubblicazione, riprova la sincronizzazione oppure scegli il recapito locale o senza pagamento.",
+      "delegationNotFound": "Il recapito delegato AlgaPay richiede una delega AlgaPay attiva per questa fattura.",
+      "pdfTransferProhibited": "Il recapito delegato AlgaPay non può allegare il PDF della fattura perché il consenso alla condivisione del PDF o la funzionalità pdf_transfer è disabilitata.",
+      "contactSharingProhibited": "Il recapito delegato AlgaPay richiede il consenso alla condivisione dei dati di contatto del destinatario prima dell’invio.",
+      "communicationOwnerConflict": "Questa comunicazione di fattura appartiene già a un altro canale di recapito e non può cambiare titolare."
+    }
   },
   "generateTab": {
     "fields": {

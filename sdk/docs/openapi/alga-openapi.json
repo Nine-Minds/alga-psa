@@ -56,6 +56,9 @@
       "name": "Chat"
     },
     {
+      "name": "Checkouts"
+    },
+    {
       "name": "Client Contract Lines"
     },
     {
@@ -8527,6 +8530,518 @@
                 "type": "string"
               },
               "details": {}
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "CheckoutIdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Checkout UUID from checkouts.checkout_id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "CheckoutListQuery": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Page number. Defaults to 1."
+          },
+          "limit": {
+            "type": "string",
+            "description": "Page size, 1 through 100. Defaults to 25."
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "asset",
+              "license",
+              "product"
+            ]
+          },
+          "holder_kind": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "location",
+              "asset",
+              "client"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning client of the item (never the borrower)."
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "overdue",
+              "closed",
+              "requested"
+            ],
+            "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted."
+          },
+          "acceptance": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "accepted",
+              "declined"
+            ],
+            "description": "Holder acceptance state."
+          },
+          "from": {
+            "type": "string",
+            "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp."
+          },
+          "to": {
+            "type": "string",
+            "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive."
+          }
+        }
+      },
+      "CreateCheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "asset",
+              "license",
+              "product"
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "assets.asset_id, software_licenses.license_id or the product service_id."
+          },
+          "holder_kind": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "location",
+              "asset",
+              "client"
+            ],
+            "description": "Licenses allow contact, user, asset. Components allow asset only."
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Products only (defaults to 1); assets and licenses are always 1."
+          },
+          "stock_location_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required for products: the source stock location."
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD date (stored as UTC midnight, due for that whole tenant-local day) or ISO 8601 timestamp."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "item_kind",
+          "item_id",
+          "holder_kind",
+          "holder_id"
+        ]
+      },
+      "CheckInCheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "stock_location_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Return location for accessory and component product check-ins."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Products only: units to return; fewer than checked out splits the row."
+          }
+        }
+      },
+      "UpdateCheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD date or ISO 8601 timestamp; null clears it. Changing it re-arms the asset.checkin_due trigger."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000,
+            "description": "Replaces checkout_note; a blank value clears it."
+          }
+        }
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkout_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "asset",
+              "license",
+              "product"
+            ]
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "holder_kind": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "user",
+              "location",
+              "asset",
+              "client"
+            ]
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning client of the item (never the borrower)."
+          },
+          "checked_out_at": {
+            "type": "string"
+          },
+          "checked_out_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "expected_checkin_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checked_in_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checkout_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "open",
+              "closed",
+              "rejected"
+            ]
+          },
+          "requested_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejection_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkin_requested_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "checkin_requested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptance_state": {
+            "type": "string",
+            "enum": [
+              "not_required",
+              "pending",
+              "accepted",
+              "declined"
+            ]
+          },
+          "acceptance_request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "origin_stock_location_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "is_overdue": {
+            "type": "boolean",
+            "description": "Derived: open, not checked in, and past the expected check-in in the tenant timezone."
+          }
+        },
+        "required": [
+          "tenant",
+          "checkout_id",
+          "item_kind",
+          "item_id",
+          "quantity",
+          "holder_kind",
+          "holder_id",
+          "client_id",
+          "checked_out_at",
+          "checked_out_by",
+          "expected_checkin_at",
+          "checked_in_at",
+          "checked_in_by",
+          "checkout_note",
+          "checkin_note",
+          "source",
+          "state",
+          "requested_by",
+          "approved_by",
+          "approved_at",
+          "rejection_note",
+          "checkin_requested_by",
+          "checkin_requested_at",
+          "acceptance_state",
+          "acceptance_request_id",
+          "origin_stock_location_id",
+          "is_overdue"
+        ]
+      },
+      "CheckoutResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Checkout"
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "CheckInCheckoutResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Checkout"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "remaining_checkout": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Checkout"
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "The still-open row after a partial product return; null otherwise."
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "remaining_checkout"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "CheckoutListResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Checkout"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "limit",
+              "total",
+              "totalPages"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data",
+          "pagination"
+        ]
+      },
+      "CheckoutErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "description": "Includes `reason`, the engine error code (for example checkout_not_open, already_checked_out, insufficient_stock, self_custody_forbidden)."
+              }
             },
             "required": [
               "code",
@@ -47604,7 +48119,7 @@
     "/api/v1/assets/{id}/assignments": {
       "get": {
         "summary": "List asset assignment history",
-        "description": "Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
+        "description": "Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the original asset_assignments.assignment_id (stored as checkouts.legacy_assignment_id), or the checkout_id for assignments created only in the ledger. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
         "tags": [
           "Assets"
         ],
@@ -53486,6 +54001,568 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LicenseErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkouts": {
+      "get": {
+        "summary": "List the checkout ledger",
+        "description": "Returns paginated ledger rows, newest first, each with a derived is_overdue. Rows are authorized one by one: asset rows pass the record-level asset read decision, license rows need license:read, product rows need inventory:read and client scope. Rows the caller cannot read are omitted and not counted.",
+        "tags": [
+          "Checkouts"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "read",
+          "x-rbac-note": "RBAC depends on the item kind: asset (asset:update + record-level update; asset:read + record-level read for list rows), license (license:update / license:read), product (inventory:update / inventory:read + client scope)."
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page number. Defaults to 1."
+            },
+            "required": false,
+            "description": "Page number. Defaults to 1.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Page size, 1 through 100. Defaults to 25."
+            },
+            "required": false,
+            "description": "Page size, 1 through 100. Defaults to 25.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asset",
+                "license",
+                "product"
+              ]
+            },
+            "required": false,
+            "name": "item_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "contact",
+                "user",
+                "location",
+                "asset",
+                "client"
+              ]
+            },
+            "required": false,
+            "name": "holder_kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Owning client of the item (never the borrower)."
+            },
+            "required": false,
+            "description": "Owning client of the item (never the borrower).",
+            "name": "client_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "item_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "holder_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "overdue",
+                "closed",
+                "requested"
+              ],
+              "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted."
+            },
+            "required": false,
+            "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted.",
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_required",
+                "pending",
+                "accepted",
+                "declined"
+              ],
+              "description": "Holder acceptance state."
+            },
+            "required": false,
+            "description": "Holder acceptance state.",
+            "name": "acceptance",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp."
+            },
+            "required": false,
+            "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive."
+            },
+            "required": false,
+            "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive.",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated checkout ledger rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body, query or reference failed validation (including invalid holder kind or date).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission, or strict custody forbids closing a checkout they hold.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkout, item, holder or stock location not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Check out an item",
+        "description": "Checks out an asset, license seat or product to a holder through the checkout engine with source api. A user checking an MSP-owned item out to themselves under strict custody is recorded as state requested (holds nothing until approved); this is returned as a normal 201, not an error. Requires asset:update + record-level update (assets), license:update (licenses) or inventory:update (products).",
+        "tags": [
+          "Checkouts"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "update",
+          "x-rbac-note": "RBAC depends on the item kind: asset (asset:update + record-level update; asset:read + record-level read for list rows), license (license:update / license:read), product (inventory:update / inventory:read + client scope).",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Checkout created (state open, or requested).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body, query or reference failed validation (including invalid holder kind or date).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission, or strict custody forbids closing a checkout they hold.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkout, item, holder or stock location not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Item already checked out, no seats available, or insufficient stock.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkouts/{id}/checkin": {
+      "post": {
+        "summary": "Check in a checkout",
+        "description": "Closes an open checkout. The request body is optional (it may carry a check-in note). A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
+        "tags": [
+          "Checkouts"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "update",
+          "x-rbac-note": "RBAC depends on the item kind: asset (asset:update + record-level update; asset:read + record-level read for list rows), license (license:update / license:read), product (inventory:update / inventory:read + client scope).",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Checkout UUID from checkouts.checkout_id."
+            },
+            "required": true,
+            "description": "Checkout UUID from checkouts.checkout_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checkout closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInCheckoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body, query or reference failed validation (including invalid holder kind or date).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission, or strict custody forbids closing a checkout they hold.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkout, item, holder or stock location not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Checkout is not open.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkouts/{id}": {
+      "patch": {
+        "summary": "Edit a checkout",
+        "description": "Edits the expected check-in date and/or the note of an open checkout; at least one is required (400 otherwise). Changing the date re-arms the asset.checkin_due trigger because its dedupe keys include the date.",
+        "tags": [
+          "Checkouts"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "update",
+          "x-rbac-note": "RBAC depends on the item kind: asset (asset:update + record-level update; asset:read + record-level read for list rows), license (license:update / license:read), product (inventory:update / inventory:read + client scope).",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Checkout UUID from checkouts.checkout_id."
+            },
+            "required": true,
+            "description": "Checkout UUID from checkouts.checkout_id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Checkout updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body, query or reference failed validation (including invalid holder kind or date).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission, or strict custody forbids closing a checkout they hold.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Checkout, item, holder or stock location not found, or not visible to the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Checkout is not open.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutErrorResponse"
                 }
               }
             }
