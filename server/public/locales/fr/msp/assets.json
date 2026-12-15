@@ -167,7 +167,12 @@
       "model": "Modèle",
       "group": "Groupe",
       "importSource": "Source d’importation",
-      "moreImportSources": "+{{count}} de plus"
+      "moreImportSources": "+{{count}} de plus",
+      "heldBy": "Détenu par",
+      "heldVia": "Contact effectif : {{name}}",
+      "due": "Échéance",
+      "noDueDate": "—",
+      "overdue": "En retard"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Aucun audit depuis 90 jours"
       },
       "sourceIdPlaceholder": "Identifiant source",
-      "sourceIdLabel": "Filtrer par identifiant source"
+      "sourceIdLabel": "Filtrer par identifiant source",
+      "holderKind": {
+        "any": "Tout détenteur"
+      },
+      "overdue": {
+        "any": "Toute échéance",
+        "overdue": "En retard"
+      },
+      "acceptance": {
+        "any": "Toute acceptation"
+      }
     },
     "activeFilters": {
       "status": "Statut : {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nom du client",
       "location": "emplacement",
       "actions": "actes",
-      "import_source": "source d’importation"
+      "import_source": "source d’importation",
+      "held_by": "Détenu par",
+      "due": "Échéance"
     },
     "print": {
       "title": "Actifs",
@@ -290,7 +307,9 @@
         "assignContact": "Attribuer à un contact",
         "addToGroup": "Ajouter à un groupe",
         "printLabels": "Imprimer les étiquettes",
-        "printLabelsLimit": "Vous pouvez imprimer au maximum {{max}} étiquettes à la fois"
+        "printLabelsLimit": "Vous pouvez imprimer au maximum {{max}} étiquettes à la fois",
+        "checkOut": "Attribuer",
+        "checkIn": "Restituer"
       },
       "actions": {
         "apply": "Appliquer",
@@ -299,7 +318,9 @@
         "deleting": "Suppression...",
         "updateLocation": "Mise à jour de l'emplacement",
         "updateStatus": "Mise à jour du statut",
-        "assignContact": "Attribution"
+        "assignContact": "Attribution",
+        "checkOut": "Attribuer",
+        "checkIn": "Restituer"
       },
       "deleteDialog": {
         "description": "Supprimer {{count}} actif(s) sélectionné(s). Les actifs ayant des dépendances peuvent être ignorés.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Impossible de supprimer les actifs sélectionnés.",
         "updateLocationFailed": "Impossible de mettre à jour les emplacements des actifs sélectionnés.",
         "updateStatusFailed": "Impossible de mettre à jour les actifs sélectionnés.",
-        "assignFailed": "Impossible d'attribuer les actifs sélectionnés."
+        "assignFailed": "Impossible d'attribuer les actifs sélectionnés.",
+        "checkOutFailed": "Impossible d'attribuer les actifs sélectionnés.",
+        "checkInFailed": "Impossible de restituer les actifs sélectionnés."
       },
       "locationDialog": {
         "clearLocation": "Effacer l'emplacement",
@@ -336,6 +359,15 @@
         "title": "Ajouter à un groupe",
         "description": "Ajouter {{count}} actif(s) sélectionné(s) à un groupe de ce client, ou en créer un nouveau.",
         "newGroup": "Créer un nouveau groupe"
+      },
+      "checkInNoneOpen": "Aucun des actifs sélectionnés n'est attribué.",
+      "checkOutDialog": {
+        "title": "Attribuer les actifs sélectionnés",
+        "summary": "Attribuer {{count}} actif(s) sélectionné(s) à un seul détenteur."
+      },
+      "checkInDialog": {
+        "title": "Restituer les actifs sélectionnés",
+        "message": "Restituer chaque actif sélectionné ayant une attribution ouverte ({{count}} sélectionné(s)). Les actifs non attribués sont ignorés."
       }
     }
   },
