@@ -16,6 +16,7 @@ const CATEGORIES = [
   { name: 'prepaid-alerts', description: 'Low-balance alerts for prepaid credit and bucket hours', is_enabled: true, is_default_enabled: true },
   { name: 'schedule', description: 'Schedule entry reminders', is_enabled: true, is_default_enabled: true },
   { name: 'quotes', description: 'Quote decision notifications for MSP staff', is_enabled: true, is_default_enabled: true },
+  { name: 'assets', description: 'Asset checkout notifications for MSP staff', is_enabled: true, is_default_enabled: true },
 ];
 
 const SUBTYPES = [
@@ -82,6 +83,9 @@ const SUBTYPES = [
   // Quotes
   { category: 'quotes', name: 'quote-accepted', description: 'A client accepted a sent quote' },
   { category: 'quotes', name: 'quote-rejected', description: 'A client rejected a sent quote' },
+  // Assets
+  { category: 'assets', name: 'asset-checkout-declined', description: 'A holder declined the acceptance request for a checkout' },
+  { category: 'assets', name: 'asset-checkout-overdue', description: 'A checkout passed its expected check-in date' },
 ];
 
 /**

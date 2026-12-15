@@ -35,7 +35,7 @@ export async function runShadow(prediction, readObservation, client) {
       && Number.isFinite(row.ms) && row.ms > 0 && Number.isInteger(row.overlap) && row.overlap >= 0
       && (row.distance === undefined || Number.isInteger(row.distance))
       && [row.changed, row.loaded, row.called, row.previousFailure].every(value => typeof value === 'boolean')
-      && (row.input === undefined || typeof row.input === 'boolean')
+      && [row.input, row.relatedInput, row.runtimeFloor].every(value => value === undefined || typeof value === 'boolean')
       && row.jev === undefined)) throw new Error('Invalid candidate evidence');
   const paths = new Set(changed);
   const changes = prediction.changes ?? changeContext(changed, new Map());
@@ -66,7 +66,12 @@ export async function runShadow(prediction, readObservation, client) {
   // Older reports allow detection replay, but lack actual per-file timings.
   const weights = durations ?? Object.fromEntries(rows.map(row => [row.test, row.ms]));
   const { results } = evaluate(comparisons, { failed: observed.failed, durations: weights });
-  return { revision, status: 'scored', models, usage, scores, plans: comparisons, results,
+  const shortlisted = new Set(scores.map(row => row.test));
+  const retrieval = { failed: observed.failed.length,
+    shortlisted: observed.failed.filter(test => shortlisted.has(test)).length,
+    outsideCombined: results.combined.missed.length,
+    shortlistedOutsideCombined: results.combined.missed.filter(test => shortlisted.has(test)).length };
+  return { revision, status: 'scored', models, usage, scores, retrieval, plans: comparisons, results,
     timing: durations ? 'observed' : 'estimated', failed: observed.failed };
 }
 
@@ -74,6 +79,9 @@ function summary(report) {
   const lines = ['### Jev server unit shadow comparison', '', 'Source run ' + report.run + ' · ' + report.status];
   if (report.status === 'scored') {
     const { candidates, requests, inputTokens, outputTokens, elapsedMs } = report.usage;
+    const counts = report.retrieval;
+    lines.push('', 'Shortlisted failing files ' + counts.shortlisted + '/' + counts.failed
+      + ' · shortlisted combined misses ' + counts.shortlistedOutsideCombined + '/' + counts.outsideCombined);
     lines.push('', candidates + ' candidates · ' + requests + ' requests · ' + inputTokens + ' input tokens · '
       + outputTokens + ' output tokens · ' + elapsedMs + ' ms', '',
       '| Plan | Files | Worker time retained (' + report.timing + ') | Detected failure |',

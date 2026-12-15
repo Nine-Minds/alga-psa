@@ -1211,6 +1211,7 @@
         "assetRoleConsumable": "Verbruiksartikel",
         "assetRoleComponent": "Komponent",
         "assetRoleSerializedHint": "Slegs produkte sonder reeksnommers kan uit ’n kliënt se reserwevoorraad uitgereik word.",
+        "requestable": "Aanvraagbaar deur diensversoeke",
         "specDefaults": "Verstekspesifikasies vir afgelewerde bates",
         "specDefaultsHint": "Hierdie spesifikasies geld wanneer ’n bate outomaties geskep word by aflewering van ’n eenheid met ’n reeksnommer.",
         "reorderPoint": "Herbestelpunt",

@@ -95,6 +95,11 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'rejectionNote',
       'checkinRequestedByUserId',
       'checkinRequestedAt',
+      // CHECKOUT_ACCEPTED / CHECKOUT_DECLINED. Signer email, agreement hash and the holder's free-text comment are not carried.
+      'method',
+      'signerName',
+      'acceptedAt',
+      'declinedAt',
     ],
   },
 };
@@ -158,6 +163,10 @@ export function buildEntityWebhookPayload(
   for (const field of spec.carriedFields ?? []) {
     if (payload[field] !== undefined) data[toSnakeFieldPath(field)] = payload[field];
   }
+
+  // The decision events carry no acceptanceState of their own; the decision is the state.
+  if (entity === 'checkout' && internalEvent === 'CHECKOUT_ACCEPTED') data.acceptance_state = 'accepted';
+  if (entity === 'checkout' && internalEvent === 'CHECKOUT_DECLINED') data.acceptance_state = 'declined';
 
   if (entity === 'asset' && internalEvent === 'ASSET_DELETED') {
     const deletedAt = nonEmptyString(payload.deletedAt) ?? nonEmptyString(payload.timestamp);

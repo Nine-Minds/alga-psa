@@ -121,6 +121,17 @@ export function extractDocumentViewFileId(src: string): string | null {
   }
 }
 
+/**
+ * The same body with its images removed, for a message that must not carry them: an
+ * `/api/documents/view/...` source is authenticated, so an image left in a rendering nobody
+ * inlined is a broken reference for every recipient outside the app — and the files of an
+ * earlier comment are not a later message's to send.
+ */
+export function stripTicketImagesFromHtml(html: string): string {
+  if (!html || typeof html !== 'string') return '';
+  return html.replace(/<img\b[^>]*>/gi, '');
+}
+
 function rewriteHtmlImageSources(html: string, replacementMap: Map<string, string>): string {
   if (replacementMap.size === 0) return html;
   return html.replace(IMG_SRC_REGEX, (fullMatch: string, quote: string, srcValue: string) => {

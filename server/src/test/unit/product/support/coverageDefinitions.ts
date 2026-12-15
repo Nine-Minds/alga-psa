@@ -6,6 +6,7 @@ import { BUNDLE_RULE_RESOURCE_TYPE_CATALOG } from '@alga-psa/authorization/bundl
 import {
   Program,
   allSourceFiles,
+  canContainEntries,
   createAnalyzer,
   findEntries,
   reachesAny,
@@ -285,7 +286,8 @@ export function analyzeFiles(program: Program, files: string[]): Analysis {
   const entries: Entry[] = [];
   for (const file of files) {
     const relative = relativeToRepository(file);
-    entries.push(...findEntries(program.source(file), relative, AUDITED_LIBRARY_FILES.has(relative)));
+    const includeLibraryExports = AUDITED_LIBRARY_FILES.has(relative);
+    if (canContainEntries(program, file, includeLibraryExports)) entries.push(...findEntries(program.source(file), relative, includeLibraryExports));
   }
   const analyzed = withoutControllerDelegates(entries, analyzer)
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.export < b.export ? -1 : a.export > b.export ? 1 : 0))

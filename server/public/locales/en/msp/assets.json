@@ -720,7 +720,8 @@
       "orderNumber": "Order no.",
       "billingProfile": "Billing profile",
       "ownership": "Ownership",
-      "heldBy": "Held by"
+      "heldBy": "Held by",
+      "requestable": "Requestable"
     },
     "placeholders": {
       "loadingClients": "Loading clients…",
@@ -871,7 +872,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Remote session"
     },
     "remoteDesktop": "Remote Desktop",
     "remoteShell": "Remote Shell",
@@ -903,7 +906,7 @@
       "save": "Save",
       "label": "Button label",
       "template": "URL template",
-      "ninjaExample": "NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace the host with your NinjaOne region: app, eu, ca, oc or us2 .ninjarmm.com.",
+      "ninjaExample": "NinjaOne device dashboard example: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Replace app in the host with your NinjaOne region: app, eu, ca, oc, or us2.",
       "tokens": "Use {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name}, and {field.<key>} with custom field keys defined in Settings → Assets → Asset types.",
       "errors": {
         "load": "Failed to load remote access links.",
@@ -2733,6 +2736,23 @@
       "checkinPending": "Check-in requested, awaiting an approver",
       "checkinRequestedBy": "Check-in requested by {{name}}",
       "rejectionReason": "Reason: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requires acceptance",
+      "requiresAcceptanceHint": "The holder is asked to accept the checkout agreement.",
+      "resend": "Resend",
+      "resendSuccess": "New acceptance link issued",
+      "resendFailed": "Failed to resend the acceptance request.",
+      "markAccepted": "Mark accepted",
+      "markAcceptedTitle": "Mark checkout accepted",
+      "markAcceptedDescription": "Record that {{name}} accepted this checkout outside the app. Your name and the note are saved with the decision.",
+      "noteLabel": "Note",
+      "notePlaceholder": "How did the holder accept? For example, verbally on site.",
+      "noteRequired": "Enter a note explaining how the holder accepted.",
+      "markAcceptedSubmit": "Mark accepted",
+      "markAcceptedSubmitting": "Saving...",
+      "markAcceptedSuccess": "Checkout marked accepted",
+      "markAcceptedFailed": "Failed to mark the checkout accepted."
     }
   },
   "holderEquipment": {

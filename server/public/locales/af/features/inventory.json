@@ -689,6 +689,8 @@
       "recordInvalid": "Een van die gekose liggingrekords is nie meer geldig nie. Verfris en probeer weer."
     },
     "stockPools": {
+      "checkoutNotFound": "Uitleenversoek nie gevind nie. Verfris asseblief die bladsy en probeer weer.",
+      "checkoutNotRequested": "Hierdie versoek wag nie meer op goedkeuring nie. Verfris asseblief die bladsy en probeer weer.",
       "clientNotFound": "Die kliënt is nie gevind nie. Die kliënt is dalk geskrap. Verfris en probeer weer.",
       "holderClientMismatch": "Die gekose houer behoort nie aan hierdie kliënt nie.",
       "holderNotFound": "Die gekose houer is nie gevind nie. Kies ’n ander houer.",
@@ -700,6 +702,7 @@
       "invalidStockLocation": "Die voorraadligging is nie vir hierdie kliënt aktief nie.",
       "nonMspUser": "Die gekose gebruiker is nie ’n personeellid van die MSP nie.",
       "productNotFound": "Die produk is nie gevind nie. Verfris en probeer weer.",
+      "selfApprovalForbidden": "U kan nie 'n versoek goedkeur wat u self gemaak het nie.",
       "serializedProductNotSupported": "Produkte met reeksnommers kan nie uit reserwevoorraad uitgereik word nie.",
       "sharedMailboxContact": "’n Gedeelde posbus kan nie as houer van toerusting dien nie.",
       "unsupportedProductRole": "Hierdie produk is nie as ’n bykomstigheid, verbruiksartikel of komponent opgestel nie."
@@ -1868,6 +1871,17 @@
       "checkedOut": "Bykomstigheid uitgeleen.",
       "issued": "Verbruiksartikel uitgereik.",
       "installed": "Komponent geïnstalleer."
+    },
+    "pending": {
+      "title": "Hangende versoeke",
+      "count": "{{count}} hangend",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Versoek deur {{name}} op {{date}}",
+      "approve": "Keur goed",
+      "reject": "Keur af",
+      "approved": "Versoek goedgekeur.",
+      "rejected": "Versoek afgekeur.",
+      "failed": "Hierdie versoek kan nie nou bygewerk word nie."
     }
   },
   "stockUnits": {

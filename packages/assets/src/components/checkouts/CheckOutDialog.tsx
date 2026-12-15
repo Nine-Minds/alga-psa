@@ -11,6 +11,8 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { checkOutAsset } from '../../actions/assetCheckoutActions';
@@ -59,7 +61,7 @@ export interface CheckOutDialogProps {
   isSubmitDisabled?: boolean;
   /** Pass true to atomically transfer an already-checked-out asset. */
   transfer?: boolean;
-  /** Extension point for later slices (acceptance, email toggles, etc.). */
+  /** Extension point for later slices (email toggles, etc.). */
   extraFields?: React.ReactNode;
   /** Custom confirm handler for reusable non-asset flows (licenses, accessories, etc.). */
   onConfirm?: (payload: CheckOutConfirmPayload) => Promise<void>;
@@ -103,6 +105,8 @@ export function CheckOutDialog({
 }: CheckOutDialogProps) {
   const { t } = useTranslation('msp/assets');
   const { mutate } = useSWRConfig();
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
 
   const isMspOwned = ownership === 'msp';
   const effectiveExcludedAssetId = excludeAssetId ?? assetId ?? null;
@@ -124,6 +128,9 @@ export function CheckOutDialog({
   const [emailOnCheckout, setEmailOnCheckout] = useState(false);
   const [notifyEffectiveHolder, setNotifyEffectiveHolder] = useState(false);
   const [notifyHolderChoice, setNotifyHolderChoice] = useState<boolean | null>(null);
+  // S31: tenant default for "Requires acceptance" and the technician's explicit choice (null = follow the default).
+  const [defaultRequiresAcceptance, setDefaultRequiresAcceptance] = useState(false);
+  const [requiresAcceptanceChoice, setRequiresAcceptanceChoice] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -133,6 +140,7 @@ export function CheckOutDialog({
     setExpectedCheckinDate(undefined);
     setNote('');
     setNotifyHolderChoice(null);
+    setRequiresAcceptanceChoice(null);
     setErrorMessage(null);
   }, [isOpen, initialKind, clientId, isMspOwned]);
 
@@ -142,8 +150,10 @@ export function CheckOutDialog({
 
     void getAssetCheckoutSettings()
       .then((result) => {
-        if (!active || expectedCheckinTouchedRef.current) return;
+        if (!active) return;
         if (!result || isAssetActionError(result)) return;
+        setDefaultRequiresAcceptance(result.default_requires_acceptance === true);
+        if (expectedCheckinTouchedRef.current) return;
         setEmailOnCheckout(result.email_holders_on_checkout === true);
         setNotifyEffectiveHolder(result.notify_effective_holder === true);
         const defaultDays = result.default_checkout_period_days;
@@ -181,6 +191,12 @@ export function CheckOutDialog({
       || (holderKind === 'asset' && notifyEffectiveHolder));
   // PRD: default on for contact holders only; every other eligible holder is opt-in.
   const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
+
+  // S31: acceptance applies to person holders only (contact or user), only on the default asset flow, and only
+  // behind the `asset-checkout` flag. With the flag off nothing here renders or is sent.
+  const canRequireAcceptance =
+    assetCheckoutEnabled && !onConfirm && (holderKind === 'contact' || holderKind === 'user');
+  const requiresAcceptance = canRequireAcceptance && (requiresAcceptanceChoice ?? defaultRequiresAcceptance);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -221,6 +237,7 @@ export function CheckOutDialog({
         source: 'manual',
         transfer,
         ...(notifyHolder ? { notifyHolder: true } : {}),
+        ...(requiresAcceptance ? { requiresAcceptance: true } : {}),
       });
 
       if (isAssetActionError(result)) {
@@ -406,6 +423,26 @@ export function CheckOutDialog({
               onChange={(event) => setNotifyHolderChoice(event.target.checked)}
               disabled={saving}
             />
+          ) : null}
+
+          {canRequireAcceptance ? (
+            <div className="space-y-1">
+              <Switch
+                id={`${id}-requires-acceptance`}
+                className=""
+                label={t('assetCheckouts.acceptanceControls.requiresAcceptanceLabel', {
+                  defaultValue: 'Requires acceptance',
+                })}
+                checked={requiresAcceptance}
+                onCheckedChange={(checked) => setRequiresAcceptanceChoice(checked)}
+                disabled={saving}
+              />
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('assetCheckouts.acceptanceControls.requiresAcceptanceHint', {
+                  defaultValue: 'The holder is asked to accept the checkout agreement.',
+                })}
+              </p>
+            </div>
           ) : null}
 
           {extraFields}

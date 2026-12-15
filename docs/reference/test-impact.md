@@ -44,18 +44,21 @@ The job summary and the server-unit-impact artifact compare these strategies.
   module initialization.
 - **inputs** uses prior reads of tracked files and directory listings, including
   recursive scans. **union** combines input, runtime and static import evidence.
-- **combined** keeps changed tests, input matches, prior named function hits and tests that failed
-  alongside previously touched files. It ranks remaining candidates by import
+- **combined** is the default shadow plan. It keeps changed tests, input
+  matches, prior named function hits and tests that failed alongside previously
+  touched files. It also keeps at least one known runtime consumer of each
+  changed module. It reuses protected tests first, then favors shorter import
+  distance and lower worker cost. This covers changes to top-level constants
+  with no named function match. It ranks remaining candidates by import
   distance, file execution, name overlap and optional model scores, discounting
   expensive tests. Named function matches are approximate, especially for
   anonymous functions and duplicate names. History keeps the last 50 observed
   main runs with final assertion failures. These are associations, not causal labels.
-- **combinedWithoutInputs** repeats the same allocation without mandatory input
-  matches. Compare it with **combined** to measure the cost of broad scans.
-- **runtimeFloor** adds a requirement that each changed module with known runtime
-  consumers has at least one selected consumer. It reuses mandatory tests first,
-  then favors proximity in the import graph and lower worker cost. This can catch
-  changed constants without named function matches. It stays a separate experiment.
+- **runtimeFloor** is the historical name for the promoted plan.
+  **combinedWithoutFloor** isolates the cost and detection benefit of the
+  runtime minimum. **combinedWithoutChildren** drops subprocess reads and
+  **combinedWithoutInputs** drops all file and directory matches. Each control
+  recomputes its remaining budget and runtime minimum independently.
 - All plans include changed test files. Missing diffs and certain shared configuration
   changes select everything. Unknown dependencies can still produce empty selections.
 
@@ -72,9 +75,16 @@ The existing isolated Vitest coverage workers observe Node file reads, read
 streams, and directory enumeration. The journal retains repository-relative
 paths in Git, never contents. A changed file matches a previous reader.
 Adding or removing a child matches a directory listing. Editing the contents
-of an existing child alone leaves its parent's listing unchanged. A file read
-in a child process, a direct file descriptor operation, an untracked generated
-artifact or a newly introduced dependency can escape observation.
+of an existing child alone leaves its parent's listing unchanged.
+
+Each isolated worker adds a Node preload to its inherited `NODE_OPTIONS`.
+Descendants, including Node tools run through a shell, record reads and their
+entry script in a private temporary directory. The worker collects these paths
+at suite completion and restores its environment. A child exiting with an
+error can still contribute evidence. Non-Node tools, processes replacing their
+environment, detached or forcibly terminated children, direct file descriptor
+operations and untracked artifacts can escape observation. The first main
+observation with the preload seeds child dependencies for later predictions.
 
 Existing caches remain usable. The first main run with tracing seeds the input
 map for subsequent runs. Broad contract tests can legitimately match thousands
@@ -93,9 +103,20 @@ workflow and cannot block the original checks or change what they execute.
 
 Each eligible comparison sends TypeSafe up to 30 changed file paths with up to
 15 function identifiers each, plus up to 100 candidate test paths in batches
-of ten. It sends no source bodies, test results, or timings. The shortlist
-prioritizes candidates with only name overlap. Mandatory tests are exempt from
-scoring. Full-selection runs and empty shortlists make no model calls.
+of ten. Candidates include three hints about earlier execution, import
+distance and reads in a changed directory. The payload excludes file contents,
+raw read paths, test results and timings.
+
+The shortlist alternates among nearby readers, importers, prior runtime
+consumers and name matches across directories. Distinctive terms get more
+weight than common ones. Ties are deterministic for a given change. A nearby
+read alone is only a retrieval hint. Exact matches and other mandatory tests
+are protected from model filtering and excluded from scoring. Full-selection
+runs and empty shortlists make no model calls.
+
+The summary reports how many failing files reached the shortlist, including
+how many the combined plan missed. An omitted file never received a vote.
+Evaluate these counts separately from whether the model recognized a failure.
 
 Compare the four plans in the job summary and jev-impact artifact.
 

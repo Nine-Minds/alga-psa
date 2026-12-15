@@ -2695,6 +2695,16 @@
         "invalidConflictResolution": "Ongeldige konflikoplossing.",
         "conflictResolutionState": "Konflikoplossings kan nie verander terwyl die agtergrondtaak in die toestand {{state}} is nie.",
         "fieldOverrideState": "Veldvervangings kan nie verander terwyl die agtergrondtaak in die toestand {{state}} is nie.",
+        "pullSourceUnsupported": "Daar kan nog nie aan hierdie bron gekoppel word nie. Voer die data uit en laai eerder die lêers op.",
+        "pullConnectionInvalid": "Gaan die verbindingsbesonderhede na: iets ontbreek of is nie in die formaat wat hierdie bron verwag nie.",
+        "pullConnectionWithFiles": "’n Invoer begin óf met opgelaaide lêers óf met ’n verbinding, nie albei nie.",
+        "pullConnectionUnknown": "Daardie gestoorde verbinding bestaan nie meer nie. Stoor die verbinding weer.",
+        "pullConnectionInUse": "Hierdie verbinding word gebruik deur ’n invoer wat steeds uitgevoer word. Wag totdat dit voltooi is of kanselleer dit, en verwyder dan die verbinding.",
+        "pullConnectionLimit": "Hierdie rekening het reeds die maksimum toegelate aantal gestoorde verbindings. Verwyder een wat u nie meer nodig het nie.",
+        "pullOptionUnsupported": "Hierdie bron kan nie die data op daardie manier beperk nie. Kies ander opsies.",
+        "pullStateInvalid": "Hierdie invoer het reeds verder gevorder, dus is daardie aksie nie meer van toepassing nie. Verfris die bladsy.",
+        "pullOverLimit": "Die seleksie is groter as wat een invoer kan omskakel. Beperk dit met ’n later datum of deur borde uit te sluit.",
+        "pullAlreadyRunning": "’n Ander invoer vir hierdie rekening haal reeds data. Hierdie invoer sal begin wanneer daardie een voltooi is.",
         "snipeItFilesInvalid": "Kies JSON-uitvoerlêers van Snipe-IT wat nie leeg is nie. Sluit hardware.json in.",
         "snipeItFeedMissing": "Die volgende vereiste Snipe-IT-datastrome ontbreek: {{files}}.",
         "snipeItFeedDuplicate": "Dubbele Snipe-IT-datastrome: {{files}}. Kies net een lêer per datastroom.",
@@ -2980,6 +2990,15 @@
           "description": "Elke batetipenaam in die pakket moet na ’n batetipe by hierdie huurder gekarteer word.",
           "empty": "Die bates in die pakket het geen batetipename nie."
         },
+        "general": {
+          "title": "Algemeen",
+          "defaultClient": "Verstekkliënt vir rekords sonder ’n organisasie",
+          "defaultClientHelp": "Kontakpersone en bates waarvan die organisasie nie bepaal kan word nie, word aan hierdie kliënt gekoppel.",
+          "clearDefaultClient": "Vee uit"
+        },
+        "saved": "Opstelling gestoor. Voer die voorafkontrole uit om dit teen die voorbereide rekords te valideer.",
+        "saving": "Stoor tans…",
+        "save": "Stoor opstelling",
         "assetStatusMapping": {
           "title": "Batestatuskartering",
           "description": "Bevestig hoe die statusetikette uit die bron na die huurder se batestatusse gekarteer word. Voorlopige passings is op etiket en soort gebaseer.",
@@ -2996,16 +3015,7 @@
           "userMappingTitle": "Gebruikerskartering vir MSP-personeel",
           "userMappingDescription": "Bevestig vir elke uitreiking aan personeel watter aktiewe MSP-gebruiker die bate het. Waar moontlik word gebruikers outomaties volgens e-posadres gepas.",
           "userMappingEmpty": "Geen van die voorbereide uitreikings is aan MSP-personeel nie."
-        },
-        "general": {
-          "title": "Algemeen",
-          "defaultClient": "Verstekkliënt vir rekords sonder ’n organisasie",
-          "defaultClientHelp": "Kontakpersone en bates waarvan die organisasie nie bepaal kan word nie, word aan hierdie kliënt gekoppel.",
-          "clearDefaultClient": "Vee uit"
-        },
-        "saved": "Opstelling gestoor. Voer die voorafkontrole uit om dit teen die voorbereide rekords te valideer.",
-        "saving": "Stoor tans…",
-        "save": "Stoor opstelling"
+        }
       },
       "home": {
         "title": "Migrasies",
@@ -3045,6 +3055,7 @@
         "sourceNotDeclared": "Bronstelsel nie aangedui nie",
         "producer": "Skepper: {{producer}}",
         "uploaded": "Opgelaai op {{timestamp}}",
+        "started": "Begin op {{timestamp}}",
         "lifecycleAria": "Migrasielewensiklus",
         "inspecting": "Die pakket word nagegaan en vir invoer voorberei",
         "packageSuffix": "(pakket {{packageId}})",
@@ -3052,6 +3063,7 @@
         "rejectedBody": "Hierdie pakket is tydens inspeksie afgekeur. Niks is voorberei nie en niks sal daaruit ingevoer word nie. Stel die pakket in die bronstelsel reg en laai ’n nuwe een op.",
         "rejectionDetails": "Besonderhede van afkeuring",
         "converting": "Die opgelaaide lêers word op die agtergrond omgeskakel en gevalideer",
+        "convertingPulled": "Die gekopieerde rekords word op die agtergrond omgeskakel en gevalideer",
         "findings": "Bevindings van die validering",
         "failureDetails": "Besonderhede van die mislukking",
         "conversionNotes": "Wat tydens omskakeling oorgeslaan of verander is",
@@ -3259,7 +3271,10 @@
         "completed_with_errors": "Met foute voltooi",
         "failed": "Misluk",
         "cancelled": "Gekanselleer",
-        "pending": "Hangende"
+        "pending": "Hangende",
+        "connecting": "Koppel tans",
+        "pull_review": "Gereed om data te haal",
+        "pulling": "Haal tans data"
       },
       "steps": {
         "inspect": "Gaan na",
@@ -3328,6 +3343,139 @@
         "sourcePullIncomplete": "Van die gekopieerde data kon nie meer gevind word nie en is dus nie ingevoer nie. Probeer weer om dit van voor af te kopieer.",
         "pullProxyUnavailable": "Hierdie installasie stuur migrasieverkeer deur ’n instaanbediener wat nie bereik kon word nie. Vra u administrateur om dit na te gaan; die fout lê nie by die bronstelsel nie.",
         "pullProxyRefused": "Hierdie installasie se uitgaande instaanbediener het die verbinding geweier. Vra u administrateur om die instaanbediener se aanmeldbesonderhede en toegelate bestemmings na te gaan; die bron se aanmeldbesonderhede is nie afgekeur nie."
+      },
+      "pull": {
+        "dialogTitle": "Begin ’n migrasie",
+        "tabs": {
+          "connect": "Koppel",
+          "upload": "Laai lêers op"
+        },
+        "connect": {
+          "description": "Alga koppel aan die bronstelsel en laai self die data af. U sal sien watter data dit bevat en wat u opsies selekteer voordat enigiets gekopieer word.",
+          "savedLabel": "Gebruik ’n gestoorde verbinding",
+          "savedNew": "’n Nuwe verbinding",
+          "nameLabel": "Naam vir hierdie verbinding",
+          "nameHelp": "Word in u lys van gestoorde verbindings gewys.",
+          "whatYouNeed": "Wat u nodig het",
+          "permission": {
+            "generic": "’n Rekening by die bron wat toestemming het om die data deur die bron se API te lees.",
+            "mspmanager-odata": "’n MSP Manager-rekening waarvan die rol die “Read data via Public API”-toestemming het.",
+            "connectwise-psa-csv": "’n SQL Server-aanmeldrekening wat die ConnectWise-databasis mag lees, en ’n brandmuurreël wat hierdie installasie toegang daartoe gee."
+          },
+          "addresses": "Die bron moet verbindings vanaf hierdie adresse aanvaar:",
+          "addressesNote": "Dit is die adresse waarvandaan invoere tans verbind. Hulle kan verander nadat hierdie installasie bygewerk is. As kopiëring dus geweier word, laat die adres in die foutboodskap toe en probeer weer.",
+          "addressesUnknown": "Hierdie installasie het nie die adres aangegee waarvandaan die invoere verbind nie. Vra u administrateur daarvoor voordat u verbindings by die bron toelaat.",
+          "privateAllowed": "Hierdie installasie is opgestel om bronstelsels op private sowel as openbare netwerke te bereik.",
+          "credentialNotice": "Die aanmeldbesonderhede wat u verskaf, word in hierdie rekening se bergplek vir geheime gestoor, tydens berging geënkripteer en slegs gelees deur die invoer wat dit gebruik. Dit word bewaar totdat u die verbinding verwyder, wat u hier onder by Gestoorde verbindings kan doen.",
+          "readOnlyAdvice": "Gebruik ’n rekening by die bron wat slegs kan lees, en herroep dit daar wanneer u wil.",
+          "optional": "(opsioneel)",
+          "submit": "Koppel en gaan voort",
+          "connecting": "Koppel tans…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adres",
+            "baseUrlHelp": "Laat dit soos dit is, tensy N-able u ’n ander OData-adres gegee het.",
+            "apiKey": "API-sleutel",
+            "apiKeyHelp": "Van ’n MSP Manager-gebruiker wie se rol data deur die openbare API mag lees. Voer dit in, of ’n gebruikersnaam en wagwoord.",
+            "username": "Gebruikersnaam",
+            "password": "Wagwoord"
+          },
+          "connectwise": {
+            "host": "Bedieneradres",
+            "hostHelp": "Die gasheernaam van die SQL Server-instansie wat die ConnectWise-databasis bevat.",
+            "port": "Poort",
+            "database": "Databasisnaam",
+            "databaseHelp": "Die ConnectWise Manage-databasis, gewoonlik cwwebapp_<company>.",
+            "username": "Aanmeldnaam",
+            "password": "Wagwoord",
+            "encryption": "Enkripsie",
+            "encryptionHelp": "Instansies wat in die wolk gehuisves word, vereis streng enkripsie; kies onderhandelde enkripsie slegs as streng enkripsie geweier word.",
+            "encryptionStrict": "Streng (TDS 8.0)",
+            "encryptionMandatory": "Onderhandelde enkripsie",
+            "trustServerCertificate": "Aanvaar ’n sertifikaat waarvan hierdie bediener nie die egtheid kan bewys nie",
+            "trustServerCertificateHelp": "Laat dit af, tensy die databasis ’n sertifikaat gebruik wat deur geen sertifikaatowerheid onderteken is nie. Die verbinding bly in albei gevalle geënkripteer, maar ’n ongeverifieerde sertifikaat kan nie bewys watter bediener geantwoord het nie."
+          }
+        },
+        "section": {
+          "title": "Kopiëring vanaf {{source}}",
+          "connecting": "Koppel tans aan die bron en tel die rekords daarin. Hierdie aansig verfris outomaties.",
+          "pulling": "Kopieer tans rekords vanaf die bron. Hierdie aansig verfris outomaties, en die kopiëring gaan voort as u hierdie bladsy sluit.",
+          "reviewBody": "Kies wat om oor te dra en begin dan die kopiëring. Geen data word van die bron gekopieer voordat u dit doen nie.",
+          "recordBody": "Wat hierdie invoer van die bron gekopieer het.",
+          "finishedAt": "Voltooi op {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Data",
+          "atSource": "By die bron",
+          "selected": "Geselekteer",
+          "received": "Ontvang",
+          "state": "Toestand",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wag tans",
+          "pulling": "Kopieer tans",
+          "stored": "Gekopieer",
+          "failed": "Misluk"
+        },
+        "options": {
+          "sinceLabel": "Slegs rekords wat verander het op of ná",
+          "sinceHelp": "Laat dit leeg om alles oor te dra. Kliënte, liggings, kontakpersone en bates word altyd volledig oorgedra sodat geen ondersteuningskaartjie daarsonder aankom nie.",
+          "boardsLabel": "Borde om uit te sluit",
+          "boardOption": "{{board}} ({{count}} ondersteuningskaartjies)",
+          "changed": "Die tellings hier bo is vir die vorige seleksie. Werk hulle by om te sien wat hierdie seleksie sou oordra.",
+          "since": "Rekords wat op of ná {{date}} verander het",
+          "sinceNone": "Alles wat die bron bevat",
+          "excluded": "Borde uitgesluit: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} rekords geselekteer, en een invoer kan {{limit}} omskakel.",
+          "package": "Altesaam {{selected}} rekords geselekteer, en een invoer kan {{limit}} omskakel.",
+          "advice": "Kies ’n later datum of sluit meer borde uit om die seleksie onder die limiet te bring.",
+          "adviceSince": "Kies ’n later datum om die seleksie onder die limiet te bring.",
+          "adviceBoards": "Sluit meer borde uit om die seleksie onder die limiet te bring.",
+          "adviceFixed": "Hierdie rekords word altyd volledig oorgedra, dus kan geen opsie hier die aantal verminder nie. Hierdie bron kan nog nie in een slag ingevoer word nie: kanselleer hierdie invoer en vra Alga se ondersteuningsdiens oor die oordrag daarvan in fases.",
+          "unknown": "{{feed}}: die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
+          "unknownPackage": "Die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
+          "unknownAdvice": "U kan die kopiëring begin. As meer as die limiet ontvang word, word dit tydens omskakeling geweier en niks word ingevoer nie. ’n Kleiner seleksie is dus die veiliger keuse."
+        },
+        "unreadable": "Die volgende kon nie met hierdie verbinding gelees word nie: {{feeds}}",
+        "failedFrom": "Die poging het vanaf {{address}} verbind. Laat daardie adres by die bron toe en probeer dan weer.",
+        "actions": {
+          "start": "Begin kopieer",
+          "starting": "Begin tans…",
+          "recount": "Werk tellings by",
+          "recounting": "Tel tans…",
+          "cancel": "Kanselleer hierdie invoer",
+          "retry": "Probeer weer",
+          "retrying": "Begin tans…",
+          "pullAgain": "Haal weer data",
+          "remove": "Verwyder"
+        },
+        "files": {
+          "title": "Lêers wat hierdie invoer lees",
+          "download": "Laai af",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Gestoorde verbindings",
+          "description": "Verbindings met bronstelsels waarvandaan u weer kan invoer. Hul aanmeldbesonderhede word geënkripteer in hierdie rekening se bergplek vir geheime bewaar totdat u die verbinding hier verwyder.",
+          "columns": {
+            "name": "Naam",
+            "source": "Bron",
+            "details": "Verbinding",
+            "createdBy": "Bygevoeg deur",
+            "lastUsed": "Laas gebruik",
+            "actions": "Aksies"
+          },
+          "never": "Nooit",
+          "creatorUnknown": "Nie meer ’n gebruiker nie",
+          "on": "Aan",
+          "off": "Af",
+          "inUse": "’n Invoer gebruik hierdie verbinding."
+        },
+        "trustedCertificate": "Hierdie verbinding aanvaar ’n sertifikaat waarvan die bron nie kan bewys dat dit sy eie is nie. Die data word steeds tydens oordrag geënkripteer, maar niks bevestig watter bediener geantwoord het nie."
       },
       "snipeIt": {
         "instructions": "Koppel aan Snipe-IT via die leesalleen-API om maatskappye, liggings, gebruikers, kategorieë, vervaardigers, modelle, statusetikette, verskaffers, hardeware met pasgemaakte velde, oop uitreikings en die geskiedenis van uitreikingsaktiwiteite te gaan haal. U kan ook JSON-lêers oplaai wat met alga-migrate snipeit pull gestoor is.",
