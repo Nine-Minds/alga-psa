@@ -750,10 +750,12 @@ export class ProjectService extends BaseService<IProject> {
     projectId: string,
     data: CreateProjectMaterialData,
     context: ServiceContext,
-  ): Promise<IProjectMaterial> {
+  ): Promise<IProjectMaterial & { warnings?: string[] }> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
+    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    const assetWarnings: string[] = [];
     try {
       created = (await addMaterial(
         knex,
@@ -771,6 +773,7 @@ export class ProjectService extends BaseService<IProject> {
           billing_schedule_entry_id: data.billing_schedule_entry_id ?? null,
         },
         context.userId ?? null,
+        { assetWarnings },
       )) as { project_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
@@ -792,7 +795,7 @@ export class ProjectService extends BaseService<IProject> {
     if (!material) {
       throw new Error('Created material could not be loaded');
     }
-    return material;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   }
 
   /**

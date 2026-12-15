@@ -47,7 +47,8 @@ describe('Action1 provider lists', () => {
     ['ee/server/src/interfaces/rmm.interfaces.ts', "| 'action1'"],
     ['packages/assets/src/lib/rmmProviderDisplay.ts', "case 'action1':"],
     ['packages/assets/src/actions/inboundActions.ts', "'action1',"],
-    ['packages/assets/src/components/RemoteAccessButton.tsx', "action1: ['splashtop']"],
+    // Remote-connection types come from the adapter; the shared registry carries the per-provider display hint.
+    ['packages/types/src/lib/connectionTypes.ts', "action1: ['splashtop']"],
     ['server/src/lib/inboundWebhooks/reservedIntegrationTypes.ts', "'action1',"],
     ['shared/rmm/alerts/ticketCreator.ts', "action1: 'Action1',"],
     ['packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx', "'action1'"],

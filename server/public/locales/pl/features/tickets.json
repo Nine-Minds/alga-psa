@@ -2443,7 +2443,9 @@
       "projectTasks": "Zadania projektu",
       "timeAndBilling": "Czas i rozliczenia",
       "useContactLocation": "Użyj lokalizacji kontaktu",
-      "remote": "Zdalny"
+      "remote": "Zdalny",
+      "contactPhone": "Telefon kontaktu",
+      "clientPhone": "Telefon klienta"
     },
     "timeline": {
       "subtitle": "Odpowiedzi, czas i zmiany systemowe w jednym miejscu",
@@ -3618,5 +3620,22 @@
     "loading": "Ładowanie kategorii...",
     "loadError": "Nie można wczytać kategorii. Spróbuj ponownie.",
     "retry": "Spróbuj ponownie"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Załączniki:",
+    "providerLimit": "Niektórych plików nie udało się załączyć z powodu ograniczeń dostawcy poczty e-mail. Pobierz je w ciągu godziny, weryfikując adres e-mail, na który trafiła ta wiadomość. Konto w portalu klienta nie jest wymagane.",
+    "downloadPreamble": "Pobierz załączniki w ciągu godziny (zweryfikuj adres e-mail odbiorcy; konto w portalu klienta nie jest wymagane):",
+    "download": {
+      "title": "Pobierz załącznik",
+      "verifyIntro": "Zweryfikuj swój adres e-mail, aby pobrać ten załącznik. Konto w portalu klienta nie jest wymagane.",
+      "codeIntro": "Wprowadź sześciocyfrowy kod wysłany na adres e-mail, na który trafił link do załącznika. Jeśli kod nie dotrze w ciągu minuty, otwórz link w wiadomości e-mail ponownie, aby poprosić o nowy.",
+      "emailLabel": "Adres e-mail",
+      "codeLabel": "Kod z wiadomości e-mail",
+      "sendCode": "Wyślij kod weryfikacyjny",
+      "submit": "Pobierz",
+      "unavailable": "Link do załącznika jest nieprawidłowy, wygasł lub nie jest już dostępny.",
+      "codeEmailSubject": "Kod do pobrania załącznika",
+      "codeEmailBody": "Kod do pobrania załącznika to {{code}}. Wygasa po dziesięciu minutach. Jeśli nie wysłano takiej prośby, zignoruj tę wiadomość."
+    }
   }
 }

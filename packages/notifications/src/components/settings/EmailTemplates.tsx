@@ -71,7 +71,8 @@ const LANGUAGE_NAMES: Record<string, string> = {
   'it': 'Italian',
   'pl': 'Polish',
   'pt': 'Portuguese',
-  'sv': 'Swedish'
+  'sv': 'Swedish',
+  'af': 'Afrikaans'
 };
 
 // Row types for flat list

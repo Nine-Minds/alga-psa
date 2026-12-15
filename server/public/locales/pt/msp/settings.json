@@ -52,7 +52,7 @@
       },
       "defaultTimezone": {
         "label": "Fuso horário padrão",
-        "help": "Usado para e-mails e notificações quando um usuário não definiu seu próprio fuso horário."
+        "help": "Usado para e-mails, notificações e horários e datas das entradas de tempo quando um usuário não definiu seu próprio fuso horário."
       }
     },
     "actions": {
@@ -2694,7 +2694,27 @@
         "stagedRecordNotFound": "Registro preparado para migração não encontrado.",
         "invalidConflictResolution": "Resolução de conflito inválida.",
         "conflictResolutionState": "As resoluções de conflito não podem ser alteradas enquanto a tarefa estiver no estado {{state}}.",
-        "fieldOverrideState": "As substituições de campo não podem ser alteradas enquanto a tarefa estiver no estado {{state}}."
+        "fieldOverrideState": "As substituições de campo não podem ser alteradas enquanto a tarefa estiver no estado {{state}}.",
+        "pullSourceUnsupported": "Ainda não é possível conectar-se a esta origem. Exporte os dados dela e envie os arquivos.",
+        "pullConnectionInvalid": "Verifique os dados da conexão: falta algo ou o formato não é o que esta origem espera.",
+        "pullConnectionWithFiles": "Uma importação começa com arquivos enviados ou com uma conexão, não com os dois.",
+        "pullConnectionUnknown": "Essa conexão salva não existe mais. Salve a conexão novamente.",
+        "pullConnectionInUse": "Esta conexão está sendo usada por uma importação em andamento. Aguarde o término ou cancele-a e depois remova a conexão.",
+        "pullConnectionLimit": "Esta conta já mantém o máximo de conexões salvas permitido. Remova uma que não seja mais necessária.",
+        "pullOptionUnsupported": "Esta origem não consegue limitar os dados dessa maneira. Escolha outras opções.",
+        "pullStateInvalid": "Esta importação já avançou, portanto essa ação não se aplica mais. Atualize a página.",
+        "pullOverLimit": "A seleção é maior do que uma importação consegue converter. Reduza-a com uma data mais recente ou deixando quadros de fora.",
+        "pullAlreadyRunning": "Outra importação desta conta já está baixando dados. Esta começará quando aquela terminar.",
+        "snipeItFilesInvalid": "Selecione arquivos de exportação JSON do Snipe-IT não vazios (incluindo hardware.json).",
+        "snipeItFeedMissing": "Feeds obrigatórios do Snipe-IT ausentes: {{files}}.",
+        "snipeItFeedDuplicate": "Feeds duplicados do Snipe-IT: {{files}}. Selecione apenas um arquivo por feed.",
+        "snipeItFeedUnknown": "Arquivos do Snipe-IT não reconhecidos: {{files}}. Use apenas os nomes JSON documentados do Snipe-IT.",
+        "snipeItUrlInvalid": "Informe uma URL base http:// ou https:// válida do Snipe-IT sem credenciais incorporadas.",
+        "snipeItUrlUnsafe": "Essa URL do Snipe-IT não é publicamente acessível ou tentou um redirecionamento. Use a URL pública canônica do Snipe-IT.",
+        "snipeItTokenMissing": "Informe um token de API do Snipe-IT para buscar os dados.",
+        "snipeItAuthFailed": "O Snipe-IT rejeitou o token de API. Verifique o token e suas permissões de leitura.",
+        "snipeItRateLimited": "O Snipe-IT limitou a taxa de requisições. Aguarde um momento e tente novamente.",
+        "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -2978,7 +2998,24 @@
         },
         "saved": "Configuração salva. Execute a verificação prévia para validá-la em relação aos registros preparados.",
         "saving": "Salvando…",
-        "save": "Salvar configuração"
+        "save": "Salvar configuração",
+        "assetStatusMapping": {
+          "title": "Mapeamento de status de ativos",
+          "description": "Confirme como os rótulos de status de origem são mapeados para os status de ativos do tenant (pré-associados por rótulo e tipo).",
+          "empty": "Nenhum rótulo de status de origem encontrado.",
+          "kind": "Tipo: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Mapeamento de fornecedores",
+          "description": "Opcionalmente mapeie fornecedores de origem para fornecedores existentes. Deixe em branco para associar ou criar automaticamente pelo nome.",
+          "empty": "Nenhum fornecedor de origem encontrado."
+        },
+        "checkouts": {
+          "title": "Empréstimos (equipe MSP)",
+          "userMappingTitle": "Mapeamento de usuários MSP",
+          "userMappingDescription": "Confirme qual usuário MSP ativo detém cada empréstimo da equipe (associado automaticamente por e-mail quando possível).",
+          "userMappingEmpty": "Nenhum membro da equipe MSP nos empréstimos preparados."
+        }
       },
       "home": {
         "title": "Migrações",
@@ -3018,6 +3055,7 @@
         "sourceNotDeclared": "Sistema de origem não informado",
         "producer": "Produtor: {{producer}}",
         "uploaded": "Enviado em {{timestamp}}",
+        "started": "Iniciado em {{timestamp}}",
         "lifecycleAria": "Ciclo de vida da migração",
         "inspecting": "O pacote está sendo inspecionado e seus registros estão sendo preparados",
         "packageSuffix": "(pacote {{packageId}})",
@@ -3025,6 +3063,7 @@
         "rejectedBody": "Este pacote foi rejeitado durante a inspeção; nenhum registro foi preparado e nada será importado dele. Corrija o pacote no sistema de origem e envie um novo.",
         "rejectionDetails": "Detalhes da rejeição",
         "converting": "Os arquivos enviados estão sendo convertidos e validados em segundo plano",
+        "convertingPulled": "Os registros copiados estão sendo convertidos e validados em segundo plano",
         "findings": "O que a validação encontrou",
         "failureDetails": "Detalhes da falha",
         "conversionNotes": "O que a conversão ignorou ou alterou",
@@ -3210,7 +3249,12 @@
         "service_policy_settings": "Configurações de políticas de serviço",
         "service_policy_alerts": "Alertas de políticas de serviço",
         "service_categories": "Categorias de serviço",
-        "document_folder_rules": "Regras de pastas de documentos"
+        "document_folder_rules": "Regras de pastas de documentos",
+        "knowledge_article_clients": "Restrições de clientes dos artigos da base de conhecimento",
+        "checkouts": "Empréstimos",
+        "licenses": "Licenças",
+        "stock_locations": "Locais de estoque",
+        "product_stock": "Estoque de produtos"
       },
       "states": {
         "uploaded": "Enviado",
@@ -3227,7 +3271,10 @@
         "completed_with_errors": "Concluído com erros",
         "failed": "Falhou",
         "cancelled": "Cancelado",
-        "pending": "Pendente"
+        "pending": "Pendente",
+        "connecting": "Conectando",
+        "pull_review": "Pronto para baixar",
+        "pulling": "Baixando"
       },
       "steps": {
         "inspect": "Inspecionar",
@@ -3258,6 +3305,7 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Alguns valores de produtos não têm moeda e este tenant não tem uma moeda de faturamento padrão; defina uma nas configurações de faturamento ou adicione uma coluna de moeda.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "O cliente padrão configurado não existe neste tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produtos correspondentes a um SKU existente: {{count}}. Eles serão vinculados e mantidos sem alterações, sem nova criação.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Produtos existentes que passarão a ter estoque controlado com a função do Snipe-IT: {{count}}. O estoque deles no local vinculado é definido para a quantidade do Snipe-IT.",
         "VENDOR_PRODUCT_UNRESOLVED": "Linhas da lista de preços do fornecedor sem produto existente ou preparado correspondente ao SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locais ignorados por não terem linha de endereço, cidade ou código de país de duas letras: {{count}}. Os clientes, contatos, tickets e ativos deles são importados mesmo assim.",
@@ -3282,7 +3330,165 @@
         "noImportableRecords": "Esta importação não continha registros que pudessem ser preparados.",
         "checksumMismatch": "O pacote armazenado foi alterado depois de ser validado, por isso nada foi preparado. Envie-o novamente.",
         "stagingFailed": "Não foi possível preparar o pacote validado. Tente novamente.",
-        "unknown": "Não foi possível preparar esta importação."
+        "unknown": "Não foi possível preparar esta importação.",
+        "sourceAuthFailed": "O sistema de origem recusou estas credenciais. Verifique-as na origem e salve a conexão novamente.",
+        "sourcePermissionMissing": "A origem aceitou as credenciais, mas não devolve dados. Conceda a essa conta permissão para ler os dados pela API e tente novamente.",
+        "sourceUnreachable": "O sistema de origem não respondeu. Verifique o endereço e se ele aceita conexões desta instalação, e tente novamente.",
+        "sourceAddressRefused": "Uma migração não pode se conectar a esse endereço. Um download alcança apenas endereços públicos; para uma origem em rede privada, sua administração precisa autorizar.",
+        "sourceTlsFailed": "Não foi possível estabelecer a conexão criptografada com a origem. Verifique o certificado ou permita um certificado não verificado na conexão.",
+        "sourceFeedMissing": "Parte dos dados necessários a esta importação não está disponível na origem. A seção de download mostra o que não pôde ser lido.",
+        "sourceConnectionRemoved": "A conexão salva usada por esta importação foi removida. Salve-a novamente para continuar.",
+        "sourcePullStalled": "A origem parou de enviar dados, por isso o download foi interrompido. Tente novamente: ele continua de onde parou.",
+        "sourcePullFailed": "Não foi possível concluir o download. Tente novamente: ele continua de onde parou.",
+        "sourcePullIncomplete": "Parte dos dados copiados já não foi encontrada, por isso não foi importada. Tente novamente para copiar tudo desde o início.",
+        "pullProxyUnavailable": "Esta instalação envia o tráfego de migração por um proxy que estava inacessível. Peça à sua administração para verificá-lo; o sistema de origem não é a causa.",
+        "pullProxyRefused": "O proxy de saída desta instalação recusou a conexão. Peça à sua administração para verificar as credenciais dele e os destinos permitidos; as credenciais da origem não foram recusadas."
+      },
+      "pull": {
+        "dialogTitle": "Iniciar uma migração",
+        "tabs": {
+          "connect": "Conectar",
+          "upload": "Enviar arquivos"
+        },
+        "connect": {
+          "description": "O Alga se conecta ao sistema de origem e baixa os dados por conta própria. Antes de copiar qualquer coisa, você vê o que a origem contém e o que suas opções selecionam.",
+          "savedLabel": "Usar uma conexão salva",
+          "savedNew": "Uma nova conexão",
+          "nameLabel": "Nome desta conexão",
+          "nameHelp": "Aparece na sua lista de conexões salvas.",
+          "whatYouNeed": "O que você precisa",
+          "permission": {
+            "generic": "Uma conta na origem com permissão para ler os dados pela API dela.",
+            "mspmanager-odata": "Uma conta do MSP Manager cujo perfil tenha a permissão «Read data via Public API».",
+            "connectwise-psa-csv": "Um login do SQL Server que possa ler o banco do ConnectWise e uma regra de firewall que permita esta instalação alcançá-lo."
+          },
+          "addresses": "A origem precisa aceitar conexões destes endereços:",
+          "addressesNote": "São os endereços de onde as importações saem neste momento. Eles podem mudar depois que esta instalação for atualizada; se uma cópia for recusada, autorize o endereço indicado na falha e tente novamente.",
+          "addressesUnknown": "Esta instalação não informou o endereço de onde saem suas importações. Peça-o à sua administração antes de autorizar conexões na origem.",
+          "privateAllowed": "Esta instalação está configurada para alcançar sistemas de origem em redes privadas e também públicas.",
+          "credentialNotice": "As credenciais que você digitar são salvas no cofre de segredos desta conta, criptografadas, e lidas apenas pela importação que as usa. Ficam guardadas até você remover a conexão, o que pode ser feito em «Conexões salvas», abaixo.",
+          "readOnlyAdvice": "Use na origem uma conta que só possa ler, e revogue-a lá quando quiser.",
+          "optional": "(opcional)",
+          "submit": "Conectar e continuar",
+          "connecting": "Conectando…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "Endereço da API",
+            "baseUrlHelp": "Deixe este valor como está, a menos que a N-able tenha informado outro endereço OData.",
+            "apiKey": "Chave de API",
+            "apiKeyHelp": "De um usuário do MSP Manager cujo perfil possa ler dados pela API pública. Informe esta chave ou um nome de usuário e uma senha.",
+            "username": "Nome de usuário",
+            "password": "Senha"
+          },
+          "connectwise": {
+            "host": "Endereço do servidor",
+            "hostHelp": "O nome de host da instância do SQL Server que hospeda o banco de dados do ConnectWise.",
+            "port": "Porta",
+            "database": "Nome do banco de dados",
+            "databaseHelp": "O banco do ConnectWise Manage, em geral cwwebapp_<empresa>.",
+            "username": "Nome de login",
+            "password": "Senha",
+            "encryption": "Criptografia",
+            "encryptionHelp": "Instâncias na nuvem exigem «Estrita»; escolha «Negociada» apenas se a estrita for recusada.",
+            "encryptionStrict": "Estrita (TDS 8.0)",
+            "encryptionMandatory": "Negociada",
+            "trustServerCertificate": "Aceitar um certificado que este servidor não consegue comprovar",
+            "trustServerCertificateHelp": "Deixe desligado, a menos que o banco use um certificado que nenhuma autoridade assinou. A conexão continua criptografada nos dois casos, mas um certificado não verificado não comprova qual servidor respondeu."
+          }
+        },
+        "section": {
+          "title": "Copiando de {{source}}",
+          "connecting": "Conectando à origem e contando o que ela contém. Esta visão se atualiza sozinha.",
+          "pulling": "Copiando registros da origem. Esta visão se atualiza sozinha, e a cópia continua se você fechar esta página.",
+          "reviewBody": "Escolha o que trazer e depois inicie a cópia. Até então nada é copiado da origem.",
+          "recordBody": "O que esta importação copiou da origem.",
+          "finishedAt": "Concluída {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Dados",
+          "atSource": "Na origem",
+          "selected": "Selecionados",
+          "received": "Recebidos",
+          "state": "Estado",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Aguardando",
+          "pulling": "Copiando",
+          "stored": "Copiado",
+          "failed": "Falhou"
+        },
+        "options": {
+          "sinceLabel": "Somente registros alterados a partir de",
+          "sinceHelp": "Deixe vazio para trazer tudo. Clientes, locais, contatos e ativos vêm sempre completos, para que nenhum ticket chegue sem eles.",
+          "boardsLabel": "Quadros a deixar de fora",
+          "boardOption": "{{board}}: {{count}} tickets",
+          "changed": "As contagens acima são da seleção anterior. Atualize-as para ver o que esta traria.",
+          "since": "Registros alterados a partir de {{date}}",
+          "sinceNone": "Tudo o que a origem contém",
+          "excluded": "Quadros deixados de fora: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} registros selecionados, e uma importação consegue converter {{limit}}.",
+          "package": "{{selected}} registros selecionados no total, e uma importação consegue converter {{limit}}.",
+          "advice": "Escolha uma data mais recente, ou deixe mais quadros de fora, para que a seleção fique abaixo do limite.",
+          "adviceSince": "Escolha uma data mais recente para que a seleção fique abaixo do limite.",
+          "adviceBoards": "Deixe mais quadros de fora para que a seleção fique abaixo do limite.",
+          "adviceFixed": "Esses registros sempre vêm por completo, então nenhuma opção daqui consegue reduzi-los. Esta origem ainda não pode ser importada de uma só vez: cancele esta importação e pergunte ao suporte da Alga como trazê-la em etapas.",
+          "unknown": "{{feed}}: a origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
+          "unknownPackage": "A origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
+          "unknownAdvice": "Você pode iniciar a cópia. Se chegarem mais registros do que o limite, a conversão os recusa e nada é importado, por isso uma seleção mais estreita é a escolha mais segura."
+        },
+        "unreadable": "Isto não pôde ser lido com esta conexão: {{feeds}}",
+        "failedFrom": "A tentativa saiu do endereço {{address}}. Autorize esse endereço na origem e tente novamente.",
+        "actions": {
+          "start": "Iniciar a cópia",
+          "starting": "Iniciando…",
+          "recount": "Atualizar contagens",
+          "recounting": "Contando…",
+          "cancel": "Cancelar esta importação",
+          "retry": "Tentar novamente",
+          "retrying": "Iniciando…",
+          "pullAgain": "Baixar novamente",
+          "remove": "Remover"
+        },
+        "files": {
+          "title": "Arquivos que esta importação lê",
+          "download": "Baixar",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Conexões salvas",
+          "description": "Conexões com sistemas de origem dos quais você pode importar novamente. As credenciais ficam criptografadas no cofre de segredos desta conta até você remover a conexão aqui.",
+          "columns": {
+            "name": "Nome",
+            "source": "Origem",
+            "details": "Conexão",
+            "createdBy": "Adicionada por",
+            "lastUsed": "Último uso",
+            "actions": "Ações"
+          },
+          "never": "Nunca",
+          "creatorUnknown": "Não é mais um usuário",
+          "on": "Ativado",
+          "off": "Desativado",
+          "inUse": "Uma importação está usando esta conexão."
+        },
+        "trustedCertificate": "Esta conexão aceita um certificado que a origem não consegue comprovar como seu. Os dados continuam criptografados em trânsito, mas nada confirma qual servidor respondeu."
+      },
+      "snipeIt": {
+        "instructions": "Conecte-se ao Snipe-IT via API somente leitura para buscar empresas, locais, usuários, categorias, fabricantes, modelos, rótulos de status, fornecedores, hardware com campos personalizados, empréstimos abertos, histórico de atividades, licenças com assentos, acessórios, consumíveis e componentes — ou envie arquivos JSON salvos com alga-migrate snipeit pull.",
+        "modeLabel": "Método de importação",
+        "modeApi": "Conectar à API do Snipe-IT (somente leitura)",
+        "modeFiles": "Enviar arquivos JSON do Snipe-IT baixados",
+        "baseUrlLabel": "URL base do Snipe-IT",
+        "apiTokenLabel": "Token de API",
+        "tokenSecurityHint": "Usado uma única vez para requisições GET somente leitura durante esta coleta. Nunca é armazenado, registrado nem incluído no pacote de migração.",
+        "accountHelp": "Mantenha a mesma chave ao reimportar desta instância do Snipe-IT para que os ativos correspondidos preservem sua identidade de origem.",
+        "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. As licenças são importadas com os titulares dos assentos; acessórios, consumíveis e componentes são importados como estoque em um local de estoque por local do Snipe-IT. As chaves de produto nunca são buscadas.",
+        "pulling": "Buscando dados do Snipe-IT…",
+        "connectSubmit": "Buscar e iniciar importação"
       }
     },
     "jobDetails": {
@@ -5179,6 +5385,42 @@
       "noPrefixes": "Nenhum prefixo de cliente ainda.",
       "openMenu": "Abrir menu",
       "inactive": "Inativo"
+    },
+    "checkout": {
+      "title": "Configurações de empréstimo",
+      "description": "Configure prazos padrão de devolução, notificações aos detentores e o termo de aceitação versionado para empréstimos de ativos.",
+      "loadFailed": "Não foi possível carregar as configurações de empréstimo de ativos.",
+      "saveFailed": "Não foi possível salvar as configurações de empréstimo de ativos.",
+      "saved": "Configurações de empréstimo salvas",
+      "readOnly": "Você pode visualizar as configurações de empréstimo. Alterá-las requer permissão para atualizar as configurações do sistema.",
+      "defaultPeriodLabel": "Período padrão de empréstimo (dias)",
+      "defaultPeriodPlaceholder": "Indeterminado",
+      "defaultPeriodHelp": "Deixe em branco para empréstimos sem data padrão de devolução.",
+      "reminderLeadLabel": "Antecedência do lembrete (dias antes do vencimento)",
+      "reminderLeadPlaceholder": "Desativado",
+      "reminderLeadHelp": "Envia lembretes de devolução com essa antecedência antes da data prevista. Deixe em branco para desativar lembretes.",
+      "defaultRequiresAcceptanceLabel": "Padrão \"Requer aceitação\"",
+      "defaultRequiresAcceptanceHelp": "Quando ativado, novos empréstimos exigem por padrão que o detentor aceite o termo.",
+      "emailOnCheckoutLabel": "Enviar e-mail aos detentores no empréstimo",
+      "emailOnCheckoutHelp": "Envia um recibo por e-mail aos contatos e colaboradores quando um item é emprestado.",
+      "emailOnCheckinLabel": "Enviar e-mail aos detentores na devolução",
+      "emailOnCheckinHelp": "Envia um recibo por e-mail aos contatos e colaboradores quando um item é devolvido.",
+      "notifyEffectiveHolderLabel": "Notificar o detentor efetivo",
+      "notifyEffectiveHolderHelp": "Aplica-se a itens vinculados a ativos ou locais: notifica também o contato efetivo resolvido quando existir.",
+      "agreementTextLabel": "Texto do termo de aceitação",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Atualizado em {{date}}",
+      "agreementTextPlaceholder": "Digite o texto do termo exibido aos detentores quando a aceitação for obrigatória...",
+      "agreementTextHelp": "Editar o texto do termo incrementa sua versão. Cada solicitação de aceitação registra a versão e a redação exatas exibidas.",
+      "validation": {
+        "defaultPeriodRange": "O período padrão de empréstimo deve ser um número inteiro entre 1 e 3650 dias ou ficar em branco.",
+        "reminderLeadRange": "A antecedência do lembrete deve ser um número inteiro entre 1 e 365 dias ou ficar em branco.",
+        "agreementTooLong": "O texto do termo de aceitação não pode exceder 50.000 caracteres."
+      },
+      "errors": {
+        "readDenied": "Permissão negada: não é possível visualizar as configurações de empréstimo de ativos",
+        "updateDenied": "Permissão negada: não é possível atualizar as configurações de empréstimo de ativos"
+      }
     }
   },
   "managedRole": {

@@ -1,13 +1,18 @@
 'use server';
 
+import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
+import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
+import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
 import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
+import { resolveEffectiveAssetClientIdForWrite } from '../lib/tenantOwnClient';
 import { revalidatePath } from 'next/cache';
 import { loadAssetSummaryFacts, countOpenAssetTickets, calculateAssetSummaryMetrics } from '../lib/assetSummary';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { z } from 'zod';
 import {
+    CreateAssetInput,
     CreateAssetRequest,
     UpdateAssetRequest,
     AssetQueryParams,
@@ -803,7 +808,7 @@ export async function createAssetRecord(
     knex: Knex,
     tenant: string,
     actorUserId: string,
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     // Importers (e.g. Hudu) project best-effort attributes and must never fail
     // on a required custom field the source didn't supply; they pass false.
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource },
@@ -891,7 +896,7 @@ export async function createAssetRecord(
 export const createAsset = withAuth(async (
     user,
     { tenant },
-    data: CreateAssetRequest,
+    data: CreateAssetInput,
     options?: { requireCustomAttributes?: boolean }
 ): Promise<Asset | AssetActionError> => {
     try {
@@ -903,7 +908,12 @@ export const createAsset = withAuth(async (
     }
 
     return await createAssetRecord(knex, tenant, user.user_id, data, options, {
-        authorize: (trx) => assertAssetCreateAllowed(trx, tenant, user, data.client_id),
+        authorize: async (trx) => {
+            const effectiveClientId = data.ownership === 'msp'
+                ? await resolveEffectiveAssetClientIdForWrite(trx, tenant, 'msp', data.client_id)
+                : data.client_id;
+            await assertAssetCreateAllowed(trx, tenant, user, effectiveClientId);
+        },
     });
     } catch (error) {
         const expected = expectedAssetActionError(error);
@@ -985,6 +995,24 @@ export async function updateAssetRecord(
 
             if (!asset) {
                 throw new Error('Asset not found');
+            }
+
+            // F087: preserve the MSP ownership invariant on updates — switching to 'msp'
+            // or editing an 'msp' asset must keep it on the tenant's own default client.
+            const nextOwnership = (baseCandidate.ownership as 'client' | 'msp' | undefined) ?? asset.ownership ?? 'client';
+            if (nextOwnership === 'msp') {
+                const requestedClientId = Object.prototype.hasOwnProperty.call(baseCandidate, 'client_id')
+                    ? (baseCandidate.client_id as string | undefined)
+                    : undefined;
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    requestedClientId,
+                );
+                if (asset.client_id !== ownClientId) {
+                    baseCandidate.client_id = ownClientId;
+                }
             }
 
             // F310: validate a provided asset_type against built-ins/registry,
@@ -1337,6 +1365,25 @@ export const updateAsset = withAuth(async (
             if (!decision.allowed) throw new Error('Asset not found');
             if (!await isSharedAssetActionAllowed(trx, tenant, context, asset, 'update')) {
                 throw new Error('Permission denied: Cannot update assets');
+            }
+            // F087: switching an asset to MSP ownership (or updating an MSP-owned asset onto
+            // the tenant's own default client) moves `client_id` to `ownClientId`. Verify the
+            // caller is authorized on that destination client before writing.
+            const effectiveOwnership = data.ownership ?? (
+                await tenantScopedTable(trx, 'assets', tenant)
+                    .where({ asset_id })
+                    .first<{ ownership?: 'client' | 'msp' | null }>('ownership')
+            )?.ownership;
+            if (effectiveOwnership === 'msp') {
+                const ownClientId = await resolveEffectiveAssetClientIdForWrite(
+                    trx,
+                    tenant,
+                    'msp',
+                    data.client_id,
+                );
+                if (ownClientId !== asset.client_id) {
+                    await assertAssetCreateAllowed(trx, tenant, user, ownClientId);
+                }
             }
             return decision.redactedFields;
         },
@@ -1876,7 +1923,11 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             // Type counts remain a facet over every filter except the selected type.
             const facetQuery = joinAssetListRelations(trx, tenant);
-            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type' });
+            // S36: the overdue filter needs the tenant timezone; resolved only when it is asked for.
+            const checkoutTimezone = validatedParams.checkout_overdue
+                ? await resolveCheckoutTimezone(trx, tenant)
+                : undefined;
+            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type', checkoutTimezone });
             const baseContext = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
             // Use one rule snapshot for both the page and its facet.
             const assetReadRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
@@ -1985,6 +2036,17 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
             ),
         ]);
 
+        // S37 / F025: the client Assets tab renders the holder chip, so the page's holder
+        // names are resolved in one batch (names only for readable asset holders).
+        const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
+
+        // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
+        const openCheckouts = await resolveAssetListOpenCheckouts(
+            trx,
+            tenant,
+            pageAssets.map((asset) => asset.asset_id),
+        );
+
         // Logos only for the distinct clients on this page (one batched lookup).
         const pageClientIds = Array.from(new Set(
             pageAssets.map((asset) => asset.client_id).filter(Boolean)
@@ -2008,6 +2070,9 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                         client_logo_url: clientLogoUrls.get(asset.client_id) ?? null,
                     },
                     group: groupSummaries.get(asset.asset_id) ?? null,
+                    holder_name: holderDisplays.get(asset.asset_id)?.holder_name ?? null,
+                    holder_client_id: holderDisplays.get(asset.asset_id)?.holder_client_id ?? null,
+                    open_checkout: openCheckouts.get(asset.asset_id) ?? null,
                     import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {
@@ -3514,7 +3579,7 @@ export const getAssetSummaryMetrics = withAuth(async (user, { tenant }, asset_id
 
 /** Transactional creation shared with background migration workers. */
 export async function createAssetInTransaction(
-    trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetRequest,
+    trx: Knex.Transaction, tenant: string, actorUserId: string, data: CreateAssetInput,
     options?: { requireCustomAttributes?: boolean; assignmentSource?: AssetAssignmentSource }
 ): Promise<Asset> {
     return createAssetCore(trx, tenant, actorUserId, data, options);

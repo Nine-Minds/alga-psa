@@ -7,7 +7,7 @@
  * dialog, the endpoint and the job all read one vocabulary.
  */
 
-export const MIGRATION_SOURCE_TYPES = ['amp', 'generic', 'mspmanager-odata', 'connectwise-psa-csv'] as const;
+export const MIGRATION_SOURCE_TYPES = ['amp', 'generic', 'mspmanager-odata', 'connectwise-psa-csv', 'snipeit'] as const;
 
 export type MigrationSourceType = (typeof MIGRATION_SOURCE_TYPES)[number];
 

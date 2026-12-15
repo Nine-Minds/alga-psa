@@ -1400,7 +1400,8 @@
         "unnamed": "Unnamed Location",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Primary"
+        "contactPrimary": "Primary",
+        "equipment": "Equipment"
       },
       "dialog": {
         "addTitle": "Add New Location",
@@ -1776,7 +1777,8 @@
         "agent": "Agent",
         "patching": "Patching",
         "coverage": "Coverage",
-        "assignedTo": "Assigned to"
+        "assignedTo": "Assigned to",
+        "heldBy": "Held by"
       },
       "details": {
         "local": "Local",

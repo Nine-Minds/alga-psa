@@ -8,7 +8,8 @@
       "apiKeys": "API Keys",
       "notifications": "Notifications",
       "calendar": "Calendar",
-      "keyboardShortcuts": "Keyboard Shortcuts"
+      "keyboardShortcuts": "Keyboard Shortcuts",
+      "equipment": "Equipment"
     },
     "basicInfo": {
       "title": "Basic Information"
@@ -624,6 +625,19 @@
           "source": "Source",
           "acceptance_state": "Acceptance state",
           "note": "Note",
+          "requested_by_user_id": "Requested by user ID",
+          "requested_at": "Requested at",
+          "approved_by_user_id": "Approved by user ID",
+          "approved_at": "Approved at",
+          "rejected_by_user_id": "Rejected by user ID",
+          "rejected_at": "Rejected at",
+          "rejection_note": "Rejection note",
+          "checkin_requested_by_user_id": "Check-in requested by user ID",
+          "checkin_requested_at": "Check-in requested at",
+          "method": "Decision method",
+          "signer_name": "Signer name",
+          "accepted_at": "Accepted at",
+          "declined_at": "Declined at",
           "transfer": "Transfer",
           "previous_checkout_id": "Previous checkout ID",
           "purchase_cost": "Purchase cost",

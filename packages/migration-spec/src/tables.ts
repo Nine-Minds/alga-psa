@@ -17,6 +17,10 @@ export const AMP_ENTITY_TABLES = [
   'products',
   'catalog_prices',
   'vendor_products',
+  'checkouts',
+  'licenses',
+  'stock_locations',
+  'product_stock',
   ...AMP_WORKSPACE_TABLES,
 ] as const;
 
@@ -188,6 +192,60 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     'lead_time_days',
     'is_preferred',
   ],
+  checkouts: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'item_kind',
+    'item_package_record_id',
+    'holder_kind',
+    'holder_contact_package_record_id',
+    'holder_location_package_record_id',
+    'holder_asset_package_record_id',
+    'holder_organization_package_record_id',
+    'holder_user_email',
+    'holder_external_identifier',
+    'holder_name',
+    'quantity',
+    'checked_out_at',
+    'expected_checkin_at',
+    'checked_in_at',
+    'checkout_note',
+    'checkin_note',
+    'is_open',
+    // Additive: the stock location a product checkout (accessory, consumable,
+    // component) draws from.
+    'stock_location_package_record_id',
+  ],
+  licenses: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'organization_package_record_id',
+    'name',
+    'manufacturer',
+    'vendor_name',
+    'seats',
+    'licensed_to_name',
+    'licensed_to_email',
+    'purchase_date',
+    'purchase_cost_minor',
+    'purchase_cost_currency',
+    'order_number',
+    'expiration_date',
+    'termination_date',
+    'notes',
+    'reassignable',
+  ],
+  stock_locations: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'organization_package_record_id',
+    'location_package_record_id',
+    'name',
+  ],
+  product_stock: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'product_package_record_id',
+    'stock_location_package_record_id',
+    'stock_role',
+    'quantity_on_hand',
+  ],
   external_identifiers: [
     'package_record_id',
     'entity_type',
@@ -270,6 +328,25 @@ export const AMP_ENTITY_REFERENCES: Record<
   vendor_products: [
     { column: 'product_package_record_id', targetTable: 'products', required: false },
   ],
+  // `item_package_record_id` resolves per `item_kind` (see AMP_POLYMORPHIC_REFERENCES).
+  checkouts: [
+    { column: 'holder_contact_package_record_id', targetTable: 'contacts', required: false },
+    { column: 'holder_location_package_record_id', targetTable: 'locations', required: false },
+    { column: 'holder_asset_package_record_id', targetTable: 'assets', required: false },
+    { column: 'holder_organization_package_record_id', targetTable: 'organizations', required: false },
+    { column: 'stock_location_package_record_id', targetTable: 'stock_locations', required: false },
+  ],
+  licenses: [
+    { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
+  ],
+  stock_locations: [
+    { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
+    { column: 'location_package_record_id', targetTable: 'locations', required: false },
+  ],
+  product_stock: [
+    { column: 'product_package_record_id', targetTable: 'products', required: true },
+    { column: 'stock_location_package_record_id', targetTable: 'stock_locations', required: true },
+  ],
 };
 
 export const AMP_DIAGNOSTIC_SEVERITIES = ['info', 'warning'] as const;
@@ -307,7 +384,21 @@ export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusi
 
 /** Polymorphic association targets are canonical records, never other association edges. */
 export const AMP_LINK_TARGETS: readonly AmpEntityType[] = AMP_ENTITY_TABLES.filter(entity => entity !== 'asset_links' && entity !== 'document_links');
-export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, { typeColumn: string; idColumn: string; targetTables: readonly AmpEntityType[] }>> = {
+export const AMP_POLYMORPHIC_REFERENCES: Partial<Record<AmpEntityType, {
+  typeColumn: string;
+  idColumn: string;
+  targetTables: readonly AmpEntityType[];
+  /** Maps a type-column value to its entity table when the value is not the table name itself. */
+  typeToTable?: Readonly<Record<string, AmpEntityType>>;
+}>> = {
   document_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
   asset_links: { typeColumn: 'target_type', idColumn: 'target_id', targetTables: AMP_LINK_TARGETS },
+  checkouts: {
+    typeColumn: 'item_kind',
+    idColumn: 'item_package_record_id',
+    // `product_stock` is never an item target; listing it makes it apply (and so put
+    // stock on hand) before any product checkout draws from it.
+    targetTables: ['assets', 'licenses', 'products', 'product_stock'],
+    typeToTable: { asset: 'assets', license: 'licenses', product: 'products' },
+  },
 };

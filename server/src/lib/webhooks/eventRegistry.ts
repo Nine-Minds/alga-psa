@@ -133,6 +133,23 @@ export const WEBHOOK_EVENT_REGISTRY = [
   def({ name: 'asset.deleted', entity: 'asset', sourceEvents: ['ASSET_DELETED'], entityIdKeys: ['asset_id', 'client_id'] }),
   def({ name: 'asset.checked_out', entity: 'asset', sourceEvents: ['ASSET_CHECKED_OUT'], entityIdKeys: ['asset_id', 'client_id'] }),
   def({ name: 'asset.checked_in', entity: 'asset', sourceEvents: ['ASSET_CHECKED_IN'], entityIdKeys: ['asset_id', 'client_id'] }),
+
+  // ---- checkout ----------------------------------------------------------
+  // ASSET_CHECKIN_DUE is emitted per checkout by the `asset.checkin_due` date source in `reminder`, `due` and `overdue`
+  // phases; webhookEntityPayload.ts delivers only the `overdue` phase, so checkout.overdue fires once, when the checkout
+  // is actually overdue and still open (not on its due date).
+  def({
+    name: 'checkout.overdue',
+    entity: 'checkout',
+    sourceEvents: ['ASSET_CHECKIN_DUE'],
+    entityIdKeys: ['checkout_id', 'asset_id', 'client_id'],
+  }),
+  def({ name: 'checkout.requested', entity: 'checkout', sourceEvents: ['CHECKOUT_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.approved', entity: 'checkout', sourceEvents: ['CHECKOUT_APPROVED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.rejected', entity: 'checkout', sourceEvents: ['CHECKOUT_REJECTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.accepted', entity: 'checkout', sourceEvents: ['CHECKOUT_ACCEPTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.declined', entity: 'checkout', sourceEvents: ['CHECKOUT_DECLINED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
+  def({ name: 'checkout.checkin_requested', entity: 'checkout', sourceEvents: ['CHECKOUT_CHECKIN_REQUESTED'], entityIdKeys: ['checkout_id', 'asset_id', 'client_id'] }),
 ] as const;
 
 export type WebhookEventName = (typeof WEBHOOK_EVENT_REGISTRY)[number]['name'];

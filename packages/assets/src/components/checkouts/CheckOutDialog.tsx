@@ -1,44 +1,26 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { toast } from 'react-hot-toast';
-import { Building2, HardDrive, MapPin, User, UserCog, type LucideIcon } from 'lucide-react';
-import {
-  isLicensedUserType,
-  type CheckoutHolderKind,
-  type IClientLocation,
-  type IContact,
-} from '@alga-psa/types';
+import type { CheckoutHolderKind } from '@alga-psa/types';
 import type { CheckOutResult, CheckoutHolderRef } from '@alga-psa/shared/models/assetCheckoutModel';
 import { toCalendarDateString } from '@alga-psa/core';
-import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
-import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Label } from '@alga-psa/ui/components/Label';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { listAssets } from '../../actions/assetActions';
 import { checkOutAsset } from '../../actions/assetCheckoutActions';
-import { assetActionErrorMessage, isAssetActionError, unwrapAssetActionResult } from '../../actions/assetActionErrors';
-import { getClientContactsForAssets, getClientLocationsForAssets } from '../../actions/clientLookupActions';
+import { getAssetCheckoutSettings } from '../../actions/assetCheckoutSettingsActions';
+import { assetActionErrorMessage, isAssetActionError } from '../../actions/assetActionErrors';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
-import { useCustodyUsers } from '../custody/custodyClient';
-import { DEFAULT_CHECKOUT_HOLDER_KINDS, holderKindLabel } from './checkoutUiUtils';
-
-const KIND_ICONS: Record<CheckoutHolderKind, LucideIcon> = {
-  contact: User,
-  user: UserCog,
-  location: MapPin,
-  asset: HardDrive,
-  client: Building2,
-};
-
-const ASSET_PICKER_PAGE_SIZE = 15;
+import { DEFAULT_CHECKOUT_HOLDER_KINDS } from './checkoutUiUtils';
+import { HolderPicker } from './HolderPicker';
 
 export interface CheckOutConfirmPayload {
   holder: CheckoutHolderRef;
@@ -53,19 +35,33 @@ export interface CheckOutDialogProps {
   /** Asset ID to check out when using the default `checkOutAsset` action. */
   assetId?: string;
   clientId: string;
+  /** Optional display name for `clientId` (avoids an extra lookup for client-owned `client` holder lock). */
+  clientName?: string | null;
+  /** Item ownership: MSP-owned items unlock cross-client pickers for contact, location, and client holders (F087). */
+  ownership?: 'client' | 'msp';
   /** Asset ID excluded from the asset-holder picker (defaults to `assetId`). */
   excludeAssetId?: string;
-  /** Allowed holder kinds in the segmented control. Defaults to S13 kinds: contact, user, location, asset. */
+  /** Allowed holder kinds in the segmented control. Defaults to contact, user, location, asset, client. */
   allowedHolderKinds?: readonly CheckoutHolderKind[];
+  /** S25 / F092: offer the Internal holder group (MSP users + own-company contacts) for MSP-owned items. */
+  showInternalHolders?: boolean;
   /** Initial holder kind when opening the dialog. */
   defaultHolderKind?: CheckoutHolderKind;
   /** Optional item summary displayed at the top of the dialog. */
   itemSummary?: string;
   /** Optional dialog title override. */
   title?: string;
+  /** Optional submit button label override (e.g. "Issue" or "Install"). */
+  submitLabel?: string;
+  /** Optional submitting button label override (e.g. "Issuing..." or "Installing..."). */
+  submittingLabel?: string;
+  /** Whether to render the expected check-in date picker (default true; false for non-returnable consumables). */
+  showExpectedCheckin?: boolean;
+  /** Additional submit disable flag (e.g. when injected `extraFields` has invalid input). */
+  isSubmitDisabled?: boolean;
   /** Pass true to atomically transfer an already-checked-out asset. */
   transfer?: boolean;
-  /** Extension point for later slices (acceptance, email toggles, etc.). */
+  /** Extension point for later slices (email toggles, etc.). */
   extraFields?: React.ReactNode;
   /** Custom confirm handler for reusable non-asset flows (licenses, accessories, etc.). */
   onConfirm?: (payload: CheckOutConfirmPayload) => Promise<void>;
@@ -90,11 +86,18 @@ export function CheckOutDialog({
   onClose,
   assetId,
   clientId,
+  clientName,
+  ownership = 'client',
   excludeAssetId,
   allowedHolderKinds = DEFAULT_CHECKOUT_HOLDER_KINDS,
+  showInternalHolders = false,
   defaultHolderKind,
   itemSummary,
   title,
+  submitLabel,
+  submittingLabel,
+  showExpectedCheckin = true,
+  isSubmitDisabled = false,
   transfer = false,
   extraFields,
   onConfirm,
@@ -102,7 +105,10 @@ export function CheckOutDialog({
 }: CheckOutDialogProps) {
   const { t } = useTranslation('msp/assets');
   const { mutate } = useSWRConfig();
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
 
+  const isMspOwned = ownership === 'msp';
   const effectiveExcludedAssetId = excludeAssetId ?? assetId ?? null;
   const initialKind = useMemo<CheckoutHolderKind>(() => {
     if (defaultHolderKind && allowedHolderKinds.includes(defaultHolderKind)) {
@@ -113,105 +119,59 @@ export function CheckOutDialog({
 
   const [holderKind, setHolderKind] = useState<CheckoutHolderKind>(initialKind);
   const [holderId, setHolderId] = useState('');
-  const [selectedAssetLabel, setSelectedAssetLabel] = useState('');
   const [expectedCheckinDate, setExpectedCheckinDate] = useState<Date | undefined>(undefined);
+  const expectedCheckinTouchedRef = useRef(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const [contacts, setContacts] = useState<IContact[]>([]);
-  const [locations, setLocations] = useState<IClientLocation[]>([]);
-  const rawInternalUsers = useCustodyUsers(isOpen && allowedHolderKinds.includes('user'));
-
-  // Match validateAndResolveHolder: active licensed MSP users only.
-  const eligibleUsers = useMemo(
-    () => rawInternalUsers.filter((user) => user.is_inactive === false && isLicensedUserType(user.user_type)),
-    [rawInternalUsers]
-  );
+  // Tenant receipt settings (loaded with the checkout settings) and the technician's explicit choice.
+  const [emailOnCheckout, setEmailOnCheckout] = useState(false);
+  const [notifyEffectiveHolder, setNotifyEffectiveHolder] = useState(false);
+  const [notifyHolderChoice, setNotifyHolderChoice] = useState<boolean | null>(null);
+  // S31: tenant default for "Requires acceptance" and the technician's explicit choice (null = follow the default).
+  const [defaultRequiresAcceptance, setDefaultRequiresAcceptance] = useState(false);
+  const [requiresAcceptanceChoice, setRequiresAcceptanceChoice] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    expectedCheckinTouchedRef.current = false;
     setHolderKind(initialKind);
-    setHolderId('');
-    setSelectedAssetLabel('');
+    setHolderId(!isMspOwned && initialKind === 'client' ? clientId : '');
     setExpectedCheckinDate(undefined);
     setNote('');
+    setNotifyHolderChoice(null);
+    setRequiresAcceptanceChoice(null);
     setErrorMessage(null);
-  }, [isOpen, initialKind]);
+  }, [isOpen, initialKind, clientId, isMspOwned]);
 
   useEffect(() => {
-    if (!isOpen || !clientId) return;
-    let mounted = true;
+    if (!isOpen) return;
+    let active = true;
 
-    if (allowedHolderKinds.includes('contact')) {
-      void getClientContactsForAssets(clientId)
-        .then((rows) => {
-          if (mounted) setContacts(Array.isArray(rows) ? rows : []);
-        })
-        .catch((err) => {
-          console.error('Error loading client contacts for checkout:', err);
-          if (mounted) setContacts([]);
-        });
-    }
-
-    if (allowedHolderKinds.includes('location')) {
-      void getClientLocationsForAssets(clientId)
-        .then((rows) => {
-          if (mounted) setLocations(Array.isArray(rows) ? rows : []);
-        })
-        .catch((err) => {
-          console.error('Error loading client locations for checkout:', err);
-          if (mounted) setLocations([]);
-        });
-    }
+    void getAssetCheckoutSettings()
+      .then((result) => {
+        if (!active) return;
+        if (!result || isAssetActionError(result)) return;
+        setDefaultRequiresAcceptance(result.default_requires_acceptance === true);
+        if (expectedCheckinTouchedRef.current) return;
+        setEmailOnCheckout(result.email_holders_on_checkout === true);
+        setNotifyEffectiveHolder(result.notify_effective_holder === true);
+        const defaultDays = result.default_checkout_period_days;
+        if (typeof defaultDays === 'number' && Number.isInteger(defaultDays) && defaultDays >= 1) {
+          const today = new Date();
+          setExpectedCheckinDate(
+            new Date(today.getFullYear(), today.getMonth(), today.getDate() + defaultDays),
+          );
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading asset checkout settings:', err);
+      });
 
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, [isOpen, clientId, allowedHolderKinds]);
-
-  const locationOptions = useMemo<SelectOption[]>(
-    () =>
-      locations.map((loc) => ({
-        value: loc.location_id,
-        label: loc.location_name?.trim() || t('assetCheckouts.holderKinds.location', { defaultValue: 'Location' }),
-      })),
-    [locations, t]
-  );
-
-  const loadAssetOptions = useCallback(
-    async ({ search, page, limit }: { search: string; page: number; limit: number }) => {
-      const response = unwrapAssetActionResult(
-        await listAssets({
-          client_id: clientId,
-          search: search || undefined,
-          page,
-          limit,
-        })
-      );
-      const filtered = effectiveExcludedAssetId
-        ? response.assets.filter((item) => item.asset_id !== effectiveExcludedAssetId)
-        : response.assets;
-      const excludedCount = response.assets.length - filtered.length;
-      return {
-        options: filtered.map((item) => ({
-          value: item.asset_id,
-          label: item.name,
-          secondaryLabel: item.asset_tag || undefined,
-        })),
-        total: Math.max(0, response.total - excludedCount),
-      };
-    },
-    [clientId, effectiveExcludedAssetId]
-  );
-
-  const handleKindChange = (nextKind: CheckoutHolderKind) => {
-    if (nextKind === holderKind) return;
-    setHolderKind(nextKind);
-    setHolderId('');
-    setSelectedAssetLabel('');
-    setErrorMessage(null);
-  };
+  }, [isOpen]);
 
   const handleClose = () => {
     if (saving) return;
@@ -219,6 +179,24 @@ export function CheckOutDialog({
   };
 
   const formId = `${id}-form`;
+
+  // Only the default asset flow sends receipts. A contact or user holder can receive mail directly;
+  // an asset holder only through its effective contact (A5), when the tenant allows that.
+  // A location has no effective contact, so the subscriber never mails it: no checkbox.
+  const canEmailHolder =
+    !onConfirm
+    && emailOnCheckout
+    && (holderKind === 'contact'
+      || holderKind === 'user'
+      || (holderKind === 'asset' && notifyEffectiveHolder));
+  // PRD: default on for contact holders only; every other eligible holder is opt-in.
+  const notifyHolder = canEmailHolder && (notifyHolderChoice ?? holderKind === 'contact');
+
+  // S31: acceptance applies to person holders only (contact or user), only on the default asset flow, and only
+  // behind the `asset-checkout` flag. With the flag off nothing here renders or is sent.
+  const canRequireAcceptance =
+    assetCheckoutEnabled && !onConfirm && (holderKind === 'contact' || holderKind === 'user');
+  const requiresAcceptance = canRequireAcceptance && (requiresAcceptanceChoice ?? defaultRequiresAcceptance);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -236,7 +214,7 @@ export function CheckOutDialog({
     setErrorMessage(null);
 
     // Serialize local calendar date safely without UTC off-by-one-day drift.
-    const expectedCheckinAt = expectedCheckinDate
+    const expectedCheckinAt = showExpectedCheckin && expectedCheckinDate
       ? (toCalendarDateString(expectedCheckinDate) ?? null)
       : null;
     const trimmedNote = note.trim() || null;
@@ -258,6 +236,8 @@ export function CheckOutDialog({
         note: trimmedNote,
         source: 'manual',
         transfer,
+        ...(notifyHolder ? { notifyHolder: true } : {}),
+        ...(requiresAcceptance ? { requiresAcceptance: true } : {}),
       });
 
       if (isAssetActionError(result)) {
@@ -267,11 +247,23 @@ export function CheckOutDialog({
         return;
       }
 
-      toast.success(
-        t('assetCheckouts.checkOut.success', {
-          defaultValue: 'Asset checked out',
-        })
-      );
+      if (result.checkout.state === 'requested') {
+        toast.success(
+          t('assetCheckouts.checkOut.requested', {
+            defaultValue: 'Checkout requested — awaiting approval',
+          })
+        );
+      } else {
+        toast.success(
+          transfer
+            ? t('assetCheckouts.checkOut.transferSuccess', {
+                defaultValue: 'Asset transferred',
+              })
+            : t('assetCheckouts.checkOut.success', {
+                defaultValue: 'Asset checked out',
+              })
+        );
+      }
       void mutate(matchAssetCacheKeys([assetId]));
       onCheckedOut?.(result);
       onClose();
@@ -291,9 +283,17 @@ export function CheckOutDialog({
 
   const dialogTitle =
     title ??
-    t('assetCheckouts.checkOut.title', {
-      defaultValue: 'Check out asset',
-    });
+    (transfer
+      ? t('assetCheckouts.checkOut.transferTitle', {
+          defaultValue: 'Transfer asset',
+        })
+      : t('assetCheckouts.checkOut.title', {
+          defaultValue: 'Check out asset',
+        }));
+
+  const holderKindHeading = transfer
+    ? t('assetCheckouts.checkOut.transferToLabel', { defaultValue: 'Transfer to' })
+    : t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' });
 
   const footer = (
     <div className="flex justify-end gap-2">
@@ -309,12 +309,16 @@ export function CheckOutDialog({
       <Button
         id={`${id}-submit`}
         type="button"
-        disabled={saving || !holderId.trim()}
+        disabled={saving || !holderId.trim() || isSubmitDisabled}
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {saving
-          ? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' })
-          : t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' })}
+          ? transfer
+            ? t('assetCheckouts.checkOut.transferring', { defaultValue: 'Transferring...' })
+            : (submittingLabel ?? t('assetCheckouts.checkOut.submitting', { defaultValue: 'Checking out...' }))
+          : transfer
+            ? t('assetCheckouts.checkOut.transferSubmit', { defaultValue: 'Transfer' })
+            : (submitLabel ?? t('assetCheckouts.checkOut.submit', { defaultValue: 'Check out' }))}
       </Button>
     </div>
   );
@@ -350,144 +354,52 @@ export function CheckOutDialog({
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
-            <Label>{t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' })}</Label>
-            <div
-              id={`${id}-kind-group`}
-              role="tablist"
-              aria-label={t('assetCheckouts.checkOut.holderKindLabel', { defaultValue: 'Check out to' })}
-              className="grid gap-1.5"
-              style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length}, minmax(0, 1fr))` }}
-            >
-              {allowedHolderKinds.map((kind) => {
-                const Icon = KIND_ICONS[kind] ?? User;
-                const active = holderKind === kind;
-                return (
-                  <button
-                    key={kind}
-                    id={`${id}-kind-${kind}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    disabled={saving}
-                    onClick={() => handleKindChange(kind)}
-                    className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
-                        : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-                    <span className="truncate">{holderKindLabel(t, kind)}</span>
-                  </button>
-                );
-              })}
+          <HolderPicker
+            id={id}
+            value={{ kind: holderKind, id: holderId }}
+            onChange={(next) => {
+              // The tech's receipt choice belongs to a holder kind; picking a holder keeps it.
+              if (next.kind !== holderKind) setNotifyHolderChoice(null);
+              setHolderKind(next.kind);
+              setHolderId(next.id);
+              setErrorMessage(null);
+            }}
+            clientId={clientId}
+            clientName={clientName}
+            ownership={ownership}
+            excludeAssetId={effectiveExcludedAssetId}
+            allowedHolderKinds={allowedHolderKinds}
+            showInternal={showInternalHolders}
+            kindHeading={holderKindHeading}
+            disabled={saving}
+            active={isOpen}
+          />
+
+          {showExpectedCheckin ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-expected-checkin`}>
+                {t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+              </Label>
+              <DatePicker
+                id={`${id}-expected-checkin`}
+                label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
+                  defaultValue: 'Expected check-in date',
+                })}
+                value={expectedCheckinDate}
+                onChange={(nextDate) => {
+                  expectedCheckinTouchedRef.current = true;
+                  setExpectedCheckinDate(nextDate);
+                }}
+                clearable={true}
+                disabled={saving}
+                placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
+                  defaultValue: 'Optional return date',
+                })}
+              />
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            {holderKind === 'contact' ? (
-              <ContactPicker
-                id={`${id}-contact-picker`}
-                label={t('assetCheckouts.holderKinds.contact', { defaultValue: 'Contact' })}
-                contacts={contacts}
-                value={holderId}
-                onValueChange={(value) => {
-                  setHolderId(value);
-                  setErrorMessage(null);
-                }}
-                clientId={clientId || undefined}
-                placeholder={t('assetForm.placeholders.selectContact', { defaultValue: 'Select a contact' })}
-                disabled={saving}
-                buttonWidth="full"
-              />
-            ) : null}
-
-            {holderKind === 'user' ? (
-              <UserPicker
-                id={`${id}-user-picker`}
-                label={t('assetCheckouts.holderKinds.user', { defaultValue: 'User' })}
-                users={eligibleUsers}
-                value={holderId}
-                onValueChange={(value) => {
-                  setHolderId(value);
-                  setErrorMessage(null);
-                }}
-                placeholder={t('assetCheckouts.checkOut.placeholders.selectUser', {
-                  defaultValue: 'Select a user',
-                })}
-                disabled={saving}
-                buttonWidth="full"
-                userTypeFilter={null}
-              />
-            ) : null}
-
-            {holderKind === 'location' ? (
-              <CustomSelect
-                id={`${id}-location-picker`}
-                label={t('assetCheckouts.holderKinds.location', { defaultValue: 'Location' })}
-                options={locationOptions}
-                value={holderId || null}
-                onValueChange={(value) => {
-                  setHolderId(value);
-                  setErrorMessage(null);
-                }}
-                placeholder={t('assetCheckouts.checkOut.placeholders.selectLocation', {
-                  defaultValue: 'Select a location',
-                })}
-                disabled={saving}
-              />
-            ) : null}
-
-            {holderKind === 'asset' ? (
-              <AsyncSearchableSelect
-                id={`${id}-asset-picker`}
-                label={t('assetCheckouts.holderKinds.asset', { defaultValue: 'Asset' })}
-                value={holderId}
-                selectedLabel={selectedAssetLabel || undefined}
-                onChange={(value, option) => {
-                  setHolderId(value);
-                  setSelectedAssetLabel(
-                    option ? [option.label, option.secondaryLabel].filter(Boolean).join(' · ') : ''
-                  );
-                  setErrorMessage(null);
-                }}
-                loadOptions={loadAssetOptions}
-                limit={ASSET_PICKER_PAGE_SIZE}
-                disabled={saving}
-                placeholder={t('assetCheckouts.checkOut.placeholders.selectAsset', {
-                  defaultValue: 'Select an asset',
-                })}
-                searchPlaceholder={t('assetCheckouts.checkOut.placeholders.searchAssets', {
-                  defaultValue: 'Search client assets...',
-                })}
-                emptyMessage={t('assetCheckouts.checkOut.emptyAssets', {
-                  defaultValue: 'No other assets available for this client',
-                })}
-              />
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-expected-checkin`}>
-              {t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-            </Label>
-            <DatePicker
-              id={`${id}-expected-checkin`}
-              label={t('assetCheckouts.checkOut.expectedCheckinLabel', {
-                defaultValue: 'Expected check-in date',
-              })}
-              value={expectedCheckinDate}
-              onChange={setExpectedCheckinDate}
-              clearable={true}
-              disabled={saving}
-              placeholder={t('assetCheckouts.checkOut.placeholders.expectedCheckin', {
-                defaultValue: 'Optional return date',
-              })}
-            />
-          </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <TextArea
@@ -502,6 +414,36 @@ export function CheckOutDialog({
               rows={3}
             />
           </div>
+
+          {canEmailHolder ? (
+            <Checkbox
+              id={`${id}-email-holder`}
+              label={t('assetCheckouts.checkOut.emailHolderLabel', { defaultValue: 'Email the holder' })}
+              checked={notifyHolder}
+              onChange={(event) => setNotifyHolderChoice(event.target.checked)}
+              disabled={saving}
+            />
+          ) : null}
+
+          {canRequireAcceptance ? (
+            <div className="space-y-1">
+              <Switch
+                id={`${id}-requires-acceptance`}
+                className=""
+                label={t('assetCheckouts.acceptanceControls.requiresAcceptanceLabel', {
+                  defaultValue: 'Requires acceptance',
+                })}
+                checked={requiresAcceptance}
+                onCheckedChange={(checked) => setRequiresAcceptanceChoice(checked)}
+                disabled={saving}
+              />
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('assetCheckouts.acceptanceControls.requiresAcceptanceHint', {
+                  defaultValue: 'The holder is asked to accept the checkout agreement.',
+                })}
+              </p>
+            </div>
+          ) : null}
 
           {extraFields}
         </form>

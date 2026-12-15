@@ -1400,7 +1400,8 @@
         "unnamed": "Naamloze locatie",
         "contactCount_one": "1 contactpersoon",
         "contactCount_other": "{{count}} contactpersonen",
-        "contactPrimary": "Primair"
+        "contactPrimary": "Primair",
+        "equipment": "Uitrusting"
       },
       "dialog": {
         "addTitle": "Nieuwe locatie toevoegen",
@@ -1776,7 +1777,8 @@
         "agent": "Medewerker",
         "patching": "Patches",
         "coverage": "Dekking",
-        "assignedTo": "Toegewezen aan"
+        "assignedTo": "Toegewezen aan",
+        "heldBy": "In bezit van"
       },
       "details": {
         "local": "Lokaal",

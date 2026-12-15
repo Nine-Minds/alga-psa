@@ -14,6 +14,7 @@ import {
 import type { AssetTypeField } from '@alga-psa/types';
 import { normalizeAssetTag } from '@alga-psa/shared/services/assetNumbering';
 import { normalizeProductSku } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
 import {
   asNonEmptyString,
   computeAssetEnrichment,
@@ -22,6 +23,7 @@ import {
   computeOrganizationEnrichment,
   expectedTargetEntityTypeForStagedEntity,
   extractAssetAssigneeRef,
+  extractPurchaseExtensionFields,
   extractSuppliedAssetTag,
   parseConflictResolution,
   parseImporterWinsFields,
@@ -414,6 +416,36 @@ async function loadContactsByClientAndEmail(
   return { byClientEmail, existingIds };
 }
 
+/** Existing licenses and stock locations by owner and name, so the planner previews the same matches the appliers make. */
+async function loadOwnedNames(
+  knex: Knex,
+  tenant: string,
+  kind: 'license' | 'stock_location',
+): Promise<{ byOwnerAndName: Map<string, TargetCandidate[]>; existingIds: Set<string> }> {
+  const db = tenantDb(knex, tenant);
+  const rows = kind === 'license'
+    ? await db.table('software_licenses').select<Array<{ id: string; name: string; client_id: string | null }>>(
+        'license_id as id', 'name', 'client_id')
+    : await db.table('stock_locations').select<Array<{ id: string; name: string; client_id: string | null }>>(
+        'location_id as id', 'name', 'client_id');
+  const byOwnerAndName = new Map<string, TargetCandidate[]>();
+  const existingIds = new Set<string>();
+  for (const row of rows) {
+    existingIds.add(row.id);
+    const key = ownedNameKey(kind, row.client_id, row.name);
+    const list = byOwnerAndName.get(key) ?? [];
+    list.push({ entityType: kind, entityId: row.id, displayName: row.name });
+    byOwnerAndName.set(key, list);
+  }
+  return { byOwnerAndName, existingIds };
+}
+
+/** Licenses compare names case-insensitively (as the applier does); stock location names are exact. */
+function ownedNameKey(kind: 'license' | 'stock_location', clientId: string | null, name: string): string {
+  const trimmed = name.trim();
+  return `${clientId ?? ''}\0${kind === 'license' ? trimmed.toLowerCase() : trimmed}`;
+}
+
 async function loadProductsBySku(
   knex: Knex,
   tenant: string
@@ -623,7 +655,7 @@ async function populateMatchedFieldDifferences(
   );
   if (matchedAssets.length > 0) {
     const assetIds = [...new Set(matchedAssets.map((d) => d.targetEntityId!))];
-    const [assetRows, typeRows, statusRows] = await Promise.all([
+    const [assetRows, typeRows, statusRows, vendorRows, tenantCurrency] = await Promise.all([
       db
         .table<ExistingAssetEnrichmentRow>('assets')
         .whereIn('asset_id', assetIds)
@@ -657,9 +689,14 @@ async function populateMatchedFieldDifferences(
         .table<{ slug: string; fields_schema: unknown }>('asset_type_registry')
         .select('slug', 'fields_schema'),
       db
-        .table<{ slug: string; label: string; is_active: boolean }>('asset_statuses')
+        .table<{ slug: string; label: string; kind: string | null; display_order: number | null; is_active: boolean }>('asset_statuses')
         .where({ is_active: true })
-        .select('slug', 'label'),
+        .orderBy('display_order', 'asc')
+        .select('slug', 'label', 'kind', 'display_order'),
+      db
+        .table<{ vendor_id: string; vendor_name: string | null }>('vendors')
+        .select('vendor_id', 'vendor_name'),
+      resolveConfiguredTenantCurrency(knex, tenant).catch(() => null),
     ]);
 
     const assetsById = new Map(assetRows.map((row) => [row.asset_id, row]));
@@ -672,18 +709,39 @@ async function populateMatchedFieldDifferences(
       typeFieldsBySlug.set(row.slug, Array.isArray(parsed) ? parsed : []);
     }
 
-    const resolveStatus = (rawStatus: unknown): string | null => {
+    const vendorsByLowerName = new Map<string, string>();
+    const vendorIdSet = new Set<string>();
+    for (const vendor of vendorRows) {
+      vendorIdSet.add(vendor.vendor_id);
+      const nameKey = normalizeText(vendor.vendor_name);
+      if (nameKey && !vendorsByLowerName.has(nameKey)) {
+        vendorsByLowerName.set(nameKey, vendor.vendor_id);
+      }
+    }
+
+    const assetConfig = configuration.assets;
+    const statusMapping = assetConfig?.statusMapping ?? {};
+    const vendorMapping = assetConfig?.vendorMapping ?? {};
+
+    const resolveStatus = (rawStatus: unknown, rawStatusKind: string | undefined): string | null => {
       const raw = asNonEmptyString(rawStatus);
       if (!raw) return null;
+      if (Object.prototype.hasOwnProperty.call(statusMapping, raw) && statusMapping[raw]) {
+        return statusMapping[raw];
+      }
       const slugCandidate = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
       const rawLower = raw.toLowerCase();
       const match = statusRows.find(
         (s) => s.slug.toLowerCase() === slugCandidate || s.label.toLowerCase() === rawLower
       );
-      return match?.slug ?? 'active';
+      if (match) return match.slug;
+      if (rawStatusKind) {
+        const kindMatch = statusRows.find((s) => (s.kind ?? '').toLowerCase() === rawStatusKind.toLowerCase());
+        if (kindMatch) return kindMatch.slug;
+      }
+      return 'active';
     };
 
-    const assetConfig = configuration.assets;
     for (const decision of matchedAssets) {
       const existing = assetsById.get(decision.targetEntityId!);
       if (!existing) continue;
@@ -711,6 +769,17 @@ async function populateMatchedFieldDifferences(
       const locRef = asNonEmptyString(decision.payload.location_package_record_id);
       const assigneeRef = extractAssetAssigneeRef(decision.payload);
       const notesRef = asNonEmptyString(decision.payload.notes_document_package_record_id);
+      const purchaseExt = extractPurchaseExtensionFields(decision.payload);
+      const mappedVendorId =
+        purchaseExt.vendor_name &&
+        Object.prototype.hasOwnProperty.call(vendorMapping, purchaseExt.vendor_name) &&
+        vendorIdSet.has(vendorMapping[purchaseExt.vendor_name])
+          ? vendorMapping[purchaseExt.vendor_name]
+          : null;
+      const resolvedVendorId =
+        mappedVendorId ??
+        (purchaseExt.vendor_id && vendorIdSet.has(purchaseExt.vendor_id) ? purchaseExt.vendor_id : null) ??
+        (purchaseExt.vendor_name ? vendorsByLowerName.get(purchaseExt.vendor_name.toLowerCase()) ?? null : null);
 
       const plan = computeAssetEnrichment({
         existing,
@@ -723,9 +792,15 @@ async function populateMatchedFieldDifferences(
         fallbackLocationRef: locRef,
         resolvedAssigneeContactId: assigneeRef ? plannedIds.contacts.get(assigneeRef) ?? null : null,
         fallbackAssigneeRef: assigneeRef,
-        resolvedStatusSlug: resolveStatus(decision.payload.status),
+        resolvedStatusSlug: resolveStatus(decision.payload.status, purchaseExt.status_kind),
         resolvedNotesDocumentId: notesRef ? plannedIds.documents.get(notesRef) ?? null : null,
         fallbackNotesRef: notesRef,
+        resolvedVendorId,
+        resolvedPurchaseCostCurrency:
+          purchaseExt.purchase_cost !== undefined
+            ? purchaseExt.purchase_cost_currency ?? tenantCurrency
+            : purchaseExt.purchase_cost_currency ?? null,
+        fallbackVendorName: purchaseExt.vendor_name ?? null,
       });
       decision.fieldDifferences = plan.differences;
     }
@@ -887,6 +962,8 @@ export async function computeReconciliationPlan(
   const hasContacts = stagedTypes.has('contacts');
   const hasAssets = stagedTypes.has('assets');
   const hasProducts = stagedTypes.has('products');
+  const hasLicenses = stagedTypes.has('licenses');
+  const hasStockLocations = stagedTypes.has('stock_locations');
 
   const [
     clientsIndex,
@@ -895,6 +972,8 @@ export async function computeReconciliationPlan(
     assetIndex,
     assetTagClaims,
     productsIndex,
+    licensesIndex,
+    stockLocationsIndex,
   ] = await Promise.all([
     hasOrganizations || hasContacts
       ? loadClientsByNormalizedName(knex, tenant)
@@ -912,6 +991,12 @@ export async function computeReconciliationPlan(
     hasProducts
       ? loadProductsBySku(knex, tenant)
       : Promise.resolve({ bySku: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
+    hasLicenses
+      ? loadOwnedNames(knex, tenant, 'license')
+      : Promise.resolve({ byOwnerAndName: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
+    hasStockLocations
+      ? loadOwnedNames(knex, tenant, 'stock_location')
+      : Promise.resolve({ byOwnerAndName: new Map<string, TargetCandidate[]>(), existingIds: new Set<string>() }),
   ]);
 
   const clientsByName = clientsIndex.byName;
@@ -933,6 +1018,10 @@ export async function computeReconciliationPlan(
         return Boolean(assetIndex?.assetsById.has(targetEntityId));
       case 'products':
         return productsIndex.existingIds.has(targetEntityId);
+      case 'licenses':
+        return licensesIndex.existingIds.has(targetEntityId);
+      case 'stock_locations':
+        return stockLocationsIndex.existingIds.has(targetEntityId);
       default:
         return false;
     }
@@ -1111,6 +1200,51 @@ export async function computeReconciliationPlan(
             );
             const matched = normalizedSku ? productsBySku.get(normalizedSku) ?? [] : [];
             result = resolveUniqueOrConflict('sku', matched) ?? newDecisionBase();
+          } else if (entityType === 'licenses' || entityType === 'stock_locations') {
+            // Same name under the same owner (or both ownerless) is the same row; a new owner has no rows yet.
+            const orgPkgId = asNonEmptyString(payload.organization_package_record_id);
+            const ownerId = orgPkgId ? plannedOrgClientIdByPackageRecordId.get(orgPkgId) ?? null : null;
+            const name = asNonEmptyString(payload.name);
+            if (name && (ownerId || !orgPkgId)) {
+              const index = entityType === 'licenses' ? licensesIndex : stockLocationsIndex;
+              const matched = index.byOwnerAndName.get(
+                ownedNameKey(entityType === 'licenses' ? 'license' : 'stock_location', ownerId, name)
+              ) ?? [];
+              result = resolveUniqueOrConflict('name', matched) ?? newDecisionBase();
+            } else {
+              result = newDecisionBase();
+            }
+          } else if (entityType === 'checkouts') {
+            // Closed checkout history rows import as closed ledger rows (F083 / FR-J J5),
+            // except when their holder could not be packaged (e.g., deleted Snipe-IT user
+            // or skipped location with incomplete address -> null package ref): those
+            // cannot satisfy `checkouts.holder_id NOT NULL` and are skipped cleanly with
+            // a preflight warning (`CHECKOUT_HISTORY_HOLDER_UNRESOLVED`).
+            const isClosedHistory =
+              payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
+            const holderKind = asNonEmptyString(payload.holder_kind);
+            const hasPackagedHolderRef =
+              holderKind === 'user'
+                ? true
+                : holderKind === 'contact'
+                  ? asNonEmptyString(payload.holder_contact_package_record_id) !== null
+                  : holderKind === 'location'
+                    ? asNonEmptyString(payload.holder_location_package_record_id) !== null
+                    : holderKind === 'asset'
+                      ? asNonEmptyString(payload.holder_asset_package_record_id) !== null
+                      : holderKind === 'client'
+                        ? asNonEmptyString(payload.holder_organization_package_record_id) !== null
+                        : false;
+            result =
+              isClosedHistory && !hasPackagedHolderRef
+                ? {
+                    outcome: 'skipped',
+                    matchKey: null,
+                    targetEntityType: null,
+                    targetEntityId: null,
+                    conflictCandidates: [],
+                  }
+                : newDecisionBase();
           } else {
             result = newDecisionBase();
           }

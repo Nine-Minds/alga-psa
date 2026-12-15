@@ -1,0 +1,2361 @@
+{
+  "breadcrumbs": {
+    "ariaLabel": "Navigasiepad"
+  },
+  "phone": {
+    "extension": "bynr."
+  },
+  "colorPicker": {
+    "invalidHexBackground": "Ongeldige heksadesimale kleurkode (bv. #FF0000)",
+    "invalidHexText": "Ongeldige heksadesimale kleurkode (bv. #FFFFFF)",
+    "customizeTagColors": "Pas etiketkleure aan",
+    "chooseColor": "Kies kleur",
+    "quickSelect": "Kies vinnig",
+    "presetAriaLabel": "Kies voorafbepaalde kleur {{number}}",
+    "backgroundColor": "Agtergrondkleur",
+    "textColor": "Tekskleur",
+    "preview": "Voorskou",
+    "sampleTag": "Voorbeeldetiket",
+    "resetToDefault": "Stel terug na verstek"
+  },
+  "clientNameCell": {
+    "noClient": "Geen kliënt"
+  },
+  "reactions": {
+    "add": "Reageer",
+    "ariaSummary_one": "{{emoji}} {{count}} reaksie",
+    "ariaSummary_other": "{{emoji}} {{count}} reaksies",
+    "ariaYouReacted": ", u het gereageer",
+    "ariaSummary_few": "{{emoji}} {{count}} reaksies",
+    "ariaSummary_many": "{{emoji}} {{count}} reaksies"
+  },
+  "credits": {
+    "expiresInDaysOn_one": "Verval oor {{count}} dag op {{date}}",
+    "expiresInDaysOn_other": "Verval oor {{count}} dae op {{date}}",
+    "expiringForClient_one": "{{count}} krediet vir {{clientName}} verval binnekort.",
+    "expiringForClient_other": "{{count}} krediete vir {{clientName}} verval binnekort.",
+    "expiresInDaysOn_few": "Verval oor {{count}} dae op {{date}}",
+    "expiresInDaysOn_many": "Verval oor {{count}} dae op {{date}}",
+    "expiringForClient_few": "{{count}} krediete vir {{clientName}} verval binnekort.",
+    "expiringForClient_many": "{{count}} krediete vir {{clientName}} verval binnekort."
+  },
+  "staleAction": {
+    "message": "Hierdie bladsy is verouderd. Verfris die bladsy om intydse bywerkings en aksies te herstel."
+  },
+  "licenseBanner": {
+    "trialExpiresIn_one": "Die Pro-proeftydperk verval oor {{count}} dag. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialExpiresIn_other": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialDaysRemaining_one": "Pro-proeftydperk aktief — {{count}} dag oor.",
+    "trialDaysRemaining_other": "Pro-proeftydperk aktief — {{count}} dae oor.",
+    "trialAvailable": "Die Essentials-funksies is aktief. Probeer Pro 15 dae lank gratis om toegang tot alle funksies te kry.",
+    "trialExpired": "Die Pro-proeftydperk het verstryk. Die installasie gebruik nou die Essentials-funksies.",
+    "licenseExpiresIn_one": "Die lisensie verval oor {{count}} dag. Hernu dit om diensonderbrekings te voorkom.",
+    "licenseExpiresIn_other": "Die lisensie verval oor {{count}} dae. Hernu dit om diensonderbrekings te voorkom.",
+    "licenseExpired": "Die lisensie het verval. Die installasie gebruik nou die Essentials-funksies.",
+    "licenseWrongTenant": "Hierdie lisensie is vir ’n ander toestel uitgereik en is nie hier geldig nie. Die installasie gebruik die Essentials-funksies.",
+    "manageLicense": "Bestuur lisensie",
+    "ariaLabel": "Lisensiestatus",
+    "dismiss": "Maak toe",
+    "subscriptionEnding": "U Pro-intekening is gekanselleer. Pro eindig op {{date}}. Teken weer in om Pro te behou.",
+    "subscriptionEndingNoDate": "U Pro-intekening is gekanselleer. Teken weer in om Pro te behou.",
+    "subscriptionLapsed": "U gebruik nou die gratis uitgawe. Teken weer in om Pro te herstel.",
+    "resubscribe": "Teken weer in",
+    "termEnds": "U toegang tot Pro eindig op {{date}}. Hernu om Pro te behou.",
+    "termEndsNoDate": "U Pro-termyn verstryk binnekort. Hernu om Pro te behou.",
+    "paymentFailed": "Die betaling het misluk. Ons probeer weer op {{date}}. Werk u betaalmetode by om Pro te behou.",
+    "paymentFailedNoRetry": "Die betaling het misluk. Werk u betaalmetode by om Pro te behou.",
+    "paymentFailedEndsOn": "Pro eindig op {{date}} as die betaling aanhou misluk.",
+    "paymentFailedEnded": "Pro het geëindig omdat die betaling misluk het. U toestel gebruik Essentials.",
+    "paymentFailedEndedEnding": "U Pro-intekening het geëindig omdat die betaling misluk het. Pro bly aktief tot {{date}}. Teken weer in om Pro te behou.",
+    "paymentFailedEndedEndingNoDate": "U Pro-intekening het geëindig omdat die betaling misluk het. Teken weer in om Pro te behou.",
+    "updatePaymentMethod": "Werk betaalmetode by",
+    "licenseExpiresIn_few": "Die lisensie verval oor {{count}} dae. Hernu dit om diensonderbrekings te voorkom.",
+    "licenseExpiresIn_many": "Die lisensie verval oor {{count}} dae. Hernu dit om diensonderbrekings te voorkom.",
+    "trialDaysRemaining_few": "Pro-proeftydperk aktief — {{count}} dae oor.",
+    "trialDaysRemaining_many": "Pro-proeftydperk aktief — {{count}} dae oor.",
+    "trialExpiresIn_few": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou."
+  },
+  "nav": {
+    "dashboard": "Kontrolepaneel",
+    "tickets": "Ondersteuningskaartjies",
+    "clients": "Kliënte",
+    "projects": "Projekte",
+    "billing": "Rekeningadministrasie",
+    "reports": "Verslae",
+    "settings": "Instellings",
+    "profile": "Profiel",
+    "logout": "Meld af",
+    "help": "Hulp"
+  },
+  "actions": {
+    "save": "Stoor",
+    "cancel": "Kanselleer",
+    "delete": "Skrap",
+    "edit": "Wysig",
+    "create": "Skep",
+    "update": "Werk by",
+    "submit": "Dien in",
+    "back": "Terug",
+    "next": "Volgende",
+    "previous": "Vorige",
+    "search": "Soek",
+    "filter": "Filtreer",
+    "export": "Voer uit",
+    "import": "Voer in",
+    "download": "Laai af",
+    "upload": "Laai op",
+    "refresh": "Verfris",
+    "close": "Sluit",
+    "confirm": "Bevestig",
+    "add": "Voeg by",
+    "remove": "Verwyder",
+    "clear": "Vee uit",
+    "reset": "Stel terug",
+    "view": "Bekyk",
+    "copy": "Kopieer",
+    "duplicate": "Dupliseer",
+    "openMenu": "Maak kieslys oop",
+    "confirmDeletion": "Bevestig skrapping",
+    "saving": "Word gestoor...",
+    "print": "Druk",
+    "printSelected_one": "Druk seleksie ({{count}})",
+    "printSelected_other": "Druk seleksie ({{count}})",
+    "printOptions": "Drukopsies",
+    "resetPrintOptions": "Stel drukopsies terug",
+    "share": "Deel",
+    "done": "Klaar",
+    "continue": "Gaan voort",
+    "printSelected": "Druk seleksie ({{count}})",
+    "removeTag": "Verwyder etiket",
+    "saveChanges": "Stoor wysigings",
+    "printSelected_few": "Druk seleksie ({{count}})",
+    "printSelected_many": "Druk seleksie ({{count}})",
+    "saveSettings": "Stoor instellings",
+    "finishSetup": "Voltooi opstelling",
+    "skip": "Slaan oor",
+    "saveAsDraft": "Stoor as konsep",
+    "completing": "Word voltooi...",
+    "more": "Meer",
+    "closeDialog": "Sluit dialoogvenster",
+    "insertField": "Voeg veld in",
+    "clearSearch": "Vee soektog uit",
+    "exportCsv": "Voer CSV uit"
+  },
+  "upgradePrompt": {
+    "editionLabel": "Pro",
+    "defaultCta": "Verken Pro"
+  },
+  "form": {
+    "selectPlaceholder": "Kies...",
+    "clearSelection": "Maak seleksie skoon",
+    "fromDate": "Begindatum",
+    "toDate": "Einddatum",
+    "noResults": "Geen resultate gevind nie",
+    "searchPlaceholder": "Soek...",
+    "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
+    "selected": "Gekies"
+  },
+  "pickers": {
+    "addNewClient": "Voeg nuwe kliënt by",
+    "clientsSelectedCount": "{{count}} kliënte",
+    "addNewContact": "Voeg nuwe kontakpersoon by",
+    "loadingUsers": "Gebruikers word gelaai...",
+    "errorLoadingUsers": "Die gebruikers kon nie gelaai word nie.",
+    "searchUsers": "Soek gebruikers...",
+    "unassigned": "Nie toegewys nie",
+    "noUsersAvailable": "Geen gebruikers beskikbaar nie",
+    "searchBoards": "Soek borde...",
+    "searchBoardsLabel": "Soek borde",
+    "noBoardsFound": "Geen borde gevind nie",
+    "notAssigned": "Nie toegewys nie",
+    "searchUsersOrTeams": "Soek gebruikers of spanne...",
+    "unnamedUser": "Gebruiker sonder naam",
+    "unnamedTeam": "Span sonder naam",
+    "userPicker": "Gebruikerskieser",
+    "noUsersFound": "Geen gebruikers gevind nie",
+    "contactRemoteLocation": "Op afstand",
+    "selectBoard": "Kies bord",
+    "activeBoards": "Aktiewe borde",
+    "inactiveBoards": "Onaktiewe borde",
+    "allBoards": "Alle borde",
+    "boardPicker": "Bordkieser",
+    "filterByStatus": "Filtreer volgens status",
+    "statusFilter": "Statusfilter",
+    "boards": "Borde",
+    "inactiveSuffix": "(Onaktief)",
+    "searchClients": "Soek kliënte...",
+    "noClientsFound": "Geen kliënte gevind nie."
+  },
+  "serviceTypeSelect": {
+    "placeholder": "Kies dienstipe...",
+    "newNamePlaceholder": "Naam van nuwe dienstipe...",
+    "addNew": "Voeg nuwe dienstipe by",
+    "deleteTitle": "Skrap dienstipe",
+    "deleteConfirm": "Is u seker u wil hierdie dienstipe skrap? Dit kan nie ongedaan gemaak word nie.",
+    "errors": {
+      "delete": "Hierdie dienstipe kan nie geskrap word nie. Bestaande dienste gebruik dit moontlik.",
+      "create": "Die dienstipe kon nie geskep word nie. Probeer weer."
+    }
+  },
+  "tagFilter": {
+    "placeholder": "Filtreer volgens etikette...",
+    "filter": "Filtreer",
+    "selectedCount": "{{count}} gekies",
+    "clearAll": "Vee alles uit"
+  },
+  "status": {
+    "loading": "Word gelaai...",
+    "saving": "Word gestoor...",
+    "processing": "Word verwerk...",
+    "success": "Sukses",
+    "error": "Fout",
+    "warning": "Waarskuwing",
+    "info": "Inligting",
+    "pending": "Hangende",
+    "active": "Aktief",
+    "inactive": "Onaktief",
+    "completed": "Voltooi",
+    "cancelled": "Gekanselleer",
+    "loadingLabel": "Word gelaai"
+  },
+  "messages": {
+    "welcome": "Welkom",
+    "confirmDelete": "Is u seker u wil hierdie item skrap?",
+    "confirmDeletion": "Bevestig skrapping",
+    "saveSuccess": "Die wysigings is suksesvol gestoor.",
+    "saveError": "Die wysigings kon nie gestoor word nie.",
+    "loadError": "Die data kon nie gelaai word nie.",
+    "noData": "Geen data beskikbaar nie",
+    "required": "Hierdie veld is verpligtend.",
+    "invalidEmail": "Ongeldige e-posadres",
+    "invalidPassword": "Ongeldige wagwoord",
+    "passwordMismatch": "Die wagwoorde stem nie ooreen nie."
+  },
+  "errors": {
+    "coManaged": {
+      "readOnly": "Hierdie werkruimte word gesamentlik bestuur en is leesalleen. U kan steeds aanmeld, data lees en uitvoer en die lisensie herstel.",
+      "acceptancePending": "Die kliënt se administrateur moet gesamentlike bestuur aanvaar voordat hierdie werkruimte gebruik kan word."
+    },
+    "validation": {
+      "required": "{{field}} word vereis.",
+      "invalidType": "{{field}} is van die verkeerde tipe.",
+      "invalidFormat": "{{field}} se formaat is ongeldig.",
+      "tooSmall": "{{field}} is kleiner of korter as die toegelate minimum.",
+      "tooLarge": "{{field}} is groter of langer as die toegelate maksimum.",
+      "unsupportedValue": "Die waarde van {{field}} word nie ondersteun nie.",
+      "invalidValue": "Die waarde van {{field}} is ongeldig."
+    },
+    "auth": {
+      "notAuthenticated": "Nie geverifieer nie",
+      "accessDenied": "Toegang geweier",
+      "clientPortalOnly": "Toegang geweier. Slegs kliëntgebruikers kan aksies in die kliënteportaal uitvoer.",
+      "insufficientPermissions": "Onvoldoende toestemmings",
+      "userIdNotFound": "Geen gebruiker-ID in die sessie gevind nie",
+      "tenantNotFound": "Geen huurder in die sessie gevind nie. Meld af en meld weer aan.",
+      "userNotFound": "Gebruiker nie gevind nie",
+      "contactNotFound": "Gebruiker nie aan ’n kontakpersoon gekoppel nie",
+      "clientNotFound": "Kontakpersoon nie aan ’n kliënt gekoppel nie"
+    },
+    "password": {
+      "currentIncorrect": "Die huidige wagwoord is verkeerd.",
+      "changeFailed": "Die wagwoord kon nie verander word nie.",
+      "differentTenant": "Nie gemagtig nie. U kan nie ’n gebruiker van ’n ander huurder wysig nie.",
+      "internalStaffRequired": "Nie gemagtig nie. Toegangsregte vir interne personeel word vereis.",
+      "adminRequired": "Nie gemagtig nie. Administrateursregte word vereis.",
+      "changeUserFailed": "Die gebruiker se wagwoord kon nie verander word nie."
+    },
+    "permissions": {
+      "tickets": {
+        "read": "U het nie toestemming om ondersteuningskaartjies te bekyk nie.",
+        "readDetails": "U het nie toestemming om die besonderhede van ondersteuningskaartjies te bekyk nie.",
+        "create": "U het nie toestemming om ondersteuningskaartjies te skep nie.",
+        "update": "U het nie toestemming om ondersteuningskaartjies by te werk nie.",
+        "updateStatus": "U het nie toestemming om die status van ondersteuningskaartjies by te werk nie.",
+        "addComments": "U het nie toestemming om opmerkings by te voeg nie.",
+        "updateComments": "U het nie toestemming om opmerkings by te werk nie.",
+        "deleteComments": "U het nie toestemming om opmerkings te skrap nie.",
+        "viewDocuments": "U het nie toestemming om dokumente by ondersteuningskaartjies te bekyk nie."
+      },
+      "projects": {
+        "read": "U het nie toestemming om projekte te bekyk nie.",
+        "readDetails": "U het nie toestemming om projekbesonderhede te bekyk nie."
+      }
+    },
+    "tags": {
+      "notFound": "Etiket nie gevind nie. Dit is moontlik geskrap. Verfris die bladsy en probeer weer.",
+      "invalidValue": "Een van die gekose etiketwaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "textTooLongShort": "Die etiketteks is te lank.",
+      "referenceMissing": "Die gekose etiket of die rekord met die etiket bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "alreadyApplied": "Hierdie item het reeds daardie etiket.",
+      "duplicate": "Daar bestaan reeds ’n etiket met dié besonderhede.",
+      "notAllowed": "Een van die etiketwaardes word nie toegelaat nie. Gaan die etiket na en probeer weer.",
+      "missingField": "’n Verpligte etiketveld ontbreek.",
+      "missingFieldNamed": "Die verpligte etiketveld {{field}} ontbreek.",
+      "textRequired": "Etiketteks word vereis.",
+      "textEmpty": "Die etiketteks mag nie leeg wees nie.",
+      "textTooLong": "Die etiketteks is te lank (hoogstens 50 karakters).",
+      "textInvalidCharacters": "Die etiketteks bevat ongeldige karakters.",
+      "backgroundColorInvalid": "Die agtergrondkleur se formaat is ongeldig. Gebruik ’n geldige heksadesimale kleurkode (bv. #FF0000).",
+      "textColorInvalid": "Die tekskleur se formaat is ongeldig. Gebruik ’n geldige heksadesimale kleurkode (bv. #FFFFFF).",
+      "creationRestricted": "U kan slegs bestaande etikette toepas."
+    }
+  },
+  "fields": {
+    "notes": "Notas",
+    "phone": {
+      "label": "Telefoon",
+      "placeholder": "+1 (555) 123-4567"
+    },
+    "phoneExtension": {
+      "label": "Bynommer",
+      "placeholder": "bynr. 1234"
+    },
+    "priority": {
+      "placeholder": "Kies prioriteit"
+    }
+  },
+  "auth": {
+    "signOut": {
+      "title": "Meld af",
+      "confirmation": "Is u seker u wil afmeld?",
+      "signingOut": "U word afgemeld...",
+      "action": "Meld af"
+    },
+    "passwordReset": {
+      "title": "Wagwoordverandering vereis",
+      "description": "U gebruik steeds ’n tydelike wagwoord. Verander u wagwoord om u rekening te beveilig."
+    },
+    "twoFactor": {
+      "codeLabel": "2FA-kode",
+      "verify": "Verifieer",
+      "title": "Dis maklik",
+      "instructions": "Voer die 6-syferkode van u toepassing vir tweefaktorverifikasie in.",
+      "digitsLeft": "Syfers oor: {{count}}",
+      "enroll": {
+        "title": "Stel tweefaktorverifikasie op",
+        "instructions": "U organisasie vereis tweefaktorverifikasie. Skandeer die QR-kode met ’n verifikasietoepassing en voer dan die 6-syferkode in.",
+        "qrAlt": "QR-kode vir u verifikasietoepassing",
+        "manualKey": "Of voer hierdie sleutel met die hand in:",
+        "cancel": "Kanselleer",
+        "errors": {
+          "invalid_credentials": "U e-posadres of wagwoord is nie meer geldig nie. Meld weer aan.",
+          "enrollment_not_required": "Opstelling is nie vir hierdie rekening nodig nie. Meld weer aan.",
+          "invalid_code": "Daardie kode is nie geldig nie. Probeer weer.",
+          "rate_limited": "Te veel pogings. Wag ’n paar minute en probeer weer.",
+          "captcha_required": "Voltooi eers die verifikasie op die aanmeldbladsy.",
+          "unavailable": "Opstelling is tans nie beskikbaar nie. Probeer weer."
+        }
+      }
+    },
+    "messages": {
+      "handoffMissingToken": "Die oordragteken vir u aanmelding ontbreek of is ongeldig. Meld weer aan.",
+      "handoffFinalizeFailed": "Ons kon nie u aanmelding voltooi nie. Probeer weer aanmeld.",
+      "handoffNetworkIssue": "’n Netwerkprobleem het voorgekom terwyl u aanmelding voltooi is. Probeer weer."
+    },
+    "checkEmail": {
+      "resendSuccess": "E-posboodskap gestuur! Kyk in u inkassie.",
+      "resendFailed": "Die e-posboodskap kon nie weer gestuur word nie. Probeer weer.",
+      "rateLimited_one": "Te veel terugstelversoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minuut en probeer weer.",
+      "rateLimited_other": "Te veel terugstelversoeke vir hierdie adres. Niks is dié keer gestuur nie. Wag {{count}} minute en probeer weer.",
+      "whatsNext": "Wat volg?",
+      "didntReceive": "Het u nie die e-posboodskap ontvang nie?"
+    },
+    "sso": {
+      "signInWithGoogle": "Meld met Google aan",
+      "signInWithMicrosoft": "Meld met Microsoft aan",
+      "signInWithKeycloak": "Meld met Keycloak aan",
+      "redirecting": "U word herlei...",
+      "startFailed": "Ons kon nie die SSO-aanmelding begin nie. Gaan die verskaffer se opstelling na en probeer weer."
+    },
+    "verify": {
+      "title": "E-posverifikasie nie meer beskikbaar nie",
+      "selfRegistrationRemoved": "Om sekuriteitsredes word selfregistrasie via ’n e-posdomein nie meer ondersteun nie.",
+      "existingContactsOnly": "Slegs bestaande kontakpersone kan nou registreer. Vra u administrateur om u eers as kontakpersoon by te voeg.",
+      "registerFromSignIn": "As u reeds ’n kontakpersoon is, kan u direk op die aanmeldbladsy registreer met die e-posadres wat vir u aangeteken is.",
+      "returnToSignIn": "Terug na aanmelding"
+    },
+    "validation": {
+      "password": {
+        "required": "’n Wagwoord word vereis.",
+        "tooShort": "Die wagwoord moet minstens 8 karakters lank wees.",
+        "tooLong": "Die wagwoord mag hoogstens 128 karakters bevat.",
+        "missingUppercase": "Die wagwoord moet minstens een hoofletter bevat.",
+        "missingLowercase": "Die wagwoord moet minstens een kleinletter bevat.",
+        "missingNumber": "Die wagwoord moet minstens een syfer bevat.",
+        "missingSpecialCharacter": "Die wagwoord moet minstens een spesiale karakter bevat.",
+        "tooCommon": "Hierdie wagwoord word te algemeen gebruik. Kies ’n sterker wagwoord.",
+        "sequentialCharacters": "Die wagwoord mag nie opeenvolgende karakters bevat nie."
+      }
+    }
+  },
+  "share": {
+    "errors": {
+      "loadFailed": "Die deelskakel kon nie gelaai word nie.",
+      "connectionFailed": "Daar kon nie aan die bediener gekoppel word nie.",
+      "passwordRequired": "Wagwoord vereis",
+      "invalidPassword": "Ongeldige wagwoord",
+      "downloadFailedRetry": "Die aflaai het misluk. Probeer weer.",
+      "downloadFailed": "Aflaai het misluk",
+      "linkNotAvailable": "Skakel nie beskikbaar nie",
+      "linkExpired": "Hierdie deelskakel het verval.",
+      "downloadLimitReached": "Die aflaailimiet is bereik."
+    },
+    "downloadStarted": "Die aflaai het suksesvol begin!",
+    "enterPassword": "Voer wagwoord in",
+    "downloadsUsed": "Aflaaie: {{used}} van {{max}} gebruik",
+    "expiresAt": "Verval op {{date}}"
+  },
+  "tickets": {
+    "origin": {
+      "internal": "Intern geskep",
+      "clientPortal": "Via die kliënteportaal geskep",
+      "inboundEmail": "Via inkomende e-pos geskep",
+      "api": "Via API geskep",
+      "other": "Op ’n ander manier geskep",
+      "recurring": "Volgens ’n herhalende skedule geskep"
+    },
+    "responseSource": {
+      "clientPortal": "Via die kliënteportaal ontvang",
+      "inboundEmail": "Via inkomende e-pos ontvang"
+    }
+  },
+  "time": {
+    "today": "Vandag",
+    "yesterday": "Gister",
+    "tomorrow": "Môre",
+    "thisWeek": "Hierdie week",
+    "lastWeek": "Verlede week",
+    "thisMonth": "Hierdie maand",
+    "lastMonth": "Verlede maand",
+    "thisYear": "Hierdie jaar",
+    "lastYear": "Verlede jaar",
+    "seconds": "sekondes",
+    "minutes": "minute",
+    "hours": "ure",
+    "days": "dae",
+    "weeks": "weke",
+    "months": "maande",
+    "years": "jare"
+  },
+  "language": {
+    "selectLanguage": "Kies taal",
+    "changeLanguage": "Verander taal",
+    "currentLanguage": "Huidige taal",
+    "previewLanguage": "Bekyk taalvoorskou",
+    "preference": {
+      "label": "Taalvoorkeur",
+      "helper": "Kies u voorkeurtaal vir die koppelvlak en e-poskennisgewings. U keuse geniet voorrang bo die verstektaal van die organisasie en die kliënteportaal.",
+      "placeholder": "Kies ’n taal",
+      "cleared": "Taalvoorkeur verwyder. Die verstektaal word nou gebruik...",
+      "updating": "Taalvoorkeur word bygewerk...",
+      "notSet": "Nie ingestel nie",
+      "notSetWithSource": "Nie ingestel nie (gebruik {{source}}: {{languageName}} - {{locale}})",
+      "source": {
+        "client": "kliëntverstek",
+        "tenant": "huurderverstek",
+        "system": "stelselverstek"
+      }
+    },
+    "hierarchyTable": {
+      "title": "Rangorde van taalvoorkeure",
+      "description": "Alga gaan hierdie instellings in volgorde na en gebruik die eerste toepaslike taal vir die koppelvlak en e-poskennisgewings.",
+      "columns": {
+        "priority": "Prioriteit",
+        "source": "Taalbron",
+        "appliesTo": "Van toepassing op",
+        "whereSet": "Waar dit ingestel word"
+      },
+      "rows": {
+        "userPreference": {
+          "source": "Individuele gebruikersvoorkeur",
+          "appliesTo": "Alle gebruikers",
+          "whereSet": "Gebruikersprofiel"
+        },
+        "clientUserLanguage": {
+          "source": "Gebruikerstaal vir ’n spesifieke kliënt",
+          "appliesTo": "Gebruikers van die kliënteportaal (per kliënt)",
+          "whereSet": "Kliëntbesonderhede"
+        },
+        "clientPortalDefault": {
+          "source": "Verstektaal van die kliënteportaal",
+          "appliesTo": "Alle gebruikers van die kliënteportaal",
+          "whereSet": "MSP-instellings → Kliënteportaal"
+        },
+        "organizationDefault": {
+          "source": "Organisasieverstek",
+          "appliesTo": "Alle gebruikers (MSP-personeel en gebruikers van die kliënteportaal)",
+          "whereSet": "MSP-instellings → Taal"
+        },
+        "systemDefault": {
+          "source": "Stelselverstek (Engels)",
+          "appliesTo": "Laaste opsie",
+          "whereSet": "Deur die stelsel bepaal"
+        }
+      }
+    }
+  },
+  "yes": "Ja",
+  "no": "Nee",
+  "clients": {
+    "locations": {
+      "sectionTitle": "Kliëntliggings",
+      "manageButton": "Bestuur liggings",
+      "dialogTitle": "Bestuur liggings - {{client}}",
+      "managerLabel": "Bestuur van kliëntliggings",
+      "listTitle": "Liggings",
+      "buttons": {
+        "add": "Voeg ligging by",
+        "save": "Stoor ligging"
+      },
+      "card": {
+        "unnamed": "Ligging sonder naam",
+        "setDefault": "Stel as verstek in",
+        "edit": "Wysig ligging",
+        "delete": "Skrap ligging",
+        "addressLabel": "Adres",
+        "addressHelper": "Volledige adres vir hierdie ligging",
+        "phoneLabel": "Telefoon",
+        "phoneHelper": "Telefoonnommer vir hierdie ligging",
+        "phoneValue": "Telefoon: {{phone}}",
+        "emailLabel": "E-pos",
+        "emailHelper": "E-posadres vir hierdie ligging",
+        "emailValue": "E-pos: {{email}}",
+        "billingTag": "Faktuuradres",
+        "shippingTag": "Afleweringsadres",
+        "notesLabel": "Notas",
+        "notesHelper": "Bykomende notas vir hierdie ligging"
+      },
+      "form": {
+        "locationName": "Liggingsnaam",
+        "locationNameHelper": "Naam vir hierdie ligging (bv. Hoofkantoor, Pakhuis)",
+        "addressLine1": "Adresreël 1",
+        "addressLine1Helper": "Primêre adresreël (verpligtend)",
+        "addressLine2": "Adresreël 2",
+        "addressLine2Helper": "Bykomende adresbesonderhede (opsioneel)",
+        "addressLine3": "Adresreël 3",
+        "city": "Stad",
+        "cityHelper": "Stadsnaam (verpligtend)",
+        "stateProvince": "Staat/provinsie",
+        "stateProvinceHelper": "Naam van die staat of provinsie",
+        "postalCode": "Poskode",
+        "postalCodeHelper": "ZIP-kode of poskode",
+        "country": "Land",
+        "countryHelper": "Kies land (verpligtend)",
+        "phone": "Telefoon",
+        "phoneHelper": "Telefoonnommer vir hierdie ligging",
+        "email": "E-pos",
+        "emailHelper": "E-posadres vir hierdie ligging",
+        "taxRegion": "Belastingstreek",
+        "taxRegionHelper": "Kies die toepaslike belastingstreek",
+        "notes": "Notas",
+        "notesHelper": "Bykomende notas oor hierdie ligging",
+        "defaultLocation": "Verstekligging",
+        "defaultLocationHelper": "Merk hierdie ligging as die kliënt se verstekligging",
+        "billingAddress": "Faktuuradres",
+        "billingAddressHelper": "Gebruik hierdie ligging as die faktuuradres",
+        "shippingAddress": "Afleweringsadres",
+        "shippingAddressHelper": "Gebruik hierdie ligging as die afleweringsadres",
+        "placeholder": {
+          "locationName": "bv. Hoofkantoor, Pakhuis",
+          "addressLine1": "Voer adres in *",
+          "city": "Voer stad in *",
+          "country": "Kies land *",
+          "loadingCountries": "Lande word gelaai...",
+          "taxRegionOption": "Kies ’n belastingstreek...",
+          "taxRegion": "Kies ’n belastingstreek..."
+        }
+      },
+      "validation": {
+        "title": "Vul die verpligte velde in:"
+      },
+      "errors": {
+        "loadTaxRegions": "Die belastingstreke kon nie gelaai word nie.",
+        "loadCountries": "Die lande kon nie gelaai word nie.",
+        "loadLocations": "Die kliëntliggings kon nie gelaai word nie.",
+        "save": "Die ligging kon nie gestoor word nie.",
+        "delete": "Die ligging kon nie geskrap word nie.",
+        "setDefault": "Die verstekligging kon nie ingestel word nie."
+      },
+      "success": {
+        "create": "Die ligging is suksesvol geskep.",
+        "update": "Die ligging is suksesvol bygewerk.",
+        "delete": "Die ligging is suksesvol geskrap.",
+        "setDefault": "Die verstekligging is bygewerk."
+      },
+      "dialog": {
+        "addTitle": "Voeg nuwe ligging by",
+        "editTitle": "Wysig ligging",
+        "deleteTitle": "Skrap ligging",
+        "deleteMessage": "Is u seker u wil die ligging “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
+      },
+      "empty": {
+        "title": "Nog geen liggings bygevoeg nie",
+        "description": "Klik op “Voeg ligging by” om te begin."
+      }
+    },
+    "validation": {
+      "clientName": {
+        "structural": "Voer ’n geldige kliëntnaam in.",
+        "required": "’n Kliëntnaam word vereis.",
+        "emojiOnly": "Hierdie naam bestaan net uit emoji’s.",
+        "tooShort": "Hierdie naam bestaan uit net een karakter. Is dit reg?",
+        "abbreviationOnly": "Dit is net ’n besigheidsafkorting, nie ’n naam nie.",
+        "repeatedCharacters": "Dieselfde karakter kom verskeie kere agtereenvolgens in hierdie naam voor.",
+        "looksLikeUrl": "Dit lyk meer na ’n webadres as ’n naam.",
+        "noLettersOrNumbers": "Hierdie naam bevat geen letters of syfers nie."
+      },
+      "contactName": {
+        "structural": "Voer ’n geldige naam vir die kontakpersoon in.",
+        "placeholder": "Dit lyk meer na ’n plekhouer as ’n persoon se naam."
+      },
+      "email": {
+        "structural": "Voer ’n geldige e-posadres in.",
+        "required": "’n E-posadres word vereis.",
+        "disposableDomain": "{{domain}} verskaf tydelike e-posbusse.",
+        "reservedDomain": "{{domain}} is vir dokumentasie en toetsing gereserveer.",
+        "internalDomain": "Die IP-adres vir {{domain}} kan slegs binne ’n private netwerk bepaal word."
+      },
+      "url": {
+        "structural": "Voer ’n geldige URL vir die webwerf in (bv. apple.com).",
+        "ipAddress": "Dit is ’n IP-adres, nie ’n domeinnaam nie.",
+        "internalHost": "Die IP-adres vir {{host}} kan slegs binne ’n private netwerk bepaal word.",
+        "reservedDomain": "{{host}} is vir dokumentasie en toetsing gereserveer."
+      },
+      "phone": {
+        "structural": "Voer ’n geldige telefoonnommer in.",
+        "repeatedDigits": "Hierdie nommer bestaan uit dieselfde syfer wat herhaal word.",
+        "sequentialDigits": "Die syfers in hierdie nommer vorm ’n stygende of dalende reeks.",
+        "fictionalRange": "Hierdie nommer val in die 555-0100-reeks wat vir fiksie gereserveer is."
+      },
+      "dismissWarning": "Maak toe",
+      "address": {
+        "emoji": "Die adres mag nie emoji’s bevat nie.",
+        "empty": "Die adresveld mag nie leeg wees nie.",
+        "invalidCharacters": "Die adres bevat ongeldige karakters.",
+        "noLetters": "Die adres moet letters bevat.",
+        "tooLong": "Die adres mag hoogstens 100 karakters bevat."
+      },
+      "city": {
+        "emoji": "Die stadsnaam mag nie emoji’s bevat nie.",
+        "empty": "Die veld vir die stadsnaam mag nie leeg wees nie.",
+        "invalidCharacters": "Die stadsnaam bevat ongeldige karakters.",
+        "noLetters": "Die stadsnaam moet letters bevat.",
+        "tooLong": "Die stadsnaam mag hoogstens 100 karakters bevat."
+      },
+      "stateProvince": {
+        "emoji": "Die naam van die staat of provinsie mag nie emoji’s bevat nie.",
+        "empty": "Die veld vir die staat of provinsie mag nie leeg wees nie.",
+        "invalidCharacters": "Die naam van die staat of provinsie bevat ongeldige karakters.",
+        "noLetters": "Die naam van die staat of provinsie moet letters bevat.",
+        "tooLong": "Die naam van die staat of provinsie mag hoogstens 100 karakters bevat."
+      },
+      "postalCode": {
+        "au": "Voer ’n geldige Australiese poskode in (bv. 2000).",
+        "br": "Voer ’n geldige Brasiliaanse poskode in (bv. 01234-567).",
+        "ca": "Voer ’n geldige Kanadese poskode in (bv. K1A 0A6).",
+        "ch": "Voer ’n geldige Switserse poskode in (bv. 8001).",
+        "de": "Voer ’n geldige Duitse poskode in (bv. 10115).",
+        "emoji": "Die poskode mag nie emoji’s bevat nie.",
+        "es": "Voer ’n geldige Spaanse poskode in (bv. 28001).",
+        "fr": "Voer ’n geldige Franse poskode in (bv. 75001).",
+        "gb": "Voer ’n geldige Britse poskode in (bv. SW1A 1AA).",
+        "generic": "Voer ’n geldige poskode in.",
+        "in": "Voer ’n geldige Indiese poskode in (bv. 110001).",
+        "it": "Voer ’n geldige Italiaanse poskode in (bv. 00118).",
+        "jp": "Voer ’n geldige Japannese poskode in (bv. 123-4567).",
+        "nl": "Voer ’n geldige Nederlandse poskode in (bv. 1234AB).",
+        "onlySpaces": "Die poskode mag nie net uit spasies bestaan nie.",
+        "us": "Voer ’n geldige ZIP-kode in (bv. 12345 of 12345-6789).",
+        "usShort": "Voer ’n geldige ZIP-kode in."
+      },
+      "industry": {
+        "invalidCharacters": "Die bedryfsektor bevat ongeldige karakters.",
+        "noLetters": "Die bedryfsektor moet letters bevat.",
+        "tooLong": "Die bedryfsektor mag hoogstens 100 karakters bevat.",
+        "tooShort": "Die bedryfsektor moet minstens 2 karakters lank wees.",
+        "tooShortText": "Die bedryfsektor moet minstens 2 tekskarakters bevat."
+      },
+      "role": {
+        "noAlphanumeric": "Die rol moet letters of syfers bevat.",
+        "onlySpaces": "Die rol mag nie net uit spasies bestaan nie.",
+        "tooLong": "Die rol mag hoogstens 100 karakters bevat."
+      },
+      "notes": {
+        "tooLong": "Die notas mag hoogstens 2 000 karakters bevat."
+      },
+      "companySize": {
+        "emoji": "Die ondernemingsgrootte mag nie emoji’s bevat nie.",
+        "invalid": "Voer ’n geldige ondernemingsgrootte in (bv. “50”, “10-50”, “five hundred”, “2.5M”, “small” of “enterprise”).",
+        "tooLong": "Die ondernemingsgrootte mag hoogstens 50 karakters bevat."
+      },
+      "annualRevenue": {
+        "emoji": "Die jaarlikse inkomste mag nie emoji’s bevat nie.",
+        "invalid": "Voer ’n geldige jaarlikse inkomste in (bv. “$1,000,000”, “five million”, “2.5M”, “10M-50M” of “not disclosed”).",
+        "tooLong": "Die jaarlikse inkomste mag hoogstens 50 karakters bevat."
+      }
+    }
+  },
+  "commentThread": {
+    "replies_one": "{{count}} antwoord",
+    "replies_other": "{{count}} antwoorde",
+    "collapse": "Vou in",
+    "expand": "Vou uit",
+    "showInDrawer": "Wys in sypaneel",
+    "showEarlierReplies_one": "Wys {{count}} vroeëre antwoord",
+    "showEarlierReplies_other": "Wys {{count}} vroeëre antwoorde",
+    "replies_few": "{{count}} antwoorde",
+    "replies_many": "{{count}} antwoorde",
+    "showEarlierReplies_few": "Wys {{count}} vroeëre antwoorde",
+    "showEarlierReplies_many": "Wys {{count}} vroeëre antwoorde"
+  },
+  "pagination": {
+    "previous": "Vorige",
+    "next": "Volgende",
+    "pageInfo": "Bladsy {{current}} van {{total}} (rekords: {{count}})",
+    "page": "Bladsy",
+    "of": "van",
+    "showing": "Resultate: {{from}} tot {{to}} van {{total}}",
+    "rowsPerPage": "Rye per bladsy",
+    "first": "Eerste",
+    "last": "Laaste",
+    "itemsLabel": "items",
+    "itemsLabel_one": "item",
+    "itemsLabel_other": "items",
+    "itemsPerPageOption": "{{count}} items per bladsy",
+    "itemsPerPagePlaceholder": "Items per bladsy",
+    "reflectionLabel": "Bladsynavigasie",
+    "range": "{{from}} - {{to}} van {{total}} {{itemLabel}}",
+    "ariaLabel": "Bladsynavigasie",
+    "totalItems": "{{count}} {{itemLabel}} in totaal",
+    "totalRecordsInline": "(rekords: {{count}})",
+    "pageOf": "Bladsy {{current}} van {{total}}",
+    "itemsLabel_few": "items",
+    "itemsLabel_many": "items"
+  },
+  "documents": {
+    "title": "Dokumente",
+    "noDocuments": "Geen dokumente aangeheg nie",
+    "upload": "Laai dokument op",
+    "download": "Laai af",
+    "remove": "Verwyder",
+    "detach": "Ontkoppel",
+    "preview": "Voorskou",
+    "linkDocuments": "Koppel bestaande dokumente",
+    "editDocument": "Wysig dokument",
+    "viewDocument": "Bekyk dokument",
+    "downloadToPlay": "Laai af om te kyk",
+    "delete": "Skrap",
+    "deletePermanently": "Skrap permanent",
+    "previewUnavailable": "Voorskou nie beskikbaar nie",
+    "newDocument": "Voeg dokument by",
+    "uploadFile": "Laai lêer op",
+    "deleteTitle": "Skrap dokument permanent",
+    "deleteMessage": "Is u seker u wil “{{name}}” permanent uit die stelsel skrap?\\n\\nDie lêer sal heeltemal verwyder word en nêrens meer beskikbaar wees nie. Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "deleteVideoTitle": "Skrap video permanent",
+    "deleteVideoMessage": "Is u seker u wil die video “{{name}}” permanent uit die stelsel skrap?\\n\\nDie lêer sal heeltemal verwyder word en nêrens meer beskikbaar wees nie. Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "removeTitle": "Ontkoppel dokument",
+    "removeMessage": "Is u seker u wil “{{name}}” van hierdie item ontkoppel?\\n\\nSlegs die koppeling word verwyder. Die dokument bly in die dokumentbiblioteek en kan aan ander items geheg word.",
+    "removeVideoTitle": "Ontkoppel video",
+    "removeVideoMessage": "Is u seker u wil die video “{{name}}” van hierdie item ontkoppel?\\n\\nSlegs die koppeling word verwyder. Die lêer bly in die dokumentbiblioteek en kan aan ander items geheg word.",
+    "downloadFile": "Laai lêer af",
+    "videoUnsupported": "Die blaaier kan nie video’s in hierdie formaat ({{mimeType}}) afspeel nie.",
+    "videoTagUnsupported": "U blaaier ondersteun nie die HTML-merker vir video nie.",
+    "unnamed": "Sonder titel",
+    "videoDownloadInfo": "Die video sal afgelaai word. U kan dit met u stelsel se verstekvideospeler afspeel.",
+    "previewUnavailableNoId": "Voorskou nie beskikbaar nie (geen identifiseerder)",
+    "previewLoadFailed": "Die voorskou kon nie gelaai word nie.",
+    "videoCodecWarning": "Chrome ondersteun moontlik nie hierdie videokodek nie. Probeer die video aflaai of gebruik Safari of Edge.",
+    "messages": {
+      "fetchFailed": "Die dokumente kon nie opgehaal word nie.",
+      "folderCreated": "Die vouer “{{name}}” is suksesvol geskep.",
+      "folderCreateFailed": "Die vouer kon nie geskep word nie.",
+      "moveDocumentsSuccess_one": "{{count}} dokument is na {{destination}} geskuif.",
+      "moveDocumentsSuccess_other": "{{count}} dokumente is na {{destination}} geskuif.",
+      "moveDocumentsFailed": "Die dokumente kon nie geskuif word nie.",
+      "deleteSuccess": "Die dokument “{{name}}” is suksesvol geskrap.",
+      "deleteFailed": "Die dokument kon nie geskrap word nie.",
+      "removeAssociationFailed": "Die dokumentkoppeling kon nie verwyder word nie.",
+      "moveDocumentSuccess": "Die dokument “{{name}}” is suksesvol geskuif.",
+      "moveDocumentFailed": "Die dokument kon nie geskuif word nie.",
+      "createFailed": "Die dokument kon nie geskep word nie.",
+      "saveFailed": "Die dokument kon nie gestoor word nie.",
+      "loadContentFailed": "Die inhoud van die dokument kon nie gelaai word nie.",
+      "downloadFailed": "Die dokument kon nie afgelaai word nie.",
+      "bulkDeleteFailed": "Sommige dokumente kon nie geskrap word nie.",
+      "bulkDeleteSuccess_one": "{{count}} dokument is suksesvol geskrap.",
+      "bulkDeleteSuccess_other": "{{count}} dokumente is suksesvol geskrap.",
+      "bulkDeleteSuccess_few": "{{count}} dokumente is suksesvol geskrap.",
+      "bulkDeleteSuccess_many": "{{count}} dokumente is suksesvol geskrap.",
+      "moveDocumentsSuccess_few": "{{count}} dokumente is na {{destination}} geskuif.",
+      "moveDocumentsSuccess_many": "{{count}} dokumente is na {{destination}} geskuif."
+    },
+    "empty": {
+      "default": "Geen dokumente gevind nie",
+      "folder": "Geen dokumente in hierdie vouer gevind nie"
+    },
+    "validation": {
+      "nameRequired": "’n Dokumentnaam word vereis."
+    },
+    "bulkActions": {
+      "selected_one": "{{count}} dokument gekies",
+      "selected_other": "{{count}} dokumente gekies",
+      "moveToFolder": "Skuif na vouer",
+      "deleteSelected": "Skrap gekose dokumente",
+      "clearSelection": "Maak seleksie skoon",
+      "selected_few": "{{count}} dokumente gekies",
+      "selected_many": "{{count}} dokumente gekies"
+    },
+    "prompts": {
+      "confirmBulkDelete_one": "Is u seker u wil {{count}} dokument skrap?",
+      "confirmBulkDelete_other": "Is u seker u wil {{count}} dokumente skrap?",
+      "confirmBulkDelete_few": "Is u seker u wil {{count}} dokumente skrap?",
+      "confirmBulkDelete_many": "Is u seker u wil {{count}} dokumente skrap?"
+    },
+    "pagination": {
+      "perPage": "{{count}} per bladsy"
+    },
+    "folderSelector": {
+      "defaultTitle": "Kies bestemmingsvouer",
+      "defaultDescription": "Kies waar u hierdie dokument wil stoor",
+      "singleDescription": "Waar wil u “{{fileName}}” stoor?",
+      "multipleDescription": "Waar wil u hierdie {{count}} lêers stoor?",
+      "newDocumentTitle": "Kies vouer vir nuwe dokument",
+      "newDocumentDescription": "Kies waar u hierdie nuwe dokument wil stoor",
+      "moveTitle": "Skuif dokument",
+      "moveDescriptionWithName": "Kies bestemmingsvouer vir “{{name}}”",
+      "moveDescription": "Kies bestemmingsvouer",
+      "bulkMoveTitle": "Skuif gekose dokumente",
+      "bulkMoveDescription_one": "Kies bestemmingsvouer vir {{count}} dokument",
+      "bulkMoveDescription_other": "Kies bestemmingsvouer vir {{count}} dokumente",
+      "errors": {
+        "nameRequired": "Voer ’n vouernaam in.",
+        "invalidCharacters": "Die vouernaam mag nie “/” bevat nie.",
+        "createFailed": "Die vouer kon nie geskep word nie."
+      },
+      "creating": "Word geskep...",
+      "createButton": "Skep vouer",
+      "newFolderButton": "Nuwe vouer",
+      "parentLabel": "Ouervouer: {{folder}}",
+      "rootLabel": "/ (Hoofvlak)",
+      "namePlaceholder": "Voer vouernaam in",
+      "loading": "Vouers word gelaai...",
+      "rootOption": "Hoofvlak (geen vouer nie)",
+      "empty": "Geen vouers beskikbaar nie. Dokumente sal op die hoofvlak gestoor word.",
+      "showAllFolders": "Wys alle vouers",
+      "showEntityFolders": "Wys entiteitsvouers",
+      "bulkMoveDescription_few": "Kies bestemmingsvouer vir {{count}} dokumente",
+      "bulkMoveDescription_many": "Kies bestemmingsvouer vir {{count}} dokumente"
+    },
+    "filters": {
+      "searchLabel": "Soek dokumente",
+      "searchPlaceholder": "Soek volgens dokumentnaam...",
+      "typeLabel": "Dokumenttipe",
+      "entityTypeLabel": "Gekoppelde entiteitstipe",
+      "uploadedByLabel": "Opgelaai deur",
+      "uploadedByPlaceholder": "Alle gebruikers",
+      "updatedStartLabel": "Bygewerk vanaf",
+      "updatedEndLabel": "Bygewerk tot",
+      "startDatePlaceholder": "Kies begindatum",
+      "endDatePlaceholder": "Kies einddatum",
+      "sortByLabel": "Sorteer volgens",
+      "clear": "Vee filters uit",
+      "showAllDocuments": "Wys alle dokumente",
+      "typeOptions": {
+        "all": "Alle dokumenttipes",
+        "pdf": "PDF",
+        "image": "Afbeeldings",
+        "text": "Dokumente",
+        "video": "Video",
+        "other": "Ander"
+      },
+      "sortOptions": {
+        "updated_at": "Datum",
+        "document_name": "Dokumentnaam",
+        "file_size": "Lêergrootte",
+        "created_by_full_name": "Geskep deur"
+      },
+      "sortOrder": {
+        "default": {
+          "asc": "Wys in stygende volgorde",
+          "desc": "Wys in dalende volgorde"
+        },
+        "document_name": {
+          "asc": "Wys A–Z",
+          "desc": "Wys Z–A"
+        },
+        "updated_at": {
+          "asc": "Wys oudste eerste",
+          "desc": "Wys nuutste eerste"
+        },
+        "file_size": {
+          "asc": "Wys kleinste eerste",
+          "desc": "Wys grootste eerste"
+        },
+        "created_by_full_name": {
+          "asc": "Wys A–Z",
+          "desc": "Wys Z–A"
+        }
+      },
+      "clientVisibility": {
+        "all": "Alles",
+        "visible": "Sigbaar vir kliënt",
+        "hidden": "Slegs intern"
+      },
+      "clientVisibilityLabel": "Sigbaarheid vir kliënte",
+      "entityOptions": {
+        "all": "Alle entiteite"
+      }
+    },
+    "selector": {
+      "title": "Kies dokumente",
+      "reflectionLabel": "Dokumentkieser",
+      "searchPlaceholder": "Soek dokumente...",
+      "foldersLabel": "Vouers",
+      "folderHint": "in vouer “{{folder}}”",
+      "saving": "Word gestoor...",
+      "selectDocument": "Kies dokument",
+      "associateSelected": "Koppel gekose dokumente",
+      "errors": {
+        "configuration": "Opstellingsfout: Entiteitsbesonderhede ontbreek",
+        "invalidData": "Ongeldige dokumentdata ontvang",
+        "load": "Die dokumente kon nie gelaai word nie.",
+        "save": "Die dokumentkeuse kon nie gestoor word nie."
+      },
+      "configErrorTitle": "Opstellingsfout",
+      "configErrorMessage": "Vereiste instellings ontbreek. Kontak die ondersteuningspan."
+    },
+    "uploadSection": {
+      "reflectionLabel": "Laai dokument op",
+      "dragDrop": "Sleep u lêers hierheen en laat los, of",
+      "browse": "Blaai deur lêers",
+      "uploading": "Word opgelaai...",
+      "uploadingProgress": "Lêer {{current}} van {{total}} word opgelaai",
+      "pending": "Hangende",
+      "error": "Die dokument kon nie opgelaai word nie.",
+      "fileError": "Die lêer kon nie opgelaai word nie.",
+      "fileTooLarge": "Hierdie lêer is {{size}} groot. Die huidige limiet is {{limit}} per lêer.",
+      "associatedEntityTypeLabel": "Koppel aan",
+      "noAssociation": "Geen koppeling",
+      "selectAssociatedEntityError": "Kies eers die entiteit waaraan u die lêers wil koppel. Laai dan die lêers op.",
+      "uploaded": "Opgelaai",
+      "failed": "Misluk",
+      "failureSummary": "Lêers wat nie opgelaai kon word nie: {{failed}} van {{total}}. Gaan die foute hieronder na.",
+      "outcomeSummary": "Lêers opgelaai: {{succeeded}} van {{total}}",
+      "emptyDropTitle": "Geen lêers ontvang nie",
+      "emptyDropMessage": "Geen lêers is ontvang nie. Stoor die aanhegsel of e-posboodskap op u rekenaar. Sleep dan die gestoorde lêer hierheen of kies “Blaai deur lêers”.",
+      "uploadInProgress": "Lêers word reeds opgelaai. Wag totdat die oplaai voltooi is voordat u nog lêers byvoeg.",
+      "refreshFailed": "U lêers is opgelaai, maar die dokumentlys kon nie verfris word nie. Herlaai die bladsy om die lêers te sien.",
+      "clearResults": "Vee resultate uit",
+      "typeNotAllowed": "Hierdie lêertipe word nie toegelaat nie. Kies ’n ander lêer.",
+      "permissionDenied": "U het nie toestemming om dokumente hier op te laai nie.",
+      "networkFailed": "Die verbinding is onderbreek en die oplaai kon nie hervat word nie. Gaan u verbinding na en probeer weer.",
+      "sessionGone": "Die oplaaisessie het verstryk voordat die oplaai voltooi is. Begin weer.",
+      "cancelled": "Gekanselleer",
+      "cancelUpload": "Kanselleer oplaai",
+      "tryAgain": "Probeer weer",
+      "progress": "{{committed}} van {{total}}",
+      "progressLabel": "Vordering met die oplaai van {{name}}"
+    },
+    "folders": {
+      "root": "Hoofvlak",
+      "loadFailed": "Die vouerstruktuur kon nie gelaai word nie.",
+      "deleteConfirm": "Is u seker u wil die vouer “{{name}}” skrap? U kan dit slegs skrap as dit leeg is.",
+      "deleteSuccess": "Die vouer “{{name}}” is suksesvol geskrap.",
+      "deleteFailed": "Die vouer kon nie geskrap word nie.",
+      "deleteAction": "Skrap vouer",
+      "loading": "Vouers word gelaai...",
+      "title": "Vouers",
+      "collapse": "Vou vouers in",
+      "allDocuments": "Alle dokumente",
+      "expand": "Wys vouers",
+      "deleteTitle": "Skrap vouer",
+      "show": "Wys vouers"
+    },
+    "folderManager": {
+      "title": "Skep nuwe vouer",
+      "nameLabel": "Vouernaam",
+      "namePlaceholder": "Voer vouernaam in",
+      "willCreateIn": "Word geskep in: {{folder}}"
+    },
+    "notifications": {
+      "viewAll": "Bekyk alle kennisgewings",
+      "categories": {
+        "Authentication": "Stawing",
+        "Invoices": "Fakture",
+        "Projects": "Projekte",
+        "Tickets": "Ondersteuningskaartjies",
+        "Time Entries": "Tydinskrywings"
+      }
+    },
+    "list": {
+      "name": "Naam",
+      "folder": "Vouer",
+      "size": "Grootte",
+      "modified": "Gewysig",
+      "visibility": "Sigbaarheid",
+      "actions": "Aksies"
+    },
+    "hasShareLinks": "Het aktiewe deelskakels",
+    "visibility": {
+      "clientVisible": "Sigbaar vir kliënt",
+      "internalOnly": "Intern",
+      "markedVisible": "“{{name}}” is nou in die kliënteportaal sigbaar.",
+      "markedHidden": "“{{name}}” is nou in die kliënteportaal versteek.",
+      "toggleFailed": "Die vouer se sigbaarheid kon nie bygewerk word nie.",
+      "cascadeTitle": "Werk dokumentsigbaarheid by",
+      "cascadeMakeVisible": "Wil u ook alle dokumente in “{{name}}” ({{count}} in totaal) in die kliënteportaal sigbaar maak?",
+      "cascadeMakeHidden": "Wil u ook alle dokumente in “{{name}}” ({{count}} in totaal) in die kliënteportaal versteek?",
+      "cascadeYes": "Ja, werk dokumente by",
+      "cascadeNo": "Nee, slegs die vouer"
+    },
+    "share": "Deel",
+    "videoPlaybackFailed": "Die blaaier kan nie hierdie video afspeel nie.",
+    "videoPlaybackIssue": "Sukkel u om die video af te speel?",
+    "downloadVideo": "Laai video af",
+    "downloadAsPdf": "Laai as PDF af",
+    "downloadAsMarkdown": "Laai as Markdown af",
+    "move": "Skuif",
+    "associatedEntityPicker": {
+      "allEntities": "Alle entiteite",
+      "loadingClients": "Kliënte word gelaai...",
+      "loadingContacts": "Kontakpersone word gelaai...",
+      "noEntityTypes": "Geen entiteitstipes gevind nie",
+      "typeLabel": "Gekoppelde entiteitstipe",
+      "typePlaceholder": "Kies entiteitstipe",
+      "typeSearchPlaceholder": "Soek entiteitstipes...",
+      "entityLabel": "{{entityType}}",
+      "entityPlaceholder": "Kies {{entityType}}",
+      "entitySearchPlaceholder": "Soek {{entityType}}...",
+      "noEntities": "Geen {{entityType}} gevind nie"
+    },
+    "huduTab": {
+      "documentsTabLabel": "Dokumente",
+      "tabLabel": "Hudu"
+    },
+    "fallbackUserName": "Gebruiker",
+    "selectOrCreate": "Kies ’n dokument of skep ’n nuwe een.",
+    "actions": {
+      "markdown": "Markdown",
+      "print": "Druk",
+      "edit": "Wysig",
+      "upload": "Laai op",
+      "closePreview": "Sluit voorskou",
+      "cancel": "Kanselleer",
+      "save": "Stoor",
+      "saving": "Word gestoor..."
+    },
+    "viewMode": {
+      "grid": "Rooster",
+      "list": "Lys"
+    },
+    "unsavedChanges": {
+      "title": "Wysigings wat nog nie gestoor is nie",
+      "message": "Is u seker u wil kanselleer? As u kanselleer, verloor u alle wysigings wat nog nie gestoor is nie.",
+      "confirm": "Verwerp wysigings",
+      "cancel": "Gaan voort met redigering"
+    }
+  },
+  "surveys": {
+    "common": {
+      "loading": "Word gelaai..."
+    },
+    "settings": {
+      "tabLabel": "Opnames",
+      "title": "Opnames oor kliëntetevredenheid",
+      "subtitle": "Stel sjablone, snellers en versendingsopsies vir opnames op om terugvoer in te samel nadat ondersteuningskaartjies gesluit is.",
+      "tabs": {
+        "templates": "Sjablone",
+        "triggers": "Snellers"
+      },
+      "templateList": {
+        "title": "Opnamesjablone",
+        "description": "Bestuur die vrae en graderingskale wat aan u kliënte gestuur word.",
+        "createButton": "Nuwe sjabloon",
+        "emptyTitle": "Nog geen opnamesjablone nie",
+        "emptyDescription": "Skep u eerste sjabloon om die bewoording en graderingskaal van die opname te bepaal.",
+        "table": {
+          "name": "Sjabloon",
+          "rating": "Graderingskaal",
+          "status": "Status",
+          "updated": "Bygewerk",
+          "actions": "Aksies"
+        },
+        "defaultBadge": "Verstek",
+        "status": {
+          "enabled": "Geaktiveer",
+          "disabled": "Gedeaktiveer"
+        },
+        "toasts": {
+          "created": "Sjabloon geskep",
+          "updated": "Sjabloon bygewerk",
+          "deleted": "Sjabloon geskrap",
+          "setDefault": "Versteksjabloon bygewerk",
+          "error": "Die sjabloon kon nie gestoor word nie.",
+          "deleteError": "Die sjabloon kon nie geskrap word nie."
+        },
+        "errors": {
+          "load": "Die opnamesjablone kon nie gelaai word nie."
+        },
+        "deleteConfirm": "Wil u hierdie sjabloon skrap? Uitnodigings wat reeds gestuur is, sal nie geraak word nie."
+      },
+      "templateForm": {
+        "titleCreate": "Skep opnamesjabloon",
+        "titleEdit": "Wysig opnamesjabloon",
+        "labels": {
+          "name": "Sjabloonnaam",
+          "ratingType": "Graderingstipe",
+          "ratingScale": "Graderingskaal",
+          "ratingLabels": "Graderingsetikette",
+          "promptText": "Opnamevraag",
+          "commentPrompt": "Versoek om opmerkings",
+          "thankYouText": "Dankboodskap",
+          "isDefault": "Stel as versteksjabloon",
+          "enabled": "Sjabloon geaktiveer"
+        },
+        "placeholders": {
+          "ratingLabels": "Voorbeeld:\\n1 = Baie ontevrede\\n2 = Ontevrede\\n3 = Neutraal\\n4 = Tevrede\\n5 = Baie tevrede"
+        },
+        "help": {
+          "ratingLabels": "Voer vir elke telling een etiket op ’n aparte reël in met die formaat “waarde = etiket”."
+        },
+        "ratingTypes": {
+          "stars": "Sterre",
+          "numbers": "Getalle",
+          "emojis": "Emoji’s"
+        },
+        "actions": {
+          "create": "Skep sjabloon",
+          "save": "Stoor wysigings",
+          "delete": "Skrap sjabloon"
+        }
+      },
+      "triggerList": {
+        "title": "Opnamesnellers",
+        "description": "Stuur outomaties uitnodigings wanneer ondersteuningskaartjies gesluit of projekte voltooi word.",
+        "createButton": "Nuwe sneller",
+        "emptyTitle": "Geen opnamesnellers opgestel nie",
+        "emptyDescription": "Skep ’n sneller om opnames te stuur wanneer ondersteuningskaartjies gesluit of projekte voltooi word.",
+        "table": {
+          "template": "Sjabloon",
+          "type": "Sneller",
+          "conditions": "Voorwaardes",
+          "status": "Status",
+          "updated": "Bygewerk",
+          "actions": "Aksies"
+        },
+        "conditions": {
+          "boards": "Borde",
+          "statuses": "Statusse",
+          "priorities": "Prioriteite",
+          "any": "Enige",
+          "unrestricted": "Geld vir elke ondersteuningskaartjie en projek"
+        },
+        "status": {
+          "enabled": "Geaktiveer",
+          "disabled": "Gedeaktiveer"
+        },
+        "toasts": {
+          "created": "Sneller geskep",
+          "updated": "Sneller bygewerk",
+          "deleted": "Sneller geskrap",
+          "error": "Die sneller kon nie gestoor word nie.",
+          "deleteError": "Die sneller kon nie geskrap word nie."
+        },
+        "errors": {
+          "load": "Die opnamesnellers kon nie gelaai word nie."
+        },
+        "deleteConfirm": "Wil u hierdie sneller skrap? Uitnodigings wat reeds in die tou is, sal steeds gestuur word."
+      },
+      "triggerForm": {
+        "titleCreate": "Skep opnamesneller",
+        "titleEdit": "Wysig opnamesneller",
+        "labels": {
+          "template": "Opnamesjabloon",
+          "triggerType": "Snellertipe",
+          "boardIds": "Bord-ID’s",
+          "statusIds": "Status-ID’s",
+          "priorities": "Prioriteite",
+          "enabled": "Sneller geaktiveer"
+        },
+        "placeholders": {
+          "boardIds": "Kies bord",
+          "statusIds": "Voeg status by",
+          "priorities": "Voeg prioriteit by"
+        },
+        "help": {
+          "conditions": "Laat ’n veld leeg om enige waarde te aanvaar."
+        },
+        "actions": {
+          "create": "Skep sneller",
+          "save": "Stoor wysigings",
+          "delete": "Skrap sneller"
+        },
+        "triggerTypes": {
+          "ticket_closed": "Ondersteuningskaartjie gesluit",
+          "project_completed": "Projek voltooi"
+        },
+        "errors": {
+          "reference": "Die snelleropsies kon nie gelaai word nie. Probeer weer."
+        },
+        "noTemplates": "Skep ’n opnamesjabloon voordat u snellers byvoeg.",
+        "prioritiesMixed": "Die gekose borde gebruik verskillende prioriteitstipes. Alle prioriteite word gewys."
+      },
+      "preview": {
+        "heading": "Voorskou van antwoordbladsy",
+        "tabs": {
+          "survey": "Opnamevorm",
+          "thankYou": "Dankie"
+        },
+        "noPrompt": "Opnamevraag",
+        "commentPlaceholder": "Kliënte se opmerkings sal hier verskyn...",
+        "noThankYou": "Dankboodskap",
+        "notice": "Hierdie voorskou wys wat kliënte sien wanneer hulle op die opnameskakel in hul e-posboodskap klik.",
+        "editEmailTemplate": "Wysig e-possjabloon vir opnames"
+      }
+    },
+    "response": {
+      "pageTitle": "Opname oor kliëntetevredenheid",
+      "invalidTitle": "Opname nie beskikbaar nie",
+      "invalidMessage": "Hierdie terugvoerskakel is nie meer geldig nie of is reeds gebruik.",
+      "ratingPrompt": "Hoe was u ervaring?",
+      "ratingAssistive": "Kies ’n telling van 1 tot {{scale}}",
+      "commentLabel": "Bykomende opmerkings (opsioneel)",
+      "submitButton": "Dien terugvoer in",
+      "submitting": "Terugvoer word ingedien…",
+      "submittedTitle": "Dankie vir u antwoord!",
+      "submittedMessage": "{{thankYouText}}",
+      "retryButton": "Probeer weer",
+      "ratingSubmitted": "Terugvoer ingedien",
+      "errorMessage": "Ons kon nie u terugvoer aanteken nie. Probeer weer.",
+      "selectRatingError": "Kies ’n gradering voordat u die vorm indien.",
+      "supportMessage": "Kontak u tegnikus as u vrae het."
+    }
+  },
+  "availability": {
+    "settings": {
+      "title": "Beskikbaarheidsinstellings",
+      "description": "Stel beskikbaarheidsreëls en skedules vir afsprake op"
+    },
+    "tabs": {
+      "general": "Algemene instellings",
+      "userHours": "Gebruikersure",
+      "serviceRules": "Diensreëls",
+      "exceptions": "Uitsonderings"
+    },
+    "general": {
+      "advanceBookingDays": "Maksimum aantal dae vooruit",
+      "advanceBookingDaysHelper": "Hoeveel dae vooruit kliënte ’n afspraak kan maak",
+      "minimumNoticeHours": "Minimum kennisgewingstyd (ure)",
+      "minimumNoticeHoursHelper": "Minimum tyd tussen die bespreking en die afspraak",
+      "defaultBufferBefore": "Verstekbuffertyd voor die afspraak (minute)",
+      "defaultBufferAfter": "Verstekbuffertyd ná die afspraak (minute)",
+      "bufferHelper": "Buffertyd tussen afsprake"
+    },
+    "userHours": {
+      "selectUser": "Kies gebruiker",
+      "dayOfWeek": "Dag van die week",
+      "startTime": "Begintyd",
+      "endTime": "Eindtyd",
+      "available": "Beskikbaar",
+      "cloneSettings": "Kopieer na ander gebruikers",
+      "maxAppointmentsPerDay": "Maksimum aantal afsprake per dag"
+    },
+    "serviceRules": {
+      "selectService": "Kies diens",
+      "allowWithoutContract": "Laat sonder kontrak toe",
+      "advanceBooking": "Maksimum aantal dae vooruit",
+      "maxAppointments": "Maksimum aantal afsprake per dag"
+    },
+    "exceptions": {
+      "addException": "Voeg uitsondering by",
+      "date": "Datum",
+      "reason": "Rede",
+      "userSpecific": "Vir ’n spesifieke gebruiker",
+      "companyWide": "Vir die hele maatskappy"
+    },
+    "messages": {
+      "saveSuccess": "Die beskikbaarheidsinstellings is suksesvol gestoor.",
+      "saveFailed": "Die beskikbaarheidsinstellings kon nie gestoor word nie.",
+      "loadFailed": "Die beskikbaarheidsinstellings kon nie gelaai word nie."
+    }
+  },
+  "appointments": {
+    "requests": {
+      "title": "Afspraakversoeke",
+      "viewAll": "Bekyk alle versoeke",
+      "approve": "Keur goed en skeduleer",
+      "decline": "Wys af",
+      "assignTech": "Wys tegnikus toe",
+      "internalNotes": "Interne notas",
+      "pendingCount": "Hangende versoeke: {{count}}",
+      "filterByStatus": "Filtreer volgens status",
+      "filterByService": "Filtreer volgens diens",
+      "filterByDate": "Filtreer volgens datum"
+    },
+    "panel": {
+      "title": "Afspraakversoeke",
+      "description": "Gaan kliënte se afspraakversoeke na en bestuur dit",
+      "noRequests": "Geen afspraakversoeke gevind nie",
+      "loadingRequests": "Versoeke word gelaai..."
+    },
+    "card": {
+      "requesterName": "Versoeker",
+      "companyName": "Maatskappy",
+      "service": "Diens",
+      "requestedDateTime": "Aangevraagde datum en tyd",
+      "duration": "Tydsduur",
+      "preferredTechnician": "Voorkeurtegnikus",
+      "linkedTicket": "Gekoppelde ondersteuningskaartjie",
+      "actions": "Aksies"
+    },
+    "approvalModal": {
+      "title": "Keur afspraakversoek goed",
+      "confirmDateTime": "Bevestig datum en tyd",
+      "modifyDateTime": "Verander datum en tyd",
+      "assignedUser": "Toegewysde tegnikus",
+      "linkToTicket": "Koppel aan ondersteuningskaartjie",
+      "internalNotes": "Interne notas",
+      "approve": "Keur goed en skep skedule-inskrywing",
+      "approving": "Word goedgekeur..."
+    },
+    "declineModal": {
+      "title": "Wys afspraakversoek af",
+      "reason": "Rede vir afwysing",
+      "reasonRequired": "Verskaf ’n rede.",
+      "reasonPlaceholder": "Verduidelik waarom hierdie versoek afgewys word...",
+      "decline": "Wys versoek af",
+      "declining": "Word afgewys..."
+    },
+    "detailsModal": {
+      "title": "Versoekbesonderhede",
+      "requesterInfo": "Besonderhede van die versoeker",
+      "requestInfo": "Inligting oor die versoek",
+      "status": "Status",
+      "createdAt": "Aangevra op",
+      "approvedAt": "Goedgekeur op",
+      "approvedBy": "Goedgekeur deur",
+      "declinedReason": "Rede vir afwysing"
+    },
+    "status": {
+      "pending": "Hangende",
+      "approved": "Goedgekeur",
+      "declined": "Afgewys",
+      "cancelled": "Gekanselleer"
+    },
+    "messages": {
+      "approveSuccess": "Die afspraakversoek is suksesvol goedgekeur.",
+      "approveFailed": "Die afspraakversoek kon nie goedgekeur word nie.",
+      "declineSuccess": "Afspraakversoek afgewys",
+      "declineFailed": "Die afspraakversoek kon nie afgewys word nie.",
+      "loadFailed": "Die afspraakversoeke kon nie gelaai word nie.",
+      "scheduleEntryCreated": "Die skedule-inskrywing is suksesvol geskep."
+    }
+  },
+  "common": {
+    "actions": "Aksies",
+    "active": "Aktief",
+    "inactive": "Onaktief",
+    "loading": "Word gelaai...",
+    "uploading": "Word opgelaai...",
+    "error": "’n Fout het voorgekom.",
+    "save": "Stoor",
+    "cancel": "Kanselleer",
+    "delete": "Skrap",
+    "edit": "Wysig",
+    "close": "Sluit",
+    "confirm": "Bevestig",
+    "yes": "Ja",
+    "no": "Nee",
+    "search": "Soek",
+    "filter": "Filtreer",
+    "resetFilters": "Stel terug",
+    "sort": "Sorteer",
+    "refresh": "Verfris",
+    "export": "Voer uit",
+    "import": "Voer in",
+    "download": "Laai af",
+    "upload": "Laai op",
+    "selectAll": "Kies alles",
+    "clearSelection": "Maak seleksie skoon",
+    "view": "Bekyk",
+    "back": "Terug",
+    "next": "Volgende",
+    "previous": "Vorige",
+    "submit": "Dien in",
+    "submitting": "Word ingedien...",
+    "reset": "Stel terug",
+    "noData": "Geen data beskikbaar nie",
+    "required": "Vereis",
+    "optional": "Opsioneel",
+    "notSpecified": "Nie gespesifiseer nie",
+    "unknown": "Onbekend",
+    "edited": "gewysig",
+    "editComment": "Wysig opmerking",
+    "deleteCommentAriaLabel": "Skrap opmerking",
+    "deleteComment": "Skrap opmerking",
+    "deleteCommentConfirmation": "Is u seker u wil hierdie opmerking skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "update": "Werk by",
+    "create": "Skep",
+    "replyComment": "Antwoord op opmerking",
+    "saving": "Word gestoor..."
+  },
+  "sessionManagement": {
+    "title": "Aktiewe sessies",
+    "description": "Bestuur u aktiewe aanmeldsessies op alle toestelle (hoogstens 5 sessies)",
+    "states": {
+      "loading": "Sessies word gelaai...",
+      "noSessions": "Geen aktiewe sessies gevind nie"
+    },
+    "labels": {
+      "unknownDevice": "Onbekende toestel",
+      "currentSession": "Huidige sessie",
+      "yourSession": "U sessie",
+      "lastActive": "Laas aktief"
+    },
+    "loginMethods": {
+      "password": "Wagwoord",
+      "googleOAuth": "Google OAuth",
+      "microsoftOAuth": "Microsoft OAuth",
+      "keycloak": "Keycloak"
+    },
+    "userTypes": {
+      "internal": "Intern",
+      "client": "Kliënt"
+    },
+    "actions": {
+      "logout": "Meld af",
+      "revoke": "Herroep",
+      "revoking": "Word herroep...",
+      "loggingOut": "U word afgemeld...",
+      "logoutFromOther_one": "Meld op {{count}} ander toestel af",
+      "logoutFromOther_other": "Meld op {{count}} ander toestelle af",
+      "logoutFromOther_few": "Meld op {{count}} ander toestelle af",
+      "logoutFromOther_many": "Meld op {{count}} ander toestelle af"
+    },
+    "confirmations": {
+      "logoutCurrent": "Is u seker u wil uit u huidige sessie afmeld?",
+      "logoutAllOther": "Is u seker u wil op alle ander toestelle afmeld?"
+    },
+    "prompts": {
+      "enter2FA": "Voer u 2FA-kode in:"
+    },
+    "messages": {
+      "loggingOut": "U word afgemeld...",
+      "sessionRevoked": "Die sessie is suksesvol herroep."
+    },
+    "warnings": {
+      "oauthLogout": "U sal slegs by AlgaPSA afgemeld word. U bly by {{provider}} aangemeld."
+    },
+    "errors": {
+      "fetchFailed": "Die sessies kon nie opgehaal word nie.",
+      "loadFailed": "Die aktiewe sessies kon nie gelaai word nie.",
+      "revokeFailed": "Die sessie kon nie herroep word nie.",
+      "revokeAllFailed": "Die sessies kon nie herroep word nie.",
+      "logoutAllFailed": "U kon nie op die ander toestelle afgemeld word nie.",
+      "adminAccessRequired": "U het nie toestemming om alle sessies te bekyk nie."
+    },
+    "admin": {
+      "title": "Alle gebruikersessies",
+      "description": "Aktiewe sessies: {{sessionCount}} · Gebruikers: {{userCount}}",
+      "searchPlaceholder": "Soek volgens gebruikersnaam, e-posadres, toestel of IP-adres...",
+      "noResults": "Geen sessies pas by u soektog nie"
+    }
+  },
+  "projects": {
+    "task": {
+      "comments": {
+        "title": "Opmerkings",
+        "internal_only": "Slegs intern",
+        "placeholder": "Voeg ’n opmerking by... Gebruik @ om spanlede te noem",
+        "add_comment": "Voeg opmerking by",
+        "no_comments": "Nog geen opmerkings nie. Wees die eerste om ’n opmerking te maak!",
+        "edited": "Gewysig",
+        "error_creating": "Die opmerking kon nie geskep word nie. Probeer weer.",
+        "error_updating": "Die opmerking kon nie bygewerk word nie. Probeer weer.",
+        "error_deleting": "Die opmerking kon nie geskrap word nie. Probeer weer.",
+        "confirm_delete": "Is u seker u wil hierdie opmerking skrap?"
+      }
+    }
+  },
+  "enums": {
+    "locale": {
+      "en": "Engels",
+      "fr": "Frans",
+      "es": "Spaans",
+      "de": "Duits",
+      "nl": "Nederlands",
+      "it": "Italiaans",
+      "pl": "Pools",
+      "pt": "Portugees (Brasilië)",
+      "sv": "Sweeds",
+      "xx": "Pseudotaal (xx)",
+      "yy": "Pseudotaal (yy)"
+    },
+    "addOnDescription": {
+      "ai_assistant": "Gee u span toegang tot AI-klets, dokumenthulp, hulp in die sybalk en AI-nutsgoed vir werkvloeie."
+    },
+    "notificationCategory": {
+      "tickets": "Ondersteuningskaartjies",
+      "invoices": "Fakture",
+      "messages": "Boodskappe",
+      "projects": "Projekte",
+      "system": "Stelsel",
+      "appointments": "Afsprake"
+    },
+    "theme": {
+      "light": "Lig",
+      "dark": "Donker",
+      "system": "Stelsel"
+    }
+  },
+  "timePicker": {
+    "placeholder": "Kies tyd",
+    "hour": "Uur",
+    "minute": "Minuut",
+    "period": "Voormiddag of namiddag",
+    "open": "Maak tydkieser oop"
+  },
+  "timezonePicker": {
+    "selectPlaceholder": "Kies tydsone...",
+    "searchPlaceholder": "Soek volgens stad, naam of afkorting (bv. New York, EST)...",
+    "noResults": "Geen tydsones gevind nie",
+    "matchingGroup": "Resultate vir “{{query}}”",
+    "noDst": "Geen somertyd nie",
+    "noDaylightSavingHint": "Geen somertyd nie. Die tydsverskil bly die hele jaar {{offset}}.",
+    "regions": {
+      "Africa": "Afrika",
+      "America": "Amerika",
+      "Antarctica": "Antarktika",
+      "Arctic": "Noordpoolgebied",
+      "Asia": "Asië",
+      "Atlantic": "Atlantiese Oseaan",
+      "Australia": "Australië",
+      "Europe": "Europa",
+      "Indian": "Indiese Oseaan",
+      "Pacific": "Stille Oseaan",
+      "Etc": "Ander"
+    }
+  },
+  "pages": {
+    "errors": {
+      "somethingWentWrong": "Iets het verkeerd geloop!",
+      "genericError": "’n Fout het voorgekom. Probeer later weer.",
+      "notFoundTitle": "404 - Bladsy nie gevind nie",
+      "notFoundDescription": "Die bladsy waarna u soek, bestaan nie.",
+      "userNotAuthenticated": "Gebruiker nie geverifieer nie",
+      "userNotAuthenticatedError": "Fout: Gebruiker nie geverifieer nie",
+      "missingRunId": "Die ID van die uitvoering ontbreek.",
+      "teamLeadAccessRequired": "Toegang as spanleier vereis",
+      "teamsTabUnavailable": "Teams-oortjie nie beskikbaar nie",
+      "teamsFeatureName": "Microsoft Teams-integrasie",
+      "teamsEnterprisePitch": "Bekyk besonderhede van ondersteuningskaartjies en gebruik werkvloeie vir tegnici in Microsoft Teams.",
+      "teamsSignInUnavailable": "Aanmelding by Teams nie beskikbaar nie",
+      "teamsSetupNotFinished": "Teams-opstelling onvoltooid",
+      "teamsSetupNotFinishedHint": "Vra ’n PSA-administrateur om die Teams-opstelling te voltooi en maak dan die persoonlike oortjie weer oop.",
+      "teamsTabAdminHint": "Vra ’n PSA-administrateur om die Teams-opstelling te voltooi en maak dan die oortjie weer oop.",
+      "assetNotFound": "Bate nie gevind nie",
+      "contactNotFound": "Kontakpersoon nie gevind nie",
+      "templateNotFound": "Sjabloon nie gevind nie",
+      "contactLoadError": "Die kontakpersoon kon nie gelaai word nie.",
+      "unknownError": "’n Onbekende fout het voorgekom.",
+      "templateNotFoundDetail": "Die sjabloon waarna u soek, bestaan nie of is geskrap.",
+      "teamLeadAccessDetail": "U moet ’n spanleier wees om u spanlede se tydstate goed te keur.",
+      "teamsTabEnableHint": "Vra ’n PSA-administrateur om die Teams-integrasie vir hierdie huurder te aktiveer voordat u die oortjie weer oopmaak."
+    },
+    "actions": {
+      "tryAgain": "Probeer weer",
+      "goToTeamSettings": "Gaan na spaninstellings",
+      "selectDateRange": "Kies datumreeks"
+    },
+    "loading": {
+      "billingDashboard": "Kontrolepaneel vir rekeningadministrasie word gelaai...",
+      "onboarding": "Aanboordneming word gelaai...",
+      "extension": "Uitbreiding word gelaai...",
+      "extensionSettings": "Uitbreidingsinstellings word gelaai...",
+      "ssoSettings": "SSO-instellings word gelaai..."
+    },
+    "titles": {
+      "emailLogs": "E-poslogboeke",
+      "editAsset": "Wysig bate",
+      "slaSettings": "SLA-instellings",
+      "documentEditor": "Dokumentredigeerder",
+      "accountManagement": "Rekeningbestuur"
+    },
+    "teamsTab": {
+      "signedInAs": "Aangemeld as {{name}}",
+      "openInFullPsa": "Maak in die volledige PSA oop",
+      "iframeTitle": "{{destination}} in AlgaPSA",
+      "fullPsaHint": "Kies “Maak in die volledige PSA oop” vir meer konteks as wat ’n Teams-kaart kan wys.",
+      "fallback": {
+        "label": "Versoekte rekord nie beskikbaar nie:",
+        "showingInstead": "U Teams-werklys word in plaas van {{destination}} gewys."
+      },
+      "entrySource": {
+        "bot": "Vanuit ’n Teams-bot se resultaat oopgemaak.",
+        "messageExtension": "Vanuit ’n resultaat van ’n Teams-boodskapuitbreiding oopgemaak.",
+        "notification": "Vanuit ’n Teams-aktiwiteitskennisgewing oopgemaak."
+      },
+      "destinations": {
+        "myWork": {
+          "title": "My werk",
+          "summary": "U persoonlike oortjie in Teams is gereed om u PSA-werklys te laai."
+        },
+        "ticket": {
+          "title": "Ondersteuningskaartjie {{ticketId}}",
+          "summary": "U maak ondersteuningskaartjie {{ticketId}} vanuit Teams oop."
+        },
+        "projectTask": {
+          "title": "Projektaak {{taskId}}",
+          "summary": "U maak taak {{taskId}} in projek {{projectId}} oop."
+        },
+        "approval": {
+          "title": "Goedkeuring {{approvalId}}",
+          "summary": "U maak goedkeuring {{approvalId}} vanuit Teams oop."
+        },
+        "timeEntry": {
+          "title": "Tydinskrywing {{entryId}}",
+          "summary": "U maak tydinskrywing {{entryId}} vanuit Teams oop."
+        },
+        "contact": {
+          "title": "Kontakpersoon {{contactId}}",
+          "summary": "U maak kontakpersoon {{contactId}} vanuit Teams oop.",
+          "summaryWithClient": "U maak kontakpersoon {{contactId}} vir kliënt {{clientId}} vanuit Teams oop."
+        }
+      }
+    },
+    "unsubscribe": {
+      "pageTitle": "Teken uit",
+      "confirmTitle": "Wil u ophou om hierdie e-posboodskappe te ontvang?",
+      "confirmDescription": "U sal nie meer bemarkingsboodskappe by hierdie e-posadres ontvang nie.",
+      "confirmAction": "Teken uit",
+      "doneTitle": "U het uitgeteken",
+      "doneDescription": "U sal nie meer hierdie e-posboodskappe ontvang nie.",
+      "unavailableTitle": "Skakel nie beskikbaar nie",
+      "unavailableDescription": "Hierdie skakel is nie meer geldig nie."
+    },
+    "mcpAuthorize": {
+      "errorTitle": "Magtigingsfout",
+      "documentTitle": "Magtig {{client}}",
+      "consentTitle": "Magtig toegang",
+      "consentRequest": "<strong>{{client}}</strong> versoek toegang tot AlgaPSA <em>met u identiteit</em>.",
+      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Instellings → MCP ontkoppel.",
+      "approve": "Keur goed",
+      "deny": "Weier"
+    },
+    "microsoftEmailSetup": {
+      "title": "Opstelling van Microsoft-e-pos",
+      "finishing": "Opstelling van Microsoft-e-pos word voltooi…",
+      "finished": "Opstelling voltooi. U kan hierdie venster sluit.",
+      "notFinished": "Die opstelling is nie voltooi nie. Keer terug na AlgaPSA om die fout na te gaan.",
+      "returnLink": "Keer terug na AlgaPSA"
+    }
+  },
+  "feedback": {
+    "providePlaceholder": "Gee asseblief terugvoer"
+  },
+  "presence": {
+    "noOneElseEditing": "Niemand anders is besig om te wysig nie",
+    "conflict": {
+      "changedField": "{{author}} het hierdie veld gewysig ({{time}}).",
+      "remoteValue": "Ander gebruiker se waarde:",
+      "keepYours": "Behou u waarde",
+      "takeTheirs": "Gebruik die ander waarde"
+    }
+  },
+  "labels": {
+    "printColumns": "Druk kolomme",
+    "dialog": {
+      "assetTitle": "Druk bate-etikette",
+      "batch_one": "Een etiket vir die item in bewaring ({{count}})",
+      "batch_other": "Een etiket per item in bewaring ({{count}})",
+      "count_one": "{{count}} gekies",
+      "count_other": "{{count}} gekies",
+      "failed": "Die etikette kon nie gedruk word nie.",
+      "item": "Item",
+      "layout": "Uitleg",
+      "linkedAsset": "Gekoppelde bate",
+      "noAsset": "Geen bate",
+      "notFound": "Hierdie rekords kon nie oopgemaak word nie.",
+      "openPdf": "Maak PDF oop",
+      "previewBatch_one": "Druk {{count}} etiket vir die item in bewaring.",
+      "previewBatch_other": "Druk {{count}} etikette, een per item in bewaring.",
+      "previewPicked": "Die etiket sal hierdie item se ligging en volgende aksie wys.",
+      "previewPickedNotHeld": "Hierdie item is nie in bewaring nie. Die etiket wys dus geen ligging nie.",
+      "previewSingle": "Die etiket sal {{location}} wys.",
+      "previewSingleNoLocation": "Die etiket sal hierdie item se volgende aksie wys.",
+      "previewSummary_one": "{{count}} item in bewaring.",
+      "previewSummary_other": "{{count}} items in bewaring.",
+      "printed_one": "{{count}} etiket is gedruk.",
+      "printed_other": "{{count}} etikette is gedruk.",
+      "printing": "Word voorberei…",
+      "print": "Druk",
+      "reason": "Rede",
+      "sizeMismatch": "Hierdie uitleg is te klein vir die etiket waarvoor die sjabloon ontwerp is. Druk die etiket in die sjabloon se oorspronklike grootte.",
+      "skipFailures": "Slaan dié oor en druk die res",
+      "skipped_one": "{{count}} rekord is oorgeslaan omdat dit nie oopgemaak kon word nie.",
+      "skipped_other": "{{count}} rekords is oorgeslaan omdat hulle nie oopgemaak kon word nie.",
+      "missingImages_one": "{{count}} afbeelding in die beskrywings van die ondersteuningskaartjies kon nie ingesluit word nie. Dit is op die werkblad gemerk.",
+      "missingImages_other": "{{count}} afbeeldings in die beskrywings van die ondersteuningskaartjies kon nie ingesluit word nie. Dié afbeeldings is op die werkblaaie gemerk.",
+      "unavailableImages_one": "{{count}} afbeelding in die beskrywings van die ondersteuningskaartjies kon nie uit die lêerberging gelees word nie. Dit is op die werkblad gemerk. Probeer later weer druk.",
+      "unavailableImages_other": "{{count}} afbeeldings in die beskrywings van die ondersteuningskaartjies kon nie uit die lêerberging gelees word nie. Dié afbeeldings is op die werkblaaie gemerk. Probeer later weer druk.",
+      "template": "Sjabloon",
+      "ticketTitle": "Druk werksetikette",
+      "tooMany": "U kan hoogstens {{max}} etikette op ’n slag druk.",
+      "unnamedAsset": "Bate sonder naam",
+      "useTemplate": "Gebruik {{template}}",
+      "copiesPerAsset": "Kopieë per bate",
+      "adjacentCopies": "Elke bate se kopieë word saam gedruk.",
+      "productTitle": "Druk produketikette",
+      "quantityPerProduct": "Etikette per produk",
+      "quantityPerRow": "Of stel ’n hoeveelheid per produk in",
+      "adjacentQuantities": "Elke produk se etikette word saam gedruk.",
+      "batches": "Die {{total}} etikette word in volgorde in {{batches}} groepe van hoogstens {{max}} elk gedruk, met een PDF per groep.",
+      "confirmLargeJob": "Ja, druk al {{total}} etikette",
+      "openEachBatch": "Elke groep het sy eie PDF. Slegs die eerste een het outomaties oopgemaak. Maak die ander oop om dit te druk.",
+      "openBatch": "Maak groep {{index}} van {{total}} oop",
+      "templatePaperWarning": "Hierdie sjabloon gebruik ’n volle vel papier. Kies “Gebruik sjabloongrootte” of ’n uitleg vir ’n volle vel om te verseker dat die inhoud op die etiket pas.",
+      "paperMismatchWarning": "Hierdie sjabloon is vir {{template}}-papier ontwerp, maar die gekose uitleg gebruik {{layout}}. Kies “Gebruik sjabloongrootte” of die ooreenstemmende uitleg vir ’n volle vel, anders sal die inhoud nie pas nie.",
+      "smallerThanLayoutWarning": "Die sjabloon is vir etikette van {{template}} ontwerp, maar die gekose uitleg is vir etikette van {{layout}}. Die inhoud sal in die hoek van elke drukarea verskyn en nie met die etikette op die vel belyn wees nie. Kies “Gebruik sjabloongrootte” om die oorspronklike grootte te behou.",
+      "worksheetPageSizeError": "Die werkblad pas nie in die gekose drukuitleg nie. Kies “Gebruik sjabloongrootte” of ’n uitleg met dieselfde papiergrootte as die sjabloon.",
+      "worksheetTextOverflowError": "Hierdie werkblad bevat teks wat nie sal pas nie. Pas die uitleg aan of verkort die inhoud voordat u druk.",
+      "worksheetMixedBatchError": "Kliëntewerkblaaie kan nie saam met ander etikette gedruk word nie. Druk hulle afsonderlik."
+    },
+    "layout": {
+      "template-preferred": "Gebruik sjabloongrootte",
+      "roll-4x2": "Een per etiket (4 × 2 in op ’n rol)",
+      "letter-2x5": "Letter-vel, 2 × 5 (Avery 5163-styl)",
+      "a4-2x7": "A4-vel, 2 × 7 (99,1 × 38,1 mm)",
+      "letter-full": "Letter-vel, een per bladsy",
+      "a4-full": "A4-vel, een per bladsy"
+    },
+    "paper": {
+      "a4": "A4",
+      "letter": "Letter",
+      "legal": "Legal",
+      "custom": "{{width}} × {{height}} mm"
+    }
+  },
+  "deleteEntity": {
+    "checkingDependenciesTitle": "Afhanklikhede word nagegaan",
+    "deleteTitle": "Skrap {{entityName}}",
+    "cannotDeleteTitle": "Kan nie skrap nie",
+    "deleting": "Word geskrap...",
+    "checkingDependenciesMessage": "Afhanklikhede word nagegaan...",
+    "fallbackBlockMessage": "Verwyder hierdie items of wys hulle opnuut toe voordat u skrap.",
+    "confirmationMessage": "Is u seker u wil “{{entityName}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "alternatives": {
+      "deactivate": {
+        "label": "Merk as onaktief",
+        "description": "Deaktiveer die rekord sonder om die data te skrap.",
+        "warning": "Onaktiewe rekords sal nie meer in nuwe werkvloeie gekies kan word nie."
+      },
+      "archive": {
+        "label": "Argiveer",
+        "description": "Staak die aktiewe gebruik van die rekord en behou die geskiedenis.",
+        "warning": "Geargiveerde rekords word in verstekaansigte versteek."
+      }
+    }
+  },
+  "dataTable": {
+    "columnsHidden_one": "{{count}} kolom versteek.",
+    "columnsHidden_other": "{{count}} kolomme versteek.",
+    "showAll": "Wys alles",
+    "showingAllColumns": "Alle kolomme word gewys. Rol horisontaal om hulle te sien.",
+    "showLess": "Wys minder",
+    "columnsHidden": "{{count}} kolomme is weens beperkte ruimte versteek.",
+    "columnsHidden_few": "{{count}} kolomme versteek.",
+    "columnsHidden_many": "{{count}} kolomme versteek.",
+    "responsiveColumnsHidden_one": "{{count}} kolom is weens beperkte ruimte versteek. Pas die grootte aan om meer te sien.",
+    "responsiveColumnsHidden_other": "{{count}} kolomme is weens beperkte ruimte versteek. Pas die grootte aan om meer te sien.",
+    "responsiveColumnsHidden_few": "{{count}} kolomme is weens beperkte ruimte versteek. Pas die grootte aan om meer te sien.",
+    "responsiveColumnsHidden_many": "{{count}} kolomme is weens beperkte ruimte versteek. Pas die grootte aan om meer te sien.",
+    "empty": "Geen resultate nie",
+    "pagination": {
+      "empty": "Geen items nie",
+      "range_one": "{{first}}–{{last}} van {{count}} item",
+      "range_other": "{{first}}–{{last}} van {{count}} items",
+      "range_few": "{{first}}–{{last}} van {{count}} items",
+      "range_many": "{{first}}–{{last}} van {{count}} items",
+      "perPage": "{{count}} per bladsy"
+    }
+  },
+  "richTextEditorSkeleton": {
+    "loading": "Redigeerder word gelaai…"
+  },
+  "productBoundary": {
+    "upgrade": {
+      "title": "Beskikbaar in AlgaPSA",
+      "description": "Hierdie afdeling is deel van die volledige AlgaPSA-produk. AlgaDesk bied slegs funksies vir die hulptoonbank.",
+      "cta": "Terug na die AlgaDesk-kontrolepaneel"
+    },
+    "notFound": {
+      "title": "Bladsy nie beskikbaar nie",
+      "description": "Hierdie bladsy is nie in u huidige produk beskikbaar nie.",
+      "cta": "Gaan na kontrolepaneel"
+    }
+  },
+  "notifications": {
+    "bellUnreadAria": "Kennisgewings ({{unread}} ongelees)",
+    "toastOpen": "Maak oop",
+    "unreadDot": "Ongelese kennisgewings",
+    "reconnecting": "Verbinding word herstel...",
+    "unreadCount_one": "{{count}} ongelese kennisgewing",
+    "unreadCount_other": "{{count}} ongelese kennisgewings",
+    "unreadCount_few": "{{count}} ongelese kennisgewings",
+    "unreadCount_many": "{{count}} ongelese kennisgewings",
+    "needsAttention": "Verg aandag ({{count}})",
+    "lowPriority": "Lae prioriteit ({{count}})",
+    "detail": {
+      "document": "Dokument",
+      "actions": {
+        "openDocument": "Maak dokument oop",
+        "viewTicket": "Bekyk ondersteuningskaartjie",
+        "viewTask": "Bekyk taak",
+        "viewDetails": "Bekyk besonderhede"
+      },
+      "changes": "Wysigings:",
+      "status": "Status:",
+      "priority": "Prioriteit:",
+      "assignedTo": "Toegewys aan:",
+      "changedBy": "Gewysig deur:",
+      "assignedBy": "Toegewys deur:",
+      "unread": "Ongelees",
+      "internalComment": "Interne opmerking",
+      "commentBy": "Opmerking deur {{author}}:",
+      "readAt": "Gelees {{time}}"
+    },
+    "item": {
+      "unknown": "Onbekend",
+      "justNow": "Nou net",
+      "minutesAgo": "{{minutes}} min gelede",
+      "hoursAgo": "{{hours}} h gelede",
+      "daysAgo": "{{days}} d gelede",
+      "assigned": "Toegewys:",
+      "performedBy": "deur {{name}}",
+      "internal": "Intern"
+    },
+    "title": "Kennisgewings",
+    "reconnectingToServer": "Verbinding met die bediener word herstel...",
+    "refresh": "Verfris",
+    "markAllAsRead": "Merk alles as gelees",
+    "markAllRead": "Merk alles as gelees",
+    "emptyTitle": "Geen kennisgewings nie",
+    "emptyDescription": "U is op datum!"
+  },
+  "importConflicts": {
+    "title": "Los invoerkonflikte op",
+    "description": "Sommige items bestaan reeds. Kies hoe u elke konflik wil hanteer.",
+    "apply": "Pas oplossings toe",
+    "reason": {
+      "name": "Konflik: Hierdie naam bestaan reeds",
+      "order": "Konflik: Volgordenommer {{order}} is reeds in gebruik",
+      "item": "Konflik: Hierdie item bestaan reeds"
+    },
+    "skip": "Slaan hierdie item oor",
+    "rename": "Voer met ’n ander naam in",
+    "newNamePlaceholder": "Voer nuwe naam in",
+    "reorder": "Voer met ’n ander volgordenommer in",
+    "newOrderPlaceholder": "Voer nuwe volgordenommer in"
+  },
+  "tags": {
+    "editTitle": "Wysig etiket",
+    "noPermission": "U het nie toestemming om etikette te wysig nie. Kontak u administrateur vir toegang.",
+    "preview": "Etiketvoorskou",
+    "textLabel": "Etiketteks",
+    "textPlaceholder": "Voer etiketteks in",
+    "quickColors": "Kies kleure vinnig",
+    "presetSwatch": "Agtergrond: {{background}}, teks: {{text}}",
+    "backgroundColorLabel": "Agtergrondkleur",
+    "textColorLabel": "Tekskleur",
+    "pickBackgroundColor": "Kies agtergrondkleur",
+    "pickTextColor": "Kies tekskleur",
+    "resetColors": "Stel kleure terug",
+    "deleteAll": "Skrap alles",
+    "deleting": "Word geskrap...",
+    "deleteAllTitle": "Skrap alle etikette",
+    "deleteAllMessage": "Is u seker u wil alle etikette met die teks “{{tag}}” skrap? Dit sal hierdie etiket van alle {{entityType}} verwyder. Hierdie aksie kan nie ongedaan gemaak word nie.",
+    "deletedAll": "Alle etikette met die teks “{{tag}}” is suksesvol geskrap.",
+    "deleteFailed": "Die etikette kon nie geskrap word nie.",
+    "saveFailed": "Die wysigings aan die etiket kon nie gestoor word nie.",
+    "textRequired": "Die etiketteks mag nie leeg wees nie.",
+    "updated": "Die etiket is suksesvol bygewerk.",
+    "entityTypes": {
+      "client": "kliënte",
+      "contact": "kontakpersone",
+      "ticket": "ondersteuningskaartjies",
+      "project": "projekte",
+      "project_task": "projektake",
+      "workflow_form": "werkvloeivorms",
+      "document": "dokumente",
+      "knowledge_base_article": "kennisbasisartikels",
+      "opportunity": "verkoopsgeleenthede"
+    },
+    "messages": {
+      "error": {
+        "duplicate": "Hierdie item het reeds die etiket “{{tag}}”.",
+        "missingEntityId": "Die etiket kan nie bygevoeg word nie. Die entiteit-ID ontbreek."
+      },
+      "success": {
+        "added": "Die etiket “{{tag}}” is suksesvol bygevoeg."
+      }
+    },
+    "dialogs": {
+      "lastUsage": {
+        "title": "Laaste gebruik van etiket",
+        "message": "Dit is die laaste item met die etiket “{{tag}}”. Wil u die etiketdefinisie skrap of vir toekomstige gebruik behou?",
+        "confirm": "Verwyder etiket en skrap definisie",
+        "keep": "Verwyder etiket en behou definisie"
+      }
+    },
+    "fields": {
+      "tags": {
+        "label": "Etikette",
+        "placeholder": "Voeg etiket by..."
+      },
+      "newTag": {
+        "placeholder": "Nuwe etiket"
+      },
+      "existingTag": {
+        "placeholder": "Bestaande etiket"
+      }
+    },
+    "actions": {
+      "removeTag": "Verwyder etiket {{tag}}",
+      "saving": "..."
+    },
+    "errors": {
+      "providerRequired": "useTags moet binne ’n TagProvider gebruik word."
+    },
+    "empty": "Geen etikette gevind nie"
+  },
+  "statusDialog": {
+    "nameRequired": "’n Statusnaam word vereis.",
+    "orderTaken": "“{{name}}” gebruik reeds volgordenommer {{order}}. Kies ’n ander volgordenommer.",
+    "updated": "Die status is suksesvol bygewerk.",
+    "created": "Die status is suksesvol geskep.",
+    "orderInUse": "Hierdie volgordenommer is reeds in gebruik. Kies ’n ander volgordenommer.",
+    "updateFailed": "Die status kon nie bygewerk word nie.",
+    "createFailed": "Die status kon nie geskep word nie.",
+    "submitUpdate": "Werk status by",
+    "submitAdd": "Voeg status by",
+    "editTitle": "Wysig status",
+    "addTitle": "Voeg nuwe status by",
+    "nameLabel": "Statusnaam",
+    "namePlaceholder": "bv. Aan die gang",
+    "orderLabel": "Volgordenommer (1–100, laer nommers verskyn eerste)",
+    "orderHelp": "Bepaal die volgorde waarin statusse in aftrekkieslyste op die hele platform verskyn.",
+    "usedOrders": "Volgordenommers in gebruik: {{orders}}",
+    "noUsedOrders": "Nog geen volgordenommers in gebruik nie",
+    "markClosed": "Merk as geslote status",
+    "setDefault": "Stel as verstekstatus vir nuwe items",
+    "defaultClosedHelp": "’n Geslote status kan nie die verstekstatus vir nuwe items wees nie."
+  },
+  "callLink": {
+    "teamsCall": "Bel in Microsoft Teams",
+    "threecxCall": "Bel via 3CX",
+    "threecxDialing": "Nommer word vanaf u 3CX-bynommer geskakel",
+    "threecxFailed": "Die PBX kon nie die oproep maak nie.",
+    "yeastarCall": "Bel via Yeastar",
+    "yeastarDialing": "Nommer word vanaf u Yeastar-bynommer geskakel",
+    "yeastarFailed": "Die PBX kon nie die oproep maak nie.",
+    "callMenu": "Bel hierdie nommer"
+  },
+  "unsavedChangesGuard": {
+    "title": "Wil u die wysigings wat nog nie gestoor is nie, verwerp?",
+    "message": "U het wysigings wat nog nie gestoor is nie. As u nou sluit, verloor u dié wysigings. Wil u dit verwerp?",
+    "discard": "Verwerp wysigings",
+    "keepEditing": "Gaan voort met redigering"
+  },
+  "editor": {
+    "attachFiles": "Heg lêers aan",
+    "uploadingFiles": "Lêers word opgelaai…",
+    "fileUploadFailed": "Die lêer kon nie opgelaai word nie.",
+    "mentions": {
+      "everyone": "Almal",
+      "aiAssistant": "Alga AI Assistant",
+      "noUsername": "geen gebruikersnaam nie",
+      "userTitle": "{{displayName}} ({{username}})",
+      "fallback": "vermelding"
+    }
+  },
+  "emailPreferences": {
+    "loading": "E-posvoorkeure word gelaai…",
+    "saving": "E-posvoorkeure word gestoor…",
+    "slow": "Dit duur langer as gewoonlik. Ons wag vir bevestiging voordat ons verdere wysigings toelaat.",
+    "loadError": "Die gestoorde e-posvoorkeure kon nie gelaai word nie. Probeer weer om u huidige instellings te bevestig.",
+    "saveError": "Ons kon nie bevestig dat u voorkeure gestoor is nie. Gaan u gestoorde voorkeure na en probeer weer.",
+    "retry": "Probeer weer",
+    "disabledByAdmin": "Deur administrateur gedeaktiveer",
+    "mixed": "Gedeeltelik geaktiveer",
+    "empty": "Geen kategorieë vir e-poskennisgewings beskikbaar nie."
+  },
+  "listViews": {
+    "defaultView": "Verstekaansig",
+    "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
+    "searchPlaceholder": "Soek aansigte",
+    "noMatches": "Geen ooreenstemmende aansigte nie",
+    "sections": {
+      "mine": "My aansigte",
+      "mineEmpty": "Nog geen private aansigte nie",
+      "shared": "Gedeelde aansigte",
+      "sharedEmpty": "Nog geen gedeelde aansigte nie"
+    },
+    "labels": {
+      "myDefault": "My verstekaansig",
+      "sharedByYou": "Deur u gedeel"
+    },
+    "visibility": {
+      "private": "Privaat",
+      "shared": "Gedeel"
+    },
+    "actions": {
+      "delete": "Skrap",
+      "manage": "Bestuur",
+      "setDefault": "Stel as my verstekaansig",
+      "clearDefault": "Verwyder my verstekkeuse",
+      "copyLink": "Kopieer skakel",
+      "saveChanges": "Stoor wysigings",
+      "saveChangesTo": "Stoor wysigings aan “{{name}}”",
+      "saveAsNew": "Stoor as nuwe aansig…",
+      "discardChanges": "Verwerp wysigings"
+    },
+    "dialog": {
+      "createTitle": "Stoor as nuwe aansig",
+      "manageTitle": "Bestuur aansig",
+      "nameLabel": "Naam",
+      "nameInvalid": "Voer ’n naam van 1 tot {{max}} karakters in.",
+      "visibilityLabel": "Wie dit kan sien",
+      "privateHint": "Net u kan hierdie aansig sien.",
+      "sharedHint": "Almal wat hierdie lys kan oopmaak, kan die aansig sien en toepas.",
+      "sharedDisabledHint": "U het nie toestemming om aansigte te deel nie."
+    },
+    "deleteDialog": {
+      "title": "Skrap aansig",
+      "message": "Wil u “{{name}}” skrap?",
+      "messageShared": "Wil u “{{name}}” skrap? Dit is ’n gedeelde aansig en sal dus verdwyn vir almal wat dit gebruik."
+    },
+    "toasts": {
+      "saved": "“{{name}}” gestoor",
+      "updated": "“{{name}}” bygewerk",
+      "deleted": "Aansig geskrap",
+      "defaultSet": "Verstekaansig ingestel",
+      "defaultCleared": "Verstekkeuse vir aansig verwyder",
+      "linkCopied": "Skakel gekopieer",
+      "droppedReferences": "Sommige items in “{{name}}” bestaan nie meer nie en is oorgeslaan: {{fields}}"
+    },
+    "errors": {
+      "notFound": "Hierdie aansig is privaat of bestaan nie meer nie.",
+      "unknownList": "Onbekende lys.",
+      "invalidName": "’n Aansignaam moet tussen 1 en 100 karakters lank wees.",
+      "duplicateName": "U het reeds ’n aansig met die naam “{{name}}” in hierdie lys.",
+      "invalidSettings": "Die aansig kon nie gestoor word nie: {{detail}}",
+      "invalidVisibility": "Sigbaarheid moet “Privaat” of “Gedeel” wees.",
+      "cannotShare": "U het nie toestemming om aansigte te deel nie.",
+      "cannotEdit": "U het nie toestemming om hierdie aansig te verander nie.",
+      "cannotReadList": "U het nie toestemming om hierdie lys te bekyk nie.",
+      "saveFailed": "Die aansig kon nie gestoor word nie.",
+      "deleteFailed": "Die aansig kon nie geskrap word nie.",
+      "defaultFailed": "U verstekaansig kon nie verander word nie.",
+      "copyFailed": "Die skakel kon nie gekopieer word nie."
+    }
+  },
+  "unitOfMeasure": {
+    "labels": {
+      "each": "Elk",
+      "piece": "Stuk",
+      "box": "Boks",
+      "seat": "Gebruikersplek",
+      "license": "Lisensie",
+      "device": "Toestel",
+      "user": "Gebruiker",
+      "kit": "Stel",
+      "hour": "Uur",
+      "day": "Dag",
+      "week": "Week",
+      "month": "Maand",
+      "year": "Jaar",
+      "minute": "Minuut",
+      "gigabyte": "Gigagreep",
+      "terabyte": "Teragreep",
+      "liter": "Liter",
+      "kilogram": "Kilogram",
+      "meter": "Meter"
+    },
+    "groups": {
+      "time": "Tyd",
+      "count": "Aantal",
+      "volume": "Volume",
+      "mass": "Massa",
+      "length": "Lengte",
+      "other": "Ander",
+      "custom": "Pasgemaak"
+    },
+    "customOption": "Pasgemaak…",
+    "customPlaceholder": "Gee hierdie eenheid ’n naam",
+    "register": "Voeg by",
+    "selectPlaceholder": "Kies ’n eenheid"
+  },
+  "emailRecipients": {
+    "remove": "Verwyder {{email}}",
+    "placeholder": "Tik ’n adres en druk Enter"
+  },
+  "iconPicker": {
+    "enums": {
+      "icons": {
+        "phone": "Telefoon",
+        "mail": "E-pos",
+        "message-circle": "Boodskap",
+        "video": "Video-oproep",
+        "send": "Stuur",
+        "users": "Vergadering",
+        "calendar": "Afspraak",
+        "presentation": "Aanbieding",
+        "coffee": "Informele vergadering",
+        "handshake": "Ooreenkoms",
+        "file-text": "Dokument",
+        "sticky-note": "Nota",
+        "edit": "Wysig",
+        "flag": "Opvolging",
+        "alarm-clock": "Herinnering",
+        "clock": "Tydregistrasie",
+        "activity": "Algemene aktiwiteit",
+        "briefcase": "Rekeningbestuur",
+        "search": "Navorsing",
+        "book-open": "Opleiding",
+        "headphones": "Ondersteuning",
+        "check-square": "Hersiening",
+        "clipboard": "Dokumentasie",
+        "users-2": "Konsultasie",
+        "target": "Beplanning",
+        "settings": "Opstelling",
+        "star": "Belangrik",
+        "award": "Prestasie",
+        "zap": "Vinnige aksie",
+        "map-pin": "Ligging",
+        "tag": "Etiket",
+        "bell": "Kennisgewing",
+        "shield": "Sekuriteit",
+        "key": "Toegang",
+        "heart": "Gunsteling"
+      },
+      "categories": {
+        "Communication": "Kommunikasie",
+        "Meetings": "Vergaderings",
+        "Documents": "Dokumente",
+        "Tasks": "Take",
+        "Activities": "Aktiwiteite",
+        "Business": "Besigheid"
+      }
+    },
+    "selected": "Gekies: {{label}}",
+    "help": "Kies ’n ikoon om hierdie interaksietipe voor te stel. Die ikoon sal in lyste en op vorms verskyn."
+  },
+  "skeletons": {
+    "calendar": {
+      "loading": "Kalender word gelaai..."
+    },
+    "kanbanBoard": {
+      "loading": "Kanbanbord word gelaai"
+    },
+    "chart": {
+      "loading": "Grafiek word gelaai...",
+      "loadingNamed": "{{title}} word gelaai..."
+    },
+    "settingsTab": {
+      "loading": "Instellings word gelaai..."
+    },
+    "editor": {
+      "loading": "Redigeerder word gelaai..."
+    },
+    "taskForm": {
+      "loading": "Taakvorm word gelaai..."
+    },
+    "workflow": {
+      "loading": "Visuele voorstelling van die werkvloei word gelaai..."
+    }
+  },
+  "dialogs": {
+    "success": {
+      "title": "Sukses",
+      "confirm": "OK"
+    },
+    "contactPicker": {
+      "title": "Kies kontakpersoon",
+      "columns": {
+        "name": "Naam",
+        "email": "E-pos",
+        "phone": "Telefoon",
+        "action": "Aksie"
+      },
+      "select": "Kies",
+      "searchPlaceholder": "Soek volgens naam, e-posadres of telefoonnommer..."
+    },
+    "defaultTitle": "Dialoogvenster",
+    "confirmDelete": {
+      "title": "Skrap {{itemType}}",
+      "message": "Is u seker u wil “{{itemName}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
+    },
+    "unsavedChanges": {
+      "title": "Wysigings wat nog nie gestoor is nie",
+      "message": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil die bladsy verlaat? As u dit verlaat, gaan die wysigings verlore.",
+      "confirm": "Verlaat sonder om te stoor",
+      "cancel": "Bly"
+    },
+    "confirmAction": {
+      "title": "Bevestig aksie"
+    },
+    "contentTitle": "Inhoud van dialoogvenster"
+  },
+  "viewDensity": {
+    "compact": {
+      "label": "Kompak",
+      "title": "Skakel oor na kompakte aansig"
+    },
+    "spacious": {
+      "label": "Ruim",
+      "title": "Skakel oor na ruim aansig"
+    },
+    "decrease": {
+      "title": "Verminder spasiëring"
+    },
+    "reset": {
+      "title": "Stel terug na verstek"
+    },
+    "increase": {
+      "title": "Vergroot spasiëring"
+    }
+  },
+  "multiContactPicker": {
+    "fields": {
+      "contacts": {
+        "placeholder": "Kies kontakpersone..."
+      },
+      "search": {
+        "placeholder": "Soek kontakpersone..."
+      }
+    },
+    "noResults": "Geen resultate gevind nie",
+    "noContacts": "Geen kontakpersone beskikbaar nie",
+    "noEmail": "geen e-posadres nie",
+    "actions": {
+      "clearAll": "Vee alles uit"
+    }
+  },
+  "themeToggle": {
+    "ariaLabel": "Wissel tema",
+    "selected": "Gekies"
+  },
+  "drawer": {
+    "formTitle": "{{title}} - Vorm",
+    "actions": {
+      "goBack": "Gaan terug",
+      "goForward": "Gaan vorentoe",
+      "close": "Sluit sypaneel"
+    }
+  },
+  "countryPicker": {
+    "placeholder": "Kies land",
+    "searchPlaceholder": "Soek lande...",
+    "otherCountries": "Ander lande",
+    "empty": "Geen lande gevind nie"
+  },
+  "input": {
+    "actions": {
+      "typeIntoLabel": "Tik teks in die veld “{{label}}”",
+      "type": "Tik teks in hierdie veld",
+      "focus": "Plaas die fokus op hierdie invoerveld",
+      "clear": "Vee die huidige teks uit"
+    }
+  },
+  "button": {
+    "actions": {
+      "clickLabel": "Klik op “{{label}}”",
+      "click": "Klik op hierdie knoppie",
+      "focus": "Plaas die fokus op hierdie knoppie"
+    }
+  },
+  "inlineReplyComposer": {
+    "actions": {
+      "reply": "Antwoord"
+    },
+    "fields": {
+      "internal": {
+        "label": "Merk as intern"
+      }
+    }
+  },
+  "featureUpgradeNotice": {
+    "title": "{{featureName}} vereis {{tierLabel}}",
+    "description": "Gradeer op na die {{tierLabel}}-vlak om toegang tot {{featureName}} en kragtiger funksies te kry.",
+    "actions": {
+      "viewPlans": "Bekyk planne"
+    }
+  },
+  "widgets": {
+    "highlight": {
+      "ariaLabel": "Gemerkte inhoud"
+    },
+    "buttonLink": {
+      "unavailable": "Skakel nie beskikbaar nie",
+      "actions": {
+        "openLink": "Maak skakel oop"
+      }
+    },
+    "richTextViewer": {
+      "loading": "Inhoud word gelaai...",
+      "errors": {
+        "loadFailed": "Die inhoud kon nie gelaai word nie."
+      }
+    }
+  },
+  "reflection": {
+    "parentId": "ID van oueritem: {{id}}",
+    "noParent": "Geen oueritem nie"
+  },
+  "teamAvatar": {
+    "alt": "{{name}} se avatar",
+    "defaultAlt": "Spanavatar"
+  },
+  "userAvatar": {
+    "alt": "{{name}} se avatar",
+    "defaultAlt": "Gebruikersavatar"
+  },
+  "featurePlaceholder": {
+    "description": "404 - Hierdie bladsy is in aanbou. Hierdie deel van die webwerf is nog nie heeltemal gereed nie. Alga doen die voorbereidingswerk agter die skerms. Besoek ons binnekort weer!"
+  },
+  "contactAvatar": {
+    "alt": "{{name}} se avatar",
+    "defaultAlt": "Kontakpersoon se avatar"
+  },
+  "entityAvatar": {
+    "alt": "Afbeelding van {{name}}",
+    "defaultAlt": "Entiteitsafbeelding"
+  },
+  "editableField": {
+    "notSet": "Nie ingestel nie"
+  },
+  "editableText": {
+    "actions": {
+      "edit": "Klik om te wysig"
+    }
+  },
+  "label": {
+    "required": "Vereis"
+  },
+  "tabs": {
+    "ariaLabel": "Oortjies"
+  },
+  "viewSwitcher": {
+    "ariaLabel": "Wissel aansig"
+  },
+  "entityChip": {
+    "moreTags": "Bykomende etikette ({{count}}): {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Fokusmodus",
+      "exit": "Verlaat fokusmodus"
+    }
+  }
+}

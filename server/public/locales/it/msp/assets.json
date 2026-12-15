@@ -167,7 +167,12 @@
       "model": "Modello",
       "group": "Gruppo",
       "importSource": "Origine importazione",
-      "moreImportSources": "+{{count}} altri"
+      "moreImportSources": "+{{count}} altri",
+      "heldBy": "In carico a",
+      "heldVia": "Contatto effettivo: {{name}}",
+      "due": "Scadenza",
+      "noDueDate": "—",
+      "overdue": "Scaduto"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Nessun audit negli ultimi 90 giorni"
       },
       "sourceIdPlaceholder": "ID di origine",
-      "sourceIdLabel": "Filtra per ID di origine"
+      "sourceIdLabel": "Filtra per ID di origine",
+      "holderKind": {
+        "any": "Qualsiasi assegnatario"
+      },
+      "overdue": {
+        "any": "Qualsiasi scadenza",
+        "overdue": "Scaduto"
+      },
+      "acceptance": {
+        "any": "Qualsiasi accettazione"
+      }
     },
     "activeFilters": {
       "status": "Stato: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nome del cliente",
       "location": "posizione",
       "actions": "azioni",
-      "import_source": "origine importazione"
+      "import_source": "origine importazione",
+      "held_by": "In carico a",
+      "due": "Scadenza"
     },
     "print": {
       "title": "Asset",
@@ -290,7 +307,9 @@
         "assignContact": "Assegna a contatto",
         "addToGroup": "Aggiungi al gruppo",
         "printLabels": "Stampa etichette",
-        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta"
+        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "actions": {
         "apply": "Applica",
@@ -299,7 +318,9 @@
         "deleting": "Eliminazione...",
         "updateLocation": "Aggiornamento posizione",
         "updateStatus": "Aggiornamento stato",
-        "assignContact": "Assegnazione"
+        "assignContact": "Assegnazione",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "deleteDialog": {
         "description": "Elimina {{count}} asset selezionati. Gli asset con dipendenze potrebbero essere ignorati.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Impossibile eliminare gli asset selezionati.",
         "updateLocationFailed": "Impossibile aggiornare le posizioni degli asset selezionati.",
         "updateStatusFailed": "Impossibile aggiornare gli asset selezionati.",
-        "assignFailed": "Impossibile assegnare gli asset selezionati."
+        "assignFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkOutFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkInFailed": "Impossibile riconsegnare gli asset selezionati."
       },
       "locationDialog": {
         "clearLocation": "Rimuovi posizione",
@@ -336,6 +359,15 @@
         "title": "Aggiungi al gruppo",
         "description": "Aggiungi {{count}} asset selezionati a un gruppo di questo cliente oppure creane uno nuovo.",
         "newGroup": "Crea un nuovo gruppo"
+      },
+      "checkInNoneOpen": "Nessuno degli asset selezionati è assegnato.",
+      "checkOutDialog": {
+        "title": "Assegna gli asset selezionati",
+        "summary": "Assegna {{count}} asset selezionato/i a un unico assegnatario."
+      },
+      "checkInDialog": {
+        "title": "Riconsegna gli asset selezionati",
+        "message": "Riconsegna ogni asset selezionato con un'assegnazione aperta ({{count}} selezionati). Gli asset non assegnati vengono saltati."
       }
     }
   },
@@ -425,7 +457,8 @@
       "group": "Gruppo",
       "groupSharedWorkspace": "{{name}} · postazione condivisa",
       "groupBundle": "{{name}} · pacchetto",
-      "importedFrom": "Importato da"
+      "importedFrom": "Importato da",
+      "heldBy": "In carico a"
     },
     "typeDetails": {
       "workstation": "Dettagli della postazione di lavoro",
@@ -651,13 +684,18 @@
       "locationsLoadFailed": "Impossibile caricare posizioni per questo client",
       "updateFailed": "Impossibile aggiornare l'asset",
       "validation": "Correggi i campi evidenziati prima di salvare.",
-      "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente"
+      "contactsLoadFailed": "Impossibile caricare i contatti di questo cliente",
+      "mspDefaultCompanyMissing": "Nessuna azienda predefinita è configurata per la tua organizzazione. Imposta un’azienda predefinita nelle impostazioni prima di salvare un asset di proprietà MSP.",
+      "mspDefaultCompanyLoadFailed": "Impossibile caricare il record della tua azienda predefinita.",
+      "holderSaveFailed": "Asset salvato, ma il titolare non è stato modificato: {{message}}",
+      "holderSaveFailedCreate": "L'asset {{tag}} è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "actions": {
       "viewClient": "Visualizza cliente",
       "manageClientLocations": "Gestisci le posizioni dei clienti",
       "saveChanges": "Salva modifiche",
-      "createVendor": "Crea fornitore"
+      "createVendor": "Crea fornitore",
+      "clearHolder": "Rimuovi titolare"
     },
     "alerts": {
       "noLocationsSaved": "Questo cliente non ha ancora alcuna posizione salvata. Utilizza una voce personalizzata o creane una dal record del cliente."
@@ -713,7 +751,9 @@
       "purchaseCost": "Costo di acquisto",
       "orderNumber": "N. ordine",
       "billingProfile": "Profilo di fatturazione",
-      "ownership": "Proprietà"
+      "ownership": "Proprietà",
+      "heldBy": "In carico a",
+      "requestable": "Richiedibile"
     },
     "placeholders": {
       "loadingClients": "Caricamento clienti…",
@@ -729,7 +769,8 @@
       "noVendor": "Nessun fornitore",
       "selectVendor": "Seleziona un fornitore",
       "purchaseCost": "0,00",
-      "clientDefaultProfile": "Predefinito del cliente"
+      "clientDefaultProfile": "Predefinito del cliente",
+      "loadingOwnCompany": "Caricamento della tua azienda…"
     },
     "statusOptions": {
       "active": "Attivo",
@@ -767,7 +808,9 @@
     },
     "additionalFields": "Campi aggiuntivi",
     "help": {
-      "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro."
+      "assignedTo": "Nel portale clienti, le persone con visibilità limitata vedono questo dispositivo solo se è assegnato a loro o a una persona che riporta a loro.",
+      "mspOwnedClient": "Gli asset di proprietà MSP appartengono alla tua azienda ({{companyName}}).",
+      "heldBy": "Il salvataggio assegna l'asset a questo titolare. Svuota il campo per registrarne la restituzione."
     },
     "ownership": {
       "client": "Di proprietà del cliente",
@@ -861,7 +904,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sessione remota"
     },
     "remoteDesktop": "Desktop remoto",
     "remoteShell": "Shell remota",
@@ -893,7 +938,7 @@
       "save": "Salva",
       "label": "Etichetta del pulsante",
       "template": "Modello URL",
-      "ninjaExample": "Esempio di dashboard dispositivo NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sostituisci l’host con la tua regione NinjaOne: app, eu, ca, oc o us2 .ninjarmm.com.",
+      "ninjaExample": "Esempio di dashboard dispositivo NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sostituisci app nell’host con la tua regione NinjaOne: app, eu, ca, oc o us2.",
       "tokens": "Usa {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} e {field.<key>} con le chiavi dei campi personalizzati definite in Impostazioni → Asset → Tipi di asset.",
       "errors": {
         "load": "Impossibile caricare i collegamenti di accesso remoto.",
@@ -1071,7 +1116,8 @@
     },
     "errors": {
       "fetchClientsFailed": "Impossibile recuperare i client",
-      "createFailed": "Impossibile creare l'asset"
+      "createFailed": "Impossibile creare l'asset",
+      "holderCheckoutFailed": "L'asset è stato creato, ma non è stato possibile assegnarlo: {{message}}"
     },
     "validation": {
       "client": "Cliente",
@@ -1922,7 +1968,11 @@
     "sharedWorkspaceValue": "{{name}} · {{count}} persone",
     "billingProfile": "Profilo di fatturazione",
     "lastAudited": "Ultimo audit",
-    "importedFrom": "Importato da"
+    "importedFrom": "Importato da",
+    "owner": "Proprietario",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Posizione fisica",
+    "inCustody": "In custodia"
   },
   "assetTimeline": {
     "title": "Cronologia",
@@ -2046,7 +2096,10 @@
       "removeDocuments": "Autorizzazione negata: impossibile rimuovere documenti dagli asset",
       "readAssetStatuses": "Permesso negato: impossibile leggere gli stati degli asset",
       "manageAssetStatuses": "Permesso negato: impossibile gestire gli stati degli asset",
-      "updateAssets": "Permesso negato: impossibile aggiornare gli asset"
+      "updateAssets": "Permesso negato: impossibile aggiornare gli asset",
+      "readUsers": "Autorizzazione negata: impossibile leggere gli utenti",
+      "readContacts": "Autorizzazione negata: impossibile leggere i contatti",
+      "readClients": "Autorizzazione negata: impossibile leggere i clienti"
     },
     "asset": {
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
@@ -2076,7 +2129,9 @@
       "contactUnavailable": "Il contatto selezionato non è disponibile per questo cliente.",
       "vendorUnavailable": "Il fornitore selezionato non è disponibile.",
       "workspaceMember": "Questo asset appartiene a una postazione condivisa, quindi non può essere assegnato a una sola persona.",
-      "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente."
+      "billingProfileUnavailable": "Il profilo di fatturazione selezionato non è disponibile per questo cliente.",
+      "mspDefaultCompanyMissing": "Impossibile salvare un asset di proprietà MSP perché questo tenant non ha un’azienda predefinita configurata.",
+      "mspClientMismatch": "Gli asset di proprietà MSP devono appartenere al record cliente della tua azienda."
     },
     "assetGroup": {
       "not_found": "Gruppo di asset non trovato.",
@@ -2184,7 +2239,7 @@
     }
   },
   "contactAssets": {
-    "title": "Asset",
+    "title": "Dotazione",
     "empty": "Nessun asset assegnato a questo contatto.",
     "sharedWorkspaces": "Postazioni condivise",
     "memberCount_one": "{{count}} asset",
@@ -2401,7 +2456,9 @@
       "printLabel": "Stampa etichetta asset",
       "openAsset": "Apri asset",
       "close": "Chiudi",
-      "inCustodyOption": "{{asset}} — In custodia: {{location}}"
+      "inCustodyOption": "{{asset}} — In custodia: {{location}}",
+      "transferPrompt": "Puoi spostare questo asset al cliente di questo ticket e riceverlo. Il cliente dell'asset cambia e la modifica viene registrata nella sua cronologia. Serve il permesso di aggiornare l'asset.",
+      "transferConfirm": "Trasferisci a questo cliente e ricevi"
     },
     "photos": {
       "limit": "Fino a 20 foto, 10 MB in totale. Le foto non sono visibili ai clienti.",
@@ -2562,7 +2619,8 @@
       "user": "Utente",
       "location": "Sede",
       "asset": "Asset",
-      "client": "Cliente"
+      "client": "Cliente",
+      "internal": "Interno"
     },
     "acceptance": {
       "pending": "Accettazione in attesa",
@@ -2585,10 +2643,13 @@
     },
     "actions": {
       "checkOut": "Assegna in uscita",
-      "checkIn": "Riconsegna"
+      "checkIn": "Riconsegna",
+      "transfer": "Trasferisci"
     },
     "badges": {
-      "overdue": "Scaduto"
+      "overdue": "Scaduto",
+      "requested": "Richiesto",
+      "rejected": "Rifiutata"
     },
     "states": {
       "open": "Aperto"
@@ -2596,7 +2657,22 @@
     "holderRow": {
       "heldBy": "In uso a",
       "available": "Disponibile",
-      "dueDate": "Scadenza {{date}}"
+      "dueDate": "Scadenza {{date}}",
+      "editDueDate": "Modifica la data di restituzione prevista",
+      "editDueDateShort": "Modifica",
+      "setDueDate": "Imposta scadenza"
+    },
+    "editExpectedCheckin": {
+      "title": "Modifica restituzione prevista",
+      "dateLabel": "Data di restituzione prevista",
+      "heldBy": "In possesso di:",
+      "submit": "Salva",
+      "submitting": "Salvataggio...",
+      "success": "Data di restituzione prevista aggiornata",
+      "errors": {
+        "dateRequired": "Scegli una data di restituzione prevista.",
+        "failed": "Impossibile aggiornare la data di restituzione prevista."
+      }
     },
     "checkOut": {
       "title": "Assegna asset in uscita",
@@ -2606,6 +2682,7 @@
       "submit": "Assegna in uscita",
       "submitting": "Assegnazione in corso...",
       "success": "Asset assegnato in uscita",
+      "requested": "Assegnazione richiesta – in attesa di approvazione",
       "emptyAssets": "Nessun altro asset disponibile per questo cliente",
       "placeholders": {
         "selectUser": "Seleziona un utente",
@@ -2613,12 +2690,22 @@
         "selectAsset": "Seleziona un asset",
         "searchAssets": "Cerca asset del cliente...",
         "expectedCheckin": "Data di rientro facoltativa",
-        "note": "Nota di consegna facoltativa"
+        "note": "Nota di consegna facoltativa",
+        "selectClient": "Seleziona un cliente"
       },
       "errors": {
         "holderRequired": "Seleziona un assegnatario prima di procedere.",
         "failed": "Impossibile assegnare l’asset in uscita."
-      }
+      },
+      "thisClient": "Questo cliente",
+      "transferTitle": "Trasferisci asset",
+      "transferToLabel": "Trasferisci a",
+      "transferSubmit": "Trasferisci",
+      "transferring": "Trasferimento in corso...",
+      "transferSuccess": "Asset trasferito",
+      "clientOwnedClientHint": "Gli asset di proprietà del cliente possono essere assegnati solo al proprio cliente.",
+      "emailHolderLabel": "Invia un'e-mail al detentore",
+      "checkOutToOwnClient": "Assegna a {{client}}"
     },
     "checkIn": {
       "title": "Riconsegna asset",
@@ -2635,7 +2722,8 @@
       },
       "errors": {
         "failed": "Impossibile riconsegnare l’asset."
-      }
+      },
+      "emailHolderLabel": "Invia un'e-mail al detentore"
     },
     "panel": {
       "title": "Assegnazioni",
@@ -2653,6 +2741,309 @@
         "checkedIn": "Riconsegnato",
         "details": "Dettagli"
       }
+    },
+    "internal": {
+      "usersGroup": "Utenti MSP",
+      "contactsGroup": "Contatti aziendali",
+      "placeholder": "Seleziona un utente MSP o un contatto aziendale",
+      "search": "Cerca persone...",
+      "empty": "Nessuna persona interna trovata"
+    },
+    "requests": {
+      "pendingApproval": "Richiesto, in attesa di approvazione",
+      "requestedBy": "Richiesto da {{name}}",
+      "approve": "Approva",
+      "reject": "Rifiuta",
+      "approveSuccess": "Uscita approvata",
+      "approveFailed": "Impossibile approvare l’uscita.",
+      "rejectTitle": "Rifiuta richiesta di uscita",
+      "rejectNoteLabel": "Motivo del rifiuto",
+      "rejectNoteRequired": "Inserisci un motivo per rifiutare questa richiesta.",
+      "rejectConfirm": "Rifiuta richiesta",
+      "rejectSuccess": "Richiesta rifiutata",
+      "rejectFailed": "Impossibile rifiutare la richiesta.",
+      "requestCheckin": "Richiedi la restituzione",
+      "checkinRequestSuccess": "Restituzione richiesta",
+      "checkinRequestFailed": "Impossibile richiedere la restituzione.",
+      "checkinPending": "Restituzione richiesta, in attesa di un approvatore",
+      "checkinRequestedBy": "Restituzione richiesta da {{name}}",
+      "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Accettazione richiesta",
+      "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
+      "resend": "Reinvia",
+      "resendSuccess": "Nuovo link di accettazione emesso",
+      "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
+      "markAccepted": "Segna come accettato",
+      "markAcceptedTitle": "Segna l'assegnazione come accettata",
+      "markAcceptedDescription": "Registra che {{name}} ha accettato questa assegnazione al di fuori dell'app. Il tuo nome e la nota vengono salvati con la decisione.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Come ha accettato il detentore? Ad esempio, a voce in loco.",
+      "noteRequired": "Inserisci una nota che spieghi come ha accettato il detentore.",
+      "markAcceptedSubmit": "Segna come accettato",
+      "markAcceptedSubmitting": "Salvataggio...",
+      "markAcceptedSuccess": "Assegnazione segnata come accettata",
+      "markAcceptedFailed": "Impossibile segnare l'assegnazione come accettata."
+    }
+  },
+  "holderEquipment": {
+    "title": "Dotazione",
+    "loading": "Caricamento dotazione...",
+    "viaAsset": "Tramite {{asset}}",
+    "dueDate": "Scadenza {{date}}",
+    "expiresOn": "Scade il {{date}}",
+    "quantityBadge": "Qtà {{quantity}}",
+    "installedIn": "Installato in {{asset}}",
+    "actions": {
+      "printSheet": "Stampa scheda dotazione"
+    },
+    "badges": {
+      "overdue": "Scaduto"
+    },
+    "sections": {
+      "assets": "Asset",
+      "licenseSeats": "Postazioni licenza",
+      "accessories": "Accessori",
+      "components": "Componenti"
+    },
+    "empty": {
+      "contact": "Nessuna dotazione attualmente in uso a questo contatto.",
+      "user": "Nessuna dotazione attualmente in uso a questo utente.",
+      "location": "Nessuna dotazione attualmente presente in questa sede."
+    },
+    "errors": {
+      "permissionDenied": "Non disponi dell'autorizzazione per visualizzare la dotazione in uso."
+    },
+    "sheet": {
+      "title": "Dotazione in uso — {{name}}",
+      "fallbackTitle": "Dotazione in uso",
+      "back": "Indietro",
+      "previewCaption": "Riepilogo stampabile della dotazione in uso",
+      "direct": "Diretta",
+      "holderKinds": {
+        "contact": "Contatto",
+        "user": "Utente MSP",
+        "location": "Sede cliente"
+      },
+      "fields": {
+        "holderType": "Tipo di detentore",
+        "client": "Cliente",
+        "email": "Posta elettronica",
+        "address": "Indirizzo",
+        "generatedAt": "Generato il"
+      },
+      "sections": {
+        "components": "Componenti (installati negli asset in uso)"
+      },
+      "columns": {
+        "assetName": "Nome",
+        "assetTag": "Etichetta asset",
+        "type": "Tipo",
+        "serialNumber": "Numero di serie",
+        "status": "Stato",
+        "checkedOut": "Assegnato il",
+        "dueDate": "Data di restituzione",
+        "notes": "Note",
+        "licenseName": "Licenza",
+        "manufacturer": "Produttore",
+        "expiration": "Scadenza",
+        "heldVia": "Tramite",
+        "accessoryName": "Accessorio",
+        "quantity": "Quantità",
+        "originLocation": "Magazzino di origine",
+        "componentName": "Componente",
+        "installedInAsset": "Installato nell'asset"
+      },
+      "empty": {
+        "assets": "Nessun asset attualmente in uso.",
+        "licenseSeats": "Nessuna postazione licenza attualmente in uso.",
+        "accessories": "Nessun accessorio attualmente in uso.",
+        "components": "Nessun componente installato negli asset in uso."
+      }
+    },
+    "heldBy": "In carico a"
+  },
+  "licenses": {
+    "title": "Licenze",
+    "mspInternal": "Interna MSP",
+    "loading": "Caricamento della licenza...",
+    "backToList": "Tutte le licenze",
+    "search": "Cerca licenze",
+    "empty": "Nessuna licenza trovata.",
+    "noExpiry": "Nessuna scadenza",
+    "yes": "Sì",
+    "no": "No",
+    "seatsUsedTitle": "{{used}} postazioni su {{total}} in uso",
+    "filters": {
+      "client": "Cliente"
+    },
+    "columns": {
+      "name": "Licenza",
+      "client": "Cliente",
+      "seats": "Postazioni",
+      "expires": "Scade il",
+      "actions": "Azioni"
+    },
+    "expiry": {
+      "expired": "Scaduta",
+      "expiringSoon": "In scadenza"
+    },
+    "actions": {
+      "create": "Crea licenza",
+      "edit": "Modifica",
+      "delete": "Elimina",
+      "cancel": "Annulla",
+      "checkOutSeat": "Assegna postazione",
+      "checkInSeat": "Riconsegna"
+    },
+    "errors": {
+      "deleteFailed": "Impossibile eliminare la licenza.",
+      "loadFailed": "Impossibile caricare le licenze.",
+      "seatsLoadFailed": "Impossibile caricare i titolari delle postazioni."
+    },
+    "delete": {
+      "title": "Elimina licenza",
+      "message": "Eliminare «{{name}}»? L’operazione non può essere annullata. Le licenze con postazioni assegnate non possono essere eliminate."
+    },
+    "toast": {
+      "created": "Licenza creata",
+      "updated": "Licenza aggiornata",
+      "deleted": "Licenza eliminata",
+      "seatCheckedOut": "Postazione assegnata",
+      "seatCheckedIn": "Postazione riconsegnata"
+    },
+    "form": {
+      "createTitle": "Crea licenza",
+      "editTitle": "Modifica licenza",
+      "create": "Crea licenza",
+      "save": "Salva modifiche",
+      "saving": "Salvataggio...",
+      "name": "Nome della licenza",
+      "client": "Cliente",
+      "clientPlaceholder": "Interna MSP (nessun cliente)",
+      "seats": "Postazioni",
+      "manufacturer": "Produttore",
+      "vendor": "Fornitore",
+      "noVendor": "Nessun fornitore",
+      "licensedToName": "Intestata a (nome)",
+      "licensedToEmail": "Intestata a (e-mail)",
+      "purchaseDate": "Data di acquisto",
+      "orderNumber": "Numero d’ordine",
+      "purchaseCost": "Costo di acquisto",
+      "currency": "Valuta",
+      "expirationDate": "Data di scadenza",
+      "reassignable": "Le postazioni possono essere riassegnate (riconsegnate)",
+      "notes": "Note",
+      "productKey": "Chiave del prodotto",
+      "newProductKey": "Sostituisci la chiave del prodotto (lascia vuoto per mantenerla)",
+      "currentKey": "Chiave del prodotto attuale:",
+      "removeKey": "Rimuovi la chiave del prodotto memorizzata",
+      "errors": {
+        "nameRequired": "Inserisci un nome per la licenza.",
+        "seatsInvalid": "Il numero di postazioni deve essere un numero intero di almeno 1.",
+        "saveFailed": "Impossibile salvare la licenza."
+      }
+    },
+    "productKey": {
+      "reveal": "Mostra",
+      "hide": "Nascondi",
+      "none": "Nessuna chiave del prodotto memorizzata",
+      "revealFailed": "Impossibile mostrare la chiave del prodotto."
+    },
+    "fields": {
+      "seats": "Postazioni",
+      "expires": "Scade il",
+      "reassignable": "Riassegnabile",
+      "purchaseCost": "Costo di acquisto",
+      "manufacturer": "Produttore",
+      "vendor": "Fornitore",
+      "software": "Software",
+      "orderNumber": "Numero d’ordine",
+      "purchaseDate": "Data di acquisto",
+      "licensedTo": "Intestata a",
+      "productKey": "Chiave del prodotto",
+      "notes": "Note"
+    },
+    "seatTable": {
+      "title": "Titolari delle postazioni",
+      "holder": "Titolare",
+      "checkedOut": "Assegnata il",
+      "expectedCheckin": "Riconsegna prevista",
+      "note": "Nota",
+      "actions": "Azioni",
+      "empty": "Nessuna postazione è assegnata.",
+      "consumedNote": "Questa licenza non è riassegnabile: una postazione viene consumata quando è assegnata e non può essere riconsegnata."
+    },
+    "checkOut": {
+      "title": "Assegna postazione",
+      "submit": "Assegna postazione",
+      "noSeatsTooltip": "Tutte le postazioni sono assegnate. Riconsegna prima una postazione.",
+      "errors": {
+        "holderKind": "Le postazioni possono essere assegnate solo a un contatto, un utente o un asset."
+      }
+    },
+    "checkIn": {
+      "title": "Riconsegna postazione",
+      "submit": "Riconsegna postazione",
+      "submitting": "Riconsegna in corso...",
+      "summary": "Riconsegna una postazione della licenza {{license}}.",
+      "summaryWithHolder": "Riconsegna la postazione della licenza {{license}} assegnata a {{holder}}.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Nota di riconsegna facoltativa",
+      "errors": {
+        "failed": "Impossibile riconsegnare la postazione."
+      }
+    },
+    "assetCard": {
+      "title": "Postazioni licenza",
+      "checkedOut": "Assegnata il {{date}}",
+      "expectedCheckin": "da riconsegnare il {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Catena di custodia",
+    "empty": "Nessuna attività di custodia registrata per questo asset.",
+    "loadError": "Impossibile caricare la catena di custodia.",
+    "showAll": "Mostra tutto ({{count}})",
+    "showLess": "Mostra meno",
+    "holder": "Detentore: {{name}}",
+    "location": "Posizione: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Da {{name}}",
+    "sources": {
+      "approval": "Approvazione",
+      "checkout": "Consegna in uso",
+      "acceptance": "Accettazione",
+      "receiving": "Ricezione",
+      "custody": "Custodia",
+      "delivery": "Consegna",
+      "staging": "Predisposizione"
+    },
+    "kinds": {
+      "checkout_requested": "Uscita richiesta",
+      "checkout_approved": "Uscita approvata",
+      "checkout_rejected": "Uscita rifiutata",
+      "checked_out": "Dato in uso",
+      "checked_in": "Restituito",
+      "checkin_requested": "Restituzione richiesta",
+      "acceptance_requested": "Accettazione richiesta",
+      "acceptance_accepted": "Accettazione confermata",
+      "acceptance_declined": "Accettazione rifiutata",
+      "acceptance_cancelled": "Richiesta di accettazione annullata",
+      "received": "Ricevuto in custodia",
+      "custody_opened": "Custodia aperta",
+      "custody_closed": "Custodia chiusa",
+      "custody_moved": "Spostato",
+      "custody_handed_off": "Passato di mano",
+      "custody_shipped": "Spedito",
+      "custody_returned": "Restituito",
+      "delivered": "Consegnato",
+      "deployed": "Distribuito",
+      "staging_reserved": "Riservato per la predisposizione del progetto",
+      "staging_staged": "Predisposto",
+      "staging_installed": "Installato dalla predisposizione",
+      "staging_released": "Rilasciato dalla predisposizione"
     }
   }
 }

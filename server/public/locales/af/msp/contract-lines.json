@@ -1,0 +1,865 @@
+{
+  "common": {
+    "actions": {
+      "add": "Voeg by",
+      "cancel": "Kanselleer",
+      "configure": "Stel op",
+      "delete": "Skrap",
+      "edit": "Wysig",
+      "openMenu": "Maak kieslys oop",
+      "remove": "Verwyder",
+      "reset": "Stel terug",
+      "save": "Stoor",
+      "saveChanges": "Stoor wysigings",
+      "saveChangesDirty": "Stoor wysigings *",
+      "saving": "Stoor tans..."
+    },
+    "errors": {
+      "errorWithMessage": "Fout: {{message}}"
+    },
+    "labels": {
+      "no": "Nee",
+      "yes": "Ja"
+    },
+    "moneyPlaceholder": "0,00",
+    "notAvailable": "Nie beskikbaar nie",
+    "tryAgain": "Probeer weer.",
+    "validation": {
+      "prefix": "Stel asseblief die volgende reg:"
+    }
+  },
+  "configuration": {
+    "fixed": {
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "billingTiming": {
+          "options": {
+            "advance": "Vooruit – faktureer aan die begin van die tydperk",
+            "arrears": "Agterna – faktureer ná afloop van die tydperk"
+          }
+        },
+        "billingTimingHelp": "By vooruitfakturering word die komende tydperk aan die begin van elke siklus gefaktureer.",
+        "billingTimingLabel": "Faktureringstydstip *",
+        "billingTimingPlaceholder": "Kies faktureringstydstip",
+        "cadenceOwner": {
+          "description": "Kies watter skedule die dienstydperke vir hierdie herhalende reël bepaal.",
+          "label": "Grondslag vir die faktureringskedule",
+          "options": {
+            "client": {
+              "description": "Gebruik die kliënt se faktureringskalender sodat hierdie herhalende reël by die kliënt se gewone faktureringskedule aansluit.",
+              "label": "Faktureer volgens die kliënt se faktureringskedule"
+            },
+            "contract": {
+              "description": "Gebruik die datums wat op hierdie kontrakreël se eie begindatum gebaseer is. Die kontrakskedule ondersteun tans maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering van herhalende reëls.",
+              "label": "Faktureer volgens die kontrak se begindatum"
+            }
+          }
+        },
+        "description": "Gee die kontrakreël ’n naam en kies hoe dit by verstek gefaktureer moet word.",
+        "heading": "Basiese kontrakreëlbesonderhede",
+        "invoiceLineDescriptionHelp": "Hierdie teks verskyn woordeliks op die faktuurreël vir die vaste fooi. Laat die veld leeg om die kontrakreëlnaam te gebruik.",
+        "invoiceLineDescriptionLabel": "Beskrywing van faktuurreël",
+        "invoiceLineDescriptionPlaceholder": "bv. Maandelikse onderhoud van die telefoonstelsel volgens die ooreenkoms van 2019",
+        "nameLabel": "Kontrakreëlnaam *",
+        "namePlaceholder": "bv. Bestuurde ondersteuning – Goud",
+        "invoiceLineSubtitleLabel": "Subtitel van faktuurreël",
+        "invoiceLineSubtitlePlaceholder": "bv. Bestuurde eindpunt- en rugsteundienste",
+        "invoiceLineSubtitleHelp": "Wanneer hierdie vaste reël op ’n faktuur verskyn, word die subtitel in ’n ligter kleur op ’n tweede reël onder die titel gewys."
+      },
+      "cardTitle": "Wysig kontrakreël: {{name}} (vas)",
+      "errors": {
+        "contractLineNotFoundOrInvalidType": "Die kontrakreël is nie gevind nie of die tipe is ongeldig.",
+        "failedToLoadContractLineConfiguration": "Die kontrakreël se opstelling kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLine": "Die kontrakreël kon nie gestoor word nie.",
+        "invalidContractLineTypeOrNotFound": "Die kontrakreëltipe is ongeldig of die kontrakreël is nie gevind nie."
+      },
+      "services": {
+        "associatedCardTitle": "Gekoppelde dienste"
+      },
+      "settings": {
+        "adjustForPartialPeriodsHelp": "Aktiveer dit om die herhalende fooi volgens die gedekte gedeelte van die dienstydperk aan te pas as die kontrak binne dié tydperk begin of eindig.",
+        "adjustForPartialPeriodsLabel": "Pas aan vir gedeeltelike tydperke",
+        "baseRateHelp": "Die totale herhalende bedrag vir alle dienste teen ’n vaste fooi",
+        "baseRateLabel": "Herhalende basistarief *",
+        "billingCycleAlignment": {
+          "options": {
+            "end": "Einde van faktureringsiklus",
+            "prorated": "Proporsionele dekking",
+            "start": "Begin van faktureringsiklus"
+          }
+        },
+        "billingCycleAlignmentLabel": "Belyning met faktureringsiklus",
+        "billingCycleAlignmentPlaceholder": "Kies belyning",
+        "description": "Stel die herhalende basistarief in en kies of die bedrag vir gedeeltelike dekking aangepas moet word. Sodra die reël aktief is, kan u die toedelings per diens verfyn.",
+        "heading": "Instellings vir vaste fooi"
+      },
+      "validation": {
+        "baseRateRequiredForFixedLines": "’n Basistarief word vir vaste reëls vereis.",
+        "billingFrequency": "Faktureringsfrekwensie",
+        "contractLineName": "Kontrakreëlnaam",
+        "contractLineType": "Kontrakreëltipe"
+      }
+    },
+    "hourly": {
+      "actions": {
+        "saveConfiguration": "Stoor opstelling"
+      },
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "cardTitle": "Wysig kontrakreël: {{name}} (per uur)",
+        "description": "Gee die kontrakreël ’n naam en kies hoe dit by verstek gefaktureer moet word.",
+        "heading": "Basiese kontrakreëlbesonderhede",
+        "nameLabel": "Kontrakreëlnaam *",
+        "namePlaceholder": "bv. Ondersteuning volgens tyd en materiaal",
+        "validation": {
+          "billingFrequency": "Faktureringsfrekwensie",
+          "contractLineName": "Kontrakreëlnaam"
+        }
+      },
+      "errors": {
+        "cannotSaveValidationErrors": "Die kontrakreël kan weens valideringsfoute in die algemene instellings nie gestoor word nie.",
+        "contractLineNotFoundOrInvalidType": "Die kontrakreël is nie gevind nie of die tipe is ongeldig.",
+        "failedToLoadPlanConfiguration": "Die plan se opstelling kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLine": "Die kontrakreël kon nie gestoor word nie.",
+        "failedToSavePlanWideConfiguration": "Die opstelling vir die hele plan kon nie gestoor word nie: {{message}}",
+        "failedToSaveServiceConfiguration": "Die diensopstelling kon nie gestoor word nie: {{message}}",
+        "invalidPlanTypeOrNotFound": "Die plantipe is ongeldig of die plan is nie gevind nie."
+      },
+      "planWideSettings": {
+        "afterHours": {
+          "enableLabel": "Aktiveer tariefvermenigvuldiger vir werk ná ure",
+          "multiplierHelp": "Vermenigvuldiger vir werk buite besigheidsure (bv. 1,5×).",
+          "multiplierLabel": "Vermenigvuldiger vir werk ná ure",
+          "multiplierPlaceholder": "1,5",
+          "tooltip": "Pas ’n vermenigvuldiger op die standaarduurtarief toe vir werk buite die vasgestelde besigheidsure. U moet eers “Besigheidsure” opstel."
+        },
+        "overtime": {
+          "enableLabel": "Aktiveer oortydtariewe",
+          "rateHelp": "Die tarief wat geld sodra die drempel oorskry word.",
+          "thresholdHelp": "Die aantal ure voordat die oortydtarief geld.",
+          "thresholdLabel": "Oortyddrempel (ure per tydperk)",
+          "thresholdPlaceholder": "40",
+          "tooltip": "Pas ’n ander tarief toe wanneer die totale aantal ure wat in die kontrakreël se faktureringstydperk gewerk is, die vasgestelde drempel oorskry."
+        },
+        "trigger": "Uurtariefinstellings vir die kontrakreël (oortyd en werk ná ure)"
+      },
+      "services": {
+        "cardTitle": "Dienstariewe en instellings",
+        "emptyState": "Geen dienste is tans aan hierdie kontrakreël gekoppel nie.",
+        "fallbackServiceName": "Diens-ID: {{id}}",
+        "manageCardTitle": "Bestuur dienste vir die kontrakreël",
+        "nonHourlyServiceMessage": "U kan nie spesifieke uurtariewe vir hierdie diens (faktureringsmetode: {{method}}) op dié plan instel nie."
+      },
+      "validation": {
+        "afterHoursMultiplierMinOne": "Die vermenigvuldiger vir werk ná ure moet minstens 1 wees.",
+        "overtimeRateNonNegative": "Die oortydtarief kan nie negatief wees nie.",
+        "overtimeThresholdNonNegative": "Die oortyddrempel kan nie negatief wees nie."
+      }
+    },
+    "usage": {
+      "actions": {
+        "saveAllConfigurations": "Stoor alle opstellings"
+      },
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "cardTitle": "Wysig kontrakreël: {{name}} (verbruik)",
+        "description": "Gee die kontrakreël ’n naam en kies hoe dit by verstek gefaktureer moet word.",
+        "heading": "Basiese kontrakreëlbesonderhede",
+        "nameLabel": "Kontrakreëlnaam *",
+        "namePlaceholder": "bv. Verbruiksgebaseerde dienste",
+        "validation": {
+          "billingFrequency": "Faktureringsfrekwensie",
+          "contractLineName": "Kontrakreëlnaam"
+        }
+      },
+      "errors": {
+        "failedToLoadPlanServicesOrConfigurations": "Die plan se dienste of opstellings kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLine": "Die kontrakreël kon nie gestoor word nie.",
+        "failedToSaveOneOrMoreServiceConfigurations": "Een of meer diensopstellings kon nie gestoor word nie. Gaan die besonderhede na en probeer weer.",
+        "invalidPlanTypeOrNotFound": "Die plantipe is ongeldig of die plan is nie gevind nie.",
+        "noChangesDetected": "Daar is geen wysigings om te stoor nie.",
+        "validationErrorDetails": "Valideringsfout: {{details}}",
+        "validationErrorsInModifiedServices": "Die gewysigde dienste kan weens valideringsfoute nie gestoor word nie."
+      },
+      "services": {
+        "emptyStateWithHelper": "Geen dienste is tans aan hierdie kontrakreël gekoppel nie. Voeg dienste hieronder by om hul pryse in te stel.",
+        "fallbackServiceName": "Diens-ID: {{id}}",
+        "loadingConfiguration": "Laai opstelling...",
+        "manageCardTitle": "Bestuur dienste vir die kontrakreël",
+        "pricingCardTitle": "Dienspryse",
+        "summary": {
+          "defaultUnit": "eenheid",
+          "loading": "Laai tans...",
+          "notSet": "Nie ingestel nie",
+          "ratePerUnit": "{{rate}} / {{unit}}",
+          "tieredPricing": "Getrapte pryse (aantal vlakke: {{count}})"
+        }
+      },
+      "validation": {
+        "baseRateNonNegative": "Die basistarief kan nie negatief wees nie.",
+        "baseRateRequiredWhenTieredOff": "’n Basistarief word vereis wanneer getrapte pryse gedeaktiveer is.",
+        "firstTierStartsAtZero": "Die eerste vlak moet by 0 begin.",
+        "minimumUsageNonNegative": "Die minimumverbruik kan nie negatief wees nie.",
+        "onlyLastTierUnlimited": "Slegs die laaste vlak mag sonder ’n bogrens wees.",
+        "tierGap": "Daar is ’n gaping tussen vlak {{tier1}} en vlak {{tier2}}.",
+        "tierOverlap": "Vlak {{tier1}} oorvleuel met vlak {{tier2}}.",
+        "tierRatesNonNegative": "Die tariewe per vlak kan nie negatief wees nie.",
+        "tiersRequiredWhenTieredOn": "Minstens een vlak word vereis wanneer getrapte pryse geaktiveer is.",
+        "tierUpperBound": "Vlak {{tier}}: Die bogrens moet groter as of gelyk aan die ondergrens wees.",
+        "unitOfMeasureRequired": "’n Maateenheid word vereis."
+      }
+    }
+  },
+  "dialog": {
+    "actions": {
+      "cancel": "Kanselleer",
+      "createPreset": "Skep voorafinstelling",
+      "saving": "Stoor tans...",
+      "updatePreset": "Werk voorafinstelling by"
+    },
+    "basics": {
+      "billingFrequencyLabel": "Faktureringsfrekwensie *",
+      "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+      "billingTiming": {
+        "options": {
+          "advance": "Vooruit – faktureer aan die begin van die tydperk",
+          "arrears": "Agterna – faktureer ná afloop van die tydperk"
+        }
+      },
+      "billingTimingLabel": "Faktureringstydstip *",
+      "billingTimingPlaceholder": "Kies faktureringstydstip",
+      "description": "Skep ’n herbruikbare sjabloon wat u vinnig by kontrakte of kontraksjablone kan voeg. Stel die faktureringsmodel, dienste en verstektariewe in wat gekopieer word wanneer u hierdie voorafinstelling gebruik.",
+      "heading": "Basiese besonderhede van die voorafinstelling",
+      "nameLabel": "Naam van die voorafinstelling *",
+      "namePlaceholder": "bv. Bestuurde ondersteuning – Goud"
+    },
+    "billingModel": {
+      "cards": {
+        "fixed": {
+          "description": "Hef elke faktureringstydperk ’n vaste bedrag.",
+          "title": "Vaste fooi"
+        },
+        "hourly": {
+          "description": "Faktureer volgens goedgekeurde tydinskrywings en bykomende uurtariefreëls.",
+          "title": "Per uur"
+        },
+        "usage": {
+          "description": "Faktureer vir eenhede wat gebruik is, soos toestelle of lisensies.",
+          "title": "Verbruiksgebaseer"
+        }
+      },
+      "description": "Kies hoe hierdie aanbod gefaktureer moet word. Sodra die reël geskep is, kan u dienste en bykomende faktureringsreëls daaraan koppel.",
+      "heading": "Kies ’n faktureringsmodel *",
+      "timingHelp": {
+        "fixed": "By vooruitfakturering word die komende tydperk aan die begin van die siklus gefaktureer.",
+        "nonFixed": "Kontrakreëls wat op ure of verbruik gebaseer is, word altyd agterna gefaktureer."
+      }
+    },
+    "common": {
+      "moneyPlaceholder": "0,00",
+      "quantity": "Hoeveelheid"
+    },
+    "errors": {
+      "saveFailed": "Die voorafinstelling vir kontrakreëls kon nie gestoor word nie."
+    },
+    "fixed": {
+      "addItem": "Voeg item by",
+      "adjustForPartialPeriodsHelp": "As dit geaktiveer is en die kontrak binne ’n dienstydperk begin of eindig, word die herhalende fooi aangepas volgens die gedeelte wat gedek word.",
+      "adjustForPartialPeriodsLabel": "Pas aan vir gedeeltelike tydperke",
+      "alertBody": "Die basistarief van die kontrakreël is die bedrag wat gefaktureer word. U kan ook produkte hier koppel. Produkte word per eenheid gefaktureer. By dienste teen ’n vaste fooi word die hoeveelhede slegs gebruik om belasting toe te deel.",
+      "alertTitle": "Dienste teen ’n vaste fooi:",
+      "baseRateHelp": "Voorgestelde herhalende fooi vir alle dienste teen ’n vaste fooi. U kan dit verander wanneer u hierdie voorafinstelling by ’n kontrak voeg.",
+      "baseRateLabel": "Herhalende basistarief (opsioneel)",
+      "description": "Stel dienste op wat teen ’n vaste herhalende tarief gefaktureer word, ongeag verbruik.",
+      "emptyState": "Nog geen items teen ’n vaste fooi bygevoeg nie. Klik hierbo op “Voeg item by” om te begin.",
+      "heading": "Dienste teen ’n vaste fooi",
+      "itemLabel": "Item {{index}}",
+      "selectItemPlaceholder": "Kies ’n item",
+      "servicesAndProducts": "Dienste en produkte",
+      "recurringQuantity": "Herhalende hoeveelheid",
+      "unitRateOptional": "Opsioneel. As u die veld vir die eenheidstarief leeg laat, word die diens se katalogusprys in die kliënt se geldeenheid gebruik wanneer ’n kontrakreël uit hierdie voorafinstelling geskep word.",
+      "alertUnits": "Kies prysbepaling volgens herhalende hoeveelheid om ’n diens per gebruikersplek of eenheid te faktureer. Die bedrag vir elke tydperk is die hoeveelheid × die eenheidstarief. Dit vorm nie deel van die basistarief nie."
+    },
+    "hourly": {
+      "addHourlyService": "Voeg diens per uur by",
+      "alertBody": "Hierdie dienste word volgens die werklike aangetekende tyd gefaktureer. Die tydsduur van elke tydinskrywing word met die uurtarief vermenigvuldig om die faktuurbedrag te bereken.",
+      "alertTitle": "Wat is dienste per uur?",
+      "description": "Stel dienste op wat volgens aangetekende tyd gefaktureer word. Dit is ideaal vir werk wat volgens tyd en materiaal (T&M) gefaktureer word.",
+      "emptyState": "Nog geen dienste per uur bygevoeg nie. Klik hierbo op “Voeg diens per uur by” om te begin.",
+      "enterHourlyRate": "Voer uurtarief in",
+      "heading": "Dienste per uur",
+      "hourlyRateLabel": "Uurtarief",
+      "hourlyRateSummary": "{{rate}}/uur",
+      "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
+      "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
+      "minutesPlaceholder": "15",
+      "recommendBucketLabel": "Beveel ’n urepoel aan",
+      "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
+      "roundUpToNearestLabel": "Interval vir afronding na bo (minute)",
+      "selectServicePlaceholder": "Kies ’n diens",
+      "serviceLabel": "Diens {{index}}",
+      "servicesHeading": "Dienste per uur"
+    },
+    "title": {
+      "add": "Voeg voorafinstelling vir kontrakreëls by",
+      "edit": "Wysig voorafinstelling vir kontrakreëls"
+    },
+    "usage": {
+      "addUsageService": "Voeg verbruiksgebaseerde diens by",
+      "alertBody": "Hierdie dienste word volgens werklike of gemete verbruik gefaktureer. Die aantal eenhede wat verbruik is, word met die eenheidstarief vermenigvuldig om die faktuurbedrag te bereken.",
+      "alertTitle": "Wat is verbruiksgebaseerde dienste?",
+      "defaultUnit": "eenheid",
+      "defaultUnits": "eenhede",
+      "description": "Stel dienste op wat volgens verbruik gefaktureer word.",
+      "emptyState": "Nog geen verbruiksgebaseerde dienste bygevoeg nie. Klik hierbo op “Voeg verbruiksgebaseerde diens by” om te begin.",
+      "enterUnitRate": "Voer eenheidstarief in",
+      "heading": "Verbruiksgebaseerde dienste",
+      "ratePerUnitLabel": "Tarief per eenheid",
+      "rateSummary": "{{rate}}/{{unit}}",
+      "recommendBucketLabel": "Beveel ’n verbruikspoel aan",
+      "searchServicesPlaceholder": "Soek dienste...",
+      "serviceLabel": "Diens {{index}}",
+      "servicesHeading": "Verbruiksgebaseerde dienste",
+      "unitOfMeasureHelp": "bv. GB, API-oproep, transaksie",
+      "unitOfMeasureLabel": "Maateenheid",
+      "unitOfMeasurePlaceholder": "bv. GB, API-oproep, gebruiker"
+    },
+    "validation": {
+      "billingFrequencyRequired": "’n Faktureringsfrekwensie word vereis.",
+      "contractLineTypeRequired": "’n Kontrakreëltipe word vereis.",
+      "fixedServiceRequired": "Minstens een diens teen ’n vaste fooi of een produk word vereis.",
+      "hourlyRateRequired": "Diens {{index}}: ’n Uurtarief word vereis.",
+      "hourlyServiceRequired": "Minstens een diens per uur word vereis.",
+      "nameRequired": "Gee die voorafinstelling vir kontrakreëls ’n naam.",
+      "prefix": "Stel asseblief die volgende reg:",
+      "serviceSelectRequired": "Diens {{index}}: Kies ’n diens.",
+      "unitOfMeasureRequired": "Diens {{index}}: ’n Maateenheid word vereis.",
+      "unitRateRequired": "Diens {{index}}: ’n Eenheidstarief word vereis.",
+      "usageServiceRequired": "Minstens een verbruiksgebaseerde diens word vereis.",
+      "recurringQuantityInvalid": "Diens {{index}}: Die herhalende hoeveelheid moet ’n heelgetal van nul of meer wees."
+    }
+  },
+  "forms": {
+    "bucketConfig": {
+      "labels": {
+        "allowRollover": "Laat toe dat ongebruikte {{units}} oorgedra word",
+        "overageRatePerUnit": "Oorskrydingstarief per {{unit}}",
+        "totalInBucket": "Totale aantal {{units}} in die poel"
+      },
+      "placeholders": {
+        "overageRate": "Voer oorskrydingstarief in",
+        "totalHours": "Voer totale aantal ure in"
+      },
+      "tooltips": {
+        "allowRollover": "As u dit kies, kan ongebruikte {{units}} uit een tydperk in die volgende tydperk gebruik word.",
+        "overageRatePerUnit": "Die tarief vir elke {{unit}} wat bo die ingeslote hoeveelheid gebruik word (bv. $).",
+        "totalInBucket": "Die totale aantal {{units}} wat per faktureringstydperk by hierdie poel ingesluit is."
+      },
+      "units": {
+        "defaultPlural": "eenhede",
+        "defaultSingular": "eenheid"
+      }
+    },
+    "editQuantity": {
+      "dialogTitle": "Wysig dienshoeveelheid",
+      "errors": {
+        "quantityGreaterThanZero": "Die hoeveelheid moet groter as nul wees.",
+        "updateFailed": "Die hoeveelheid kon nie bygewerk word nie."
+      },
+      "helperText": "Laat die veld leeg om die produk se katalogusprys vir hierdie kontrak se geldeenheid te gebruik.",
+      "labels": {
+        "quantity": "Hoeveelheid",
+        "unitPriceOverrideOptional": "Alternatiewe eenheidsprys (opsioneel)"
+      }
+    },
+    "hourlyConfig": {
+      "labels": {
+        "minimumBillableTime": "Minimum faktureerbare tyd (minute)",
+        "roundUpToNearest": "Interval vir afronding na bo (minute)"
+      },
+      "placeholders": {
+        "minutes": "bv. 15"
+      },
+      "tooltips": {
+        "hourlyRate": "Die standaardtarief wat per uur vir hierdie diens gehef word.",
+        "minimumBillableTime": "Die minimum tydsduur in minute wat vir elke tydinskrywing gefaktureer word, ongeag die werklike tydsduur.",
+        "roundUpToNearest": "Tydinskrywings word volgens die ingestelde interval (bv. 15 minute) na bo afgerond. Stel die interval op 1 of 0 om afronding te deaktiveer."
+      },
+      "userTypeRates": {
+        "addNewRateLabel": "Voeg nuwe tarief by",
+        "heading": "Tariewe per gebruikerstipe",
+        "options": {
+          "administrator": "Administrateur",
+          "consultant": "Konsultant",
+          "engineer": "Ingenieur",
+          "projectManager": "Projekbestuurder",
+          "technician": "Tegnikus"
+        },
+        "perHourSuffix": "/uur",
+        "selectTypePlaceholder": "Kies tipe",
+        "tooltip": "Stel verskillende uurtariewe in vir spesifieke tipes gebruikers wat aan hierdie diens werk. Hierdie tariewe vervang die diens se verstekuurtarief.",
+        "userTypeSrLabel": "Gebruikerstipe",
+        "validation": {
+          "duplicateType": "Daar is reeds ’n spesifieke tarief vir hierdie gebruikerstipe.",
+          "selectTypeAndRate": "Kies ’n gebruikerstipe en voer ’n geldige tarief van nul of meer in."
+        }
+      }
+    },
+    "serviceForm": {
+      "errors": {
+        "failedToLoadServiceConfiguration": "Die diensopstelling kon nie gelaai word nie.",
+        "failedToUpdateService": "Die diens kon nie bygewerk word nie.",
+        "missingPlanOrServiceInformation": "Inligting oor die plan of diens ontbreek."
+      },
+      "loading": "Laai diensopstelling...",
+      "title": "Wysig diensopstelling",
+      "effectiveFrom": "Ingangsdatum vir die nuwe hoeveelheid of meting",
+      "effectiveHelp": "Die wysigings tree in werking wanneer die dienstydperk op hierdie datum begin of eindig. Pryse en metings vir vroeëre tydperke bly onveranderd."
+    },
+    "tierEditor": {
+      "actions": {
+        "addTier": "Voeg vlak by"
+      },
+      "aria": {
+        "fromAmount": "Vlak {{tier}} se ondergrens",
+        "rate": "Tarief vir vlak {{tier}}",
+        "removeTier": "Verwyder vlak {{tier}}",
+        "toAmount": "Vlak {{tier}} se bogrens"
+      },
+      "cardTitle": "Prysvlakke",
+      "columns": {
+        "from": "Van ({{unit}})",
+        "ratePerUnit": "Tarief per {{unit}}",
+        "to": "Tot ({{unit}})"
+      },
+      "emptyState": "Geen vlakke is ingestel nie. Klik op “Voeg vlak by”.",
+      "helperText": "Stel die verbruiksreeks en tarief vir elke vlak in. Laat “Tot” vir die laaste vlak leeg om onbeperkte verbruik aan te dui. Die eerste vlak moet by 0 begin. Die vlakke moet sonder gapings of oorvleueling op mekaar volg.",
+      "units": {
+        "defaultPlural": "eenhede",
+        "defaultSingular": "eenheid"
+      },
+      "unlimitedPlaceholder": "Onbeperk"
+    },
+    "usageConfig": {
+      "labels": {
+        "defaultRatePerUnit": "Verstektarief per eenheid",
+        "enableTieredPricing": "Aktiveer getrapte pryse vir {{serviceName}}",
+        "minimumUsage": "Minimumverbruik",
+        "unitOfMeasure": "Maateenheid"
+      },
+      "placeholders": {
+        "minimumUsage": "0",
+        "selectUnit": "Kies eenheid"
+      },
+      "requiredFieldHint": "Dui ’n verpligte veld aan.",
+      "tooltips": {
+        "defaultRatePerUnit": "Tarief per eenheid (geld wanneer getrapte pryse gedeaktiveer is).",
+        "minimumUsage": "Minimum aantal faktureerbare eenhede per tydperk.",
+        "unitOfMeasure": "bv. GB, gebruiker, toestel."
+      },
+      "catalogUnitPrecedence": "Die maateenheid in die katalogus geniet voorrang bo die eenheid in hierdie verbruiksopstelling."
+    }
+  },
+  "list": {
+    "actions": {
+      "addContractLine": "Voeg kontrakreël by"
+    },
+    "columns": {
+      "actions": "Aksies",
+      "billingFrequency": "Faktureringsfrekwensie",
+      "contractLineName": "Kontrakreëlnaam",
+      "contractLineType": "Kontrakreëltipe",
+      "isCustom": "Pasgemaak"
+    },
+    "deleteDialog": {
+      "defaultEntityName": "hierdie kontrakreël"
+    },
+    "errors": {
+      "failedToAddContractLineService": "Die diens kon nie by die kontrakreël gevoeg word nie.",
+      "failedToDeleteContractLine": "Die kontrakreël kon nie geskrap word nie.",
+      "failedToFetchContractLines": "Die kontrakreëls kon nie gelaai word nie.",
+      "failedToFetchContractLineServices": "Die dienste vir die kontrakreël kon nie gelaai word nie.",
+      "failedToRemoveContractLineService": "Die diens kon nie van die kontrakreël verwyder word nie.",
+      "failedToUpdateContractLineService": "Die diens op die kontrakreël kon nie bygewerk word nie.",
+      "failedToValidateDeletion": "Daar kon nie bevestig word of die kontrakreël geskrap mag word nie. Probeer weer.",
+      "unknownErrorFetchingServiceTypes": "’n Onbekende fout het voorgekom toe die dienstipes gelaai is."
+    },
+    "heading": "Kontrakreëls",
+    "planServices": {
+      "actions": {
+        "addService": "Voeg diens by"
+      },
+      "columns": {
+        "actions": "Aksies",
+        "customRate": "Pasgemaakte tarief",
+        "quantity": "Hoeveelheid",
+        "serviceName": "Diensnaam",
+        "unitOfMeasure": "Maateenheid"
+      },
+      "emptyStateSelectContractLine": "Kies ’n kontrakreël om die dienste daarvan te bestuur.",
+      "heading": "Dienste op die plan",
+      "selectServicePlaceholder": "Kies diens...",
+      "servicesFor": "Dienste vir {{name}}"
+    },
+    "toast": {
+      "contractLineDeletedSuccessfully": "Die kontrakreël is suksesvol geskrap."
+    }
+  },
+  "overview": {
+    "actions": {
+      "addContractLinePreset": "Voeg voorafinstelling by"
+    },
+    "columns": {
+      "actions": "Aksies",
+      "billingFrequency": "Faktureringsfrekwensie",
+      "contractLineName": "Kontrakreëlnaam",
+      "contractLineType": "Kontrakreëltipe"
+    },
+    "errors": {
+      "failedToFetchContractLinePresets": "Die voorafinstellings vir kontrakreëls kon nie gelaai word nie.",
+      "unexpectedDeleteError": "’n Onverwagte fout het voorgekom toe die voorafinstelling vir kontrakreëls geskrap is."
+    },
+    "filters": {
+      "searchPlaceholder": "Soek voorafinstellings vir kontrakreëls",
+      "type": {
+        "allTypes": "Alle tipes",
+        "selectTypePlaceholder": "Kies tipe"
+      }
+    },
+    "heading": "Voorafinstellings vir kontrakreëls",
+    "loading": "Laai voorafinstellings vir kontrakreëls...",
+    "toast": {
+      "contractLinePresetDeletedSuccessfully": "Die voorafinstelling vir kontrakreëls is suksesvol geskrap."
+    }
+  },
+  "preset": {
+    "fixed": {
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "description": "Gee die voorafinstelling vir kontrakreëls ’n naam en kies hoe die reëls by verstek gefaktureer moet word.",
+        "heading": "Basiese besonderhede van die voorafinstelling",
+        "nameLabel": "Naam van die voorafinstelling *",
+        "namePlaceholder": "bv. Bestuurde ondersteuning – Goud"
+      },
+      "cardTitle": "Wysig voorafinstelling vir kontrakreëls: {{name}} (vas)",
+      "errors": {
+        "contractLineNotFoundOrInvalidType": "Die kontrakreël is nie gevind nie of die tipe is ongeldig.",
+        "failedToLoadContractLinePresetConfiguration": "Die opstelling van die voorafinstelling vir kontrakreëls kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLinePreset": "Die voorafinstelling vir kontrakreëls kon nie gestoor word nie.",
+        "invalidContractLinePresetTypeOrNotFound": "Die tipe voorafinstelling vir kontrakreëls is ongeldig of die voorafinstelling is nie gevind nie."
+      },
+      "services": {
+        "associatedCardTitle": "Gekoppelde dienste"
+      },
+      "settings": {
+        "adjustForPartialPeriodsHelp": "Aktiveer dit om die herhalende fooi volgens die gedekte gedeelte van die dienstydperk aan te pas as die kontrak binne dié tydperk begin of eindig.",
+        "adjustForPartialPeriodsLabel": "Pas aan vir gedeeltelike tydperke",
+        "baseRateHelp": "Voorgestelde herhalende fooi vir alle dienste teen ’n vaste fooi. U kan dit verander wanneer u hierdie voorafinstelling by ’n kontrak voeg.",
+        "baseRateLabel": "Herhalende basistarief (opsioneel)",
+        "billingCycleAlignment": {
+          "options": {
+            "end": "Einde van faktureringsiklus",
+            "prorated": "Proporsionele dekking",
+            "start": "Begin van faktureringsiklus"
+          }
+        },
+        "billingCycleAlignmentLabel": "Belyning met faktureringsiklus",
+        "billingCycleAlignmentPlaceholder": "Kies belyning",
+        "billingTiming": {
+          "options": {
+            "advance": "Vooruit – faktureer aan die begin van die tydperk",
+            "arrears": "Agterna – faktureer ná afloop van die tydperk"
+          }
+        },
+        "billingTimingHelp": "Wanneer u hierdie voorafinstelling na ’n herhalende reël kopieer, bly die keuse tussen die kliënt se skedule en die kontrak se skedule behoue. Die faktureringstydstip bepaal steeds of die reël aan die begin of einde van elke gedekte tydperk gefaktureer word.",
+        "billingTimingLabel": "Faktureringstydstip",
+        "billingTimingPlaceholder": "Kies faktureringstydstip",
+        "description": "Stel die herhalende basistarief in en kies of die bedrag vir gedeeltelike dekking aangepas moet word. Sodra die reël aktief is, kan u die toedelings per diens verfyn.",
+        "heading": "Instellings vir vaste fooi"
+      },
+      "validation": {
+        "billingFrequency": "Faktureringsfrekwensie",
+        "contractLinePresetName": "Naam van die voorafinstelling",
+        "contractLineType": "Kontrakreëltipe"
+      }
+    },
+    "hourly": {
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "cardTitle": "Wysig voorafinstelling vir kontrakreëls: {{name}} (per uur)",
+        "description": "Gee die voorafinstelling vir kontrakreëls ’n naam en kies hoe die reëls by verstek gefaktureer moet word.",
+        "heading": "Basiese besonderhede van die voorafinstelling",
+        "minimumBillableTimeHelp": "Met ’n minimum van byvoorbeeld 15 minute word alle korter tydinskrywings tot 15 minute na bo afgerond.",
+        "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
+        "minutesPlaceholder": "bv. 15",
+        "nameLabel": "Naam van die voorafinstelling *",
+        "namePlaceholder": "bv. Ondersteuning volgens tyd en materiaal",
+        "roundUpToNearestHelp": "Met ’n interval van byvoorbeeld 15 minute word tydinskrywings tot die volgende kwartier na bo afgerond.",
+        "roundUpToNearestLabel": "Interval vir afronding na bo (minute)",
+        "validation": {
+          "billingFrequency": "Faktureringsfrekwensie",
+          "contractLinePresetName": "Naam van die voorafinstelling"
+        }
+      },
+      "errors": {
+        "cannotSaveValidationErrors": "Die voorafinstelling vir kontrakreëls kan weens valideringsfoute in die algemene instellings nie gestoor word nie.",
+        "contractLineNotFoundOrInvalidType": "Die kontrakreël is nie gevind nie of die tipe is ongeldig.",
+        "failedToLoadPlanConfiguration": "Die plan se opstelling kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLinePreset": "Die voorafinstelling vir kontrakreëls kon nie gestoor word nie.",
+        "failedToSavePlanWideConfiguration": "Die opstelling vir die hele plan kon nie gestoor word nie: {{message}}",
+        "failedToSaveServiceConfiguration": "Die diensopstelling kon nie gestoor word nie: {{message}}",
+        "invalidPlanTypeOrNotFound": "Die plantipe is ongeldig of die plan is nie gevind nie."
+      },
+      "services": {
+        "manageCardTitle": "Bestuur dienste in die voorafinstelling vir kontrakreëls"
+      },
+      "validation": {
+        "afterHoursMultiplierMinOne": "Die vermenigvuldiger vir werk ná ure moet minstens 1 wees.",
+        "overtimeRateNonNegative": "Die oortydtarief kan nie negatief wees nie.",
+        "overtimeThresholdNonNegative": "Die oortyddrempel kan nie negatief wees nie."
+      }
+    },
+    "usage": {
+      "actions": {
+        "saveAllConfigurations": "Stoor alle opstellings"
+      },
+      "basics": {
+        "billingFrequencyLabel": "Faktureringsfrekwensie *",
+        "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
+        "cardTitle": "Wysig voorafinstelling vir kontrakreëls: {{name}} (verbruik)",
+        "description": "Gee die voorafinstelling vir kontrakreëls ’n naam en kies hoe die reëls by verstek gefaktureer moet word.",
+        "heading": "Basiese besonderhede van die voorafinstelling",
+        "nameLabel": "Naam van die voorafinstelling *",
+        "namePlaceholder": "bv. Verbruiksgebaseerde dienste",
+        "validation": {
+          "billingFrequency": "Faktureringsfrekwensie",
+          "contractLinePresetName": "Naam van die voorafinstelling"
+        }
+      },
+      "errors": {
+        "failedToLoadPlanServicesOrConfigurations": "Die plan se dienste of opstellings kon nie gelaai word nie. Probeer weer.",
+        "failedToSaveContractLinePreset": "Die voorafinstelling vir kontrakreëls kon nie gestoor word nie.",
+        "failedToSaveOneOrMoreServiceConfigurations": "Een of meer diensopstellings kon nie gestoor word nie. Gaan die besonderhede na en probeer weer.",
+        "invalidPlanTypeOrNotFound": "Die plantipe is ongeldig of die plan is nie gevind nie.",
+        "noChangesDetected": "Daar is geen wysigings om te stoor nie.",
+        "validationErrorDetails": "Valideringsfout: {{details}}",
+        "validationErrorsInModifiedServices": "Die gewysigde dienste kan weens valideringsfoute nie gestoor word nie."
+      },
+      "services": {
+        "fallbackServiceName": "Diens-ID: {{id}}",
+        "loadingConfiguration": "Laai opstelling...",
+        "manageCardTitle": "Bestuur dienste in die voorafinstelling vir kontrakreëls",
+        "pricingCardTitle": "Dienspryse",
+        "summary": {
+          "defaultUnit": "eenheid",
+          "loading": "Laai tans...",
+          "notSet": "Nie ingestel nie",
+          "ratePerUnit": "{{rate}} / {{unit}}",
+          "tieredPricing": "Getrapte pryse (aantal vlakke: {{count}})"
+        }
+      },
+      "validation": {
+        "baseRateNonNegative": "Die basistarief kan nie negatief wees nie.",
+        "baseRateRequiredWhenTieredOff": "’n Basistarief word vereis wanneer getrapte pryse gedeaktiveer is.",
+        "firstTierStartsAtZero": "Die eerste vlak moet by 0 begin.",
+        "minimumUsageNonNegative": "Die minimumverbruik kan nie negatief wees nie.",
+        "onlyLastTierUnlimited": "Slegs die laaste vlak mag sonder ’n bogrens wees.",
+        "tierGap": "Daar is ’n gaping tussen vlak {{tier1}} en vlak {{tier2}}.",
+        "tierOverlap": "Vlak {{tier1}} oorvleuel met vlak {{tier2}}.",
+        "tierRatesNonNegative": "Die tariewe per vlak kan nie negatief wees nie.",
+        "tiersRequiredWhenTieredOn": "Minstens een vlak word vereis wanneer getrapte pryse geaktiveer is.",
+        "tierUpperBound": "Vlak {{tier}}: Die bogrens moet groter as of gelyk aan die ondergrens wees.",
+        "unitOfMeasureRequired": "’n Maateenheid word vereis."
+      }
+    }
+  },
+  "router": {
+    "contractLine": {
+      "loadFailed": "Die kontrakreël se besonderhede kon nie gelaai word nie.",
+      "loading": "Laai kontrakreël...",
+      "notFound": "Die kontrakreël met ID {{id}} is nie gevind nie.",
+      "unsupportedType": "Onbekende of nie-ondersteunde kontrakreëltipe: {{type}}"
+    },
+    "preset": {
+      "loadFailed": "Die besonderhede van die voorafinstelling vir kontrakreëls kon nie gelaai word nie.",
+      "loading": "Laai voorafinstelling vir kontrakreëls...",
+      "notFound": "Die voorafinstelling vir kontrakreëls met ID {{id}} is nie gevind nie.",
+      "unsupportedType": "Onbekende of nie-ondersteunde tipe voorafinstelling vir kontrakreëls: {{type}}"
+    }
+  },
+  "services": {
+    "generic": {
+      "addSelectedServices": "Voeg seleksie by ({{count}})",
+      "addServicesHeading": "Voeg dienste by die kontrakreël",
+      "allServicesAssociated": "Alle beskikbare dienste is reeds aan hierdie kontrakreël gekoppel.",
+      "badges": {
+        "billingMismatch": "Faktureringstydperke verskil",
+        "defaultConfigType": "Verstek",
+        "standard": "Standaard",
+        "custom": "Pasgemaak",
+        "unreviewed": "Nog nie nagegaan nie"
+      },
+      "billingMethod": {
+        "fixed": "Vaste prys",
+        "hourly": "Per uur",
+        "usage": "Verbruiksgebaseer"
+      },
+      "columns": {
+        "actions": "Aksies",
+        "billingMethod": "Faktureringsmetode",
+        "customRate": "Pasgemaakte tarief",
+        "derivedConfigType": "Afgeleide opstellingstipe",
+        "quantity": "Hoeveelheid",
+        "serviceName": "Diensnaam",
+        "serviceType": "Dienstipe",
+        "unitOfMeasure": "Maateenheid"
+      },
+      "emptyState": "Geen dienste is tans aan hierdie kontrakreël gekoppel nie.",
+      "errors": {
+        "contractLineNotFound": "Die kontrakreël met ID {{id}} is nie gevind nie.",
+        "enterRateForService": "Voer ’n tarief vir “{{serviceName}}” in (geen prys in {{currency}} is ingestel nie).",
+        "failedToAddServices": "Die dienste kon nie bygevoeg word nie.",
+        "failedToLoadServicesData": "Die diensdata kon nie gelaai word nie.",
+        "failedToRemoveService": "Die diens kon nie verwyder word nie."
+      },
+      "loadingServices": "Laai dienste...",
+      "serviceToAdd": {
+        "enterRatePlaceholder": "Voer tarief in",
+        "metadata": "Dienstipe: {{type}} | Metode: {{method}}",
+        "noCurrencyPrice": "Geen prys in {{currency}} nie",
+        "rateDetail": "Tarief: {{symbol}}{{amount}}",
+        "catalogDefaultRateDetail": "Katalogusverstek: {{symbol}}{{amount}}"
+      },
+      "unknownService": "Onbekende diens"
+    },
+    "hourlyPreset": {
+      "addSelectedServices": "Voeg seleksie by ({{count}})",
+      "addServicesHeading": "Voeg dienste by die voorafinstelling vir kontrakreëls",
+      "allServicesAssociated": "Alle beskikbare dienste per uur is reeds aan hierdie voorafinstelling gekoppel.",
+      "billingMethod": {
+        "fixed": "Vaste prys",
+        "hourly": "Per uur",
+        "usage": "Verbruiksgebaseer"
+      },
+      "emptyState": "Geen dienste is tans aan hierdie voorafinstelling vir kontrakreëls gekoppel nie.",
+      "errors": {
+        "failedToLoadServicesData": "Die diensdata kon nie gelaai word nie.",
+        "failedToSaveServices": "Die dienste kon nie gestoor word nie."
+      },
+      "hourlyRateLabel": "Uurtarief:",
+      "loadingServices": "Laai dienste...",
+      "recommendBucketLabel": "Beveel ’n urepoel aan",
+      "serviceMetadata": "Dienstipe: {{type}} | Metode: {{method}}",
+      "serviceToAddMetadata": "Dienstipe: {{type}} | Metode: {{method}} | Verstektarief: {{rate}}",
+      "toast": {
+        "savedSuccessfully": "Die dienste van die voorafinstelling vir kontrakreëls is suksesvol gestoor."
+      },
+      "unknownService": "Onbekende diens",
+      "unsavedChanges": {
+        "banner": "U het wysigings wat nog nie gestoor is nie. Klik op “Stoor wysigings” om dit toe te pas.",
+        "cancelLabel": "Bly op bladsy",
+        "confirmLabel": "Verlaat bladsy",
+        "dialogMessage": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil hierdie bladsy verlaat? As u die bladsy verlaat, gaan al die wysigings verlore.",
+        "dialogTitle": "Wysigings wat nog nie gestoor is nie"
+      }
+    },
+    "usagePreset": {
+      "addSelectedServices": "Voeg seleksie by ({{count}})",
+      "addServicesHeading": "Voeg dienste by die voorafinstelling vir kontrakreëls",
+      "allServicesAssociated": "Alle beskikbare verbruiksgebaseerde dienste is reeds aan hierdie voorafinstelling gekoppel.",
+      "billingMethod": {
+        "fixed": "Vaste prys",
+        "hourly": "Per uur",
+        "usage": "Verbruiksgebaseer"
+      },
+      "defaultUnit": "eenheid",
+      "defaultUnits": "eenhede",
+      "emptyState": "Geen dienste is tans aan hierdie voorafinstelling vir kontrakreëls gekoppel nie.",
+      "errors": {
+        "failedToLoadServicesData": "Die diensdata kon nie gelaai word nie.",
+        "failedToSaveServices": "Die dienste kon nie gestoor word nie."
+      },
+      "loadingServices": "Laai dienste...",
+      "ratePerUnitLabel": "Tarief per eenheid:",
+      "recommendBucketLabel": "Beveel ’n verbruikspoel aan",
+      "serviceMetadata": "Dienstipe: {{type}} | Metode: {{method}}",
+      "serviceToAddMetadata": "Dienstipe: {{type}} | Metode: {{method}} | Verstektarief: {{rate}} | Eenheid: {{unit}}",
+      "toast": {
+        "savedSuccessfully": "Die dienste van die voorafinstelling vir kontrakreëls is suksesvol gestoor."
+      },
+      "unitLabel": "Eenheid:",
+      "unitPlaceholder": "bv. GB, gebruiker, toestel",
+      "unknownService": "Onbekende diens",
+      "unsavedChanges": {
+        "banner": "U het wysigings wat nog nie gestoor is nie. Klik op “Stoor wysigings” om dit toe te pas.",
+        "cancelLabel": "Bly op bladsy",
+        "confirmLabel": "Verlaat bladsy",
+        "dialogMessage": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil hierdie bladsy verlaat? As u die bladsy verlaat, gaan al die wysigings verlore.",
+        "dialogTitle": "Wysigings wat nog nie gestoor is nie"
+      }
+    }
+  },
+  "typeSelector": {
+    "descriptions": {
+      "fixed": "’n Kontrakreël met ’n vaste prys. Dieselfde bedrag word elke keer gefaktureer, ongeag verbruik. Ideaal vir voorspelbare dienste.",
+      "hourly": "Faktureer vir die tyd wat aan die werk bestee is, teen tariewe wat u kan instel. Ideaal vir wisselende werklaste.",
+      "usage": "Faktureer volgens verbruik met die opsie van getrapte pryse. Ideaal vir dienste waarvan die verbruik gemeet word."
+    },
+    "label": "Kontrakreëltipe",
+    "placeholder": "Kies kontrakreëltipe"
+  },
+  "errors": {
+    "line": {
+      "unavailable": "Die gekose kontrakreël is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",
+      "invalidValue": "Een van die gekose waardes vir die kontrakreël is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose kontrak of kontrakreël bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "conflict": "Hierdie wysiging aan die kontrakreël bots met ’n bestaande rekord. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die waardes vir die kontrakreël word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte veld vir die kontrakreël ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld vir die kontrakreël ontbreek: {{field}}.",
+      "advanceTimingNotAllowed": "Slegs kontrakreëls met ’n vaste fooi kan vooruit gefaktureer word. Kontrakreëls wat op ure of verbruik gebaseer is, word altyd eers gefaktureer nadat die werk gedoen is.",
+      "clientCadenceFrequencyNotAllowed": "Hierdie reël volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sal geïgnoreer word. Bepaal die reël se prys per tydperk ({{cycle}}) of skakel oor na die kontrak se eie skedule om teen die frekwensie “{{frequency}}” te faktureer.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Die kliënt se faktureringskedule is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander die kliënt se faktureringskedule.",
+      "clientCadenceFrequencyUnsupported": "U kan nie hier teen die frekwensie “{{frequency}}” faktureer nie. Die kliënt se faktureringskedule is “{{cycle}}” en die kontrak se eie skedule ondersteun slegs maandelikse, kwartaallikse, halfjaarlikse en jaarlikse fakturering. Bepaal die reël se prys per tydperk ({{cycle}}) of verander die kliënt se faktureringskedule.",
+      "versionConflict": "Iemand anders het hierdie kontrakreël gewysig sedert u dit begin wysig het. Herlaai die reël en pas u wysiging weer toe."
+    },
+    "templateLine": {
+      "unavailable": "Die gekose sjabloonreël is nie meer beskikbaar nie. Verfris die bladsy en probeer weer."
+    },
+    "mapping": {
+      "duplicate": "Hierdie kontrakreël is reeds aan die gekose kontrak gekoppel."
+    },
+    "preset": {
+      "invalidValue": "Een van die gekose waardes in die voorafinstelling vir kontrakreëls is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose voorafinstelling vir kontrakreëls, kontrak of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "conflict": "Hierdie wysiging aan die voorafinstelling vir kontrakreëls bots met ’n bestaande rekord. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die waardes in die voorafinstelling vir kontrakreëls word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte veld ontbreek in die voorafinstelling vir kontrakreëls.",
+      "missingFieldNamed": "’n Verpligte veld ontbreek in die voorafinstelling vir kontrakreëls: {{field}}.",
+      "notFoundDuringUpdate": "Die voorafinstelling vir kontrakreëls met ID {{presetId}} is nie tydens die bywerking gevind nie."
+    },
+    "service": {
+      "unavailable": "Die gekose diens op die kontrakreël is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose kontrakreël of diens bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "Hierdie diens is reeds aan die gekose kontrakreël gekoppel.",
+      "notAllowed": "Een van die waardes vir die diens word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "addedOnce": "U kan ’n diens net een keer byvoeg terwyl u ’n kontrakreël wysig.",
+      "removedOnce": "U kan ’n diens net een keer verwyder terwyl u ’n kontrakreël wysig.",
+      "addedAndRemoved": "U kan nie dieselfde diens in een wysiging aan ’n kontrakreël byvoeg én verwyder nie."
+    },
+    "configuration": {
+      "unavailable": "Die gekose diensopstelling is nie meer beskikbaar nie. Verfris die bladsy en probeer weer.",
+      "invalidValue": "Een van die gekose waardes vir die diensopstelling is ongeldig. Verfris die bladsy en probeer weer.",
+      "duplicate": "Hierdie diensopstelling bestaan reeds vir die gekose kontrakreël.",
+      "notAllowed": "Een van die waardes vir die diensopstelling word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte veld vir die diensopstelling ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld vir die diensopstelling ontbreek: {{field}}.",
+      "bucketOverlayFieldsMissing": "Verpligte velde vir die urepoel se bykomende instellings ontbreek."
+    }
+  }
+}

@@ -15,9 +15,15 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
+import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
+import { listSourceConnections } from './sourceConnections';
+import { listPullers } from '@alga-psa/migration-sources';
+import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
@@ -27,16 +33,23 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  isMigrationSourceOrigin,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
   type MigrationJobConfiguration,
   type MigrationJobDetails,
+  type MigrationJobSourceFile,
   type MigrationJobSummary,
   type MigrationOutcomeRecord,
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
+  type MigrationPullCapabilities,
+  type MigrationPullOptionsRecord,
+  type MigrationPullProgress,
   type MigrationSkipProvenance,
+  type MigrationSourceConnectionSummary,
+  type MigrationSourceType,
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
@@ -118,6 +131,62 @@ export async function listMigrationJobs(): Promise<MigrationJobSummary[]> {
 }
 
 /**
+ * The operator's saved connections to source systems (FR13), for the list and
+ * for **Pull again**. Never a secret: the summary is the non-secret half of a
+ * connection and there is no read path to the credential at all.
+ *
+ * A read action, like `listMigrationJobs`; the four things that *change* a pull
+ * go through `/api/migrations/<jobId>/pull` instead, because those have to
+ * return a failure code the browser can translate and a production build
+ * replaces thrown server error text.
+ */
+export async function listMigrationSourceConnections(): Promise<MigrationSourceConnectionSummary[]> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  return listSourceConnections(knex, tenant);
+}
+
+/**
+ * What the Connect tab renders itself from: which sources have a puller, the
+ * fields each one asks for, the options it supports, and the addresses this
+ * installation's pulls leave from right now (FR34a).
+ *
+ * The descriptors travel as data rather than being imported, so adding a source
+ * changes no browser code (FR1/FR2) and the puller package — which carries an
+ * HTTP client — stays out of the bundle.
+ */
+export async function getMigrationPullCapabilities(): Promise<MigrationPullCapabilities> {
+  const { tenant } = await requirePermission('manage');
+  const { knex } = await createTenantKnex(tenant);
+  const policy = await loadPullOutboundPolicy();
+  return {
+    sources: listPullers().map((puller) => ({
+      sourceType: puller.sourceType as MigrationSourceType,
+      fields: puller.fields.map((field) => ({
+        name: field.name,
+        kind: field.kind,
+        labelKey: field.labelKey,
+        ...(field.helpKey ? { helpKey: field.helpKey } : {}),
+        required: field.required,
+        ...(field.choices ? { choices: field.choices.map((choice) => ({ ...choice })) } : {}),
+        ...(field.defaultValue === undefined ? {} : { defaultValue: field.defaultValue }),
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
+      })),
+      options: { ...puller.options },
+      needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
+      feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
+    })),
+    // An administrator's own list replaces the lookup (FR34d); otherwise the
+    // runners alive right now are what the tab shows.
+    outboundAddresses: manualOutboundAddresses().length > 0
+      ? manualOutboundAddresses()
+      : await livePullRunnerAddresses(knex).catch(() => []),
+    allowPrivateAddresses: policy.allowPrivateAddresses ?? false,
+  };
+}
+
+/**
  * The one upload limit, read from the storage policy rather than restated in
  * the browser: the dialog shows it in its hint and refuses a larger selection
  * before it sends a byte (FR4, FR7).
@@ -159,7 +228,63 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     error: job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
+    sourceConnectionId: (job.source_connection_id as string | null) ?? null,
+    pullOptions: parsePullOptionsRecord(job.pull_options),
+    pullProgress: parsePullProgress(job.pull_progress),
+    sourceFiles: await migrationJobSourceFiles(db, job),
   };
+}
+
+/** The job's own pull options, however the driver hands jsonb back. */
+function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const options = value as { since?: unknown; excludeBoards?: unknown };
+  return {
+    since: typeof options.since === 'string' ? options.since : null,
+    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
+  };
+}
+
+function parsePullProgress(raw: unknown): MigrationPullProgress | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as MigrationPullProgress;
+}
+
+/**
+ * The files a pulled job's conversion reads, so the job page can list and offer
+ * them (F051). Named from the file store rather than the job row: the row keeps
+ * ids, and the store is what survives.
+ *
+ * One query for the whole list, and only for a job that pulled. This detail is
+ * what the job page polls every three seconds while a job runs; a round trip
+ * per file — up to sixty-four of them for a pull's parts — would make the poll
+ * of an ordinary uploaded job cost sixty-four more queries than it did before
+ * pulls existed, for a list that job never shows.
+ */
+async function migrationJobSourceFiles(
+  db: TenantDb,
+  job: Record<string, unknown>,
+): Promise<MigrationJobSourceFile[]> {
+  if (job.source_origin !== 'pull') return [];
+  const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+  const ids = (Array.isArray(raw) ? raw.filter((value): value is string => typeof value === 'string') : [])
+    .slice(0, 64);
+  if (ids.length === 0) return [];
+  const rows = await db.table('external_files')
+    .whereIn('file_id', ids)
+    .where({ is_deleted: false })
+    .select('file_id', 'original_name', 'file_size');
+  const stored = new Map(rows.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+    [row.file_id, row]
+  )));
+  // In the job row's order — which is feed and part order — and silent about an
+  // id the retention sweep has already reclaimed.
+  return ids.flatMap((fileId) => {
+    const row = stored.get(fileId);
+    return row ? [{ fileId, name: String(row.original_name), size: Number(row.file_size) }] : [];
+  });
 }
 
 export interface MigrationConfigurationOptions {
@@ -167,11 +292,16 @@ export interface MigrationConfigurationOptions {
   ticketChoicesByBoard: Record<string, TicketBoardChoices>;
   packageCategoryNames: string[];
   assetTypes: Array<{ slug: string; name: string; isBuiltin: boolean; fields: AssetTypeField[] }>;
+  assetStatuses: Array<{ slug: string; label: string; kind: string }>;
+  vendors: Array<{ id: string; name: string }>;
   serviceTypes: Array<{ id: string; name: string }>;
-  users: Array<{ id: string; name: string }>;
+  users: Array<{ id: string; name: string; email: string | null; username: string | null }>;
   packageStatusNames: string[];
   packagePriorityNames: string[];
   packageAssetTypeNames: string[];
+  packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
+  packageAssetVendorNames: string[];
+  packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
   stagedEntityTypes: AmpEntityType[];
 }
@@ -206,14 +336,16 @@ export async function loadMigrationConfigurationOptions(
   };
 
   // Clients are picked by server search in the panel, so they are not listed here.
-  const [boards, assetTypes, serviceTypes, users, stagedTypes] = await Promise.all([
+  const [boards, assetTypes, assetStatuses, vendors, serviceTypes, users, stagedTypes] = await Promise.all([
     db.table('boards').select('board_id', 'board_name').orderBy('board_name'),
     db.table('asset_type_registry').select('slug', 'name', 'is_builtin', 'fields_schema').orderBy('name'),
+    db.table('asset_statuses').where({ is_active: true }).select('slug', 'label', 'kind').orderBy('display_order', 'asc'),
+    db.table('vendors').select('vendor_id', 'vendor_name').orderBy('vendor_name'),
     db.table('service_types').where({ is_active: true }).select('id', 'name').orderBy('name'),
     db
       .table('users')
       .where({ is_inactive: false })
-      .select('user_id', 'first_name', 'last_name')
+      .select('user_id', 'first_name', 'last_name', 'email', 'username', 'user_type')
       .orderBy(['first_name', 'last_name']),
     db
       .table('migration_staged_records')
@@ -221,11 +353,39 @@ export async function loadMigrationConfigurationOptions(
       .distinct('entity_type'),
   ]);
 
-  const [packageStatusNames, packagePriorityNames, packageAssetTypeNames, packageCategoryNames] = await Promise.all([
+  const [
+    packageStatusNames,
+    packagePriorityNames,
+    packageAssetTypeNames,
+    packageCategoryNames,
+    stagedAssetStatusRows,
+    stagedAssetVendorRows,
+    stagedCheckoutUserRows,
+  ] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
     distinctPayloadValues('assets', 'asset_type_name'),
     distinctPayloadValues('tickets', 'category_name'),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'assets' })
+      .whereRaw(`COALESCE(BTRIM(payload ->> 'status'), '') <> ''`)
+      .select(
+        knex.raw(`BTRIM(payload ->> 'status') AS status_name`),
+        knex.raw(`NULLIF(BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'status_kind'), '') AS status_kind`),
+      ),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'assets' })
+      .whereRaw(`COALESCE(BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'vendor_name'), '') <> ''`)
+      .distinct(knex.raw(`BTRIM((NULLIF(payload ->> 'extension_json', '')::jsonb) ->> 'vendor_name') AS value`))
+      .orderBy('value'),
+    db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
+      .whereRaw(`payload ->> 'holder_kind' = 'user'`)
+      .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
+      .select('payload'),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -235,6 +395,34 @@ export async function loadMigrationConfigurationOptions(
     WHERE s.tenant = ? AND s.migration_job_id = ? AND s.entity_type = 'assets'
     GROUP BY s.payload->>'asset_type_name', field.key
     ORDER BY 1, 2`, [tenant, migrationJobId]);
+
+  const assetStatusMap = new Map<string, string | null>();
+  for (const row of stagedAssetStatusRows as Array<{ status_name: string; status_kind: string | null }>) {
+    if (!row.status_name) continue;
+    if (!assetStatusMap.has(row.status_name) || (!assetStatusMap.get(row.status_name) && row.status_kind)) {
+      assetStatusMap.set(row.status_name, row.status_kind ?? null);
+    }
+  }
+  const packageAssetStatuses = [...assetStatusMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, statusKind]) => ({ name, statusKind }));
+
+  const packageAssetVendorNames = (stagedAssetVendorRows as Array<{ value: string }>)
+    .map((row) => row.value)
+    .filter(Boolean);
+
+  const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
+  for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
+    const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
+    const identity = extractCheckoutUserHolderIdentity(payload);
+    if (!identity.key || checkoutUserMap.has(identity.key)) continue;
+    checkoutUserMap.set(identity.key, {
+      key: identity.key,
+      email: identity.emailLower,
+      name: identity.name,
+    });
+  }
+  const packageCheckoutUsers = [...checkoutUserMap.values()].sort((a, b) => a.key.localeCompare(b.key));
 
   return {
     boards: boards.map((row) => ({ id: row.board_id, name: row.board_name })),
@@ -246,14 +434,30 @@ export async function loadMigrationConfigurationOptions(
       isBuiltin: Boolean(row.is_builtin),
       fields: (typeof row.fields_schema === 'string' ? JSON.parse(row.fields_schema) : row.fields_schema ?? []) as AssetTypeField[],
     })),
-    serviceTypes: serviceTypes.map((row) => ({ id: row.id, name: row.name })),
-    users: users.map((row) => ({
-      id: row.user_id,
-      name: [row.first_name, row.last_name].filter(Boolean).join(' '),
+    assetStatuses: assetStatuses.map((row: { slug: string; label: string; kind: string }) => ({
+      slug: row.slug,
+      label: row.label,
+      kind: row.kind,
     })),
+    vendors: vendors.map((row: { vendor_id: string; vendor_name: string }) => ({
+      id: row.vendor_id,
+      name: row.vendor_name,
+    })),
+    serviceTypes: serviceTypes.map((row) => ({ id: row.id, name: row.name })),
+    users: users
+      .filter((row: { user_type?: string | null }) => !row.user_type || isLicensedUserType(row.user_type))
+      .map((row: { user_id: string; first_name?: string | null; last_name?: string | null; email?: string | null; username?: string | null }) => ({
+        id: row.user_id,
+        name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username || row.email || 'User',
+        email: row.email ?? null,
+        username: row.username ?? null,
+      })),
     packageStatusNames,
     packagePriorityNames,
     packageAssetTypeNames,
+    packageAssetStatuses,
+    packageAssetVendorNames,
+    packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
       assetTypeName: row.assetTypeName,
       fieldName: row.fieldName,
@@ -826,6 +1030,7 @@ function toSummary(
     completedAt: job.completed_at ? new Date(job.completed_at as string).toISOString() : null,
     ownerUserId: String(job.owner_user_id),
     entityCounts,
+    sourceOrigin: isMigrationSourceOrigin(job.source_origin) ? job.source_origin : 'upload',
   };
 }
 

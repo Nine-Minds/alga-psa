@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -13,6 +13,10 @@
     "./capability": {
       "import": "./dist/lib/capability.js",
       "types": "./src/lib/capability.ts"
+    },
+    "./capability/keys": {
+      "import": "./dist/lib/capabilityKeys.js",
+      "types": "./src/lib/capabilityKeys.ts"
     },
     "./capability/server": {
       "import": "./dist/capability/server.js",

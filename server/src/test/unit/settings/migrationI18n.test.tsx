@@ -43,6 +43,8 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
   saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
+  getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
+  listMigrationSourceConnections: async () => [],
 }));
 // Source files travel through the chunked session client now; the dialog's own
 // behaviour is what these cases are about, not the transport.
@@ -64,7 +66,7 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialo
   <div role="dialog" aria-label={title}><p>{message}</p><button disabled={isConfirming} onClick={onConfirm}>{confirmLabel}</button><button onClick={onClose}>{cancelLabel}</button></div>
 ) : null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null,
+  Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';

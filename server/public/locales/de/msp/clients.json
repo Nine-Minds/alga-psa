@@ -1400,7 +1400,8 @@
         "unnamed": "Unbenannter Standort",
         "contactCount_one": "1 Kontakt",
         "contactCount_other": "{{count}} Kontakte",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Ausstattung"
       },
       "dialog": {
         "addTitle": "Neuen Standort hinzufügen",
@@ -1776,7 +1777,8 @@
         "agent": "Agent",
         "patching": "Patches",
         "coverage": "Abdeckung",
-        "assignedTo": "Zugewiesen an"
+        "assignedTo": "Zugewiesen an",
+        "heldBy": "Gehalten von"
       },
       "details": {
         "local": "Lokal",

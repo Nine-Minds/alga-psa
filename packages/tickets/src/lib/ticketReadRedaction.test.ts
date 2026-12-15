@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ticketReadFieldHidden, ticketReadMask, redactTicketReadPayload } from './ticketReadRedaction';
+import { ticketProjectionRedactions, ticketReadFieldHidden, ticketReadMask, redactTicketReadPayload } from './ticketReadRedaction';
 
 describe('ticket read redaction paths', () => {
   it.each(['users.first_name', 'users.last_name'])('hides both ticket display names for %s', (field) => {
@@ -40,11 +40,65 @@ describe('ticket read redaction paths', () => {
     });
   });
 
+  it('normalizes ticket.description as the built-in description field', () => {
+    expect(ticketReadMask(['ticket.description']).dropResource).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'ticket_id')).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'title')).toBe(false);
+    expect(ticketReadFieldHidden(['ticket.description'], 'description')).toBe(true);
+    expect(redactTicketReadPayload({ description: 'Private description' }, ['ticket.description']).description).toBeNull();
+    expect(ticketProjectionRedactions(['ticket.description'])).toEqual(['description']);
+    expect(ticketProjectionRedactions(['fields.ticket.description'])).toEqual(['description']);
+  });
+
   it('uses exact aliases from the shared projector for non-list spellings', () => {
     expect(ticketReadMask(['fields.clientName']).dropResource).toBe(false);
     expect(ticketReadFieldHidden(['fields.clientName'], 'client_name')).toBe(true);
     expect(ticketReadMask(['fields.clientName.future']).dropResource).toBe(true);
   });
+
+  it('projects restricted attribute keys case-insensitively while preserving built-in fields and permitted keys', () => {
+    const row = {
+      title: 'Visible ticket title',
+      status_name: 'Open',
+      description: 'Restricted description',
+      attributes: {
+        title: 'PRIVATE ATTRIBUTE TITLE',
+        STATUS_ID: 'private-status-id',
+        DeScRiPtIoN: 'PRIVATE ATTRIBUTE DESCRIPTION',
+        visible_alias: 'preserved',
+      },
+    };
+
+    const projected = redactTicketReadPayload(row, [
+      'attributes.title', 'ticket.attributes.status_id', 'tickets.attributes.description',
+    ]);
+
+    expect(projected.title).toBe('Visible ticket title');
+    expect(projected.status_name).toBe('Open');
+    expect(projected.description).toBeNull();
+    expect(projected.attributes).toEqual({ visible_alias: 'preserved' });
+    expect(JSON.stringify(projected)).not.toContain('PRIVATE ATTRIBUTE');
+  });
+
+  it.each(['attributes.*', 'ticket.attributes.*', 'tickets.attributes.*'])(
+    'masks the full attributes object without hiding unrelated ticket fields for %s',
+    (field) => {
+      const projected = redactTicketReadPayload({
+        title: 'Visible ticket title',
+        status_name: 'Open',
+        description: 'Private description',
+        attributes: { description: 'Private description', private_value: 'Private value' },
+      }, [field]);
+
+      expect(projected).toMatchObject({
+        title: 'Visible ticket title',
+        status_name: 'Open',
+        description: null,
+        attributes: null,
+      });
+      expect(JSON.stringify(projected)).not.toContain('Private value');
+    },
+  );
 
   it.each(['mystery.title', 'title.unknown', 'fields.mystery.title', 'values.mystery.title', 'FIELDS.title', '*'])(
     'fails closed for unsupported or whole-resource path %s',

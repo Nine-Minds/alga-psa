@@ -1391,7 +1391,8 @@
         "unnamed": "Plats utan namn",
         "contactCount_one": "1 kontakt",
         "contactCount_other": "{{count}} kontakter",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Utrustning"
       },
       "dialog": {
         "addTitle": "Lägg till ny plats",
@@ -1767,7 +1768,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",

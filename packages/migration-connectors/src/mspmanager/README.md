@@ -6,7 +6,7 @@ The source is MSP Manager's Public API: OData v4 at `api.mspmanager.com/odata`,
 whose shape is published at `$metadata` and `swagger/v1/swagger.json`. The
 account needs a role with the **Read data via Public API** permission.
 
-The connector itself never touches the network. `alga-migrate mspmanager pull
+The connector itself never touches the network. `alga-migrate pull mspmanager-odata
 <out-dir>` downloads the feeds (read-only `GET`s, paged to the end), then
 `alga-migrate` hands the directory to this connector. Feeds saved by hand from
 Excel or Power BI — the route N-able documents for reporting — work too: save

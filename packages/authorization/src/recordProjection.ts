@@ -473,6 +473,22 @@ const ASSET_ROW_SOURCE: RedactableRecordSource = {
     vendor_name: ids('vendor_id', 'vendors'),
     contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
     warranty_status: ids('warranty_end_date'),
+    owner: ids('ownership', 'client_id', 'client_name', 'clients', 'clients.client_name'),
+    holder: ids('holder_kind', 'holder_id', 'contact_name_id', 'contact_name', 'contacts', 'contacts.full_name'),
+    physical_location: ids(
+      'location_id',
+      'location',
+      'client_locations',
+      'client_locations.location_name',
+      'asset_custody',
+      'asset_custody.custody_id',
+      'asset_custody.state',
+      'asset_custody.location_id',
+      'asset_custody.bin',
+      'stock_locations',
+      'stock_locations.location_id',
+      'stock_locations.name',
+    ),
   },
 };
 
@@ -767,6 +783,70 @@ export const ASSET_CUSTODY_EVENT_SOURCE: RedactableRecordSource = {
       { source: ASSET_CUSTODY_LOCATION_SOURCE, field: 'name' },
     ],
   },
+};
+
+/**
+ * One chain-of-custody timeline entry (S45). An entry may come from a checkout, an acceptance, a custody
+ * episode/event, a stock movement or a staging line, so each display field depends on every source that can
+ * fill it: redacting any of them hides the field on every entry rather than leaking through another kind.
+ * Free text (`note`, `summary`) is the union of all of them. The asset's own identifier suppresses the row.
+ */
+export const ASSET_CUSTODY_HISTORY_ENTRY_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: ['asset_custody_history'],
+  identifier: [
+    ...ids('entry_id', 'asset_custody_history.entry_id'),
+    ...recordFieldAliases(ASSET_RECORD_SOURCE, 'asset_id'),
+  ],
+  fields: {},
+  derived: {
+    actor: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      'acceptance_decisions.signer_name',
+    ],
+    holder: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id', 'asset_custody_events.counterparty',
+      'checkouts.holder_id', 'contacts.full_name', 'clients.client_name', 'client_locations.location_name',
+    ],
+    holder_kind: ['checkouts.holder_kind', 'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id'],
+    location: [
+      { source: ASSET_CUSTODY_LOCATION_SOURCE, field: 'name' },
+      'asset_custody.location_id', 'asset_custody_events.to_location_id', 'asset_custody_events.from_location_id',
+    ],
+    ticket_number: [
+      { source: ASSET_CUSTODY_TICKET_SOURCE, field: 'ticket_number' },
+      'asset_custody.ticket_id',
+    ],
+    note: [
+      'asset_custody_events.note', 'asset_custody.condition_note', 'asset_custody.close_reason',
+      'checkouts.checkout_note', 'checkouts.checkin_note', 'checkouts.rejection_note',
+      'acceptance_decisions.comment', 'stock_movements.reason', 'project_staging_lines.description',
+    ],
+    // The one-line English text embeds names, locations, tickets and notes, so it hides with any of them.
+    summary: [
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'first_name' },
+      { source: ASSET_CUSTODY_USER_SOURCE, field: 'last_name' },
+      { source: ASSET_CUSTODY_LOCATION_SOURCE, field: 'name' },
+      { source: ASSET_CUSTODY_TICKET_SOURCE, field: 'ticket_number' },
+      'asset_custody.holder_user_id', 'asset_custody_events.to_holder_user_id', 'asset_custody_events.counterparty',
+      'checkouts.holder_id', 'contacts.full_name', 'clients.client_name', 'client_locations.location_name',
+      'asset_custody.location_id', 'asset_custody_events.to_location_id', 'asset_custody_events.from_location_id',
+      'asset_custody.ticket_id',
+    ],
+  },
+};
+
+/** Detached custody-history response: the entries keep the asset decision and each field's source. */
+export const ASSET_CUSTODY_HISTORY_RESPONSE_SOURCE: RedactableRecordSource = {
+  policySource: ASSET_RECORD_SOURCE,
+  resource: [],
+  identifier: [],
+  fields: {},
+  derived: {},
+  children: { entries: ASSET_CUSTODY_HISTORY_ENTRY_SOURCE },
 };
 
 /** Detached custody responses preserve the original asset, episode, and event decisions. */

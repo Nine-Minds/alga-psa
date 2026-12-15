@@ -535,7 +535,9 @@
         "renewal": "a data de decisão de renovação do contrato",
         "contractEnd": "a data de término do contrato",
         "warrantyEnd": "a data de término da garantia do ativo",
+        "licenseExpiration": "a data de expiração da licença (ou a data do lembrete)",
         "maintenanceDue": "a data de vencimento da manutenção do ativo",
+        "checkinDue": "a data prevista de devolução do ativo",
         "ticketDueDate": "a data de vencimento do ticket",
         "ticketStatusAge": "o dia em que o ticket atinge o número de dias no status"
       }
@@ -799,7 +801,9 @@
       "dateSourceRenewal": "Data de decisão de renovação do contrato",
       "dateSourceContractEnd": "Data de término do contrato",
       "dateSourceWarranty": "Fim da garantia do ativo",
+      "dateSourceLicenseExpiration": "Expiração da licença",
       "dateSourceMaintenanceDue": "Manutenção do ativo vencida",
+      "dateSourceCheckinDue": "Devolução do ativo vencida",
       "dateOffset": "Dias",
       "dateDirection": "Momento",
       "before": "Antes",

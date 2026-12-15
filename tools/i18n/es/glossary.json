@@ -2281,6 +2281,7 @@
       "QuickBooks Online",
       "Stripe",
       "NinjaOne",
+      "NinjaOne Remote",
       "Tanium",
       "Datto",
       "Huntress",
@@ -2444,7 +2445,8 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "{{devices}}; {{contacts}}.",
-      "Action1"
+      "Action1",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "api",

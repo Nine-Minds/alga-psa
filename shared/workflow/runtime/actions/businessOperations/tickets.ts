@@ -1377,6 +1377,14 @@ export function registerTicketActions(): void {
         correlationId: ctx.runId,
       });
 
+      // No `closes_ticket` on either note. That flag suppresses a comment's own email because the
+      // Ticket Closed email carries the comment instead — its text, its files, its inline images
+      // and its one-off Cc/Bcc — and it is the close event's `closingCommentIds` that names which
+      // comment that is. This action publishes no TICKET_CLOSED (only the transition events above)
+      // and passes no comment publisher, so there is no message to pair with: flagging these notes
+      // would only arm the suppression for whichever email path this action gains next. The notes
+      // stay resolutions, which is what the Resolution box, the bundle mirror and the board close
+      // rules read.
       if (input.public_note) {
         await TicketModel.createComment(
           {
@@ -1386,7 +1394,7 @@ export function registerTicketActions(): void {
             is_resolution: true,
             author_type: 'system',
             author_id: tx.actorUserId,
-            metadata: { closes_ticket: true, source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
+            metadata: { source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
           },
           tx.tenantId,
           tx.trx,
@@ -1405,7 +1413,7 @@ export function registerTicketActions(): void {
             is_resolution: true,
             author_type: 'system',
             author_id: tx.actorUserId,
-            metadata: { closes_ticket: true, source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
+            metadata: { source: 'workflow', run_id: ctx.runId, step_path: ctx.stepPath }
           },
           tx.tenantId,
           tx.trx,

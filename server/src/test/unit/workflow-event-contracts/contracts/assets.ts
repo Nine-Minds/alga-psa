@@ -7,8 +7,13 @@ import {
   buildAssetUnassignedPayload,
   buildAssetUpdatedPayload,
   buildAssetWarrantyExpiringPayload,
+  buildAssetCheckinDuePayload,
   buildCheckoutAcceptedPayload,
+  buildCheckoutApprovedPayload,
+  buildCheckoutCheckinRequestedPayload,
   buildCheckoutDeclinedPayload,
+  buildCheckoutRejectedPayload,
+  buildCheckoutRequestedPayload,
   computeAssetWarrantyExpiring,
 } from '@alga-psa/workflow-streams';
 import type { EmitterContracts } from '../registryTypes';
@@ -25,6 +30,7 @@ const ASSET_SERVICE = 'server/src/lib/api/services/AssetService.ts';
 const CHECKOUT_MODEL = 'shared/models/assetCheckoutModel.ts';
 const CUSTODY_CORE = 'packages/assets/src/lib/custody/publishCustodyChanged.ts';
 const WARRANTY_SOURCE = 'packages/jobs/src/lib/dateTriggers/sources/assetWarrantyEnd.ts';
+const CHECKIN_DUE_SOURCE = 'packages/jobs/src/lib/dateTriggers/sources/assetCheckinDue.ts';
 
 type AssetEventType =
   | 'ASSET_CREATED'
@@ -32,9 +38,14 @@ type AssetEventType =
   | 'ASSET_ASSIGNED'
   | 'ASSET_UNASSIGNED'
   | 'ASSET_WARRANTY_EXPIRING'
+  | 'ASSET_CHECKIN_DUE'
   | 'ASSET_CUSTODY_CHANGED'
   | 'ASSET_CHECKED_OUT'
   | 'ASSET_CHECKED_IN'
+  | 'CHECKOUT_REQUESTED'
+  | 'CHECKOUT_APPROVED'
+  | 'CHECKOUT_REJECTED'
+  | 'CHECKOUT_CHECKIN_REQUESTED'
   | 'CHECKOUT_ACCEPTED'
   | 'CHECKOUT_DECLINED';
 
@@ -262,6 +273,64 @@ export const assetContracts = {
       },
     ],
   },
+  ASSET_CHECKIN_DUE: {
+    status: 'covered',
+    cases: [
+      {
+        // hourly date-trigger scan: SYSTEM actor, one emission per (checkout, phase, expected date)
+        site: `${CHECKIN_DUE_SOURCE}#assetCheckinDueSource`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckinDuePayload({
+            checkoutId: IDS.asset,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            expectedCheckinAt: '2026-08-05T00:00:00.000Z',
+            phase: 'reminder',
+            daysUntilDue: 3,
+          }),
+      },
+      {
+        site: `${CHECKIN_DUE_SOURCE}#assetCheckinDueSource`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckinDuePayload({
+            checkoutId: IDS.asset,
+            itemKind: 'product',
+            itemId: IDS.contact,
+            clientId: IDS.client,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            expectedCheckinAt: '2026-08-05T00:00:00.000Z',
+            phase: 'due',
+            daysUntilDue: 0,
+          }),
+      },
+      {
+        // the overdue phase (the source of checkout.overdue), with a timed deadline
+        site: `${CHECKIN_DUE_SOURCE}#assetCheckinDueSource`,
+        ctx: { actor: { actorType: 'SYSTEM' }, occurredAt: NOW },
+        build: () =>
+          buildAssetCheckinDuePayload({
+            checkoutId: IDS.asset,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            holderKind: 'contact',
+            holderId: IDS.contact,
+            holderName: 'Pat Holder',
+            expectedCheckinAt: '2026-08-05T15:30:00.000Z',
+            phase: 'overdue',
+            daysUntilDue: 0,
+          }),
+      },
+    ],
+  },
   ASSET_CUSTODY_CHANGED: {
     status: 'covered',
     cases: [
@@ -311,6 +380,7 @@ export const assetContracts = {
             checkedOutAt: NOW,
             checkedOutByUserId: IDS.user,
             note: 'Issued laptop',
+            notifyHolder: true,
           }),
       },
       {
@@ -362,6 +432,7 @@ export const assetContracts = {
             status: 'in_stock',
             previousStatus: 'active',
             locationId: IDS.location,
+            notifyHolder: true,
           }),
       },
       {
@@ -383,6 +454,111 @@ export const assetContracts = {
             checkedInAt: NOW,
             note: 'Reassigned to new holder',
             transfer: true,
+          }),
+      },
+    ],
+  },
+  CHECKOUT_REQUESTED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#checkOut`,
+        ctx: user,
+        build: () =>
+          buildCheckoutRequestedPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.user,
+            holderName: 'Alex Rivera',
+            expectedCheckinAt: '2026-08-01T12:00:00.000Z',
+            source: 'manual',
+            acceptanceState: 'not_required',
+            requestedByUserId: IDS.user,
+            requestedAt: NOW,
+            note: 'Requesting MSP loaner laptop',
+          }),
+      },
+    ],
+  },
+  CHECKOUT_APPROVED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#approveCheckout`,
+        ctx: user,
+        build: () =>
+          buildCheckoutApprovedPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.technician,
+            holderName: 'Sam Technician',
+            expectedCheckinAt: '2026-08-01T12:00:00.000Z',
+            source: 'manual',
+            acceptanceState: 'not_required',
+            requestedByUserId: IDS.technician,
+            approvedByUserId: IDS.user,
+            approvedAt: NOW,
+            note: 'Approved by IT Manager',
+          }),
+      },
+    ],
+  },
+  CHECKOUT_REJECTED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#rejectCheckout`,
+        ctx: user,
+        build: () =>
+          buildCheckoutRejectedPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.technician,
+            holderName: 'Sam Technician',
+            source: 'manual',
+            requestedByUserId: IDS.technician,
+            rejectedByUserId: IDS.user,
+            rejectedAt: NOW,
+            rejectionNote: 'Use pool loaner instead',
+          }),
+      },
+    ],
+  },
+  CHECKOUT_CHECKIN_REQUESTED: {
+    status: 'covered',
+    cases: [
+      {
+        site: `${CHECKOUT_MODEL}#requestCheckin`,
+        ctx: { actor: { actorType: 'USER' as const, actorUserId: IDS.technician }, occurredAt: NOW },
+        build: () =>
+          buildCheckoutCheckinRequestedPayload({
+            checkoutId: IDS.note,
+            itemKind: 'asset',
+            itemId: IDS.asset,
+            assetId: IDS.asset,
+            clientId: IDS.client,
+            quantity: 1,
+            holderKind: 'user',
+            holderId: IDS.technician,
+            holderName: 'Sam Technician',
+            source: 'manual',
+            checkinRequestedByUserId: IDS.technician,
+            checkinRequestedAt: NOW,
           }),
       },
     ],

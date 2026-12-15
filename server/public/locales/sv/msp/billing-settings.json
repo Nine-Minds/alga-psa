@@ -1211,7 +1211,14 @@
         "reorderQuantity": "Beställningsantal",
         "kitPricingMode": "Prissättningsmetod för paket",
         "kitPricingSum": "Summan av komponenterna",
-        "kitPricingFixed": "Fast pris"
+        "kitPricingFixed": "Fast pris",
+        "assetRole": "Tillgångsroll",
+        "assetRoleNone": "Ingen",
+        "assetRoleAccessory": "Tillbehör",
+        "assetRoleConsumable": "Förbrukningsvara",
+        "assetRoleComponent": "Komponent",
+        "assetRoleSerializedHint": "Produktutcheckningar från kundens reservlagerpooler stöds endast för produkter utan serienummer.",
+        "requestable": "Kan begäras via serviceförfrågningar"
       },
       "barcode": {
         "label": "Streckkod (UPC/EAN)"
@@ -2084,6 +2091,32 @@
       "discarded": "Utkast förkastat.",
       "reactivated": "Prislista skapad.",
       "withdrawn": "Prislista tillbakadragen."
+    }
+  },
+  "algapay": {
+    "errors": {
+      "notEnabled": "AlgaPay är inte aktiverat för det här kontot.",
+      "permissionDenied": "Åtkomst nekad: algapay:manage_connection krävs.",
+      "invalidInput": "Ogiltig begäran.",
+      "not_found": "AlgaPay-anslutningen hittades inte.",
+      "no_credentials": "AlgaPay-anslutningen saknar inloggningsuppgifter. Starta eller återauktorisera anslutningen.",
+      "credentials_rejected": "AlgaPay avvisade de sparade inloggningsuppgifterna. Återauktorisera anslutningen.",
+      "invalid_state": "Den här åtgärden är inte tillåten i anslutningens nuvarande tillstånd.",
+      "identity_mismatch": "AlgaPay-anslutningen matchar inte den här installationen.",
+      "not_connected": "AlgaPay är inte anslutet.",
+      "connection_unusable": "AlgaPay-anslutningen kan inte användas för den här åtgärden.",
+      "remote_revoke_pending": "Den tidigare AlgaPay-anslutningen har fortfarande en väntande fjärrfrånkoppling.",
+      "no_default_merchant": "Ingen aktiv standardhandlare för AlgaPay är konfigurerad för det här kontot.",
+      "mapping_not_active": "Den här handlarmappningen är inte aktiv.",
+      "transfer_reconciliation_pending": "En installationsöverföring väntar på avstämning.",
+      "immutable_routing": "Befintliga delegerade fakturor kan inte styras om till en annan handlare eller anslutning.",
+      "missing_grant": "AlgaPay-anslutningen saknar nödvändig behörighetsbeviljning.",
+      "capability_disabled": "Den begärda AlgaPay-funktionen är inte aktiverad för den här handlaren.",
+      "stale_writer_generation": "Den här installationen har ersatts av en nyare auktoriserad skrivinstans. Slutför installationsöverföring och avstämning.",
+      "connection_revoked": "Den här AlgaPay-anslutningen har återkallats.",
+      "notConfigured": "AlgaPay är inte konfigurerat för den här installationen.",
+      "remote": "AlgaPay kunde inte nås eller avvisade begäran. Inga ändringar gjordes.",
+      "failed": "AlgaPay-åtgärden misslyckades."
     }
   }
 }

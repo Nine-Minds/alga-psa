@@ -2290,6 +2290,7 @@
       "Microsoft Teams",
       "NVMe",
       "NinjaOne",
+      "NinjaOne Remote",
       "OAuth",
       "OAuth2 (XOAUTH2)",
       "OK",
@@ -2395,7 +2396,8 @@
       "Xcitium",
       "{{devices}}; {{contacts}}.",
       "Online",
-      "Action1"
+      "Action1",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "account",

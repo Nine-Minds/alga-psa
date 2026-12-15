@@ -23,6 +23,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('tab=accounting-exports'),
 }));
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
   useAccountingCapabilities: () => capabilitiesState.current,
 }));

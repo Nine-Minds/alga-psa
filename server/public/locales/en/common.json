@@ -1797,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
     "unreadCount_one": "{{count}} unread notification",
@@ -1957,7 +1958,8 @@
     "threecxFailed": "The PBX could not place the call",
     "yeastarCall": "Call via Yeastar",
     "yeastarDialing": "Dialing from your Yeastar extension",
-    "yeastarFailed": "The PBX could not place the call"
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

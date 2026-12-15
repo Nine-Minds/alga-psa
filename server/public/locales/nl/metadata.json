@@ -373,6 +373,10 @@
       "audits": {
         "title": "Locatieaudits",
         "detailTitle": "Locatieaudit"
+      },
+      "licenses": {
+        "title": "Licenties",
+        "detailTitle": "Licentie"
       }
     },
     "chat": {
