@@ -22,6 +22,7 @@
     "newRequest": "Nova solicitação",
     "schedule": "Agendar",
     "myDevices": "Meus dispositivos",
+    "myEquipment": "Meus equipamentos",
     "helpCenter": "Central de ajuda",
     "organization": "Organização",
     "supportCard": {
@@ -85,6 +86,74 @@
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha"
+  },
+  "equipment": {
+    "pageTitle": "Meus equipamentos",
+    "loading": "Carregando seus equipamentos…",
+    "loadFailed": "Não foi possível carregar seus equipamentos. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "empty": {
+      "title": "Nenhum equipamento ainda",
+      "body": "Equipamentos, licenças e acessórios entregues a você aparecerão aqui."
+    },
+    "pending": {
+      "title": "Aguardando sua resposta",
+      "subtitle": "Revise e aceite os equipamentos entregues a você.",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "dueBy": "Devolver até {{date}}"
+    },
+    "sections": {
+      "assets": "Ativos",
+      "licenseSeats": "Licenças atribuídas",
+      "accessories": "Acessórios"
+    },
+    "columns": {
+      "name": "Nome",
+      "heldBy": "Com",
+      "dueDate": "Devolução",
+      "acceptance": "Aceite",
+      "quantity": "Quantidade"
+    },
+    "heldBy": {
+      "you": "Você",
+      "via": "Por meio de {{name}}"
+    },
+    "noDueDate": "Sem data de devolução",
+    "overdue": "Atrasado",
+    "loaner": "Empréstimo",
+    "acceptanceStates": {
+      "not_required": "Não exigido",
+      "pending": "Aguardando você",
+      "pendingOther": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "dialog": {
+      "acceptTitle": "Aceitar {{item}}",
+      "declineTitle": "Recusar {{item}}",
+      "agreementLabel": "Termo",
+      "signerLabel": "Digite seu nome completo para assinar",
+      "signerPlaceholder": "Seu nome completo",
+      "commentLabel": "Comentário",
+      "commentPlaceholder": "Diga ao seu provedor por que está recusando (opcional)",
+      "confirmAccept": "Aceitar equipamento",
+      "confirmDecline": "Recusar equipamento",
+      "cancel": "Cancelar",
+      "saving": "Salvando…"
+    },
+    "toast": {
+      "accepted": "Obrigado, você aceitou este equipamento.",
+      "declined": "Você recusou este equipamento. Seu provedor foi avisado."
+    },
+    "errors": {
+      "portalOnly": "Somente usuários do portal do cliente podem ver seus equipamentos.",
+      "notFound": "Não foi possível encontrar esta solicitação.",
+      "agreementChanged": "O termo mudou. Recarregue a página e revise-o novamente.",
+      "noLongerPending": "Esta solicitação não está mais aguardando uma decisão.",
+      "invalidInput": "Verifique o que você digitou e tente novamente.",
+      "decisionFailed": "Não foi possível salvar sua resposta. Tente novamente."
+    }
   },
   "dashboard": {
     "title": "Painel",

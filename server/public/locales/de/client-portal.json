@@ -28,6 +28,7 @@
     "newRequest": "Neue Anfrage",
     "schedule": "Zeitplan",
     "myDevices": "Meine Geräte",
+    "myEquipment": "Meine Ausrüstung",
     "helpCenter": "Hilfe-Center",
     "organization": "Organisation",
     "supportCard": {
@@ -91,6 +92,74 @@
     "createTicket": "Ticket erstellen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
     "rowActionsLabel": "Zeilenaktionen"
+  },
+  "equipment": {
+    "pageTitle": "Meine Ausrüstung",
+    "loading": "Ausrüstung wird geladen…",
+    "loadFailed": "Ihre Ausrüstung konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "retry": "Erneut versuchen",
+    "empty": {
+      "title": "Noch keine Ausrüstung",
+      "body": "Geräte, Lizenzplätze und Zubehör, die an Sie ausgegeben wurden, erscheinen hier."
+    },
+    "pending": {
+      "title": "Wartet auf Ihre Antwort",
+      "subtitle": "Prüfen und bestätigen Sie die an Sie ausgegebene Ausrüstung.",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "dueBy": "Rückgabe bis {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "Lizenzplätze",
+      "accessories": "Zubehör"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Gehalten von",
+      "dueDate": "Rückgabe bis",
+      "acceptance": "Annahme",
+      "quantity": "Menge"
+    },
+    "heldBy": {
+      "you": "Sie",
+      "via": "Über {{name}}"
+    },
+    "noDueDate": "Kein Rückgabedatum",
+    "overdue": "Überfällig",
+    "loaner": "Leihgerät",
+    "acceptanceStates": {
+      "not_required": "Nicht erforderlich",
+      "pending": "Wartet auf Sie",
+      "pendingOther": "Annahme ausstehend",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt"
+    },
+    "dialog": {
+      "acceptTitle": "{{item}} annehmen",
+      "declineTitle": "{{item}} ablehnen",
+      "agreementLabel": "Vereinbarung",
+      "signerLabel": "Geben Sie zur Unterschrift Ihren vollständigen Namen ein",
+      "signerPlaceholder": "Ihr vollständiger Name",
+      "commentLabel": "Kommentar",
+      "commentPlaceholder": "Teilen Sie Ihrem Anbieter mit, warum Sie ablehnen (optional)",
+      "confirmAccept": "Ausrüstung annehmen",
+      "confirmDecline": "Ausrüstung ablehnen",
+      "cancel": "Abbrechen",
+      "saving": "Wird gespeichert…"
+    },
+    "toast": {
+      "accepted": "Danke, Sie haben diese Ausrüstung angenommen.",
+      "declined": "Sie haben diese Ausrüstung abgelehnt. Ihr Anbieter wurde benachrichtigt."
+    },
+    "errors": {
+      "portalOnly": "Nur Benutzer des Kundenportals können ihre Ausrüstung einsehen.",
+      "notFound": "Diese Anfrage wurde nicht gefunden.",
+      "agreementChanged": "Die Vereinbarung hat sich geändert. Laden Sie die Seite neu und prüfen Sie sie erneut.",
+      "noLongerPending": "Diese Anfrage wartet nicht mehr auf eine Entscheidung.",
+      "invalidInput": "Prüfen Sie Ihre Eingaben und versuchen Sie es erneut.",
+      "decisionFailed": "Ihre Antwort konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    }
   },
   "dashboard": {
     "title": "Dashboard",

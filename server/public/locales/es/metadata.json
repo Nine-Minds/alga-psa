@@ -36,6 +36,9 @@
     "devices": {
       "title": "Mis dispositivos"
     },
+    "equipment": {
+      "title": "Mi equipo"
+    },
     "documents": {
       "title": "Documentos"
     },

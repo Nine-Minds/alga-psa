@@ -13,6 +13,9 @@
     "devices": {
       "title": "Meine Geräte"
     },
+    "equipment": {
+      "title": "Meine Ausrüstung"
+    },
     "licenses": {
       "title": "Lizenzen"
     },

@@ -21,6 +21,7 @@
     "newRequest": "Nieuw verzoek",
     "schedule": "Planning",
     "myDevices": "Mijn apparaten",
+    "myEquipment": "Mijn uitrusting",
     "helpCenter": "Helpcentrum",
     "organization": "Organisatie",
     "clientPortalLabel": "Klantenportaal",
@@ -976,6 +977,74 @@
     "createTicket": "Ticket aanmaken",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties"
+  },
+  "equipment": {
+    "pageTitle": "Mijn uitrusting",
+    "loading": "Uitrusting laden…",
+    "loadFailed": "Uw uitrusting kon niet worden geladen. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "empty": {
+      "title": "Nog geen uitrusting",
+      "body": "Apparatuur, licentieplaatsen en accessoires die aan u zijn uitgegeven, verschijnen hier."
+    },
+    "pending": {
+      "title": "Wacht op uw reactie",
+      "subtitle": "Controleer en accepteer de uitrusting die aan u is uitgegeven.",
+      "accept": "Accepteren",
+      "decline": "Weigeren",
+      "dueBy": "Terug vóór {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "Licentieplaatsen",
+      "accessories": "Accessoires"
+    },
+    "columns": {
+      "name": "Naam",
+      "heldBy": "In bezit van",
+      "dueDate": "Terug vóór",
+      "acceptance": "Acceptatie",
+      "quantity": "Aantal"
+    },
+    "heldBy": {
+      "you": "U",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Geen retourdatum",
+    "overdue": "Te laat",
+    "loaner": "Leenexemplaar",
+    "acceptanceStates": {
+      "not_required": "Niet vereist",
+      "pending": "Wacht op u",
+      "pendingOther": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "dialog": {
+      "acceptTitle": "{{item}} accepteren",
+      "declineTitle": "{{item}} weigeren",
+      "agreementLabel": "Overeenkomst",
+      "signerLabel": "Typ uw volledige naam om te ondertekenen",
+      "signerPlaceholder": "Uw volledige naam",
+      "commentLabel": "Opmerking",
+      "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
+      "confirmAccept": "Uitrusting accepteren",
+      "confirmDecline": "Uitrusting weigeren",
+      "cancel": "Annuleren",
+      "saving": "Opslaan…"
+    },
+    "toast": {
+      "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",
+      "declined": "U hebt deze uitrusting geweigerd. Uw provider is op de hoogte gebracht."
+    },
+    "errors": {
+      "portalOnly": "Alleen gebruikers van het klantportaal kunnen hun uitrusting bekijken.",
+      "notFound": "Dit verzoek is niet gevonden.",
+      "agreementChanged": "De overeenkomst is gewijzigd. Laad de pagina opnieuw en bekijk deze nogmaals.",
+      "noLongerPending": "Dit verzoek wacht niet meer op een beslissing.",
+      "invalidInput": "Controleer uw invoer en probeer het opnieuw.",
+      "decisionFailed": "Uw reactie kon niet worden opgeslagen. Probeer het opnieuw."
+    }
   },
   "billing": {
     "columns": {

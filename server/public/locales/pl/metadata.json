@@ -3,6 +3,9 @@
     "devices": {
       "title": "Moje urządzenia"
     },
+    "equipment": {
+      "title": "Mój sprzęt"
+    },
     "documents": {
       "title": "Dokumenty"
     },

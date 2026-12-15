@@ -39,6 +39,9 @@
     "devices": {
       "title": "Mes appareils"
     },
+    "equipment": {
+      "title": "Mon équipement"
+    },
     "licenses": {
       "title": "Licences"
     },

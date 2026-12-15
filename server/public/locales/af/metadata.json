@@ -130,6 +130,9 @@
     "devices": {
       "title": "My toestelle"
     },
+    "equipment": {
+      "title": "My toerusting"
+    },
     "documents": {
       "title": "Dokumente"
     },
