@@ -176,9 +176,12 @@ function buildStagedRecordSummary(
       };
     case 'time_entries':
       return {
-        label: safeNonUuidLabel(asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
-          asNonEmptyString(payload.starts_at) ?? fallback),
-        subtitle: joinParts([asNonEmptyString(payload.starts_at), asNonEmptyString(payload.notes)]),
+        // Keep the timestamp separate so both sides can use the viewer's locale.
+        label: asNonEmptyString(payload.starts_at) ?? fallback,
+        subtitle: joinParts([
+          asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
+          asNonEmptyString(payload.notes),
+        ]),
       };
     case 'checkouts': {
       const holderName =

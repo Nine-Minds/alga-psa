@@ -127,7 +127,12 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
       const csv = await getMigrationReportCsv(details.migrationJobId, kind);
       downloadTextFile(`${kind}-${details.migrationJobId}.csv`, csv, 'text/csv');
     } catch (error) {
-      setActionError({ error, key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' });
+      const errors = {
+        preflight: { key: 'importExport.migration.preflight.errors.downloadCsv', defaultValue: 'Failed to download the preflight CSV.' },
+        prices: { key: 'importExport.migration.preflight.errors.downloadPrices', defaultValue: 'Failed to download the price book CSV.' },
+        exclusions: { key: 'importExport.migration.preflight.errors.downloadExclusions', defaultValue: 'Failed to download the excluded files CSV.' },
+      };
+      setActionError({ error, ...errors[kind] });
     } finally {
       setIsDownloading(false);
     }
@@ -277,7 +282,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.staged', { defaultValue: 'Staged' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.toCreate', { defaultValue: 'To create' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.matched', { defaultValue: 'Matched' })}</TableHead>
-                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip (already migrated)' })}</TableHead>
+                    <TableHead className="text-right">{t('importExport.migration.preflight.columns.toSkip', { defaultValue: 'To skip' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.conflicts', { defaultValue: 'Conflicts' })}</TableHead>
                     <TableHead className="text-right">{t('importExport.migration.preflight.columns.blocked', { defaultValue: 'Blocked' })}</TableHead>
                   </TableRow>

@@ -158,7 +158,16 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     const dated = { ...details, state: 'completed' as const, createdAt: timestamp, completedAt: timestamp };
     actions.jobs.mockResolvedValue([dated]);
     actions.details.mockResolvedValue(dated);
-    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [] });
+    actions.preflight.mockResolvedValue({ preflightedAt: timestamp, issues: [], plan: [{ entityType: 'time_entries', stagedCount: 1, toSkipIdentityMapped: 1 }] });
+    const counts = { matched: 0, new: 0, skipped: 1, conflict: 0 };
+    actions.preflightRecords.mockResolvedValue({
+      records: [{
+        migrationStagedRecordId: 'work', entityType: 'time_entries', plannedOutcome: 'skipped',
+        recordLabel: timestamp, recordSubtitle: 'Alex', targetDisplayName: timestamp,
+        conflictCandidates: [], fieldDifferences: [], validationErrors: [],
+      }],
+      totalCount: 1, outcomeCounts: counts, jobOutcomeCounts: counts, entityTypes: ['time_entries'], hasMore: false,
+    });
     actions.records.mockResolvedValue([{ stagedRecordId: 'row-1', sourceRecordId: 'SOURCE-123', entityType: 'contacts', action: 'created', targetEntityType: 'contacts', targetEntityId: 'TARGET-123', createdAt: timestamp, errors: [], warnings: [] }]);
     try {
       render(<MigrationJobsHome onSelectJob={vi.fn()} />);
@@ -169,6 +178,8 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       cleanup();
       render(<MigrationPreflightPanel details={dated} onStateChanged={vi.fn()} />);
       expect(await screen.findByText(translator()('importExport.migration.preflight.preflightedAt', { timestamp: expected }))).toBeTruthy();
+      expect(await screen.findAllByText(expected)).toHaveLength(2);
+      expect(screen.queryByText(timestamp)).toBeNull();
       cleanup();
       render(<MigrationResultsPanel details={dated} />);
       expect(await screen.findByText(translator()('importExport.migration.results.finishedAt', { timestamp: expected }))).toBeTruthy();
@@ -410,11 +421,15 @@ describe.each([
     ['preflight', 'runPreflight', 'preflight.errors.runFailed', 'amp-run-preflight-button'],
     ['execute', 'execute', 'preflight.errors.startMigration', 'amp-run-migration-button'],
     ['preflight CSV', 'csv', 'preflight.errors.downloadCsv', 'amp-download-preflight-csv-button'],
+    ['prices CSV', 'csv', 'preflight.errors.downloadPrices', 'amp-download-prices'],
+    ['exclusions CSV', 'csv', 'preflight.errors.downloadExclusions', 'amp-download-exclusions'],
     ['preflight JSON', 'preflight', 'preflight.errors.downloadJson', 'amp-download-preflight-json-button'],
     ['outcome CSV', 'csv', 'results.errors.downloadCsv', 'amp-download-outcome-csv-button'],
   ] as const)('updates the %s action error without repeating the action', async (panel, action, key, buttonId) => {
     locale.language = 'en';
-    actions.preflight.mockResolvedValue({ plan: [], issues: [] });
+    const warning = panel === 'prices CSV' ? 'CATALOG_PRICES_DEFERRED'
+      : panel === 'exclusions CSV' ? 'ATTACHMENT_FILES_EXCLUDED' : null;
+    actions.preflight.mockResolvedValue({ plan: [], issues: warning ? [{ code: warning, severity: 'warning' }] : [] });
     const onStateChanged = vi.fn();
     const content = panel === 'cancel' ? <MigrationRunPanel details={details} onStateChanged={onStateChanged} />
       : panel === 'save' ? <MigrationConfigurePanel details={details} onSaved={onStateChanged} />
