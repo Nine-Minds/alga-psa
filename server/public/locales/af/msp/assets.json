@@ -2590,7 +2590,7 @@
       "shared": "Op portaal gedeel",
       "listShared": "Ja",
       "share": "Deel met kliënteportaal",
-      "unshare": "Hou op om met kliënt te deel",
+      "unshare": "Staak deling met kliënt",
       "label": "Kliënteportaal",
       "sharedOn": "Gedeel op {{date}}",
       "notShared": "Nie gedeel nie"
