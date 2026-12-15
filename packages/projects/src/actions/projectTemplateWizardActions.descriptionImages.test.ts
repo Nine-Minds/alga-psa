@@ -9,7 +9,7 @@ const messages = (locale: string) => JSON.parse(readFileSync(path.join(localesRo
 const locales = readdirSync(localesRoot).filter(locale => readdirSync(path.join(localesRoot, locale)).includes('projects.json'));
 
 vi.mock('@alga-psa/auth', async () => {
-  const { localizeActionError } = await import('@alga-psa/auth/lib/localizeActionError');
+  const { localizeActionError } = await import('@alga-psa/auth/localizeActionError');
   return { withAuth: (fn: any) => async (...args: any[]) => localizeActionError(await fn(
     { user_id: 'author', tenant: 'tenant' }, { tenant: 'tenant' }, ...args,
   )) };

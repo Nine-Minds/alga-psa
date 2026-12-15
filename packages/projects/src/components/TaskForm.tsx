@@ -24,7 +24,6 @@ import {
   assignTeamToProjectTask,
   removeTeamFromProjectTask,
   addTicketLinkAction,
-  getTaskTicketLinksAction,
   setTicketLinkBillingAction,
   deleteTaskTicketLinkAction,
   deleteTaskTicketLinksByTicketIdAction,
@@ -1228,7 +1227,7 @@ export default function TaskForm({
             // A prior attempt may have committed links before a later failure.
             // Read persisted links on retry so billing edits, removals and lost
             // action responses are reconciled against the latest form state.
-            const savedLinks = recoveredTask ? await getTaskTicketLinksAction(createdTaskId) : [];
+            const savedLinks = recoveredTask ? await projectSource.tasks.ticketLinks(createdTaskId) : [];
             if (isReturnedActionError(savedLinks)) throw new Error(getErrorMessage(savedLinks));
             for (const savedLink of savedLinks) {
               if (!pendingTicketLinks.some(link => link.ticket_id === savedLink.ticket_id)) {
