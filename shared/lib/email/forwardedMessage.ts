@@ -137,7 +137,7 @@ export type ForwardedSenderAnalysis =
   | { status: 'attributed'; sender: ParsedEmailAddress; source: 'nested-message' | 'text-block' }
   | { status: 'not-applied'; reason: 'no-text-part' | 'ambiguous' };
 
-const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
+export const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
 const HTML_FORWARD_HINT = /forwarded message|begin forwarded message|original message|<b>\s*from:\s*<\/b>/i;
 
 async function senderFromNestedMessages(
