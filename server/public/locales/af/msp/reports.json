@@ -228,11 +228,11 @@
       },
       "arAging": {
         "title": "Ouderdomsontleding van debiteure",
-        "description": "Uitstaande faktuursaldo’s per kliënt, verdeel in lopend, 1–30, 31–60, 61–90 en 90+ dae."
+        "description": "Uitstaande faktuursaldo’s per kliënt, verdeel in huidig, 1–30, 31–60, 61–90 en 90+ dae."
       },
       "slaBreach": {
-        "title": "DVO-oortredingskoers",
-        "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, met die kaartjies agter elke koers."
+        "title": "SLA-oortredingskoers",
+        "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, met die ondersteuningskaartjies agter elke koers."
       },
       "inventoryValue": {
         "title": "Voorraadwaarde",
@@ -639,7 +639,7 @@
   },
   "arAging": {
     "title": "Ouderdomsontleding van debiteure",
-    "description": "Uitstaande faktuursaldo’s per kliënt, verouder vanaf elke faktuur se vervaldatum, na aftrekking van toegepaste krediet en ontvangde betalings. Terugbetalings en terugskrywings plaas die geld terug op die saldo.",
+    "description": "Uitstaande faktuursaldo’s per kliënt, volgens ouderdom gegroepeer vanaf elke faktuur se uiterste betaaldatum, na aftrekking van toegepaste krediet en ontvangde betalings. Terugbetalings en terugskrywings plaas die geld terug op die saldo.",
     "asOf": "Soos op",
     "asOfNote": "Saldo’s soos op {{date}}.",
     "empty": "Geen uitstaande saldo’s op hierdie datum nie.",
@@ -655,7 +655,7 @@
       "invoices": "Oop fakture"
     },
     "buckets": {
-      "current": "Lopend",
+      "current": "Huidig",
       "d1To30": "1–30 dae",
       "d31To60": "31–60 dae",
       "d61To90": "61–90 dae",
@@ -663,10 +663,10 @@
     },
     "detail": {
       "invoice": "Faktuur",
-      "dueDate": "Vervaldatum",
+      "dueDate": "Uiterste betaaldatum",
       "bucket": "Ouderdom",
       "balance": "Saldo",
-      "noDueDate": "Geen vervaldatum"
+      "noDueDate": "Geen uiterste betaaldatum"
     },
     "csv": {
       "totalsRow": "Totaal",
@@ -674,8 +674,8 @@
     }
   },
   "slaBreach": {
-    "title": "DVO-oortredingskoers",
-    "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, elkeen gemeet teen die kaartjies waarvan die horlosie werklik geloop het.",
+    "title": "SLA-oortredingskoers",
+    "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, elkeen gemeet teen die ondersteuningskaartjies waarvan die horlosie werklik geloop het.",
     "notMeasured": "Nie gemeet nie",
     "ratePercent": "{{rate}}%",
     "ofTickets": "({{breached}} van {{total}})",
@@ -695,16 +695,16 @@
       "ticket": "Ondersteuningskaartjie",
       "client": "Kliënt",
       "priority": "Prioriteit",
-      "breached": "Oortree",
-      "truncatedNotice": "Wys die {{count}} mees onlangse oortredings — die kaartjietelling langs die koers dek steeds die hele tydperk. Verklein die datumreeks om almal te sien."
+      "breached": "Oortreding",
+      "truncatedNotice": "Wys die {{count}} mees onlangse oortredings — die telling van ondersteuningskaartjies langs die koers dek steeds die hele tydperk. Verklein die datumreeks om almal te sien."
     },
     "empty": {
-      "noRows": "Geen DVO-uitkomste in hierdie tydperk aangeteken nie.",
-      "noBreachedTickets": "Geen oortrede kaartjies in hierdie tydperk nie."
+      "noRows": "Geen SLA-uitkomste in hierdie tydperk aangeteken nie.",
+      "noBreachedTickets": "Geen ondersteuningskaartjies met oortredings in hierdie tydperk nie."
     },
     "errors": {
-      "load": "Kon nie die DVO-oortredingsverslag laai nie.",
-      "drill": "Kon nie die oortrede kaartjies laai nie."
+      "load": "Kon nie die SLA-oortredingsverslag laai nie.",
+      "drill": "Kon nie die ondersteuningskaartjies met oortredings laai nie."
     },
     "csv": {
       "responseMeasured": "Reaksie gemeet",
