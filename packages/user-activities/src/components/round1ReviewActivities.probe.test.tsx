@@ -158,7 +158,8 @@ describe('ActivitiesDataTableSection deep link', () => {
     mocks.prefs.filtersLoaded = false;
     const onFocusConsumed = vi.fn();
     render(<ActivitiesDataTableSection focusActivityKey="ticket:missing" onFocusConsumed={onFocusConsumed} />);
-    await screen.findByTestId('grouped-view');
+    expect(mocks.getActivities).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('grouped-view')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onFocusConsumed).not.toHaveBeenCalled();
   });

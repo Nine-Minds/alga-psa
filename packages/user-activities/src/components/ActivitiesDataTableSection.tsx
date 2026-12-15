@@ -467,7 +467,7 @@ function formatActivityPrintDate(dateString?: string): string {
     const queryChanged = previousActivityQueryKey.current !== activityQueryKey;
     previousActivityQueryKey.current = activityQueryKey;
     if (queryChanged || !scheduleBaseLoaded) loadActivities();
-  }, [loadActivities, activityQueryKey, filterState.isReady, scheduleBaseLoaded]);
+  }, [loadActivities, activityQueryKey, filterState.isReady]);
 
   useEffect(() => () => { activityRequestGeneration.current++; }, []);
 
