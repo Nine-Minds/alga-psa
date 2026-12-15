@@ -193,7 +193,7 @@ async function resolveDefaultCurrencyCode(
   return '';
 }
 
-async function findActiveDefaultAlgaPayConnection(
+export async function findActiveDefaultAlgaPayConnection(
   conn: Knex | Knex.Transaction,
   tenant: string,
 ): Promise<AlgapayConnectionRow | null> {
@@ -202,23 +202,30 @@ async function findActiveDefaultAlgaPayConnection(
     .where({ is_default: true, status: 'active' })
     .first()) as AlgapayMerchantMappingRow | undefined;
 
-  if (mapping) {
-    const byMapping = (await algapayTables(conn, tenant)
-      .connections()
-      .where({ connection_id: mapping.connection_id })
-      .first()) as AlgapayConnectionRow | undefined;
-    if (byMapping && isAlgaPayConnectionUsable(byMapping)) {
-      return byMapping;
-    }
+  if (!mapping) {
+    return null;
   }
 
-  const latest = (await algapayTables(conn, tenant)
+  const byMapping = (await algapayTables(conn, tenant)
     .connections()
-    .where({ status: 'ready' })
-    .whereNull('revoked_at')
-    .orderBy('created_at', 'desc')
+    .where({ connection_id: mapping.connection_id })
     .first()) as AlgapayConnectionRow | undefined;
-  return latest && isAlgaPayConnectionUsable(latest) ? latest : null;
+  if (!byMapping || !isAlgaPayConnectionUsable(byMapping)) {
+    return null;
+  }
+  if (
+    byMapping.capabilities?.remote_revoke_pending ||
+    byMapping.capabilities?.writer_fenced ||
+    byMapping.capabilities?.transfer ||
+    byMapping.capabilities?.sync?.repair_required === true
+  ) {
+    return null;
+  }
+  const connWriterGen = byMapping.capabilities?.writer_generation;
+  if (typeof connWriterGen === 'number' && connWriterGen > mapping.writer_generation) {
+    return null;
+  }
+  return byMapping;
 }
 
 async function computeEarliestNextAttemptForProfile(
@@ -506,7 +513,10 @@ export async function startAlgaPayPayerSession(input: {
           created_at: now,
           updated_at: now,
         } as never);
-    } else if (existing.consent_status === 'revoked') {
+    } else if (existing.consent_status === 'revoked' && purpose === 'autopay_authorization') {
+      // Only move revoked -> pending when starting an autopay authorization (never on
+      // manage_methods), and preserve revoked_at + old authorization_reference until a
+      // distinct new authorization completes so delayed replays of the revoked ref are ignored.
       await algapayTables(trx, tenant)
         .billingProfileAuthorizations()
         .where({ connection_id: connection.connection_id, billing_profile_id: billingProfileId })

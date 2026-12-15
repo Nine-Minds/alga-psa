@@ -99,9 +99,11 @@ export function createAlgaPayAuthorizationCreatedEventHandler(): AlgaPayEventHan
       };
     }
 
-    // Never re-activate an authorization that was already revoked for the exact same reference.
+    // Never re-activate an authorization that was already revoked for the exact same reference,
+    // even if a subsequent autopay_authorization session moved consent_status to 'pending' while
+    // preserving revoked_at. Only a distinct new authorization_reference may activate consent.
     if (
-      existing.consent_status === 'revoked' &&
+      (existing.consent_status === 'revoked' || existing.revoked_at !== null) &&
       existing.authorization_reference === payload.authorization_reference
     ) {
       return { status: 'ignored' };

@@ -105,6 +105,28 @@ function loadAlgaPayEnvConfig(): {
   return { environment, baseUrl: rawBaseUrl, installationId };
 }
 
+export function deriveMspAlgaPayInstallationRef(config: {
+  installationId: string;
+  environment: AlgaPayEnvironment;
+}): string {
+  return `inst_${createHmac('sha256', config.installationId)
+    .update(`installation:${config.environment}`)
+    .digest('hex')
+    .slice(0, 40)}`;
+}
+
+function tryLoadAlgaPayEnvConfig(): {
+  environment: AlgaPayEnvironment;
+  baseUrl?: string;
+  installationId: string;
+} | null {
+  try {
+    return loadAlgaPayEnvConfig();
+  } catch {
+    return null;
+  }
+}
+
 function deriveCustomerRef(
   config: { installationId: string; environment: AlgaPayEnvironment },
   tenant: string,
@@ -130,6 +152,7 @@ function isConnectionUsable(row: AlgapayConnectionRow | null | undefined): boole
   if (row.capabilities?.remote_revoke_pending) return false;
   if (row.capabilities?.writer_fenced) return false;
   if (row.capabilities?.transfer) return false;
+  if (row.capabilities?.sync?.repair_required === true) return false;
   return true;
 }
 
@@ -183,7 +206,13 @@ async function resolveDefaultCurrencyCode(
   return '';
 }
 
-async function findUsableConnection(
+/**
+ * Resolves the tenant's active default merchant mapping and its connection.
+ * Fails closed (returns `null`) whenever no active default mapping exists or
+ * the default mapping's connection is unusable, fenced, transferring, pending
+ * remote revoke, awaiting snapshot repair, or trailing writer generation (S4).
+ */
+export async function findUsableConnection(
   conn: Knex | Knex.Transaction,
   tenant: string,
 ): Promise<{ connection: AlgapayConnectionRow; writerGeneration: number } | null> {
@@ -192,28 +221,22 @@ async function findUsableConnection(
     .where({ is_default: true, status: 'active' })
     .first()) as AlgapayMerchantMappingRow | undefined;
 
-  if (mapping) {
-    const byMapping = (await algapayTables(conn, tenant)
-      .connections()
-      .where({ connection_id: mapping.connection_id })
-      .first()) as AlgapayConnectionRow | undefined;
-    if (byMapping && isConnectionUsable(byMapping)) {
-      return { connection: byMapping, writerGeneration: mapping.writer_generation };
-    }
+  if (!mapping) {
+    return null;
   }
 
-  const latest = (await algapayTables(conn, tenant)
+  const byMapping = (await algapayTables(conn, tenant)
     .connections()
-    .where({ status: 'ready' })
-    .whereNull('revoked_at')
-    .orderBy('created_at', 'desc')
+    .where({ connection_id: mapping.connection_id })
     .first()) as AlgapayConnectionRow | undefined;
-  if (!latest || !isConnectionUsable(latest)) return null;
-  const writerGeneration =
-    typeof latest.capabilities?.writer_generation === 'number' && latest.capabilities.writer_generation > 0
-      ? latest.capabilities.writer_generation
-      : 1;
-  return { connection: latest, writerGeneration };
+  if (!byMapping || !isConnectionUsable(byMapping)) {
+    return null;
+  }
+  const connWriterGen = byMapping.capabilities?.writer_generation;
+  if (typeof connWriterGen === 'number' && connWriterGen > mapping.writer_generation) {
+    return null;
+  }
+  return { connection: byMapping, writerGeneration: mapping.writer_generation };
 }
 
 async function computeEarliestNextAttempt(
@@ -317,7 +340,12 @@ export async function getMspAlgaPayBillingProfileOverview(
   }
 
   const found = await findUsableConnection(knex, tenant);
-  const connection = found?.connection ?? null;
+  const envConfig = tryLoadAlgaPayEnvConfig();
+  const installationMatches =
+    !found || !envConfig
+      ? true
+      : found.connection.installation_ref === deriveMspAlgaPayInstallationRef(envConfig);
+  const connection = found && installationMatches ? found.connection : null;
   const enabledCaps = connection?.capabilities?.enabled ?? {};
   const connectionUsable = Boolean(connection && (enabledCaps.ach_debit === true || enabledCaps.card === true));
   const [hasDirectMandate, defaultCurrency, authz] = await Promise.all([
@@ -342,6 +370,96 @@ export async function getMspAlgaPayBillingProfileOverview(
   });
 }
 
+async function fenceLocalStaleWriterConnection(
+  knex: Knex,
+  tenant: string,
+  connectionId: string,
+  writerGeneration: number,
+  now: Date,
+): Promise<void> {
+  await withTransaction(knex, async (trx) => {
+    const row = (await algapayTables(trx, tenant)
+      .connections()
+      .where({ connection_id: connectionId })
+      .forUpdate()
+      .first()) as AlgapayConnectionRow | undefined;
+    if (!row || row.status === 'disconnected') return;
+    await algapayTables(trx, tenant)
+      .connections()
+      .where({ connection_id: row.connection_id })
+      .update({
+        status: 'offline',
+        health: 'degraded',
+        capabilities: JSON.stringify({
+          ...(row.capabilities ?? {}),
+          degraded_reason: 'stale_writer_generation',
+          writer_fenced: {
+            reason: 'stale_writer_generation',
+            detected_at: now.toISOString(),
+            local_writer_generation: writerGeneration,
+          },
+        }),
+        updated_at: now,
+      } as never);
+    await algapayTables(trx, tenant)
+      .merchantMappings()
+      .where({ connection_id: row.connection_id })
+      .update({
+        status: 'retired',
+        is_default: false,
+        updated_at: now,
+      } as never);
+  });
+}
+
+async function markLocalRevokedConnection(
+  knex: Knex,
+  tenant: string,
+  connectionId: string,
+  now: Date,
+  secretProvider: Awaited<ReturnType<typeof getSecretProviderInstance>>,
+): Promise<void> {
+  const updated = await withTransaction(knex, async (trx) => {
+    const row = (await algapayTables(trx, tenant)
+      .connections()
+      .where({ connection_id: connectionId })
+      .forUpdate()
+      .first()) as AlgapayConnectionRow | undefined;
+    if (!row) return null;
+    const nextCapabilities = {
+      ...(row.capabilities ?? {}),
+      flow: { state: 'none', expires_at: null },
+      transfer: null,
+    };
+    await algapayTables(trx, tenant)
+      .connections()
+      .where({ connection_id: row.connection_id })
+      .update({
+        status: 'disconnected',
+        health: 'revoked',
+        revoked_at: row.revoked_at ?? now,
+        capabilities: JSON.stringify(nextCapabilities),
+        updated_at: now,
+      } as never);
+    await algapayTables(trx, tenant)
+      .merchantMappings()
+      .where({ connection_id: row.connection_id })
+      .update({
+        status: 'retired',
+        is_default: false,
+        updated_at: now,
+      } as never);
+    return { ...row, capabilities: nextCapabilities };
+  });
+
+  if (updated) {
+    await secretProvider.deleteTenantSecret(tenant, `algapay_poll_handle_${updated.connection_id}`).catch(() => undefined);
+    if (!updated.capabilities?.remote_revoke_pending) {
+      await secretProvider.deleteTenantSecret(tenant, `algapay_credentials_${updated.connection_id}`).catch(() => undefined);
+    }
+  }
+}
+
 export async function startMspAlgaPayBillingProfileSession(input: {
   knex: Knex;
   tenant: string;
@@ -349,11 +467,16 @@ export async function startMspAlgaPayBillingProfileSession(input: {
   billingProfileId: string;
   purpose?: PayerSessionPurpose;
   now?: Date;
+  config?: { environment: AlgaPayEnvironment; baseUrl?: string; installationId: string };
+  clientFactory?: (options: {
+    accessToken?: string;
+    writerGeneration?: number;
+  }) => Pick<AlgaPayClient, 'upsertCustomer' | 'createPayerSession' | 'refreshCredentials'>;
 }): Promise<MspAlgaPaySessionResult> {
   const { knex, tenant, clientId, billingProfileId } = input;
   const now = input.now ?? new Date();
   const purpose: PayerSessionPurpose = input.purpose ?? 'autopay_authorization';
-  const config = loadAlgaPayEnvConfig();
+  const config = input.config ?? loadAlgaPayEnvConfig();
 
   const profile = await tenantDb(knex, tenant)
     .table('client_billing_profiles')
@@ -378,6 +501,22 @@ export async function startMspAlgaPayBillingProfileSession(input: {
     );
   }
   const { connection, writerGeneration } = found;
+
+  // S4 publish-gate parity: enforce installation identity and snapshot-repair gate before any remote call.
+  const expectedInstallationRef = deriveMspAlgaPayInstallationRef(config);
+  if (connection.installation_ref !== expectedInstallationRef) {
+    throw new MspAlgaPayProfileError(
+      'connection_unavailable',
+      'AlgaPay connection belongs to a different installation; complete authorized installation transfer before continuing.',
+    );
+  }
+  if (connection.capabilities?.sync?.repair_required === true) {
+    throw new MspAlgaPayProfileError(
+      'connection_unavailable',
+      'AlgaPay connection requires snapshot repair before starting payer sessions.',
+    );
+  }
+
   const enabledCaps = connection.capabilities?.enabled ?? {};
   const allowedMethods: PaymentMethodType[] = [];
   if (enabledCaps.ach_debit === true) allowedMethods.push('ach_debit');
@@ -436,13 +575,18 @@ export async function startMspAlgaPayBillingProfileSession(input: {
       : undefined;
 
   const sessionKey = `payer-session:${billingProfileId}:${randomUUID()}`;
+  const buildClient = (opts: { accessToken?: string; writerGeneration?: number }) =>
+    input.clientFactory
+      ? input.clientFactory(opts)
+      : new AlgaPayClient({
+          environment: config.environment,
+          baseUrl: config.baseUrl,
+          accessToken: opts.accessToken,
+          writerGeneration: opts.writerGeneration,
+        });
+
   const executeWithToken = async (accessToken: string) => {
-    const client = new AlgaPayClient({
-      environment: config.environment,
-      baseUrl: config.baseUrl,
-      accessToken,
-      writerGeneration,
-    });
+    const client = buildClient({ accessToken, writerGeneration });
     await client.upsertCustomer(
       { external_reference: customerReference },
       { idempotencyKey: `${sessionKey}:customer` },
@@ -463,19 +607,38 @@ export async function startMspAlgaPayBillingProfileSession(input: {
 
   let remoteSession;
   try {
-    remoteSession = await executeWithToken(creds.access_token);
-  } catch (error) {
-    if (error instanceof AlgaPayAuthError && error.code === 'token_expired' && creds.refresh_token) {
-      const refreshClient = new AlgaPayClient({
-        environment: config.environment,
-        baseUrl: config.baseUrl,
-      });
-      const refreshed = await refreshClient.refreshCredentials({ refresh_token: creds.refresh_token });
-      await secretProvider.setTenantSecret(tenant, secretName, JSON.stringify(refreshed));
-      remoteSession = await executeWithToken(refreshed.access_token);
-    } else {
-      throw error;
+    try {
+      remoteSession = await executeWithToken(creds.access_token);
+    } catch (error) {
+      if (
+        error instanceof AlgaPayAuthError &&
+        (error.code === 'token_expired' || error.status === 401) &&
+        creds.refresh_token
+      ) {
+        const refreshClient = buildClient({});
+        const refreshed = await refreshClient.refreshCredentials({ refresh_token: creds.refresh_token });
+        await secretProvider.setTenantSecret(tenant, secretName, JSON.stringify(refreshed));
+        remoteSession = await executeWithToken(refreshed.access_token);
+      } else {
+        throw error;
+      }
     }
+  } catch (error) {
+    if (error instanceof AlgaPayAuthError && error.code === 'stale_writer_generation') {
+      await fenceLocalStaleWriterConnection(knex, tenant, connection.connection_id, writerGeneration, now);
+      throw new MspAlgaPayProfileError(
+        'connection_unavailable',
+        'AlgaPay connection is fenced as a stale writer; complete authorized transfer before continuing.',
+      );
+    }
+    if (error instanceof AlgaPayAuthError && error.code === 'connection_revoked') {
+      await markLocalRevokedConnection(knex, tenant, connection.connection_id, now, secretProvider);
+      throw new MspAlgaPayProfileError(
+        'connection_unavailable',
+        'AlgaPay connection has been revoked.',
+      );
+    }
+    throw error;
   }
 
   if (!isValidHostedUrl(remoteSession.hosted_url)) {
@@ -508,7 +671,10 @@ export async function startMspAlgaPayBillingProfileSession(input: {
           created_at: now,
           updated_at: now,
         } as never);
-    } else if (existing.consent_status === 'revoked') {
+    } else if (existing.consent_status === 'revoked' && purpose === 'autopay_authorization') {
+      // Only transition revoked -> pending on autopay_authorization (never on manage_methods),
+      // keeping revoked_at and the old authorization_reference intact until a distinct new
+      // authorization completes so delayed replays of the revoked ref are ignored.
       await algapayTables(trx, tenant)
         .billingProfileAuthorizations()
         .where({ connection_id: connection.connection_id, billing_profile_id: billingProfileId })

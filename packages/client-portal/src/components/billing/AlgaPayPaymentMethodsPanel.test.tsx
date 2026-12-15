@@ -226,4 +226,25 @@ describe('Client Portal PaymentMethodsTab & AlgaPayPaymentMethodsPanel (S13 / F0
       });
     });
   });
+
+  it('renders the unavailable fallback instead of a blank tab when alga-pay is on and neither direct autopay nor AlgaPay is available', async () => {
+    mocks.algaPayEnabled = true;
+    mocks.getClientPortalAutopayProfile.mockResolvedValue({ enabled: false });
+    mocks.getClientPortalAlgaPayOverviewAction.mockResolvedValue({
+      available: false,
+      capabilities: { ach_debit: false, card: false, autopay: false },
+      defaultCurrency: 'USD',
+      profiles: [],
+    });
+
+    render(<PaymentMethodsTab />);
+
+    await waitFor(() => {
+      const fallbacks = screen.getAllByText(
+        'Payment method and auto-pay settings are unavailable for this billing profile.',
+      );
+      expect(fallbacks).toHaveLength(2);
+    });
+    expect(document.getElementById('portal-algapay-payment-methods')).toBeNull();
+  });
 });

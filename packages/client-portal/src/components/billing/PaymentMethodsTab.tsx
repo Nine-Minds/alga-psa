@@ -11,7 +11,9 @@ import { useSearchParams } from 'next/navigation';
 import { getErrorMessage, isActionMessageError, isActionPermissionError, UserFacingError, userFacingErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getPortalBillingProfiles } from '../../actions/client-portal-actions/client-billing-segments';
 import { disableClientPortalAutopay, enrollClientPortalAutopay, getClientPortalAutopayProfile, getPaymentMethods, removePaymentMethod, setDefaultPaymentMethod, startClientPortalCardSetup } from '../../actions';
-import AlgaPayPaymentMethodsPanel from './AlgaPayPaymentMethodsPanel';
+import AlgaPayPaymentMethodsPanel, {
+  type AlgaPayPaymentMethodsPanelAvailability,
+} from './AlgaPayPaymentMethodsPanel';
 
 type Profile = { billingProfileId: string; name: string; isDefault: boolean };
 type Overview = { enabled: boolean; consentText: string; consentTextVersion: string; enrollment: null | { is_enabled: boolean; payment_method_id: string; authorized_at: string }; methods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }>; chargeableMethods: Array<{ payment_method_id: string; brand: string | null; last4: string; exp_month: string; exp_year: string; status: string }> };
@@ -34,6 +36,17 @@ export default function PaymentMethodsTab() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [algaPayState, setAlgaPayState] = useState<AlgaPayPaymentMethodsPanelAvailability>({
+    resolved: false,
+    available: false,
+    coveredProfileIds: [],
+  });
+  const handleAlgaPayAvailability = useCallback(
+    (next: AlgaPayPaymentMethodsPanelAvailability) => {
+      setAlgaPayState(next);
+    },
+    [],
+  );
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -90,15 +103,19 @@ export default function PaymentMethodsTab() {
   const text = (key: string, fallback: string) => t(`account.billing.${key}`, { defaultValue: fallback });
   if (loading) return <p className="text-sm text-muted-foreground">{text('autopay.loading', 'Loading payment methods…')}</p>;
   return <div className="space-y-4">{message && <p role="status" className="text-sm text-[rgb(var(--color-text-700))]">{message}</p>}
-    {algaPayEnabled && <AlgaPayPaymentMethodsPanel />}
+    {algaPayEnabled && <AlgaPayPaymentMethodsPanel onAvailabilityChange={handleAlgaPayAvailability} />}
     {profiles.map(profile => {
       const info = overviews[profile.billingProfileId];
+      const coveredByAlgaPay =
+        algaPayEnabled &&
+        (!algaPayState.resolved ||
+          (algaPayState.available && algaPayState.coveredProfileIds.includes(profile.billingProfileId)));
       if (!info) {
-        if (algaPayEnabled) return null;
+        if (coveredByAlgaPay) return null;
         return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
       }
       if (!info.enabled) {
-        if (algaPayEnabled) return null;
+        if (coveredByAlgaPay) return null;
         return <Card key={profile.billingProfileId} className="p-5"><p className="text-sm text-muted-foreground">{text('autopay.profileUnavailable', 'Payment method and auto-pay settings are unavailable for this billing profile.')}</p></Card>;
       }
       const enrolled = info.enrollment?.is_enabled === true;

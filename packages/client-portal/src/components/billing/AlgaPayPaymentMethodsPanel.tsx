@@ -85,7 +85,19 @@ function consentBadgeVariant(
   }
 }
 
-export default function AlgaPayPaymentMethodsPanel() {
+export interface AlgaPayPaymentMethodsPanelAvailability {
+  resolved: boolean;
+  available: boolean;
+  coveredProfileIds: string[];
+}
+
+export interface AlgaPayPaymentMethodsPanelProps {
+  onAvailabilityChange?: (state: AlgaPayPaymentMethodsPanelAvailability) => void;
+}
+
+export default function AlgaPayPaymentMethodsPanel({
+  onAvailabilityChange,
+}: AlgaPayPaymentMethodsPanelProps = {}) {
   const { t } = useTranslation('client-portal');
   const { money, currencyCode: tenantCurrency } = useCurrencyFormat();
   const { formatDate } = usePortalDateFormatter();
@@ -111,10 +123,19 @@ export default function AlgaPayPaymentMethodsPanel() {
       if (isActionErr(result)) {
         setAvailable(false);
         setProfiles([]);
+        onAvailabilityChange?.({ resolved: true, available: false, coveredProfileIds: [] });
         return;
       }
       setAvailable(result.available);
       setProfiles(result.profiles);
+      const coveredProfileIds = result.available
+        ? result.profiles.filter((p) => !p.hasDirectMandate).map((p) => p.billingProfileId)
+        : [];
+      onAvailabilityChange?.({
+        resolved: true,
+        available: result.available,
+        coveredProfileIds,
+      });
       setDrafts(
         Object.fromEntries(
           result.profiles.map((p) => {
@@ -131,13 +152,16 @@ export default function AlgaPayPaymentMethodsPanel() {
         ),
       );
     } catch (error) {
+      setAvailable(false);
+      setProfiles([]);
+      onAvailabilityChange?.({ resolved: true, available: false, coveredProfileIds: [] });
       setErrorMessage(
         userFacingErrorMessage(error, 'Unable to load AlgaPay payment settings.'),
       );
     } finally {
       setLoading(false);
     }
-  }, [tenantCurrency]);
+  }, [tenantCurrency, onAvailabilityChange]);
 
   useEffect(() => {
     void load();
