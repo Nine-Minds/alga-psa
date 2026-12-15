@@ -1,0 +1,84 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "C01",
+    "description": "Node: the comparison script reports a table whose type differs from the manifest, a table missing from the manifest, and passes on an exact match, against fixture inputs",
+    "featureIds": [
+      "F003",
+      "F004"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "commitGroup": "C02",
+    "description": "Citus DB: on a database with the eleven tables local, the reference migration converts all eleven, parent heaps are empty, and a second run changes nothing",
+    "featureIds": [
+      "F005",
+      "F006",
+      "F007",
+      "F008"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "commitGroup": "C03",
+    "description": "Citus DB: a fresh combined chain leaves each of the 82 tables distributed and colocated with tenants",
+    "featureIds": [
+      "F009",
+      "F010"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "commitGroup": "C04",
+    "description": "Citus DB: a database migrated to just before these migrations, with rows in time_entries, contract_line_services and interactions including one orphaned reference, ends with the rows on the shards, the orphan handled, no trigger on the three tables and empty parent heaps",
+    "featureIds": [
+      "F011",
+      "F012",
+      "F015",
+      "F019"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "commitGroup": "C04",
+    "description": "Plain PostgreSQL DB: after the full chain the six triggers exist and the dropped unique keys are still present",
+    "featureIds": [
+      "F013"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "commitGroup": "C04",
+    "description": "Citus DB: re-running 20260904130000_billing_semantics_lock after distribution creates no trigger on a distributed table and does not fail",
+    "featureIds": [
+      "F014"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "commitGroup": "C05",
+    "description": "CI: the Citus job's comparison step reports no differences on the fresh chain, and fails when one table is removed from a migration's list (checked once by hand)",
+    "featureIds": [
+      "F021"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "commitGroup": "C05",
+    "description": "CI: the Citus job passes with ampMigrationPipeline.integration.test.ts in the list, and its duration is recorded in the scratchpad",
+    "featureIds": [
+      "F022",
+      "F023",
+      "F024"
+    ],
+    "implemented": false
+  }
+]

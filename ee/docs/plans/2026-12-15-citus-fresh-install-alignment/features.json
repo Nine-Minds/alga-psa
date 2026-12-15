@@ -1,0 +1,247 @@
+[
+  {
+    "id": "F001",
+    "area": "Manifest",
+    "commitGroup": "C01",
+    "description": "A checked-in manifest records the expected Citus table type (distributed, reference, local) for every public table, generated from production's citus_tables and plain-table list",
+    "prdRefs": [
+      "Recorded shape and the CI check"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "area": "Manifest",
+    "commitGroup": "C01",
+    "description": "The manifest lists known differences explicitly: the three tables local in production and distributed on a fresh chain, vectors, and tables present on only one side",
+    "prdRefs": [
+      "Non-goals",
+      "Recorded shape and the CI check"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "area": "Manifest",
+    "commitGroup": "C01",
+    "description": "A comparison script reads a database's citus_tables and plain tables, compares them with the manifest, prints each difference and exits non-zero on any",
+    "prdRefs": [
+      "Recorded shape and the CI check"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "area": "Manifest",
+    "commitGroup": "C01",
+    "description": "A table that exists in the database and is missing from the manifest is reported as a difference",
+    "prdRefs": [
+      "Recorded shape and the CI check"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "area": "Helper",
+    "commitGroup": "C02",
+    "description": "A reference-table helper beside distributeLocalTenantTables converts named local tables with create_reference_table; no-op on plain PostgreSQL and for tables already converted",
+    "prdRefs": [
+      "Approach"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F006",
+    "area": "Helper",
+    "commitGroup": "C02",
+    "description": "The reference-table helper truncates leftover local heap data after conversion, skipping a table that a local table still references",
+    "prdRefs": [
+      "Risks"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F007",
+    "area": "Reference tables",
+    "commitGroup": "C02",
+    "description": "A migration converts the nine reference tables that need no prior change, including standard_service_types and system_interaction_types once their refusal is understood",
+    "prdRefs": [
+      "Reference tables"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "area": "Reference tables",
+    "commitGroup": "C02",
+    "description": "tenant_companies and time_period_settings lose the foreign key to a distributed table that production does not have, on Citus only, and are then converted",
+    "prdRefs": [
+      "Reference tables"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "area": "Simple tables",
+    "commitGroup": "C03",
+    "description": "A migration distributes the 82 tenant tables that convert unchanged, colocated with tenants, in foreign-key order derived from pg_constraint",
+    "prdRefs": [
+      "Tables that convert unchanged",
+      "Order"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "area": "Simple tables",
+    "commitGroup": "C03",
+    "description": "The migration runs outside a transaction (exports.config transaction false) and has an empty down",
+    "prdRefs": [
+      "Approach"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "billing_semantics_mutation is dropped on Citus from contract_line_services, contract_line_service_fixed_config, contract_line_service_rate_tiers, contract_line_service_usage_config and usage_tracking before they are distributed",
+    "prdRefs": [
+      "Tables that need a change first",
+      "Triggers"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "validate_interaction_type_trigger is dropped on Citus from interactions before it is distributed",
+    "prdRefs": [
+      "Tables that need a change first",
+      "Triggers"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "The triggers stay in place on plain PostgreSQL",
+    "prdRefs": [
+      "Triggers"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "20260904130000_billing_semantics_lock does not recreate its trigger on a distributed table when re-run",
+    "prdRefs": [
+      "Triggers"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "time_entries loses UNIQUE (entry_id) on Citus and is distributed; a (tenant, entry_id) lookup remains through the primary key",
+    "prdRefs": [
+      "Tables that need a change first"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "contract_templates loses UNIQUE (template_id) on Citus and is distributed",
+    "prdRefs": [
+      "Tables that need a change first"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F017",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "quote_document_template_assignments gets PRIMARY KEY (tenant, assignment_id) on Citus and is distributed",
+    "prdRefs": [
+      "Tables that need a change first"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F018",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "The constraint blocking tax_components is identified, changed to match production, and the table is distributed",
+    "prdRefs": [
+      "Tables that need a change first"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F019",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "contract_template_lines, contract_template_line_prepaid_blocks, invoice_time_entries, invoice_usage_records, interaction_types and service_types are distributed after the tables they reference",
+    "prdRefs": [
+      "Tables that need a change first",
+      "Order"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F020",
+    "area": "Special cases",
+    "commitGroup": "C04",
+    "description": "Each migration header lists every trigger, constraint and foreign key it drops, with the production evidence",
+    "prdRefs": [
+      "Acceptance"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F021",
+    "area": "CI",
+    "commitGroup": "C05",
+    "description": "citus-migration-smoke.yml runs the comparison script against the freshly migrated database in place of the spot check, and fails on a difference",
+    "prdRefs": [
+      "Recorded shape and the CI check"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F022",
+    "area": "CI",
+    "commitGroup": "C05",
+    "description": "ampMigrationPipeline.integration.test.ts is in scripts/lib/citus-runtime-inventory.mjs",
+    "prdRefs": [
+      "The AMP pipeline test"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F023",
+    "area": "CI",
+    "commitGroup": "C05",
+    "description": "Failures the new shape exposes in files already in the Citus list are fixed, each classified as a fixture problem or a statement production also refuses",
+    "prdRefs": [
+      "Risks"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "F024",
+    "area": "CI",
+    "commitGroup": "C05",
+    "description": "If the Citus job approaches its 45-minute limit, the runtime step is split into two jobs with no file removed",
+    "prdRefs": [
+      "The AMP pipeline test"
+    ],
+    "implemented": false
+  }
+]
