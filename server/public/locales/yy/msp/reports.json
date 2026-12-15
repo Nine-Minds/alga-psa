@@ -783,8 +783,8 @@
       "unknownCause": "〖ƞȯ řḗȧşȯƞ ɠīṽḗƞ ······〗"
     },
     "rosterScope": {
-      "self": "[This report covers only the schedule owner’s work. ···]",
-      "managed": "[This report covers the schedule owner and the people they manage. ···]"
+      "self": "〖Ŧħīş řḗƥȯřŧ ƈȯṽḗřş ȯƞŀẏ ŧħḗ şƈħḗḓŭŀḗ ȯẇƞḗř’ş ẇȯřķ. ····················〗",
+      "managed": "〖Ŧħīş řḗƥȯřŧ ƈȯṽḗřş ŧħḗ şƈħḗḓŭŀḗ ȯẇƞḗř ȧƞḓ ŧħḗ ƥḗȯƥŀḗ ŧħḗẏ ḿȧƞȧɠḗ. ··························〗"
     }
   }
 }
