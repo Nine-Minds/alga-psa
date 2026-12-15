@@ -154,7 +154,7 @@
     },
     "errors": {
       "portalOnly": "Slegs kliëntportaalgebruikers kan hul toerusting sien.",
-      "permissionDenied": "Jy het nie toestemming om toerusting te sien of daarop te reageer nie.",
+      "permissionDenied": "U het nie toestemming om toerusting te sien of daarop te reageer nie.",
       "notFound": "Hierdie versoek kon nie gevind word nie.",
       "agreementChanged": "Die ooreenkoms het verander. Herlaai die bladsy en gaan dit weer na.",
       "noLongerPending": "Hierdie versoek wag nie meer op 'n besluit nie.",

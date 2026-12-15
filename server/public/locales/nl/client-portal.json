@@ -1039,7 +1039,7 @@
     },
     "errors": {
       "portalOnly": "Alleen gebruikers van het klantportaal kunnen hun uitrusting bekijken.",
-      "permissionDenied": "Je hebt geen toestemming om apparatuur te bekijken of erop te reageren.",
+      "permissionDenied": "U hebt geen toestemming om apparatuur te bekijken of erop te reageren.",
       "notFound": "Dit verzoek is niet gevonden.",
       "agreementChanged": "De overeenkomst is gewijzigd. Laad de pagina opnieuw en bekijk deze nogmaals.",
       "noLongerPending": "Dit verzoek wacht niet meer op een beslissing.",

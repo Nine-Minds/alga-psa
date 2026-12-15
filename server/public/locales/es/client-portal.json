@@ -154,7 +154,7 @@
     },
     "errors": {
       "portalOnly": "Solo los usuarios del portal de clientes pueden ver su equipo.",
-      "permissionDenied": "No tienes permiso para ver el equipo ni responder a él.",
+      "permissionDenied": "No tiene permiso para ver el equipo ni responder a él.",
       "notFound": "No se encontró esta solicitud.",
       "agreementChanged": "El acuerdo ha cambiado. Recargue la página y revíselo de nuevo.",
       "noLongerPending": "Esta solicitud ya no está pendiente de decisión.",
