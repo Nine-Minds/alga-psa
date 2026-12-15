@@ -121,7 +121,10 @@ export async function createTicketAuthorizationContext(
   const { snapshot, resolverFacts } = await loadSnapshotWithResolverFacts(trx, {
     tenant,
     userId: user.user_id,
-    apiKeyId: (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ?? null,
+    apiKeyId:
+      (user as IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null }).apiKeyId ??
+      (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ??
+      null,
   });
   // The snapshot is the loaded facts; the subject is assembled by the shared resolver step.
   const authorizationSubject: AuthorizationSubject = assembleAuthorizationSubject({

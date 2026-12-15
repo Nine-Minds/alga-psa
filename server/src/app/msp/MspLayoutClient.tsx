@@ -1,10 +1,9 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { AppSessionProvider } from "@alga-psa/auth/client";
 import DefaultLayout from "@/components/layout/DefaultLayout";
-import AlgaDeskMspShell from "@/components/layout/AlgaDeskMspShell";
-import CoManagedCustomerShell from '@/components/co-managed/CoManagedCustomerShell';
 import CoManagedWorkspaceNotice, { type CoManagedWorkspaceNoticeState } from '@/components/co-managed/CoManagedWorkspaceNotice';
 import { TagProvider } from "@alga-psa/tags/context";
 import { PostHogUserIdentifier } from "@alga-psa/ui/components/analytics/PostHogUserIdentifier";
@@ -40,11 +39,20 @@ import {
 } from '@alga-psa/ui/components/DataTablePreferences';
 import { TicketNotificationDefaultsProvider } from '@alga-psa/tickets/lib/notificationSuppressionDefaults';
 
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
+// AlgaDesk-only shell (document editor providers and all): its own chunk, so the PSA shell that serves Clients
+// and Contacts does not carry it. Still server-rendered on the AlgaDesk branch.
+const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
+// Likewise the co-managed customer shell (its password-change form included).
+const CoManagedCustomerShell = dynamic(() => import('@/components/co-managed/CoManagedCustomerShell'));
+
 interface Props {
   children: React.ReactNode;
   /** Ended-relationship notice for a customer workspace; null for every other product. */
   workspaceNotice?: CoManagedWorkspaceNoticeState;
   session: Session | null;
+  directoryShell?: DirectoryShellSeed;
   /** Tenant default currency (default_billing_settings) for CurrencyFormatProvider. */
   currencyCode?: string;
   /** Date shape resolved from the tenant's country, for DateFormatProvider. */
@@ -61,6 +69,7 @@ interface Props {
   initialLocale?: SupportedLocale | null;
   /** Server-embedded i18n resources for the route (skips per-namespace HTTP fetches). */
   preloadedLocaleResources?: Record<string, Record<string, unknown>>;
+  preloadedFallbackResources?: Record<string, Record<string, unknown>>;
   /**
    * True when the server authoritatively resolved onboarding status from tenant
    * settings this request. Lets the client skip its defensive re-fetch of
@@ -101,6 +110,7 @@ function OnboardingRedirectFallback() {
 export function MspLayoutClient({
   children,
   session,
+  directoryShell,
   currencyCode,
   dateFormat,
   dontNotifyCustomerDefault = false,
@@ -111,6 +121,7 @@ export function MspLayoutClient({
   initialSidebarCollapsed,
   initialLocale,
   preloadedLocaleResources,
+  preloadedFallbackResources,
   onboardingResolvedServerSide = false,
   selfHostLicensing = false,
   mspBranding = null,
@@ -121,11 +132,15 @@ export function MspLayoutClient({
   const isOnboardingPage = pathname === "/msp/onboarding";
   const routeBehavior = resolveProductRouteBehavior({ productCode, surfaceKind }, pathname);
   const sessionTenant = session?.user?.tenant;
-  const shortcutPreference = useKeyboardShortcutPreferenceStorage({ userId: session?.user?.id });
+  const shortcutPreference = useKeyboardShortcutPreferenceStorage({
+    userId: session?.user?.id,
+    streamedServerValue: directoryShell?.shortcuts,
+  });
   const dataTablePreferences = useUserPreference<DataTablePageSizes>(DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, {
     defaultValue: {},
     localStorageKey: `${DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY}:${session?.user?.id ?? 'anonymous'}`,
     userId: session?.user?.id,
+    streamedServerValue: directoryShell?.tablePageSizes,
   });
   const [clientNeedsOnboarding, setClientNeedsOnboarding] = useState(false);
   const [clientOnboardingCheckComplete, setClientOnboardingCheckComplete] = useState(false);
@@ -212,7 +227,7 @@ export function MspLayoutClient({
   const isAlgaDesk = productCode === 'algadesk';
   // Rendered by the shell inside its flex column: the shell root is `fixed inset-0`
   // and would paint over a banner placed beside it.
-  const licenseBanner = canShowLicenseBanner ? <LicenseBanner /> : null;
+  const licenseBanner = canShowLicenseBanner ? <LicenseBanner initialStatus={directoryShell?.licenseStatus} /> : null;
 
   const content = shouldForceOnboarding && !isOnboardingPage ? (
     <OnboardingRedirectFallback />
@@ -222,7 +237,7 @@ export function MspLayoutClient({
       <MspBrandingProvider branding={mspBranding}>
       <ProductProvider productCode={productCode} surfaceKind={surfaceKind}>
         <TierProvider selfHostLicensing={selfHostLicensing}>
-          <MspCallLinkProvider>
+          <MspCallLinkProvider initialState={directoryShell?.callLinkState}>
           <IncomingCallProvider tenant={session?.user?.tenant} userId={session?.user?.id}>
           <PostHogUserIdentifier />
           <TagProvider>
@@ -262,7 +277,13 @@ export function MspLayoutClient({
                     )
                   ) : (
                     <AIChatContextProvider>
-                      <DefaultLayout initialSidebarCollapsed={initialSidebarCollapsed} topBanner={licenseBanner}>
+                      <DefaultLayout
+                        initialSidebarCollapsed={initialSidebarCollapsed}
+                        topBanner={licenseBanner}
+                        directoryShell={directoryShell}
+                        selfHostLicensing={selfHostLicensing}
+                        sessionUser={session?.user}
+                      >
                         {children}
                       </DefaultLayout>
                     </AIChatContextProvider>
@@ -283,7 +304,12 @@ export function MspLayoutClient({
   );
 
   return (
-    <I18nWrapper portal="msp" initialLocale={initialLocale || undefined} preloadedResources={preloadedLocaleResources}>
+    <I18nWrapper
+      portal="msp"
+      initialLocale={initialLocale || undefined}
+      preloadedResources={preloadedLocaleResources}
+      preloadedFallbackResources={preloadedFallbackResources}
+    >
       <CurrencyFormatProvider currencyCode={currencyCode || 'USD'}>
         <DateFormatProvider dateFormat={dateFormat}>
           <TicketNotificationDefaultsProvider dontNotifyCustomer={dontNotifyCustomerDefault}>

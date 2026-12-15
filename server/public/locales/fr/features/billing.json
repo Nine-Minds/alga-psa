@@ -1,4 +1,35 @@
 {
+  "namedTerms": {
+    "title": "Conditions de paiement personnalisées",
+    "help": "Les modifications concernent les prochaines factures. Les conditions archivées restent en vigueur là où elles sont attribuées. Vous pouvez réutiliser un nom archivé.",
+    "add": "Ajouter une condition",
+    "name": "Nom",
+    "rule": "Règle d’échéance",
+    "days": "Jours après la facture",
+    "month_day": "Jour du mois en cours ou du suivant si déjà passé",
+    "next_month_day": "Jour du mois suivant",
+    "month_end": "Fin du mois en cours",
+    "next_month_end": "Fin du mois suivant",
+    "after_month_end": "Jours après la fin du mois",
+    "day": "Jour du mois (1–31)",
+    "count": "Nombre de jours (0–3650)",
+    "issue": "Date de facture",
+    "calculated": "Échéance calculée",
+    "edit": "Modifier",
+    "archive": "Archiver",
+    "archived": "Archivée",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "invalid": "Choisissez un nom unique et une règle valide.",
+    "loadFailed": "Impossible de charger les conditions de paiement. Vérifiez le client et le profil de facturation, puis réessayez.",
+    "failed": "Impossible d’enregistrer la condition de paiement.",
+    "system": "Valeur système (30 jours nets)",
+    "inherit": "Hériter des conditions de paiement",
+    "restore": "Rétablir la date calculée",
+    "term": "Conditions de paiement",
+    "partialMatch": "La condition de paiement est exportée si les deux règles donnent la même date d’échéance. Sinon, seule la date d’échéance est exportée.",
+    "incompatible": "La règle associée est différente ou inconnue. Seule la date d’échéance sera exportée. Vérifiez que les règles correspondent, puis enregistrez de nouveau l’association."
+  },
   "title": "Facturation",
   "overview": "Aperçu",
   "tabs": {
@@ -153,7 +184,8 @@
     "backToBilling": "Retour à la facturation",
     "retryFailed": "Nous n'avons toujours pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
     "loading": "Chargement...",
-    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture."
+    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture.",
+    "provisioningPending": "Votre lien de paiement est encore en cours de préparation. Veuillez réessayer dans un instant."
   },
   "quotes": {
     "pendingQuotes": "Devis en attente",

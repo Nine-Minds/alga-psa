@@ -1,5 +1,11 @@
 export { createTicketColumns } from './ticket-columns';
 export {
+  ticketReadFieldHidden,
+  ticketReadMask,
+  ticketRedactionKey,
+  redactTicketReadPayload,
+} from './ticketReadRedaction';
+export {
   hashString,
   statusPillHue,
   relativeDueLabel,
@@ -165,7 +171,7 @@ export type {
   TicketRichTextProseMirrorNode,
 } from './ticketRichText';
 export type { TicketMobileEditorRuntimeOptions } from './ticketMobileEditorRuntime';
-export { getTicketOrigin, TICKET_ORIGIN_OTHER } from './ticketOrigin';
+export { getTicketOrigin, TICKET_ORIGIN_IMPORT, TICKET_ORIGIN_OTHER } from './ticketOrigin';
 export type { ResolvedTicketOrigin } from './ticketOrigin';
 export {
   isBuiltInExternalSystemKey,

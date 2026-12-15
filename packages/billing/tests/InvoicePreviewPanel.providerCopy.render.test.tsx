@@ -49,7 +49,8 @@ vi.mock('@alga-psa/billing/actions/taxSourceActions', () => ({
   getEffectiveTaxSourceForClient: vi.fn(async () => ({ taxSource: 'internal' })),
   updateInvoiceTaxSource: vi.fn(),
 }));
-vi.mock('../src/actions/invoicePaymentLinkActions', () => ({ getInvoicePaymentLinkAction: vi.fn() }));
+vi.mock('../src/actions/invoicePaymentLinkActions', () => ({ getInvoicePaymentLinkAction: vi.fn(), retryAlgaPayInvoicePaymentLinkAction: vi.fn() }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false, value: false, loading: false }) }));
 vi.mock('../src/actions/voidInvoiceActions', () => ({ voidInvoice: vi.fn(), voidInvoiceInAlgaOnly: vi.fn() }));
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({ useAccountingCapabilities: () => ({}) }));
 vi.mock('../src/components/invoices/InvoiceTaxSourceBadge', () => ({ InvoiceTaxSourceBadge: () => null }));

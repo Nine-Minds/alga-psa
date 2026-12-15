@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 
   // tenant_settings row read by the real resolveTenantToday (undefined = no saved timezone).
   const tenantSettingsRow = vi.fn<() => Record<string, unknown> | undefined>(() => undefined);
+  const billingSettingsRow = vi.fn<() => Record<string, unknown> | undefined>(() => ({ default_currency_code: 'EUR' }));
 
   const makeBuilder = (table: string) => {
     const builder: any = {
@@ -35,6 +36,7 @@ const mocks = vi.hoisted(() => {
             : profileRow();
         }
         if (table === 'tenant_settings') return tenantSettingsRow();
+        if (table === 'default_billing_settings') return billingSettingsRow();
         if (table === 'clients') {
           return { client_id: 'client-1', payment_terms: 'net_30', preferred_payment_method: 'credit_card' };
         }
@@ -78,6 +80,7 @@ const mocks = vi.hoisted(() => {
     insert,
     profileRow,
     tenantSettingsRow,
+    billingSettingsRow,
     trx,
     transaction,
     knex,
@@ -159,6 +162,12 @@ describe('generateManualInvoice billing profile selection', () => {
     vi.clearAllMocks();
     vi.useRealTimers();
     mocks.tenantSettingsRow.mockReturnValue(undefined);
+    mocks.billingSettingsRow.mockReturnValue({ default_currency_code: 'EUR' });
+    mocks.getClientDetails.mockResolvedValue({
+      client_id: 'client-1',
+      client_name: 'Northstar Dental Group',
+      default_currency_code: 'USD',
+    });
     mocks.hasPermission.mockResolvedValue(true);
     mocks.validateClientBillingEmail.mockResolvedValue({ valid: true });
     mocks.profileRow.mockReturnValue({ client_id: 'client-1', is_active: true, payment_terms: 'net_15', preferred_payment_method: 'check' });
@@ -280,5 +289,50 @@ describe('generateManualInvoice billing profile selection', () => {
       expect.anything(),
       'tenant-1',
     );
+  });
+
+  it('resolves currency from request, then client default, then default_billing_settings, and fails if none is configured', async () => {
+    // 1. Explicit request currency wins and is trimmed/uppercased.
+    mocks.getClientDetails.mockResolvedValueOnce({
+      client_id: 'client-1',
+      client_name: 'Northstar Dental Group',
+      default_currency_code: 'AUD',
+    });
+    const explicitResult = await generateManualInvoice({ ...request, currency_code: ' gbp ' });
+    expect(explicitResult.success).toBe(true);
+    expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ currency_code: 'GBP' }));
+
+    // 2. Client default currency wins over tenant billing settings.
+    mocks.getClientDetails.mockResolvedValueOnce({
+      client_id: 'client-1',
+      client_name: 'Northstar Dental Group',
+      default_currency_code: 'AUD',
+    });
+    const clientResult = await generateManualInvoice(request);
+    expect(clientResult.success).toBe(true);
+    expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ currency_code: 'AUD' }));
+
+    // 3. Falls back to default_billing_settings when client currency is null.
+    mocks.getClientDetails.mockResolvedValueOnce({
+      client_id: 'client-1',
+      client_name: 'Northstar Dental Group',
+      default_currency_code: null,
+    });
+    mocks.billingSettingsRow.mockReturnValueOnce({ default_currency_code: 'EUR' });
+    const settingsResult = await generateManualInvoice(request);
+    expect(settingsResult.success).toBe(true);
+    expect(mocks.insert).toHaveBeenLastCalledWith(expect.objectContaining({ currency_code: 'EUR' }));
+
+    // 4. Fails loudly without inserting when no currency is configured anywhere.
+    mocks.insert.mockClear();
+    mocks.getClientDetails.mockResolvedValueOnce({
+      client_id: 'client-1',
+      client_name: 'Northstar Dental Group',
+      default_currency_code: null,
+    });
+    mocks.billingSettingsRow.mockReturnValueOnce({ default_currency_code: null });
+    const missingResult = await generateManualInvoice(request);
+    expect(missingResult.success).toBe(false);
+    expect(mocks.insert).not.toHaveBeenCalled();
   });
 });

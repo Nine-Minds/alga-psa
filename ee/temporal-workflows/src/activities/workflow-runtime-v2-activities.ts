@@ -12,6 +12,7 @@ import {
   resolveExpressionsWithSecrets,
   getActionRegistryV2,
   getNodeTypeRegistry,
+  parseActionInput,
   generateIdempotencyKey,
   initializeWorkflowRuntimeV2,
   createSecretResolverFromProvider,
@@ -944,7 +945,10 @@ async function executeActionInvocation(input: {
     throw new Error(`Unknown action ${input.actionId}@${input.version}`);
   }
 
-  const parsedInput = action.inputSchema.parse(input.args);
+  // Not a bare schema.parse: a step whose input the schema refuses is the
+  // author's mistake to read, and Zod's own sentence names neither the field
+  // nor the action.
+  const parsedInput = parseActionInput(action, input.args, input.stepPath);
   const rawKey = input.idempotencyKey ?? generateIdempotencyKey(
     input.runId,
     input.stepPath,

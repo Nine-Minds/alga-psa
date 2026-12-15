@@ -513,6 +513,11 @@ const EntityImageUpload = ({
     }
   };
 
+  const editImageLabel =
+    entityType === 'client' || entityType === 'tenant'
+      ? t('profile.imageUpload.changeLogo', 'Change logo')
+      : t('profile.imageUpload.changeAvatar', 'Change avatar');
+
   return (
     <div className={`flex flex-col ${className || ''}`}>
       <div className="flex items-start space-x-4">
@@ -522,11 +527,13 @@ const EntityImageUpload = ({
             {renderAvatar()}
             {canModifyImage && !isEditing && (
               <button
+                id={`edit-${entityType}-image-button`}
                 type="button"
                 onClick={() => setIsEditing(true)}
                 disabled={isPendingUpload || isPendingDelete}
-                className="absolute bottom-0 right-0 mb-[-4px] mr-[-4px] text-gray-700 p-1 rounded-full hover:bg-[rgb(var(--color-primary-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[rgb(var(--color-primary-100))] transition-colors"
-                aria-label={`Edit ${entityType} image`}
+                className="absolute bottom-0 right-0 mb-[-4px] mr-[-4px] text-[rgb(var(--color-text-700))] p-1 rounded-full hover:bg-[rgb(var(--color-primary-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[rgb(var(--color-primary-100))] transition-colors"
+                aria-label={editImageLabel}
+                title={editImageLabel}
                 data-automation-id={`edit-${entityType}-image-button`}
               >
                 <Pen className="w-4 h-4" />

@@ -27,22 +27,22 @@
         "placeholder": "[Platzhalter für Teamleistungsdiagramm]"
       }
     },
-    "description": "Vordefinierte operative Berichte für den aktuellen Arbeitsbereich. Mehr Anpassung wird später auf diesen Katalog aufbauen.",
+    "description": "Alle Berichte des Arbeitsbereichs an einem Ort. Jeder hat seinen eigenen Link zum Speichern oder Teilen.",
     "categories": {
       "helpdesk": "Helpdesk",
       "operations": "Betrieb",
       "billing": "Abrechnung",
-      "inventory": "Lagerbestand"
-    },
-    "badges": {
-      "planned": "Geplant"
+      "inventory": "Lagerbestand",
+      "service": "Service-Level",
+      "sales": "Vertrieb"
     },
     "actions": {
       "viewReport": "Bericht anzeigen",
       "openInBilling": "In Abrechnung öffnen",
       "openReport": "Bericht öffnen",
-      "requiresTier": "Erfordert {{tier}}",
-      "comingSoon": "Demnächst"
+      "popOut": "In neuem Fenster öffnen",
+      "refresh": "Aktualisieren",
+      "openOwningScreen": "Auf eigener Seite öffnen"
     },
     "errors": {
       "loadReport": "Bericht konnte nicht geladen werden."
@@ -55,7 +55,8 @@
       "noEmailChannels": "Es sind keine E-Mail-Kanaele konfiguriert.",
       "noCapacity": "nicht verfügbar – keine Kapazität festgelegt",
       "noEstimate": "nicht verfügbar – keine Schätzung festgelegt",
-      "noOverruns": "Keine Aufgabe hat ihre Schätzung überschritten."
+      "noOverruns": "Keine Aufgabe hat ihre Schätzung überschritten.",
+      "noReportsForRole": "Ihre Rolle umfasst keinen Zugriff auf Berichte. Wenden Sie sich an eine Administratorin oder einen Administrator, wenn Sie einen benötigen."
     },
     "fallbackTitle": "Bericht",
     "dateRange": {
@@ -64,7 +65,11 @@
       "customRange": "{{start}} bis {{end}}",
       "customFrom": "Von",
       "customTo": "Bis",
-      "agingSnapshotNote": "Anzahlen und Altersgruppen zeigen die aktuell offenen Tickets. Der Zeitraum filtert nur die Liste der ältesten offenen Tickets."
+      "agingSnapshotNote": "Anzahlen und Altersgruppen zeigen die aktuell offenen Tickets. Der Zeitraum filtert nur die Liste der ältesten offenen Tickets.",
+      "selectRange": "Zeitraum auswählen",
+      "month": "Monat",
+      "contractBook": "Aktueller Vertragsbestand, Umsatz seit Jahresbeginn",
+      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen"
     },
     "units": {
       "daysWithCount": "{{count}} Tage"
@@ -110,7 +115,11 @@
       "estimatedHours": "Geschätzte Stunden",
       "actualHours": "Tatsächliche Stunden",
       "projectsOverEstimate": "Über Schätzung",
-      "projectsOverBudget": "Über Budget"
+      "projectsOverBudget": "Über Budget",
+      "slaOverallRate": "Gesamterfüllung %",
+      "slaResponseRate": "Reaktionserfüllung %",
+      "slaResolutionRate": "Lösungserfüllung %",
+      "slaTrackedTickets": "Erfasste Tickets"
     },
     "sections": {
       "openByStatus": "Offen nach Status",
@@ -132,7 +141,15 @@
       "utilizationByUser": "Auslastung pro Benutzer",
       "hoursByProject": "Stunden nach Projekt",
       "hoursByPhase": "Stunden nach Phase",
-      "largestTaskOverruns": "Größte Aufgabenüberschreitungen"
+      "largestTaskOverruns": "Größte Aufgabenüberschreitungen",
+      "projects": "Projekte",
+      "hourBlockUsage": "Nutzung von Stundenpaketen",
+      "profitabilityByClient": "Rentabilität nach Kunde",
+      "profitabilityByAgreement": "Rentabilität nach Vereinbarung",
+      "slaBreachByPriority": "Verletzungsquote nach Priorität",
+      "slaTrend": "Erfüllungstrend",
+      "slaTicketsAtRisk": "Gefährdete Tickets",
+      "slaRecentBreaches": "Aktuelle Verletzungen"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -161,7 +178,7 @@
       },
       "contractReports": {
         "title": "Vertragsberichte",
-        "description": "Vertragsumsatz, Verlängerungen, Kontingentnutzung und Rentabilität."
+        "description": "Vertragsumsatz, fällige Verlängerungen, Kontingentnutzung und Verbrauch von Stundenpaketen."
       },
       "inventoryMargin": {
         "title": "Margenbericht",
@@ -182,6 +199,30 @@
       "projectHours": {
         "title": "Projektstunden vs. Schätzungen",
         "description": "Erfasste Stunden im Verhältnis zu Aufgabenschätzungen und Projektbudgets, samt der Phasen, die überziehen."
+      },
+      "sla": {
+        "title": "SLA-Erfüllung",
+        "description": "Erfüllungsquote, Verstöße nach Priorität, Techniker und Kunde sowie die derzeit gefährdeten Tickets."
+      },
+      "csatDashboard": {
+        "title": "CSAT-Dashboard",
+        "description": "Rücklaufquote der Umfragen, Verteilung der Zufriedenheit und die von Kunden am häufigsten genannten Probleme."
+      },
+      "csatAnalytics": {
+        "title": "CSAT-Analyse",
+        "description": "Antworttrend, Verteilung der Bewertungen und das vollständige Antwortprotokoll mit Filtern."
+      },
+      "profitability": {
+        "title": "Rentabilität",
+        "description": "Umsatz, Kosten und Marge nach Kunde, Vereinbarung und Ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Ausgaben nach Abrechnungsprofil",
+        "description": "Was jedem Abrechnungsprofil in Rechnung gestellt wurde und welche Posten hinter der Summe stehen."
+      },
+      "opportunityPipeline": {
+        "title": "Opportunity-Pipeline",
+        "description": "Gewichtete Pipeline und Prognose nach Phase und Währung, mit den Geschäften hinter jeder Summe."
       }
     },
     "table": {
@@ -215,7 +256,42 @@
       "actualHours": "Tatsächlich",
       "variance": "Abweichung",
       "estimateUsed": "Schätzung verbraucht",
-      "tasksClosedOfTotal": "{{closed}}/{{total}} Aufgaben erledigt"
+      "tasksClosedOfTotal": "{{closed}}/{{total}} Aufgaben erledigt",
+      "label": "Bezeichnung",
+      "count": "Anzahl",
+      "metric": "Kennzahl",
+      "value": "Wert",
+      "hours": "Stunden",
+      "title": "Titel",
+      "scope": "Umfang",
+      "total": "Gesamt",
+      "date": "Datum",
+      "provider": "Anbieter",
+      "failed": "Fehlgeschlagen",
+      "lastSync": "Letzte Synchronisierung",
+      "ticketsCreated": "Erstellte Tickets",
+      "openTasks": "Offene Aufgaben",
+      "closedTasks": "Abgeschlossene Aufgaben",
+      "contract": "Vertrag",
+      "currency": "Währung",
+      "monthlyRecurring": "Monatlich wiederkehrend",
+      "billedYtd": "Abgerechnet seit Jahresbeginn",
+      "endDate": "Enddatum",
+      "daysUntil": "Tage bis",
+      "monthlyValue": "Monatswert",
+      "usedHours": "Verbrauchte Stunden",
+      "remainingHours": "Verbleibende Stunden",
+      "overageHours": "Überschreitungsstunden",
+      "revenue": "Umsatz",
+      "laborCost": "Arbeitskosten",
+      "materialCost": "Materialkosten",
+      "margin": "Marge",
+      "marginPercent": "Marge %",
+      "breached": "Verletzt",
+      "breachRate": "Verletzungsquote %",
+      "complianceRate": "Erfüllung %",
+      "dueAt": "Fällig am",
+      "breachedAt": "Verletzt am"
     },
     "statusValues": {
       "connected": "Verbunden",
@@ -227,6 +303,22 @@
       "failed": "Fehlgeschlagen",
       "partial": "Teilweise",
       "processing": "In Verarbeitung"
+    },
+    "search": {
+      "placeholder": "Berichte suchen",
+      "noMatches": "Keine Berichte entsprechen dieser Suche."
+    },
+    "loading": {
+      "slaDashboard": "SLA-Dashboard wird geladen…"
+    },
+    "rosterScope": {
+      "self": "Es wird nur Ihre eigene Arbeit angezeigt. Für die Stunden anderer Personen ist die Berechtigung zur Genehmigung von Stundenzetteln nötig.",
+      "managed": "Es wird Ihre eigene Arbeit und die der von Ihnen geführten Personen angezeigt, nicht die aller."
+    },
+    "spendByBillingProfile": {
+      "client": "Kunde",
+      "pickClient": "Kunden auswählen",
+      "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
     }
   },
   "contractReports": {
@@ -499,7 +591,8 @@
     "csv": {
       "client": "Kunde",
       "currency": "Währung"
-    }
+    },
+    "month": "Monat"
   },
   "errors": {
     "report": {
@@ -521,6 +614,12 @@
         "backwards": "Das Enddatum liegt vor dem Startdatum.",
         "tooLong": "Ein benutzerdefinierter Zeitraum darf höchstens {{maxDays}} Tage umfassen.",
         "startsInFuture": "Der benutzerdefinierte Zeitraum beginnt nach heute, daher gibt es noch nichts auszuwerten."
+      },
+      "access": {
+        "internalOnly": "Dieser Bericht steht nur internen Benutzern zur Verfügung.",
+        "productUnavailable": "Dieser Bericht ist in diesem Arbeitsbereich nicht verfügbar.",
+        "planRequired": "Dieser Bericht ist in Ihrem aktuellen Tarif nicht enthalten.",
+        "notPermitted": "Sie haben keine Berechtigung, diesen Bericht anzuzeigen."
       }
     }
   }

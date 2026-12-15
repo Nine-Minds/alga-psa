@@ -87,7 +87,7 @@ describe('parse / validate', () => {
       'visibilityRules[0] must be an object',
       'visibilityRules[1].fieldKey is required',
       'visibilityRules[1].source is required',
-      'visibilityRules[1].operator must be one of equals, not-equals, is-true, is-false, has-value, is-empty',
+      'visibilityRules[1].operator must be one of equals, not-equals, is-true, is-false, has-value, is-empty, at-most, at-least',
       'visibilityRules[2].value is required for equals',
     ]);
     expect(validateVisibilityRules({})).toEqual([]);

@@ -2966,9 +2966,10 @@ export const bulkUpdateTicketStatus = withAuth(async (
     let phase = 'status' as 'resolution' | 'status';
     try {
       await withTransaction(knex, async (trx: Knex.Transaction) => {
+        let closingCommentIds: string[] | undefined;
         if (resolutionContent) {
           phase = 'resolution';
-          await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
+          const resolution = await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
             ticketId,
             content: resolutionContent,
             isInternal: resolutionComment?.isInternal === true,
@@ -2979,10 +2980,16 @@ export const bulkUpdateTicketStatus = withAuth(async (
               suppressInternalNotifications: statusOptions.suppressInternalNotifications,
             },
           });
+          // This bulk close wrote that resolution and suppressed its comment email, so the close
+          // email is the message that carries it — named on the event, per ticket.
+          if (resolution?.comment_id) closingCommentIds = [resolution.comment_id];
           phase = 'status';
         }
 
-        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, statusOptions);
+        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, {
+          ...statusOptions,
+          ...(closingCommentIds ? { closingCommentIds } : {}),
+        });
       });
       updatedIds.push(ticketId);
     } catch (error: unknown) {
@@ -3064,6 +3071,21 @@ export const getScheduledHoursForTicket = withAuth(async (user, { tenant }, tick
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!await hasPermission(user, 'ticket', 'read', trx)) {
         throw new Error('Permission denied: Cannot view ticket schedule');
+      }
+
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
       }
 
       // Query schedule entries for the ticket
@@ -3307,13 +3329,20 @@ export const getTicketAppointmentRequests = withAuth(async (
         throw new Error('Permission denied');
       }
 
-      await authorizeTicketRecordAccessConcealed({
-        trx,
-        tenant,
-        user: user as IUserWithRoles,
-        ticketId,
-        action: 'read',
-      });
+      try {
+        await authorizeTicketRecordAccess({
+          trx,
+          tenant,
+          user: user as IUserWithRoles,
+          ticketId,
+          action: 'read',
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Ticket not found') {
+          throw new Error('Permission denied: Cannot access ticket');
+        }
+        throw error;
+      }
 
       const tenantFacade = tenantDb(trx, tenant);
       const appointmentQuery = tenantFacade.table('appointment_requests as ar');

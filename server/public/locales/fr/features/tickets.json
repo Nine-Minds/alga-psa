@@ -651,6 +651,7 @@
     "clientPortal": "Créé via le Portail Client",
     "inboundEmail": "Créé via un e-mail entrant",
     "api": "Créé via l'API",
+    "import": "Créé via l'import",
     "other": "Créé via une autre source",
     "recurring": "Créé par une planification récurrente"
   },
@@ -2433,7 +2434,9 @@
       "projectTasks": "Tâches de projet",
       "timeAndBilling": "Temps et facturation",
       "useContactLocation": "Utiliser le site du contact",
-      "remote": "À distance"
+      "remote": "À distance",
+      "contactPhone": "Téléphone du contact",
+      "clientPhone": "Téléphone du client"
     },
     "timeline": {
       "subtitle": "Réponses, temps et changements système au même endroit",
@@ -3596,5 +3599,22 @@
     "loading": "Chargement des catégories...",
     "loadError": "Impossible de charger les catégories. Réessayez.",
     "retry": "Réessayer"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Pièces jointes :",
+    "providerLimit": "Certains fichiers n’ont pas pu être joints en raison des limites du fournisseur d’e-mail. Téléchargez-les dans l’heure en vérifiant l’adresse e-mail qui a reçu ce message. Aucun compte sur le portail client n’est nécessaire.",
+    "downloadPreamble": "Téléchargez les pièces jointes dans l’heure (vérifiez l’adresse e-mail du destinataire ; aucun compte sur le portail client n’est nécessaire) :",
+    "download": {
+      "title": "Télécharger la pièce jointe",
+      "verifyIntro": "Vérifiez votre adresse e-mail pour télécharger cette pièce jointe. Aucun compte sur le portail client n’est nécessaire.",
+      "codeIntro": "Saisissez le code à six chiffres envoyé à l’adresse e-mail qui a reçu le lien de la pièce jointe. Si aucun code n’arrive dans la minute, ouvrez à nouveau le lien depuis votre e-mail pour en demander un autre.",
+      "emailLabel": "Adresse e-mail",
+      "codeLabel": "Code reçu par e-mail",
+      "sendCode": "Envoyer le code de vérification",
+      "submit": "Télécharger",
+      "unavailable": "Le lien de la pièce jointe est invalide, expiré ou n’est plus disponible.",
+      "codeEmailSubject": "Votre code de téléchargement de la pièce jointe",
+      "codeEmailBody": "Votre code de téléchargement de la pièce jointe est {{code}}. Il expire dans dix minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail."
+    }
   }
 }

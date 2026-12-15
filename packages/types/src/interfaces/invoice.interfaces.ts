@@ -29,7 +29,15 @@ export function getTaxImportState(taxSource?: TaxSource | null): TaxImportState 
   }
 }
 
-export interface IInvoice extends TenantEntity {
+export interface InvoiceTermSnapshot {
+  payment_term_id?: string | null;
+  payment_term_name?: string | null;
+  payment_term_rule?: { kind: string; days: number } | null;
+  payment_term_source?: 'invoice' | 'profile' | 'client' | 'tenant' | 'system' | null;
+  due_date_overridden?: boolean | null;
+}
+
+export interface IInvoice extends TenantEntity, InvoiceTermSnapshot {
   invoice_id: string;
   client_id: string;
   /** Optional text shown on the credit issuance created by a prepayment invoice. */
@@ -753,7 +761,7 @@ export interface InvoiceBundleRowsLayout {
   childRows: TemplateChildRows;
 }
 
-export interface InvoiceViewModel {
+export interface InvoiceViewModel extends InvoiceTermSnapshot {
   invoice_number: string;
   client_id: string;
   po_number?: string | null;

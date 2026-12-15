@@ -16,6 +16,7 @@ import { prorateRecurringCoverageByRatio } from "@alga-psa/shared/billingClients
 import { resolveRecurringMemberRate } from "./recurringMemberRate";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
 import { explicitNonTaxableFields } from "./explicitTaxExemption";
+import { legacyRecurringQuantity } from "@alga-psa/shared/billingClients/fixedMemberRate";
 
 /**
  * Effective pricing selected from a scheduled revision for the covered service
@@ -168,7 +169,7 @@ export function computeRecurringQuantityCharges(
       originalRate = resolvedRate.rateCents;
       const quantityCandidate =
         service.configuration_quantity ?? service.service_quantity ?? 1;
-      quantity = Math.max(1, Math.round(Number(quantityCandidate) || 1));
+      quantity = legacyRecurringQuantity(quantityCandidate);
       rateSource = resolvedRate.source;
     }
 

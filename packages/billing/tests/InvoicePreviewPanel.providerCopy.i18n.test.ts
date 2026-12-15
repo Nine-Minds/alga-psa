@@ -68,7 +68,7 @@ describe('InvoicePreviewPanel provider-aware copy', () => {
     expect(usedKeys).toContain('failedNoReason');
     const localesDir = path.resolve(__dirname, '../../../server/public/locales');
     const locales = fs.readdirSync(localesDir).filter((name) => fs.existsSync(path.join(localesDir, name, 'msp/invoicing.json')));
-    expect(locales.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']);
+    expect(locales.sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy']);
     for (const locale of locales) {
       const json = readJson<Record<string, unknown>>(`../../../server/public/locales/${locale}/msp/invoicing.json`);
       for (const key of usedKeys) {

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
   setProviderEnabled: vi.fn(async () => ({ success: true })),
   setAutoTicketPolicy: vi.fn(async () => ({ success: true })),
+  setAutoTicketDirections: vi.fn(async () => ({ success: true })),
   searchParams: {} as Record<string, string>,
 }));
 
@@ -17,6 +18,7 @@ vi.mock('../../../../actions/integrations/telephonyActions', () => ({
   getTelephonyOverview: mocks.getOverview,
   setTelephonyProviderEnabled: mocks.setProviderEnabled,
   setTelephonyAutoTicketPolicy: mocks.setAutoTicketPolicy,
+  setTelephonyAutoTicketDirections: mocks.setAutoTicketDirections,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -243,6 +245,28 @@ describe('TelephonyIntegrationSettings', () => {
     fireEvent.click(disableButton());
     await waitFor(() =>
       expect(mocks.setProviderEnabled).toHaveBeenCalledWith({ provider: 'teams-phone', enabled: false }),
+    );
+  });
+
+  it('offers Teams Phone the same per-call-type choice as the PBX providers', async () => {
+    // Scope 7 is "separate options per provider": Teams journals answered,
+    // missed and outgoing calls, so a Teams tenant must be able to say which
+    // of them earns a ticket. null means all three, as it always has.
+    mocks.getOverview.mockResolvedValue(
+      overview({ providers: [teamsPhone({ autoCreateTickets: true, autoTicketDirections: null })] }),
+    );
+
+    render(<TelephonyIntegrationSettings />);
+    await configure();
+
+    const outgoing = await screen.findByLabelText('Outgoing calls');
+    expect((outgoing as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(outgoing);
+    await waitFor(() =>
+      expect(mocks.setAutoTicketDirections).toHaveBeenCalledWith({
+        provider: 'teams-phone',
+        directions: ['answered_incoming', 'missed'],
+      }),
     );
   });
 

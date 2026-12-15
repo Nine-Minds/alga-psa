@@ -18,7 +18,8 @@ export interface InteractionCallArtifactsResult {
 
 /**
  * Recording/transcript artifacts of the phone call an interaction was filed
- * from (Teams Phone or 3CX). Empty for interactions that are not calls.
+ * from (Teams Phone, 3CX or Yeastar). Empty for interactions that are not
+ * calls.
  */
 export const getInteractionCallArtifacts = withAuth(async (
   user,

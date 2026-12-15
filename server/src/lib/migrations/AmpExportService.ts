@@ -428,6 +428,7 @@ export class AmpExportService {
         name: row.name,
         asset_type_name: row.asset_type || null,
         tag: row.asset_tag ?? null,
+        asset_tag: row.asset_tag ?? null,
         warranty_ends_on: toDateOnly(row.warranty_end_date),
         notes_document_package_record_id: row.notes_document_id ? `documents:${row.notes_document_id}` : null,
         assignee_package_record_id: row.contact_name_id ? `contact-${row.contact_name_id}` : null,

@@ -27,6 +27,11 @@ import { enqueueCreditApplication } from '../services/accountingSync/syncProduce
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
+import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
+import {
+    assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
+    isAlgaPayDelegationBlockedError,
+} from '../services/algapay/delegationMutationGuard';
 import {
     actionError,
     getErrorMessage,
@@ -134,6 +139,9 @@ async function resolveCreditSyncEnqueueDecision(
 }
 
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
+    if (isAlgaPayDelegationBlockedError(error)) {
+        return actionError(error.message);
+    }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {
             return permissionError(error.message);
@@ -1020,35 +1028,41 @@ export async function applyCreditToInvoiceInternal(
         // and that write, or one decrement silently overwrites the other and
         // the same credit is spent twice. Lock order is deadlock-safe: every
         // application locks its invoice row first, then the client's credit
-        // rows in the same per-client ORDER BY. The client-currency balance
+        // rows in the canonical credit_id order shared with credit reversal
+        // and voiding (lockCreditRowsInCanonicalOrder). Locking in draw-down
+        // order instead deadlocks against a reversal that holds the same rows
+        // in credit_id order. The draw-down order is applied by a re-read once
+        // the locks are held. The client-currency balance
         // that feeds the transaction's `balance_after` is also read only
         // after this lock is held (see below).
         const now = new Date().toISOString();
-        const creditEntriesQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
-            .where({
-                client_id: invoiceClientId,
-                tenant,
-                is_expired: false,
-                currency_code: invoiceCurrency // Only get credits in the same currency
-            })
-            .where(function() {
-                this.whereNull('expiration_date')
-                    .orWhere('expiration_date', '>', now);
-            })
-            .where('remaining_amount', '>', 0);
-        if (invoiceBillingProfileId) {
-            creditEntriesQuery.where(function () {
-                this.where('billing_profile_id', invoiceBillingProfileId)
-                    // Credit issued before profiles existed belongs to the
-                    // client as a whole and stays spendable on any of its
-                    // invoices — narrowing it would strand money a client
-                    // already holds. Everything issued since carries a profile.
-                    .orWhereNull('billing_profile_id');
-            });
-        }
-        let creditEntries = await creditEntriesQuery
-            .orderBy(creditOrderBy)
-            .forUpdate();
+        const eligibleCreditEntries = () => {
+            const query = tenantScopedTable(trx, tenant, 'credit_tracking')
+                .where({
+                    client_id: invoiceClientId,
+                    tenant,
+                    is_expired: false,
+                    currency_code: invoiceCurrency // Only get credits in the same currency
+                })
+                .where(function() {
+                    this.whereNull('expiration_date')
+                        .orWhere('expiration_date', '>', now);
+                })
+                .where('remaining_amount', '>', 0);
+            if (invoiceBillingProfileId) {
+                query.where(function () {
+                    this.where('billing_profile_id', invoiceBillingProfileId)
+                        // Credit issued before profiles existed belongs to the
+                        // client as a whole and stays spendable on any of its
+                        // invoices — narrowing it would strand money a client
+                        // already holds. Everything issued since carries a profile.
+                        .orWhereNull('billing_profile_id');
+                });
+            }
+            return query;
+        };
+        await lockCreditRowsInCanonicalOrder(eligibleCreditEntries()).select('credit_id');
+        let creditEntries = await eligibleCreditEntries().orderBy(creditOrderBy);
 
         if (creditEntries.length === 0) {
             // Check if there are credits in other currencies
@@ -1160,14 +1174,41 @@ export async function applyCreditToInvoiceInternal(
         const candidateCreditIds = creditEntries
             .map((credit) => String(credit.credit_id))
             .sort();
-        const lockedCreditRows = await tenantScopedTable(trx, tenant, 'credit_tracking')
-            .whereIn('credit_id', candidateCreditIds)
-            .orderBy('credit_id', 'asc')
-            .forUpdate()
-            .select('credit_id', 'remaining_amount');
+        const lockedCreditRows = await lockCreditRowsInCanonicalOrder(
+            tenantScopedTable(trx, tenant, 'credit_tracking').whereIn('credit_id', candidateCreditIds)
+        ).select('credit_id', 'remaining_amount');
         const lockedRemainingByCreditId = new Map<string, number>(
             lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
         );
+
+        let plannedRemaining = requestedAmount;
+        let plannedAppliedAmount = 0;
+        for (const credit of creditEntries) {
+            if (plannedRemaining <= 0) break;
+            const lockedRemainingAmount = lockedRemainingByCreditId.get(String(credit.credit_id)) ?? 0;
+            const toApply = Math.min(plannedRemaining, lockedRemainingAmount);
+            if (toApply <= 0) continue;
+            plannedAppliedAmount += toApply;
+            plannedRemaining -= toApply;
+        }
+        if (plannedAppliedAmount <= 0) {
+            appliedAmountResult = 0;
+            console.log(`No credits were applied for client ${invoiceClientId}`);
+            return;
+        }
+
+        // Single canonical AlgaPay delegation guard (runs under the already-held
+        // invoices FOR UPDATE lock before mutating credit_tracking or invoices).
+        await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+            trx,
+            tenant,
+            invoiceId,
+            mutationKind: 'credit_apply',
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            actorUserId: user?.user_id ?? null,
+        });
 
         let remainingRequestedAmount = requestedAmount;
         let totalAppliedAmount = 0;

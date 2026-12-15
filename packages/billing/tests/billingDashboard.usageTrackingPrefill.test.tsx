@@ -22,6 +22,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => liveSearchParams.current,
 }));
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => false,
+}));
+
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
   useAccountingCapabilities: () => ({
     catalogRead: false,

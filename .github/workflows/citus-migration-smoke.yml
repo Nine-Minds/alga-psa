@@ -57,7 +57,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Upgrade npm to version 11
@@ -185,6 +185,13 @@ jobs:
         env:
           CI: 'true'
           TEST_DB_BACKEND: citus
+          REQUIRE_CITUS: '1'
+          # AMP apply holds its job lock on a direct (unpooled) session.
+          DB_HOST_ADMIN: localhost
+          DB_PORT_ADMIN: '5432'
+          CITUS_TEST_HOST: localhost
+          CITUS_TEST_PORT: '5432'
+          CITUS_TEST_ADMIN_PASSWORD: citus_test
           TEST_DB_NAME: citus_runtime
           DB_NAME_SERVER: citus_runtime
           TEST_MIGRATIONS_DIR: ${{ github.workspace }}/server/combined-migrations

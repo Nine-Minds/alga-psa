@@ -90,7 +90,7 @@ describe('payment-event registry: co-managed events', () => {
     expect(finalizeCheckout).not.toHaveBeenCalled();
   });
 
-  it('keeps reconciling an existing pool when only the release flag is off', async () => {
+  it('keeps reconciling an existing pool without asking the gate about eligibility', async () => {
     gate.admits.mockResolvedValue({ admitted: false });
     const { handlers, sync } = setup();
     await dispatchPaymentEvent(handlers, { event: coManagedInvoice, tenantId: 't', knex: {} as never });

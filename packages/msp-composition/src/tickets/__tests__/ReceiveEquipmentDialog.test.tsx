@@ -202,3 +202,57 @@ describe('ReceiveEquipmentDialog existing-asset picker', () => {
     expect(mocks.mutate.mock.calls[0][0]).toEqual({ ids: ['a-free', 't-1'] });
   });
 });
+
+describe('ReceiveEquipmentDialog client transfer', () => {
+  const mismatch = {
+    success: false,
+    error: {
+      code: 'client_mismatch',
+      message: 'An existing asset (Dell) already has this serial number but belongs to a different client than this ticket.',
+      details: { assetId: 'a-other', transferable: true },
+    },
+  };
+  beforeEach(() => {
+    mocks.receiveEquipment.mockReset();
+    mocks.mutate.mockReset();
+    mocks.assets = [];
+  });
+  afterEach(cleanup);
+
+  it('shows the refusal and a confirm button that resubmits with the transfer flag, never showing the asset id', async () => {
+    mocks.receiveEquipment.mockResolvedValueOnce(mismatch).mockResolvedValueOnce({
+      success: true,
+      data: { asset: { asset_id: 'a-other', name: 'Dell', asset_tag: 'D-1' } },
+    });
+    await openNewItem();
+    fireEvent.click(document.getElementById(`${idBase}-submit`)!);
+    const refusal = await screen.findByText(/belongs to a different client/);
+    expect(refusal).toBeTruthy();
+    expect(mocks.receiveEquipment.mock.calls[0][0].transfer_to_ticket_client).toBeUndefined();
+    expect(document.body.textContent).not.toContain('a-other');
+
+    fireEvent.click(await screen.findByText('Transfer to this client and receive'));
+    await waitFor(() => expect(mocks.receiveEquipment).toHaveBeenCalledTimes(2));
+    expect(mocks.receiveEquipment.mock.calls[1][0]).toMatchObject({ transfer_to_ticket_client: true, new_asset: { name: 'Dell WD19 Dock' } });
+    await waitFor(() => expect(mocks.mutate).toHaveBeenCalled());
+  });
+
+  it('offers no transfer for a refusal that is not transferable', async () => {
+    mocks.receiveEquipment.mockResolvedValue({ success: false, error: { code: 'client_mismatch', message: 'Different client.' } });
+    await openNewItem();
+    fireEvent.click(document.getElementById(`${idBase}-submit`)!);
+    await screen.findByText('Different client.');
+    expect(screen.queryByText('Transfer to this client and receive')).toBeNull();
+  });
+
+  it('keeps the offer and shows the refusal when the transfer is denied', async () => {
+    mocks.receiveEquipment.mockResolvedValueOnce(mismatch).mockResolvedValueOnce({
+      success: false, error: { code: 'permission_denied', message: 'Permission denied: Cannot transfer this asset to another client.' },
+    });
+    await openNewItem();
+    fireEvent.click(document.getElementById(`${idBase}-submit`)!);
+    fireEvent.click(await screen.findByText('Transfer to this client and receive'));
+    await screen.findByText('Permission denied: Cannot transfer this asset to another client.');
+    expect(screen.getByText('Transfer to this client and receive')).toBeTruthy();
+  });
+});

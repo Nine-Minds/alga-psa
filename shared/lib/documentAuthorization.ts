@@ -5,6 +5,10 @@ import type { IDocument, IUser } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { canReadPublishedKnowledgeBase } from '@alga-psa/authorization/knowledgeBasePermissions';
+import {
+  applyKbArticleClientScopeSql,
+  kbRestrictedArticleDocuments,
+} from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { createAssetReadContext, filterReadableAssets } from '@alga-psa/authorization/assetReadAuthorization';
 import { canReadCommentAttachment, isPublicAttachmentComment } from './ticketCommentAttachments';
 import {
@@ -118,7 +122,9 @@ async function resolveDocumentAuthorizationRecords(
   tenant: string,
   user: IUser,
   documents: DocumentAuthorizationInput[],
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  /** The clients this subject stands for; empty for a subject with none (MSP staff). */
+  readerClientIds: string[] = []
 ): Promise<Map<string, AuthorizationRecord>> {
   const documentIds = documents.map((doc) => doc.document_id);
   const records = new Map<string, AuthorizationRecord>();
@@ -176,13 +182,21 @@ async function resolveDocumentAuthorizationRecords(
     }
   }
 
-  // Parents that are a published KB article readable by clients: their children (embedded images) are too.
+  // Parents that are a published KB article readable by clients: their children (embedded images) are too —
+  // but only when the article's own client restriction admits this subject, otherwise an embedded image is a
+  // readable copy of a restricted article's content.
   const publishedParentRows = parentDocumentIds.size > 0
-    ? await tenantScopedTable(trx, 'kb_articles', tenant)
-        .where({ status: 'published' })
-        .whereIn('audience', ['client', 'public'])
-        .whereIn('document_id', Array.from(parentDocumentIds))
-        .select<{ document_id: string }[]>('document_id')
+    ? await (() => {
+        const query = tenantScopedTable(trx, 'kb_articles as ka', tenant)
+          .where({ 'ka.status': 'published' })
+          .whereIn('ka.audience', ['client', 'public'])
+          .whereIn('ka.document_id', Array.from(parentDocumentIds))
+          .select<{ document_id: string }[]>('ka.document_id');
+        if (readerClientIds.length > 0) {
+          applyKbArticleClientScopeSql(query, { articleAlias: 'ka', clientIds: readerClientIds, tenant });
+        }
+        return query;
+      })()
     : [];
   const publishedParentIds = new Set(publishedParentRows.map((row) => row.document_id));
 
@@ -432,6 +446,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     bundleProvider: createBundleNarrowingProvider(trx),
     rbacEvaluator: async () => true,
   });
+  // A client-portal subject stands for its own client. Nothing else narrows a document by a KB restriction:
+  // MSP staff read every article, and a seat technician's articles are bounded by the kernel guard
+  // (knowledgeBaseReadAuthorization), not by the document tables.
+  const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
   const authorizationRecords = await resolveDocumentAuthorizationRecords(
     trx,
     tenant,
@@ -441,8 +459,16 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       created_by: document.created_by,
       is_client_visible: document.is_client_visible,
     })),
-    associationOverrides
+    associationOverrides,
+    readerClientIds
   );
+
+  // The article's OWN document carries the body, so a direct document or file URL must be refused too —
+  // and a `document_associations` row naming this client (the Hudu KB import writes one) must not bypass a
+  // restriction to somebody else.
+  const restrictedByArticle = readerClientIds.length > 0
+    ? await kbRestrictedArticleDocuments(trx, tenant, documents.map((document) => document.document_id), readerClientIds)
+    : new Set<string>();
 
   const decisions = await Promise.all(
     documents.map(async (document) => {
@@ -500,7 +526,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       const isOwnedBySubject = record.ownerUserId === authorizationSubject.userId;
       const deniedByClientVisibility =
         user.user_type === 'client' && !isOwnedBySubject && !isClientVisible;
-      const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) && !deniedByClientVisibility &&
+      const allowed = decision.allowed && mutationAllowed && !deniedDocuments.has(document.document_id) &&
+        !restrictedByArticle.has(document.document_id) && !deniedByClientVisibility &&
         await (verifiedRecipientLifecycleAccess ? verifiedRecipientLifecycleAccess(document.document_id) : canReadCommentAttachment(trx, tenant, user, document.document_id));
 
       return {
@@ -593,6 +620,11 @@ export interface DocumentSqlAdapterOptions {
   /** The subject's contact, for the contact-match ownership of a client-portal user. */
   contactId?: string | null;
   /**
+   * The clients the subject stands for, for the KB client restriction. Empty for a subject with none
+   * (MSP staff), which reads every article.
+   */
+  readerClientIds?: string[];
+  /**
    * The tenant being read. When given, every subquery also pins its own relations to it as a constant, besides
    * correlating on `${documentAlias}.tenant`. Citus plans a query on one shard only when it can see every relation
    * restricted to the same tenant value, and it does not carry the correlation into a subquery that sits under an
@@ -605,6 +637,7 @@ export interface DocumentSqlAdapterOptions {
 
 export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapterOptions): RelationshipSqlAdapter {
   const { documentAlias: d, tenant } = options;
+  const readerClientIds = options.readerClientIds ?? [];
   const pinTenant = (builder: Knex.QueryBuilder, ...aliases: string[]) => {
     if (tenant) for (const alias of aliases) builder.where(`${alias}.tenant`, tenant);
   };
@@ -663,6 +696,10 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
           .where('scope_kb.status', 'published')
           .whereIn('scope_kb.audience', ['client', 'public'])
           .where(`${d}.is_client_visible`, true);
+        // The parent article's own client restriction, same predicate as the record facet.
+        if (readerClientIds.length > 0) {
+          applyKbArticleClientScopeSql(this, { articleAlias: 'scope_kb', clientIds: readerClientIds, tenant });
+        }
         pinTenant(this, 'scope_parent', 'scope_kb');
       });
     },
@@ -724,9 +761,42 @@ export interface DocumentReadScope {
 }
 
 /**
+ * A KB article's own document carries the body, so a list, a folder tree or a direct document/file URL
+ * must not reach one restricted to other clients. Same predicate as the record facet, correlated here:
+ * NOT EXISTS of "restricted AND not mine", so an unrestricted article is untouched.
+ */
+function excludeRestrictedKbArticleDocuments(
+  query: Knex.QueryBuilder,
+  documentAlias: string,
+  tenant: string,
+  readerClientIds: string[]
+): void {
+  if (readerClientIds.length === 0) return;
+  query.whereNotExists(function restrictedArticle(this: Knex.QueryBuilder) {
+    this.select(this.client.raw('1'))
+      .from('kb_articles as scope_restricted')
+      .whereRaw('?? = ??', ['scope_restricted.tenant', `${documentAlias}.tenant`])
+      .whereRaw('?? = ??', ['scope_restricted.document_id', `${documentAlias}.document_id`])
+      .where('scope_restricted.client_scope', 'restricted')
+      .where('scope_restricted.tenant', tenant)
+      .whereNotExists(function allowedForReader(this: Knex.QueryBuilder) {
+        this.select(this.client.raw('1'))
+          .from('kb_article_clients as scope_restricted_kac')
+          .whereRaw('?? = ??', ['scope_restricted_kac.tenant', 'scope_restricted.tenant'])
+          .whereRaw('?? = ??', ['scope_restricted_kac.article_id', 'scope_restricted.article_id'])
+          .whereIn('scope_restricted_kac.client_id', readerClientIds)
+          .where('scope_restricted_kac.tenant', tenant);
+      });
+  });
+}
+
+/**
  * The subject's document read scope, or null when nothing narrows it: add no clause, and no
- * query beyond the S2 tenant probe has been made. A client-portal subject with no bundle rule
- * for documents is also null: the record check alone governs it, exactly as before.
+ * query beyond the S2 tenant probe has been made.
+ *
+ * A CLIENT-PORTAL subject is always narrowed now, even with no bundle rule for documents: the KB
+ * client restriction bounds it on its own. Returning null there would have left a list, a folder tree
+ * or a count showing a restricted article's document, with only the per-record check behind it.
  */
 export async function resolveDocumentReadScope(
   conn: Knex | Knex.Transaction,
@@ -738,7 +808,19 @@ export async function resolveDocumentReadScope(
     user,
     resourceType: 'document',
   });
-  if (!scope) return null;
+  const readerClientIds = user.user_type === 'client' && user.clientId ? [user.clientId] : [];
+  if (!scope) {
+    if (readerClientIds.length === 0) return null;
+    // Nothing else narrows this portal subject, so the restriction is the whole clause.
+    return {
+      apply(query, documentAlias) {
+        excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
+      },
+      applyToEntityFolders() {
+        // A folder is not an article; the restriction says nothing about one.
+      },
+    };
+  }
 
   const builtinRules = await getDocumentBuiltinRelationshipRules(user, conn);
   return {
@@ -746,8 +828,14 @@ export async function resolveDocumentReadScope(
       applyReadScope(query, scope, {
         resourceType: 'document',
         builtinRules,
-        adapter: createDocumentRelationshipSqlAdapter({ documentAlias, contactId: user.contact_id, tenant }),
+        adapter: createDocumentRelationshipSqlAdapter({
+          documentAlias,
+          contactId: user.contact_id,
+          tenant,
+          readerClientIds,
+        }),
       });
+      excludeRestrictedKbArticleDocuments(query, documentAlias, tenant, readerClientIds);
     },
     applyToEntityFolders(query, folderAlias) {
       const folderAdapter: RelationshipSqlAdapter = {

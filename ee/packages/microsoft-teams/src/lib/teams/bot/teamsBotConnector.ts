@@ -244,7 +244,7 @@ async function dispatchBotConnectorRequest(params: {
   operation: string;
   credentials: BotCredentials;
   tenant: string | null;
-}): Promise<void> {
+}): Promise<Response> {
   const { credentials, tenant } = params;
 
   const body = JSON.stringify(params.activity);
@@ -285,6 +285,8 @@ async function dispatchBotConnectorRequest(params: {
       response.status
     );
   }
+
+  return response;
 }
 
 function buildConversationBaseUrl(serviceUrl: string, conversationId: string): string {
@@ -383,4 +385,93 @@ export async function updateBotActivity(input: UpdateBotActivityInput): Promise<
   });
 
   return { status: 'sent' };
+}
+
+export interface CreateBotChannelConversationInput {
+  /** PSA tenant this send acts for; see SendBotActivityInput.tenant. */
+  tenant?: string | null;
+  serviceUrl: string;
+  channelId: string;
+  tenantIdAad?: string | null;
+  activity: BotConnectorActivity;
+}
+
+export type CreateBotChannelConversationResult =
+  | {
+      status: 'sent';
+      conversationId: string | null;
+      activityId: string | null;
+      providerRequestId: string | null;
+    }
+  | {
+      status: 'skipped';
+      reason: string;
+    };
+
+/**
+ * Create a new root thread in a Microsoft Teams channel via Bot Framework
+ * (`POST {serviceUrl}/v3/conversations`), returning the conversation and
+ * activity identifiers for delivery recording and future in-place refreshes.
+ */
+export async function createBotChannelConversation(
+  input: CreateBotChannelConversationInput
+): Promise<CreateBotChannelConversationResult> {
+  const serviceUrl = input.serviceUrl?.trim() ?? '';
+  const channelId = input.channelId?.trim() ?? '';
+  const preconditions = await checkBotConnectorPreconditions({
+    tenant: input.tenant,
+    serviceUrl,
+    conversationId: channelId,
+  });
+  if (preconditions.status === 'skipped') {
+    return {
+      status: 'skipped',
+      reason: preconditions.result.reason ?? 'bot_connector_skipped',
+    };
+  }
+
+  const base = serviceUrl.replace(/\/+$/, '');
+  const tenantIdAad = input.tenantIdAad?.trim() || null;
+  const payload: Record<string, unknown> = {
+    isGroup: true,
+    channelData: {
+      channel: { id: channelId },
+      ...(tenantIdAad ? { tenant: { id: tenantIdAad } } : {}),
+    },
+    bot: { id: `28:${preconditions.credentials.appId}` },
+    activity: input.activity,
+  };
+
+  const response = await dispatchBotConnectorRequest({
+    method: 'POST',
+    url: `${base}/v3/conversations`,
+    activity: payload,
+    operation: 'create channel conversation for',
+    credentials: preconditions.credentials,
+    tenant: input.tenant ?? null,
+  });
+
+  const providerRequestId =
+    response.headers.get('request-id')?.trim() ||
+    response.headers.get('x-ms-request-id')?.trim() ||
+    null;
+
+  const data = (await response.json().catch(() => null)) as {
+    id?: unknown;
+    activityId?: unknown;
+  } | null;
+
+  const conversationId =
+    typeof data?.id === 'string' && data.id.trim().length > 0 ? data.id.trim() : null;
+  const activityId =
+    typeof data?.activityId === 'string' && data.activityId.trim().length > 0
+      ? data.activityId.trim()
+      : null;
+
+  return {
+    status: 'sent',
+    conversationId,
+    activityId,
+    providerRequestId,
+  };
 }

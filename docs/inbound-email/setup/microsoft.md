@@ -43,8 +43,10 @@ URL and allow outbound HTTPS to `login.microsoftonline.com` and
 
 A public HTTPS notification URL is optional. Expose
 `https://<your-host>/api/email/webhooks/microsoft` only if you want webhook
-delivery for a user mailbox. If Microsoft cannot validate that URL, AlgaPSA
-uses polling over outbound HTTPS instead.
+delivery for a user mailbox. Private or non-public deployments enter polling
+mode cleanly over outbound HTTPS without rolling back OAuth tokens, and AlgaPSA
+also falls back to polling if Microsoft cannot reach or validate the webhook
+endpoint.
 
 Operator-level app secrets and environment variables remain compatibility
 fallbacks. Use the Microsoft profile in the UI for normal setup so the app used
@@ -109,9 +111,11 @@ Confirm all of the following:
   profile. A multi-tenant app (**Accounts in any organizational directory**)
   works with a blank or `common` Tenant ID. A single-tenant app works only when
   the profile holds the app's directory (tenant) ID.
-* The **Web** redirect URI in Entra exactly matches the value displayed by Alga
-  PSA: `https://<your-host>/api/auth/microsoft/callback`. Scheme, host, path, and
-  trailing slash must match.
+* The **Web** redirect URIs in Entra exactly match the values displayed by Alga
+  PSA. For manual setup, register both
+  `https://<your-host>/api/auth/microsoft/callback` (mailbox authorization) and
+  `https://<your-host>/api/auth/microsoft/email-setup/callback` (admin consent /
+  manual setup wizard). Scheme, host, path, and trailing slash must match.
 * You copied the client secret **Value**, not its Secret ID. The value is shown
   only when the secret is created.
 * The Microsoft app is enabled for **Outlook email** and selected in the Outlook
@@ -130,12 +134,13 @@ Confirm all of the following:
    enter its directory ID as the **Tenant ID** on the Microsoft profile. AlgaPSA
    then signs in through that directory. Entra Identity cannot use a
    single-tenant app, so register a separate multi-tenant app for it.
-3. Under **Authentication**, add the callback from AlgaPSA as a **Web** redirect
-   URI: `https://<your-host>/api/auth/microsoft/callback`.
+3. Under **Authentication**, add both required callbacks from AlgaPSA as **Web**
+   redirect URIs: `https://<your-host>/api/auth/microsoft/callback` (mailbox
+   authorization) and `https://<your-host>/api/auth/microsoft/email-setup/callback`
+   (manual setup wizard and admin consent).
    If this app registration will also serve other AlgaPSA Microsoft integrations,
    register their callbacks too — each flow has its own and Microsoft validates
-   them independently: `/api/auth/microsoft/email-setup/callback` (provider setup
-   wizard), `/api/auth/microsoft/calendar/callback` (calendar), and
+   them independently: `/api/auth/microsoft/calendar/callback` (calendar) and
    `/api/auth/microsoft/entra/callback` (Entra Identity, EE). A missing entry
    fails that flow with `AADSTS50011` after the consent screen.
 4. Under **API permissions**, add `Mail.Read`, `Mail.Read.Shared`, `Mail.Send`,
@@ -209,12 +214,13 @@ application-level mail permission.
    in Outlook or Outlook on the web.
 
 Microsoft Graph does not support Outlook change-notification subscriptions on
-shared or delegated folders with `Mail.Read.Shared`. A shared-mailbox provider
-therefore relies on AlgaPSA's polling delivery. Setup still attempts a webhook
-subscription first, so Microsoft can return a subscription access error during
-authorization. Do not add application permissions to work around that error;
-they are not used by this delegated connector. Leave the provider enabled and
-check its delivery mode and last-ingested time after the next polling cycle.
+shared or delegated folders with `Mail.Read.Shared`. Once AlgaPSA confirms
+delegated folder read access for the shared mailbox, it routes the provider
+directly into polling delivery without attempting a Graph webhook subscription,
+retains the OAuth tokens, and keeps the provider healthy across **Test
+Connection** and maintenance cycles. Do not add application permissions; they
+are not used by this delegated connector. Check the provider's delivery mode and
+last-ingested time after the next polling cycle.
 
 If OAuth succeeds for the user's own mailbox but the shared mailbox returns
 HTTP 403, check these in order:
@@ -290,10 +296,10 @@ provider after adding or changing delegated permissions.
 | --- | --- |
 | **Authorize Access** is disabled | Open **Settings → Integrations → Providers**. Enable a Microsoft app for Outlook email and select it in the Outlook email service row, or confirm the hosted platform setup is ready. |
 | Microsoft shows **Need admin approval** | The tenant's consent policy blocks user consent. Ask an authorized Entra administrator to grant tenant-wide admin consent for the four delegated scopes. |
-| OAuth reports a redirect error | Compare the displayed redirect URI with the Entra **Web** redirect URI character for character. Confirm the app supports accounts in any organizational directory. |
-| OAuth succeeds, but the shared mailbox returns 403 | Confirm Exchange Full Access for the authorizing user, then confirm and re-consent `Mail.Read.Shared`. Graph consent does not grant mailbox membership. |
-| Shared-mailbox authorization reports a subscription access error | Microsoft does not support delegated change notifications for shared folders. Do not add application permissions. Leave the provider enabled and check polling delivery and last-ingested time after the next cycle. |
-| Subscription creation or validation fails | Confirm public DNS, valid TLS, and inbound access to `/api/email/webhooks/microsoft`. Also verify that `APPLICATION_URL`, `NEXTAUTH_URL`, or `NEXT_PUBLIC_BASE_URL` (whichever is set) resolves directly without an HTTP redirect: Graph never follows redirects during webhook validation, so a base URL that 301-redirects produces a 400 ValidationError that silently degrades the provider to polling — set the variable to the final resolved address. Shared mailboxes are expected to poll. |
+| OAuth reports a redirect error | Compare the displayed redirect URIs with the Entra **Web** redirect URIs character for character. Manual setup requires both `/api/auth/microsoft/callback` and `/api/auth/microsoft/email-setup/callback`. Confirm the app's supported account type matches the profile's Tenant ID. |
+| OAuth succeeds, but the shared mailbox returns 403 | Confirm Exchange Full Access for the authorizing user, then confirm and re-consent `Mail.Read.Shared`. Graph consent does not grant mailbox membership. Once folder read access is verified, AlgaPSA routes shared mailboxes directly into polling delivery without creating a Graph webhook subscription. |
+| Shared mailbox stays in polling delivery | Expected behavior. Microsoft does not support delegated change notifications for shared folders, so AlgaPSA enters polling delivery directly after verifying folder read access. Do not add application permissions. |
+| Subscription creation or validation fails (or deployment is private/non-public) | Private/non-public deployments (for example `localhost`, private IPs, or `.local` hosts) and unreachable endpoints enter polling mode cleanly while retaining OAuth tokens. If you want webhook delivery instead, confirm public DNS, valid TLS, and inbound access to `/api/email/webhooks/microsoft`, and verify that `PUBLIC_WEBHOOK_BASE_URL`, `APPLICATION_URL`, `NEXTAUTH_URL`, or `NEXT_PUBLIC_BASE_URL` resolves directly without an HTTP redirect (Graph never follows redirects during validation). Shared mailboxes always use polling. |
 | New mail does not create tickets | Check delivery mode and last-ingested time. Polling needs outbound access to Microsoft. Webhook mode also needs public inbound access. Use **Test Connection** to check Graph access and retry webhook registration. |
 | Token refresh fails after working previously | The refresh token or consent may have expired or been revoked, or the bound app's client ID/secret changed. Restore the issuing app credentials if appropriate, then reauthorize the mailbox. |
 | Mail from a subfolder is missing | Confirm the **Folder Filters** entry uses the correct path syntax: `Inbox/Subfolder` or `Inbox\Subfolder`. After editing the provider, save and reauthorize to re-register the subscription. If the path cannot be resolved, the provider card displays an error. |
