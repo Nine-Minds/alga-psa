@@ -27,6 +27,7 @@ import {
 } from "../api/assets";
 import { checkinCheckout, listOpenAssetCheckouts, type Checkout, type CheckoutHolderKind } from "../api/checkouts";
 import { lookupInventoryCode } from "../api/inventory";
+import type { ApiError } from "../api/types";
 import { AuditScanner } from "../features/assets/audit/AuditScanner";
 import { classifyScannedCode } from "../features/inventory/scanRouting";
 import { useCapabilities } from "../capabilities/CapabilitiesContext";
@@ -92,6 +93,21 @@ function formatDueBack(value: string): string {
     parsed.getUTCSeconds() === 0 &&
     parsed.getUTCMilliseconds() === 0;
   return formatDateShort(dateOnly ? value.trim().slice(0, 10) : value);
+}
+
+/**
+ * The check-in failure toast. Server error text is never shown: it can carry record ids
+ * (a 409 reads `Checkout "<uuid>" is not open`). Network/timeout text is the client's own.
+ */
+function checkinErrorMessage(error: ApiError, t: TFn): string {
+  if (error.kind === "permission" || (error.kind === "http" && error.status === 404)) {
+    return t("holder.checkinDenied", "You can't check this device in.");
+  }
+  if (error.kind === "http" && error.status === 409) {
+    return t("holder.alreadyCheckedIn", "This device was already checked in.");
+  }
+  if ((error.kind === "network" || error.kind === "timeout") && error.message) return error.message;
+  return t("holder.checkinFailed", "Couldn't check the device in");
 }
 
 function holderKindLabel(kind: CheckoutHolderKind, t: TFn): string {
@@ -278,13 +294,7 @@ export function AssetDetailScreen({ route, navigation }: Props) {
           await fetchAll();
         } else {
           setScanOpen(false);
-          showToast({
-            tone: "error",
-            message:
-              result.error.kind === "permission" || (result.error.kind === "http" && result.error.status === 404)
-                ? t("holder.checkinDenied", "You can't check this device in.")
-                : result.error.message || t("holder.checkinFailed", "Couldn't check the device in"),
-          });
+          showToast({ tone: "error", message: checkinErrorMessage(result.error, t) });
           // The ledger may have moved on (someone else checked it in): show what is true now.
           if (result.error.kind !== "network" && result.error.kind !== "timeout") await fetchAll();
         }

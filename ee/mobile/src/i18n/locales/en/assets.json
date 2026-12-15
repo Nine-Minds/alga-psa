@@ -227,6 +227,7 @@
     "checkedIn": "Device checked in",
     "checkinDenied": "You can't check this device in.",
     "checkinFailed": "Couldn't check the device in",
+    "alreadyCheckedIn": "This device was already checked in.",
     "scanMismatch": "That code doesn't match this device. Nothing was checked in.",
     "kind": {
       "contact": "Contact",

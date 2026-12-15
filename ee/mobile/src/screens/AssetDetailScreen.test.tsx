@@ -620,6 +620,22 @@ describe("AssetDetailScreen", () => {
       expect(allText(tree)).toContain("Jane Doe");
     });
 
+    it.each([
+      ["409 already checked in", { kind: "http", status: 409, message: 'Checkout "0b7e1f9a-1111-4222-8333-944455556666" is not open' }, "This device was already checked in."],
+      ["500 server error", { kind: "server", status: 500, message: 'select "x" from "asset_checkout_settings" failed' }, "Couldn't check the device in"],
+    ])("never shows server error text on a check-in failure (%s)", async (_label, error, expected) => {
+      withCheckout();
+      mockCheckin.mockResolvedValue({ ok: false, status: error.status, error });
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("TAG-1");
+      });
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ tone: "error", message: expected }));
+      const shown = mockShowToast.mock.calls.map((call) => String(call[0]?.message)).join(" ");
+      expect(shown).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|asset_checkout_settings/);
+    });
+
     it("surfaces a network failure's message", async () => {
       withCheckout();
       mockCheckin.mockResolvedValue({ ok: false, error: { kind: "network", message: "Offline" } });
