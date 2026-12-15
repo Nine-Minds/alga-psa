@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
@@ -675,13 +676,13 @@ export const updateTaskWithChecklist = withAuth(async (
             const validatedTaskData = validateData(updateTaskSchema, taskUpdateData);
 
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
-                await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask);
+                await validateTaskDescriptionImageReferences(trx, tenant, user, { ...existingTask, ...validatedTaskData }, descriptionUpload?.sessionId, existingTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             }
             const updatedTask = await ProjectTaskModel.updateTask(trx, tenant, taskId, validatedTaskData as Partial<IProjectTask>);
-            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, taskId, updatedTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
             // Commit pending uploads first, then authorize and associate every copied image.
             if (descriptionSession || taskData.description !== undefined || taskData.description_rich_text !== undefined) {
-                await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask);
+                await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updatedTask, 'task', existingTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
             }
             const webhookChanges = buildProjectTaskWebhookChanges(
                 existingTask,
@@ -817,11 +818,11 @@ export const addTaskToPhase = withAuth(async (
             }
             await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, 'update');
 
-            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData, descriptionUpload?.sessionId);
+            await validateTaskDescriptionImageReferences(trx, tenant, user, taskData, descriptionUpload?.sessionId, undefined, () => resolveMeetingDocumentBrowserActor(user, tenant));
             const newTask = await ProjectTaskModel.addTask(trx, tenant, phaseId, taskData);
 
-            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask);
-            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask);
+            if (descriptionSession) await commitTaskDescriptionImages(trx, tenant, user, descriptionSession, newTask.task_id, newTask, () => resolveMeetingDocumentBrowserActor(user, tenant));
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
             if (phase) {
@@ -2427,7 +2428,7 @@ export const duplicateTaskToPhase = withAuth(async (
 
             // 5. Create the new task
             const newTask = await ProjectTaskModel.addTask(trx, tenant, newPhaseId, newTaskData);
-            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData);
+            await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, newTaskData, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             // 5. Optionally duplicate related data
             // Duplicate Checklist Items

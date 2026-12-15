@@ -142,8 +142,8 @@ discarded upload. Committed tasks remain recoverable after unused drafts close.
 It does not run application migrations against a shared database.
 
 ```
-cd packages/projects
-../../node_modules/.bin/vitest run --config vitest.description-db.config.ts
+cd server
+../node_modules/.bin/vitest run --config vitest.description-db.config.ts
 ```
 
 The real-editor clipboard journey has a separate configuration with no shared

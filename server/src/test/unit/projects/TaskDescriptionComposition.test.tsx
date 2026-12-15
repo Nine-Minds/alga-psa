@@ -2,25 +2,25 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProjectDataSourceProvider, useProjectDataSource } from '../../context/ProjectDataSourceContext';
-import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
-import { MspProjectDataSourceProvider, MSP_PROJECT_DATA_SOURCE } from '../../../../msp-composition/src/projects/MspProjectDataSourceProvider';
+import { ProjectDataSourceProvider, useProjectDataSource } from '@alga-psa/projects/context/ProjectDataSourceContext';
+import { nativeProjectDataSource } from '@alga-psa/projects/lib/nativeProjectDataSource';
+import { MspProjectDataSourceProvider, MSP_PROJECT_DATA_SOURCE } from '../../../../../packages/msp-composition/src/projects/MspProjectDataSourceProvider';
 vi.mock('@alga-psa/documents/actions/taskDescriptionUploadActions', () => ({
   uploadTaskDescriptionImage: vi.fn(), discardTaskDescriptionImages: vi.fn(), getTaskDescriptionUploadStatus: vi.fn(),
 }));
-vi.mock('../../../../msp-composition/src/projects/composedClipboardActions', () => ({ uploadProjectTaskCommentDocument: vi.fn() }));
+vi.mock('../../../../../packages/msp-composition/src/projects/composedClipboardActions', () => ({ uploadProjectTaskCommentDocument: vi.fn() }));
 const drawer = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn() }));
 vi.mock('@alga-psa/ui', () => ({ useDrawer: () => ({ openDrawer: drawer.open, closeDrawer: drawer.close }) }));
 vi.mock('@alga-psa/ui/components/ActionSurface', () => ({ useActionSurface: () => 'tile' }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
-vi.mock('../TaskEdit', () => ({ default: () => <Probe /> }));
-vi.mock('../../actions/projectTaskActions', async original => ({
+vi.mock('@alga-psa/projects/components/TaskEdit', () => ({ default: () => <Probe /> }));
+vi.mock('@alga-psa/projects/actions/projectTaskActions', async original => ({
   ...await original<any>(), getTaskWithDetails: async () => ({ task_id: 'task' }),
 }));
-vi.mock('../../actions/projectActions', async original => ({
+vi.mock('@alga-psa/projects/actions/projectActions', async original => ({
   ...await original<any>(), getProjectDetails: async () => ({ phases: [{ phase_id: 'phase' }], statuses: [], users: [] }),
 }));
-import TicketLinkedTasksBadge from '../TicketLinkedTasksBadge';
+import TicketLinkedTasksBadge from '@alga-psa/projects/components/TicketLinkedTasksBadge';
 afterEach(() => { cleanup(); drawer.open.mockClear(); });
 let observed: ReturnType<typeof useProjectDataSource>;
 function Probe() { observed = useProjectDataSource(); return null; }

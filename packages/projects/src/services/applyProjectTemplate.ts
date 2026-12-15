@@ -1,3 +1,4 @@
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import type { IUser } from '@alga-psa/types';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import type { Knex } from 'knex';
@@ -453,7 +454,7 @@ export async function applyProjectTemplate(
           .insert(taskInsertData)
           .returning('*');
 
-        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, templateTask);
+        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.task_id, templateTask, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
         taskMap.set(templateTask.template_task_id, newTask.task_id);
       } catch (taskError) {
         console.error(`[applyTemplate] Failed to insert task "${templateTask.task_name}":`, taskError);

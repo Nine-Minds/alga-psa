@@ -6,7 +6,7 @@ import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishe
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createInstance } from 'i18next';
-import projectMessages from '../../../../server/public/locales/en/projects.json';
+import projectMessages from '../../../public/locales/en/projects.json';
 
 const auth = vi.hoisted(() => ({
   user: { user_id: '', tenant: '', user_type: 'internal' },
@@ -79,7 +79,7 @@ vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), createTen
 
 // Exercise the real action transaction boundaries with a minimal task model:
 // its SQL uses the action's transaction, without unrelated scheduling fixtures.
-vi.mock('../models/projectTask', () => ({ default: {
+vi.mock('@alga-psa/projects/models/projectTask', () => ({ default: {
   addTask: async (trx: any, tenant: string, phaseId: string, data: any) => (await trx('project_tasks').insert({
     tenant, task_id: randomUUID(), phase_id: phaseId, ...data,
   }).returning('*'))[0],
@@ -88,33 +88,33 @@ vi.mock('../models/projectTask', () => ({ default: {
   deleteChecklistItems: async () => undefined,
   addChecklistItem: async () => { if (auth.failChecklist) throw new Error('checklist write failed'); },
 } }));
-vi.mock('../models/project', () => ({ default: {
+vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getById: (trx: any, tenant: string, projectId: string) => trx('projects').where({ tenant, project_id: projectId }).first(),
   getPhases: (trx: any, tenant: string, projectId: string) => trx('project_phases').where({ tenant, project_id: projectId }),
   getProjectStatusMappings: (trx: any, tenant: string) => trx('project_status_mappings').where({ tenant }),
   getPhaseById: async (trx: any, tenant: string, phaseId: string) => auth.lookupPhase ? trx('project_phases').where({ tenant, phase_id: phaseId }).first() : null,
 } }));
-vi.mock('../lib/projectReadAuthorization', () => ({
+vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
   assertProjectReadAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied'); },
   assertProjectMutationAllowed: async () => { if (!auth.projectAllowed) throw new Error('Permission denied: Cannot edit this project'); },
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
 }));
-import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from './projectTemplateActions';
-import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from './projectTemplateWizardActions';
-import './inboundActions';
+import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from '@alga-psa/projects/actions/projectTemplateActions';
+import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from '@alga-psa/projects/actions/projectTemplateWizardActions';
+import '@alga-psa/projects/actions/inboundActions';
 import { getAction } from '@alga-psa/shared/inboundWebhooks/actions/registry';
-import { importPhasesAndTasks } from './phaseTaskImportActions';
+import { importPhasesAndTasks } from '@alga-psa/projects/actions/phaseTaskImportActions';
 import { registerProjectActions } from '@shared/workflow/runtime/actions/businessOperations/projects';
 import { getActionRegistryV2 } from '@shared/workflow/runtime/registries/actionRegistry';
 import { deniedTaskDescriptionDrafts } from '@shared/lib/taskDescriptionDraftAuthorization';
-import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from './projectTaskActions';
+import { addTaskToPhase, updateTaskWithChecklist, duplicateTaskToPhase } from '@alga-psa/projects/actions/projectTaskActions';
 
 import { resolveClientPortalDocument } from '@alga-psa/client-portal/lib/clientDocumentAccess';
 import { getClientDocuments, getClientDocumentFolders } from '@alga-psa/client-portal/actions/client-portal-actions/client-documents';
 import { descriptionImageIds, associateCreatedTicketDescriptionImages, associateCopiedTaskDescriptionImages, lockTaskDescriptionSession, commitTaskDescriptionImages, validateTaskDescriptionImageReferences, DESCRIPTION_SESSIONS } from '@shared/lib/taskDescriptionUploadSession';
 import { discardTaskDescriptionImages, getTaskDescriptionUploadStatus } from '@alga-psa/documents/actions/taskDescriptionUploadActions';
-import { serializeTaskDescriptions, parseTaskRichTextContent } from '../lib/taskRichText';
-import { createTaskCommentWithDb, updateTaskCommentWithDb, deleteTaskCommentWithDb } from '../lib/taskComments/taskCommentService';
+import { serializeTaskDescriptions, parseTaskRichTextContent } from '@alga-psa/projects/lib/taskRichText';
+import { createTaskCommentWithDb, updateTaskCommentWithDb, deleteTaskCommentWithDb } from '@alga-psa/projects/lib/taskComments/taskCommentService';
 import { deniedTaskDocuments } from '@shared/lib/taskDocumentAuthorization';
 import { canReadCommentAttachment, withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 
@@ -144,7 +144,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     auth.db = db;
     auth.tenant = randomUUID();
     auth.user = { user_id: randomUUID(), tenant: auth.tenant, user_type: 'internal' };
-    const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
+    const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
     await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
@@ -189,7 +189,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db.schema.createTable('project_task_dependencies', t => { t.uuid('tenant'); t.uuid('predecessor_task_id'); });
     await db.schema.createTable('project_template_dependencies', t => { t.uuid('tenant'); t.uuid('template_id'); });
     await db.schema.createTable('project_template_checklist_items', t => { t.uuid('tenant'); t.uuid('template_task_id'); });
-    await createRequire(import.meta.url)('../../../../server/migrations/20261211130000_project_template_task_images.cjs').up(db);
+    await createRequire(import.meta.url)('../../../migrations/20261211130000_project_template_task_images.cjs').up(db);
     await db.schema.createTable('external_files', t => { t.uuid('tenant'); t.uuid('file_id'); t.primary(['tenant', 'file_id']); });
     await db.schema.createTable('document_associations', t => {
       t.uuid('association_id').defaultTo(db.raw('gen_random_uuid()')).primary();
@@ -242,7 +242,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
     await db('project_phases').insert({ tenant: auth.tenant, phase_id: phaseId, project_id: projectId });
   });
   it('preserves sessions on repeated migration up and recreates the table after down', async () => {
-    const migration = createRequire(import.meta.url)('../../../../server/migrations/20261211120000_task_description_upload_sessions.cjs');
+    const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await upload();
     const original = await db(DESCRIPTION_SESSIONS).first();
     await migration.up(db);

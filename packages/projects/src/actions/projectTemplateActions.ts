@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 
 import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
@@ -383,7 +384,7 @@ export const createTemplateFromProject = withAuth(async (
         })
         .returning('*');
 
-      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, task, 'template');
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, task, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
       taskMap.set(task.task_id, templateTask.template_task_id);
 
       // Copy additional agents from task_resources if enabled
@@ -788,7 +789,7 @@ export const duplicateTemplate = withAuth(async (
           })
           .returning('*');
 
-        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, task, 'template');
+        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, task, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
         taskMap.set(task.template_task_id, newTask.template_task_id);
       }
 
@@ -1407,7 +1408,7 @@ export const addTemplateTask = withAuth(async (
       })
       .returning('*');
 
-    await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
+    await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
     // Update template timestamp
     await tenantScopedTable(trx, 'project_templates', tenant)
@@ -1465,7 +1466,7 @@ export const updateTemplateTask = withAuth(async (
     }
 
     if (data.description !== undefined || data.description_rich_text !== undefined) {
-      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template', previousTask);
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template', previousTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
     }
 
     // Get phase to update template timestamp

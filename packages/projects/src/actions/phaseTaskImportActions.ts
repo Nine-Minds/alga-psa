@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { Knex } from 'knex';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -988,7 +989,7 @@ export const importPhasesAndTasks = withAuth(async (
 
             await associateCopiedTaskDescriptionImages(taskTrx, tenant, user, newTask.task_id, {
               description: taskData.description,
-            });
+            }, undefined, undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
 
             // Apply tags if present (using transaction for atomicity)
             if (taskData.tags.length > 0) {

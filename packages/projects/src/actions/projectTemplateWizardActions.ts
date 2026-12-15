@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
 
 import { Knex } from 'knex';
@@ -223,7 +224,7 @@ export const createTemplateFromWizard = withAuth(async (user, { tenant }, data: 
             })
             .returning('*');
 
-          await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
+          await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
           taskMap.set(task.temp_id, newTask.template_task_id);
         }
       }
@@ -425,7 +426,7 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
             .returning('*');
 
           await associateCopiedTaskDescriptionImages(
-            trx, tenant, user, newTask.template_task_id, newTask, 'template', previousTasks.get(task.temp_id),
+            trx, tenant, user, newTask.template_task_id, newTask, 'template', previousTasks.get(task.temp_id), { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) },
           );
           taskMap.set(task.temp_id, newTask.template_task_id);
         }
@@ -596,7 +597,7 @@ export const saveTemplateAsNew = withAuth(async (user, { tenant }, sourceTemplat
         })
         .returning('*');
 
-      await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template');
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
       taskMap.set(task.template_task_id, newTask.template_task_id);
     }
 

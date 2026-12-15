@@ -1,5 +1,6 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
@@ -817,7 +818,7 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
         3 // max retries
       );
 
-      await associateCreatedTicketDescriptionImages(trx, tenant, user, ticketResult.ticket_id, createTicketInput.description);
+      await associateCreatedTicketDescriptionImages(trx, tenant, user, ticketResult.ticket_id, createTicketInput.description, () => resolveMeetingDocumentBrowserActor(user, tenant));
 
       // Asset associations, in the same transaction as the insert: the single `asset_id` ("opened from
       // an asset") merged with the optional `asset_ids` list. Any failure rolls the whole create back.
@@ -1289,7 +1290,7 @@ export const duplicateTicketBatch = withAuth(async (
             analyticsTracker: new TicketModelAnalyticsTracker(),
           });
 
-          await associateCreatedTicketDescriptionImages(trx, tenant, user, createdTicket.ticketId, draft.description);
+          await associateCreatedTicketDescriptionImages(trx, tenant, user, createdTicket.ticketId, draft.description, () => resolveMeetingDocumentBrowserActor(user, tenant));
 
           await recordDuplicateCopy(trx, tenant, {
             source,

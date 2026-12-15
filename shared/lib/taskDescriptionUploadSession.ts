@@ -1,14 +1,24 @@
-import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import type { Knex } from 'knex';
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import { tenantDb, registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { buildDocumentAssociatedPayload } from '../workflow/streams/domainEventBuilders/documentAssociationEventBuilders';
+import { hasPermission } from '@alga-psa/authorization/rbac';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import { isResolverGovernedUser, isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { loadAuthorizedDocumentById } from './documentAccess';
 import type { MeetingDocumentActor } from './meetingDocumentAdmission';
+
+type IdentifyDocumentActor = () => Promise<MeetingDocumentActor>;
+
+// Shared workflow callers have no browser credential. Admission remains lazy:
+// ordinary documents do not need an actor; meeting artifacts fail closed unless
+// the authenticated caller supplies its credential resolver.
+const missingDocumentActor: IdentifyDocumentActor = async () => {
+  throw Object.assign(new Error('This shared resource is not available for the requested operation.'), {
+    name: 'CoManagedSharedWorkError', code: 'CO_MANAGED_SHARED_WORK_FORBIDDEN',
+  });
+};
 
 export interface TaskDescriptionUploadScope {
   sessionId: string;
@@ -127,6 +137,7 @@ export function descriptionImageIds(content: TaskDescriptionContent): Set<string
 export async function commitTaskDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, session: any, taskId: string,
   content: TaskDescriptionContent,
+  identify: IdentifyDocumentActor = missingDocumentActor,
 ) {
   if (session.state !== 'open' && !(['saved', 'discarded'].includes(session.state) && session.committed_task_id === taskId)) {
     throw new Error('Description upload session is no longer open');
@@ -147,7 +158,7 @@ export async function commitTaskDescriptionImages(
   })) throw new Error('Permission denied: Cannot associate description images');
   for (const doc of referenced) {
     if (doc.created_by !== user.user_id || !doc.mime_type?.startsWith('image/') ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', identify)) {
       throw new Error('Permission denied: Cannot use this description image');
     }
     await associateDescriptionImage(trx, tenant, user, doc.document_id, taskId, true);
@@ -164,6 +175,7 @@ export async function commitTaskDescriptionImages(
 export async function validateTaskDescriptionImageReferences(
   trx: Knex.Transaction, tenant: string, user: IUser, content: TaskDescriptionContent,
   sessionId?: string, previousContent?: TaskDescriptionContent,
+  identify: IdentifyDocumentActor = missingDocumentActor,
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
@@ -183,7 +195,7 @@ export async function validateTaskDescriptionImageReferences(
         (owner.session_id !== sessionId || owner.created_by !== user.user_id || owner.state === 'discarded')) {
       throw new Error('Permission denied: Image belongs to another description session');
     }
-    if (!await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+    if (!await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', identify)) {
       throw new Error('Permission denied: Cannot read this description image');
     }
   }
@@ -277,16 +289,16 @@ export async function associateCopiedTaskDescriptionImages(
   destination: 'task' | 'template' = 'task',
   previousContent?: TaskDescriptionContent,
   authorization?: {
-    hasPermission: (resource: string, action: string) => Promise<boolean>;
+    hasPermission?: (resource: string, action: string) => Promise<boolean>;
     identify: () => Promise<MeetingDocumentActor>;
   },
 ) {
   const ids = [...descriptionImageIds(description)];
   if (!ids.length) return;
-  const permitted = (resource: string, action: string) => authorization
+  const permitted = (resource: string, action: string) => authorization?.hasPermission
     ? authorization.hasPermission(resource, action)
     : user ? hasPermission(user, resource, action, trx) : Promise.resolve(false);
-  const identify = authorization?.identify ?? (() => resolveMeetingDocumentBrowserActor(user!, tenant));
+  const identify = authorization?.identify ?? missingDocumentActor;
   if (!user || user.tenant !== tenant ||
       !await permitted('document', 'read')) throw new TaskDescriptionImageError('forbidden', 'Permission denied: Cannot share description images');
   // A pending session's image must never be shared through a copy, even by its uploader.
@@ -356,22 +368,25 @@ export async function associateCopiedTaskDescriptionImages(
 export async function associateCreatedTicketDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, ticketId: string,
   content: TaskDescriptionContent,
+  identify: IdentifyDocumentActor = missingDocumentActor,
 ) {
-  return transferDescriptionImages(trx, tenant, user, ticketId, content, 'ticket');
+  return transferDescriptionImages(trx, tenant, user, ticketId, content, 'ticket', false, undefined, identify);
 }
 
 /** Called inside an authorized comment save; existing comment drafts keep their own lifecycle. */
 export async function associateTaskCommentDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, taskId: string, note: string,
   previousNote?: string,
+  identify: IdentifyDocumentActor = missingDocumentActor,
 ) {
-  return transferDescriptionImages(trx, tenant, user, taskId, note, 'project_task', true, previousNote);
+  return transferDescriptionImages(trx, tenant, user, taskId, note, 'project_task', true, previousNote, identify);
 }
 
 async function transferDescriptionImages(
   trx: Knex.Transaction, tenant: string, user: IUser, entityId: string,
   content: TaskDescriptionContent, entityType: 'ticket' | 'project_task', pendingOnly = false,
   previousContent?: TaskDescriptionContent,
+  identify: IdentifyDocumentActor = missingDocumentActor,
 ) {
   const ids = [...descriptionImageIds(content)];
   if (!ids.length) return;
@@ -434,8 +449,8 @@ async function transferDescriptionImages(
         (commentOwners?.commentOwner && commentOwners.commentOwner.state !== 'attached') ||
         (commentOwners?.ticketCommentOwner && commentOwners.ticketCommentOwner.state !== 'attached') ||
         !doc.mime_type?.startsWith('image/') ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)) ||
-        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant))) {
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'read', identify) ||
+        !await loadAuthorizedDocumentById(trx, tenant, user, doc.document_id, 'update', identify)) {
       throw new Error('Permission denied: Cannot share this description image');
     }
     if (pendingOnly && owner) {
