@@ -1323,7 +1323,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       sortable: false,
       render: (_: unknown, record: Asset) => {
         if (!record.holder_kind || !record.holder_id) {
-          return <span className="text-sm text-gray-500">{t('common.states.none', { defaultValue: 'None' })}</span>;
+          return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('common.states.none', { defaultValue: 'None' })}</span>;
         }
         const acceptanceState = record.open_checkout?.acceptance_state;
         const acceptanceVariant = acceptanceState ? acceptanceBadgeVariant(acceptanceState) : null;
@@ -1337,7 +1337,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               holderClientId={record.holder_client_id}
             />
             {record.holder_kind === 'asset' && record.contact_name ? (
-              <span className="truncate text-xs text-gray-500">
+              <span className="truncate text-xs text-[rgb(var(--color-text-500))]">
                 {t('assetDashboardClient.table.heldVia', {
                   defaultValue: 'Effective contact: {{name}}',
                   name: record.contact_name,
@@ -1361,11 +1361,11 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         const checkout = record.open_checkout;
         const due = checkout ? formatExpectedCheckinDate(checkout.expected_checkin_at) : null;
         if (!due) {
-          return <span className="text-sm text-gray-500">{t('assetDashboardClient.table.noDueDate', { defaultValue: '—' })}</span>;
+          return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('assetDashboardClient.table.noDueDate', { defaultValue: '—' })}</span>;
         }
         return (
           <div className="flex flex-wrap items-center gap-1.5" data-testid={`asset-due-${record.asset_id}`}>
-            <span className={`text-sm ${checkout?.is_overdue ? 'font-medium text-[rgb(var(--badge-error-text))]' : 'text-gray-700'}`}>{due}</span>
+            <span className={`text-sm ${checkout?.is_overdue ? 'font-medium text-[rgb(var(--badge-error-text))]' : 'text-[rgb(var(--color-text-700))]'}`}>{due}</span>
             {checkout?.is_overdue ? (
               <Badge variant="error" id={`asset-overdue-badge-${record.asset_id}`}>
                 {t('assetDashboardClient.table.overdue', { defaultValue: 'Overdue' })}
