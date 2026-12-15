@@ -166,7 +166,7 @@
   {
     "id": "T018",
     "description": "Integration: decline keeps checkout open as declined, notifies the MSP user in-app; MSP mark-accepted and resend work",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F037",

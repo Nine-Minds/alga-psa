@@ -2736,6 +2736,23 @@
       "checkinPending": "Check-in requested, awaiting an approver",
       "checkinRequestedBy": "Check-in requested by {{name}}",
       "rejectionReason": "Reason: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requires acceptance",
+      "requiresAcceptanceHint": "The holder is asked to accept the checkout agreement.",
+      "resend": "Resend",
+      "resendSuccess": "New acceptance link issued",
+      "resendFailed": "Failed to resend the acceptance request.",
+      "markAccepted": "Mark accepted",
+      "markAcceptedTitle": "Mark checkout accepted",
+      "markAcceptedDescription": "Record that {{name}} accepted this checkout outside the app. Your name and the note are saved with the decision.",
+      "noteLabel": "Note",
+      "notePlaceholder": "How did the holder accept? For example, verbally on site.",
+      "noteRequired": "Enter a note explaining how the holder accepted.",
+      "markAcceptedSubmit": "Mark accepted",
+      "markAcceptedSubmitting": "Saving...",
+      "markAcceptedSuccess": "Checkout marked accepted",
+      "markAcceptedFailed": "Failed to mark the checkout accepted."
     }
   },
   "holderEquipment": {

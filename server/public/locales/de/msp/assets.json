@@ -2736,6 +2736,23 @@
       "checkinPending": "Rückgabe angefordert, wartet auf Genehmiger",
       "checkinRequestedBy": "Rückgabe angefordert von {{name}}",
       "rejectionReason": "Grund: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Annahme erforderlich",
+      "requiresAcceptanceHint": "Der Inhaber wird gebeten, die Ausgabevereinbarung anzunehmen.",
+      "resend": "Erneut senden",
+      "resendSuccess": "Neuer Annahmelink ausgestellt",
+      "resendFailed": "Die Annahmeanfrage konnte nicht erneut gesendet werden.",
+      "markAccepted": "Als angenommen markieren",
+      "markAcceptedTitle": "Ausgabe als angenommen markieren",
+      "markAcceptedDescription": "Halten Sie fest, dass {{name}} diese Ausgabe außerhalb der App angenommen hat. Ihr Name und die Notiz werden mit der Entscheidung gespeichert.",
+      "noteLabel": "Notiz",
+      "notePlaceholder": "Wie hat der Inhaber angenommen? Zum Beispiel mündlich vor Ort.",
+      "noteRequired": "Geben Sie eine Notiz ein, wie der Inhaber angenommen hat.",
+      "markAcceptedSubmit": "Als angenommen markieren",
+      "markAcceptedSubmitting": "Wird gespeichert...",
+      "markAcceptedSuccess": "Ausgabe als angenommen markiert",
+      "markAcceptedFailed": "Die Ausgabe konnte nicht als angenommen markiert werden."
     }
   },
   "holderEquipment": {

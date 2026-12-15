@@ -2736,6 +2736,23 @@
       "checkinPending": "Restituzione richiesta, in attesa di un approvatore",
       "checkinRequestedBy": "Restituzione richiesta da {{name}}",
       "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Accettazione richiesta",
+      "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
+      "resend": "Reinvia",
+      "resendSuccess": "Nuovo link di accettazione emesso",
+      "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
+      "markAccepted": "Segna come accettato",
+      "markAcceptedTitle": "Segna l'assegnazione come accettata",
+      "markAcceptedDescription": "Registra che {{name}} ha accettato questa assegnazione al di fuori dell'app. Il tuo nome e la nota vengono salvati con la decisione.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Come ha accettato il detentore? Ad esempio, a voce in loco.",
+      "noteRequired": "Inserisci una nota che spieghi come ha accettato il detentore.",
+      "markAcceptedSubmit": "Segna come accettato",
+      "markAcceptedSubmitting": "Salvataggio...",
+      "markAcceptedSuccess": "Assegnazione segnata come accettata",
+      "markAcceptedFailed": "Impossibile segnare l'assegnazione come accettata."
     }
   },
   "holderEquipment": {

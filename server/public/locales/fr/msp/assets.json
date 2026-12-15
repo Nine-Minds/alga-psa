@@ -2736,6 +2736,23 @@
       "checkinPending": "Retour demandé, en attente d’un approbateur",
       "checkinRequestedBy": "Retour demandé par {{name}}",
       "rejectionReason": "Motif : {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Acceptation requise",
+      "requiresAcceptanceHint": "Le détenteur doit accepter l'accord de prêt.",
+      "resend": "Renvoyer",
+      "resendSuccess": "Nouveau lien d'acceptation émis",
+      "resendFailed": "Échec du renvoi de la demande d'acceptation.",
+      "markAccepted": "Marquer comme accepté",
+      "markAcceptedTitle": "Marquer le prêt comme accepté",
+      "markAcceptedDescription": "Indiquez que {{name}} a accepté ce prêt en dehors de l'application. Votre nom et la note sont enregistrés avec la décision.",
+      "noteLabel": "Note",
+      "notePlaceholder": "Comment le détenteur a-t-il accepté ? Par exemple, oralement sur place.",
+      "noteRequired": "Saisissez une note expliquant comment le détenteur a accepté.",
+      "markAcceptedSubmit": "Marquer comme accepté",
+      "markAcceptedSubmitting": "Enregistrement...",
+      "markAcceptedSuccess": "Prêt marqué comme accepté",
+      "markAcceptedFailed": "Échec du marquage du prêt comme accepté."
     }
   },
   "holderEquipment": {

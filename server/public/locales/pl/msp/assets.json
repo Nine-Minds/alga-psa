@@ -2744,6 +2744,23 @@
       "checkinPending": "Prośba o zwrot zgłoszona, oczekuje na zatwierdzającego",
       "checkinRequestedBy": "Prośbę o zwrot zgłosił(a): {{name}}",
       "rejectionReason": "Powód: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Wymagana akceptacja",
+      "requiresAcceptanceHint": "Posiadacz zostanie poproszony o akceptację umowy wydania.",
+      "resend": "Wyślij ponownie",
+      "resendSuccess": "Wystawiono nowy link akceptacji",
+      "resendFailed": "Nie udało się ponownie wysłać prośby o akceptację.",
+      "markAccepted": "Oznacz jako zaakceptowane",
+      "markAcceptedTitle": "Oznacz wydanie jako zaakceptowane",
+      "markAcceptedDescription": "Zapisz, że {{name}} zaakceptował(a) to wydanie poza aplikacją. Twoje imię i nazwisko oraz notatka zostaną zapisane wraz z decyzją.",
+      "noteLabel": "Notatka",
+      "notePlaceholder": "Jak posiadacz zaakceptował? Na przykład ustnie na miejscu.",
+      "noteRequired": "Wpisz notatkę wyjaśniającą, jak posiadacz zaakceptował.",
+      "markAcceptedSubmit": "Oznacz jako zaakceptowane",
+      "markAcceptedSubmitting": "Zapisywanie...",
+      "markAcceptedSuccess": "Wydanie oznaczono jako zaakceptowane",
+      "markAcceptedFailed": "Nie udało się oznaczyć wydania jako zaakceptowanego."
     }
   },
   "holderEquipment": {
