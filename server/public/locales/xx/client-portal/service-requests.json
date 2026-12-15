@@ -31,6 +31,7 @@
       "maxSelected": "⟦Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ.⟧",
       "equipment": "⟦Ŧħīş īŧḗḿ īş ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ.⟧"
     },
+    "unsupportedField": "⟦Ŧħīş ʠŭḗşŧīȯƞ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",
     "equipment": {
       "none": "⟦Ƞȯŧħīƞɠ īş ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ.⟧",
       "available": "⟦Ȧṽȧīŀȧƀŀḗ⟧",
@@ -77,7 +78,8 @@
       "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
       "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
     },
-    "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧"
+    "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧",
+    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧"
   },
   "recent": {
     "title": "⟦Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş⟧",

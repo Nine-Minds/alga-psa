@@ -31,6 +31,7 @@
       "maxSelected": "Kies hoogstens {{maxSelected}}.",
       "equipment": "Hierdie item is nie meer beskikbaar om aan te vra nie."
     },
+    "unsupportedField": "Hierdie vraag is nie beskikbaar nie.",
     "equipment": {
       "none": "Niks is beskikbaar om aan te vra nie.",
       "available": "Beskikbaar",
@@ -77,7 +78,8 @@
       "service_request_submission_execution_failed": "Verwerking van die versoek het misluk",
       "service_request_submission_cancelled": "Versoek gekanselleer"
     },
-    "unnamedAttachment": "Aanhegsel"
+    "unnamedAttachment": "Aanhegsel",
+    "lookupUnavailable": "(nie meer beskikbaar nie)"
   },
   "recent": {
     "title": "U onlangse versoeke",
