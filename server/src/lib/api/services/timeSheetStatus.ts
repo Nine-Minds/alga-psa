@@ -6,12 +6,15 @@
  * side effects that give the new state its meaning. Callers may request a transition; none may write the column.
  */
 
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb, withViaPrincipal, type ServiceContext } from '@alga-psa/db';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { authorizeTimeEntryMutation } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { subjectFromServiceContext } from './serviceContextSubject';
 
 export type TimeSheetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'CHANGES_REQUESTED';
 export type TransitionTarget = 'SUBMITTED' | 'APPROVED' | 'CHANGES_REQUESTED';
@@ -66,7 +69,7 @@ export function resolveTransition(sheet: { approval_status: string }, target: st
 
 export async function assertTransitionCapability(
   trx: Knex.Transaction,
-  sheet: { user_id: string },
+  sheet: { id?: string; user_id: string },
   descriptor: TransitionDescriptor,
   context: ServiceContext,
 ): Promise<void> {
@@ -74,6 +77,20 @@ export async function assertTransitionCapability(
     ? sheet.user_id === context.userId && !!context.user && await hasApiContextPermission(context, 'time_sheet', 'update', trx)
     : !!context.user && await hasApiContextPermission(context, 'time_sheet', 'approve', trx);
   if (!allowed) throw new ForbiddenError(descriptor.forbiddenMessage);
+
+  if (descriptor.capability === 'approve') {
+    const decision = await authorizeTimeEntryMutation(trx, {
+      tenant: context.tenant,
+      user: subjectFromServiceContext(context),
+      action: 'approve',
+      ownerUserId: sheet.user_id,
+      entryId: sheet.id ?? sheet.user_id,
+      skipWorkItemClientResolution: true,
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenError(descriptor.forbiddenMessage);
+    }
+  }
 }
 
 function assertTransitionPayload(descriptor: TransitionDescriptor, payload: TransitionPayload): void {
@@ -143,7 +160,8 @@ export async function applyTransition(
         await insertHistory(trx, sheet.id, 'approval', payload.approval_notes, null, context);
         await insertComment(trx, sheet.id, payload.approval_notes, true, context);
       }
-      await db.table('time_entries').where({ time_sheet_id: sheet.id }).update({ approval_status: 'APPROVED', updated_at: new Date() });
+      // Operational (seat technician) entries are never approved.
+      await db.table('time_entries').where({ time_sheet_id: sheet.id }).whereRaw(commercialTimeEntrySql('time_entries')).update({ approval_status: 'APPROVED', updated_at: new Date() });
       return;
     }
     case 'CHANGES_REQUESTED': {

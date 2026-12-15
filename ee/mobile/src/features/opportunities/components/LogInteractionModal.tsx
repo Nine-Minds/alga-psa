@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../../../api";
-import { createInteraction, listInteractionTypes, type InteractionType } from "../../../api/interactions";
+import { createInteraction, listInteractionTypes, pickableInteractionTypes, type InteractionType } from "../../../api/interactions";
 import { getUserPermissions, listUsers, getUserDisplayName } from "../../../api/users";
 import { useTheme } from "../../../ui/ThemeContext";
 import { useToast } from "../../../ui/toast/ToastProvider";
@@ -126,7 +126,7 @@ export function LogInteractionModal({
       if (canceled) return;
       setTypesLoading(false);
       if (!result.ok) return;
-      const loaded = result.data.data;
+      const loaded = pickableInteractionTypes(result.data.data);
       setTypes(loaded);
       if (preferTypeName) {
         const preferred =

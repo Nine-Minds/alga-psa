@@ -67,5 +67,28 @@ describe('deploymentProfile', () => {
       expect(resolveDeploymentCapabilities({}).microsoftOAuth.sharedApp).toBe(true);
       expect(resolveDeploymentCapabilities({ DEPLOYMENT_PROFILE: 'appliance' }).microsoftOAuth.sharedApp).toBe(false);
     });
+
+    it('T001: maps the Teams bot credential source from the profile only', () => {
+      for (const env of [
+        { DEPLOYMENT_PROFILE: 'hosted' },
+        { DEPLOYMENT_PROFILE: '' },
+        { DEPLOYMENT_PROFILE: undefined },
+        {},
+        { DEPLOYMENT_PROFILE: 'nonsense' },
+        // No other input may switch the profile source on.
+        { TRUST_FORWARDED_HOST: 'true' },
+        { TEAMS_BOT_CREDENTIAL_SOURCE: 'env_then_profile' },
+      ]) {
+        expect(resolveDeploymentCapabilities(env).teamsBot.credentialSource).toBe('env');
+      }
+
+      expect(
+        resolveDeploymentCapabilities({ DEPLOYMENT_PROFILE: 'appliance' }).teamsBot.credentialSource
+      ).toBe('env_then_profile');
+      expect(
+        resolveDeploymentCapabilities({ DEPLOYMENT_PROFILE: ' Appliance ', TRUST_FORWARDED_HOST: 'false' })
+          .teamsBot.credentialSource
+      ).toBe('env_then_profile');
+    });
   });
 });

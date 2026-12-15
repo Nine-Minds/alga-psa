@@ -24,6 +24,17 @@ const mockPush = vi.fn();
 const mockToastError = vi.fn();
 const mockMutateCache = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
 vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: mockMutateCache }) }));
 
 vi.mock('../actions/assetActions', () => ({
@@ -419,6 +430,24 @@ describe('AssetForm custom asset types', () => {
     expect(payload.asset_type).toBe('cloud_account');
     expect(payload.attributes).toEqual({ account_name: 'Acme EU', seats: 12 });
     expect(payload.workstation).toBeUndefined();
+  });
+
+  it('submits an unrelated edit when a required custom attribute is concealed', async () => {
+    const user = userEvent.setup();
+    // The authorization projector omitted account_name. Its required schema
+    // metadata must not block an unrelated edit in the form.
+    mockGetAsset.mockResolvedValue({ ...cloudAccountAsset, attributes: { seats: 12 } });
+    await renderForm();
+
+    await user.clear(screen.getByLabelText('name'));
+    await user.type(screen.getByLabelText('name'), 'Renamed cloud account');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(mockUpdateAsset).toHaveBeenCalledTimes(1));
+    const [, payload] = mockUpdateAsset.mock.calls[0];
+    expect(payload.name).toBe('Renamed cloud account');
+    expect(payload.attributes).toEqual({ seats: 12 });
+    expect(document.getElementById('asset-edit-field-account_name-error')).toBeNull();
   });
 
   it('T312: built-in regression — workstation extension panel renders and submits unchanged, no attributes', async () => {

@@ -15,6 +15,9 @@ const h = vi.hoisted(() => {
       constraints?: Array<{ field: string; operator: 'eq' | 'in'; value: unknown }>;
     }>,
     tables: {
+      tenant_companies: [
+        { client_id: 'client-a', is_default: true, deleted_at: null },
+      ],
       clients: [
         { client_id: 'client-a', client_name: 'A' },
         { client_id: 'client-b', client_name: 'B' },
@@ -98,6 +101,11 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (connection: any) => connection,
   withTransaction: async (_knex: any, callback: (trx: any) => unknown) => callback(h.connection),
 }));
+// The billing-column projection has its own DB suite (coManagedSeatCommercialLookups); here it passes rows through.
+vi.mock('@alga-psa/auth/lib/clientBillingProjection', () => ({
+  projectClientForSubject: async (_user: unknown, client: unknown) => client,
+  projectClientsForSubject: async (_user: unknown, clients: unknown) => clients,
+}));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => h.state.bundleRules),
 }));
@@ -108,11 +116,11 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => ({
 vi.mock('@shared/services/productAccessGuard', () => ({ assertPsaOnlyTenantAccess: vi.fn(async () => undefined) }));
 
 import {
-  getAllClientsForAssets,
   getClientBillingProfilesForAssets,
   getClientByIdForAssets,
   getClientContactsForAssets,
   getClientLocationsForAssets,
+  getTenantOwnClientForAssets,
   getVendorOptionsForAssets,
 } from './clientLookupActions';
 import { createAssetReadContext } from '../lib/assetReadAuthorization';
@@ -149,29 +157,6 @@ describe('asset client lookup authorization', () => {
     vi.clearAllMocks();
   });
 
-  it('allows an authorized internal reader to list clients and resolve logos', async () => {
-    const clients = await getAllClientsForAssets(true);
-    expect(clients.map((client) => client.client_id)).toEqual(['client-a', 'client-b']);
-    expect(h.state.logoCalls).toEqual(['client-a', 'client-b']);
-  });
-
-  it('scopes client-user lists to their own client', async () => {
-    h.state.user = { ...h.state.user, user_type: 'client', clientId: 'client-a' };
-    const clients = await getAllClientsForAssets(true);
-    expect(clients.map((client) => client.client_id)).toEqual(['client-a']);
-    expect(h.state.logoCalls).toEqual(['client-a']);
-  });
-
-  it('applies the internal caller asset:read selected-clients bundle to lists', async () => {
-    setAssetReadBundleScopeForClientA();
-    const clients = await getAllClientsForAssets(true);
-    expect(clients.map((client) => client.client_id)).toEqual(['client-a']);
-    expect(h.state.protectedReads).toEqual([
-      expect.objectContaining({ table: 'clients', selectedColumns: ['*'], whereInClientIds: ['client-a'] }),
-    ]);
-    expect(h.state.logoCalls).toEqual(['client-a']);
-  });
-
   it('enforces conjunctive client_id constraints even when the real kernel allows the selected client', async () => {
     setAssetReadBundleScopeForClientA();
     const context = await createAssetReadContext(h.connection, 'tenant-1', h.state.user);
@@ -189,10 +174,8 @@ describe('asset client lookup authorization', () => {
       { field: 'client_id', operator: 'in', value: ['client-a', 'client-b'] },
       { field: 'client_id', operator: 'eq', value: 'client-a' },
     ]);
-    const clients = await getAllClientsForAssets(true);
-    expect(clients.map((client) => client.client_id)).toEqual(['client-a']);
+    await expect(getClientByIdForAssets('client-a')).resolves.toEqual(expect.objectContaining({ client_id: 'client-a' }));
     await expect(getClientByIdForAssets('client-b')).rejects.toThrow('asset read scope');
-    expect(h.state.logoCalls).toEqual(['client-a']);
   });
 
   it('fails closed when an asset scope constraint cannot be evaluated as a client constraint', async () => {
@@ -202,24 +185,13 @@ describe('asset client lookup authorization', () => {
       action: 'read',
       constraints: [{ field: 'owner_user_id', operator: 'eq', value: 'user-1' }],
     }];
-    const clients = await getAllClientsForAssets(true);
-    expect(clients).toEqual([]);
     await expect(getClientByIdForAssets('client-a')).rejects.toThrow('asset read scope');
-    expect(h.state.protectedReads).toEqual([]);
-    expect(h.state.logoCalls).toEqual([]);
-  });
-
-  it('rejects callers without asset read permission before protected reads', async () => {
-    h.state.permissions.clear();
-    await expect(getAllClientsForAssets(true)).rejects.toThrow('Permission denied');
-    expect(h.state.touchedTables).toEqual([]);
     expect(h.state.protectedReads).toEqual([]);
     expect(h.state.logoCalls).toEqual([]);
   });
 
   it('rejects an unresolved client user before reading candidate or protected client data', async () => {
     h.state.user = { ...h.state.user, user_type: 'client', clientId: undefined };
-    await expect(getAllClientsForAssets(true)).resolves.toEqual([]);
     await expect(getClientByIdForAssets('client-a')).rejects.toThrow('asset read scope');
     expect(h.state.touchedTables).not.toContain('clients');
     expect(h.state.protectedReads).toEqual([]);
@@ -239,12 +211,12 @@ describe('asset client lookup authorization', () => {
   });
 
   it.each([
-    ['client list', () => getAllClientsForAssets(true)],
     ['client detail', () => getClientByIdForAssets('client-a')],
     ['locations', () => getClientLocationsForAssets('client-a')],
     ['contacts', () => getClientContactsForAssets('client-a')],
     ['billing profiles', () => getClientBillingProfilesForAssets('client-a')],
     ['vendors', () => getVendorOptionsForAssets()],
+    ['tenant own client', () => getTenantOwnClientForAssets()],
   ])('denies %s without asset:read before protected reads', async (_label, lookup) => {
     h.state.permissions.clear();
     await expect(lookup()).rejects.toThrow('Permission denied');
@@ -275,5 +247,24 @@ describe('asset client lookup authorization', () => {
     await expect(getClientLocationsForAssets('client-a')).resolves.toHaveLength(1);
     await expect(getClientContactsForAssets('client-a')).resolves.toHaveLength(1);
     await expect(getClientBillingProfilesForAssets('client-a')).resolves.toHaveLength(1);
+  });
+
+  it('resolves tenant own client via separate Citus-safe queries and enforces asset read scope', async () => {
+    await expect(getTenantOwnClientForAssets()).resolves.toEqual({
+      client_id: 'client-a',
+      client_name: 'A',
+    });
+    expect(h.state.touchedTables).toEqual(expect.arrayContaining(['tenant_companies', 'clients']));
+
+    // Out-of-scope default company is rejected by asset read scope
+    h.state.user = { ...h.state.user, user_type: 'client', clientId: 'client-b' };
+    await expect(getTenantOwnClientForAssets()).rejects.toThrow('asset read scope');
+
+    // Missing default company returns null cleanly
+    h.state.user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
+    const savedCompanies = h.state.tables.tenant_companies;
+    h.state.tables.tenant_companies = [];
+    await expect(getTenantOwnClientForAssets()).resolves.toBeNull();
+    h.state.tables.tenant_companies = savedCompanies;
   });
 });

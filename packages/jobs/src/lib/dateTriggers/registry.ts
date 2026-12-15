@@ -4,6 +4,9 @@ import { contractRenewalDecisionSource } from './sources/contractRenewalDecision
 import { contractEndSource } from './sources/contractEnd';
 import { assetWarrantyEndSource } from './sources/assetWarrantyEnd';
 import { assetMaintenanceDueSource } from './sources/assetMaintenanceDue';
+import { assetCheckinDueSource } from './sources/assetCheckinDue';
+import { licenseExpirationSource } from './sources/licenseExpiration';
+import { ticketDueDateSource } from './sources/ticketDueDate';
 import { ticketStatusAgeSource } from './sources/ticketStatusAge';
 
 // The list of sources lives in packages/event-schemas/src/schemas/domain/dateTriggerSourceDefinitions.ts. This is the
@@ -15,6 +18,9 @@ export const dateTriggerSources: readonly DateTriggerSource[] = [
   contractEndSource,
   assetWarrantyEndSource,
   assetMaintenanceDueSource,
+  assetCheckinDueSource,
+  licenseExpirationSource,
+  ticketDueDateSource,
   ticketStatusAgeSource,
 ];
 

@@ -81,6 +81,7 @@ function createUpdateTicketTrx(options: {
 
     if (table === 'tickets') {
       const where = vi.fn(() => ({
+        forUpdate() { return this; },
         first: vi.fn(async () => options.currentTicket),
         update: vi.fn((data: Record<string, unknown>) => {
           updates.push(data);

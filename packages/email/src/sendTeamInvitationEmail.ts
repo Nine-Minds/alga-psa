@@ -1,10 +1,11 @@
 'use server'
 
 import { getSystemEmailService, TenantEmailService } from './index';
-import { DatabaseTemplateProcessor } from './templateProcessors';
+import { LanguageAwareTemplateProcessor } from './templateProcessors';
 import { getConnection, runWithTenant } from '@alga-psa/db';
 import { resolveEmailLocale } from './emailLocaleResolver';
 import { SupportedLocale } from './lib/localeConfig';
+import { formatValidityDuration } from './lib/validityDuration';
 import logger from '@alga-psa/core/logger';
 
 interface SendTeamInvitationEmailParams {
@@ -14,7 +15,8 @@ interface SendTeamInvitationEmailParams {
   roleName: string;
   invitedByName: string;
   inviteLink: string;
-  expirationTime: string;
+  /** Tenant's invitation validity in whole days; rendered in the language of the template that is sent. */
+  validityDays: number;
   tenant: string;
 }
 
@@ -25,7 +27,7 @@ export async function sendTeamInvitationEmail({
   roleName,
   invitedByName,
   inviteLink,
-  expirationTime,
+  validityDays,
   tenant
 }: SendTeamInvitationEmailParams): Promise<boolean> {
   try {
@@ -45,17 +47,24 @@ export async function sendTeamInvitationEmail({
         roleName,
         invitedByName,
         inviteLink,
-        expirationTime,
         currentYear: new Date().getFullYear()
       };
 
-      const templateProcessor = new DatabaseTemplateProcessor(knex, 'team-invitation');
-
       const tenantEmailService = TenantEmailService.getInstance(tenant);
+      // `expirationTime` is written in the language of the row the lookup picks
+      // (tenant locale -> tenant en -> system locale -> system en), not in the
+      // recipient's resolved locale: a tenant with an English-only copy of
+      // 'team-invitation' sends an English body, and that body must say
+      // "7 days", not "7 Tagen". One processor instance serves both providers,
+      // so a system-provider retry renders the same row in the same language.
       const emailParams = {
         mailClass: 'account' as const,
         to: email,
-        templateProcessor,
+        templateProcessor: new LanguageAwareTemplateProcessor(
+          knex,
+          'team-invitation',
+          (templateLanguage) => ({ expirationTime: formatValidityDuration(templateLanguage, validityDays) })
+        ),
         templateData,
         locale: recipientLocale
       };

@@ -10,6 +10,10 @@
  */
 
 import logger from '@alga-psa/core/logger';
+import {
+  buildTicketResolutionSlaStageEnteredEvent,
+  publishWorkflowTicketSlaStageEvent,
+} from '@alga-psa/shared/services/tickets/ticketSlaStageEvents';
 import { getEventBus } from '../index';
 import {
   EventSchemas,
@@ -185,7 +189,7 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
           }
           const createdTicket = ticket;
 
-          const backendActions = await withTransaction(knex, async (trx: Knex.Transaction) => {
+          const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const collected: SlaBackendAction[] = [];
 
             const startResult = await startSlaForTicket(
@@ -213,9 +217,14 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
               // Apply the creation status' pause configuration (and awaiting-client
               // pause) right away, so a ticket created straight into a pausing
               // status never burns SLA time. Tickets created closed already have
-              // their SLA closed out, so there is nothing to pause.
-              if (!startResult.created_in_closed_status) {
-                const pauseResult = await syncPauseState(trx, tenantId, ticketId, userId);
+              // their SLA closed out, as may a ticket resolved before redelivery.
+              if (!startResult.created_in_closed_status && !startResult.already_resolved) {
+                const pauseResult = await syncPauseState(trx, tenantId, ticketId, userId, {
+                  replayPausedState: collected.some(action => action.kind === 'start'),
+                });
+                if (!pauseResult.success) {
+                  throw new Error(pauseResult.error || 'syncPauseState failed');
+                }
                 collected.push(...(pauseResult.backendActions ?? []));
 
                 if (pauseResult.is_now_paused) {
@@ -231,12 +240,56 @@ async function handleTicketCreatedEvent(event: unknown): Promise<void> {
                 ticketId,
                 error: startResult.error
               });
+              // Roll back partial SLA writes and let the event bus (or inbound
+              // delivery ledger) retry. Returning would acknowledge a ticket
+              // whose SLA never started, unlike a successful no-policy result.
+              throw new Error(startResult.error || 'startSlaForTicket failed');
             }
             // If no policy assigned, that's normal - just log at debug level
-            return collected;
+            return {
+              backendActions: collected,
+              // F129: use the persisted or recovered SLA snapshot, not estimated targets.
+              // A ticket with no policy or resolution deadline emits no stage event.
+              enteredSlaEvent: buildTicketResolutionSlaStageEnteredEvent({
+                tenantId,
+                ticketId,
+                slaPolicyId: startResult.sla_policy_id,
+                slaStartedAt: startResult.sla_started_at,
+                slaResolutionDueAt: startResult.sla_resolution_due_at,
+                enteredAt: createdTicket.entered_at,
+                payloadExtras: {
+                  workflowRunId: validated.payload.workflowRunId,
+                  workflowLineage: validated.payload.workflowLineage,
+                },
+              }),
+            };
           });
 
-          await dispatchSlaBackendActions(backendActions);
+          // This handler owns the transaction. Await publication after commit so a failure
+          // reaches event-bus/inbound delivery recovery; after-commit hooks swallow rejection.
+          // The builder's idempotency key is retained on redelivery.
+          //
+          // The backend actions are dispatched even when that publish fails: the ticket's SLA is
+          // committed, and losing its timer would leave an SLA that never fires. The publish error
+          // is raised afterwards, so recovery still redelivers; the dispatch it re-runs is
+          // idempotent per ticket (the Temporal backend treats an already-started workflow as
+          // started), so nothing is started twice.
+          let stagePublishError: unknown;
+          if (result.enteredSlaEvent) {
+            try {
+              await publishWorkflowTicketSlaStageEvent(result.enteredSlaEvent, {
+                tenantId,
+                actor: userId
+                  ? { actorType: 'USER' as const, actorUserId: userId }
+                  : { actorType: 'SYSTEM' as const },
+                occurredAt: result.enteredSlaEvent.payload.enteredAt,
+              });
+            } catch (error) {
+              stagePublishError = error;
+            }
+          }
+          await dispatchSlaBackendActions(result.backendActions);
+          if (stagePublishError) throw stagePublishError;
         });
       }
     );
@@ -392,7 +445,8 @@ async function handleTicketClosedEvent(event: unknown): Promise<void> {
             tenantId,
             ticketId,
             closedAt,
-            userId
+            userId,
+            validated.id
           );
 
           if (resolutionResult.success && resolutionResult.met !== null) {
@@ -421,7 +475,27 @@ async function handleTicketClosedEvent(event: unknown): Promise<void> {
           throw new Error(resolutionResult.error || 'recordResolution failed');
         });
 
+        // The shared resolution service builds completion from its locked SLA snapshot.
+        // Publish only after the write commits, regardless of which surface closed the ticket.
+        // As on create: a failed publish does not skip the backend actions — the resolution is
+        // committed, so the clock has to be told — and the failure is raised afterwards so
+        // delivery recovery still sees it. The completion signal is idempotent for the ticket.
+        let stagePublishError: unknown;
+        if (result.stageCompletionEvent) {
+          try {
+            await publishWorkflowTicketSlaStageEvent(result.stageCompletionEvent, {
+              tenantId,
+              actor: userId
+                ? { actorType: 'USER', actorUserId: userId }
+                : { actorType: 'SYSTEM' },
+              occurredAt: result.recorded_at.toISOString(),
+            });
+          } catch (error) {
+            stagePublishError = error;
+          }
+        }
         await runWithTenant(tenantId, () => dispatchSlaBackendActions(result.backendActions));
+        if (stagePublishError) throw stagePublishError;
       }
     );
   } catch (error) {

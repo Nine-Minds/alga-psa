@@ -57,7 +57,8 @@ export interface DraftQuoteTotals {
   optional_total: number;
 }
 
-function buildLocalId(): string {
+/** Stable client-side row key for a draft line item. */
+export function buildDraftLocalId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
@@ -101,13 +102,13 @@ export function createDraftQuoteItemFromQuoteItem(item: IQuoteItem): DraftQuoteI
 
 export function createDraftQuoteItemFromService(item: CatalogPickerItem, quoteCurrencyCode?: string): DraftQuoteItem {
   const hasCurrencyRate = item.currency_rate != null;
-  // Only flag needs_price when the service has multi-currency pricing configured
-  // but no rate for the quote's currency. Services without any service_prices rows
-  // use default_rate as their universal price.
-  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate && Boolean(item.has_currency_prices);
+  // A default_rate is currency-neutral legacy data only when the picker has
+  // already resolved it as applicable in the requested tenant currency.
+  // Missing or retired quote-currency rates must remain unresolved.
+  const needsPrice = Boolean(quoteCurrencyCode) && !hasCurrencyRate;
 
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: item.service_id,
     service_item_kind: item.item_kind,
     service_name: item.service_name,
@@ -149,7 +150,7 @@ export function createCustomDraftQuoteItem(input: {
   unit_of_measure?: string | null;
 }): DraftQuoteItem {
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: null,
     service_item_kind: null,
     service_name: null,
@@ -186,7 +187,7 @@ export function createDraftDiscountQuoteItem(input: {
   applies_to_service_id?: string | null;
 }): DraftQuoteItem {
   return {
-    local_id: buildLocalId(),
+    local_id: buildDraftLocalId(),
     service_id: null,
     service_item_kind: null,
     service_name: null,

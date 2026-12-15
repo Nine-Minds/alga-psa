@@ -14,7 +14,7 @@ import { listTeamsDeliveries, type TeamsDeliveryLogRow } from '../../../../actio
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 const DELIVERY_STATUS_FILTERS = ['delivered', 'sent', 'failed', 'skipped'] as const;
-const DELIVERY_CATEGORY_FILTERS = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk'] as const;
+const DELIVERY_CATEGORY_FILTERS = ['assignment', 'customer_reply', 'approval_request', 'escalation', 'sla_risk', 'new_ticket'] as const;
 
 function formatTimestamp(value: unknown): string {
   if (typeof value !== 'string' && !(value instanceof Date)) {

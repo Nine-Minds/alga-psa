@@ -14,7 +14,7 @@
 import axios, { AxiosError } from 'axios';
 import type { Knex } from 'knex';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
@@ -519,7 +519,7 @@ export async function createTacticalAssetRecord(
     status?: string;
   }
 ): Promise<{ asset_id: string }> {
-  return knex.transaction(async (trx) => {
+  return withTransaction(knex, async (trx) => {
     const now = new Date().toISOString();
     const identity = await prepareAssetIdentity(trx, { tenant: args.tenant, clientId: args.clientId });
     const [asset] = await tenantScopedTable(trx, 'assets', args.tenant)
@@ -883,7 +883,7 @@ export async function runTacticalRmmDeviceSync(
 
     await tenantScopedTable(knex, 'rmm_integrations', tenant)
       .where({ provider: PROVIDER })
-      .update({ last_sync_at: knex.fn.now(), sync_error: errors.length ? errors.slice(0, 5).join('; ') : null });
+      .update({ last_sync_at: knex.fn.now(), sync_error: errors.length ? errors.slice(0, 5).join('; ') : null, updated_at: new Date().toISOString() });
 
     await publishRmmSyncEvent({
       eventType: 'RMM_SYNC_COMPLETED',

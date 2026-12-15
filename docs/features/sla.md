@@ -118,6 +118,17 @@ The settings page includes an SLA dashboard tab with:
 - **Recent breaches table** — ticket list with breach details
 - **Tickets at risk** — tickets approaching their SLA deadline
 
+### Deadline Explanation
+
+Each row of the ticket's **SLA clocks** tile opens a read-only account of that clock: the policy, target, business hours and timezone it ran on, when it started, the deadline as calculated and as stored on the ticket, the outcome, every pause and resume, and the source events oldest first.
+
+- The account is built only from the ticket's `sla_*` columns and its `sla_audit_log` rows (`shared/lib/sla/slaDeadlineExplanation.ts`). It never recomputes from the policy or schedule as configured today, so later edits do not change it. Today's policy name is shown only as labelled context.
+- Events that calculate deadlines (`sla_started`, `priority_changed`, `sla_policy_changed`) store an `effective_inputs` snapshot in `event_data`: policy, priority, targets, the instant calculated from, pause minutes applied, and the full schedule (name, timezone, 24x7 flag, daily entries, holidays).
+- Clocks that started before the snapshot existed are reported with named gaps ("not recorded") rather than filled in.
+- Disagreements between the ticket and its events are labelled: a deadline the events do not add up to, an outcome that differs from the recorded or timer-worker event, a policy that differs from the last calculation, an unmatched pause, or pause totals that do not add up.
+- Times render in the recorded clock timezone, or the viewer's when none was recorded; the view says which.
+- Read access: internal users with `ticket:read` and per-record ticket access, tenant scoped (`getTicketSlaDeadlineExplanation`). The co-managed shared ticket view does not expose it.
+
 ## Database Schema
 
 ### sla_policies
@@ -293,6 +304,8 @@ CREATE TABLE sla_audit_log (
 ```
 
 Event types: `sla_started`, `sla_paused`, `sla_resumed`, `threshold_warning`, `sla_breach`, `response_recorded`, `resolution_recorded`, `priority_changed`, `policy_changed`, `manual_override`.
+
+`event_data.effective_inputs` on `sla_started`, `priority_changed` and `sla_policy_changed` records the inputs that calculation used (see Deadline Explanation).
 
 ### escalation_managers
 

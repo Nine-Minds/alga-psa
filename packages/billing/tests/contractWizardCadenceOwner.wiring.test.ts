@@ -12,9 +12,14 @@ describe('contract wizard cadence_owner wiring', () => {
     expect(source).toContain("from '@shared/billingClients/recurringAuthoringPolicy';");
     expect(source).toContain('resolveRecurringAuthoringPolicy');
     expect(source.match(/const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy\(/g)?.length).toBe(2);
-    expect(source.match(/billing_timing: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.billingTiming/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(source.match(/cadence_owner: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.cadenceOwner/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(source.match(/billing_cycle_alignment: (?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy)\.billingCycleAlignment/g)?.length).toBeGreaterThanOrEqual(4);
+    // `groupPolicy` / `usageLinePolicy` are the per-line-group resolutions the
+    // client-cadence frequency rule needs: a line group states its own cadence
+    // owner and frequency, and the contract-wide policy is only its fallback.
+    // They write the same three columns, so they count here too.
+    const policies = '(?:recurringAuthoringPolicy|fixedLinePolicy|arrearsOnlyLinePolicy|usageLinePolicy|groupPolicy)';
+    expect(source.match(new RegExp(`billing_timing: ${policies}\\.billingTiming`, 'g'))?.length).toBeGreaterThanOrEqual(4);
+    expect(source.match(new RegExp(`cadence_owner: ${policies}\\.cadenceOwner`, 'g'))?.length).toBeGreaterThanOrEqual(4);
+    expect(source.match(new RegExp(`billing_cycle_alignment: ${policies}\\.billingCycleAlignment`, 'g'))?.length).toBeGreaterThanOrEqual(4);
     expect(source).toContain("let cadenceOwner: CadenceOwner = 'client';");
     expect(source).toContain('cadence_owner: cadenceOwner,');
   });
@@ -62,12 +67,16 @@ describe('contract wizard cadence_owner wiring', () => {
     );
     expect(contractBasicsSource).toContain('Recurring Cadence Default');
     expect(contractBasicsSource).toContain(
-      "updateData({ cadence_owner: value as ContractWizardData['cadence_owner'] })"
+      "const cadenceOwner = value as ContractWizardData['cadence_owner'];"
     );
     expect(fixedFeeStepSource).toContain("import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';");
     expect(fixedFeeStepSource).toContain('Recurring Preview Before Save');
     expect(fixedFeeStepSource).toContain('billingFrequency: effectiveFrequency');
-    expect(fixedFeeStepSource).toContain('const effectiveFrequency = line.billing_frequency ?? contract.billing_frequency');
+    // Under client cadence the engine bills one CLIENT period at a time and
+    // never reads the line's frequency, so the preview follows the client's
+    // cycle there and the line's own frequency only under contract cadence.
+    expect(fixedFeeStepSource).toContain('? (contract.client_billing_cycle ?? contract.billing_frequency)');
+    expect(fixedFeeStepSource).toContain(': (line.billing_frequency ?? contract.billing_frequency);');
     expect(fixedFeeStepSource).toContain('recurringPreview.materializedPeriodsHeading');
     expect(fixedFeeStepSource).toContain('recurringPreview.materializedPeriods.map');
   });

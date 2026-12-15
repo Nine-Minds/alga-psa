@@ -541,9 +541,14 @@ describe('getIntegrationHealthAlerts', () => {
     vi.stubEnv('TEAMS_BOT_APP_TENANT_ID', 'tenant-id');
     vi.stubEnv('TEAMS_BOT_APP_PASSWORD', 'secret');
 
+    getTeamsAvailabilityMock.mockClear();
+    hasPermissionMock.mockClear();
     const getIntegrationHealthAlerts = await loadAction();
 
     await expect(getIntegrationHealthAlerts()).resolves.toEqual([]);
+    // A configured connector is a plain env check: no availability or permission lookup for the Teams source.
+    expect(getTeamsAvailabilityMock).not.toHaveBeenCalled();
+    expect(hasPermissionMock).not.toHaveBeenCalledWith(expect.anything(), 'system_settings', 'update', expect.anything());
   });
 
   it('stays quiet when the Teams integration is not active', async () => {

@@ -267,7 +267,8 @@
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
       "clientRequired": "Le client est requis",
-      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle"
+      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel."
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
@@ -332,6 +333,16 @@
       "mixOneTime": "ponctuel",
       "addLocation": "+ Ajouter un emplacement",
       "fromTemplate": "+ À partir du modèle"
+    },
+    "locations": {
+      "removeGroup": {
+        "title": "Supprimer cet emplacement ?",
+        "message": "Cet emplacement contient encore {{count}} ligne(s). Choisissez ce qu'elles deviennent.",
+        "moveOption": "Déplacer ces éléments vers {{location}}",
+        "ungroupOption": "Conserver ces lignes et arrêter le regroupement par site",
+        "deleteOption": "Supprimer ces éléments",
+        "confirm": "Supprimer l'emplacement"
+      }
     },
     "clientFacing": {
       "title": "Texte visible par le client",
@@ -588,10 +599,13 @@
       "groupHeading": "Emplacement {{index}}",
       "pickerPlaceholder": "Sélectionner un emplacement",
       "unassigned": "Les éléments sans emplacement sont listés ici jusqu'à ce qu'un soit choisi.",
+      "quoteWide": "Ensemble du devis",
+      "quoteWideHint": "Les remises s’appliquent à l’ensemble du devis ; elles ne sont donc liées à aucun site.",
       "removeGroup": "Supprimer l'emplacement",
       "subtotal": "Sous-total par emplacement",
       "addLocationButton": "+ Ajouter un emplacement",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
+      "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
     }
   },
@@ -783,7 +797,7 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Retour aux mises en page",
+      "back": "Retour aux présentations de devis",
       "rerun": "Rediffusion",
       "saveLayout": "Enregistrer la mise en page"
     },
@@ -792,8 +806,6 @@
       "copyOf": "Copie de {{name}}",
       "standardTemplate": "Modèle standard"
     },
-    "title": "Éditeur de mise en page de devis",
-    "description": "Concevez la mise en page du devis à l'aide de l'éditeur visuel, puis prévisualisez-la avec des exemples de données.",
     "errors": {
       "exportAst": "Échec de l'exportation du modèle AST à partir de l'espace de travail visuel : {{message}}",
       "load": "Échec du chargement de l'éditeur de modèle de devis",
@@ -806,16 +818,13 @@
       "quoteDetailLoad": "Échec du chargement des détails du devis."
     },
     "fields": {
-      "layoutDetails": "Détails de mise en page",
+      "created": "Créé {{time}}",
+      "notSaved": "Pas encore enregistré",
+      "savedAt": "Enregistré {{time}}",
       "templateName": "Nom du modèle",
       "version": "Version"
     },
-    "footer": {
-      "created": "Créé :",
-      "lastUpdated": "Dernière mise à jour :"
-    },
     "headings": {
-      "editLayout": "Modifier la présentation du devis",
       "newLayout": "Nouvelle présentation du devis"
     },
     "placeholders": {
@@ -837,7 +846,14 @@
       "noQuotesFound": "Aucun devis trouvé.",
       "selectQuote": "Sélectionner un devis",
       "selectQuoteHint": "Sélectionnez un devis pour prévisualiser la sortie liée aux données.",
-      "loadingQuoteDetails": "Chargement des détails du devis…"
+      "loadingQuoteDetails": "Chargement des détails du devis…",
+      "frameTitle": "Aperçu du devis",
+      "zoom": {
+        "fit": "Ajuster",
+        "actual": "100 %",
+        "label": "Zoom de l’aperçu",
+        "fitWithScale": "Ajuster ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendu",
@@ -852,6 +868,9 @@
       "preview": "Aperçu",
       "transforms": "Transformations",
       "visual": "Visuel"
+    },
+    "titles": {
+      "edit": "Modifier la mise en page : {{name}}"
     }
   },
   "templatesPage": {
@@ -903,7 +922,8 @@
       "missingField": "Un champ obligatoire du devis est manquant.",
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
-      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés"
+      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel."
     },
     "emailLinkReview": {
       "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"

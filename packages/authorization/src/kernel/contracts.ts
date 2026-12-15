@@ -7,7 +7,7 @@ export interface AuthorizationReason {
   stage: AuthorizationDecisionStage;
   code: string;
   message: string;
-  sourceType?: 'builtin' | 'bundle' | 'system';
+  sourceType?: 'builtin' | 'bundle' | 'system' | 'resolver';
   sourceId?: string;
   metadata?: Record<string, unknown>;
   /** Set only on joint (two-subject) evaluations: whose evaluation produced this reason. */
@@ -29,6 +29,25 @@ export interface AuthorizationSubject {
   // enforced via the agent's backing internal user (so userId/roleIds still apply).
   agentId?: string | null;
   subjectType?: 'user' | 'agent';
+  /**
+   * Facts loaded for this request by registered built-in rule resolvers, keyed by resolver id (see
+   * `BuiltinResolverFactSource`). Absent when no resolver's fact source applies to the tenant. Loaded with the
+   * subject on every request and never cached across requests.
+   */
+  resolverFacts?: Record<string, unknown>;
+}
+
+/**
+ * Complete role/team memberships resolved for one authorization request.
+ * Callers may pass this only when both sets were successfully loaded from the
+ * database; empty arrays are meaningful and must not stand in for placeholders.
+ */
+export interface TrustedAuthorizationMembershipSnapshot {
+  readonly complete: true;
+  readonly tenant: string;
+  readonly userId: string;
+  readonly roleIds: readonly string[];
+  readonly teamIds: readonly string[];
 }
 
 export interface AuthorizationResourceRef {
@@ -66,6 +85,14 @@ export interface AuthorizationRecord {
   /** Contact ids of the ticket's active contact watchers. */
   watcherContactIds?: string[];
   teamIds?: string[];
+  /**
+   * The record's own client restriction (`'all'` | `'restricted'`), for the
+   * `client_scope_in_scope` guard. A knowledge base article carries one; most
+   * resources do not, and the guard then passes.
+   */
+  clientScope?: string | null;
+  /** The clients a `restricted` record names. Absent on a restricted record is refused. */
+  restrictedClientIds?: string[];
   [key: string]: unknown;
 }
 
@@ -100,9 +127,12 @@ export interface AuthorizationEvaluationInput {
   record?: AuthorizationRecord;
   selectedClientIds?: string[];
   selectedBoardIds?: string[];
+  /** Record ids the `selected_records` template admits; set per rule by the provider, like the two above. */
+  selectedRecordIds?: string[];
   selectedTeamIds?: string[];
   mutation?: AuthorizationMutationInput;
   requestCache?: AuthorizationRequestCache;
+  trustedMembershipSnapshot?: TrustedAuthorizationMembershipSnapshot;
   knex?: Knex | Knex.Transaction;
 }
 
@@ -137,7 +167,9 @@ export type RelationshipTemplateKey =
   | 'selected_clients'
   | 'same_team'
   | 'selected_boards'
-  | 'contact_visibility';
+  | 'selected_records'
+  | 'contact_visibility'
+  | 'readable_via_published_parent';
 
 export interface RelationshipRule {
   template: RelationshipTemplateKey;

@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The client-scope create gate needs a real connection; it is covered by the T008 integration test.
+// The create command's gate and duplicate lookup need a real connection; they are covered by the
+// contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  assertContactCreateAllowed: vi.fn(async () => undefined),
+  isContactEmailInUseError: (error: unknown) => (error as { code?: unknown } | null)?.code === 'CONTACT_EMAIL_IN_USE',
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => (globalThis as any).__createContactMock(input, tenant, trx),
+}));
+
 /**
  * The work-arrangement contract of the update action: `undefined` leaves the stored value alone,
  * while the editor's "Not set" (null) clears it. Collapsing null to undefined made "Not set" a
@@ -11,6 +20,7 @@ const assertMspPermissionMock = vi.fn();
 const getContactByIdMock = vi.fn();
 const updateContactMock = vi.fn();
 const createContactMock = vi.fn();
+(globalThis as any).__createContactMock = (...args: any[]) => createContactMock(...args);
 const replaceContactLocationsMock = vi.fn(async () => []);
 const isContactLocationClientMismatchMock = vi.fn((_error: unknown) => false);
 
