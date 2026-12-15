@@ -365,6 +365,7 @@
     "updatedAtBy": "Aggiornato {{time}} da {{name}}",
     "byName": "da {{name}}",
     "openInNewTab": "Apri in una nuova scheda",
+    "openFullTicketInNewTab": "Apri il ticket completo in una nuova scheda",
     "actions": "Azioni",
     "linkedAssets": "Asset collegati",
     "assetName": "Nome",

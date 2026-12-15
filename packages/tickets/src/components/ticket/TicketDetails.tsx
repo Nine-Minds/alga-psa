@@ -4370,6 +4370,21 @@ const handleClose = () => {
                             </div>
 
                             <div className="flex items-center gap-2">
+                                {/* Popout button: first in the row and visually prominent, only in the drawer */}
+                                {isInDrawer && (
+                                    <Button
+                                        id="ticket-popout-button"
+                                        data-testid="ticket-popout-button"
+                                        variant="default"
+                                        size="sm"
+                                        onClick={openTicketInNewWindow}
+                                        className="flex shrink-0 items-center gap-2 whitespace-nowrap"
+                                        aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
+                                    >
+                                        <ExternalLink className="h-4 w-4" />
+                                        <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
+                                    </Button>
+                                )}
                                 {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
                                     <PresenceBar users={livePresenceUsers} />
                                 ) : null}
@@ -4396,20 +4411,6 @@ const handleClose = () => {
                                 {!isInDrawer ? (
                                     <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
                                 ) : null}
-                                {/* Add popout button only when in drawer */}
-                                {isInDrawer && (
-                                    <Button
-                                        id="ticket-popout-button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={openTicketInNewWindow}
-                                        className="flex items-center gap-2"
-                                        aria-label={t('fields.openInNewTab', 'Open in new tab')}
-                                    >
-                                        <ExternalLink className="h-4 w-4" />
-                                        <span>{t('fields.openInNewTab', 'Open in new tab')}</span>
-                                    </Button>
-                                )}
                                 {!useGridLayout ? moreActionsMenu : null}
                                 {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
                                     ? renderCreateWorkflowFromTicket({

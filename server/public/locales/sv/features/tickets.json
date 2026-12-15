@@ -333,6 +333,7 @@
     "updatedAtBy": "Uppdaterad {{time}} av {{name}}",
     "byName": "av {{name}}",
     "openInNewTab": "Öppna i ny flik",
+    "openFullTicketInNewTab": "Öppna hela ärendet i ny flik",
     "actions": "Åtgärder",
     "linkedAssets": "Kopplade tillgångar",
     "assetName": "Namn",
