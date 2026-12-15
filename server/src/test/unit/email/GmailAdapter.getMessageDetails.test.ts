@@ -5,12 +5,10 @@ import type { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-em
 
 const messageGetMock = vi.fn();
 
-vi.mock('googleapis', () => ({
-  google: {
-    gmail: vi.fn(() => ({
-      users: { history: { list: vi.fn() }, messages: { get: messageGetMock } },
-    })),
-  },
+vi.mock('googleapis/build/src/apis/gmail/index.js', () => ({
+  gmail: vi.fn(() => ({
+    users: { history: { list: vi.fn() }, messages: { get: messageGetMock } },
+  })),
 }));
 
 const providerConfig: EmailProviderConfig = {
