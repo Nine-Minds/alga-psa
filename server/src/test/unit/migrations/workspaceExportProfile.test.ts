@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AMP_BILLING_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
 import type { AmpPackageRows } from '@alga-psa/migration-spec';
 import {
   CO_MANAGED_EXPORT_PROFILE,
@@ -54,7 +55,7 @@ describe('workspace export profiles', () => {
 
 describe('workspace export failures', () => {
   it('names the limit, its value and the entity', () => {
-    const error = new WorkspaceExportLimitError('rowsPerEntity', 'tickets', AMP_LIMITS.rowsPerEntity);
+    const error = new WorkspaceExportLimitError('rowsPerEntity', 'tickets', WORKSPACE_EXPORT_ROWS_PER_ENTITY);
     expect(error.name).toBe('WorkspaceExportLimitError');
     expect(error.limit).toBe('rowsPerEntity');
     expect(error.entity).toBe('tickets');

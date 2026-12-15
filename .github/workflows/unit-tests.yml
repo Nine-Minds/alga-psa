@@ -134,7 +134,7 @@ jobs:
             base="${{ github.event.before }}"
             if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
               git fetch --no-tags origin main
-              base="$(git rev-parse refs/remotes/origin/main^{commit})"
+              base="$(git rev-parse 'refs/remotes/origin/main^{commit}')"
             fi
             echo "NX_BASE=${base}" >> "$GITHUB_ENV"
             echo "NX_HEAD=${{ github.sha }}" >> "$GITHUB_ENV"
@@ -165,24 +165,65 @@ jobs:
           # Fixed shuffle seed so order-dependent failures are reproducible across reruns.
           VITEST_SEED: '20260610'
 
-  # The full server unit suite with coverage, partitioned across shards. This
-  # is the only gate that runs the entire suite, so it fails loudly on PRs and
-  # protected-branch pushes rather than leaving a required check skipped.
-  # Scope: src/test/unit plus the workspace package/shared unit tests the
-  # server vitest config already includes — running them here is what gets
-  # package sources into the coverage report (the v8 provider only measures
-  # loaded files, and its untested-file crawl never leaves server/).
-  # src/test/infrastructure is DB-backed and runs in integration-tests.yml
-  # with a Postgres service.
-  #
-  # Every shard collects the full inventory and takes its modulo partition
-  # (scripts/lib/test-sharding.mjs); server-unit-complete proves the
-  # partitions tile that inventory before merging reports and coverage.
-  # Each file still gets a fresh forked process (a shared worker once stalled
-  # during InvoicePreviewPanel's import after 20 minutes of good files), but
-  # the forks now run in parallel: recycling processes serially cost ~40
-  # minutes of spawn gaps for ~10 minutes of test time.
+  # Freeze one plan before running any server tests. Every consumer checks
+  # its digest against this job output and its inventory against discovery.
+  server-unit-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+      baseline: ${{ steps.restore.outputs.cache-matched-key }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install only the locked TypeScript compiler for import analysis
+        run: |
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/impact" --ignore-scripts --no-audit --no-fund "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/impact/node_modules/typescript" node_modules/typescript
+      - name: Resolve the tested diff
+        id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: echo "sha=$(node scripts/ci/resolve-base.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Restore main runtime evidence
+        id: restore
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ steps.base.outputs.sha }}
+          restore-keys: unit-impact-v1-
+      - name: Select required server units and smaller comparison plans
+        id: plan
+        env:
+          IMPACT_BASE: ${{ steps.base.outputs.sha }}
+          SERVER_UNIT_SHARD_TOTAL: '4'
+        run: |
+          node scripts/server-unit-impact.mjs plan
+          plan=test-results/test-impact/prediction.json
+          echo "digest=$(sha256sum "$plan" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "mode=$(node -p "const p = require('./$plan'); p.rows.length === p.plans.combined.length ? 'full' : 'impact'")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact/prediction.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   server-unit:
+    needs: server-unit-plan
     name: Server unit shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     # Shards land at 27-29 minutes (~6 min collection, ~8 min tests, then v8
@@ -204,6 +245,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
+      SERVER_UNIT_PLAN_SHA: ${{ needs.server-unit-plan.outputs.digest }}
       SERVER_UNIT_SHARD_INDEX: ${{ matrix.shard }}
       SERVER_UNIT_SHARD_TOTAL: '4'
     steps:
@@ -281,10 +323,16 @@ jobs:
           path: test-results/calendar-timezones/
           if-no-files-found: error
           retention-days: 7
+      - name: Download frozen server unit selection
+        uses: actions/download-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact
       - name: Collect, execute and reconcile the assigned server unit partition
         run: node scripts/run-server-unit-shard.mjs
         env:
           SERVER_UNIT_WORKERS: '4'
+          TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl'
           NODE_OPTIONS: '--max-old-space-size=8192'
           # This job has no database; *.db.test.* suites are DB-backed
           # integration tests (see the exclude block in server/vitest.config.ts).
@@ -324,15 +372,20 @@ jobs:
 
   server-unit-complete:
     name: Server unit execution complete
-    needs: [server-unit]
-    if: always()
+    needs: [server-unit-plan, server-unit]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Preserve the original 25 minutes for required work. The optional
+    # prediction, cache and upload steps below are capped at five in total.
+    timeout-minutes: 30
     env:
+      SERVER_UNIT_PLAN_SHA: ${{ needs.server-unit-plan.outputs.digest }}
       SERVER_UNIT_JOB_RESULT: ${{ needs.server-unit.result }}
       SERVER_UNIT_SHARD_TOTAL: '4'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -345,6 +398,11 @@ jobs:
         run: npm ci
       - name: Verify the shard runner, reunion and merged verification end to end
         run: node --test scripts/tests/server-unit-shards.test.mjs
+      - name: Download frozen server unit selection
+        uses: actions/download-artifact@v4
+        with:
+          name: server-unit-plan
+          path: test-results/test-impact
       - name: Download every shard's raw execution evidence
         if: always()
         uses: actions/download-artifact@v4
@@ -365,6 +423,7 @@ jobs:
         env:
           # AST-aware remapping of the merged package/shared/server map and the
           # untested-file crawl still need the headroom the single full run had.
+          SERVER_UNIT_COVERAGE_SCOPE: ${{ needs.server-unit-plan.outputs.mode }}
           NODE_OPTIONS: '--max-old-space-size=14336'
           SKIP_DB_TESTS: '1'
           DB_USER_ADMIN: ''
@@ -378,18 +437,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: server-unit-coverage
+          name: ${{ needs.server-unit-plan.outputs.mode == 'full' && 'server-unit-coverage' || 'server-unit-selected-coverage' }}
           path: server/coverage/lcov.info
           retention-days: 30
-      # Same layout the single full run produced, so the repository inventory
-      # and readiness consumers read it unchanged; shard-aggregate.json adds
-      # the partition verdict.
+      # Discovery covers the whole inventory. Execution covers the plan.
       - name: Upload unit execution diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: server-unit-execution
           path: |
+            test-results/server-coverage/collected-all.json
             test-results/server-coverage/collected.json
             test-results/server-coverage/collected-tests.json
             test-results/server-coverage/progress.jsonl
@@ -414,7 +472,7 @@ jobs:
       # Appends pass/coverage numbers to the shared metrics sheet
       # (docs/reference/test-metrics.md). No-op until the Google secrets exist.
       - name: Record metrics to Google Sheet
-        if: always()
+        if: always() && needs.server-unit-plan.outputs.mode == 'full'
         continue-on-error: true
         run: node scripts/record-test-metrics.mjs
         env:
@@ -425,6 +483,40 @@ jobs:
           TEST_METRICS_DETAIL: '1'
           GOOGLE_SA_KEY: ${{ secrets.TEST_METRICS_GOOGLE_SA_KEY }}
           TEST_METRICS_SHEET_ID: ${{ vars.TEST_METRICS_SHEET_ID }}
+
+      # Restore the exact pre-run baseline for a partial main cache update.
+      - name: Restore input map for unexecuted files
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.server-unit-plan.outputs.baseline != '' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: ${{ needs.server-unit-plan.outputs.baseline }}
+      - name: Compare the smaller budgets against executed tests
+        id: impact
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/server-unit-impact.mjs observe
+      - name: Retain test impact predictions and comparison
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-impact-${{ github.run_attempt }}
+          path: |
+            test-results/test-impact/prediction.json
+            test-results/test-impact/observation.json
+          retention-days: 30
+      - name: Save observed runtime map for later predictions
+        if: ${{ !cancelled() && steps.impact.outcome == 'success' && steps.shards.outcome == 'success' && steps.merge.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@v4
+        with:
+          path: test-results/test-impact/state.json
+          key: unit-impact-v1-${{ github.sha }}
 
   # DB-backed infrastructure tests run inside integration-tests.yml (sharing its
   # Postgres job): Tier-1 subset on PRs, full suite nightly — both non-blocking.

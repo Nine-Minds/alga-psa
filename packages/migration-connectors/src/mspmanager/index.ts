@@ -1,11 +1,12 @@
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
+import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   normalizeDateOnly,
   normalizeTimestamp,
   type CsvConversionDiagnostic,
   type CsvValueTransform,
-  type EntityRowsInput,
+  type StreamingEntityRowsInput,
 } from '../csv/index';
 import {
   MSPMANAGER_FEEDS,
@@ -13,7 +14,7 @@ import {
   mspManagerEntityCoverage,
   type MspManagerFeed,
 } from './feeds';
-import { readFeedFile, type FeedFile } from './read';
+import { MspManagerMissingFeedsError, describeWorkbookGaps, readFeedFile, readWorkbookFeeds, type FeedFile, type WorkbookFeedSpec } from './read';
 import { emailDomain, emailLocalPart, htmlToPlainText, looksLikeHtml, odataDatePart } from './values';
 
 /**
@@ -61,6 +62,31 @@ function feedColumns(feed: MspManagerFeed): string[] {
 
 const USER_COLUMNS = ['UserId', 'FirstName', 'LastName', 'DisplayName', 'EmailAddress'] as const;
 
+/** How each feed's worksheet is recognized inside a single workbook. */
+const WORKBOOK_FEED_SPECS: readonly WorkbookFeedSpec[] = [
+  ...MSPMANAGER_FEEDS.map((feed) => ({
+    feed: feed.feed,
+    keyColumn: Object.keys(feed.mapping).find((column) => feed.mapping[column] === 'source_record_id') as string,
+    columns: Object.keys(feed.mapping),
+  })),
+  { feed: MSPMANAGER_LOOKUP_FEEDS[0], keyColumn: 'UserId', columns: USER_COLUMNS },
+];
+
+/** A feed's own file, else its worksheet in the workbook; both at once is ambiguous. */
+async function feedSource(
+  inputDir: string,
+  workbook: Map<string, FeedFile>,
+  feed: string,
+  expectedColumns: readonly string[],
+): Promise<FeedFile | null> {
+  const file = await readFeedFile(inputDir, feed, expectedColumns);
+  const sheet = workbook.get(feed);
+  if (file && sheet) {
+    throw new Error(`MSP Manager feed ${feed} has duplicate exports: ${file.label} and ${sheet.label}. Keep one export per feed.`);
+  }
+  return file ?? sheet ?? null;
+}
+
 export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
   name: 'mspmanager-odata',
   version: CONNECTOR_VERSION,
@@ -94,12 +120,15 @@ export const mspManagerODataConnector: AmpConnector = {
     requireNonEmpty(namespace, 'namespace');
 
     const extraDiagnostics: CsvConversionDiagnostic[] = [];
-    const users = await readUsers(inputDir, extraDiagnostics);
+    // Feeds saved together as one workbook; a per-feed file may not duplicate a sheet.
+    const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
+    const workbook = workbookFeeds.feeds;
+    const users = await readUsers(inputDir, workbook, extraDiagnostics);
 
     const files = new Map<string, FeedFile>();
     const missing: string[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
-      const file = await readFeedFile(inputDir, feed.feed, feedColumns(feed));
+      const file = await feedSource(inputDir, workbook, feed.feed, feedColumns(feed));
       if (!file) {
         missing.push(feed.feed);
         continue;
@@ -107,26 +136,31 @@ export const mspManagerODataConnector: AmpConnector = {
       files.set(feed.feed, file);
     }
     if (missing.length > 0) {
-      throw new Error(
+      if (workbookFeeds.workbook) {
+        throw new MspManagerMissingFeedsError(describeWorkbookGaps(workbookFeeds, missing), missing);
+      }
+      throw new MspManagerMissingFeedsError(
         `MSP Manager dump directory ${inputDir} is missing feed(s): ${missing.join(', ')}. ` +
-          `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx ` +
-          `(run "alga-migrate mspmanager pull" to download them).`
+          `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
+          `or as worksheets of one workbook (run "alga-migrate mspmanager pull" to download them).`,
+        missing
       );
     }
 
     // Contacts are resolved by email so a note written by the customer is
     // attributed to the person, not to a name string.
-    const contactsByEmail = contactEmailIndex(files.get('Contacts'));
-    const contactNames = new Map((files.get('Contacts')?.rows ?? []).map(row => [
+    const contactsByEmail = await contactEmailIndex(files.get('Contacts'));
+    const contactNames = new Map<string, string>();
+    for await (const row of files.get('Contacts')?.rows ?? []) contactNames.set(
       (row.ContactId ?? '').trim().toLowerCase(),
       [row.FirstName, row.LastName].map(part => (part ?? '').trim()).filter(Boolean).join(' '),
-    ]));
-    const customers = customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
+    );
+    const customers = await customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
 
-    const inputs: EntityRowsInput[] = [];
+    const inputs: StreamingEntityRowsInput[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
       const file = files.get(feed.feed) as FeedFile;
-      const prepared = prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
+      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
@@ -149,14 +183,16 @@ export const mspManagerODataConnector: AmpConnector = {
     });
 
     if (!result.valid) {
-      throw new Error(
+      throw new AmpConnectorValidationError(
         `mspmanager-odata produced a package that fails AMP validation ` +
           `(${result.validationDiagnosticCount} diagnostic(s)). ` +
-          `Inspect ${outputPath} with "alga-migrate validate".`
+          `Inspect ${outputPath} with "alga-migrate validate".`,
+        result.validation.diagnostics,
+        result.validationDiagnosticCount
       );
     }
 
-    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics };
+    return { manifest: result.manifest, rowCounts: result.rowCounts, diagnostics: result.diagnostics, diagnosticCount: result.diagnosticCount };
   },
 };
 
@@ -172,9 +208,10 @@ interface UserIdentity {
  */
 async function readUsers(
   inputDir: string,
+  workbook: Map<string, FeedFile>,
   diagnostics: CsvConversionDiagnostic[],
 ): Promise<Map<string, UserIdentity>> {
-  const file = await readFeedFile(inputDir, MSPMANAGER_LOOKUP_FEEDS[0], USER_COLUMNS);
+  const file = await feedSource(inputDir, workbook, MSPMANAGER_LOOKUP_FEEDS[0], USER_COLUMNS);
   if (!file) {
     diagnostics.push({
       severity: 'info',
@@ -185,7 +222,7 @@ async function readUsers(
     return new Map();
   }
   const users = new Map<string, UserIdentity>();
-  for (const row of file.rows) {
+  for await (const row of file.rows) {
     const id = (row.UserId ?? '').trim();
     if (!id) continue;
     const name =
@@ -197,9 +234,9 @@ async function readUsers(
 }
 
 /** Null marks an email shared by distinct contacts; it cannot identify an author. */
-function contactEmailIndex(contacts: FeedFile | undefined): Map<string, string | null> {
+async function contactEmailIndex(contacts: FeedFile | undefined): Promise<Map<string, string | null>> {
   const index = new Map<string, string | null>();
-  for (const row of contacts?.rows ?? []) {
+  for await (const row of contacts?.rows ?? []) {
     const email = (row.EmailAddress ?? '').trim().toLowerCase();
     const id = (row.ContactId ?? '').trim();
     if (!email || !id) continue;
@@ -235,11 +272,11 @@ interface CustomerIndex {
  * carries no organization and the import labels it — the connector never
  * guesses an employer from a feed that does not state one.
  */
-function customerIndex(
+async function customerIndex(
   tickets: FeedFile | undefined,
   contacts: FeedFile | undefined,
   customers: FeedFile | undefined,
-): CustomerIndex {
+): Promise<CustomerIndex> {
   const index: CustomerIndex = { names: new Map(), byContact: new Map(), byTicket: new Map(), domains: new Map() };
   const addDomain = (customerId: string, domain: string) => {
     if (!customerId || !domain) return;
@@ -247,7 +284,7 @@ function customerIndex(
     domains.add(domain);
     index.domains.set(customerId, domains);
   };
-  for (const row of customers?.rows ?? []) {
+  for await (const row of customers?.rows ?? []) {
     const id = (row.CustomerId ?? '').trim().toLowerCase();
     if (!id) continue;
     const name = (row.CustomerName ?? '').trim();
@@ -255,14 +292,14 @@ function customerIndex(
     // EmailDomain is the bare domain, sometimes written with the leading "@".
     addDomain(id, (row.EmailDomain ?? '').trim().toLowerCase().replace(/^@/, ''));
   }
-  for (const row of contacts?.rows ?? []) {
+  for await (const row of contacts?.rows ?? []) {
     const contactId = (row.ContactId ?? '').trim().toLowerCase();
     const customerId = (row.CustomerId ?? '').trim().toLowerCase();
     if (!contactId || !customerId) continue;
     index.byContact.set(contactId, customerId);
     addDomain(customerId, emailDomain(row.EmailAddress ?? ''));
   }
-  for (const row of tickets?.rows ?? []) {
+  for await (const row of tickets?.rows ?? []) {
     const ticketId = (row.TicketId ?? '').trim().toLowerCase();
     const customerId = (row.CustomerId ?? '').trim().toLowerCase();
     if (!ticketId || !customerId) continue;
@@ -280,30 +317,31 @@ function customerIndex(
  * columns that would only add noise as custom field values. A dropped column
  * is removed from the row, so the engine never sees it.
  */
-function prepareFeed(
+async function prepareFeed(
   feed: MspManagerFeed,
   file: FeedFile,
   context: FeedContext,
-): Pick<EntityRowsInput, 'headers' | 'rows' | 'mapping'> {
+): Promise<Pick<StreamingEntityRowsInput, 'headers' | 'rows' | 'mapping'>> {
   const derived = derivedColumnsFor(feed);
   const mapping = { ...feed.mapping, ...derived };
   const dropped = new Set(feed.dropColumns ?? []);
 
-  const rows = file.rows.map((row) => {
+  const rows = { async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
     const copy: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [header, value] of Object.entries(row)) {
       if (!dropped.has(header)) copy[header] = value;
     }
     Object.assign(copy, deriveRow(feed, row, context));
-    return copy;
-  });
+    yield copy;
+  } } };
 
   // A JSON dump omits a null property, and a derived column is conditional, so
   // the header list is the union of what the rows actually carry — in file
   // order, with the derived columns last. The engine refuses a mapping whose
   // source column is not a header, so unmapped-in-this-dump columns are
   // dropped from the mapping too.
-  const present = new Set(rows.flatMap((row) => Object.keys(row)));
+  const present = new Set<string>();
+  for await (const row of rows) for (const key of Object.keys(row)) present.add(key);
   const headers = [...file.headers, ...Object.keys(derived)].filter(
     (header, index, all) => present.has(header) && all.indexOf(header) === index
   );

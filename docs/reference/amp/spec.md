@@ -19,8 +19,9 @@ sizes and digests before writing content to disk.
 ## Tables
 
 The package contains `amp_manifest`, the core entities `organizations`, `locations`,
-`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `vendor_products`, and the
-workspace entities enumerated in the [data dictionary](data-dictionary.md#workspace-entities-amp-2).
+`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `services`, `catalog_prices`,
+`vendor_products`, and the workspace entities enumerated in the
+[data dictionary](data-dictionary.md#workspace-entities-amp-2).
 Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
 conversations, operational time, calendars/business hours, meetings and appointment requests,
 documents/KB and authored workflow configuration/history. Auxiliary tables are

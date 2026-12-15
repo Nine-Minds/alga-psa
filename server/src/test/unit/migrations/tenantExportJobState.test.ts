@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import {
   TENANT_EXPORT_TRANSITIONS,
+  WORKSPACE_EXPORT_ROWS_PER_ENTITY,
   canTransitionTenantExport,
   summarizeTenantExportLimits,
   tenantExportStatesInto,
@@ -89,9 +90,16 @@ describe('what the estimate calls a problem', () => {
 
   // Dropping the files cannot shrink a row count, so records-only is no escape.
   it('offers no records-only way out of a row-count overage', () => {
-    const entity = estimate({ largestEntity: { entity: 'tickets', count: AMP_LIMITS.rowsPerEntity + 1 } });
+    // The export's own per-entity budget, which is lower than the limit a
+    // package may be read at: the dialog refuses what the writer would refuse.
+    const entity = estimate({ largestEntity: { entity: 'tickets', count: WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1 } });
     expect(entity.exceeded).toEqual([
-      { limit: 'rowsPerEntity', value: AMP_LIMITS.rowsPerEntity, actual: AMP_LIMITS.rowsPerEntity + 1, entity: 'tickets' },
+      {
+        limit: 'rowsPerEntity',
+        value: WORKSPACE_EXPORT_ROWS_PER_ENTITY,
+        actual: WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1,
+        entity: 'tickets',
+      },
     ]);
     expect(entity).toMatchObject({ fitsWithFiles: false, fitsRecordsOnly: false });
 

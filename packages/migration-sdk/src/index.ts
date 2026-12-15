@@ -19,3 +19,4 @@ export { ZipFileWriter, ZipFormatError, extractZipEntry, readZipDirectory } from
 export type { ExtractedEntry, ZipEntry } from './zip';
 export type { SqliteDatabase, SqliteStatement } from './sqlite';
 export { rewriteAmpContent } from './content';
+export { SqliteRecordOrder } from './recordOrder';

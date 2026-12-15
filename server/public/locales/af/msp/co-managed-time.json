@@ -1,0 +1,25 @@
+{
+  "loading": "Laai tans…",
+  "reload": "Herlaai",
+  "effort": {
+    "title": "Tyd bestee",
+    "description": "Hier sien u die aangetekende tyd vir die kliënt se span, die MSP se span en albei spanne saam. Elke tydinskrywing tel net een keer.",
+    "error": "Die aangetekende tyd kon nie gelaai word nie.",
+    "unavailable": "Versteek",
+    "hours": "{{value}} h",
+    "customerMinutes": "Kliënt se span",
+    "mspMinutes": "U span",
+    "combinedMinutes": "Gesamentlik",
+    "customerView": {
+      "customerMinutes": "U span",
+      "mspMinutes": "MSP"
+    }
+  },
+  "time": {
+    "log": "Teken tyd aan",
+    "unavailable": "U kan nie tyd vir hierdie werk aanteken nie."
+  },
+  "ticket": {
+    "restricted": "Werkitem met beperkte toegang"
+  }
+}

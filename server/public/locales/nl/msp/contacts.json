@@ -1012,6 +1012,7 @@
         "readContacts": "Contacten kunnen niet worden gelezen",
         "deleteContacts": "Contacten kunnen niet worden verwijderd",
         "createContacts": "Contacten kunnen niet worden aangemaakt",
+        "setClientDefaultContact": "Kan de standaardcontactpersoon van de klant niet instellen",
         "updateContacts": "Contacten kunnen niet worden bijgewerkt",
         "managePhoneTypes": "Telefoontypen kunnen niet worden beheerd",
         "updateClientUsers": "U heeft geen toestemming om klantgebruikers bij te werken",

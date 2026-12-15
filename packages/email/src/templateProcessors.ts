@@ -263,6 +263,9 @@ export class DatabaseTemplateProcessor extends BaseTemplateProcessor {
  * caller that resolved the row itself would be reading the template tables from
  * its own module. The row is resolved once per instance, so the tenant provider
  * and a system-provider retry of the same message render the same body.
+ *
+ * `deriveData` may be async: the survey's score labels have to be read out of
+ * the locale files for the row's language before they can be rendered.
  */
 export class LanguageAwareTemplateProcessor extends DatabaseTemplateProcessor {
   private resolved?: Promise<ResolvedEmailTemplate>;
@@ -270,16 +273,17 @@ export class LanguageAwareTemplateProcessor extends DatabaseTemplateProcessor {
   constructor(
     knex: Knex | Knex.Transaction,
     templateName: string,
-    private deriveData: (language: SupportedLocale) => Record<string, any>
+    private deriveData: (language: SupportedLocale) => Record<string, any> | Promise<Record<string, any>>
   ) {
     super(knex, templateName);
   }
 
   async process(options: TemplateProcessorOptions): Promise<EmailTemplateContent> {
     const template = await (this.resolved ??= this.resolveTemplate(options));
+    const derived = await this.deriveData(template.language);
     return this.renderResolved(template, {
       ...options,
-      templateData: { ...options.templateData, ...this.deriveData(template.language) }
+      templateData: { ...options.templateData, ...derived }
     });
   }
 }

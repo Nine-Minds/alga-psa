@@ -22,6 +22,9 @@ export const AMP_COMPATIBILITY = {
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['source_ticket_number'],
+  assets: ['asset_tag'],
+  checkouts: ['stock_location_package_record_id'],
+  services: ['sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],
   // 2.2 added the billing fields of a time record. The billing entities 2.2
   // introduces are whole tables, which a reader simply does not find in an
   // older package, so only these columns need declaring.

@@ -1012,6 +1012,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",

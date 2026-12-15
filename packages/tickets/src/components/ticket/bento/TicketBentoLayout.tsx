@@ -55,7 +55,7 @@ import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
 import { useTeamAvatarUrl } from './useTeamAvatarUrl';
-import { resolveTicketCallPhone } from './ticketCallPhone';
+import { resolveTicketCallPhoneWithSource } from './ticketCallPhone';
 import { formatTicketLocationDisplay } from '../../../lib/formatTicketLocation';
 import type { TicketSlaFields } from './slaClocks';
 import type { TicketLiveConflictState } from '../ticketLiveFields';
@@ -346,11 +346,12 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
     ];
   }, [props.locations, t]);
 
-  const contactPhone = resolveTicketCallPhone({
+  const resolvedCallPhone = resolveTicketCallPhoneWithSource({
     contact: props.contactInfo,
     locationPhone: selectedLocation?.phone,
     clientPhone: props.client?.phone_no,
   });
+  const contactPhone = resolvedCallPhone?.phone ?? null;
 
   // Inline contact editing: the tile picks from the same client-scoped contacts
   // the all-fields drawer uses, and quick-add attaches a brand-new one. Editing
@@ -723,6 +724,13 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             ) : null}
             {contactPhone ? (
               <div className="text-[rgb(var(--color-text-600))] truncate">
+                {/* Whose number it is, because the contact's direct line and the
+                    client's switchboard are not interchangeable. */}
+                <span id={`${id}-contact-phone-label`} className="mr-1 text-xs text-[rgb(var(--color-text-400))]">
+                  {resolvedCallPhone?.source === 'contact'
+                    ? t('bento.tiles.contactPhone', 'Contact phone')
+                    : t('bento.tiles.clientPhone', 'Client phone')}
+                </span>
                 <CallLink
                   id={`${id}-contact-phone-call`}
                   phoneNumber={contactPhone}

@@ -13,6 +13,8 @@ services:
       - TEMPORAL_TASK_QUEUE=tenant-workflows
       - DATABASE_URL=postgresql://postgres:password@postgres:5432/alga_psa
       - ADMIN_DATABASE_URL=postgresql://postgres:password@postgres:5432/alga_psa
+      - DB_HOST_ADMIN=postgres
+      - DB_PORT_ADMIN=5432
       - ENABLE_HEALTH_CHECK=true
       - HEALTH_CHECK_PORT=8080
     ports:

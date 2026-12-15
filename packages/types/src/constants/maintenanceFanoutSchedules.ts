@@ -37,6 +37,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'renew-teams-meeting-artifact-subscriptions', cron: '*/30 * * * *' },
   { jobName: 'renew-telephony-call-subscriptions', cron: '*/30 * * * *' },
   { jobName: 'sweep-telephony-call-artifacts', cron: '*/10 * * * *' },
+  { jobName: 'sweep-telephony-deferred-auto-tickets', cron: '*/5 * * * *' },
   { jobName: 'reconcile-threecx-call-control', cron: '*/5 * * * *' },
   { jobName: 'backfill-threecx-cdr', cron: '5 * * * *' },
   { jobName: 'reconcile-threecx-phonebook', cron: '10 * * * *' },
@@ -73,6 +74,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },
+  { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
+  { jobName: 'algapay-sync', cron: '*/1 * * * *' },
 ];
 
 /**

@@ -1016,6 +1016,7 @@
         "readContacts": "Não é possível ler contatos",
         "deleteContacts": "Não é possível excluir contatos",
         "createContacts": "Não é possível criar contatos",
+        "setClientDefaultContact": "Não é possível definir o contato padrão do cliente",
         "updateContacts": "Não é possível atualizar contatos",
         "managePhoneTypes": "Não é possível gerenciar tipos de telefone",
         "updateClientUsers": "Você não tem permissão para atualizar usuários de clientes",

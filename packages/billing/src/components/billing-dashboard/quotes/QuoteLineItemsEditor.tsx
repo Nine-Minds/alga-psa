@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo, useState } from 'react';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -34,11 +35,12 @@ import {
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
   editValue: string;
-  onCommit: (value: string) => void;
+  onCommit: (value: string, edited: boolean) => void;
   disabled?: boolean;
   type?: 'number' | 'text';
   min?: string;
@@ -58,17 +60,19 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(editValue);
+  const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
       setDraft(editValue);
+      setEdited(false);
       setTimeout(() => inputRef.current?.select(), 0);
     }
   }, [isEditing]);
 
   const commit = () => {
-    onCommit(draft);
+    onCommit(draft, edited);
     setIsEditing(false);
   };
 
@@ -92,7 +96,10 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
       type="text"
       inputMode={type === 'number' ? 'decimal' : 'text'}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        setEdited(true);
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
@@ -350,7 +357,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   const formatMoney = (minorUnits: number): string => (
-    formatCurrency((minorUnits || 0) / 100, currencyCode)
+    formatCurrency(fromMinorUnits(minorUnits || 0, undefined, currencyCode), currencyCode)
   );
 
   const updateItem = (localId: string, patch: Partial<DraftQuoteItem>) => {
@@ -429,19 +436,25 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (Number.isNaN(numericValue) || numericValue <= 0) {
       return;
     }
+    // A fixed discount is money in the quote currency: parse it at that
+    // currency's exponent so zero-decimal currencies are not scaled by 100.
+    const fixedAmountMinor = discountType === 'fixed' ? parseRateTextToMinorUnits(discountValue, currencyCode) : 0;
+    if (fixedAmountMinor === null || (discountType === 'fixed' && fixedAmountMinor <= 0)) {
+      return;
+    }
 
     const discountItem = createDraftDiscountQuoteItem({
       description: discountType === 'percentage' ? `Discount (${numericValue}%)` : 'Discount',
       discount_type: discountType,
       discount_percentage: discountType === 'percentage' ? Math.round(numericValue) : null,
-      fixed_amount: discountType === 'fixed' ? Math.round(numericValue * 100) : 0,
+      fixed_amount: fixedAmountMinor,
       applies_to_item_id: discountTargetType === 'item' ? discountTargetValue || null : null,
       applies_to_service_id: discountTargetType === 'service' ? discountTargetValue || null : null,
     });
 
     onChange([...items, discountItem]);
 
-    setDiscountValue(discountType === 'percentage' ? '10' : '0.00');
+    setDiscountValue(discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode));
     setDiscountTargetType('quote');
     setDiscountTargetValue('');
   };
@@ -670,15 +683,17 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={(item.unit_price / 100).toFixed(2)}
+                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
                 type="number"
                 min="0"
-                step="0.01"
+                step={rateInputStep(currencyCode)}
                 disabled={disabled}
                 highlight={item.needs_price}
-                onCommit={(value) => {
-                  const nextValue = Math.round(Number.parseFloat(value || '0') * 100);
-                  updateItem(item.local_id, { unit_price: Number.isNaN(nextValue) || nextValue < 0 ? 0 : nextValue, needs_price: false });
+                onCommit={(value, edited) => {
+                  if (!edited) return;
+                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  if (unitPrice == null || unitPrice < 0) return;
+                  updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
               />
               {item.needs_price && (
@@ -975,11 +990,11 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           <Input
             type="number"
             min="0"
-            step={discountType === 'percentage' ? '1' : '0.01'}
+            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
             value={discountValue}
             onChange={(event) => setDiscountValue(event.target.value)}
             disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : '0.00'}
+            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
           />
           <CustomSelect
             id="quote-discount-target-type"

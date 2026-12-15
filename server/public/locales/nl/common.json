@@ -139,7 +139,8 @@
     "more": "Meer",
     "closeDialog": "Dialoogvenster sluiten",
     "insertField": "Veld invoegen",
-    "clearSearch": "Zoekopdracht wissen"
+    "clearSearch": "Zoekopdracht wissen",
+    "exportCsv": "CSV exporteren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1796,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notificaties ({{unread}} ongelezen)",
+    "toastOpen": "Openen",
     "unreadDot": "Ongelezen notificaties",
     "reconnecting": "Opnieuw verbinden...",
     "unreadCount_one": "{{count}} ongelezen notificatie",
@@ -1953,7 +1955,11 @@
     "teamsCall": "Bellen in Microsoft Teams",
     "threecxCall": "Bellen via 3CX",
     "threecxDialing": "Bellen vanaf uw 3CX-toestel",
-    "threecxFailed": "De PBX kon de oproep niet plaatsen"
+    "threecxFailed": "De PBX kon de oproep niet plaatsen",
+    "yeastarCall": "Bellen via Yeastar",
+    "yeastarDialing": "Bellen vanaf uw Yeastar-toestel",
+    "yeastarFailed": "De PBX kon de oproep niet plaatsen",
+    "callMenu": "Dit nummer bellen"
   },
   "unsavedChangesGuard": {
     "title": "Niet-opgeslagen wijzigingen negeren?",

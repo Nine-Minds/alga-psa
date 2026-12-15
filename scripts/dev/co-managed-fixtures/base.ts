@@ -2,13 +2,12 @@
  * Base layer: the three plain PSA tenants every guide starts from.
  *
  *   Oz       the sponsoring MSP (cm.msp.admin@oz.test, cm.msp.tech@oz.test)
- *   Kansas   control tenant: plain PSA, release flag off, "unaffected tenant"
- *   Emerald  flag-on non-participant: PSA, release flag on, nothing else
+ *   Kansas   control tenant: plain PSA, no entitlement, "unaffected tenant"
+ *   Emerald  non-participant: PSA, no entitlement and no relationship
  *
- * The release flag (`release-v2-0-feature`, the 'co-managed' capability gate) is
- * evaluated per tenant by the feature-flag service, not stored in the database,
- * so this module cannot set it; `FLAG_EXPECTATIONS` records what the review
- * environment must configure and the runner prints it.
+ * The 'co-managed' capability needs no flag: it admits on a durable entitlement
+ * row and serves on durable participation, both of which later layers seed.
+ * `FORCE_CAPABILITIES=co-managed:off` is the only switch above them.
  *
  * Tenants are created the way the product does: the onboarding seed engine for
  * roles and permissions. Currency is whatever the tenant is configured for.
@@ -23,8 +22,6 @@ export const OZ = id('tenant/oz');
 export const KANSAS = id('tenant/kansas');
 export const EMERALD = id('tenant/emerald');
 export const BASE_TENANTS = [OZ, KANSAS, EMERALD] as const;
-
-export const FLAG_EXPECTATIONS: Record<string, 'on' | 'off'> = { Oz: 'on', Kansas: 'off', Emerald: 'on' };
 
 interface TenantSpec { tenant: string; slug: string; name: string; adminEmail: string; domain: string }
 
@@ -121,7 +118,7 @@ export const baseModule: FixtureModule = {
     for (const spec of TENANT_SPECS) {
       const row = await db('tenants').where({ tenant: spec.tenant }).first('product_code');
       reports.push({ ok: row?.product_code === 'psa', area: 'base',
-        detail: `${spec.name} is a plain psa tenant (${row?.product_code ?? 'missing'}); release flag must be ${FLAG_EXPECTATIONS[spec.name === 'Emerald City IT' ? 'Emerald' : spec.name]}` });
+        detail: `${spec.name} is a plain psa tenant (${row?.product_code ?? 'missing'})` });
     }
     return reports;
   },

@@ -74,7 +74,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
           description: 'Deprecated legacy input. Send tax_id_number instead.',
         }),
       }).catchall(zOpenApi.unknown()).optional(),
-      payment_terms: zOpenApi.string().optional(),
+      payment_terms: zOpenApi.string().nullable().optional().describe('Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default.'),
       billing_cycle: zOpenApi.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
       credit_limit: zOpenApi.number().min(0).optional(),
       default_currency_code: zOpenApi.string().min(3).max(3).optional(),
@@ -98,6 +98,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const ClientUpdateBody = ClientBody.omit({ email: true, phone_no: true, address: true }).extend({
+    payment_terms: zOpenApi.string().nullable().optional().describe(
+      'Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged.',
+    ),
     deactivate_contacts: zOpenApi.boolean().optional().describe(
       'With is_inactive=true: also deactivate the client\'s contacts and their portal users (default true). Requires contact:update when true.',
     ),

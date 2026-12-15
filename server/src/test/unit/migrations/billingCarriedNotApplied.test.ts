@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import i18next from 'i18next';
-import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType } from '@alga-psa/migration-spec';
 import { deferredReferencesToApply } from '@/lib/migrations/appliers/MigrationDomainApplier';
-import { carriedNotAppliedIssues, planEntity } from '@/lib/migrations/MigrationPlanner';
+import { carriedNotAppliedIssues, carryBillingEntity } from '@/lib/migrations/MigrationPlanner';
 import { CARRIED_NOT_APPLIED } from '@/lib/migrations/types';
 import { MIGRATION_DIAGNOSTIC_COPY_CODES } from '@/components/settings/migrations/migrationUi';
 import {
@@ -17,6 +17,25 @@ import german from '../../../../public/locales/de/msp/settings.json';
  * identity mapping is ever written. Everything downstream of apply has to agree
  * with that, or a package this product exports cannot be imported back.
  */
+/**
+ * The entry `MigrationPlanner` builds from its outcome rows before handing it
+ * to `carryBillingEntity`, which is the step that turns a billing entity's
+ * staged rows into a carried count.
+ */
+const planned = (
+  entityType: AmpEntityType,
+  counts: { staged: number; skipped?: number; blocked?: number }
+) =>
+  carryBillingEntity({
+    entityType,
+    stagedCount: counts.staged,
+    toCreate: Math.max(0, counts.staged - (counts.skipped ?? 0) - (counts.blocked ?? 0)),
+    matched: 0,
+    toSkipIdentityMapped: counts.skipped ?? 0,
+    conflicts: 0,
+    blocked: counts.blocked ?? 0,
+  });
+
 describe('billing records are carried, not applied', () => {
   it('leaves a deferred reference to a carried entity unresolved instead of failing the import', () => {
     const deferred = deferredReferencesToApply('time_records').map(([column]) => column);
@@ -42,22 +61,25 @@ describe('billing records are carried, not applied', () => {
   });
 
   it('plans a staged billing record as carried, never as a create', () => {
-    const invoices = planEntity('invoices', { staged: 1200, skipped: 0, blocked: 0 });
+    const invoices = planned('invoices', { staged: 1200 });
     expect(invoices).toMatchObject({ stagedCount: 1200, toCreate: 0, carriedNotApplied: 1200 });
-    const tickets = planEntity('tickets', { staged: 10, skipped: 2, blocked: 1 });
-    expect(tickets).toMatchObject({ stagedCount: 10, toCreate: 7, carriedNotApplied: 0 });
+    const tickets = planned('tickets', { staged: 10, skipped: 2, blocked: 1 });
+    // An applied entity carries no such count at all, so a plan written before
+    // this existed and one for a normal entity read the same way.
+    expect(tickets).toMatchObject({ stagedCount: 10, toCreate: 7 });
+    expect(tickets.carriedNotApplied).toBeUndefined();
   });
 
   it('warns once, with the total, and says nothing when no billing record is staged', () => {
     const plan = [
-      planEntity('invoices', { staged: 2, skipped: 0, blocked: 0 }),
-      planEntity('quotes', { staged: 3, skipped: 0, blocked: 0 }),
-      planEntity('tickets', { staged: 4, skipped: 0, blocked: 0 }),
+      planned('invoices', { staged: 2 }),
+      planned('quotes', { staged: 3 }),
+      planned('tickets', { staged: 4 }),
     ];
     expect(carriedNotAppliedIssues(plan)).toEqual([
       expect.objectContaining({ severity: 'warning', code: 'BILLING_CARRIED_NOT_APPLIED', recordCount: 5 }),
     ]);
-    expect(carriedNotAppliedIssues([planEntity('tickets', { staged: 4, skipped: 0, blocked: 0 })])).toEqual([]);
+    expect(carriedNotAppliedIssues([planned('tickets', { staged: 4 })])).toEqual([]);
   });
 
   // The warning is a counted diagnostic, so the screens translate it instead of

@@ -20,7 +20,7 @@ import { opportunityGeneratorsHandler, OpportunityGeneratorsJobData } from './ha
 import { ReconcileBucketUsageJobData } from '@alga-psa/jobs/handlers/reconcileBucketUsageHandler';
 import { ReconcileHourBlockAllocationsJobData } from '@alga-psa/jobs/handlers/reconcileHourBlockAllocationsHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
-import { handleMigrationApplyJob, MigrationApplyJobData } from './handlers/migrationJobHandler';
+import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { TENANT_EXPORT_JOB_NAME, handleTenantExportJob, type TenantExportJobData } from '@/lib/migrations/tenantExportJob';
 import { EmailWebhookMaintenanceJobData } from './handlers/emailWebhookMaintenanceHandler';
 import { GoogleGmailWatchRenewalJobData } from '@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler';
@@ -33,7 +33,7 @@ import {
   projectDateReadinessHandler,
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
-import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from './handlers/cleanupAiSessionKeysHandler';
 import {
   MicrosoftWebhookRenewalJobData,
   GooglePubSubVerificationJobData
@@ -55,6 +55,11 @@ import {
   TelephonyCallArtifactSweepJobData,
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
+import {
+  recheckDeferredAutoTickets,
+  TelephonyDeferredAutoTicketJobData,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from '@alga-psa/jobs/handlers/telephonyDeferredAutoTicketHandler';
 import {
   teamsMeetingCleanupHandler,
   TeamsMeetingCleanupJobData,
@@ -240,6 +245,13 @@ export const initializeScheduler = async (storageService?: StorageService) => {
         TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
         async (job: Job<TelephonyCallArtifactSweepJobData>) => {
           await telephonyCallArtifactSweepHandler(job.data);
+        }
+      );
+
+      jobScheduler.registerJobHandler<TelephonyDeferredAutoTicketJobData>(
+        TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+        async (job: Job<TelephonyDeferredAutoTicketJobData>) => {
+          await recheckDeferredAutoTickets(job.data);
         }
       );
 

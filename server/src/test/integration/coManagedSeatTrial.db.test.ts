@@ -13,6 +13,7 @@ import { readSeatTrialSponsorEligibility } from '../../../../ee/server/src/lib/c
 import { cancelCoManagedSeatTrial, replaceCoManagedSeatTrialTechnician, prepareCoManagedSeatTrial, readCoManagedSeatTrialAdmission } from '../../../../ee/server/src/lib/co-managed/seatTrial';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import { insertBoundStripeCustomer } from '../../../test-utils/stripeCustomerFixtures';
 import { usePaidSeatForTrial } from '../../../../ee/server/src/lib/co-managed/seatTrialConversion';
 import { admitCoManagedSponsor } from '../../lib/co-managed/admitSponsor';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
@@ -45,7 +46,7 @@ describeDb('co-managed Seat trial admission on migrated PostgreSQL', { shuffle: 
   async function sponsorWithBase() {
     const tenant = await createTenant(db, 'Seat trial sponsor', { productCode: 'psa' });
     await db('tenants').where({ tenant }).update({ billing_source: 'stripe', licensed_user_count: 1 });
-    const [customer] = await db('stripe_customers').insert({ tenant, stripe_customer_external_id: 'cus_' + tenant, email: 'msp@example.test' }).returning('*');
+    const customer = await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: 'cus_' + tenant, email: 'msp@example.test' });
     const [product] = await db('stripe_products').insert({ tenant, stripe_product_external_id: 'prod_' + tenant, name: 'Pro', product_type: 'license' }).returning('*');
     const [price] = await db('stripe_prices').insert({ tenant, stripe_price_external_id: 'price_' + tenant,
       stripe_product_id: product.stripe_product_id, unit_amount: 2900 }).returning('*');

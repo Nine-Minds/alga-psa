@@ -99,6 +99,13 @@
         "validationFailed": "Die Löschung konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
         "error": "Vorlage konnte nicht gelöscht werden",
         "entityFallback": "diese Umfragevorlage"
+      },
+      "form": {
+        "title": "Antwortformular",
+        "description": "Die Bewertungsfrage, weitere Fragen und die Farben der Seite werden im Formular-Designer festgelegt.",
+        "design": "Formular gestalten",
+        "designDenied": "Nur ein Administrator kann dieses Formular ändern. Bitten Sie einen Administrator, den Formular-Designer zu öffnen.",
+        "afterCreate": "Speichern Sie zuerst die Vorlage und gestalten Sie dann ihr Formular."
       }
     },
     "triggerList": {
@@ -174,8 +181,20 @@
       },
       "noTemplates": "Erstellen Sie eine Umfragevorlage, bevor Sie Auslöser hinzufügen.",
       "prioritiesMixed": "Die ausgewählten Boards verwenden unterschiedliche Prioritätstypen. Es werden alle Prioritäten angezeigt.",
+      "statusesScoped": "Es werden nur Status der ausgewählten Boards aufgeführt.",
       "errors": {
         "reference": "Auslöseroptionen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+      }
+    },
+    "form": {
+      "loading": "Antwortformular wird geladen…",
+      "loadFailedTitle": "Dieses Formular konnte nicht geöffnet werden",
+      "notFound": "Diese Umfragevorlage existiert nicht mehr.",
+      "publishBlocked": "Korrigieren Sie die unten genannten Fragen und veröffentlichen Sie dann.",
+      "defaults": {
+        "promptText": "Wie würden Sie Ihre Support-Erfahrung bewerten?",
+        "commentPrompt": "Zusätzliche Kommentare (optional)",
+        "thankYouText": "Danke für Ihre Rückmeldung!"
       }
     }
   },
@@ -194,7 +213,14 @@
     "retryButton": "Erneut versuchen",
     "selectRatingError": "Wählen Sie vor dem Senden eine Bewertung aus.",
     "errorMessage": "Ihr Feedback konnte nicht erfasst werden. Bitte versuchen Sie es erneut.",
-    "supportMessage": "Wenn Sie Fragen haben, wenden Sie sich bitte an Ihren Techniker."
+    "supportMessage": "Wenn Sie Fragen haben, wenden Sie sich bitte an Ihren Techniker.",
+    "prefillNotice": "Sie haben {{mark}} {{label}} gewählt. Es ist noch nicht gesendet: Drücken Sie {{submit}}, um es zu senden.",
+    "validation": {
+      "required": "Diese Frage braucht eine Antwort.",
+      "invalid": "Bitte prüfen Sie diese Antwort."
+    },
+    "selectPlaceholder": "Option auswählen",
+    "datePlaceholder": "Datum wählen"
   },
   "rating": {
     "buttonAriaWithLabel": "{{rating}} - {{label}}",
@@ -266,7 +292,8 @@
         "ticket": "Ticket",
         "rating": "Bewertung",
         "comment": "Kommentar",
-        "project": "Projekt"
+        "project": "Projekt",
+        "answers": "Antworten"
       },
       "fallbacks": {
         "unknown": "Unbekannt",
@@ -286,7 +313,7 @@
         "responseRate": "Antwortquote",
         "averageRating": "Durchschnittliche Bewertung",
         "outstanding": "Ausstehende Einladungen",
-        "negative": "Negative Antworten (<= 2 Sterne)"
+        "negative": "Negative Antworten (unterste 40 % der Skala)"
       },
       "badges": {
         "awaitingResponses": "Antworten ausstehend",
@@ -347,7 +374,16 @@
         "assignedTo": "Zugewiesen an: {{name}}",
         "project": "Projekt {{project}}"
       }
-    }
+    },
+    "questionDistributions": {
+      "title": "Antworten je Frage",
+      "empty": "Noch keine Antworten auf eine Frage mit Auswahlliste. Fügen Sie eine im Formular-Designer hinzu, dann werden sie hier gezählt.",
+      "answerCount_one": "{{count}} Antwort",
+      "answerCount_other": "{{count}} Antworten",
+      "answerCount_few": "{{count}} Antworten",
+      "answerCount_many": "{{count}} Antworten"
+    },
+    "loadFailed": "Umfragedaten konnten nicht geladen werden."
   },
   "analytics": {
     "filters": {
@@ -443,7 +479,8 @@
       "technician": "Techniker",
       "submitted": "Eingereicht",
       "comment": "Kommentar",
-      "subject": "Ticket / Projekt"
+      "subject": "Ticket / Projekt",
+      "answers": "Antworten"
     },
     "metrics": {
       "averageRating": "Durchschnittliche Bewertung",
@@ -497,7 +534,18 @@
       "alreadyCompleted": "Diese Umfrage wurde bereits abgeschlossen.",
       "missingField": "Erforderliches Feedback-Feld fehlt.",
       "missingFieldNamed": "Erforderliches Feedback-Feld fehlt: {{field}}.",
-      "invalidData": "Die Antwortdaten der Umfrage sind ungültig. Bitte überprüfen Sie Ihr Feedback und versuchen Sie es erneut."
+      "invalidData": "Die Antwortdaten der Umfrage sind ungültig. Bitte überprüfen Sie Ihr Feedback und versuchen Sie es erneut.",
+      "answerInvalid": "Bitte prüfen Sie Ihre Antwort auf „{{field}}“ und versuchen Sie es erneut."
+    },
+    "form": {
+      "ratingMissing": "Ein Umfrageformular muss eine Bewertungsfrage enthalten.",
+      "ratingDuplicated": "Ein Umfrageformular darf nur eine Bewertungsfrage enthalten.",
+      "ratingOptional": "Die Bewertungsfrage wird immer gestellt und kann nicht optional sein.",
+      "ratingConditional": "Die Bewertungsfrage kann nicht bedingt angezeigt werden.",
+      "unsupportedType": "Ein Umfrageformular kann keine Frage vom Typ „{{type}}“ verwenden: die Antwortseite ist öffentlich.",
+      "unsupportedOptionSource": "Ein Umfrageformular kann seine Optionen nicht aus den Daten Ihrer Organisation beziehen: die Antwortseite ist öffentlich.",
+      "permission": "Sie haben keine Berechtigung, Umfrageformulare zu verwalten.",
+      "invalid": "Dieses Umfrageformular ist nicht gültig. Prüfen Sie die Fragen und versuchen Sie es erneut."
     }
   }
 }

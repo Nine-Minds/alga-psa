@@ -123,7 +123,10 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     h.data = {};
     h.tablesRead = [];
     h.authorizeRecord.mockReset();
-    h.authorizeRecord.mockImplementation(async () => {
+    h.authorizeRecord.mockImplementation(async ({ tenant, ticketId }) => {
+      if (!h.data[tenant]?.tickets?.some((row) => row.ticket_id === ticketId)) {
+        throw new Error('Ticket not found');
+      }
       if (!h.recordAllowed) throw new Error('Permission denied: Cannot access ticket');
       return {};
     });
@@ -138,7 +141,7 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     expect(result.phases.response.inputs?.policyName).toBe('Gold');
     expect(result.events).toHaveLength(1);
     expect(result.currentPolicy).toEqual({ policyId: 'tenant-a-policy', policyName: 'Gold' });
-    expect(h.authorizeRecord).toHaveBeenCalledWith(
+    expect(h.authorizeRecord).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ tenant: 'tenant-a', ticketId: 'ticket-a', action: 'read' }),
     );
     // Every table was read through the session tenant's scope.
@@ -153,11 +156,14 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     const result = await getTicketSlaDeadlineExplanation('ticket-b');
 
     expect(isExplanation(result)).toBe(false);
-    expect(JSON.stringify(result)).toMatch(/not found/i);
+    expect(result).toEqual({ permissionError: 'Permission denied: Cannot access ticket' });
     expect(JSON.stringify(result)).not.toContain('Foreign secret policy');
     expect(h.tablesRead.some((read) => read.tenant !== 'tenant-a')).toBe(false);
     expect(h.tablesRead.some((read) => read.table === 'sla_audit_log')).toBe(false);
-    expect(h.authorizeRecord).not.toHaveBeenCalled();
+    expect(h.authorizeRecord).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tenant: 'tenant-a', ticketId: 'ticket-b', action: 'read' }),
+    );
+    expect(h.tablesRead).toEqual([]);
   });
 
   it('rejects a user without ticket:read before any SLA evidence is read', async () => {

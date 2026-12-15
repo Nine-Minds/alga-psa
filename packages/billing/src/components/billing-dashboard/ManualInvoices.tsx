@@ -35,6 +35,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { useBillingClient } from '../../hooks/useBillingClient';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
+import { InvoiceTermPicker } from './invoicing/InvoiceTermPicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import type { IClient } from '@alga-psa/types';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -385,6 +386,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // single profile never sees the control (D6) and stays NULL — the write path
   // already resolves an unattributed invoice to the client default, so the
   // unsegmented path is byte-identical to before rather than newly stamped.
+  const [termId, setTermId] = useState<string | null>(null);
+  const [manualDueDate, setManualDueDate] = useState('');
+  useEffect(() => { setTermId(null); setManualDueDate(''); }, [selectedClient]);
   const [selectedBillingProfileId, setSelectedBillingProfileId] = useState<string | null>(null);
   const {
     profiles: billingProfiles,
@@ -1345,6 +1349,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
         const result = await generateManualInvoice({
           clientId: selectedClient || '',
           billingProfileId: selectedBillingProfileId,
+          paymentTermId: termId,
+          dueDate: manualDueDate || undefined,
           invoiceNumber: newInvoiceNumber,
           isPrepayment,
           expirationDate: isPrepayment && expirationDate ? expirationDate : undefined,
@@ -1799,6 +1805,12 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                     })}
                   </p>
                 </div>
+              )}
+
+              {!invoice && !currentInvoiceData && !hasSalesOrderSource && selectedClient && (
+                <InvoiceTermPicker clientId={selectedClient} profileId={selectedBillingProfileId}
+                  selection={termId} onChange={setTermId} manualDate={manualDueDate}
+                  onManualDate={setManualDueDate} onRestore={() => setManualDueDate('')} />
               )}
 
               {!invoice && !currentInvoiceData && !hasSalesOrderSource && hasSelectedClientBillingEmail === false && (

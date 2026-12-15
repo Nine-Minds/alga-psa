@@ -196,7 +196,7 @@ export const getTaskCommentCount = withAuth(async (
 });
 
 /**
- * Co-managed workspaces count through L3c's keyset-bounded reader admission. Anything else (flag off, no
+ * Co-managed workspaces count through L3c's keyset-bounded reader admission. Anything else (no
  * participation, kill switch, PSA tenant) returns null before a single statement is issued, so the native
  * count below is byte-for-byte what it was. The module is imported lazily for the same reason.
  */

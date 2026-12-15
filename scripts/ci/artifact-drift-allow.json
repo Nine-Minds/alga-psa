@@ -1273,5 +1273,65 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1tickets~1{id}~1materials/post/responses/201/content/application~1json/schema/$ref",
     "reason": "Ticket materials REST (S6, plan pl-ceb990d9): POST /api/v1/tickets/{id}/materials now documents its real 201 body, a {data: TicketMaterial} envelope with billing_mode, contract_id, contract_name and asset_ownership, instead of the generic WorkV1ApiSuccess. The wire response is unchanged apart from the added fields; only the schema went from untyped to typed."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1migrations~1spreadsheet",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1migrations~1upload",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1migrations~1spreadsheet",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1migrations~1upload",
+    "reason": "Background migration conversion (this plan): POST /api/migrations/spreadsheet and POST /api/migrations/upload were removed together with the body-carrying upload modes, because a six-file export posted to one of them is what blocked a web pod. Sources now go through chunked upload sessions and POST /api/migrations/jobs, which this document gains. Both paths were route-inventory placeholders, never canonical operations, and they already 404."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1assets~1{id}~1rmm~1remote-control/get/parameters/query:type/schema/enum",
+    "reason": "NinjaOne Remote (alga-2026-0002761): GET /api/v1/assets/{id}/rmm/remote-control `type` stops being a closed enum of splashtop/teamviewer/vnc/rdp/shell. RMM providers publish their own connection-type ids (e.g. ninjaone_remote) and the server validates any well-formed id (max 64, safe charset) and lets the provider adapter decide. Every previously valid value is still accepted, so this query input only widens."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/AssetRemoteControlQuery/properties/type/enum",
+    "reason": "NinjaOne Remote (alga-2026-0002761): GET /api/v1/assets/{id}/rmm/remote-control `type` stops being a closed enum of splashtop/teamviewer/vnc/rdp/shell. RMM providers publish their own connection-type ids (e.g. ninjaone_remote) and the server validates any well-formed id (max 64, safe charset) and lets the provider adapter decide. Every previously valid value is still accepted, so this query input only widens."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1assets~1{id}~1rmm~1remote-control/get/parameters/query:type/schema/enum",
+    "reason": "NinjaOne Remote (alga-2026-0002761): GET /api/v1/assets/{id}/rmm/remote-control `type` stops being a closed enum of splashtop/teamviewer/vnc/rdp/shell. RMM providers publish their own connection-type ids (e.g. ninjaone_remote) and the server validates any well-formed id (max 64, safe charset) and lets the provider adapter decide. Every previously valid value is still accepted, so this query input only widens."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/AssetRemoteControlQuery/properties/type/enum",
+    "reason": "NinjaOne Remote (alga-2026-0002761): GET /api/v1/assets/{id}/rmm/remote-control `type` stops being a closed enum of splashtop/teamviewer/vnc/rdp/shell. RMM providers publish their own connection-type ids (e.g. ninjaone_remote) and the server validates any well-formed id (max 64, safe charset) and lets the provider adapter decide. Every previously valid value is still accepted, so this query input only widens."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/ClientBody/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1clients~1{id}/put/requestBody/content/application~1json/schema/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/ClientBody/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1clients~1{id}/put/requestBody/content/application~1json/schema/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
   }
 ]

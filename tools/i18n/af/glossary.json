@@ -1,0 +1,3540 @@
+{
+  "$schema": "../lib/glossary.schema.json",
+  "locale": "af",
+  "dialect": "af-ZA",
+  "displayName": "Afrikaans",
+  "description": "South African Afrikaans terminology, usage rules and English-identical audit exceptions for the AlgaPSA managed service provider platform.",
+  "domainTerms": [
+    {
+      "id": "account",
+      "en-term": "account",
+      "term": "rekening",
+      "notes": "Singular; plural rekeninge. User, MSP or customer account; not an invoice (faktuur)."
+    },
+    {
+      "id": "action",
+      "en-term": "Action",
+      "term": "Aksie",
+      "notes": "Singular; plural aksies. UI or automation action."
+    },
+    {
+      "id": "actions",
+      "en-term": "Actions",
+      "term": "Aksies",
+      "notes": "Plural of aksie."
+    },
+    {
+      "id": "active",
+      "en-term": "Active",
+      "term": "Aktief",
+      "notes": "State adjective; attributive form aktiewe."
+    },
+    {
+      "id": "actual-hours",
+      "en-term": "Actual Hours",
+      "term": "Werklike ure",
+      "notes": "Plural ure; hours actually recorded, not estimated hours."
+    },
+    {
+      "id": "add",
+      "en-term": "Add",
+      "term": "Voeg by",
+      "notes": "Imperative; place the object between voeg and by in a sentence."
+    },
+    {
+      "id": "add-item",
+      "en-term": "Add item",
+      "term": "Voeg item by",
+      "notes": "Imperative; singular item, plural items."
+    },
+    {
+      "id": "add-service",
+      "en-term": "Add Service",
+      "term": "Voeg diens by",
+      "notes": "Imperative; singular diens."
+    },
+    {
+      "id": "add-status",
+      "en-term": "Add status",
+      "term": "Voeg status by",
+      "notes": "Imperative; singular status."
+    },
+    {
+      "id": "additional-agents",
+      "en-term": "Additional Agents",
+      "term": "Bykomende agente",
+      "notes": "Plural of agent; people or software agents according to context."
+    },
+    {
+      "id": "address",
+      "en-term": "Address",
+      "term": "Adres",
+      "notes": "Singular; plural adresse. Postal address unless explicitly an electronic address."
+    },
+    {
+      "id": "agent",
+      "en-term": "Agent",
+      "term": "Agent",
+      "notes": "Singular; plural agente. Support agent or installed software agent; preserve named agent products."
+    },
+    {
+      "id": "all",
+      "en-term": "All",
+      "term": "Alles",
+      "notes": "Standalone selection. Use alle before a plural noun, as in Alle kliënte."
+    },
+    {
+      "id": "all-categories",
+      "en-term": "All Categories",
+      "term": "Alle kategorieë",
+      "notes": "Plural of kategorie; retain the diaeresis."
+    },
+    {
+      "id": "all-clients",
+      "en-term": "All clients",
+      "term": "Alle kliënte",
+      "notes": "Plural of kliënt; retain the diaeresis."
+    },
+    {
+      "id": "all-priorities",
+      "en-term": "All Priorities",
+      "term": "Alle prioriteite",
+      "notes": "Plural of prioriteit."
+    },
+    {
+      "id": "all-statuses",
+      "en-term": "All statuses",
+      "term": "Alle statusse",
+      "notes": "Plural of status."
+    },
+    {
+      "id": "all-types",
+      "en-term": "All types",
+      "term": "Alle tipes",
+      "notes": "Plural of tipe."
+    },
+    {
+      "id": "all-users",
+      "en-term": "All users",
+      "term": "Alle gebruikers",
+      "notes": "Plural of gebruiker."
+    },
+    {
+      "id": "amount",
+      "en-term": "Amount",
+      "term": "Bedrag",
+      "notes": "Singular; plural bedrae. Monetary amount; a count/quantity is hoeveelheid."
+    },
+    {
+      "id": "annually",
+      "en-term": "Annually",
+      "term": "Jaarliks",
+      "notes": "Frequency adverb; attributive form jaarlikse."
+    },
+    {
+      "id": "any",
+      "en-term": "Any",
+      "term": "Enige",
+      "notes": "Indefinite selection; use enigeen only when explicitly referring to a person."
+    },
+    {
+      "id": "apply",
+      "en-term": "Apply",
+      "term": "Pas toe",
+      "notes": "Imperative; put an object between pas and toe."
+    },
+    {
+      "id": "apply-filters",
+      "en-term": "Apply Filters",
+      "term": "Pas filters toe",
+      "notes": "Imperative; plural filters."
+    },
+    {
+      "id": "appointment",
+      "en-term": "appointment",
+      "term": "afspraak",
+      "notes": "Singular; plural afsprake. Calendar booking, not a job appointment."
+    },
+    {
+      "id": "appointment-requests",
+      "en-term": "Appointment Requests",
+      "term": "Afspraakversoeke",
+      "notes": "Plural of afspraakversoek."
+    },
+    {
+      "id": "approval",
+      "en-term": "approval",
+      "term": "goedkeuring",
+      "notes": "Process noun; plural goedkeurings for individual approvals."
+    },
+    {
+      "id": "approve",
+      "en-term": "Approve",
+      "term": "Keur goed",
+      "notes": "Imperative; goedgekeur is the resulting state."
+    },
+    {
+      "id": "approved",
+      "en-term": "Approved",
+      "term": "Goedgekeur",
+      "notes": "Approval state; no grammatical gender or number agreement."
+    },
+    {
+      "id": "archive",
+      "en-term": "Archive",
+      "term": "Argiveer",
+      "notes": "Imperative for archiving a record, not deleting it."
+    },
+    {
+      "id": "archived",
+      "en-term": "Archived",
+      "term": "Geargiveer",
+      "notes": "Archive state; distinguish from deletion."
+    },
+    {
+      "id": "asset",
+      "en-term": "asset",
+      "term": "bate",
+      "notes": "Singular; plural bates. Managed IT device, inventory or configuration asset, not only a financial holding."
+    },
+    {
+      "id": "asset-tag",
+      "en-term": "asset tag",
+      "term": "Bate-etiket",
+      "notes": "Singular; plural bate-etikette. Physical or inventory identifier; hyphen separates adjacent vowels."
+    },
+    {
+      "id": "assets",
+      "en-term": "Assets",
+      "term": "Bates",
+      "notes": "Plural of bate; managed IT assets."
+    },
+    {
+      "id": "assign",
+      "en-term": "Assign",
+      "term": "Wys toe",
+      "notes": "Imperative for assigning work or a technician."
+    },
+    {
+      "id": "assigned-team",
+      "en-term": "Assigned Team",
+      "term": "Toegewysde span",
+      "notes": "Singular span; plural toegewysde spanne."
+    },
+    {
+      "id": "assigned-to",
+      "en-term": "Assigned to",
+      "term": "Toegewys aan",
+      "notes": "Assignment label followed by a person or team."
+    },
+    {
+      "id": "assignee",
+      "en-term": "Assignee",
+      "term": "Toegewysde persoon",
+      "notes": "Singular; plural toegewysde persone. Person responsible for assigned work; gender-neutral."
+    },
+    {
+      "id": "assignment",
+      "en-term": "assignment",
+      "term": "toewysing",
+      "notes": "Singular; plural toewysings. Assignment of tickets, tasks, users or technicians."
+    },
+    {
+      "id": "attachments",
+      "en-term": "Attachments",
+      "term": "Aanhegsels",
+      "notes": "Plural of aanhegsel; attached files."
+    },
+    {
+      "id": "automation",
+      "en-term": "automation",
+      "term": "outomatisering",
+      "notes": "Process noun; use outomatiserings for separate configured automations."
+    },
+    {
+      "id": "available",
+      "en-term": "Available",
+      "term": "Beskikbaar",
+      "notes": "Availability state; attributive beskikbare."
+    },
+    {
+      "id": "average-rating",
+      "en-term": "Average Rating",
+      "term": "Gemiddelde gradering",
+      "notes": "Singular gradering; mean customer survey score."
+    },
+    {
+      "id": "back",
+      "en-term": "Back",
+      "term": "Terug",
+      "notes": "Navigation command."
+    },
+    {
+      "id": "billed",
+      "en-term": "Billed",
+      "term": "Gefaktureer",
+      "notes": "State for charges already invoiced; not necessarily paid."
+    },
+    {
+      "id": "billing",
+      "en-term": "billing",
+      "term": "rekeningadministrasie",
+      "notes": "Process/area noun for charge calculation, billing settings and account administration; invoice generation is fakturering."
+    },
+    {
+      "id": "billing-frequency",
+      "en-term": "Billing Frequency",
+      "term": "Faktureringsfrekwensie",
+      "notes": "Singular; plural faktureringsfrekwensies. How often invoices are issued."
+    },
+    {
+      "id": "billing-method",
+      "en-term": "Billing method",
+      "term": "Faktureringsmetode",
+      "notes": "Singular; plural faktureringsmetodes. Billing calculation method, not payment method."
+    },
+    {
+      "id": "board",
+      "en-term": "board",
+      "term": "bord",
+      "notes": "Singular; plural borde. Ticket, kanban or workflow board, not a board of directors."
+    },
+    {
+      "id": "boards",
+      "en-term": "Boards",
+      "term": "Borde",
+      "notes": "Plural of bord; work-management boards."
+    },
+    {
+      "id": "bucket",
+      "en-term": "bucket",
+      "term": "urepoel",
+      "notes": "Singular; plural urepoele. Prepaid or retained hours; use verbruikspoel for non-hour consumption pools. Preserve bucket only in provider-defined storage names or code."
+    },
+    {
+      "id": "budget",
+      "en-term": "budget",
+      "term": "begroting",
+      "notes": "Singular; plural begrotings. Project or financial spending limit; a sales quote is kwotasie."
+    },
+    {
+      "id": "calendar",
+      "en-term": "Calendar",
+      "term": "Kalender",
+      "notes": "Singular; plural kalenders. Preserve Google Calendar and other official provider names."
+    },
+    {
+      "id": "cancel",
+      "en-term": "Cancel",
+      "term": "Kanselleer",
+      "notes": "Imperative; use for cancelling a dialog, operation or booking."
+    },
+    {
+      "id": "canceled",
+      "en-term": "Canceled",
+      "term": "Gekanselleer",
+      "notes": "Cancellation state; identical translation for both English spellings."
+    },
+    {
+      "id": "cancelled",
+      "en-term": "Cancelled",
+      "term": "Gekanselleer",
+      "notes": "Cancellation state; identical translation for both English spellings."
+    },
+    {
+      "id": "categories",
+      "en-term": "Categories",
+      "term": "Kategorieë",
+      "notes": "Plural of kategorie; retain ë."
+    },
+    {
+      "id": "category",
+      "en-term": "Category",
+      "term": "Kategorie",
+      "notes": "Singular; plural kategorieë."
+    },
+    {
+      "id": "change",
+      "en-term": "Change",
+      "term": "Verander",
+      "notes": "Imperative for changing a value; the noun change is wysiging."
+    },
+    {
+      "id": "checklist",
+      "en-term": "Checklist",
+      "term": "Kontrolelys",
+      "notes": "Singular; plural kontrolelyste."
+    },
+    {
+      "id": "city",
+      "en-term": "City",
+      "term": "Stad",
+      "notes": "Singular; plural stede. Address field; accommodates a town where applicable."
+    },
+    {
+      "id": "clear-filters",
+      "en-term": "Clear filters",
+      "term": "Vee filters uit",
+      "notes": "Imperative for clearing selected filter values."
+    },
+    {
+      "id": "clear-selection",
+      "en-term": "Clear selection",
+      "term": "Maak seleksie skoon",
+      "notes": "Imperative for clearing a selection without deleting records."
+    },
+    {
+      "id": "client",
+      "en-term": "client",
+      "term": "kliënt",
+      "notes": "Singular; plural kliënte. Customer organization or portal customer; do not use English client for this entity."
+    },
+    {
+      "id": "client-contracts",
+      "en-term": "Client Contracts",
+      "term": "Kliëntkontrakte",
+      "notes": "Plural of kliëntkontrak."
+    },
+    {
+      "id": "client-details",
+      "en-term": "Client Details",
+      "term": "Kliëntbesonderhede",
+      "notes": "Plural details about one client."
+    },
+    {
+      "id": "client-id",
+      "en-term": "Client ID",
+      "term": "Kliënt-ID",
+      "notes": "Singular identifier of a customer record. Preserve Client ID only when quoting an exact external OAuth/provider field name."
+    },
+    {
+      "id": "client-name",
+      "en-term": "Client Name",
+      "term": "Kliëntnaam",
+      "notes": "Singular; plural kliëntname."
+    },
+    {
+      "id": "client-portal",
+      "en-term": "client portal",
+      "term": "kliënteportaal",
+      "notes": "Singular; plural kliënteportale. Customer-facing application."
+    },
+    {
+      "id": "clients",
+      "en-term": "Clients",
+      "term": "Kliënte",
+      "notes": "Plural of kliënt."
+    },
+    {
+      "id": "close",
+      "en-term": "Close",
+      "term": "Sluit",
+      "notes": "Imperative for closing a dialog or ticket; closure is not deletion."
+    },
+    {
+      "id": "closed",
+      "en-term": "Closed",
+      "term": "Gesluit",
+      "notes": "Closed state; no gender or number agreement."
+    },
+    {
+      "id": "comment",
+      "en-term": "comment",
+      "term": "opmerking",
+      "notes": "Singular; plural opmerkings. Ticket, task, project or document comment."
+    },
+    {
+      "id": "completed",
+      "en-term": "Completed",
+      "term": "Voltooi",
+      "notes": "Completed state; same spelling as the imperative to complete."
+    },
+    {
+      "id": "confirm",
+      "en-term": "Confirm",
+      "term": "Bevestig",
+      "notes": "Imperative for a confirmation action."
+    },
+    {
+      "id": "connect",
+      "en-term": "Connect",
+      "term": "Koppel",
+      "notes": "Imperative for connecting an account, provider or device."
+    },
+    {
+      "id": "connected",
+      "en-term": "Connected",
+      "term": "Gekoppel",
+      "notes": "Connection state."
+    },
+    {
+      "id": "contact",
+      "en-term": "contact",
+      "term": "kontakpersoon",
+      "notes": "Singular; plural kontakpersone. CRM contact record or person; distinguish from contact as an action."
+    },
+    {
+      "id": "contact-name",
+      "en-term": "Contact name",
+      "term": "Kontakpersoon se naam",
+      "notes": "Singular name of a contact person."
+    },
+    {
+      "id": "contacts",
+      "en-term": "contacts",
+      "term": "Kontakpersone",
+      "notes": "Plural of kontakpersoon."
+    },
+    {
+      "id": "continue",
+      "en-term": "Continue",
+      "term": "Gaan voort",
+      "notes": "Imperative for continuing a flow."
+    },
+    {
+      "id": "continue-editing",
+      "en-term": "Continue Editing",
+      "term": "Gaan voort met redigering",
+      "notes": "Imperative for resuming an edit."
+    },
+    {
+      "id": "contract",
+      "en-term": "contract",
+      "term": "kontrak",
+      "notes": "Singular; plural kontrakte. Service contract, including templates and billing lines."
+    },
+    {
+      "id": "contract-anniversary",
+      "en-term": "Contract anniversary",
+      "term": "Volgens die kontrak se begindatum",
+      "notes": "Billing schedule option. Service periods follow the contract start date at the selected frequency, which can be monthly, quarterly, half-yearly or annual. Use kontrakverjaarsdag only for an actual yearly anniversary."
+    },
+    {
+      "id": "contract-line",
+      "en-term": "contract line",
+      "term": "kontrakreël",
+      "notes": "Singular; plural kontrakreëls. Billable service line within a contract, not a legal clause."
+    },
+    {
+      "id": "contract-lines",
+      "en-term": "Contract Lines",
+      "term": "Kontrakreëls",
+      "notes": "Plural of kontrakreël; billable service lines."
+    },
+    {
+      "id": "contract-name",
+      "en-term": "Contract Name",
+      "term": "Kontraknaam",
+      "notes": "Singular; plural kontrakname."
+    },
+    {
+      "id": "contracts",
+      "en-term": "Contracts",
+      "term": "Kontrakte",
+      "notes": "Plural of kontrak."
+    },
+    {
+      "id": "copied",
+      "en-term": "Copied",
+      "term": "Gekopieer",
+      "notes": "Completed copy action."
+    },
+    {
+      "id": "copy",
+      "en-term": "Copy",
+      "term": "Kopieer",
+      "notes": "Imperative for copying text/data; the noun copy is kopie (plural kopieë)."
+    },
+    {
+      "id": "country",
+      "en-term": "Country",
+      "term": "Land",
+      "notes": "Singular; plural lande."
+    },
+    {
+      "id": "create",
+      "en-term": "Create",
+      "term": "Skep",
+      "notes": "Imperative for creating a record."
+    },
+    {
+      "id": "create-template",
+      "en-term": "Create template",
+      "term": "Skep sjabloon",
+      "notes": "Imperative; singular sjabloon."
+    },
+    {
+      "id": "create-ticket",
+      "en-term": "Create ticket",
+      "term": "Skep ondersteuningskaartjie",
+      "notes": "Imperative; singular support ticket."
+    },
+    {
+      "id": "created",
+      "en-term": "Created",
+      "term": "Geskep",
+      "notes": "Created state or timestamp label."
+    },
+    {
+      "id": "credit",
+      "en-term": "credit",
+      "term": "krediet",
+      "notes": "Singular or mass noun; plural krediete for individual credit records. Account credit, not a loan; credit balance is kredietsaldo and credit memo is kredietnota."
+    },
+    {
+      "id": "credits",
+      "en-term": "Credits",
+      "term": "Krediete",
+      "notes": "Plural of krediet; account credits applied against charges."
+    },
+    {
+      "id": "critical",
+      "en-term": "Critical",
+      "term": "Kritiek",
+      "notes": "Priority or severity label; attributive kritieke."
+    },
+    {
+      "id": "currency",
+      "en-term": "Currency",
+      "term": "Geldeenheid",
+      "notes": "Singular; plural geldeenhede. Preserve ISO currency codes and the actual transaction currency."
+    },
+    {
+      "id": "current",
+      "en-term": "Current",
+      "term": "Huidig",
+      "notes": "Current state or selection; attributive huidige. Not elektriese stroom."
+    },
+    {
+      "id": "custom",
+      "en-term": "Custom",
+      "term": "Pasgemaak",
+      "notes": "Custom configuration or value; attributive pasgemaakte."
+    },
+    {
+      "id": "custom-rate",
+      "en-term": "Custom Rate",
+      "term": "Pasgemaakte tarief",
+      "notes": "Singular; plural pasgemaakte tariewe."
+    },
+    {
+      "id": "dashboard",
+      "en-term": "dashboard",
+      "term": "kontrolepaneel",
+      "notes": "Singular; plural kontrolepanele. Overview of operational metrics, not a vehicle dashboard."
+    },
+    {
+      "id": "date",
+      "en-term": "Date",
+      "term": "Datum",
+      "notes": "Singular; plural datums."
+    },
+    {
+      "id": "date-range",
+      "en-term": "Date Range",
+      "term": "Datumreeks",
+      "notes": "Singular; plural datumreekse. Start-to-end date interval."
+    },
+    {
+      "id": "day",
+      "en-term": "day",
+      "term": "dag",
+      "notes": "Singular; plural dae."
+    },
+    {
+      "id": "days",
+      "en-term": "days",
+      "term": "dae",
+      "notes": "Plural of dag."
+    },
+    {
+      "id": "declined",
+      "en-term": "Declined",
+      "term": "Afgewys",
+      "notes": "Declined request, approval or payment; not cancelled."
+    },
+    {
+      "id": "default",
+      "en-term": "Default",
+      "term": "Verstek",
+      "notes": "Default value or configuration; use as a compound prefix where suitable."
+    },
+    {
+      "id": "default-contact",
+      "en-term": "Default contact",
+      "term": "Verstekkontakpersoon",
+      "notes": "Singular; plural verstekkontakpersone."
+    },
+    {
+      "id": "default-rate",
+      "en-term": "Default Rate",
+      "term": "Verstektarief",
+      "notes": "Singular; plural verstektariewe."
+    },
+    {
+      "id": "delete",
+      "en-term": "Delete",
+      "term": "Skrap",
+      "notes": "Imperative for deleting a record; verwyder is the general remove/unlink action."
+    },
+    {
+      "id": "delete-template",
+      "en-term": "Delete template",
+      "term": "Skrap sjabloon",
+      "notes": "Imperative; deletion of a template."
+    },
+    {
+      "id": "delivered",
+      "en-term": "Delivered",
+      "term": "Afgelewer",
+      "notes": "Delivery state; distinct from order fulfillment as a whole."
+    },
+    {
+      "id": "description",
+      "en-term": "Description",
+      "term": "Beskrywing",
+      "notes": "Singular; plural beskrywings."
+    },
+    {
+      "id": "details",
+      "en-term": "Details",
+      "term": "Besonderhede",
+      "notes": "Plural detail information; not the English spelling details."
+    },
+    {
+      "id": "disable",
+      "en-term": "Disable",
+      "term": "Deaktiveer",
+      "notes": "Imperative for disabling a feature or account."
+    },
+    {
+      "id": "disabled",
+      "en-term": "Disabled",
+      "term": "Gedeaktiveer",
+      "notes": "Feature/access state; never use a disability term."
+    },
+    {
+      "id": "discard",
+      "en-term": "Discard",
+      "term": "Verwerp",
+      "notes": "Imperative for discarding an unsaved edit or draft."
+    },
+    {
+      "id": "discard-changes",
+      "en-term": "Discard Changes",
+      "term": "Verwerp wysigings",
+      "notes": "Imperative; plural wysigings, with no implication that saved records are deleted."
+    },
+    {
+      "id": "disconnect",
+      "en-term": "Disconnect",
+      "term": "Ontkoppel",
+      "notes": "Imperative for ending a connection."
+    },
+    {
+      "id": "disconnected",
+      "en-term": "Disconnected",
+      "term": "Ontkoppel",
+      "notes": "Disconnected state; same form as the action."
+    },
+    {
+      "id": "discounts",
+      "en-term": "Discounts",
+      "term": "Afslag",
+      "notes": "Collective pricing reductions; use afslagbedrae for individually counted amounts."
+    },
+    {
+      "id": "dispatch",
+      "en-term": "dispatch",
+      "term": "tegnikusbeplanning",
+      "notes": "Technician scheduling and allocation. For stock transfers use Versend on action buttons, Versending for the shipment and Versend for the dispatched state."
+    },
+    {
+      "id": "display-order",
+      "en-term": "Display Order",
+      "term": "Vertoonvolgorde",
+      "notes": "Singular; plural vertoonvolgordes. Numeric ordering of displayed items."
+    },
+    {
+      "id": "document",
+      "en-term": "document",
+      "term": "dokument",
+      "notes": "Singular; plural dokumente. Uploaded or generated document."
+    },
+    {
+      "id": "documents",
+      "en-term": "Documents",
+      "term": "Dokumente",
+      "notes": "Plural of dokument."
+    },
+    {
+      "id": "download",
+      "en-term": "Download",
+      "term": "Laai af",
+      "notes": "Imperative for downloading; place an object between laai and af."
+    },
+    {
+      "id": "download-pdf",
+      "en-term": "Download PDF",
+      "term": "Laai PDF af",
+      "notes": "Imperative; preserve PDF as the format acronym."
+    },
+    {
+      "id": "draft",
+      "en-term": "Draft",
+      "term": "Konsep",
+      "notes": "Singular; plural konsepte. Unsaved/unissued document or record, not an air current."
+    },
+    {
+      "id": "due",
+      "en-term": "Due",
+      "term": "Verskuldig",
+      "notes": "Amount owed. For a date column use Sperdatum for work, Uiterste betaaldatum for a payment deadline and Terugbesorgingsdatum for loaned equipment. For an amount due use Bedrag verskuldig."
+    },
+    {
+      "id": "due-date",
+      "en-term": "Due Date",
+      "term": "Sperdatum",
+      "notes": "Singular, plural sperdatums. Use Sperdatum for a task deadline, Uiterste betaaldatum for a payment deadline and Terugbesorgingsdatum for loaned equipment."
+    },
+    {
+      "id": "duration",
+      "en-term": "Duration",
+      "term": "Tydsduur",
+      "notes": "Duration noun; distinguish elapsed time from a clock time."
+    },
+    {
+      "id": "edit",
+      "en-term": "Edit",
+      "term": "Wysig",
+      "notes": "Imperative for editing an existing record."
+    },
+    {
+      "id": "edit-asset",
+      "en-term": "Edit Asset",
+      "term": "Wysig bate",
+      "notes": "Imperative; singular managed IT asset."
+    },
+    {
+      "id": "edit-location",
+      "en-term": "Edit location",
+      "term": "Wysig ligging",
+      "notes": "Imperative; singular location record."
+    },
+    {
+      "id": "email",
+      "en-term": "email",
+      "term": "e-pos",
+      "notes": "Collective medium; use e-posboodskap/e-posboodskappe for one/many messages. Retain official product names, not generic English email."
+    },
+    {
+      "id": "email-address",
+      "en-term": "email address",
+      "term": "e-posadres",
+      "notes": "Singular; plural e-posadresse. Keep the address value unchanged."
+    },
+    {
+      "id": "email-label",
+      "en-term": "email label",
+      "term": "e-postipe",
+      "notes": "Singular; plural e-postipes. Type picker on an email row, matching phone types; not a message subject."
+    },
+    {
+      "id": "enable",
+      "en-term": "Enable",
+      "term": "Aktiveer",
+      "notes": "Imperative for enabling a feature or account."
+    },
+    {
+      "id": "enabled",
+      "en-term": "Enabled",
+      "term": "Geaktiveer",
+      "notes": "Enabled state."
+    },
+    {
+      "id": "end",
+      "en-term": "End",
+      "term": "Einde",
+      "notes": "Noun for an endpoint. Use Beëindig when End is an action."
+    },
+    {
+      "id": "end-date",
+      "en-term": "End Date",
+      "term": "Einddatum",
+      "notes": "Singular; plural einddatums."
+    },
+    {
+      "id": "end-time",
+      "en-term": "End Time",
+      "term": "Eindtyd",
+      "notes": "Singular; plural eindtye."
+    },
+    {
+      "id": "error",
+      "en-term": "Error",
+      "term": "Fout",
+      "notes": "Singular; plural foute."
+    },
+    {
+      "id": "errors",
+      "en-term": "Errors",
+      "term": "Foute",
+      "notes": "Plural of fout."
+    },
+    {
+      "id": "estimated-hours",
+      "en-term": "Estimated Hours",
+      "term": "Geraamde ure",
+      "notes": "Plural ure; estimate rather than recorded time."
+    },
+    {
+      "id": "event",
+      "en-term": "Event",
+      "term": "Gebeurtenis",
+      "notes": "Singular; plural gebeurtenisse. Calendar or automation event according to context."
+    },
+    {
+      "id": "expired",
+      "en-term": "Expired",
+      "term": "Verval",
+      "notes": "Expired state for a credential, link, contract or offer."
+    },
+    {
+      "id": "export",
+      "en-term": "Export",
+      "term": "Voer uit",
+      "notes": "Imperative for exporting data; use uitvoer as the process noun."
+    },
+    {
+      "id": "export-csv",
+      "en-term": "Export CSV",
+      "term": "Voer CSV uit",
+      "notes": "Imperative; preserve CSV as a format acronym."
+    },
+    {
+      "id": "extension",
+      "en-term": "extension",
+      "term": "uitbreiding",
+      "notes": "Singular; plural uitbreidings. Installed platform extension; a telephone extension is a bynommer."
+    },
+    {
+      "id": "extension-details",
+      "en-term": "Extension Details",
+      "term": "Uitbreidingsbesonderhede",
+      "notes": "Plural details about a platform extension."
+    },
+    {
+      "id": "extension-settings",
+      "en-term": "Extension Settings",
+      "term": "Uitbreidingsinstellings",
+      "notes": "Plural settings for a platform extension."
+    },
+    {
+      "id": "extensions",
+      "en-term": "Extensions",
+      "term": "Uitbreidings",
+      "notes": "Plural of uitbreiding; platform extensions."
+    },
+    {
+      "id": "failed",
+      "en-term": "Failed",
+      "term": "Misluk",
+      "notes": "Failure state; in a full sentence use het misluk where appropriate."
+    },
+    {
+      "id": "file",
+      "en-term": "file",
+      "term": "lêer",
+      "notes": "Singular; plural lêers. Computer file; a folder is a vouer."
+    },
+    {
+      "id": "filter",
+      "en-term": "filter",
+      "term": "filter",
+      "notes": "Singular noun; plural filters. The imperative is Filtreer."
+    },
+    {
+      "id": "filters",
+      "en-term": "Filters",
+      "term": "Filters",
+      "notes": "Plural of filter."
+    },
+    {
+      "id": "first-name",
+      "en-term": "First Name",
+      "term": "Voornaam",
+      "notes": "Singular; plural voorname. Do not impose a Western naming structure on stored names."
+    },
+    {
+      "id": "fixed",
+      "en-term": "Fixed",
+      "term": "Vas",
+      "notes": "Fixed billing type or value; use vaste before a noun. Repaired is herstel."
+    },
+    {
+      "id": "fixed-price",
+      "en-term": "Fixed price",
+      "term": "Vaste prys",
+      "notes": "Singular; plural vaste pryse."
+    },
+    {
+      "id": "from",
+      "en-term": "From",
+      "term": "Van",
+      "notes": "Origin or sender label; a date/time range may use vanaf."
+    },
+    {
+      "id": "from-address",
+      "en-term": "From Address",
+      "term": "Afstuuradres",
+      "notes": "Singular; plural afstuuradresse. Email sender address, not a postal origin."
+    },
+    {
+      "id": "fulfillment",
+      "en-term": "fulfillment",
+      "term": "bestellingsuitvoering",
+      "notes": "Process noun for fulfilling a sales-order line, including stock and direct-shipping routes; delivery alone is aflewering."
+    },
+    {
+      "id": "ghost-usage",
+      "en-term": "ghost usage",
+      "term": "Onderdele moontlik nie aangeteken nie",
+      "notes": "Inventory review label for closed hardware tickets with no parts recorded. A technician checks whether any parts were used. For explanatory text use Geslote ondersteuningskaartjies sonder aangetekende onderdele. Keep the outcome open."
+    },
+    {
+      "id": "hide",
+      "en-term": "Hide",
+      "term": "Versteek",
+      "notes": "Imperative for hiding information without deleting it."
+    },
+    {
+      "id": "high",
+      "en-term": "High",
+      "term": "Hoog",
+      "notes": "Priority label; attributive hoë, retaining ë."
+    },
+    {
+      "id": "hour",
+      "en-term": "Hour",
+      "term": "Uur",
+      "notes": "Singular; plural ure. Unit symbol h remains unchanged."
+    },
+    {
+      "id": "hourly",
+      "en-term": "Hourly",
+      "term": "Uurliks",
+      "notes": "Frequency adverb; use per uur for a charging basis and uurlikse before a noun."
+    },
+    {
+      "id": "hourly-rate",
+      "en-term": "Hourly Rate",
+      "term": "Uurtarief",
+      "notes": "Singular; plural uurtariewe."
+    },
+    {
+      "id": "hourly-services",
+      "en-term": "Hourly Services",
+      "term": "Dienste per uur",
+      "notes": "Plural dienste; services billed by time."
+    },
+    {
+      "id": "hours",
+      "en-term": "Hours",
+      "term": "Ure",
+      "notes": "Plural of uur."
+    },
+    {
+      "id": "identity",
+      "en-term": "Identity",
+      "term": "Identiteit",
+      "notes": "Singular; plural identiteite. Authentication identity, not an ID number unless specified."
+    },
+    {
+      "id": "import",
+      "en-term": "Import",
+      "term": "Voer in",
+      "notes": "Imperative for importing data; invoer is the process noun."
+    },
+    {
+      "id": "import-selected",
+      "en-term": "Import Selected",
+      "term": "Voer geselekteerde items in",
+      "notes": "Imperative; adapt items to the named entity when present in the source."
+    },
+    {
+      "id": "in-progress",
+      "en-term": "In progress",
+      "term": "Aan die gang",
+      "notes": "Work state; not a literal motion or race."
+    },
+    {
+      "id": "inactive",
+      "en-term": "Inactive",
+      "term": "Onaktief",
+      "notes": "Inactive state; attributive onaktiewe."
+    },
+    {
+      "id": "industry",
+      "en-term": "industry",
+      "term": "bedryfsektor",
+      "notes": "Singular; plural bedryfsektore. CRM business sector, not only manufacturing."
+    },
+    {
+      "id": "interactions",
+      "en-term": "interactions",
+      "term": "Interaksies",
+      "notes": "Plural of interaksie; CRM communications or touchpoints."
+    },
+    {
+      "id": "internal",
+      "en-term": "Internal",
+      "term": "Intern",
+      "notes": "Internal visibility/type; attributive interne."
+    },
+    {
+      "id": "internal-notes",
+      "en-term": "Internal Notes",
+      "term": "Interne notas",
+      "notes": "Plural of nota; preserve the staff-only visibility meaning."
+    },
+    {
+      "id": "inventory",
+      "en-term": "Inventory",
+      "term": "Voorraadbestuur",
+      "notes": "Module or dashboard for managing inventory. Use Voorraad for the Stock subsection and physical inventory, including stock on hand."
+    },
+    {
+      "id": "invoice",
+      "en-term": "invoice",
+      "term": "faktuur",
+      "notes": "Singular; plural fakture. Customer invoice; use belastingfaktuur only if the source explicitly means a tax invoice."
+    },
+    {
+      "id": "invoice-number",
+      "en-term": "Invoice number",
+      "term": "Faktuurnommer",
+      "notes": "Singular; plural faktuurnommers. Keep the identifier value unchanged."
+    },
+    {
+      "id": "invoice-window",
+      "en-term": "Invoice window",
+      "term": "Faktureringsvenster",
+      "notes": "Singular; plural faktureringsvensters. Billing time window; use faktuurvenster only for an actual UI window showing an invoice."
+    },
+    {
+      "id": "invoices",
+      "en-term": "Invoices",
+      "term": "Fakture",
+      "notes": "Plural of faktuur."
+    },
+    {
+      "id": "invoicing",
+      "en-term": "invoicing",
+      "term": "fakturering",
+      "notes": "Process noun for generating/issuing invoices; the broader billing area is rekeningadministrasie."
+    },
+    {
+      "id": "job",
+      "en-term": "job",
+      "term": "agtergrondtaak",
+      "notes": "Singular; plural agtergrondtake. Scheduled/background job entity; a particular run is an uitvoering and a project task is a taak."
+    },
+    {
+      "id": "just-now",
+      "en-term": "just now",
+      "term": "nou net",
+      "notes": "Standalone relative timestamp, capitalized Nou net at the start of a label. In a sentence pas is also natural, as in Die boodskap is pas gestuur."
+    },
+    {
+      "id": "knowledge-base",
+      "en-term": "knowledge base",
+      "term": "kennisbasis",
+      "notes": "Singular; plural kennisbasisse. Articles, categories and review workflows."
+    },
+    {
+      "id": "last-login",
+      "en-term": "Last Login",
+      "term": "Laaste aanmelding",
+      "notes": "Singular event/time label; sign-in is aanmelding."
+    },
+    {
+      "id": "last-name",
+      "en-term": "Last Name",
+      "term": "Van",
+      "notes": "Singular surname field; plural vanne. Not laaste naam."
+    },
+    {
+      "id": "last-updated",
+      "en-term": "Last Updated",
+      "term": "Laas bygewerk",
+      "notes": "Timestamp label; laas refers to the last occurrence of an action."
+    },
+    {
+      "id": "leave-page",
+      "en-term": "Leave Page",
+      "term": "Verlaat bladsy",
+      "notes": "Imperative; preserve any warning about unsaved changes."
+    },
+    {
+      "id": "license",
+      "en-term": "license",
+      "term": "lisensie",
+      "notes": "Singular; plural lisensies. Software licensing, seats and activation."
+    },
+    {
+      "id": "line-items",
+      "en-term": "Line Items",
+      "term": "Reëlitems",
+      "notes": "Plural of reëlitem. Individually priced document lines; retain ë."
+    },
+    {
+      "id": "list",
+      "en-term": "List",
+      "term": "Lys",
+      "notes": "Singular; plural lyste. A list view or set of records."
+    },
+    {
+      "id": "load-more",
+      "en-term": "Load more",
+      "term": "Laai meer",
+      "notes": "Imperative for fetching additional results."
+    },
+    {
+      "id": "location",
+      "en-term": "location",
+      "term": "ligging",
+      "notes": "Singular; plural liggings. Client, inventory or service location; use vestiging when explicitly a branch/site."
+    },
+    {
+      "id": "low",
+      "en-term": "Low",
+      "term": "Laag",
+      "notes": "Priority label; attributive lae."
+    },
+    {
+      "id": "maintenance",
+      "en-term": "Maintenance",
+      "term": "Onderhoud",
+      "notes": "Process noun for maintenance; not a job interview."
+    },
+    {
+      "id": "manage",
+      "en-term": "Manage",
+      "term": "Bestuur",
+      "notes": "Imperative for managing records, settings or resources."
+    },
+    {
+      "id": "manual",
+      "en-term": "Manual",
+      "term": "Handmatig",
+      "notes": "Manual process/mode; attributive handmatige. A documentation manual is handleiding."
+    },
+    {
+      "id": "manual-renewal",
+      "en-term": "Manual renewal",
+      "term": "Handmatige hernuwing",
+      "notes": "Singular process; plural handmatige hernuwings for individual renewals."
+    },
+    {
+      "id": "mapped",
+      "en-term": "mapped",
+      "term": "Gekarteer",
+      "notes": "Data/integration mapping state; distinct from assigning work to a person."
+    },
+    {
+      "id": "margin",
+      "en-term": "Margin",
+      "term": "Marge",
+      "notes": "Singular; plural marges. Financial margin, not a page kantlyn."
+    },
+    {
+      "id": "medium",
+      "en-term": "Medium",
+      "term": "Gemiddeld",
+      "notes": "Middle priority/severity level; a physical medium retains medium."
+    },
+    {
+      "id": "milestone",
+      "en-term": "milestone",
+      "term": "mylpaal",
+      "notes": "Singular; plural mylpale. Project milestone or milestone billing event."
+    },
+    {
+      "id": "minutes",
+      "en-term": "minutes",
+      "term": "minute",
+      "notes": "Plural of minuut; the symbol min is unchanged."
+    },
+    {
+      "id": "mobile-phone-type",
+      "en-term": "mobile (phone type)",
+      "term": "Selfoon",
+      "notes": "Singular; plural selfone. South African mobile phone-type label; use mobiele for a mobile device/app adjective."
+    },
+    {
+      "id": "month",
+      "en-term": "Month",
+      "term": "Maand",
+      "notes": "Singular; plural maande."
+    },
+    {
+      "id": "monthly",
+      "en-term": "Monthly",
+      "term": "Maandeliks",
+      "notes": "Frequency adverb; attributive maandelikse."
+    },
+    {
+      "id": "name",
+      "en-term": "Name",
+      "term": "Naam",
+      "notes": "Singular; plural name. Do not retain English Name for a singular field."
+    },
+    {
+      "id": "needs-attention",
+      "en-term": "Needs attention",
+      "term": "Verg aandag",
+      "notes": "Status indicating that action or review is needed."
+    },
+    {
+      "id": "network",
+      "en-term": "Network",
+      "term": "Netwerk",
+      "notes": "Singular; plural netwerke."
+    },
+    {
+      "id": "never",
+      "en-term": "Never",
+      "term": "Nooit",
+      "notes": "Frequency/time value; not a single nie copied from English negation."
+    },
+    {
+      "id": "new-password",
+      "en-term": "New Password",
+      "term": "Nuwe wagwoord",
+      "notes": "Singular; plural nuwe wagwoorde."
+    },
+    {
+      "id": "new-quote",
+      "en-term": "New quote",
+      "term": "Nuwe kwotasie",
+      "notes": "Singular sales quote."
+    },
+    {
+      "id": "next",
+      "en-term": "Next",
+      "term": "Volgende",
+      "notes": "Navigation label; no gender agreement."
+    },
+    {
+      "id": "no",
+      "en-term": "No",
+      "term": "Nee",
+      "notes": "Standalone negative answer; geen is used before a noun when meaning no/none."
+    },
+    {
+      "id": "no-description",
+      "en-term": "No description",
+      "term": "Geen beskrywing",
+      "notes": "Empty description state."
+    },
+    {
+      "id": "none",
+      "en-term": "none",
+      "term": "Geen",
+      "notes": "No selection/value; use geeneen for a standalone none referring to countable entities where required by the sentence."
+    },
+    {
+      "id": "not-assigned",
+      "en-term": "Not assigned",
+      "term": "Nie toegewys nie",
+      "notes": "Negative state; preserve both occurrences of nie."
+    },
+    {
+      "id": "not-configured",
+      "en-term": "Not configured",
+      "term": "Nie opgestel nie",
+      "notes": "Negative configuration state; preserve both occurrences of nie."
+    },
+    {
+      "id": "not-connected",
+      "en-term": "Not connected",
+      "term": "Nie gekoppel nie",
+      "notes": "Negative connection state; preserve both occurrences of nie."
+    },
+    {
+      "id": "not-set",
+      "en-term": "Not set",
+      "term": "Nie ingestel nie",
+      "notes": "Negative unset-value state; preserve both occurrences of nie."
+    },
+    {
+      "id": "notes",
+      "en-term": "Notes",
+      "term": "Notas",
+      "notes": "Plural of nota; free-text notes, not musical notes in this product context."
+    },
+    {
+      "id": "notification",
+      "en-term": "notification",
+      "term": "kennisgewing",
+      "notes": "Singular; plural kennisgewings. In-app or email notification."
+    },
+    {
+      "id": "notifications",
+      "en-term": "Notifications",
+      "term": "Kennisgewings",
+      "notes": "Plural of kennisgewing."
+    },
+    {
+      "id": "number",
+      "en-term": "Number",
+      "term": "Nommer",
+      "notes": "Identifier/sequence number; plural nommers. Use getal/getalle for a mathematical count or numeric data type."
+    },
+    {
+      "id": "onboarding",
+      "en-term": "onboarding",
+      "term": "aanboordneming",
+      "notes": "Process noun for bringing a client, organization or user into the service; initial setup is aanvanklike opstelling and integration is integrasie."
+    },
+    {
+      "id": "one-time",
+      "en-term": "One-time",
+      "term": "Eenmalig",
+      "notes": "Non-recurring charge/activity; attributive eenmalige."
+    },
+    {
+      "id": "ongoing",
+      "en-term": "Ongoing",
+      "term": "Deurlopend",
+      "notes": "Ongoing service/activity; use deurlopende before a noun."
+    },
+    {
+      "id": "open-menu",
+      "en-term": "Open menu",
+      "term": "Maak kieslys oop",
+      "notes": "Imperative; singular kieslys."
+    },
+    {
+      "id": "opportunities",
+      "en-term": "opportunities",
+      "term": "Verkoopsgeleenthede",
+      "notes": "Plural of verkoopsgeleentheid; CRM opportunities."
+    },
+    {
+      "id": "opportunity",
+      "en-term": "opportunity",
+      "term": "verkoopsgeleentheid",
+      "notes": "Singular; plural verkoopsgeleenthede. CRM sales opportunity, not a general chance or event."
+    },
+    {
+      "id": "optional",
+      "en-term": "Optional",
+      "term": "Opsioneel",
+      "notes": "Optional field/setting; attributive opsionele."
+    },
+    {
+      "id": "order",
+      "en-term": "Order",
+      "term": "Volgorde",
+      "notes": "Display/sort order; plural volgordes. A commercial order is bestelling, not volgorde."
+    },
+    {
+      "id": "other",
+      "en-term": "Other",
+      "term": "Ander",
+      "notes": "Other category/selection; use anders for the adverb otherwise."
+    },
+    {
+      "id": "overdue",
+      "en-term": "Overdue",
+      "term": "Agterstallig",
+      "notes": "Overdue payment; for overdue tasks use Ná die sperdatum when it improves clarity without changing the state."
+    },
+    {
+      "id": "overview",
+      "en-term": "Overview",
+      "term": "Oorsig",
+      "notes": "Singular; plural oorsigte."
+    },
+    {
+      "id": "password",
+      "en-term": "Password",
+      "term": "Wagwoord",
+      "notes": "Singular; plural wagwoorde. Do not translate a literal password value."
+    },
+    {
+      "id": "passwords",
+      "en-term": "Passwords",
+      "term": "Wagwoorde",
+      "notes": "Plural of wagwoord."
+    },
+    {
+      "id": "pause",
+      "en-term": "Pause",
+      "term": "Onderbreek",
+      "notes": "Imperative to pause an operation; temporary, not cancellation."
+    },
+    {
+      "id": "paused",
+      "en-term": "Paused",
+      "term": "Onderbreek",
+      "notes": "Paused state; same form as the action."
+    },
+    {
+      "id": "payload",
+      "en-term": "Payload",
+      "term": "Datalading",
+      "notes": "Singular; plural dataladings. API/event data payload; preserve keys and serialized content."
+    },
+    {
+      "id": "payment",
+      "en-term": "payment",
+      "term": "betaling",
+      "notes": "Singular; plural betalings. Invoice payment or transaction."
+    },
+    {
+      "id": "payment-terms",
+      "en-term": "Payment Terms",
+      "term": "Betalingsvoorwaardes",
+      "notes": "Plural contractual conditions; not payment installments unless specified."
+    },
+    {
+      "id": "pending",
+      "en-term": "Pending",
+      "term": "Hangende",
+      "notes": "Pending state; awaiting an action or result."
+    },
+    {
+      "id": "period",
+      "en-term": "Period",
+      "term": "Tydperk",
+      "notes": "Singular; plural tydperke. Date/accounting interval, not punctuation."
+    },
+    {
+      "id": "phase",
+      "en-term": "Phase",
+      "term": "Fase",
+      "notes": "Singular; plural fases. Project phase."
+    },
+    {
+      "id": "phone",
+      "en-term": "Phone",
+      "term": "Telefoon",
+      "notes": "Singular; plural telefone."
+    },
+    {
+      "id": "phone-number",
+      "en-term": "Phone Number",
+      "term": "Telefoonnommer",
+      "notes": "Singular; plural telefoonnommers. Preserve the supplied number and country code."
+    },
+    {
+      "id": "pick-list",
+      "en-term": "pick list",
+      "term": "Versamellys",
+      "notes": "Singular; plural versamellyste. Warehouse list for picking ordered stock; not a UI dropdown. Picked is versamel, and picked by is versamel deur."
+    },
+    {
+      "id": "pipeline",
+      "en-term": "pipeline",
+      "term": "verkoopspyplyn",
+      "notes": "Singular; plural verkoopspyplyne. CRM sales pipeline; no physical oil or gas conduit."
+    },
+    {
+      "id": "po-number",
+      "en-term": "PO Number",
+      "term": "Aankoopbestelnommer",
+      "notes": "Singular; plural aankoopbestelnommers. Explicit procurement PO identifier in the MSP interface."
+    },
+    {
+      "id": "po-reference-customer-facing",
+      "en-term": "PO # / Your PO #",
+      "term": "Verwysingsnr. / U verwysingsnr.",
+      "notes": "Two alternatives matching PO # / Your PO #, not one combined UI label. Customer-facing neutral reference; use Verwysingsnr. or U verwysingsnr. as appropriate. MSP procurement fields use Aankoopbestelnommer."
+    },
+    {
+      "id": "postal-code",
+      "en-term": "Postal Code",
+      "term": "Poskode",
+      "notes": "Singular; plural poskodes. Retain leading zeroes; do not assume every country uses South African formatting."
+    },
+    {
+      "id": "preview",
+      "en-term": "Preview",
+      "term": "Voorskou",
+      "notes": "Singular preview noun; plural voorskoue. Use Bekyk voorskou for an explicit preview action."
+    },
+    {
+      "id": "previous",
+      "en-term": "Previous",
+      "term": "Vorige",
+      "notes": "Previous navigation item/page."
+    },
+    {
+      "id": "primary-email",
+      "en-term": "primary email",
+      "term": "primêre e-posadres",
+      "notes": "Singular; plural primêre e-posadresse. Primary contact address; retain ê."
+    },
+    {
+      "id": "print",
+      "en-term": "Print",
+      "term": "Druk",
+      "notes": "Imperative for printing a document."
+    },
+    {
+      "id": "print-options",
+      "en-term": "Print options",
+      "term": "Drukopsies",
+      "notes": "Plural of drukopsie."
+    },
+    {
+      "id": "printer",
+      "en-term": "Printer",
+      "term": "Drukker",
+      "notes": "Singular; plural drukkers. Printing device."
+    },
+    {
+      "id": "priorities",
+      "en-term": "Priorities",
+      "term": "Prioriteite",
+      "notes": "Plural of prioriteit."
+    },
+    {
+      "id": "priority",
+      "en-term": "priority",
+      "term": "prioriteit",
+      "notes": "Singular; plural prioriteite. Ticket, task or automation priority."
+    },
+    {
+      "id": "product",
+      "en-term": "Product",
+      "term": "Produk",
+      "notes": "Singular; plural produkte. Generic catalog product; keep official product names unchanged."
+    },
+    {
+      "id": "products",
+      "en-term": "Products",
+      "term": "Produkte",
+      "notes": "Plural of produk; named brands remain unchanged."
+    },
+    {
+      "id": "profile",
+      "en-term": "Profile",
+      "term": "Profiel",
+      "notes": "Singular; plural profiele."
+    },
+    {
+      "id": "progress",
+      "en-term": "progress",
+      "term": "vordering",
+      "notes": "Process noun for completion/progress indicators; use VORDERING only when the UI deliberately requires all caps."
+    },
+    {
+      "id": "project",
+      "en-term": "project",
+      "term": "projek",
+      "notes": "Singular; plural projekte. Project with phases, tasks, budgets and templates."
+    },
+    {
+      "id": "project-phases",
+      "en-term": "Project Phases",
+      "term": "Projekfases",
+      "notes": "Plural of projekfase."
+    },
+    {
+      "id": "project-task",
+      "en-term": "Project Task",
+      "term": "Projektaak",
+      "notes": "Singular; plural projektake."
+    },
+    {
+      "id": "project-tasks",
+      "en-term": "project tasks",
+      "term": "Projektake",
+      "notes": "Plural of projektaak."
+    },
+    {
+      "id": "projects",
+      "en-term": "Projects",
+      "term": "Projekte",
+      "notes": "Plural of projek."
+    },
+    {
+      "id": "provider",
+      "en-term": "Provider",
+      "term": "Verskaffer",
+      "notes": "Singular; plural verskaffers. Service/integration provider; preserve Microsoft, Google, Stripe and other official provider names exactly."
+    },
+    {
+      "id": "publish",
+      "en-term": "Publish",
+      "term": "Publiseer",
+      "notes": "Imperative for publishing a resource."
+    },
+    {
+      "id": "published",
+      "en-term": "Published",
+      "term": "Gepubliseer",
+      "notes": "Publication state."
+    },
+    {
+      "id": "purchase-order",
+      "en-term": "purchase order",
+      "term": "aankoopbestelling",
+      "notes": "Singular; plural aankoopbestellings. Procurement order, including customer-supplied POs and vendor purchasing; not a sales order."
+    },
+    {
+      "id": "purchase-orders",
+      "en-term": "Purchase Orders",
+      "term": "Aankoopbestellings",
+      "notes": "Plural of aankoopbestelling."
+    },
+    {
+      "id": "qty",
+      "en-term": "Qty",
+      "term": "Hoev.",
+      "notes": "Abbreviation of hoeveelheid; preserve the full stop. Use Hoeveelheid where space permits."
+    },
+    {
+      "id": "quantity",
+      "en-term": "Quantity",
+      "term": "Hoeveelheid",
+      "notes": "Singular; plural hoeveelhede. Item count/quantity rather than a monetary amount."
+    },
+    {
+      "id": "quarterly",
+      "en-term": "Quarterly",
+      "term": "Kwartaalliks",
+      "notes": "Frequency adverb; attributive kwartaallikse."
+    },
+    {
+      "id": "quote",
+      "en-term": "quote",
+      "term": "kwotasie",
+      "notes": "Singular; plural kwotasies. Sales/service price quotation; a textual quotation is aanhaling and a budget is begroting."
+    },
+    {
+      "id": "quotes",
+      "en-term": "Quotes",
+      "term": "Kwotasies",
+      "notes": "Plural of kwotasie; sales quotes."
+    },
+    {
+      "id": "rate",
+      "en-term": "rate",
+      "term": "tarief",
+      "notes": "Singular; plural tariewe. Hourly, unit-based or flat billing rate; keep distinct from eenheidsprys."
+    },
+    {
+      "id": "ready",
+      "en-term": "Ready",
+      "term": "Gereed",
+      "notes": "Ready state; no gender or number agreement."
+    },
+    {
+      "id": "reason",
+      "en-term": "Reason",
+      "term": "Rede",
+      "notes": "Singular; plural redes. Reason for an action or state."
+    },
+    {
+      "id": "received",
+      "en-term": "Received",
+      "term": "Ontvang",
+      "notes": "Received state for goods, data or payment."
+    },
+    {
+      "id": "recurring",
+      "en-term": "Recurring",
+      "term": "Herhalend",
+      "notes": "Recurring billing/work; attributive herhalende."
+    },
+    {
+      "id": "reference",
+      "en-term": "Reference",
+      "term": "Verwysing",
+      "notes": "Singular; plural verwysings. Document or record reference."
+    },
+    {
+      "id": "refresh",
+      "en-term": "Refresh",
+      "term": "Verfris",
+      "notes": "Imperative to reload the current view/data; use Werk by for updating a record."
+    },
+    {
+      "id": "remaining",
+      "en-term": "Remaining",
+      "term": "Oorblywend",
+      "notes": "Remaining quantity or time; attributive oorblywende."
+    },
+    {
+      "id": "remove",
+      "en-term": "Remove",
+      "term": "Verwyder",
+      "notes": "Imperative for removing/unlinking an item; use Skrap for explicit record deletion."
+    },
+    {
+      "id": "report",
+      "en-term": "report",
+      "term": "verslag",
+      "notes": "Singular; plural verslae. Analytics, operational, financial or audit report."
+    },
+    {
+      "id": "reports",
+      "en-term": "Reports",
+      "term": "Verslae",
+      "notes": "Plural of verslag."
+    },
+    {
+      "id": "request",
+      "en-term": "request",
+      "term": "versoek",
+      "notes": "Singular; plural versoeke. Service, approval or appointment request; support tickets remain ondersteuningskaartjies."
+    },
+    {
+      "id": "request-changes",
+      "en-term": "Request changes",
+      "term": "Versoek wysigings",
+      "notes": "Imperative in an approval workflow; plural wysigings."
+    },
+    {
+      "id": "required",
+      "en-term": "Required",
+      "term": "Vereis",
+      "notes": "Required validation state; Verpligtend is suitable for a mandatory field label."
+    },
+    {
+      "id": "reset",
+      "en-term": "Reset",
+      "term": "Stel terug",
+      "notes": "Imperative for resetting a value/configuration; do not confuse with restart (herbegin)."
+    },
+    {
+      "id": "response-state",
+      "en-term": "Response State",
+      "term": "Antwoordstatus",
+      "notes": "Singular; plural antwoordstatusse. Survey/request response state."
+    },
+    {
+      "id": "responses",
+      "en-term": "Responses",
+      "term": "Antwoorde",
+      "notes": "Plural of antwoord; survey answers or responses."
+    },
+    {
+      "id": "retry",
+      "en-term": "Retry",
+      "term": "Probeer weer",
+      "notes": "Imperative for retrying a failed operation."
+    },
+    {
+      "id": "revoke",
+      "en-term": "Revoke",
+      "term": "Herroep",
+      "notes": "Imperative for withdrawing permission, a token or an invitation."
+    },
+    {
+      "id": "role",
+      "en-term": "Role",
+      "term": "Rol",
+      "notes": "Singular; plural rolle. Access/permission role."
+    },
+    {
+      "id": "roles",
+      "en-term": "Roles",
+      "term": "Rolle",
+      "notes": "Plural of rol."
+    },
+    {
+      "id": "sales-orders",
+      "en-term": "Sales Orders",
+      "term": "Verkoopsbestellings",
+      "notes": "Plural of verkoopsbestelling. Customer sales orders; distinct from aankoopbestellings."
+    },
+    {
+      "id": "save",
+      "en-term": "Save",
+      "term": "Stoor",
+      "notes": "Imperative for saving data; not spaar, which means economize."
+    },
+    {
+      "id": "save-changes",
+      "en-term": "Save Changes",
+      "term": "Stoor wysigings",
+      "notes": "Imperative; plural wysigings."
+    },
+    {
+      "id": "schedule",
+      "en-term": "schedule",
+      "term": "skedule",
+      "notes": "Singular; plural skedules. Planned dates/times; use skeduleer for the action and skedulering for the process."
+    },
+    {
+      "id": "scheduled",
+      "en-term": "Scheduled",
+      "term": "Geskeduleer",
+      "notes": "Scheduled state for work, a job or an appointment."
+    },
+    {
+      "id": "screen",
+      "en-term": "screen",
+      "term": "skerm",
+      "notes": "Singular; plural skerms. UI screen; use aansig when the source means a view."
+    },
+    {
+      "id": "search",
+      "en-term": "Search",
+      "term": "Soek",
+      "notes": "Imperative for searching; soektog is the noun."
+    },
+    {
+      "id": "security",
+      "en-term": "Security",
+      "term": "Sekuriteit",
+      "notes": "Abstract noun for application and account security."
+    },
+    {
+      "id": "select",
+      "en-term": "Select",
+      "term": "Kies",
+      "notes": "Imperative for making a selection."
+    },
+    {
+      "id": "select-all",
+      "en-term": "Select All",
+      "term": "Kies alles",
+      "notes": "Imperative for selecting all available items."
+    },
+    {
+      "id": "select-board",
+      "en-term": "Select board",
+      "term": "Kies bord",
+      "notes": "Imperative; singular bord."
+    },
+    {
+      "id": "select-client",
+      "en-term": "Select client",
+      "term": "Kies kliënt",
+      "notes": "Imperative; singular kliënt."
+    },
+    {
+      "id": "select-contact",
+      "en-term": "Select contact",
+      "term": "Kies kontakpersoon",
+      "notes": "Imperative; singular kontakpersoon."
+    },
+    {
+      "id": "select-currency",
+      "en-term": "Select currency",
+      "term": "Kies geldeenheid",
+      "notes": "Imperative; singular geldeenheid."
+    },
+    {
+      "id": "select-date",
+      "en-term": "Select date",
+      "term": "Kies datum",
+      "notes": "Imperative; singular datum."
+    },
+    {
+      "id": "select-status",
+      "en-term": "Select status",
+      "term": "Kies status",
+      "notes": "Imperative; singular status."
+    },
+    {
+      "id": "select-user",
+      "en-term": "Select User",
+      "term": "Kies gebruiker",
+      "notes": "Imperative; singular gebruiker."
+    },
+    {
+      "id": "semi-annually",
+      "en-term": "Semi-Annually",
+      "term": "Halfjaarliks",
+      "notes": "Twice per year; not every two years. Attributive halfjaarlikse."
+    },
+    {
+      "id": "serial",
+      "en-term": "Serial",
+      "term": "Reeksnommer",
+      "notes": "Short asset field label for serial number; do not translate as a television series."
+    },
+    {
+      "id": "serial-number",
+      "en-term": "Serial number",
+      "term": "Reeksnommer",
+      "notes": "Singular; plural reeksnommers. Preserve manufacturer identifiers unchanged."
+    },
+    {
+      "id": "server",
+      "en-term": "Server",
+      "term": "Bediener",
+      "notes": "Singular; plural bedieners. Computer server; retain Windows Server inside its official product name."
+    },
+    {
+      "id": "service",
+      "en-term": "service",
+      "term": "diens",
+      "notes": "Singular; plural dienste. Catalog item, managed service or support service; preserve branded service names."
+    },
+    {
+      "id": "service-catalog",
+      "en-term": "service catalog",
+      "term": "dienskatalogus",
+      "notes": "Singular; plural dienskatalogusse. Catalog of billable and managed services."
+    },
+    {
+      "id": "service-name",
+      "en-term": "Service Name",
+      "term": "Diensnaam",
+      "notes": "Singular; plural diensname. Translate the label, not a user-defined or branded name."
+    },
+    {
+      "id": "service-period",
+      "en-term": "Service Period",
+      "term": "Dienstydperk",
+      "notes": "Singular; plural dienstydperke. Covered service interval, not an employee's tenure."
+    },
+    {
+      "id": "service-requests",
+      "en-term": "Service Requests",
+      "term": "Diensversoeke",
+      "notes": "Plural of diensversoek."
+    },
+    {
+      "id": "services",
+      "en-term": "Services",
+      "term": "Dienste",
+      "notes": "Plural of diens."
+    },
+    {
+      "id": "settings",
+      "en-term": "settings",
+      "term": "instellings",
+      "notes": "Plural of instelling; configuration pages and controls."
+    },
+    {
+      "id": "simulate",
+      "en-term": "Simulate",
+      "term": "Simuleer",
+      "notes": "Imperative for a simulation action."
+    },
+    {
+      "id": "single-sign-on",
+      "en-term": "single sign-on",
+      "term": "enkelaanmelding",
+      "notes": "Process/feature noun; retain SSO as the protocol/feature acronym. Generic English Single Sign-On is translated."
+    },
+    {
+      "id": "skip",
+      "en-term": "Skip",
+      "term": "Slaan oor",
+      "notes": "Imperative for skipping a step."
+    },
+    {
+      "id": "skipped",
+      "en-term": "Skipped",
+      "term": "Oorgeslaan",
+      "notes": "Skipped state for an optional step or item."
+    },
+    {
+      "id": "sla",
+      "en-term": "SLA",
+      "term": "SLA",
+      "notes": "Retain the established acronym. Expanded meaning is diensvlakooreenkoms (singular; plural diensvlakooreenkomste); use SLA’s when an actual plural acronym is required."
+    },
+    {
+      "id": "source",
+      "en-term": "Source",
+      "term": "Bron",
+      "notes": "Singular; plural bronne. Data, event or integration source."
+    },
+    {
+      "id": "stage-verbal",
+      "en-term": "Verbal (opportunity stage)",
+      "term": "Mondelinge ooreenkoms",
+      "notes": "Singular CRM stage for a verbal commitment; not a bare adjective or a claim that a written contract exists."
+    },
+    {
+      "id": "stage-won-lost",
+      "en-term": "Won / Lost",
+      "term": "Gewen / Verloor",
+      "notes": "Separate opportunity-state labels Gewen and Verloor. Actions are Merk as gewen and Merk as verloor; do not render the slash-separated alternatives as one label."
+    },
+    {
+      "id": "start",
+      "en-term": "Start",
+      "term": "Begin",
+      "notes": "Imperative or starting point according to context."
+    },
+    {
+      "id": "start-date",
+      "en-term": "Start Date",
+      "term": "Begindatum",
+      "notes": "Singular; plural begindatums."
+    },
+    {
+      "id": "start-time",
+      "en-term": "Start Time",
+      "term": "Begintyd",
+      "notes": "Singular; plural begintye."
+    },
+    {
+      "id": "started",
+      "en-term": "Started",
+      "term": "Begin",
+      "notes": "Started state; use het begin in a complete past-tense sentence where appropriate."
+    },
+    {
+      "id": "state",
+      "en-term": "State",
+      "term": "Toestand",
+      "notes": "System/workflow state; plural toestande. An address State field is Staat/provinsie, with the actual country's subdivision preserved."
+    },
+    {
+      "id": "status",
+      "en-term": "status",
+      "term": "status",
+      "notes": "Singular; plural statusse. Same spelling as English only in the singular."
+    },
+    {
+      "id": "statuses",
+      "en-term": "Statuses",
+      "term": "Statusse",
+      "notes": "Afrikaans plural of status; do not retain English Statuses."
+    },
+    {
+      "id": "stock",
+      "en-term": "Stock",
+      "term": "Voorraad",
+      "notes": "Collective stock quantity; not shares in a company."
+    },
+    {
+      "id": "subject",
+      "en-term": "Subject",
+      "term": "Onderwerp",
+      "notes": "Singular; plural onderwerpe. Email or ticket subject line."
+    },
+    {
+      "id": "submit",
+      "en-term": "Submit",
+      "term": "Dien in",
+      "notes": "Imperative for submitting a form, request or timesheet."
+    },
+    {
+      "id": "submitted",
+      "en-term": "Submitted",
+      "term": "Ingedien",
+      "notes": "Submission state."
+    },
+    {
+      "id": "subtotal",
+      "en-term": "Subtotal",
+      "term": "Subtotaal",
+      "notes": "Singular; plural subtotale. Amount before subsequent tax/adjustments."
+    },
+    {
+      "id": "success",
+      "en-term": "Success",
+      "term": "Sukses",
+      "notes": "Outcome noun; use suksesvol as the adjective/adverb."
+    },
+    {
+      "id": "suggested",
+      "en-term": "suggested",
+      "term": "voorgestel",
+      "notes": "Suggested state; attributive voorgestelde."
+    },
+    {
+      "id": "survey",
+      "en-term": "survey",
+      "term": "opname",
+      "notes": "Singular; plural opnames. Customer satisfaction survey and response analytics, not an audio recording in this context."
+    },
+    {
+      "id": "system",
+      "en-term": "System",
+      "term": "Stelsel",
+      "notes": "Singular; plural stelsels. Product/computer system; retain official system names."
+    },
+    {
+      "id": "tag",
+      "en-term": "tag",
+      "term": "etiket",
+      "notes": "Singular; plural etikette. Metadata label; preserve literal code/markup tags."
+    },
+    {
+      "id": "tags",
+      "en-term": "Tags",
+      "term": "Etikette",
+      "notes": "Plural of etiket; metadata labels."
+    },
+    {
+      "id": "task",
+      "en-term": "task",
+      "term": "taak",
+      "notes": "Singular; plural take. Project or workflow work item; a background job is agtergrondtaak."
+    },
+    {
+      "id": "task-type",
+      "en-term": "Task Type",
+      "term": "Taaktipe",
+      "notes": "Singular; plural taaktipes."
+    },
+    {
+      "id": "tasks",
+      "en-term": "Tasks",
+      "term": "Take",
+      "notes": "Plural of taak."
+    },
+    {
+      "id": "tax",
+      "en-term": "tax",
+      "term": "belasting",
+      "notes": "Mass noun; plural belastings for distinct levies. Generic document tax; use BTW only when the source explicitly means VAT, without changing tax rules or rates."
+    },
+    {
+      "id": "team",
+      "en-term": "Team",
+      "term": "Span",
+      "notes": "Singular; plural spanne. Translate generic teams; preserve Microsoft Teams and Teams Phone as provider product names."
+    },
+    {
+      "id": "technician",
+      "en-term": "technician",
+      "term": "tegnikus",
+      "notes": "Singular; plural tegnici. Gender-neutral role label for service/field technicians."
+    },
+    {
+      "id": "template",
+      "en-term": "Template",
+      "term": "Sjabloon",
+      "notes": "Singular; plural sjablone. Reusable document/configuration pattern."
+    },
+    {
+      "id": "template-name",
+      "en-term": "Template name",
+      "term": "Sjabloonnaam",
+      "notes": "Singular; plural sjabloonname."
+    },
+    {
+      "id": "templates",
+      "en-term": "Templates",
+      "term": "Sjablone",
+      "notes": "Plural of sjabloon."
+    },
+    {
+      "id": "tenant",
+      "en-term": "tenant",
+      "term": "huurder",
+      "notes": "Singular; plural huurders. Isolated SaaS tenant, not a client organization or property lease. Preserve Tenant ID when explicitly quoting that external provider field; generic product copy uses huurder-ID."
+    },
+    {
+      "id": "tenant-default",
+      "en-term": "tenant default",
+      "term": "Huurderverstek",
+      "notes": "Singular configuration inherited from the tenant, not a customer-specific override."
+    },
+    {
+      "id": "terminated",
+      "en-term": "Terminated",
+      "term": "Beëindig",
+      "notes": "Terminated contract/process state; retain ë and do not imply physical destruction."
+    },
+    {
+      "id": "test-connection",
+      "en-term": "Test Connection",
+      "term": "Toets verbinding",
+      "notes": "Imperative; singular verbinding. Test is translated as toets outside preserved code/product names."
+    },
+    {
+      "id": "ticket",
+      "en-term": "ticket",
+      "term": "ondersteuningskaartjie",
+      "notes": "Singular; plural ondersteuningskaartjies. MSP support record; never a travel/admission ticket. Keep literal ticket IDs and provider product names unchanged."
+    },
+    {
+      "id": "ticket-defaults",
+      "en-term": "Ticket Defaults",
+      "term": "Verstekinstellings vir ondersteuningskaartjies",
+      "notes": "Plural settings controlling default support-ticket values."
+    },
+    {
+      "id": "time",
+      "en-term": "Time",
+      "term": "Tyd",
+      "notes": "Time or clock value; distinguish from tydsduur (duration)."
+    },
+    {
+      "id": "time-entry",
+      "en-term": "time entry",
+      "term": "tydinskrywing",
+      "notes": "Singular; plural tydinskrywings. One recorded work-time entry, billable or non-billable according to source; not a whole timesheet."
+    },
+    {
+      "id": "timeline",
+      "en-term": "Timeline",
+      "term": "Tydlyn",
+      "notes": "Singular; plural tydlyne. Chronological activity or project timeline."
+    },
+    {
+      "id": "timesheet",
+      "en-term": "timesheet",
+      "term": "tydstaat",
+      "notes": "Singular; plural tydstate. Grouped/submitted work-time entries for approval; not merely attendance or a timetable."
+    },
+    {
+      "id": "title",
+      "en-term": "Title",
+      "term": "Titel",
+      "notes": "Singular; plural titels. Record/document title; personal honorific only where specified."
+    },
+    {
+      "id": "to",
+      "en-term": "To",
+      "term": "Na",
+      "notes": "Destination label; use tot for a date/time range and Aan for an email recipient label."
+    },
+    {
+      "id": "today",
+      "en-term": "Today",
+      "term": "Vandag",
+      "notes": "Relative date label."
+    },
+    {
+      "id": "total",
+      "en-term": "Total",
+      "term": "Totaal",
+      "notes": "Singular; plural totale. Aggregate count or amount; not identical to English Total."
+    },
+    {
+      "id": "trigger",
+      "en-term": "Trigger",
+      "term": "Sneller",
+      "notes": "Singular; plural snellers. Event/condition that starts automation; use aktiveer for the action of triggering it."
+    },
+    {
+      "id": "trigger-type",
+      "en-term": "Trigger type",
+      "term": "Snellertipe",
+      "notes": "Singular; plural snellertipes. Automation trigger category."
+    },
+    {
+      "id": "try-again",
+      "en-term": "Try again",
+      "term": "Probeer weer",
+      "notes": "Imperative; identical wording to Retry."
+    },
+    {
+      "id": "type",
+      "en-term": "Type",
+      "term": "Tipe",
+      "notes": "Singular; plural tipes. Noun for a category; use Tik for the typing action."
+    },
+    {
+      "id": "unassigned",
+      "en-term": "Unassigned",
+      "term": "Nie toegewys nie",
+      "notes": "Unassigned state; preserve both occurrences of nie. Do not confuse with unmapped integration data."
+    },
+    {
+      "id": "unit",
+      "en-term": "unit",
+      "term": "eenheid",
+      "notes": "Singular; plural eenhede. Billing, inventory or measurement unit."
+    },
+    {
+      "id": "unit-cost",
+      "en-term": "Unit cost",
+      "term": "Eenheidskoste",
+      "notes": "Cost per unit to the provider; koste is the cost noun, not the customer selling price."
+    },
+    {
+      "id": "unit-price",
+      "en-term": "unit price",
+      "term": "eenheidsprys",
+      "notes": "Singular; plural eenheidspryse. Selling price per unit; distinguish from tarief and eenheidskoste."
+    },
+    {
+      "id": "units",
+      "en-term": "units",
+      "term": "eenhede",
+      "notes": "Plural of eenheid."
+    },
+    {
+      "id": "unknown",
+      "en-term": "Unknown",
+      "term": "Onbekend",
+      "notes": "Unknown state/value; attributive onbekende."
+    },
+    {
+      "id": "unknown-client",
+      "en-term": "Unknown Client",
+      "term": "Onbekende kliënt",
+      "notes": "Singular client whose identity cannot be determined."
+    },
+    {
+      "id": "unknown-error",
+      "en-term": "Unknown error",
+      "term": "Onbekende fout",
+      "notes": "Singular error without a known explanation."
+    },
+    {
+      "id": "unknown-service",
+      "en-term": "Unknown Service",
+      "term": "Onbekende diens",
+      "notes": "Singular service that cannot be identified."
+    },
+    {
+      "id": "unlimited",
+      "en-term": "Unlimited",
+      "term": "Onbeperk",
+      "notes": "Unlimited value/plan; attributive onbeperkte."
+    },
+    {
+      "id": "unmapped",
+      "en-term": "unmapped",
+      "term": "Ongekarteer",
+      "notes": "No data/integration mapping; distinct from an unassigned technician."
+    },
+    {
+      "id": "unmatched",
+      "en-term": "Unmatched",
+      "term": "Geen passing nie",
+      "notes": "No matching record found; preserve the final nie."
+    },
+    {
+      "id": "unsaved-changes",
+      "en-term": "Unsaved changes",
+      "term": "Wysigings wat nog nie gestoor is nie",
+      "notes": "Warning heading for pending edits. In a sentence use U het wysigings wat nog nie gestoor is nie. Only describe loss as a consequence of discarding or leaving."
+    },
+    {
+      "id": "untitled",
+      "en-term": "Untitled",
+      "term": "Sonder titel",
+      "notes": "Missing-title fallback; not an unknown title."
+    },
+    {
+      "id": "update",
+      "en-term": "Update",
+      "term": "Werk by",
+      "notes": "Imperative for updating data or software; bygewerk is the resulting state."
+    },
+    {
+      "id": "updated",
+      "en-term": "Updated",
+      "term": "Bygewerk",
+      "notes": "Updated state or timestamp label."
+    },
+    {
+      "id": "upload-file",
+      "en-term": "Upload file",
+      "term": "Laai lêer op",
+      "notes": "Imperative; singular file, with ê."
+    },
+    {
+      "id": "usage",
+      "en-term": "Usage",
+      "term": "Verbruik",
+      "notes": "Mass noun for metered/billable consumption; use gebruik for general feature use."
+    },
+    {
+      "id": "usage-based",
+      "en-term": "Usage Based",
+      "term": "Verbruiksgebaseer",
+      "notes": "Billing type; attributive verbruiksgebaseerde."
+    },
+    {
+      "id": "usage-based-services",
+      "en-term": "Usage-Based Services",
+      "term": "Verbruiksgebaseerde dienste",
+      "notes": "Plural services billed by metered consumption."
+    },
+    {
+      "id": "user",
+      "en-term": "user",
+      "term": "gebruiker",
+      "notes": "Singular; plural gebruikers. Gender-neutral application user; preserve user-defined display names."
+    },
+    {
+      "id": "username",
+      "en-term": "Username",
+      "term": "Gebruikersnaam",
+      "notes": "Singular; plural gebruikersname. Translate the label, never the stored account identifier."
+    },
+    {
+      "id": "valid-until",
+      "en-term": "Valid Until",
+      "term": "Geldig tot",
+      "notes": "Validity end-date label."
+    },
+    {
+      "id": "value",
+      "en-term": "Value",
+      "term": "Waarde",
+      "notes": "Singular; plural waardes. Field or financial value according to context."
+    },
+    {
+      "id": "vendor",
+      "en-term": "vendor",
+      "term": "verskaffer",
+      "notes": "Singular; plural verskaffers. Procurement/vendor entity; use produkverskaffer where a distinction from a service provider is needed. Keep vendor names unchanged."
+    },
+    {
+      "id": "version",
+      "en-term": "Version",
+      "term": "Weergawe",
+      "notes": "Singular; plural weergawes. Preserve version identifiers such as v1.2.3."
+    },
+    {
+      "id": "view",
+      "en-term": "View",
+      "term": "Bekyk",
+      "notes": "Imperative for inspecting a record; the noun view is aansig."
+    },
+    {
+      "id": "view-all",
+      "en-term": "View all",
+      "term": "Bekyk alles",
+      "notes": "Imperative for viewing all records."
+    },
+    {
+      "id": "view-details",
+      "en-term": "View Details",
+      "term": "Bekyk besonderhede",
+      "notes": "Imperative; plural particulars/details."
+    },
+    {
+      "id": "warning",
+      "en-term": "Warning",
+      "term": "Waarskuwing",
+      "notes": "Singular; plural waarskuwings."
+    },
+    {
+      "id": "webhook",
+      "en-term": "webhook",
+      "term": "webhook",
+      "notes": "Retain the technical loanword; singular webhook, plural webhooks. Translate the surrounding UI and preserve payload keys and endpoint values."
+    },
+    {
+      "id": "weekly",
+      "en-term": "Weekly",
+      "term": "Weekliks",
+      "notes": "Frequency adverb; attributive weeklikse."
+    },
+    {
+      "id": "work-phone-type",
+      "en-term": "work (phone type)",
+      "term": "Werk",
+      "notes": "Noun-like phone-type label. Use werkstelefoon when an explicit device noun is needed; not an imperative."
+    },
+    {
+      "id": "workflow",
+      "en-term": "workflow",
+      "term": "werkvloei",
+      "notes": "Singular; plural werkvloeie. Event-driven automation with triggers, actions and runs, not only ticket status transitions; preserve branded workflow product names."
+    },
+    {
+      "id": "workstation",
+      "en-term": "Workstation",
+      "term": "Werkstasie",
+      "notes": "Singular; plural werkstasies. Managed endpoint/computer."
+    },
+    {
+      "id": "yes",
+      "en-term": "Yes",
+      "term": "Ja",
+      "notes": "Standalone affirmative answer."
+    }
+  ],
+  "forbiddenTerms": [
+    {
+      "term": "jy",
+      "preferred": "u",
+      "reason": "Informal second-person address conflicts with the formal product register.",
+      "enWhen": "\\b(?:you|your|yourself)\\b"
+    },
+    {
+      "term": "jou",
+      "preferred": "u",
+      "reason": "Informal object/possessive address conflicts with the formal product register.",
+      "enWhen": "\\b(?:you|your|yours|yourself)\\b"
+    },
+    {
+      "term": "julle",
+      "preferred": "u",
+      "reason": "Use formal u for plural as well as singular user address.",
+      "enWhen": "\\b(?:you|your|yours|yourselves)\\b"
+    },
+    {
+      "term": "jij",
+      "preferred": "u",
+      "reason": "Dutch pronoun, not standard South African Afrikaans address.",
+      "enWhen": "\\b(?:you|yourself)\\b"
+    },
+    {
+      "term": "uw",
+      "preferred": "u",
+      "reason": "Dutch possessive; Afrikaans uses u, without w.",
+      "enWhen": "\\b(?:your|yours)\\b"
+    },
+    {
+      "term": "opslaan",
+      "preferred": "stoor",
+      "reason": "Dutch software verb; Afrikaans uses stoor for saving data.",
+      "enWhen": "\\bsav(?:e|es|ed|ing)\\b"
+    },
+    {
+      "term": "spaar",
+      "preferred": "stoor",
+      "reason": "Spaar means economize/save money, not persist data.",
+      "enWhen": "^(?:save|save changes|save draft|save template|save settings)[.!?]*$"
+    },
+    {
+      "term": "bestand",
+      "preferred": "lêer",
+      "reason": "Dutch computer-file noun; Afrikaans bestand has other senses.",
+      "enWhen": "\\bfiles?\\b"
+    },
+    {
+      "term": "bestanden",
+      "preferred": "lêers",
+      "reason": "Dutch plural; use the Afrikaans computer-file plural.",
+      "enWhen": "\\bfiles\\b"
+    },
+    {
+      "term": "wachtwoord",
+      "preferred": "wagwoord",
+      "reason": "Dutch spelling; the Afrikaans password term is wagwoord.",
+      "enWhen": "\\bpasswords?\\b"
+    },
+    {
+      "term": "verwijder",
+      "preferred": "verwyder",
+      "reason": "Dutch spelling of the remove action.",
+      "enWhen": "\\b(?:remove|delete)\\b"
+    },
+    {
+      "term": "mobieltje",
+      "preferred": "selfoon",
+      "reason": "Dutch diminutive; South African Afrikaans uses selfoon.",
+      "enWhen": "\\b(?:mobile|cell(?:ular)?(?: phone)?)\\b"
+    },
+    {
+      "term": "factuur",
+      "preferred": "faktuur",
+      "reason": "Dutch spelling; Afrikaans writes faktuur with k.",
+      "enWhen": "\\binvoices?\\b"
+    },
+    {
+      "term": "facturen",
+      "preferred": "fakture",
+      "reason": "Dutch plural and spelling; Afrikaans uses fakture.",
+      "enWhen": "\\binvoices\\b"
+    },
+    {
+      "term": "actief",
+      "preferred": "aktief",
+      "reason": "Dutch spelling; Afrikaans writes aktief with k.",
+      "enWhen": "\\bactive\\b"
+    },
+    {
+      "term": "klient",
+      "preferred": "kliënt",
+      "reason": "Missing diaeresis in the Afrikaans singular customer term.",
+      "enWhen": "\\bclients?\\b"
+    },
+    {
+      "term": "kliente",
+      "preferred": "kliënte",
+      "reason": "Missing diaeresis in the Afrikaans plural customer term.",
+      "enWhen": "\\bclients\\b"
+    },
+    {
+      "term": "leer",
+      "preferred": "lêer",
+      "reason": "Without the circumflex leer means learn/ladder/leather, not a computer file.",
+      "enWhen": "^(?:file|file name|upload file|download file|select file|delete file)[.!? :*]*$"
+    },
+    {
+      "term": "email",
+      "preferred": "e-pos",
+      "reason": "Translate the generic medium; English is retained only in actual code or official provider names.",
+      "enWhen": "^(?:e-?mail|primary e-?mail|e-?mail address(?:es)?|e-?mail type|e-?mail label)[ :*]*$"
+    },
+    {
+      "term": "e-mail",
+      "preferred": "e-pos",
+      "reason": "Generic English spelling is not the Afrikaans product term.",
+      "enWhen": "^(?:e-?mail|primary e-?mail|e-?mail address(?:es)?|e-?mail type|e-?mail label)[ :*]*$"
+    },
+    {
+      "term": "kaartjie",
+      "preferred": "ondersteuningskaartjie",
+      "reason": "A bare kaartjie does not identify the support-record sense; use the full product term.",
+      "enWhen": "^(?:ticket|create ticket|new ticket|edit ticket|select ticket)[ :*]*$"
+    },
+    {
+      "term": "kaartjies",
+      "preferred": "ondersteuningskaartjies",
+      "reason": "Use the explicit support-ticket plural in product labels.",
+      "enWhen": "^(?:tickets|all tickets|open tickets|closed tickets)[ :*]*$"
+    },
+    {
+      "term": "toegangskaartjie",
+      "preferred": "ondersteuningskaartjie",
+      "reason": "Admission ticket is the wrong sense for an MSP support record.",
+      "enWhen": "\\btickets?\\b"
+    },
+    {
+      "term": "reiskaartjie",
+      "preferred": "ondersteuningskaartjie",
+      "reason": "Travel ticket is the wrong sense for an MSP support record.",
+      "enWhen": "\\btickets?\\b"
+    },
+    {
+      "term": "ticket",
+      "preferred": "ondersteuningskaartjie",
+      "reason": "Generic English support-ticket noun must be translated; literal IDs and official names remain unchanged.",
+      "enWhen": "^(?:ticket|create ticket|new ticket|edit ticket|select ticket)[ :*]*$"
+    },
+    {
+      "term": "tickets",
+      "preferred": "ondersteuningskaartjies",
+      "reason": "Generic English support-ticket plural must be translated.",
+      "enWhen": "^(?:tickets|all tickets|open tickets|closed tickets)[ :*]*$"
+    },
+    {
+      "term": "aanhaling",
+      "preferred": "kwotasie",
+      "reason": "Textual quotation is the wrong sense for a sales price quote.",
+      "enWhen": "^(?:quote|new quote|create quote|edit quote|sales quote|service quote)[ :*]*$"
+    },
+    {
+      "term": "aanhalings",
+      "preferred": "kwotasies",
+      "reason": "Textual quotations are not sales quotes.",
+      "enWhen": "^(?:quotes|all quotes|sales quotes|service quotes)[ :*]*$"
+    },
+    {
+      "term": "begroting",
+      "preferred": "kwotasie",
+      "reason": "A budget/spending limit is distinct from a sales quote.",
+      "enWhen": "^(?:quote|new quote|create quote|edit quote|sales quote)[ :*]*$"
+    },
+    {
+      "term": "kwotasie",
+      "preferred": "begroting",
+      "reason": "A sales quote is not a project budget.",
+      "enWhen": "^(?:budget|project budget|remaining budget)[ :*]*$"
+    },
+    {
+      "term": "rekening",
+      "preferred": "faktuur",
+      "reason": "Use the specific invoice entity; rekening remains correct for an account.",
+      "enWhen": "^invoice[ :*]*$"
+    },
+    {
+      "term": "rekeninge",
+      "preferred": "fakture",
+      "reason": "Invoices and accounts must remain distinguishable.",
+      "enWhen": "^invoices[ :*]*$"
+    },
+    {
+      "term": "lening",
+      "preferred": "krediet",
+      "reason": "A loan is not an account credit applied against charges.",
+      "enWhen": "^(?:credit|account credit|apply credit)[ :*]*$"
+    },
+    {
+      "term": "eenheidsprys",
+      "preferred": "tarief",
+      "reason": "Keep the rate column distinct from the unit-price column.",
+      "enWhen": "^(?:rate|hourly rate|custom rate|default rate)[ :*]*$"
+    },
+    {
+      "term": "tarief",
+      "preferred": "eenheidsprys",
+      "reason": "Unit price is a separate document field from rate.",
+      "enWhen": "^unit price[ :*]*$"
+    },
+    {
+      "term": "raad",
+      "preferred": "bord",
+      "reason": "A board of directors is not a ticket or kanban board.",
+      "enWhen": "^(?:(?:ticket|kanban|workflow) )?board[ :*]*$"
+    },
+    {
+      "term": "emmer",
+      "preferred": "urepoel",
+      "reason": "Literal pail is the wrong sense for a prepaid hour pool.",
+      "enWhen": "^(?![\\s\\S]*\\b(?:s3|amazonaws|storage|object storage)\\b)[\\s\\S]*\\bbuckets?\\b"
+    },
+    {
+      "term": "versending",
+      "preferred": "tegnikusbeplanning",
+      "reason": "Use tegnikusbeplanning for scheduling technicians. Versending is valid in inventory transfers.",
+      "enWhen": "^(?:dispatch|dispatch board|technician dispatch)[ :*]*$",
+      "keyUnless": "^features/inventory:transfers\\."
+    },
+    {
+      "term": "gaspypleiding",
+      "preferred": "verkoopspyplyn",
+      "reason": "A physical gas pipeline is not the CRM sales pipeline.",
+      "enWhen": "\\b(?:sales pipeline|pipeline stage)\\b|^pipeline[ :*]*$"
+    },
+    {
+      "term": "oliepypleiding",
+      "preferred": "verkoopspyplyn",
+      "reason": "A physical oil pipeline is not the CRM sales pipeline.",
+      "enWhen": "\\b(?:sales pipeline|pipeline stage)\\b|^pipeline[ :*]*$"
+    },
+    {
+      "term": "bestelling",
+      "preferred": "volgorde",
+      "reason": "A commercial order is not a display/sort sequence.",
+      "enWhen": "^(?:display order|sort order)[ :*]*$"
+    },
+    {
+      "term": "bevel",
+      "preferred": "volgorde",
+      "reason": "A command is not an item ordering field.",
+      "enWhen": "^(?:display order|sort order)[ :*]*$"
+    },
+    {
+      "term": "beroep",
+      "preferred": "agtergrondtaak",
+      "reason": "An occupation is not a software background job.",
+      "enWhen": "^(?:job|background job|job name|job history|job details)[ :*]*$"
+    },
+    {
+      "term": "hardloop",
+      "preferred": "word uitgevoer",
+      "reason": "Physical running is the wrong sense for executing a job or automation.",
+      "enWhen": "\\b(?:job|workflow|execution)\\b[\\s\\S]*\\brunning\\b|^running[.! :]*$"
+    },
+    {
+      "term": "gestremd",
+      "preferred": "gedeaktiveer",
+      "reason": "Disability terminology is inappropriate for a disabled feature or account.",
+      "enWhen": "\\bdisabled\\b"
+    },
+    {
+      "term": "bywoningsregister",
+      "preferred": "tydstaat",
+      "reason": "Attendance is not the grouped billable/non-billable work-time entity.",
+      "enWhen": "\\btimesheets?\\b"
+    },
+    {
+      "term": "rooster",
+      "preferred": "tydstaat",
+      "reason": "A timetable is not a submitted timesheet; rooster remains valid for a staff schedule.",
+      "enWhen": "^timesheet[ :*]*$"
+    },
+    {
+      "term": "laaste naam",
+      "preferred": "van",
+      "reason": "Literal English calque; the surname field is Van.",
+      "enWhen": "\\blast name\\b"
+    },
+    {
+      "term": "huidige",
+      "preferred": "werklike",
+      "reason": "Current is not actual when contrasting recorded and estimated hours.",
+      "enWhen": "^actual hours[ :*]*$"
+    },
+    {
+      "term": "belasting op toegevoegde waarde",
+      "preferred": "belasting",
+      "reason": "Do not specialize a generic tax label to VAT.",
+      "enWhen": "^tax[ :*]*$"
+    },
+    {
+      "term": "btw",
+      "preferred": "Belasting",
+      "reason": "Generic tax can mean a different levy; use BTW only for explicitly identified VAT.",
+      "enWhen": "^tax[ :*]*$"
+    },
+    {
+      "term": "tweejaarliks",
+      "preferred": "halfjaarliks",
+      "reason": "Every two years is not twice a year.",
+      "enWhen": "^semi[- ]annually[ :*]*$"
+    },
+    {
+      "term": "mondelings",
+      "preferred": "Mondelinge ooreenkoms",
+      "reason": "The opportunity stage is a commitment noun phrase, not an adverb.",
+      "enWhen": "^verbal(?: \\(opportunity stage\\))?[ :*]*$"
+    },
+    {
+      "term": "het gewen",
+      "preferred": "Gewen",
+      "reason": "Use a state badge, not a finite past-tense sentence.",
+      "enWhen": "^won[ :*]*$"
+    },
+    {
+      "term": "het verloor",
+      "preferred": "Verloor",
+      "reason": "Use a state badge, not a finite past-tense sentence.",
+      "enWhen": "^lost[ :*]*$"
+    }
+  ],
+  "dialectRules": [
+    {
+      "id": "formal-address",
+      "rule": "Use formal u consistently for singular and plural second-person address, including the possessive; capitalize it only at the start of a sentence or label.",
+      "notes": "Prefer concise imperatives on buttons: Stoor, Kies, Wys toe. Use polite, direct sentences such as Kies u kliënt. Do not mix u with jy, jou or julle; this is a product register choice, not a claim that informal Afrikaans is incorrect."
+    },
+    {
+      "id": "gender-and-number",
+      "rule": "Afrikaans nouns have no grammatical gender; die and ’n do not change with gender. Preserve the singular/plural meanings recorded in domainTerms.",
+      "notes": "Do not import German or Portuguese gender agreement. Role nouns gebruiker, kontakpersoon and tegnikus are gender-neutral here. Common plurals include kliënte, kontrakte, fakture, bates, tegnici and statusse; adjectives can inflect attributively, for example aktief/aktiewe and hoog/hoë."
+    },
+    {
+      "id": "sentence-case",
+      "rule": "Use sentence case in headings, field labels and buttons; lowercase ordinary nouns in running text. Capitalize proper names, weekdays and month names.",
+      "notes": "Do not copy English Title Case or German noun capitalization. Examples: Stoor wysigings, Nuwe kwotasie, Maandag and Desember. Preserve acronyms and intentional all-caps design labels; Name is not an English-identical exception for the singular Naam."
+    },
+    {
+      "id": "compounds",
+      "rule": "Write Afrikaans compounds together and use a hyphen where spelling or an abbreviation requires it.",
+      "notes": "Examples: kliëntnaam, kontrakreël, tydinskrywing, dienskatalogus, e-posadres, bate-etiket, API-sleutel and SLA-verslag. Avoid English-style spaced noun strings. Compound/abbreviation guidance: https://files.su.ac.za/public/language-and-multilingualism/documents/2026-05/us-stylgids.pdf (section 7)."
+    },
+    {
+      "id": "diacritics-and-apostrophes",
+      "rule": "Retain Afrikaans diacritics and use the right apostrophe in ’n; do not strip accents or substitute Dutch spellings.",
+      "notes": "Examples: kliënt/kliënte, lêer/lêers, primêre, kategorieë, reël and beëindig. At a sentence start, write ’n Nuwe kliënt, with the capital on the next word. Use UTF-8 and prefer NFC text. Technical literals retain their original characters."
+    },
+    {
+      "id": "negation-and-word-order",
+      "rule": "Use idiomatic Afrikaans word order, including the usual closing nie in negative clauses and separated verb particles in commands.",
+      "notes": "Examples: Die lêer kon nie gestoor word nie. Nie gekoppel nie. Voeg item by. Laai lêer op. Do not mechanically append nie to fixed fragments such as Geen beskrywing or to a lone Nee. Reorder text around placeholders without changing the placeholders."
+    },
+    {
+      "id": "quotation-and-punctuation",
+      "rule": "Use typographic double quotation marks “…” for quoted UI labels or text and single quotation marks ‘…’ for nested quotations.",
+      "notes": "These are the product quotation conventions. Keep straight quotes in JSON syntax, code, commands, URLs and copied technical literals. Use ordinary punctuation without French-style spaces before : ; ? !. Short labels/buttons do not need full stops; full messages do. Quotation guidance: https://files.su.ac.za/public/language-and-multilingualism/documents/2026-05/us-stylgids.pdf (section 5)."
+    },
+    {
+      "id": "numbers-and-currency",
+      "rule": "Format human-readable Afrikaans decimals with a comma and grouped thousands with a nonbreaking space: 1 234,56. Preserve the source currency and numeric value.",
+      "notes": "Use the application af-ZA formatter for dynamic numbers; do not reformat preformatted placeholders. Rand examples may be R1 234,56, but never convert USD/EUR amounts to rand. Keep ISO codes such as ZAR unchanged. Machine-readable numbers, versions, IP addresses and code retain their required decimal points."
+    },
+    {
+      "id": "dates-and-times",
+      "rule": "Use day–month-name–year in prose, for example 2 Desember 2026, and unambiguous year–month–day for compact numeric dates, for example 2026-12-02; use the application af-ZA date formatter where provided.",
+      "notes": "Use a 24-hour clock, for example 14:30. Do not translate formatter tokens or reinterpret a US numeric date by swapping its numbers. Preserve the actual time zone; af-ZA is not permission to convert every time to SAST. Dates use no ordinal suffix before the month. Month names are Januarie, Februarie, Maart, April, Mei, Junie, Julie, Augustus, September, Oktober, November, Desember."
+    },
+    {
+      "id": "brands-and-provider-fields",
+      "rule": "Keep official product/provider names, casing and acronyms exactly as supplied, while translating surrounding prose and generic product nouns.",
+      "notes": "Examples: AlgaPSA, Microsoft 365, Microsoft Teams, Google Workspace, QuickBooks Online, Datto RMM, Stripe, Xero, API, SLA, SSO, OAuth and JSON. Generic Team becomes Span and generic Server becomes Bediener. Preserve quoted external fields such as Client ID and Tenant ID only when they must match the provider UI; generic customer/tenant labels are Kliënt-ID and Huurder-ID."
+    },
+    {
+      "id": "technical-integrity",
+      "rule": "Preserve every interpolation token, template expression, HTML/markup tag, attribute, URL, email address, identifier and code fragment exactly where it is technical syntax.",
+      "notes": "Never translate {{count}}, {{name}}, object keys, enum values, endpoint paths or import-column names. Translate human-readable text around them and retain the source formatting/markup structure. The identical allowlist applies to whole strings, not substrings; an acronym in a sentence does not exempt the sentence from translation."
+    },
+    {
+      "id": "plural-messages",
+      "rule": "Use Afrikaans singular and plural nouns deliberately and follow the runtime plural categories for af; preserve all existing plural keys and count placeholders.",
+      "notes": "Do not invent or delete plural keys. Use forms such as {{count}} ondersteuningskaartjie and {{count}} ondersteuningskaartjies as appropriate to the runtime rule; a zero-specific message may say Geen ondersteuningskaartjies. Do not copy English (s) constructions or assume an English plural is an Afrikaans plural."
+    },
+    {
+      "id": "support-and-automation-entities",
+      "rule": "Keep ondersteuningskaartjie (support ticket), versoek (request), taak (task), agtergrondtaak (background job), uitvoering (run) and werkvloei (workflow) distinct.",
+      "notes": "AlgaPSA workflows are event-driven automations with snellers and aksies. A board is a bord. Use tegnikusbeplanning for technician dispatch and Versend for sending stock between locations. Do not translate tickets as travel passes, jobs as careers, or execution as physical running."
+    },
+    {
+      "id": "financial-entities",
+      "rule": "Distinguish rekeningadministrasie, fakturering, faktuur, rekening, kwotasie, begroting, krediet, tarief, eenheidsprys and eenheidskoste.",
+      "notes": "These are billing administration, invoice generation, invoice, account, sales quote, budget, account credit, rate, unit price and unit cost. A credit note is kredietnota and a credit balance is kredietsaldo. Do not infer a loan or introduce South African tax requirements into generic product copy; VAT is BTW only where the source specifies VAT."
+    },
+    {
+      "id": "procurement-and-fulfillment",
+      "rule": "Use aankoopbestelling for procurement and verkoopsbestelling for a sales order; reserve volgorde for ordering items on screen.",
+      "notes": "The MSP PO-number field is Aankoopbestelnommer. Customer-facing PO references use Verwysingsnr. or U verwysingsnr. Bestellingsuitvoering covers fulfillment, aflewering covers delivery, and a warehouse pick list is a versamellys. Do not collapse the adjacent fulfillment/delivered columns."
+    },
+    {
+      "id": "south-african-usage",
+      "rule": "Use standard South African Afrikaans software vocabulary and clear professional prose, without Dutch forms, English filler or regional slang.",
+      "notes": "Examples: selfoon, wagwoord, lêer, stoor, verwyder, faktuur, gebruiker and e-pos. Keep user-entered names, addresses and business data unchanged. Locale does not imply that every client is South African or that all accounts use ZAR."
+    },
+    {
+      "id": "units-and-abbreviations",
+      "rule": "Translate spelled-out unit names but preserve established unit symbols and their case.",
+      "notes": "Examples: uur/ure (h), minuut/minute (min), sekonde/sekondes (s), millisekonde/millisekondes (ms), GB and TB. Separate a value and a unit symbol with a space in normal prose. Do not convert h to an English word or interpret m as minutes outside an explicitly technical duration format. Use apostrophes for acronym plurals where required, such as SLA’s; avoid unnecessary acronym plurals in labels."
+    },
+    {
+      "id": "allowlist-boundaries",
+      "rule": "Allow English-identical output only when the entire string is a listed exact value, a listed case-insensitive word, or a narrowly matched technical pattern.",
+      "notes": "Do not infer permission from similar spelling or a shared substring. April, September and November are identical month names; August is Augustus, May is Mei and October is Oktober. Do not allow arbitrary uppercase words, generic English sentences, translated unit names or all strings containing placeholders."
+    }
+  ],
+  "identicalAllowlist": {
+    "exact": [
+      "{{count}}",
+      "{{count}} {{licenseLabel}}",
+      "{{amount}}/{{interval}}",
+      "+{{count}}",
+      "via {{method}}",
+      "{{field}}: {{from}} → {{to}}",
+      "{{from}} → {{to}}",
+      "{{actor}} • {{eventType}}",
+      "Alga",
+      "AlgaDesk",
+      "AlgaPSA",
+      "3CX",
+      "Acme IT Solutions",
+      "Android",
+      "App Store (iOS)",
+      "CIPP (CyberDrain Improved Partner Portal)",
+      "Datto",
+      "Datto RMM",
+      "Entra ID",
+      "Excel",
+      "Gmail",
+      "Google",
+      "Google Calendar",
+      "Google Cloud Console",
+      "Google OAuth",
+      "Google Play (Android)",
+      "Google Workspace",
+      "Hudu",
+      "Huntress",
+      "iOS",
+      "Keycloak",
+      "Keycloak / OpenID Connect",
+      "Knox",
+      "Linux",
+      "macOS",
+      "Markdown",
+      "Meta",
+      "Microsoft",
+      "Microsoft 365",
+      "Microsoft 365 (Microsoft Graph)",
+      "Microsoft Entra",
+      "Microsoft OAuth",
+      "Microsoft Outlook Calendar",
+      "Microsoft Teams",
+      "NinjaOne",
+      "NinjaOne Remote",
+      "OAuth",
+      "OAuth2 (XOAUTH2)",
+      "OpenID Connect",
+      "Outlook",
+      "Outlook Calendar",
+      "PG Boss",
+      "QuickBooks",
+      "QuickBooks Online",
+      "QuickBooks CSV",
+      "Stripe",
+      "Tactical RMM",
+      "Tanium",
+      "Teams",
+      "Teams Phone",
+      "TeamViewer",
+      "Temporal",
+      "Windows",
+      "Windows Server",
+      "Xero",
+      "Xero CSV",
+      "Zoom",
+      "MacBook Air 13\"",
+      "Dell Latitude 5450",
+      "Lenovo ThinkPad T14",
+      "April",
+      "September",
+      "November",
+      "2FA",
+      "API",
+      "CPU",
+      "CSV",
+      "GPU",
+      "HMAC-SHA256",
+      "HTML",
+      "HTTP",
+      "HTTPS",
+      "https://…",
+      "ID",
+      "IMAP",
+      "IMEI",
+      "IP",
+      "ITIL",
+      "JSON",
+      "MAC",
+      "MRR",
+      "MSP",
+      "NRR",
+      "NVMe",
+      "PDF",
+      "PSA",
+      "RAM",
+      "RMA",
+      "SKU",
+      "SLA",
+      "SMS",
+      "SMTP",
+      "SQL",
+      "SSD",
+      "SSO",
+      "TCP",
+      "TLS",
+      "UDP",
+      "URI",
+      "URL",
+      "USB",
+      "UTC",
+      "UUID",
+      "VPN",
+      "Wi-Fi",
+      "XML",
+      "ZIP",
+      "ZAR",
+      "USD",
+      "EUR",
+      "GBP",
+      "AUD",
+      "CAD",
+      "NZD",
+      "CHF",
+      "JPY",
+      "CNY",
+      "INR",
+      "BRL",
+      "BWP",
+      "NAD",
+      "ZMW",
+      "ZWL",
+      "ZA",
+      "US",
+      "GB",
+      "AU",
+      "CA",
+      "NZ",
+      "DE",
+      "FR",
+      "PT",
+      "BR",
+      "NA",
+      "BW",
+      "ZW",
+      "ZM",
+      "af",
+      "af-ZA",
+      "B",
+      "kB",
+      "KB",
+      "MB",
+      "TB",
+      "KiB",
+      "MiB",
+      "GiB",
+      "TiB",
+      "Hz",
+      "kHz",
+      "MHz",
+      "GHz",
+      "W",
+      "kW",
+      "V",
+      "A",
+      "m",
+      "km",
+      "cm",
+      "mm",
+      "kg",
+      "g",
+      "L",
+      "mL",
+      "°C",
+      "ms",
+      "s",
+      "min",
+      "h",
+      "d",
+      "px",
+      "RAM (GB)",
+      "{{size}} GB",
+      "{{count}} h",
+      "{{hours}} h {{minutes}} min",
+      "RMA {{id}}",
+      "RMA {{number}} · {{status}}",
+      "Client ID",
+      "Client Secret",
+      "Tenant ID",
+      "Tenant ID:",
+      "Application ID URI",
+      "Redirect URI",
+      "QuickBooks Client ID",
+      "QuickBooks Client Secret",
+      "Xero Client ID",
+      "Xero Client Secret",
+      "Alt",
+      "Ctrl",
+      "Shift",
+      "Cmd",
+      "Esc",
+      "Enter",
+      "Tab",
+      "Code 128",
+      "UPC",
+      "EAN",
+      "Cron",
+      "X-Alga-Signature",
+      "X-Idempotency-Key",
+      "Authorization: Bearer abc123\nX-Source: alga-psa",
+      "true",
+      "false",
+      "null",
+      "| null",
+      "alert.id",
+      "calendar",
+      "primary",
+      "task_name",
+      "workflow-id",
+      "workflow.event",
+      "my-project-id",
+      "MY_API_KEY",
+      "internal_cost, margin",
+      "phase_name, task_description, assigned_to, estimated_hours, start_date, due_date, priority, service, task_type, status, tags",
+      "email@example.com, another@example.com",
+      "portal.example.com",
+      "smtp.example.com",
+      "support@{{domain}}",
+      "John Smith",
+      "Doe",
+      "auto | 50% | 120px",
+      "Pro",
+      "Ad hoc",
+      "+1 (555) 123-4567",
+      "items",
+      "item",
+      "Video",
+      "{{entityType}}",
+      "Status",
+      "{{thankYouText}}",
+      "{{destination}} in AlgaPSA",
+      "Item",
+      "A4",
+      "Letter",
+      "Legal",
+      "{{width}} × {{height}} mm",
+      "Status:",
+      "...",
+      "Alga AI Assistant",
+      "{{displayName}} ({{username}})",
+      "Week",
+      "Liter",
+      "Kilogram",
+      "Meter",
+      "Volume",
+      "OK",
+      ",",
+      "×",
+      "—",
+      "Platform",
+      "Agenda",
+      "Cmd/Ctrl+K",
+      "{{count}} {{status}}",
+      "your.email@company.com",
+      "CVV",
+      "via",
+      "Segment",
+      "OS",
+      "-",
+      "Items",
+      "billing@example.com",
+      "URL:",
+      "{{regionLabel}} - {{percentage}}% ({{description}})",
+      "Plan",
+      "name@example.com",
+      "Filters",
+      "Agent",
+      "Solo",
+      "Essentials",
+      "Model",
+      "Status: {{status}}",
+      "~{{percent}}%",
+      " ({{date}})",
+      "contact@example.com",
+      "https://example.com",
+      "150",
+      "john.smith@example.com",
+      "John",
+      "john@acmeit.com",
+      "Jane",
+      "Smith",
+      "jane@youritcompany.com",
+      "TK-",
+      "• VPN",
+      "• Wi-Fi",
+      "• LAN/WAN",
+      "support@youritcompany.com",
+      "{{count}} status",
+      "{{count}} agent",
+      "Cc/Bcc",
+      "Cc",
+      "Bcc",
+      "via {{source}}",
+      "status",
+      "{{actor}} · {{eventName}}",
+      "https://...",
+      "{{problems}}",
+      ", ",
+      "{{templateName}} ({{providerDisplayName}})",
+      "{{displayName}} ({{executionMode}})",
+      "{{group}} ({{client}})",
+      "{{count}} · {{reason}}",
+      "{{reason}} ({{total}})",
+      "v{{number}}",
+      "{{date}} · {{status}}",
+      "{{attribute}} = “{{question}}”",
+      "is",
+      "FAQ",
+      "Metadata",
+      "STOP",
+      "Parameters",
+      "YOLO",
+      "{{start}} – {{end}}",
+      "0",
+      "40",
+      "{{rate}} / {{unit}}",
+      "15",
+      "00000000-0000-0000-0000-000000000000",
+      "{{count}} min",
+      "{{type}} • {{client}}",
+      "{{service}} — {{contract}} / {{line}}",
+      "{{count}} {{units}}",
+      "Item {{index}}",
+      "{{rate}}/{{unit}}",
+      "{{count}} × {{rate}} = {{amount}}",
+      "{{serviceName}}: {{quantity}} × {{rate}} = {{amount}}",
+      "{{formattedValue}} {{unitLabel}}",
+      "{{included}}, {{overage}}, {{rollover}}",
+      "{{included}}, {{rollover}}",
+      "{{serviceName}} - {{rate}}/{{unit}}",
+      "{{amount}} {{period}}",
+      "P{{number}}",
+      "{{count}} week",
+      "{{type}} · {{frequency}} · {{timing}} · {{services}}",
+      "minimum",
+      "{{period}}, {{total}}",
+      "{{hours}} h",
+      "{{regionCode}} - {{percentage}}%",
+      "{{description}} - {{percentage}}%",
+      "0.00",
+      "{{rate}} per {{unit}}",
+      "{{taxType}} ({{countryCode}}) - {{percentage}}%",
+      "v{{version}}",
+      "per week",
+      "{{name}}: {{reason}}",
+      "Stripe Payments",
+      "Stripe Dashboard → API Keys",
+      "{{start}} - {{end}}",
+      "{{current}} → {{next}} / {{unit}} · {{source}}",
+      "T&M",
+      "{{client}} · {{entity}} · {{cadence}} · {{timing}}",
+      "Sage",
+      "noreply@example.com",
+      "Media",
+      "100%",
+      "Logo",
+      "min-width",
+      "min-height",
+      "max-width",
+      "max-height",
+      "Contract.pdf",
+      "Minimum",
+      ".",
+      "{{amount}} MRR",
+      "{{amount}} NRR",
+      "1 item",
+      "{{count}} items",
+      "({{title}})",
+      "Kanban",
+      "Status *",
+      "Status: {{label}}",
+      "({{hours}}h)",
+      "in {{phase}}",
+      "{{actual}} / {{estimated}}",
+      "{{pct}}%",
+      "{{task}}, {{range}}",
+      "Status: {{value}}",
+      "Agent: {{value}}",
+      "{{name}} • {{tab}}",
+      "HDD",
+      "VNC",
+      "RDP",
+      "{{status}}{{suffix}}",
+      "Antivirus",
+      "1",
+      "week",
+      "· {{count}} item",
+      "· {{count}} items",
+      "RMM",
+      "{{type}} {{qty}} × {{name}}",
+      "T-{{days}}",
+      "T+{{days}}",
+      "{{name}} · {{count}}{{amount}}",
+      "Metadata (JSON)",
+      "IIF",
+      "({{size}} KB)",
+      "https://cipp.yourdomain.com",
+      "https://your-cipp-api.azurewebsites.net/api",
+      "Application (client) ID",
+      "{{clients}}",
+      "CIPP",
+      "Microsoft Entra Direct",
+      "UPN",
+      "{{user}} ({{stage}}): {{message}}",
+      "{{runType}} · {{status}}",
+      "Gmail: {{scopes}}",
+      "https://your-instance.huducloud.com",
+      "Entra Direct",
+      "{{name}} — {{description}}",
+      "{{label}} · ID {{id}}",
+      "{{name}} ({{rate}})",
+      "https://example.cloud.tanium.com/plugin/products/asset",
+      "https://example.cloud.tanium.com",
+      "ID: {{id}}",
+      "Status: ",
+      "https://unifi.example.com",
+      "Xcitium",
+      "{{devices}}; {{contacts}}.",
+      "Action1",
+      "scheduler@acme.com",
+      "Bot",
+      "External Invoice ID",
+      "Source System",
+      "Yeastar",
+      "item {{position}}",
+      "{{field}}: {{message}}",
+      "corr-123",
+      "3",
+      "AI",
+      "CRM",
+      "{{count}} {{noun}}",
+      "{{name}} ({{board}})",
+      "in",
+      "{{source}}, {{timing}}",
+      "Etc/GMT+5",
+      "Cron: {{cron}}",
+      "Beta",
+      "Gmail: {{gmail}} · Microsoft: {{microsoft}} · IMAP: {{imap}}",
+      "support@client.com",
+      "email-general",
+      "example.com",
+      "your-email@example.com",
+      "you@example.com",
+      "TTL:",
+      "alias",
+      "via {{channels}}",
+      "via {{principal}}",
+      "Cappuccino",
+      "Vice",
+      "{{name}} (24/7)",
+      "587",
+      "re_xxxxxxxxxxxxxxxxxx",
+      "noreply@yourdomain.com",
+      "support@example.com",
+      "notifications@example.com",
+      "Simulator",
+      "Enterprise Edition",
+      "Conditional Access",
+      "Webhooks",
+      "rmm-critical-alerts",
+      "203.0.113.10\n198.51.100.0/24",
+      "token",
+      "json",
+      "{{duration}} ms",
+      "https://example.com/hooks/alga",
+      "123456",
+      "%",
+      "{{value}}%",
+      "#{{number}} {{title}}",
+      "EHR",
+      "QBO",
+      "Data",
+      "{{kilobytes}} KB",
+      "SHA-256"
+    ],
+    "caseInsensitive": [
+      "agent",
+      "filter",
+      "filters",
+      "item",
+      "items",
+      "status",
+      "webhook",
+      "webhooks",
+      "kanban",
+      "logo",
+      "agenda",
+      "beta",
+      "ad hoc",
+      "via",
+      "is",
+      "in",
+      "per",
+      "internet",
+      "video",
+      "radio",
+      "data",
+      "ok"
+    ],
+    "patterns": [
+      "^\\s*$",
+      "^\\.\\.\\.$",
+      "^[-—…×%]$",
+      "^[-+]?\\d+(?:[.,:]\\d+)?\\s*(?:%|ms|s|min|h|d|B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|Hz|kHz|MHz|GHz|px)?$",
+      "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+      "^\\{\\{\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*\\}\\}$",
+      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*$",
+      "^v\\{\\{version\\}\\}$",
+      "^v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+      "^\\{\\{name\\}\\} v\\{\\{version\\}\\}$",
+      "^\\{\\{(?:count|size|value|duration|hours|minutes|seconds)\\}\\} (?:ms|s|min|h|B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB|px)$",
+      "^\\(\\{\\{size\\}\\} (?:KB|MB|GB)\\)$",
+      "^\\(\\{\\{hours\\}\\}h\\)$",
+      "^~?\\{\\{(?:pct|percentage|value)\\}\\}%$",
+      "^\\{\\{(?:count|duration)\\}\\}(?:ms|s)$",
+      "^\\{\\{minutes\\}\\}m \\{\\{seconds\\}\\}s$",
+      "^\\{\\{hours\\}\\}h \\{\\{minutes\\}\\}m$",
+      "^\\{\\{days\\}\\}d$",
+      "^T[+-]\\{\\{days\\}\\}$",
+      "^Item \\{\\{[A-Za-z_][A-Za-z0-9_.]*\\}\\}$",
+      "^Status ?[:*]? ?(?:\\{\\{[A-Za-z_][A-Za-z0-9_.]*\\}\\})?$",
+      "^ID: \\{\\{id\\}\\}(?:\\.\\.\\.)?$",
+      "^URL:$",
+      "^TTL:$",
+      "^via \\{\\{[A-Za-z_][A-Za-z0-9_.]*\\}\\}$",
+      "^\\{\\{regionLabel\\}\\} - \\{\\{percentage\\}\\}% \\(\\{\\{description\\}\\}\\)$",
+      "^\\{\\{regionCode\\}\\} - \\{\\{percentage\\}\\}%$",
+      "^\\{\\{description\\}\\} - \\{\\{percentage\\}\\}%$",
+      "^\\{\\{taxType\\}\\} \\(\\{\\{countryCode\\}\\}\\) - \\{\\{percentage\\}\\}%$",
+      "^Gmail: \\{\\{gmail\\}\\}(?: · Microsoft: \\{\\{microsoft\\}\\})? · IMAP: \\{\\{imap\\}\\}$",
+      "^Gmail: \\{\\{scopes\\}\\}$",
+      "^Cron: \\{\\{cron\\}\\}$",
+      "^re_x+$",
+      "^corr-\\d+$",
+      "^Etc/GMT[+-]\\d{1,2}$",
+      "^Cmd/Ctrl\\+K$",
+      "^\\+1 \\(555\\) 123-4567$",
+      "^(?:John|Jane|Smith)$",
+      "^TK-$",
+      "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2}))?$",
+      "^https?://[^\\s<>]+$",
+      "^[A-Za-z0-9.!#$%&\\x27*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+      "^P\\{\\{number\\}\\}$",
+      "^\\{\\{amount\\}\\} (?:MRR|NRR)$",
+      "^\\{\\{type\\}\\} \\{\\{qty\\}\\} × \\{\\{name\\}\\}$"
+    ],
+    "notes": "Whole-string exceptions only. Exact entries cover official brands/product models, provider field labels that must match an external UI, protocol/code literals, explicitly listed ISO codes, unit symbols, unchanged proper-name examples and the three identical full month names April, September and November. Case-insensitive entries are Afrikaans-compatible words/loanwords, not a license to leave surrounding English unchanged. Acronyms, brands and case-sensitive units stay in exact. Code-like words true, false, null, calendar and primary are permitted as literal machine values, not as translations of ordinary UI labels. Patterns are anchored technical shapes; there is no blanket uppercase/acronym, arbitrary-placeholder-content or URL-prefix exemption. Technical decimal literals and compact durations can remain identical, while human-readable numbers follow af-ZA formatting. Generic Ticket, Total, Subtotal, Name, Team, Server, Email, Workflow, Dashboard and English spelled-out units require translation."
+  }
+}

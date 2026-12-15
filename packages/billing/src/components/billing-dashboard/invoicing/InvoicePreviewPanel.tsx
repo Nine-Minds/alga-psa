@@ -28,7 +28,11 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { getInvoicePaymentLinkAction } from '../../../actions/invoicePaymentLinkActions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import {
+  getInvoicePaymentLinkAction,
+  retryAlgaPayInvoicePaymentLinkAction,
+} from '../../../actions/invoicePaymentLinkActions';
 import { voidInvoice, voidInvoiceInAlgaOnly } from '../../../actions/voidInvoiceActions';
 import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { getEffectiveTaxSourceForClient, updateInvoiceTaxSource } from '@alga-psa/billing/actions/taxSourceActions';
@@ -39,6 +43,7 @@ import { resolveTemplatePrintSettingsFromAst } from '../../../lib/invoice-templa
 import DraftInvoiceDetailsCard, { type DraftInvoiceDetailsSummary } from './DraftInvoiceDetailsCard';
 import DraftInvoiceAdjustmentsCard from './DraftInvoiceAdjustmentsCard';
 import DraftInvoicePaymentsNotice from './DraftInvoicePaymentsNotice';
+import AlgaPayDelegationStatusBanner from './AlgaPayDelegationStatusBanner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -111,6 +116,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   onInvoiceVoided
 }) => {
   const { t } = useTranslation('msp/invoicing');
+  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const router = useRouter();
   const [detailedInvoiceData, setDetailedInvoiceData] = useState<WasmInvoiceViewModel | null>(null);
   const [poSummary, setPoSummary] = useState<InvoicePurchaseOrderSummary | null>(null);
@@ -199,6 +205,27 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     }
   };
 
+  const handlePaymentLinkResult = async (
+    result: Awaited<ReturnType<typeof getInvoicePaymentLinkAction>>,
+  ) => {
+    if (isReturnedActionError(result)) {
+      setPaymentLinkRefusal({ reason: null, message: getErrorMessage(result) });
+      return;
+    }
+    if ('reason' in result) {
+      setPaymentLinkRefusal({ reason: result.reason, message: result.message });
+      return;
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(result.url);
+    } catch {
+      setPaymentLinkToCopy(result.url);
+      return;
+    }
+    toast.success(t('invoicePreview.paymentLink.copied', { defaultValue: 'Payment link copied' }));
+  };
+
   const handleCopyPaymentLink = async () => {
     if (!invoiceId) return;
     setPaymentLinkBusy(true);
@@ -206,22 +233,22 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     setPaymentLinkToCopy(null);
     try {
       const result = await getInvoicePaymentLinkAction(invoiceId);
-      if (isReturnedActionError(result)) {
-        setPaymentLinkRefusal({ reason: null, message: getErrorMessage(result) });
-        return;
-      }
-      if ('reason' in result) {
-        setPaymentLinkRefusal({ reason: result.reason, message: result.message });
-        return;
-      }
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-        await navigator.clipboard.writeText(result.url);
-      } catch {
-        setPaymentLinkToCopy(result.url);
-        return;
-      }
-      toast.success(t('invoicePreview.paymentLink.copied', { defaultValue: 'Payment link copied' }));
+      await handlePaymentLinkResult(result);
+    } catch (err) {
+      setPaymentLinkRefusal({ reason: null, message: getErrorMessage(err) });
+    } finally {
+      setPaymentLinkBusy(false);
+    }
+  };
+
+  const handleRetryAlgaPayPaymentLink = async () => {
+    if (!invoiceId) return;
+    setPaymentLinkBusy(true);
+    setPaymentLinkToCopy(null);
+    try {
+      const result = await retryAlgaPayInvoicePaymentLinkAction(invoiceId);
+      setPaymentLinkRefusal(null);
+      await handlePaymentLinkResult(result);
     } catch (err) {
       setPaymentLinkRefusal({ reason: null, message: getErrorMessage(err) });
     } finally {
@@ -885,12 +912,36 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <>
             <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
 
+            {algaPayEnabled && isFinalized && invoiceId ? (
+              <AlgaPayDelegationStatusBanner
+                invoiceId={invoiceId}
+                isFinalized={isFinalized}
+                readOnly={readOnly}
+                refreshKey={previewRefreshCounter}
+                onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+              />
+            ) : null}
+
             {paymentLinkRefusal ? (
               <Alert variant="info" className="mb-4" id="invoice-payment-link-refusal">
-                <AlertDescription>
-                  {paymentLinkRefusal.reason
-                    ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
-                    : paymentLinkRefusal.message}
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {paymentLinkRefusal.reason
+                      ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
+                      : paymentLinkRefusal.message}
+                  </span>
+                  {algaPayEnabled && paymentLinkRefusal.reason === 'algapay-provisioning-pending' ? (
+                    <Button
+                      id="invoice-payment-link-retry"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={paymentLinkBusy}
+                      onClick={handleRetryAlgaPayPaymentLink}
+                    >
+                      {t('invoicePreview.paymentLink.retry', { defaultValue: 'Retry' })}
+                    </Button>
+                  ) : null}
                 </AlertDescription>
               </Alert>
             ) : null}

@@ -1,3 +1,5 @@
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '../../../../billingClients/paymentTermRules';
+import { assertPaymentTermAssignment } from '../../../../billingClients/paymentTermValidation';
 import { deactivateClientScopedChecklistTemplates } from '../../../../lib/ticketChecklists/clientDeletion';
 import { deactivateClientScopedTicketTemplates } from '../../../../lib/ticketTemplates/clientDeletion';
 import { z } from 'zod';
@@ -137,6 +139,7 @@ const clientCreateInputSchema = z.object({
   state: z.string().optional(),
   zip: z.string().optional(),
   country: z.string().optional(),
+  payment_terms: paymentTermAssignmentSchema,
   default_currency_code: z.string().optional(),
   notes: z.string().optional(),
   client_since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'client_since must be a YYYY-MM-DD date').optional(),
@@ -161,6 +164,7 @@ const clientUpdatePatchSchema = z
     state: z.string().nullable().optional(),
     zip: z.string().nullable().optional(),
     country: z.string().nullable().optional(),
+    payment_terms: storedPaymentTermSchema,
     default_currency_code: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
     client_since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'client_since must be a YYYY-MM-DD date').nullable().optional(),
@@ -1350,6 +1354,7 @@ export function registerClientActions(): void {
             url: input.url ?? null,
             billing_email: input.email ?? null,
             notes: input.notes ?? null,
+            payment_terms: input.payment_terms,
             client_since: input.client_since ?? null,
             properties: input.properties ?? null,
             // Left null so the creation seam resolves the tenant's configured
@@ -1479,6 +1484,7 @@ export function registerClientActions(): void {
           url: patch.url,
           billing_email: patch.email,
           notes: patch.notes,
+          payment_terms: patch.payment_terms,
           client_since: patch.client_since,
           default_currency_code: patch.default_currency_code,
           parent_client_id: patch.parent_client_id,
@@ -1508,6 +1514,7 @@ export function registerClientActions(): void {
 
         if (Object.keys(clientPatch).length > 0) {
           // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+          await assertPaymentTermAssignment(tx.trx, tx.tenantId, clientPatch.payment_terms, before.payment_terms);
           await refuseStrandingSeatArrangement(ctx, tx, input.client_id, clientPatch);
           try {
             await tenantScopedTable(tx, 'clients')
@@ -1829,7 +1836,8 @@ export function registerClientActions(): void {
           await createClientWithDefaults(
             tx.trx,
             tx.tenantId,
-            duplicateRow as CreateClientWithDefaultsData
+            duplicateRow as CreateClientWithDefaultsData,
+            { inheritIfPaymentTermUnavailable: true }
           );
         } catch (error) {
           rethrowAsStandardError(ctx, error);

@@ -13,6 +13,8 @@ export default defineConfig({
     include: [
       'tests/**/*.test.ts',
       'tests/**/*.test.tsx',
+      'src/adapters/accounting/exportCurrencyScaling.test.ts',
+      'src/adapters/accounting/xeroAdapter.invoiceNumber.test.ts',
       'src/lib/invoice-template-ast/printSettings.test.ts',
       'src/lib/invoice-template-ast/previewSheet.test.ts',
       // Preview framing (sheet, guide, page caption) must never reach a PDF.
@@ -284,6 +286,11 @@ export default defineConfig({
   resolve: {
     alias: [
       serverOnlyAlias,
+      // AlgaPay connection tests run the S1 simulator in-process (emulator packages are not linked/built).
+      {
+        find: /^@alga-psa\/emulator-host$/,
+        replacement: path.resolve(__dirname, '../emulators/host/src/index.ts'),
+      },
       {
         find: /^@alga-psa\/core\/net\/safeFetch$/,
         replacement: path.resolve(__dirname, '../core/src/lib/net/safeFetch.ts'),

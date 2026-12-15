@@ -1,7 +1,18 @@
+import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
+export {
+  DOCUMENT_TARGET_TYPES,
+  NATIVE_FOLDER_RULE_KIND_PREFIX,
+  nativeFolderRuleKind,
+  folderRuleEntityType,
+} from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_LIMITS, AMP_LINK_TARGETS, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+// Export materializes each entity on the web process, so it writes under its
+// own per-entity budget rather than the (larger) limit a package may be read
+// at. Shared with the estimate, which has to refuse what the runner refuses.
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
 import { productArtifactFileIds } from './exportArtifacts';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 
@@ -223,12 +234,12 @@ export async function exportWorkspaceRecords(
     const missing = [...columns].filter(column => !info[column]);
     if (missing.length) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
     for (const column of missing) columns.delete(column);
-    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(AMP_LIMITS.rowsPerEntity + 1);
+    let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
     let native = await query;
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new WorkspaceExportLimitError('rowsPerEntity', entity, AMP_LIMITS.rowsPerEntity);
+    if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
     if (entity === 'time_records' && profile.excludeCommercialTime) {
       const operational: typeof native = [];
       for (const row of native) {
@@ -237,7 +248,7 @@ export async function exportWorkspaceRecords(
       if (operational.length !== native.length) exclude('commercial', `${native.length - operational.length} commercial time record(s) excluded by the authoritative per-entry billing-mode reader.`, { code: 'COMMERCIAL_TIME', entity, count: native.length - operational.length });
       native = operational;
     }
-    if (native.length > AMP_LIMITS.rowsPerEntity) throw new WorkspaceExportLimitError('rowsPerEntity', entity, AMP_LIMITS.rowsPerEntity);
+    if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
     const standardNames = new Map<string, string>();
     if (entity === 'project_states') {
       const referenced = [...new Set(native.map(row => row.standard_status_id).filter(Boolean))];
@@ -411,43 +422,3 @@ function timestamp(value: unknown): string | null {
   return value == null ? null : new Date(String(value)).toISOString();
 }
 
-/**
- * A folder rule may file content AMP has no entity for (a contract, a quote).
- * The rule is still the tenant's own filing convention, so its kind travels
- * under this namespace: a reader can tell a producer's native vocabulary from
- * an AMP entity name, and an importer restores the native value instead of
- * refusing a record it cannot classify.
- */
-export const NATIVE_FOLDER_RULE_KIND_PREFIX = 'native:';
-
-/** The native entity type a namespaced folder-rule kind carries, or null when the kind is AMP's own. */
-export function nativeFolderRuleKind(kind: unknown): string | null {
-  const value = String(kind ?? '');
-  if (!value.startsWith(NATIVE_FOLDER_RULE_KIND_PREFIX)) return null;
-  return value.slice(NATIVE_FOLDER_RULE_KIND_PREFIX.length) || null;
-}
-
-/**
- * The native `document_default_folders.entity_type` a folder-rule record files
- * for: the producer's own value when the kind is namespaced, otherwise the
- * native kind behind an AMP entity name. Null for a kind that is neither, which
- * the applier refuses rather than guesses at.
- */
-export function folderRuleEntityType(kind: unknown): string | null {
-  return (
-    nativeFolderRuleKind(kind) ??
-    Object.entries(DOCUMENT_TARGET_TYPES)
-      .reverse()
-      .find(([, entity]) => entity === kind)?.[0] ??
-    null
-  );
-}
-
-/** Native association kinds are translated to AMP entity names at the producer boundary. */
-export const DOCUMENT_TARGET_TYPES: Record<string, AmpEntityType> = {
-  ...Object.fromEntries(AMP_LINK_TARGETS.map(entity => [entity, entity])),
-  team: 'teams',
-  tenant: 'workspaces', ticket: 'tickets', client: 'organizations', contact: 'contacts', asset: 'assets', user: 'people',
-  project: 'projects', project_task: 'work_items', document: 'documents', interaction: 'interactions',
-  schedule_entry: 'calendar_entries', kb_article: 'knowledge_articles',
-};

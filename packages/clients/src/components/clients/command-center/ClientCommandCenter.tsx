@@ -62,6 +62,8 @@ interface ClientCommandCenterProps {
   renderSurveySummaryCard: (props: { summary: SurveyClientSatisfactionSummary | null }) => React.ReactNode;
   /** AlgaDesk composes the command center without billing/inventory surfaces. */
   isAlgaDeskMode?: boolean;
+  /** Whether the viewer holds `client:update` and should see RecordCard edit affordances. */
+  canUpdateClient?: boolean;
   t: TFn;
 }
 
@@ -97,6 +99,7 @@ export default function ClientCommandCenter({
   surveySummary,
   renderSurveySummaryCard,
   isAlgaDeskMode = false,
+  canUpdateClient = false,
   t,
 }: ClientCommandCenterProps) {
   const router = useRouter();
@@ -378,7 +381,7 @@ export default function ClientCommandCenter({
             <RecordCard
               id={`${idPrefix}-card-record`}
               data={pulse.record}
-              onOpen={focusOpener('details')}
+              onOpen={canUpdateClient ? focusOpener('details') : null}
               onOpenAdditionalInfo={focusOpener('additional-info')}
               onOpenContact={handleOpenContact}
               className={pulse.service ? SPAN_THIRD : SPAN_FULL}

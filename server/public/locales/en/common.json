@@ -139,7 +139,8 @@
     "more": "More",
     "closeDialog": "Close Dialog",
     "insertField": "Insert field",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1796,6 +1797,7 @@
   },
   "notifications": {
     "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
     "unreadCount_one": "{{count}} unread notification",
@@ -1953,7 +1955,11 @@
     "teamsCall": "Call in Microsoft Teams",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

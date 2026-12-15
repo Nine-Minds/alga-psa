@@ -29,6 +29,10 @@ import { resolveConnectedAccountingIntegration } from '../services/accountingSyn
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
 import {
+    assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
+    isAlgaPayDelegationBlockedError,
+} from '../services/algapay/delegationMutationGuard';
+import {
     actionError,
     getErrorMessage,
     permissionError,
@@ -135,6 +139,9 @@ async function resolveCreditSyncEnqueueDecision(
 }
 
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
+    if (isAlgaPayDelegationBlockedError(error)) {
+        return actionError(error.message);
+    }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {
             return permissionError(error.message);
@@ -1173,6 +1180,35 @@ export async function applyCreditToInvoiceInternal(
         const lockedRemainingByCreditId = new Map<string, number>(
             lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
         );
+
+        let plannedRemaining = requestedAmount;
+        let plannedAppliedAmount = 0;
+        for (const credit of creditEntries) {
+            if (plannedRemaining <= 0) break;
+            const lockedRemainingAmount = lockedRemainingByCreditId.get(String(credit.credit_id)) ?? 0;
+            const toApply = Math.min(plannedRemaining, lockedRemainingAmount);
+            if (toApply <= 0) continue;
+            plannedAppliedAmount += toApply;
+            plannedRemaining -= toApply;
+        }
+        if (plannedAppliedAmount <= 0) {
+            appliedAmountResult = 0;
+            console.log(`No credits were applied for client ${invoiceClientId}`);
+            return;
+        }
+
+        // Single canonical AlgaPay delegation guard (runs under the already-held
+        // invoices FOR UPDATE lock before mutating credit_tracking or invoices).
+        await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+            trx,
+            tenant,
+            invoiceId,
+            mutationKind: 'credit_apply',
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            actorUserId: user?.user_id ?? null,
+        });
 
         let remainingRequestedAmount = requestedAmount;
         let totalAppliedAmount = 0;

@@ -985,8 +985,120 @@ export const clientPlanActivationSchema = z.object({
 });
 
 // ============================================================================
+// CONTRACT TEMPLATE & TEMPLATE LINE SCHEMAS (CANONICAL)
+// ============================================================================
+
+export const contractTemplateListQuerySchema = z.object({
+  page: numberTransform.pipe(z.number().int().min(1)).default(1),
+  limit: numberTransform.pipe(z.number().int().min(1).max(100)).default(25),
+  status: contractStatusSchema.optional(),
+  search: z.string().trim().min(1).max(255).optional(),
+});
+
+export const updateContractTemplateLineSchema = z
+  .object({
+    template_line_name: z.string().trim().min(1, 'Template line name is required').max(255).optional(),
+    contract_line_name: z.string().trim().min(1, 'Template line name is required').max(255).optional(),
+    billing_frequency: billingFrequencySchema.optional(),
+    billing_timing: z.enum(['arrears', 'advance']).optional(),
+    cadence_owner: cadenceOwnerSchema.optional(),
+    custom_rate: z.number().min(0, 'Custom rate cannot be negative').nullable().optional(),
+    base_rate: z.number().min(0, 'Base rate cannot be negative').nullable().optional(),
+    enable_proration: z.boolean().optional(),
+    billing_cycle_alignment: billingCycleAlignmentSchema.optional(),
+    invoice_line_description: z.string().max(500).nullable().optional(),
+    invoice_line_subtitle: z.string().max(500).nullable().optional(),
+    minimum_billable_time: z
+      .number()
+      .int('Minimum billable time must be a whole number of minutes')
+      .min(0, 'Minimum billable time cannot be negative')
+      .nullable()
+      .optional(),
+    round_up_to_nearest: z
+      .number()
+      .int('Round up to nearest must be a whole number of minutes')
+      .min(0, 'Round up to nearest cannot be negative')
+      .nullable()
+      .optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (
+      data.template_line_name !== undefined &&
+      data.contract_line_name !== undefined &&
+      data.template_line_name !== data.contract_line_name
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'template_line_name and contract_line_name must match when both are provided',
+        path: ['template_line_name'],
+      });
+    }
+    if (
+      data.base_rate !== undefined &&
+      data.custom_rate !== undefined &&
+      data.base_rate !== data.custom_rate
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'base_rate and custom_rate must match when both are provided',
+        path: ['base_rate'],
+      });
+    }
+  });
+
+export const contractTemplateLineResponseSchema = z.object({
+  tenant: uuidSchema,
+  template_id: uuidSchema,
+  template_line_id: uuidSchema,
+  template_line_name: z.string(),
+  contract_id: uuidSchema,
+  contract_line_id: uuidSchema,
+  contract_line_name: z.string(),
+  line_type: planTypeSchema,
+  contract_line_type: planTypeSchema,
+  billing_frequency: billingFrequencySchema,
+  billing_timing: z.enum(['arrears', 'advance']),
+  cadence_owner: cadenceOwnerSchema,
+  display_order: z.number().int(),
+  custom_rate: z.number().nullable(),
+  base_rate: z.number().nullable(),
+  rate: z.number().nullable(),
+  enable_proration: z.boolean(),
+  billing_cycle_alignment: billingCycleAlignmentSchema,
+  invoice_line_description: z.string().nullable(),
+  invoice_line_subtitle: z.string().nullable(),
+  minimum_billable_time: z.number().nullable(),
+  round_up_to_nearest: z.number().nullable(),
+  service_category: uuidSchema.nullable(),
+  is_active: z.boolean(),
+  created_at: z.union([z.string().datetime(), z.date()]),
+  updated_at: z.union([z.string().datetime(), z.date()]),
+});
+
+export const contractTemplateResponseSchema = z.object({
+  tenant: uuidSchema,
+  template_id: uuidSchema,
+  template_name: z.string(),
+  template_description: z.string().nullable(),
+  default_billing_frequency: billingFrequencySchema,
+  template_status: contractStatusSchema,
+  template_metadata: z.record(z.string(), z.unknown()).nullable(),
+  currency_code: z.string().length(3),
+  created_at: z.union([z.string().datetime(), z.date()]),
+  updated_at: z.union([z.string().datetime(), z.date()]),
+  lines: z.array(contractTemplateLineResponseSchema).optional(),
+});
+
+// ============================================================================
 // EXPORT TYPES FOR TYPESCRIPT
 // ============================================================================
+
+export type ContractTemplateListQuery = z.infer<typeof contractTemplateListQuerySchema>;
+export type UpdateContractTemplateLineData = z.infer<typeof updateContractTemplateLineSchema>;
+export type ContractTemplateLineResponse = z.infer<typeof contractTemplateLineResponseSchema>;
+export type ContractTemplateResponse = z.infer<typeof contractTemplateResponseSchema>;
 
 export type CreateContractLineData = z.infer<typeof createContractLineSchema>;
 export type UpdateContractLineData = z.infer<typeof updateContractLineSchema>;

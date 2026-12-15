@@ -24,6 +24,8 @@ const { getTemplate: authNoAccountFound } = require('../../migrations/utils/temp
 const { getTemplate: ticketCreated } = require('../../migrations/utils/templates/email/tickets/ticketCreated.cjs');
 const { getTemplate: ticketBoardCreated } = require('../../migrations/utils/templates/email/tickets/ticketBoardCreated.cjs');
 const { getTemplate: ticketBoardStatusEntered } = require('../../migrations/utils/templates/email/tickets/ticketBoardStatusEntered.cjs');
+const { getTemplate: ticketBoardCustomerReply } = require('../../migrations/utils/templates/email/tickets/ticketBoardCustomerReply.cjs');
+const { getTemplate: ticketBoardUnassignedEscalation } = require('../../migrations/utils/templates/email/tickets/ticketBoardUnassignedEscalation.cjs');
 const { getTemplate: ticketCreatedClient } = require('../../migrations/utils/templates/email/tickets/ticketCreatedClient.cjs');
 const { getTemplate: ticketAssigned } = require('../../migrations/utils/templates/email/tickets/ticketAssigned.cjs');
 const { getTemplate: ticketUpdated } = require('../../migrations/utils/templates/email/tickets/ticketUpdated.cjs');
@@ -88,6 +90,8 @@ const TEMPLATE_GETTERS = [
   ticketCreatedClient,
   ticketBoardCreated,
   ticketBoardStatusEntered,
+  ticketBoardCustomerReply,
+  ticketBoardUnassignedEscalation,
   ticketAssigned,
   ticketUpdated,
   ticketUpdatedClient,

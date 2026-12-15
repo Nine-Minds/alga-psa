@@ -9,6 +9,7 @@ export const SERVER_MAINTENANCE_JOBS = {
   projectDateReadiness: 'project-date-readiness',
   accountingSyncCycle: 'accounting-sync-cycle',
   huduAutoSync: 'hudu-auto-sync',
+  cleanupAiSessionKeys: 'cleanup-ai-session-keys',
   recoverFileUploads: 'recover-file-uploads',
   // Expires resumable document uploads past their expiry and aborts their provider write sessions.
   expireDocumentUploadSessions: 'expire-document-upload-sessions',
@@ -19,6 +20,9 @@ export const SERVER_MAINTENANCE_JOBS = {
   createClientContractLineCycles: 'create-client-contract-line-cycles',
   rmmPollingReconcile: 'rmm-polling-reconcile',
   generateRecurringTickets: 'generate-recurring-tickets',
+  boardUnassignedEscalationSweep: 'board-unassigned-escalation-sweep',
+  // Outbound AlgaPay sync engine (shared CE + EE; dark no-op when unconfigured or unconnected).
+  algapaySync: 'algapay-sync',
   // Registered by registerCoManagedUploadCleanup (gated on the `co-managed` capability); inert when it is off.
   coManagedUploadCleanup: 'co-managed-upload-cleanup',
 } as const;

@@ -74,7 +74,15 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
+import { featureFlags } from '@alga-psa/core/server';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
+import { recordAlgaPayFinalizationIntentInTx } from '../services/algapay/invoicePublishService';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
@@ -507,23 +515,8 @@ async function issueProjectDepositCreditsForInvoice(
       throw new Error(`Client ${invoice.client_id} not found`);
     }
 
-    const clientSettings = await tenantScopedTable(trx, tenant, 'client_billing_settings')
-      .where({ client_id: invoice.client_id })
-      .first();
-    const defaultSettings = await tenantScopedTable(trx, tenant, 'default_billing_settings')
-      .first();
-    const expirationDays = clientSettings?.credit_expiration_days
-      ?? defaultSettings?.credit_expiration_days;
-    const expirationEnabled = clientSettings?.enable_credit_expiration
-      ?? defaultSettings?.enable_credit_expiration
-      ?? true;
     const now = new Date().toISOString();
-    let expirationDate: string | null = null;
-    if (expirationEnabled && Number(expirationDays) > 0) {
-      const expiresAt = new Date(now);
-      expiresAt.setDate(expiresAt.getDate() + Number(expirationDays));
-      expirationDate = expiresAt.toISOString();
-    }
+    const expirationDate = (await resolveCreditExpirationDate(trx, tenant, invoice.client_id)) ?? null;
 
     const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
       .where({ client_id: invoice.client_id })
@@ -692,6 +685,8 @@ async function releaseRecurringServicePeriodInvoiceLinkageForInvoice(
 }
 
 export interface DraftInvoicePropertiesUpdateInput {
+  paymentTermId?: string | null;
+  restoreDueDate?: boolean;
   invoiceNumber: string;
   invoiceDate: string;
   /**
@@ -837,6 +832,18 @@ async function assertInvoiceEditableUnderLock(
   const { invoice, capability } = await inspectInvoiceEditable(conn, tenant, invoiceId, {
     forUpdate: true,
   });
+
+  if (invoice && invoice.status !== 'draft') {
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: conn as Knex.Transaction,
+      tenant,
+      invoiceId,
+      mutationKind: 'manual_item_edit',
+    });
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
+      throw expectedInvoiceActionError(algapayGuard.message);
+    }
+  }
 
   if (!invoice || !capability.editable) {
     throw expectedInvoiceActionError(capability.reason ?? 'Invoice cannot be modified');
@@ -1061,8 +1068,9 @@ export const updateDraftInvoiceProperties = withAuth(async (
       invoice_date: normalizedInvoiceDate,
       updated_at: currentDate,
     };
-    if (explicitDueDateProvided) {
+    if (explicitDueDateProvided && !invoice.payment_term_rule) {
       baseUpdate.due_date = normalizedDueDate ?? null;
+      baseUpdate.due_date_overridden = true;
     }
     if (explicitPaymentMethodProvided) {
       baseUpdate.payment_method = input.paymentMethod ?? null;
@@ -1094,7 +1102,8 @@ export const updateDraftInvoiceProperties = withAuth(async (
     // Written only once every guard above has passed: an expected error returns
     // from this callback, which commits rather than rolls back, so a rejected
     // edit must not have moved anything.
-    if (movesProfile) {
+    if (movesProfile || input.paymentTermId !== undefined ||
+        input.restoreDueDate || invoice.payment_term_rule) {
       const previousBillingProfileId = resolvedBillingProfileId;
       const profileChange = await applyDraftBillingProfileChange(trx, {
         tenant,
@@ -1102,26 +1111,34 @@ export const updateDraftInvoiceProperties = withAuth(async (
         clientId: invoice.client_id,
         invoiceDate: normalizedInvoiceDate,
         previousBillingProfileId,
-        requestedBillingProfileId: nextBillingProfileId,
+        requestedBillingProfileId: movesProfile ? nextBillingProfileId : undefined,
+        termChanges: {
+          existing: invoice,
+          dateChanged: normalizedInvoiceDate !== (invoice.invoice_date instanceof Date
+            ? invoice.invoice_date.toISOString() : String(invoice.invoice_date)).slice(0, 10),
+          selection: input.paymentTermId,
+          dueDate: explicitDueDateProvided ? normalizedDueDate ?? null : undefined,
+          restore: input.restoreDueDate,
+        },
         explicitDueDateProvided,
         explicitPaymentMethodProvided,
       });
 
-      const profileUpdate: Record<string, unknown> = {
-        billing_profile_id: profileChange.billingProfileId,
-      };
-      if (profileChange.dueDate !== undefined) {
-        profileUpdate.due_date = profileChange.dueDate;
-        resolvedDueDate = profileChange.dueDate;
+      const profileUpdate: Record<string, unknown> = { ...profileChange.termPatch };
+      if (movesProfile) profileUpdate.billing_profile_id = profileChange.billingProfileId;
+      if (profileChange.termPatch?.due_date !== undefined) {
+        resolvedDueDate = profileChange.termPatch.due_date;
       }
       if (profileChange.paymentMethod !== undefined) {
         profileUpdate.payment_method = profileChange.paymentMethod;
         resolvedPaymentMethod = profileChange.paymentMethod;
       }
 
-      await tenantScopedTable(trx, tenant, 'invoices')
-        .where({ invoice_id: invoiceId, tenant })
-        .update(profileUpdate);
+      if (Object.keys(profileUpdate).length) {
+        await tenantScopedTable(trx, tenant, 'invoices')
+          .where({ invoice_id: invoiceId, tenant })
+          .update(profileUpdate);
+      }
 
       resolvedBillingProfileId = profileChange.billingProfileId;
       if (!nextBillingProfileId) {
@@ -1135,6 +1152,9 @@ export const updateDraftInvoiceProperties = withAuth(async (
         .first('name');
       resolvedBillingProfileName = currentProfile?.name ?? null;
     }
+  }).catch((error: unknown) => {
+    if (!(error instanceof InvalidPaymentTermError)) throw error;
+    expectedError = actionError(error.message, 'msp/invoicing:manualInvoices.errors.INVALID_PAYMENT_TERM');
   });
 
   if (expectedError) {
@@ -1245,10 +1265,20 @@ export async function finalizeInvoiceWithKnex(
     throw error;
   }
 
+  // Evaluate the AlgaPay release flag before opening the finalization transaction so
+  // flag-off (the default) and unconnected installs perform zero extra DB work inside trx.
+  const algaPayFinalizationEnabled =
+    isAlgaPayConfigured() &&
+    (await featureFlags.isEnabled(ALGAPAY_FEATURE_FLAG, {
+      tenantId: tenant,
+      ...(userId ? { userId } : {}),
+    }));
+
   // Everything that is part of the finalize itself commits atomically here:
   // the status change, hour-block activation, prepayment / negative-total
-  // credit issuance and the audit row. Anything that can fail without
-  // invalidating the finalize runs after the commit (see runPostCommitStep).
+  // credit issuance, AlgaPay delegation/outbox intent (when enabled & eligible)
+  // and the audit row. Anything that can fail without invalidating the finalize
+  // runs after the commit (see runPostCommitStep).
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     // Check if invoice exists and is not already finalized
     invoice = await tenantScopedTable(trx, tenant, 'invoices')
@@ -1312,10 +1342,11 @@ export async function finalizeInvoiceWithKnex(
       .where({ invoice_id: invoiceId })
       .sum('amount as total')
       .first();
+    const netPaymentsTotal = parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0;
     derivedStatus = deriveInvoiceStatus({
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
-      totalPaid: parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0,
+      totalPaid: netPaymentsTotal,
       currentStatus: 'sent'
     });
 
@@ -1477,6 +1508,22 @@ export async function finalizeInvoiceWithKnex(
       };
 
       console.log(`Created credit of ${creditAmount} from negative invoice ${invoiceId} (${invoice.invoice_number})`);
+    }
+
+    // Atomically record one AlgaPay delegation intent + one outbox command for
+    // eligible positive finalized invoices (zero remote calls inside trx; rolls
+    // back with the invoice if anything later in this transaction fails).
+    if (algaPayFinalizationEnabled) {
+      await recordAlgaPayFinalizationIntentInTx({
+        trx,
+        tenant,
+        invoice: {
+          ...invoice,
+          status: derivedStatus,
+          finalized_at: finalizedAtValue,
+        },
+        totalPaid: netPaymentsTotal,
+      });
     }
 
     // Audit row in the same transaction: a failed audit rolls the finalize back.
@@ -1751,6 +1798,22 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    // Single canonical AlgaPay delegation guard: blocks on active attempt reservation or
+    // paid/collection_pending remote state; for actively delegated invoices, queues pending
+    // withdrawal and blocks unfinalize until revocation confirms (returning commits the
+    // queued withdrawal while leaving the invoice finalized).
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'unfinalize',
+      actorUserId: user.user_id,
+    });
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
+      expectedError = actionError(algapayGuard.message);
       return;
     }
 
@@ -2767,6 +2830,16 @@ export async function deleteInvoiceWithKnex(
     if (!invoice) {
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
+    }
+    const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'hard_delete',
+      actorUserId: userId,
+    });
+    if (isAlgaPayDelegationGuardBlocked(algapayDeleteGuard)) {
+      throw expectedInvoiceActionError(algapayDeleteGuard.message);
     }
     if (options.requireDraft) {
       if (invoice.finalized_at || invoice.status !== 'draft') {

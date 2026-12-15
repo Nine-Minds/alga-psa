@@ -10,6 +10,12 @@ import {
   providerLabelForSource,
   type PaymentSourceDescriptor,
 } from './payments/paymentSources';
+import {
+  AlgaPayDelegationMutationBlockedError,
+  findAlgaPayVoidBlocker,
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 
 /**
  * Local invoice-void primitive shared by the user-facing void action
@@ -19,7 +25,7 @@ import {
  * guards and the state change itself.
  */
 
-export type LocalVoidOutcome = { ok: true } | { ok: false; error: string };
+export type LocalVoidOutcome = { ok: true } | { ok: false; error: string; code?: string };
 
 export const CREDIT_ISSUANCE_TYPES = ['credit_issuance', 'credit_issuance_from_negative_invoice'] as const;
 
@@ -42,7 +48,11 @@ export function isCreditNoteInvoice(invoice: VoidableInvoiceRow): boolean {
 }
 
 /** Stable machine codes for a refused void. Recorded by the sync callers. */
-export type LocalVoidBlockerCode = 'payments_recorded' | 'credit_note_credit_applied';
+export type LocalVoidBlockerCode =
+  | 'payments_recorded'
+  | 'credit_note_credit_applied'
+  | 'active_attempt_reservation'
+  | 'remote_already_settled';
 
 export interface LocalVoidBlocker {
   code: LocalVoidBlockerCode;
@@ -169,6 +179,18 @@ export async function findLocalVoidBlocker(
     }
   }
 
+  const algapayBlocker = await findAlgaPayVoidBlocker(knex, tenant, invoiceId);
+  if (algapayBlocker) {
+    return {
+      code: algapayBlocker.code,
+      message: algapayBlocker.message,
+      messageKey:
+        algapayBlocker.code === 'active_attempt_reservation'
+          ? `${VOID_KEY_PREFIX}.activeAttemptReservation`
+          : `${VOID_KEY_PREFIX}.remoteAlreadySettled`,
+    };
+  }
+
   return null;
 }
 
@@ -197,6 +219,13 @@ export async function voidInvoiceLocally(
 ): Promise<LocalVoidOutcome> {
   const { invoice, lockedInvoice, reason, actorUserId, now } = params;
   const invoiceId = invoice.invoice_id;
+
+  // Authoritative read-only AlgaPay delegation blocker check under lock before
+  // touching hour blocks, credits, or invoices (no writes when blocked).
+  const algapayBlocker = await findAlgaPayVoidBlocker(trx, tenant, invoiceId, { forUpdate: true });
+  if (algapayBlocker) {
+    return { ok: false, error: algapayBlocker.message, code: algapayBlocker.code };
+  }
 
   // Hour blocks minted by this invoice: pending ones release, unused active
   // ones are voided, a used block refuses the void. Runs before any write.
@@ -269,6 +298,30 @@ export async function voidInvoiceLocally(
   await tenantDb(trx, tenant).table('invoices')
     .where({ invoice_id: invoiceId })
     .update({ status: 'cancelled', updated_at: now });
+
+  // Coordinate AlgaPay withdrawal atomically with the cancellation.
+  // Local writes (hour blocks, credits, invoice status) have already run in `trx`,
+  // so any unexpected guard refusal MUST throw to roll back the transaction atomically
+  // rather than returning `{ ok: false }` (which callers commit when not throwing).
+  const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+    trx,
+    tenant,
+    invoiceId,
+    mutationKind: 'void',
+    reason,
+    actorUserId,
+    now: new Date(now),
+  });
+  if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
+    throw new AlgaPayDelegationMutationBlockedError({
+      code: algapayGuard.code,
+      message: algapayGuard.message,
+      delegationId: algapayGuard.delegationId,
+      connectionId: algapayGuard.connectionId,
+      pendingRevocationQueued: algapayGuard.pendingRevocationQueued,
+      commandId: algapayGuard.commandId,
+    });
+  }
 
   // Terminal for this replenishment episode, but the invoice row survives:
   // keep the link and suppress scans until settlement or explicit deletion.
