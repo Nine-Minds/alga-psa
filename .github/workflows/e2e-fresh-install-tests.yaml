@@ -100,7 +100,8 @@ jobs:
           retention-days: 30
 
   build-images:
-    needs: [changes, browser-collection]
+    name: Candidate image (${{ matrix.service }})
+    needs: changes
     if: needs.changes.outputs.run_tests == 'true'
     # Pinned with production-browser: the candidate identity check compares
     # buildx's config digest against `docker image inspect` on the consumer,
@@ -383,6 +384,27 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # Release the browser runners once they have useful work. The final
+  # fresh-install gate still depends directly on the whole build matrix.
+  browser-start:
+    needs: [changes, browser-collection]
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/wait-for-candidate-images.mjs
+          sparse-checkout-cone-mode: false
+      - name: Wait for service images and server packaging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
+        run: node scripts/wait-for-candidate-images.mjs
+
   # One job definition, run once per shard. Every shard installs the same
   # candidate stack from the same images and then runs only the suites its
   # matrix entry names, so the suites that used to run back to back in one
@@ -394,7 +416,7 @@ jobs:
   # journey readiness under the name the browser-metrics layer matches.
   production-browser:
     name: Production ${{ matrix.lane }} (${{ matrix.edition }})
-    needs: [changes, browser-collection, build-images]
+    needs: [changes, browser-collection, browser-start]
     if: ${{ !cancelled() }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21, whose
@@ -407,6 +429,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -485,17 +508,17 @@ jobs:
       # Pulls are refused outside this namespace, whatever a build record says.
       E2E_REGISTRY_NAMESPACE: ${{ needs.changes.outputs.registry_namespace }}
     steps:
-      - name: Check build results
+      - name: Check browser prerequisites
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           RUN_TESTS: ${{ needs.changes.outputs.run_tests }}
           COLLECTION_RESULT: ${{ needs.browser-collection.result }}
-          BUILD_RESULT: ${{ needs.build-images.result }}
+          START_RESULT: ${{ needs.browser-start.result }}
         run: |
           test "$CHANGES_RESULT" = success
           if [ "$RUN_TESTS" = true ]; then
             test "$COLLECTION_RESULT" = success
-            test "$BUILD_RESULT" = success
+            test "$START_RESULT" = success
           else
             echo "No application files were modified; skipping fresh-install tests."
           fi
@@ -729,6 +752,7 @@ jobs:
         id: candidate_images
         if: steps.install_docker_compose.outcome == 'success'
         env:
+          GH_TOKEN: ${{ github.token }}
           WORKSPACE_DEPENDENCIES: ${{ steps.shard.outputs.workspace_dependencies }}
           IMAGE_DIRECTORY: ${{ runner.temp }}/fresh-install-images
           BUILD_RECORD_DIRECTORY: ${{ runner.temp }}/fresh-install-build-records
@@ -736,6 +760,9 @@ jobs:
           EDITION: ${{ matrix.edition }}
           E2E_EDITION: ${{ matrix.edition }}
         run: |
+          # Only the late-record reader uses the Actions token.
+          record_token="$GH_TOKEN"
+          unset GH_TOKEN
           node e2e-tests/harness/create-calendar-callback-tls.mjs "$RUNNER_TEMP/calendar-callback-tls"
           export E2E_CALLBACK_TLS_DIR="$RUNNER_TEMP/calendar-callback-tls"
           echo "E2E_CALLBACK_TLS_DIR=$E2E_CALLBACK_TLS_DIR" >> "$GITHUB_ENV"
@@ -755,6 +782,11 @@ jobs:
             record="$BUILD_RECORD_DIRECTORY/$service-build.json"
             receipt="$RUNNER_TEMP/verified-$service.json"
             if [ "$IMAGE_TRANSPORT" = registry ]; then
+              # The server can still be publishing when the service pulls
+              # start. Fetch the exact record concurrently with those pulls.
+              if [ "$service" = "$SERVER_ARCHIVE" ] && [ ! -f "$record" ]; then
+                GH_TOKEN="$record_token" node scripts/wait-for-candidate-images.mjs "$service"
+              fi
               # Pull the digest the build job recorded, from this repository's
               # candidate namespace only, then give it the name Compose expects.
               reference=$(jq -r '.registry.reference' "$record")
