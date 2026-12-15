@@ -10,6 +10,7 @@ import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
+import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
   type ReconciliationPlanResult,
@@ -97,8 +98,8 @@ export class MigrationPlanner {
     let serviceMatched = 0;
     // External imports have no reviewed book or effective date. Preserve
     // the prices for separate review without publishing them on apply.
-    const external = ['connectwise-psa', 'nable-msp-manager'].includes(job.source_system);
-    if (external && !job.price_book_id && !stagedCounts.services && stagedCounts.catalog_prices) {
+    const { external, deferPrices } = catalogImportPolicy(job, new Set(Object.keys(stagedCounts)));
+    if (deferPrices) {
       const deferred = await db.table('migration_staged_records')
         .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'new' })
         .update({ planned_outcome: 'skipped' });

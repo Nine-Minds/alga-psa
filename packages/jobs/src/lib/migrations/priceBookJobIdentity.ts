@@ -10,6 +10,21 @@ export interface PriceBookJobRow {
   configuration: unknown;
 }
 
+/** Decide before preflight, when the job has staged types but no planned outcomes. */
+export function catalogImportPolicy(
+  job: { source_system: string | null; price_book_id: string | null },
+  stagedTypes: ReadonlySet<string>,
+) {
+  const external = job.source_system === 'connectwise-psa' || job.source_system === 'nable-msp-manager';
+  const hasBookOrServices = Boolean(job.price_book_id) || stagedTypes.has('services');
+  const hasPrices = stagedTypes.has('catalog_prices');
+  return {
+    external,
+    hasCatalogImports: hasBookOrServices || hasPrices,
+    deferPrices: external && !hasBookOrServices && hasPrices,
+  };
+}
+
 /** The immutable migration_jobs columns are authoritative for pricebook identity. */
 export async function configurationForPriceBookJob(
   trx: Knex | Knex.Transaction,

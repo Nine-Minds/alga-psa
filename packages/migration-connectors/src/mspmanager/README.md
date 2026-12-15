@@ -211,7 +211,8 @@ it does not invent a timestamp when an export omits one.
 - `ServiceItemRates` maps `ServiceItemRateId`, `RateName` and `Rate` to named
   service prices. The pull reads the collection via `ServiceItems?$expand=ServiceItemRates`.
   Uploads may include `Currency` (ISO code). Otherwise configure the tenant currency.
-  Download prices in preflight for separate price-book review.
+  The import skips rates even when Price Books is enabled. Download the rates
+  in preflight and review them separately in Price Books if available.
 - `TicketTimeEntriesView` includes `TicketTimeEntryId`, `TicketId`, `UserId`,
   `StartTime`, `EndTime`, `TimeActualHrs`, `Description` and `IsBilled`.
   Configure maps technicians identified through Users to active MSP users.

@@ -124,5 +124,7 @@ are preserved into each record's `extension_json`).
 The pull checks the SQL column names before copying. Products and agreements are
 complete. Time and attachment metadata follow the selected tickets, including
 board exclusions. For monetary values, supply an ISO `Currency` or configure the
-tenant currency. Download prices in preflight for separate price-book review.
+tenant currency. Creating new products requires `service:create`. The import
+skips unit prices even when Price Books is enabled. Download the prices in
+preflight and review them separately in Price Books if available.
 Invoices, agreement additions and billing assignments stay in ConnectWise.

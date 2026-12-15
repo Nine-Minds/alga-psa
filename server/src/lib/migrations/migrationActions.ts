@@ -8,7 +8,7 @@ import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
 import { unparseCSV } from '../utils/csvParser';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
@@ -79,24 +79,29 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job || migrationTargetPolicies(job)) return;
   const db = tenantDb(dbConn.knex, tenant);
-  const hasServiceImports = Boolean(await db.table('migration_staged_records')
-    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices']).first('migration_staged_record_id'));
+  const stagedTypes = new Set<string>((await db.table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products'])
+    .distinct('entity_type')).map(row => String(row.entity_type)));
   await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  if (!job.price_book_id && !hasServiceImports) return;
+  const { hasCatalogImports, deferPrices } = catalogImportPolicy(job, stagedTypes);
+  if (!hasCatalogImports || (deferPrices && !applying)) return;
   const user = await getCurrentUser();
-  if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
-    throw new Error('Price books are not enabled for this account.');
+  if (!user) throw new Error('No authenticated user found');
+  if (!deferPrices) {
+    if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
+      throw new Error('Price books are not enabled for this account.');
+    }
+    if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+    if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+    if (!applying) return;
+    if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
+      throw new Error('Permission denied: service:update is required for price book imports.');
+    }
   }
-  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
-  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
-  if (!applying) return;
-  const stagedTypes = new Set((await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
-  if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
-    throw new Error('Permission denied: service:update is required for price book imports.');
-  }
+  // A deferred price never updates a rate, but its product may still be new.
   const reports = new MigrationReportService(dbConn.knex, tenant);
   const [plan, preflight] = await Promise.all([
-    (job.price_book_id || hasServiceImports)
+    !deferPrices
       ? reports.getCatalogPricePlan(migrationJobId)
       : Promise.resolve(null),
     reports.getPreflightReport(migrationJobId),
@@ -936,7 +941,9 @@ export async function getMigrationReportCsv(
     if (!report?.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')) return '';
     const prices = await db.table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'skipped' })
-      .whereNull('planned_match_key').orderBy('package_record_id').select('payload');
+      .whereNull('planned_match_key')
+      .whereRaw("conflict_resolution->>'action' IS DISTINCT FROM ?", ['skip'])
+      .orderBy('package_record_id').select('payload');
     return unparseCSV(prices.map(row => {
       const item = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
       const extension = JSON.parse(item.extension_json || '{}');

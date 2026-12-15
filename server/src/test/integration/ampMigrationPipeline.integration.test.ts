@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
+import { featureFlags } from '@alga-psa/core/server';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
@@ -35,7 +36,10 @@ import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alg
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
-import { getMigrationReportCsv, loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
+import {
+  executeMigrationJob, getMigrationJobDetails, getMigrationReportCsv, loadMigrationConfigurationOptions,
+  preflightMigrationJob, saveMigrationConfiguration,
+} from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationDomainApplier';
 import { ENTITY_APPLIERS } from '../../lib/migrations/appliers/entityAppliers';
@@ -686,32 +690,88 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
-  it('keeps external prices available for separate review and reports attachment exclusions', async () => {
+  it.each(['nable-msp-manager', 'connectwise-psa'])('defers %s prices without Price Books and reports attachment exclusions', async source => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
+    const product = source === 'connectwise-psa';
     const packagePath = path.join(packageDir, 'external-prices.amp');
-    buildSamplePackage(packagePath, { source_system: 'nable-msp-manager' }, {
+    const ns = { external_identifier_namespace: source };
+    const configuration = fullConfiguration(fixture);
+    if (product) {
+      const id = uuidv4();
+      await tenantTable(tenantId, 'service_types').insert({ tenant: tenantId, id, name: 'Hardware', is_active: true });
+      configuration.products = { serviceTypeId: id };
+    }
+    buildSamplePackage(packagePath, { source_system: source }, {
       ...legacySampleRows(),
-      catalog_prices: [{ package_record_id: 'price', source_record_id: '1', external_identifier_namespace: 'msp',
-        name: 'Travel', item_kind: 'service', rate_minor: 1250, currency: 'EUR' }],
+      products: product ? [{ ...ns, package_record_id: 'router', source_record_id: '1', name: 'Router', sku: 'RTR', cost_currency: 'EUR' }] : [],
+      catalog_prices: [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
+        ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
+          : { name: 'Travel', item_kind: 'service' as const }) }],
       exclusions: [{ package_record_id: 'attachment-1', entity_type: 'tickets', entity_package_record_id: 'ticket-1001',
         reason: 'attachment_unreadable', detail: 'Ticket 1001 — report.txt (100 bytes)' }],
     });
-    const job = await stageAndConfigure(fixture, packagePath);
-    const plan = await new MigrationPlanner(db, tenantId).preflight(job);
-    expect(plan.state).toBe('ready');
-    expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
+    const job = await createJob(fixture);
+    await new MigrationStager(db, tenantId).stage(job, packagePath);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage']);
+    vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect((await getMigrationJobDetails(job)).state).toBe('needs_configuration');
+        await saveMigrationConfiguration(job, configuration);
+        const plan = await preflightMigrationJob(job);
+        expect(plan.state).toBe('ready');
+        expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
+        expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+        expect(await getMigrationReportCsv(job, 'exclusions')).toContain('report.txt (100 bytes)');
+        const applier = new MigrationDomainApplier(db, tenantId);
+        if (product) {
+          await expect(executeMigrationJob(job)).rejects.toThrow(/service:create/);
+          await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/service:create/);
+          permissionGrants.allowed.add('service:create');
+        }
+        // Exercise execute authorization without scheduling a runner.
+        await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job }).update({ state: 'applying' });
+        await expect(executeMigrationJob(job)).rejects.toThrow(/Only a ready job/);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: 1, failed: 0 });
+        expect(await tenantTable(tenantId, 'service_prices').where({ rate: 1250 })).toHaveLength(0);
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped' }).first();
+        expect(JSON.stringify(skipped.warnings)).toContain('CATALOG_PRICES_DEFERRED');
+      });
+    } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
+  it('keeps ordinary price imports gated and distinguishes an operator skip from deferral', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const job = await stageAndConfigure(fixture, buildPackage('ordinary-prices', {
+      catalog_prices: [{ package_record_id: 'price', source_record_id: '1', external_identifier_namespace: 'ordinary',
+        name: 'Travel', item_kind: 'service', rate_minor: 1250, currency: 'EUR' }],
+    }));
+    await tenantTable(tenantId, 'migration_staged_records').where({ migration_job_id: job })
+      .update({ planned_outcome: 'skipped', conflict_resolution: JSON.stringify({ action: 'skip' }) });
     const previous = permissionGrants.allowed;
     sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
     permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage', 'billing:read', 'service:update']);
+    const applier = new MigrationDomainApplier(db, tenantId);
     try {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
       await runWithTenant(tenantId, async () => {
-        expect(await getMigrationReportCsv(job, 'prices')).toContain('service,,Travel,12.50,EUR');
-        expect(await getMigrationReportCsv(job, 'exclusions')).toContain('report.txt (100 bytes)');
-        expect(await new MigrationDomainApplier(db, tenantId).applyJob(job, ownerUserId))
-          .toMatchObject({ created: 6, skipped: 1, failed: 0 });
+        await expect(getMigrationJobDetails(job)).rejects.toThrow(/Price books are not enabled/);
+        await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/Price books are not enabled/);
+        vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ skipped: 1, failed: 0 });
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job }).first();
+        expect(JSON.stringify(skipped.warnings)).not.toContain('CATALOG_PRICES_DEFERRED');
       });
     } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
       sessionUser.value = null;
       permissionGrants.allowed = previous;
     }
