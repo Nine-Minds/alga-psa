@@ -485,7 +485,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               disabled={busyAction === 'withdraw'}
               onClick={() => setWithdrawDialogOpen(false)}
             >
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="algapay-delegation-withdraw-confirm"
@@ -542,7 +542,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               disabled={busyAction === 'reconcile'}
               onClick={() => setReconcileDialogOpen(false)}
             >
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button
               id="algapay-delegation-reconcile-confirm"
