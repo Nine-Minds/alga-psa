@@ -16,6 +16,7 @@ import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/ap
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { buildUnifiedTicketTimeline } from '@alga-psa/shared/lib/ticketActivity';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertPriceBookSpreadsheet, convertSpreadsheets, inferPriceBookMapping, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
@@ -719,7 +720,7 @@ describe('AMP migration pipeline integration', () => {
   it.each([
     { starts_on: '2025-02-03', ends_on: '2027-02-03' },
     { starts_on: null, ends_on: null },
-  ])('stages draft agreements ($starts_on) and operational work and skips unmapped technicians', async ({ starts_on, ends_on }) => {
+  ])('stages draft agreements ($starts_on) and nonbillable MSP work and skips unmapped technicians', async ({ starts_on, ends_on }) => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
     const rows = legacySampleRows();
@@ -729,7 +730,7 @@ describe('AMP migration pipeline integration', () => {
       starts_on, ends_on }];
     rows.time_entries = ['tech', 'unmapped'].map(key => ({
       ...identity, package_record_id: key, source_record_id: key, technician_external_identifier: key,
-      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1,
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1, notes: 'Internal MSP notes',
     }));
     const job = await stageAndConfigure(fixture, buildPackage('external-support', rows));
     const options = await loadMigrationConfigurationOptions(tenantDb(db, tenantId), db, job, tenantId);
@@ -776,7 +777,14 @@ describe('AMP migration pipeline integration', () => {
     const ticket = await tenantTable(tenantId, 'tickets').first();
     const work = await tenantTable(tenantId, 'time_entries');
     expect(work).toMatchObject([{ user_id: ownerUserId, work_item_id: ticket.ticket_id, work_item_type: 'ticket',
-      billing_mode: 'operational', billable_duration: 0, service_id: null }]);
+      billing_mode: 'commercial', billable_duration: 0, service_id: null, time_sheet_id: null, contract_line_id: null }]);
+    const timeline = (operationalTimeOnly: boolean) => buildUnifiedTicketTimeline(db, tenantId, ticket.ticket_id, {
+      includeTimeEntries: true, operationalTimeOnly,
+    });
+    expect((await timeline(false)).filter(row => row.type === 'time_entry')).toMatchObject([
+      { timeEntry: { user_id: ownerUserId, notes: 'Internal MSP notes', billable_duration: 0 } },
+    ]);
+    expect((await timeline(true)).filter(row => row.type === 'time_entry')).toEqual([]);
     expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
   });
 

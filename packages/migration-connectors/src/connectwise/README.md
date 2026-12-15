@@ -114,7 +114,8 @@ are preserved into each record's `extension_json`).
 - `time_entries.csv` uses `Time_RecID`, `SR_Service_RecID`, `Member_RecID`,
   `Member_Email`, `Member_Name`, `Time_Start_UTC`, `Time_End_UTC`, `Hours_Actual`,
   `Notes` and `Billable_Flag`. Map technicians to active MSP users in Configure.
-  Unmapped work is skipped. All imported time is operational and nonbillable.
+  Unmapped work is skipped. Imported time is nonbillable MSP history. Client-side
+  technicians cannot see these entries or their notes.
 - `attachments.csv` uses `Doc_Attach_RecID`, `SR_Service_RecID`, `File_Name` and
   `File_Size` (bytes). SQL has no access to the file store. Each readable metadata
   row creates an `attachment_unreadable` exclusion naming the ticket, file and size.

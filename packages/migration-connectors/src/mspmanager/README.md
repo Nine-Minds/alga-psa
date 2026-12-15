@@ -215,7 +215,8 @@ it does not invent a timestamp when an export omits one.
 - `TicketTimeEntriesView` includes `TicketTimeEntryId`, `TicketId`, `UserId`,
   `StartTime`, `EndTime`, `TimeActualHrs`, `Description` and `IsBilled`.
   Configure maps technicians identified through Users to active MSP users.
-  Unmapped work is skipped. All imported time is operational and nonbillable.
+  Unmapped work is skipped. Imported time is nonbillable MSP history. Client-side
+  technicians cannot see these entries or their notes.
 - `TicketsAttachments` supplies `TicketAttachmentId`, `TicketId`, `FileName`
   and `Size` in bytes. Each available row creates an `attachment_unreadable`
   exclusion naming the ticket, file and size. The API provides no file contents.

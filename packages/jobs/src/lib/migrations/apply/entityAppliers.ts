@@ -2812,7 +2812,9 @@ export class TimeEntryMigrationApplier implements EntityApplier {
     await db.table('time_entries').insert({
       tenant: context.tenant, entry_id: id, user_id: userId, work_item_type: 'ticket', work_item_id: ticket,
       start_time: record.starts_at, end_time: end, work_date: record.starts_at.slice(0, 10), work_timezone: 'UTC',
-      notes: record.notes ?? null, billing_mode: 'operational', billable_duration: 0, service_id: null,
+      // Operational time is visible to client-side seat technicians. Keep MSP
+      // history on the staff side even when the source marked it billable.
+      notes: record.notes ?? null, billing_mode: 'commercial', billable_duration: 0, service_id: null,
     });
     return { targetEntityType: this.targetEntityType, targetEntityId: id };
   }
