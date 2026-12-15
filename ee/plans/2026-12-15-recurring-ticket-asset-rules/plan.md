@@ -10,8 +10,8 @@ AlgaPSA ships this as part of the recurring-ticket feature; nothing in it is pro
 ## 1. What a rule is
 
 One validated condition set, AND-ed, never free-form SQL. The schema and the query are the shared
-asset-condition module `shared/lib/assets/` that the `assets.find` workflow action owns — this card only
-consumes it, so a workflow and a schedule answer "which devices match?" identically.
+asset-condition module `shared/lib/assets/` that the `assets.find` workflow action owns, so a workflow
+and a schedule answer "which devices match?" identically.
 
 Conditions (`assetConditionsSchema`): `pending_patches_at_least`, `has_failed_patches`, `agent_status`,
 `not_seen_for_days`, `last_reboot_older_than_days`, `warranty_ends_within_days`,
@@ -33,6 +33,30 @@ Deliberately absent:
 - **`client_id` on the stored rule.** The rule is definition-level and evaluated per client of the
   schedule, so the client is supplied at generation time, not stored.
 
+### What this card added to the shared module, and why
+
+The sibling card owns `shared/lib/assets/`. This card was planned as a pure consumer of it; it is not
+quite one, and the deviation is named here rather than left for a reader to find in the diff:
+
+- **`shared/lib/assets/assetConditionsSchema.ts`** — the client-safe half, split out of
+  `assetConditions.ts`. The schedule editor parses `recurringTicketDefinitionInputSchema` in the
+  browser, and that schema embeds the condition schema; `assetConditions.ts` binds the query and so
+  imports `@alga-psa/db`, which a browser bundle cannot carry. `assetConditions.ts` re-exports every
+  name it moved, so existing importers — the sibling's included — see no change. One `shared/package.json`
+  export and one tsup entry come with it.
+- **`formatAssetConditionSummary`** — the per-asset summary line the amended plan expects from the
+  module, taking an optional translate function. The generated ticket's comment and the editor's
+  preview must print the same line in two different places (a worker with a tenant locale, a browser
+  with the viewer's), so the formatter has to be shared rather than written twice.
+- **`assetConditionSignalFields`** — which signals a given condition set selected on. Both callers need
+  it: the comment prints only the readings the rule matched on, and the preview refuses to list a device
+  whose matching signal the caller may not read.
+
+Both are extensions of the shared module, never a fork: nothing in `packages/tickets` re-implements
+matching or formatting. Follow-up for whoever touches either card next: `assets.find` still formats its
+own device line inline (`shared/workflow/.../assets.ts`), so the two should converge on
+`formatAssetConditionSummary` — one device line, one wording, one set of translations.
+
 ## 2. Where it lives
 
 - `recurring_ticket_definitions.asset_rule` (jsonb, null = no rule) and
@@ -40,11 +64,15 @@ Deliberately absent:
   `server/migrations/20261215120000_add_recurring_ticket_asset_rule.cjs`: two metadata-only column adds on
   an already tenant-distributed Citus table, guarded by `hasColumn` + `IF NOT EXISTS`, no new table, no
   RLS, no backfill. A definition without a rule behaves exactly as before.
-- The per-client fixed `asset_ids` list is unchanged. **Combination is a de-duplicated union**, capped at
-  500 links — the same cap the fixed list already carries. The fixed list is a human's deliberate choice,
-  so it keeps its place if the cap bites; the rule's devices fill the rest.
+- The per-client fixed `asset_ids` list is unchanged. **Combination is a de-duplicated union**, and the
+  500-link cap is the rule's: the fixed list is a human's deliberate choice and is linked whole, so a
+  schedule that never had a rule links exactly what it always did, and the rule's matches fill whatever
+  room is left under the cap.
 - `skip_when_no_matching_assets` requires a rule: without one nothing is ever matched, so every
-  occurrence would skip. The definition schema refuses the pair.
+  occurrence would skip. The definition schema refuses the pair, with a localized message key.
+- The skip is the **rule's** verdict, not the ticket's: an occurrence is skipped when the rule matches
+  nothing even for a client whose fixed asset list is not empty. Anything else would make the flag mean
+  something different for each client on the same schedule. The editor's help text says so.
 
 ## 3. Generation
 
@@ -83,10 +111,15 @@ Tests inject a pass-through.
 `packages/tickets/src/components/recurring/`:
 
 - `AssetRuleBuilder` — one row per condition: a checkbox that adds or removes the key (never a neutral
-  value), then its input. Agent statuses and asset type names are read from the `msp/assets` pack, which
-  already names them in every locale; a custom type the pack does not name shows its slug.
-- `RecurringTicketEditor` — an "Assets" card with the builder, the skip-when-none toggle, and a
-  tenant-wide live preview. The card is behind the asset seam, so AlgaDesk (no assets) never shows it.
+  value), then its input. Agent statuses are read from the `msp/assets` pack, which already names them in
+  every locale. Asset types are **not** scanned from the `assets` table: they come from the tenant's
+  asset-type registry through a new `renderAssetTypePicker` cross-feature seam (the tickets package may
+  not import assets), so a custom type is named here exactly as it is on every asset screen and a
+  registered type with no device yet is still selectable.
+- `RecurringTicketEditor` — an "Assets" card with the builder, the skip-when-none toggle, and a live
+  preview. That preview counts across every client, not only the clients on the schedule, and says so
+  under the count; the per-client counts live in the Clients section. The card is behind the asset seam,
+  so AlgaDesk (no assets) never shows it.
 - `RecurringClientsSection` — "Devices matching now: N" per client, expandable to the same device lines
   the ticket will carry, formatted in the viewer's locale with the shared formatter.
 - `recurringUi.describeOccurrenceReason` — `no_matching_assets` and the `invalid_asset_rule:` prefix.
@@ -106,6 +139,11 @@ Generation is not narrowed: it runs as the system, with no actor to decide for. 
 preview can show fewer devices than the schedule will link**. The clients section says this on the card
 ("You only see devices you may read"); it is the same asymmetry every scheduled job has.
 
+It also decides what the count may claim. The number is of devices this caller may read, while the
+truncation flag belongs to the capped read underneath it, so a truncated preview promises a floor — "at
+least N, and more match than this preview lists" — and never "more than N": for a narrowed caller, N can
+be every device they are allowed to see.
+
 ## 5. API and MCP
 
 `recurringTicketDefinitionInputSchema` is registered directly with the OpenAPI registry
@@ -116,8 +154,8 @@ regenerated both specs, both MCP registries and the pseudo-locales.
 ## 6. Tests
 
 - `definitionInput.test.ts` — defaults, round-trip of a full rule, empty rule accepted, skip-without-rule
-  refused, unknown/out-of-range conditions refused, and that the schema still exposes `.shape` (the
-  OpenAPI registration walks it).
+  refused with its localized message key, unknown/out-of-range conditions refused, and that the schema
+  still exposes `.shape` (the OpenAPI registration walks it).
 - `assetRule.test.ts` — the condition/scope split, including the null client the editor previews with.
 - `assetRuleComment.test.ts` — line composition, the 50-line cap and "and N more", the truncation note,
   the matched-but-not-linked block and its share of the line budget, reporting only the matched signals,
@@ -130,7 +168,14 @@ regenerated both specs, both MCP registries and the pseudo-locales.
 - `recurringTicketsApiMcp.contract.test.ts` — the published body carries the rule with its full condition
   set and the skip flag.
 - `AssetRuleBuilder.render.test.tsx` — every condition row present, keys added and dropped, other
-  conditions preserved, the type scope hidden when the tenant offers no types.
+  conditions preserved, the type scope driven through the seam and hidden where no asset seam supplies
+  one.
+- `recurringUi.test.ts` — the two new occurrence reasons, including that `invalid_asset_rule:` keeps the
+  detail the generator recorded and drops the prefix.
+- `MspRecurringTickets.productBoundary.test.ts` — both asset seams supplied for PSA, neither for
+  AlgaDesk.
+- `itilReviewCategoryMutations.test.ts` — its SQLite definition fixture carries the two new columns, so
+  the create action's column set stays checked against a table that has them.
 
 Rule-matching semantics (NULL handling, the OS+software patch split, the out-of-service scope) are the
 shared module's own suites and are not duplicated here.
