@@ -2099,7 +2099,8 @@
       "removeDocuments": "Toegang geweier. U kan nie dokumente van bates verwyder nie.",
       "readAssetStatuses": "Toegang geweier. U kan nie batestatusse lees nie.",
       "manageAssetStatuses": "Toegang geweier. U kan nie batestatusse bestuur nie.",
-      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie."
+      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie.",
+      "readCheckouts": "Toestemming geweier: kan nie uitreikings lees nie"
     },
     "asset": {
       "tagAlreadyExists": "Hierdie bate-etiket is reeds in gebruik of gereserveer. Skandeer dit om die bestaande bate te vind of voer ’n ander etiket in.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Vanuit voorbereiding geïnstalleer",
       "staging_released": "Uit voorbereiding vrygestel"
     }
+  },
+  "checkoutLedger": {
+    "title": "Uitreikings",
+    "description": "Alle uitreikings van bates, lisensies en voorraad: wie wat het, wanneer dit terugbesorg moet word en of dit aanvaar is.",
+    "filters": {
+      "itemKind": "Artikelsoort",
+      "holderKind": "Houersoort",
+      "client": "Kliënt",
+      "status": "Status",
+      "acceptance": "Aanvaarding",
+      "from": "Uitgereik vanaf",
+      "to": "Uitgereik tot",
+      "clear": "Maak filters skoon",
+      "allItemKinds": "Alle itemsoorte",
+      "allHolderKinds": "Alle houersoorte",
+      "allClients": "Alle kliënte",
+      "allStatuses": "Alle statusse",
+      "allAcceptance": "Alle aanvaardingstoestande"
+    },
+    "itemKinds": {
+      "asset": "Bate",
+      "license": "Lisensie",
+      "product": "Produk"
+    },
+    "statuses": {
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Houer",
+      "client": "Kliënt",
+      "checkedOut": "Uitgereik",
+      "due": "Verval",
+      "checkedIn": "Teruggeneem",
+      "acceptance": "Aanvaarding",
+      "source": "Bron",
+      "note": "Nota",
+      "quantity": "Hoeveelheid",
+      "checkedOutBy": "Uitgereik deur"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nog geen uitreikings is aangeteken nie.",
+    "emptyFiltered": "Geen uitreikings stem met hierdie filters ooreen nie.",
+    "loading": "Laai tans uitreikings…",
+    "loadError": "Kan nie die uitreikingsregister laai nie.",
+    "exportFailed": "Kan nie die uitreikingsregister uitvoer nie.",
+    "exportTruncated": "Slegs die eerste {{cap}} van {{total}} uitreikings is uitgevoer. Vernou die filters om die res uit te voer."
   }
 }

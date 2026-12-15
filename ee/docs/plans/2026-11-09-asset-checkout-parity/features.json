@@ -553,7 +553,7 @@
   {
     "id": "F068",
     "description": "Assets > Checkouts ledger screen with filters (item kind, holder kind, client, open/overdue/closed, acceptance, date range)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -561,7 +561,7 @@
   {
     "id": "F069",
     "description": "Checkout ledger CSV export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
