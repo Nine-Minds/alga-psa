@@ -1,6 +1,6 @@
 'use server'
 
-import type { IClient, IClientWithLocation, IContact, IInteraction } from '@alga-psa/types';
+import type { IClient, IClientWithLocation, IContact, IInteraction, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
@@ -28,6 +28,15 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { buildContactListSearchQuery } from '../lib/listSearchSql';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import {
+  groupContactTags,
+  matchesContactListText,
+  type ContactListFilters,
+  type ContactListPage,
+  type ContactListQuery,
+} from '../lib/contactListQuery';
+import { loadListTagMappings } from '../lib/listTagSeed';
+import { phoneSearchDigits } from '../lib/contactSearchMatch';
 
 type QueryActionUser = {
   user_id: string;
@@ -456,6 +465,72 @@ export const getAllContacts = withAuth(async (
   sortBy: string = 'full_name',
   sortDirection: 'asc' | 'desc' = 'asc'
 ): Promise<IContact[]> => {
+  return (await readContactList(user, tenant, { status, sortBy, sortDirection })).contacts;
+});
+
+export const getContactsListPage = withAuth(async (
+  user,
+  { tenant },
+  query: ContactListQuery,
+): Promise<ContactListPage> => {
+  const pageSize = Number.isSafeInteger(query.pageSize) && query.pageSize > 0
+    ? Math.min(query.pageSize, 100)
+    : 10;
+  const page = Number.isSafeInteger(query.page) && query.page > 0 ? query.page : 1;
+  return readContactList(user, tenant, query, { page, pageSize });
+});
+
+export const getContactListOutput = withAuth(async (
+  user,
+  { tenant },
+  query: ContactListFilters,
+): Promise<ContactListPage> => readContactList(user, tenant, query, 'output'));
+
+type ContactListIdentity = Pick<IContact, 'contact_name_id' | 'full_name'>;
+
+async function matchContactListIdentities(
+  trx: Knex.Transaction,
+  tenant: string,
+  scopedContacts: Knex.QueryBuilder,
+  search: string,
+  indexedMatches: Promise<Set<string>>,
+): Promise<ContactListIdentity[]> {
+  const needle = search.toLowerCase();
+  const digits = phoneSearchDigits(search);
+  const [contacts, clients, additionalEmails, phones, matches] = await Promise.all([
+    scopedContacts.clone().select<Array<Pick<IContact, 'contact_name_id' | 'full_name' | 'email' | 'notes' | 'client_id'>>>(
+      ['contact_name_id', 'full_name', 'email', 'notes', 'client_id'],
+    ),
+    tenantScopedTable(trx, 'clients', tenant).select<Array<Pick<IClient, 'client_id' | 'client_name'>>>(
+      ['client_id', 'client_name'],
+    ),
+    tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
+      .select<Array<{ contact_name_id: string; email_address: string }>>(['contact_name_id', 'email_address']),
+    digits ? tenantScopedTable(trx, 'contact_phone_numbers', tenant)
+      .distinct<Array<{ contact_name_id: string }>>(['contact_name_id'])
+      .whereRaw("strpos(regexp_replace(phone_number, '[^0-9]+', '', 'g'), ?) > 0", [digits]) : [],
+    indexedMatches,
+  ]);
+
+  const matchingClients = new Set(clients.filter((client) => client.client_name.toLowerCase().includes(needle))
+    .map((client) => client.client_id));
+  for (const { contact_name_id, email_address } of additionalEmails) {
+    if (email_address.toLowerCase().includes(needle)) matches.add(contact_name_id);
+  }
+  for (const { contact_name_id } of phones) matches.add(contact_name_id);
+  return contacts.filter((contact) => matches.has(contact.contact_name_id)
+    || contact.full_name.toLowerCase().includes(needle)
+    || contact.email?.toLowerCase().includes(needle)
+    || contact.notes?.toLowerCase().includes(needle)
+    || (contact.client_id && matchingClients.has(contact.client_id)));
+}
+
+async function readContactList(
+  user: IUserWithRoles,
+  tenant: string,
+  { status, sortBy, sortDirection, search, tags }: ContactListFilters,
+  mode?: { page: number; pageSize: number } | 'output',
+): Promise<ContactListPage> {
   await assertMspPermissionForAction(user, 'contact', 'read', 'Permission denied: Cannot read contacts');
 
   const { knex: db } = await createTenantKnex();
@@ -471,7 +546,16 @@ export const getAllContacts = withAuth(async (
 
     console.log('[getAllContacts] Fetching contacts with status:', status, 'for tenant:', tenant);
 
-    let contacts: any[] = [];
+    const searchText = search?.trim();
+    // The index query is permission-gated. If it is unavailable, direct matches still work.
+    const indexedMatches = searchText
+      ? searchContactListIds(searchText).then((ids) => new Set(ids)).catch((error) => {
+        console.error('Error loading indexed contact matches:', error);
+        return new Set<string>();
+      })
+      : Promise.resolve(new Set<string>());
+    let contacts: IContact[];
+    let selectedPage: { totalCount: number; page: number } | undefined;
     try {
       contacts = await withTransaction(db, async (trx: Knex.Transaction) => {
         const dbSortBy = safeSortBy === 'client_name'
@@ -479,20 +563,51 @@ export const getAllContacts = withAuth(async (
           : CONTACT_SORT_COLUMNS_ALIASED[safeSortBy as keyof typeof CONTACT_SORT_COLUMNS_ALIASED] || 'full_name';
 
         const contactScope = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
-        const fetchedContacts = await contactScope.apply(tenantScopedTable(trx, 'contacts', tenant))
-          .select('*')
+        const scopedContacts = contactScope.apply(tenantScopedTable(trx, 'contacts', tenant))
           .modify(function (queryBuilder: Knex.QueryBuilder) {
             if (status !== 'all') {
               queryBuilder.where('is_inactive', status === 'inactive');
             }
           })
-          .orderBy(dbSortBy, safeSortDirection);
+          .orderBy(dbSortBy, safeSortDirection)
+          .orderBy('contact_name_id', 'asc');
+
+        if (tags?.length) {
+          if (!await hasMspPermissionForAction(user, 'tag', 'read', trx)) return [];
+          const scopedDb = tenantDb(trx, tenant);
+          const taggedContacts = scopedDb.table('tag_mappings as tm').select('tm.tagged_id');
+          scopedDb.tenantJoin(taggedContacts, 'tag_definitions as td', 'tm.tag_id', 'td.tag_id');
+          taggedContacts.where('tm.tagged_type', 'contact').whereIn('td.tag_text', tags);
+          scopedContacts.whereIn('contacts.contact_name_id', taggedContacts);
+        }
+
+        let pageQuery = scopedContacts;
+        if (mode && mode !== 'output' && safeSortBy === 'full_name') {
+          // Keep the existing localeCompare order, including punctuation and accents,
+          // without loading the full records and contact methods just to sort their names.
+          const identities = searchText
+            ? await matchContactListIdentities(trx, tenant, scopedContacts, searchText, indexedMatches)
+            : await scopedContacts.clone().select<ContactListIdentity[]>(['contact_name_id', 'full_name']);
+          const sortMultiplier = safeSortDirection === 'desc' ? -1 : 1;
+          identities.sort((left, right) =>
+            String(left.full_name ?? '').localeCompare(String(right.full_name ?? '')) * sortMultiplier,
+          );
+          const totalCount = identities.length;
+          const page = Math.min(mode.page, Math.max(1, Math.ceil(totalCount / mode.pageSize)));
+          const offset = (page - 1) * mode.pageSize;
+          const ids = identities.slice(offset, offset + mode.pageSize).map((row) => row.contact_name_id);
+          selectedPage = { totalCount, page };
+          if (ids.length === 0) return [];
+          pageQuery = scopedContacts.clone().whereIn('contact_name_id', ids);
+        }
+        const fetchedContacts: IContact[] = await pageQuery.select('*');
 
         console.log('[getAllContacts] Found', fetchedContacts.length, 'contacts');
 
         if (fetchedContacts.length > 0) {
           try {
-            const clientIds = fetchedContacts.map((c: IContact) => c.client_id).filter(Boolean);
+            const clientIds = Array.from(new Set(fetchedContacts.map((contact) => contact.client_id)
+              .filter((id): id is string => typeof id === 'string' && id.length > 0)));
             if (clientIds.length > 0) {
               const clients = await tenantScopedTable(trx, 'clients', tenant)
                 .select('client_id', 'client_name')
@@ -527,37 +642,60 @@ export const getAllContacts = withAuth(async (
       throw dbErr;
     }
 
-    let avatarUrlsMap: Map<string, string | null> = new Map();
-    try {
-      const contactIds = contacts.map(c => c.contact_name_id);
-      avatarUrlsMap = await getContactAvatarUrlsBatch(contactIds, tenant);
-    } catch (avatarErr) {
-      console.warn('[getAllContacts] Failed to fetch avatars in batch:', avatarErr);
+    if (searchText && !selectedPage) {
+      const indexed = await indexedMatches;
+      const digits = phoneSearchDigits(searchText);
+      contacts = contacts.filter((contact) =>
+        indexed.has(contact.contact_name_id) || matchesContactListText(contact, searchText, digits),
+      );
     }
 
-    // Logos only for the distinct clients referenced by these contacts (D5).
-    let clientLogoMap: Map<string, string | null> = new Map();
-    try {
-      const distinctClientIds = Array.from(
-        new Set(contacts.map((c) => c.client_id).filter(Boolean))
-      ) as string[];
-      if (distinctClientIds.length > 0) {
-        clientLogoMap = await getClientLogoUrlsBatch(distinctClientIds, tenant);
-      }
-    } catch (logoErr) {
-      console.warn('[getAllContacts] Failed to fetch client logos in batch:', logoErr);
+    // Location-derived ordering needs location names for the whole filtered
+    // set. Other sorts only enrich the requested page.
+    const sortByLocation = safeSortBy === 'primaryLocation';
+    if (sortByLocation) {
+      const locatedContacts = await attachContactLocations(db, tenant, contacts, (contact) => contact.contact_name_id);
+      contacts = sortContacts(locatedContacts as IContact[], safeSortBy, safeSortDirection);
+    }
+    const totalCount = selectedPage?.totalCount ?? contacts.length;
+    let page = selectedPage?.page ?? 1;
+    if (mode && mode !== 'output' && !selectedPage) {
+      page = Math.min(mode.page, Math.max(1, Math.ceil(totalCount / mode.pageSize)));
+      const offset = (page - 1) * mode.pageSize;
+      contacts = contacts.slice(offset, offset + mode.pageSize);
     }
 
-    const contactsWithAvatars = contacts.map((contact: IContact) => ({
+    const contactIds = contacts.map((contact) => contact.contact_name_id);
+    const clientIds = Array.from(new Set(contacts.map((contact) => contact.client_id).filter(Boolean))) as string[];
+    // Image URLs come from the same batch helpers every contact consumer uses, started beside the tag and
+    // location reads so a listed page adds no wave. A failed lookup leaves that image to the initials.
+    const [listTags, locatedContacts, avatarUrlsMap, clientLogoMap] = await Promise.all([
+      mode ? loadListTagMappings(contactIds, 'contact').then(groupContactTags) : Promise.resolve<ContactListPage['tags']>({}),
+      sortByLocation ? contacts :
+        attachContactLocations(db, tenant, contacts, (contact) => contact.contact_name_id),
+      contactIds.length === 0 ? new Map<string, string | null>() :
+        getContactAvatarUrlsBatch(contactIds, tenant).catch((error) => {
+          console.warn('Failed to fetch contact avatars:', error);
+          return new Map<string, string | null>();
+        }),
+      clientIds.length === 0 ? new Map<string, string | null>() :
+        getClientLogoUrlsBatch(clientIds, tenant).catch((error) => {
+          console.warn('Failed to fetch contact client logos:', error);
+          return new Map<string, string | null>();
+        }),
+    ]);
+
+    const contactsWithAvatars = (locatedContacts as IContact[]).map((contact) => ({
       ...contact,
       avatarUrl: avatarUrlsMap.get(contact.contact_name_id) || null,
       client_logo_url: contact.client_id ? clientLogoMap.get(contact.client_id) ?? null : null,
     }));
-
-    const tagged = await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact: IContact) => contact.contact_name_id);
-    const withLocations = (await attachContactLocations(db, tenant, tagged, (contact) => contact.contact_name_id)) as IContact[];
-    // The links only exist once they are attached, so that one column is ordered here.
-    return safeSortBy === 'primaryLocation' ? sortContacts(withLocations, safeSortBy, safeSortDirection) : withLocations;
+    // Listed pages carry their tags in `tags`; other consumers of getAllContacts get display tags on the rows.
+    const result = mode
+      ? contactsWithAvatars
+      : await attachDisplayTags(db, tenant, user, 'contact', contactsWithAvatars, (contact) => contact.contact_name_id);
+    const visibleTags = mode ? Object.fromEntries(contactIds.map((id) => [id, listTags[id] ?? []])) : {};
+    return { contacts: result, tags: visibleTags, totalCount, page };
   } catch (err) {
     console.error('Error fetching all contacts:', err);
 
@@ -573,7 +711,7 @@ export const getAllContacts = withAuth(async (
 
     throw new Error('SYSTEM_ERROR: An unexpected error occurred while retrieving contacts');
   }
-});
+}
 
 export const findContactByEmailAddress = withAuth(async (
   user,

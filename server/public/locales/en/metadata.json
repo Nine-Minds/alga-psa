@@ -224,6 +224,10 @@
       "audits": {
         "title": "Site audits",
         "detailTitle": "Site audit"
+      },
+      "licenses": {
+        "title": "Licenses",
+        "detailTitle": "License"
       }
     },
     "billing": {
@@ -440,12 +444,6 @@
       "title": "Reports",
       "deferredRevenue": {
         "title": "Deferred Revenue"
-      },
-      "arAging": {
-        "title": "AR aging"
-      },
-      "slaBreach": {
-        "title": "SLA breach rate"
       }
     },
     "schedule": {
@@ -522,7 +520,10 @@
       "settings": {
         "title": "Survey Settings"
       },
-      "title": "Surveys"
+      "title": "Surveys",
+      "formBuilder": {
+        "title": "Survey response form"
+      }
     },
     "technicianDispatch": {
       "title": "Technician Dispatch"

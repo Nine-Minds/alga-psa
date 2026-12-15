@@ -20,16 +20,27 @@ function sectionFrom(start: string, end: string): string {
  * serialized units with no location from the valuation entirely.
  */
 describe('inventory value report access and valuation contract', () => {
-  it('gates on an internal user holding reports:read and inventory:read, plus the tier floor', () => {
-    expect(source).toContain("if (user.user_type !== 'internal')");
-    expect(source).toContain("hasPermission(user, 'reports', 'read')");
-    expect(source).toContain('await requireInvRead(user)');
-    expect(source).toContain("tierAtLeast(await resolveTenantTier(tenant), 'solo')");
-    expect(source).toContain('await assertCanReadInventoryValueReport(user, tenant)');
+  /**
+   * One gate, the catalog's: internal-only, the product, the plan floor, `reports:read` +
+   * `inventory:read`, and the client-scope refusal — all from the `inventory-value` entry, the same one
+   * the hub list and `/msp/inventory/value` read. A hand-rolled check beside it could only drift from
+   * what the hub shows, which is the failure this whole catalog exists to prevent.
+   */
+  it('gates on its catalog entry rather than a guard of its own', () => {
+    expect(source).toContain("assertReportAccess(user as IUserWithRoles, tenant, 'inventory-value', db)");
+    expect(source).not.toContain('assertCanReadInventoryValueReport');
+    expect(source).not.toContain('resolveTenantTier');
   });
 
-  it('refuses a client-restricted reader rather than totalling every client together', () => {
-    expect(source).toContain("refuseWhenClientRestricted(db, tenant, user, 'inventory.value')");
+  /**
+   * Tenant-wide stock has no per-client row to narrow to, so the entry is declared `unrestricted-only`
+   * and the assertion above turns that into the catalogued refusal. The declaration is asserted in the
+   * catalog's own suite; here it is enough that nothing re-implements the decision locally.
+   */
+  it('refuses a client-restricted reader through the catalog, not a local check', () => {
+    expect(source).not.toContain('refuseWhenClientRestricted');
+    // The refusal has to reach the UI as a localised message rather than an unhandled throw.
+    expect(source).toContain('reportingActionErrorFrom(error)');
   });
 
   /**

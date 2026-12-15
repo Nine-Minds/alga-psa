@@ -14,12 +14,15 @@ const source = readFileSync(resolve(__dirname, '../src/actions/arAgingReportActi
  * that was already paid.
  */
 describe('AR aging report access and scope contract', () => {
-  it('gates on an internal user holding reports:read and billing:read, plus the tier floor', () => {
-    expect(source).toContain("if (user.user_type !== 'internal')");
-    expect(source).toContain("hasPermission(user, 'reports', 'read', knex)");
-    expect(source).toContain("hasPermission(user, 'billing', 'read', knex)");
-    expect(source).toContain("tierAtLeast(await resolveTenantTier(tenant), 'pro')");
-    expect(source).toContain('await assertCanReadArAgingReport(user, tenant, knex)');
+  /**
+   * One gate, the catalog's `ar-aging` entry: internal-only, the product, the plan floor and
+   * `reports:read` + `billing:read` — the same entry the hub lists the report from, so a reader who
+   * can see it in the list is exactly the reader the action will answer.
+   */
+  it('gates on its catalog entry rather than a guard of its own', () => {
+    expect(source).toContain("assertReportAccess(user as IUserWithRoles, tenant, 'ar-aging', knex)");
+    expect(source).not.toContain('assertCanReadArAgingReport');
+    expect(source).not.toContain('resolveTenantTier');
   });
 
   it('narrows the invoice query to the reader\'s clients', () => {

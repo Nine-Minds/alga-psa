@@ -331,7 +331,8 @@
       "retry": "⟦Řḗŧřẏ⟧"
     },
     "audits": "⟦Ȧŭḓīŧş⟧",
-    "submitServiceRequest": "⟦Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ⟧"
+    "submitServiceRequest": "⟦Şŭƀḿīŧ şḗřṽīƈḗ řḗʠŭḗşŧ⟧",
+    "editDetails": "⟦Ḗḓīŧ ḓḗŧȧīŀş⟧"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "⟦Ȧƈƈȯŭƞŧ ḿȧƞȧɠḗř⟧",
       "additionalInfo": "⟦Ȧḓḓīŧīȯƞȧŀ īƞƒȯ⟧",
+      "clientName": "⟦Ƈŀīḗƞŧ ƞȧḿḗ⟧",
       "clientSince": "⟦Ƈŀīḗƞŧ şīƞƈḗ⟧",
       "defaultContact": "⟦Ḓḗƒȧŭŀŧ ƈȯƞŧȧƈŧ⟧",
       "edit": "⟦Ḗḓīŧ⟧",
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "⟦Ƈŀīḗƞŧ ƞȯŧ ƒȯŭƞḓ⟧",
     "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ḓḗŧȧīŀş⟧",
+    "contactsLoadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈŀīḗƞŧ ƈȯƞŧȧƈŧş⟧",
     "unknownError": "⟦Şȯḿḗŧħīƞɠ ẇḗƞŧ ẇřȯƞɠ⟧"
   },
   "clientServiceOverlapMatrix": {
@@ -1397,7 +1400,8 @@
         "unnamed": "⟦Ŭƞƞȧḿḗḓ Ŀȯƈȧŧīȯƞ⟧",
         "contactCount_one": "⟦1 ƈȯƞŧȧƈŧ⟧",
         "contactCount_other": "⟦{{count}} ƈȯƞŧȧƈŧş⟧",
-        "contactPrimary": "⟦Ƥřīḿȧřẏ⟧"
+        "contactPrimary": "⟦Ƥřīḿȧřẏ⟧",
+        "equipment": "⟦Ḗʠŭīƥḿḗƞŧ⟧"
       },
       "dialog": {
         "addTitle": "⟦Ȧḓḓ Ƞḗẇ Ŀȯƈȧŧīȯƞ⟧",
@@ -1773,7 +1777,8 @@
         "agent": "⟦Ȧɠḗƞŧ⟧",
         "patching": "⟦Ƥȧŧƈħīƞɠ⟧",
         "coverage": "⟦Ƈȯṽḗřȧɠḗ⟧",
-        "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧"
+        "assignedTo": "⟦Ȧşşīɠƞḗḓ ŧȯ⟧",
+        "heldBy": "⟦Ħḗŀḓ ƀẏ⟧"
       },
       "details": {
         "local": "⟦Ŀȯƈȧŀ⟧",
@@ -2114,6 +2119,7 @@
       "otherClient": "⟦Ŧħȧŧ ƀīŀŀīƞɠ ƥřȯƒīŀḗ ƀḗŀȯƞɠş ŧȯ ȧ ḓīƒƒḗřḗƞŧ ƈŀīḗƞŧ.⟧",
       "archived": "⟦Ŧħȧŧ ƀīŀŀīƞɠ ƥřȯƒīŀḗ īş ȧřƈħīṽḗḓ.⟧",
       "selectionNotThisClient": "⟦Ȯƞḗ ȯƒ ŧħḗ şḗŀḗƈŧḗḓ ƀīŀŀīƞɠ ƥřȯƒīŀḗş ḓȯḗş ƞȯŧ ƀḗŀȯƞɠ ŧȯ ŧħīş ƈŀīḗƞŧ.⟧",
+      "ignoredPaymentTerm": "⟦Īɠƞȯřḗḓ ŭƞķƞȯẇƞ ƥȧẏḿḗƞŧ ŧḗřḿ “{{value}}”.⟧",
       "invalidPaymentTerms": "⟦Ƈħȯȯşḗ ȯƞḗ ȯƒ ŧħḗ ŀīşŧḗḓ ƥȧẏḿḗƞŧ ŧḗřḿş.⟧",
       "invalidPaymentMethod": "⟦Ƈħȯȯşḗ ȯƞḗ ȯƒ ŧħḗ ŀīşŧḗḓ ƥȧẏḿḗƞŧ ḿḗŧħȯḓş.⟧"
     },

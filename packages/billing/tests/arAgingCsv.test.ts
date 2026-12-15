@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildArAgingCsv, type ArAgingCsvLabels } from '../src/components/reports/arAgingCsv';
 import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/arAgingReport';
 
@@ -13,7 +14,10 @@ const LABELS: ArAgingCsvLabels = {
   total: 'Total outstanding',
   invoices: 'Open invoices',
   totalsRow: 'Total',
+  sectionTitle: (currencyCode: string) => `AR aging (${currencyCode})`,
 };
+
+const HEADER = 'Client,Currency,Current,1–30 days,31–60 days,61–90 days,90+ days,Total outstanding,Open invoices';
 
 const section = (overrides: Partial<ArAgingCurrencySection> = {}): ArAgingCurrencySection => ({
   currencyCode: 'USD',
@@ -34,15 +38,22 @@ const section = (overrides: Partial<ArAgingCurrencySection> = {}): ArAgingCurren
   ...overrides,
 });
 
+const linesOf = (sections: ArAgingCurrencySection[], labels: ArAgingCsvLabels = LABELS, asOf = '2026-12-15') =>
+  toCsv(buildArAgingCsv(sections, asOf, labels)).split('\n');
+
 describe('buildArAgingCsv', () => {
   it('writes the translated header, one row per client, and a totals row per currency', () => {
-    const csv = buildArAgingCsv([section()], LABELS);
-    const lines = csv.split('\n');
+    const lines = linesOf([section()]);
 
-    expect(lines[0]).toBe('Client,Currency,Current,1–30 days,31–60 days,61–90 days,90+ days,Total outstanding,Open invoices');
-    expect(lines[1]).toBe('Acme Ltd,USD,10.00,20.00,0.00,0.00,500.00,530.00,3');
-    expect(lines[2]).toBe('Total,USD,10.00,20.00,0.00,0.00,500.00,530.00,3');
-    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe('AR aging (USD)');
+    expect(lines[1]).toBe(HEADER);
+    expect(lines[2]).toBe('Acme Ltd,USD,10.00,20.00,0.00,0.00,500.00,530.00,3');
+    expect(lines[3]).toBe('Total,USD,10.00,20.00,0.00,0.00,500.00,530.00,3');
+    expect(lines).toHaveLength(4);
+  });
+
+  it('names the file for the day the balances were struck at', () => {
+    expect(buildArAgingCsv([section()], '2026-11-09', LABELS).filename).toBe('ar-aging-2026-11-09');
   });
 
   it('keeps each currency in its own block with its own totals row', () => {
@@ -64,10 +75,13 @@ describe('buildArAgingCsv', () => {
       invoiceCount: 1,
     });
 
-    const lines = buildArAgingCsv([section(), eur], LABELS).split('\n');
-    expect(lines).toHaveLength(5);
-    expect(lines[3]).toContain('Blume GmbH,EUR');
-    expect(lines[4]).toBe('Total,EUR,0.00,0.00,9.00,0.00,0.00,9.00,1');
+    const lines = linesOf([section(), eur]);
+    // A blank line separates the blocks, so the two currencies read as two tables rather than one
+    // column of figures that could be summed.
+    expect(lines[4]).toBe('');
+    expect(lines[5]).toBe('AR aging (EUR)');
+    expect(lines[7]).toContain('Blume GmbH,EUR');
+    expect(lines[8]).toBe('Total,EUR,0.00,0.00,9.00,0.00,0.00,9.00,1');
   });
 
   it('neutralises a client name a spreadsheet would execute, and quotes one holding a comma', () => {
@@ -94,13 +108,12 @@ describe('buildArAgingCsv', () => {
       ],
     });
 
-    const lines = buildArAgingCsv([hostile], LABELS).split('\n');
-    expect(lines[1]).toMatch(/^"'=HYPERLINK/);
-    expect(lines[2]).toMatch(/^"Smith, Jones & Co",USD/);
+    const lines = linesOf([hostile]);
+    expect(lines[2]).toMatch(/^"'=HYPERLINK/);
+    expect(lines[3]).toMatch(/^"Smith, Jones & Co",USD/);
   });
 
   it('escapes a localized column name that holds a comma', () => {
-    const csv = buildArAgingCsv([section()], { ...LABELS, total: 'Total, outstanding' });
-    expect(csv.split('\n')[0]).toContain('"Total, outstanding"');
+    expect(linesOf([section()], { ...LABELS, total: 'Total, outstanding' })[1]).toContain('"Total, outstanding"');
   });
 });

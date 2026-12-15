@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
@@ -10,6 +10,7 @@ import {
   type ProjectHoursProjectRow,
   type ProjectHoursReport,
 } from '@alga-psa/reporting/actions/projectReportActions';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import {
   formatHours,
   isReportActionError,
@@ -19,6 +20,8 @@ import {
   PrintReportRoot,
   PrintSummary,
 } from './reportPrimitives';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { TranslateFn } from './modules/reportShared';
 
 /** Signed hours, so "+4.5h" reads as burn past the estimate. */
 function formatVariance(value: number): string {
@@ -76,6 +79,9 @@ export default function ProjectHoursView() {
       cancelled = true;
     };
   }, [t]);
+
+  // Export exactly the projects and overruns on screen; this report is life-to-date, so no window applies.
+  useRegisterReportCsv(useMemo(() => (report ? () => buildCsv(report, t) : null), [report, t]));
 
   if (error) return <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>;
   if (!report) return <LoadingReport />;
@@ -268,4 +274,71 @@ export default function ProjectHoursView() {
       </PrintReportRoot>
     </>
   );
+}
+
+
+/** Project rollups plus the tasks running furthest past their estimate. */
+export function buildCsv(report: ProjectHoursReport, t: TranslateFn): CsvDocument {
+  const empty = t('reportsPage.empty.noEstimate', { defaultValue: 'n/a — no estimate set' });
+  return {
+    filename: csvFilename(['project-hours-vs-estimates']),
+    sections: [
+      {
+        title: t('reportsPage.reportCatalog.projectHours.title', { defaultValue: 'Project Hours vs Estimates' }),
+        headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
+        rows: [
+          [t('reportsPage.metrics.activeProjects', { defaultValue: 'Active projects' }), report.summary.projects],
+          [t('reportsPage.metrics.budgetedHours', { defaultValue: 'Budgeted hours' }), report.summary.budgetedHours],
+          [t('reportsPage.metrics.estimatedHours', { defaultValue: 'Estimated hours' }), report.summary.estimatedHours],
+          [t('reportsPage.metrics.actualHours', { defaultValue: 'Actual hours' }), report.summary.actualHours],
+          [t('reportsPage.metrics.projectsOverEstimate', { defaultValue: 'Over estimate' }), report.summary.projectsOverEstimate],
+          [t('reportsPage.metrics.projectsOverBudget', { defaultValue: 'Over budget' }), report.summary.projectsOverBudget],
+        ],
+      },
+      {
+        title: t('reportsPage.sections.projects', { defaultValue: 'Projects' }),
+        headers: [
+          t('reportsPage.table.project', { defaultValue: 'Project' }),
+          t('reportsPage.table.client', { defaultValue: 'Client' }),
+          t('reportsPage.table.budgetedHours', { defaultValue: 'Budgeted' }),
+          t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated' }),
+          t('reportsPage.table.actualHours', { defaultValue: 'Actual' }),
+          t('reportsPage.table.variance', { defaultValue: 'Variance' }),
+          t('reportsPage.table.estimateUsed', { defaultValue: 'Estimate used' }),
+          t('reportsPage.table.openTasks', { defaultValue: 'Open tasks' }),
+          t('reportsPage.table.closedTasks', { defaultValue: 'Closed tasks' }),
+        ],
+        rows: report.projects.map((row) => [
+          row.projectName,
+          row.clientName,
+          row.budgetedHours,
+          row.estimatedHours,
+          row.actualHours,
+          row.varianceHours,
+          row.percentUsed ?? empty,
+          row.openTasks,
+          row.closedTasks,
+        ]),
+      },
+      {
+        title: t('reportsPage.sections.largestTaskOverruns', { defaultValue: 'Largest task overruns' }),
+        headers: [
+          t('reportsPage.table.task', { defaultValue: 'Task' }),
+          t('reportsPage.table.project', { defaultValue: 'Project' }),
+          t('reportsPage.table.phase', { defaultValue: 'Phase' }),
+          t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated' }),
+          t('reportsPage.table.actualHours', { defaultValue: 'Actual' }),
+          t('reportsPage.table.variance', { defaultValue: 'Variance' }),
+        ],
+        rows: report.topOverruns.map((row) => [
+          row.taskName,
+          row.projectName,
+          row.phaseName,
+          row.estimatedHours,
+          row.actualHours,
+          row.varianceHours,
+        ]),
+      },
+    ],
+  };
 }

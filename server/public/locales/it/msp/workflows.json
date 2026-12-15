@@ -535,7 +535,9 @@
         "renewal": "la data di decisione sul rinnovo del contratto",
         "contractEnd": "la data di fine del contratto",
         "warrantyEnd": "la data di fine garanzia dell’asset",
+        "licenseExpiration": "la data di scadenza della licenza (o la sua data di promemoria)",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "checkinDue": "la data di restituzione prevista dell’asset",
         "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
@@ -799,7 +801,9 @@
       "dateSourceRenewal": "Data di decisione sul rinnovo del contratto",
       "dateSourceContractEnd": "Data di fine del contratto",
       "dateSourceWarranty": "Fine garanzia dell’asset",
+      "dateSourceLicenseExpiration": "Scadenza della licenza",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
+      "dateSourceCheckinDue": "Restituzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
       "before": "Prima",
@@ -1101,6 +1105,10 @@
       "assets.set_maintenance_paused": {
         "label": "Sospendi o riprendi manutenzione",
         "description": "Sospendi o riprendi un piano di manutenzione."
+      },
+      "assets.find": {
+        "label": "Cerca asset",
+        "description": "Seleziona i dispositivi che soddisfano una condizione: patch in sospeso, patch non riuscite, stato dell'agente, ultimo collegamento non recente, tempo dall'ultimo riavvio, garanzia, utilizzo del disco o stato dell'antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1296,10 @@
           "label": "Ticket",
           "description": "Azioni ticket"
         },
+        "asset": {
+          "label": "Asset",
+          "description": "Seleziona i dispositivi che soddisfano una condizione, ad esempio patch in sospeso o un ultimo collegamento non recente."
+        },
         "contact": {
           "label": "Contatto",
           "description": "Azioni contatto"
@@ -1316,6 +1328,10 @@
           "label": "CRM",
           "description": "Azioni CRM"
         },
+        "activities": {
+          "label": "Attività",
+          "description": "Risolvi i gruppi di attività degli utenti e archivia al loro interno attività come i ticket."
+        },
         "transform": {
           "label": "Trasforma",
           "description": "Azioni di trasformazione"
@@ -1331,6 +1347,10 @@
         "maintenance": {
           "label": "Manutenzione",
           "description": "Trova manutenzioni, collega ticket, completa o salta occorrenze e sospendi o riprendi piani."
+        },
+        "tags": {
+          "label": "Tag",
+          "description": "Aggiungi o rimuovi tag su ticket, clienti, contatti e altri record con tag."
         }
       },
       "noMatches": {
@@ -1580,7 +1600,6 @@
         "not_contains_ci": "non contiene senza distinzione tra maiuscole e minuscole",
         "starts_with": "inizia con",
         "ends_with": "termina con",
-        "not_contains": "non contiene",
         "not_starts_with": "non inizia con",
         "not_ends_with": "non termina con",
         "is_empty": "è vuoto",

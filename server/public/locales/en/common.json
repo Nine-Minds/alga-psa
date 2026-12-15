@@ -139,7 +139,8 @@
     "more": "More",
     "closeDialog": "Close Dialog",
     "insertField": "Insert field",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "exportCsv": "Export CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1581,10 +1582,6 @@
       "documentEditor": "Document Editor",
       "accountManagement": "Account Management"
     },
-    "sla": {
-      "dashboardPermissionDenied": "You do not have permission to view SLA statistics.",
-      "dashboardLoadFailed": "Could not load the SLA dashboard."
-    },
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
       "openInFullPsa": "Open in full PSA",
@@ -1799,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifications ({{unread}} unread)",
+    "toastOpen": "Open",
+    "unreadDot": "Unread notifications",
+    "reconnecting": "Reconnecting...",
+    "unreadCount_one": "{{count}} unread notification",
+    "unreadCount_other": "{{count}} unread notifications",
+    "unreadCount_few": "{{count}} unread notifications",
+    "unreadCount_many": "{{count}} unread notifications",
     "needsAttention": "Needs attention ({{count}})",
     "lowPriority": "Low priority ({{count}})",
     "detail": {
@@ -1950,7 +1955,11 @@
     "teamsCall": "Call in Microsoft Teams",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
-    "threecxFailed": "The PBX could not place the call"
+    "threecxFailed": "The PBX could not place the call",
+    "yeastarCall": "Call via Yeastar",
+    "yeastarDialing": "Dialing from your Yeastar extension",
+    "yeastarFailed": "The PBX could not place the call",
+    "callMenu": "Call this number"
   },
   "unsavedChangesGuard": {
     "title": "Discard unsaved changes?",

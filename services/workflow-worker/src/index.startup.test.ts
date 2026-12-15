@@ -4,6 +4,7 @@ const {
   dotenvConfigMock,
   initializeWorkflowRuntimeV2Mock,
   registerWorkflowEmailProviderMock,
+  registerWorkflowInAppNotificationEventPublisherMock,
   registerEnterpriseStorageProvidersMock,
   sweepWorkerStartMock,
   sweepWorkerStopMock,
@@ -24,6 +25,7 @@ const {
   dotenvConfigMock: vi.fn(),
   initializeWorkflowRuntimeV2Mock: vi.fn(),
   registerWorkflowEmailProviderMock: vi.fn(),
+  registerWorkflowInAppNotificationEventPublisherMock: vi.fn(),
   registerEnterpriseStorageProvidersMock: vi.fn(async () => undefined),
   sweepWorkerStartMock: vi.fn(async () => undefined),
   sweepWorkerStopMock: vi.fn(async () => undefined),
@@ -50,7 +52,8 @@ vi.mock('dotenv', () => ({
 
 vi.mock('@alga-psa/workflows/runtime/worker', () => ({
   initializeWorkflowRuntimeV2: (...args: unknown[]) => initializeWorkflowRuntimeV2Mock(...args),
-  registerWorkflowEmailProvider: (...args: unknown[]) => registerWorkflowEmailProviderMock(...args)
+  registerWorkflowEmailProvider: (...args: unknown[]) => registerWorkflowEmailProviderMock(...args),
+  registerWorkflowInAppNotificationEventPublisher: (...args: unknown[]) => registerWorkflowInAppNotificationEventPublisherMock(...args)
 }));
 
 vi.mock('@alga-psa/workflows/workers', () => ({
@@ -165,6 +168,10 @@ vi.mock('@alga-psa/core/capability', () => ({
 vi.mock('@alga-psa/db', () => ({
   getAdminConnection: vi.fn(),
   registerWriteAdmissionProvider: vi.fn(),
+  // Loaded transitively by the co-managed seat domain, which reserves its role identity at import.
+  registerManagedRoleIdentity: vi.fn(),
+  registerManagedRoleRefusal: vi.fn(),
+  runAsRoleOwner: (_owner: string, fn: () => unknown) => fn(),
   tenantDb: vi.fn()
 }));
 vi.mock('@alga-psa/licensing/lifecycle', () => ({
@@ -211,6 +218,7 @@ describe('workflow worker startup', () => {
     initializeWorkflowRuntimeV2Mock.mockReset();
     initializeWorkflowRuntimeV2Mock.mockImplementation(() => { callOrder.push('init'); });
     registerWorkflowEmailProviderMock.mockReset();
+    registerWorkflowInAppNotificationEventPublisherMock.mockReset();
     registerEnterpriseStorageProvidersMock.mockReset();
     sweepWorkerStartMock.mockReset();
     sweepWorkerStopMock.mockReset();
@@ -237,6 +245,7 @@ describe('workflow worker startup', () => {
       expect(initializeWorkflowRuntimeV2Mock).toHaveBeenCalledTimes(1);
       expect(registerFeatureFlagCheckerMock).toHaveBeenCalledTimes(1);
       expect(registerWorkflowEmailProviderMock).toHaveBeenCalledTimes(1);
+      expect(registerWorkflowInAppNotificationEventPublisherMock).toHaveBeenCalledTimes(1);
       expect(registerEnterpriseStorageProvidersMock).toHaveBeenCalledTimes(1);
       expect(temporalWorkerCtorMock).toHaveBeenCalledTimes(1);
       expect(eventWorkerCtorMock).toHaveBeenCalledTimes(1);

@@ -73,6 +73,19 @@ vi.mock('@alga-psa/auth/rbac', () => ({
     grantedPermissions.has(`${resource}.${action}`)),
 }));
 
+// The report's access rule is the catalog entry, asserted by `assertReportAccess`. Two of its inputs are
+// not this suite's subject: the product principal (a lookup this seed has no row for) and the edition
+// flag, which is what decides whether the plan floor is enforced at all. Both are supplied so the rule
+// under test here is the real one — permissions, internal-only, tier and client scope — against real rows.
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: vi.fn(async () => ({ rawProductCode: 'psa' })),
+}));
+
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  isEnterprise: true,
+}));
+
 vi.mock('@alga-psa/licensing', () => ({
   resolveTenantTier: vi.fn(async () => tenantTier),
 }));

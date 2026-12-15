@@ -1768,6 +1768,32 @@ export const getContactByEmail = withAuth(async (
   }
 });
 
+async function setInitialClientDefaultContact(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  contact: IContact,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  // Lock the row so a concurrent properties save cannot be overwritten by this merge.
+  const client = await db.table('clients').where({ client_id: clientId }).forUpdate().first('properties');
+  if (!client) {
+    throw new Error(`Client ${clientId} not found while setting its default contact`);
+  }
+  const properties = (client.properties ?? {}) as Record<string, unknown>;
+  if (typeof properties.primary_contact_id === 'string' && properties.primary_contact_id) {
+    return;
+  }
+  await db.table('clients').where({ client_id: clientId }).update({
+    properties: JSON.stringify({
+      ...properties,
+      primary_contact_id: contact.contact_name_id,
+      primary_contact_name: contact.full_name,
+    }),
+    updated_at: new Date().toISOString(),
+  });
+}
+
 /**
  * Create a new contact for a client
  * @deprecated Use createOrFindContactByEmail instead for better duplicate handling
@@ -1784,7 +1810,8 @@ export const createClientContact = withAuth(async (
     additionalEmailAddresses,
     phone = '',
     phoneNumbers,
-    jobTitle = ''
+    jobTitle = '',
+    setAsClientDefault = false
   }: {
     clientId: string;
     fullName: string;
@@ -1795,11 +1822,19 @@ export const createClientContact = withAuth(async (
     phone?: string;
     phoneNumbers?: CreateContactInput['phone_numbers'];
     jobTitle?: string;
+    /**
+     * Client creation flows: the first contact entered with a new client becomes
+     * its default contact. A client that already has a default keeps it.
+     */
+    setAsClientDefault?: boolean;
   }
 ) => {
   try {
     const { knex } = await createTenantKnex();
     await assertMspPermission(user, 'contact', 'create', `Permission denied: ${await contactText('errors.contact.permissions.createContacts')}`, knex);
+    if (setAsClientDefault) {
+      await assertMspPermission(user, 'client', 'update', `Permission denied: ${await contactText('errors.contact.permissions.setClientDefaultContact')}`, knex);
+    }
 
     const structural = await applyContactStructuralSchema(
       { full_name: fullName, email },
@@ -1817,7 +1852,7 @@ export const createClientContact = withAuth(async (
     }
 
     const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await createContactAs(trx, {
+      const created = await createContactAs(trx, {
         tenant,
         actor: user,
         input: {
@@ -1831,6 +1866,10 @@ export const createClientContact = withAuth(async (
           role: jobTitle,
         },
       });
+      if (setAsClientDefault) {
+        await setInitialClientDefaultContact(trx, tenant, clientId, created);
+      }
+      return created;
     });
 
     return contact;

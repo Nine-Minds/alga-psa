@@ -116,7 +116,7 @@ describe('createResetTokenWithTransaction', () => {
 
   it('purges expired tokens, invalidates the previous ones and stores only the hash', async () => {
     handler = (call) => {
-      if (call.table === 'users') return user;
+      if (call.table === 'users') return { ...user, is_inactive: false, hashed_password: 'stored-hash' };
       if (opsOf(call).includes('insert')) return [{ token_id: 'tok-1', user_id: 'u1' }];
       return 1;
     };
@@ -142,6 +142,9 @@ describe('createResetTokenWithTransaction', () => {
     expect(row.token_hash).toBe(sha256(result.token!));
     expect(JSON.stringify(row)).not.toContain(result.token);
     expect(row).toMatchObject({ tenant: 't1', user_id: 'u1', email: 'ada@example.com', user_type: 'internal' });
+    // Bound to the password the user has now: any later change kills the token.
+    expect((row.metadata as Record<string, unknown>).password_fingerprint).toBe(PasswordResetService.passwordFingerprint('stored-hash'));
+    expect(JSON.stringify(row)).not.toContain('stored-hash');
     expect(row.expires_at).toEqual({ sql: "now() + interval '1 hour'", bindings: undefined });
     expect(opArgs(insert, 'returning')[0]).toEqual([['token_id', 'user_id']]);
   });
@@ -185,13 +188,17 @@ describe('verifyToken', () => {
   it('returns the user and token from the token tenant after purging that tenant', async () => {
     const row = {
       tenant: 't2', token_id: 'tok-1', user_id: 'u1', token_hash: sha256('plain-token'), email: 'ada@example.com',
-      user_type: 'client', expires_at: 'later', created_at: 'earlier', used_at: null, metadata: { requested_by: 'u1' },
-      username: 'ada', user_email: 'ada@example.com', first_name: 'Ada', last_name: 'L',
+      user_type: 'client', expires_at: 'later', created_at: 'earlier', used_at: null,
+      metadata: { requested_by: 'u1', password_fingerprint: PasswordResetService.passwordFingerprint('h1') },
+    };
+    const user = {
+      user_id: 'u1', tenant: 't2', username: 'ada', email: 'ada@example.com', first_name: 'Ada', last_name: 'L',
+      user_type: 'client', is_inactive: false, hashed_password: 'h1',
     };
     handler = (call) => {
-      if (call.unscoped) return { tenant: 't2', user_id: 'u1' };
+      if (call.unscoped) return { tenant: 't2' };
       if (opsOf(call).includes('del')) return 0;
-      return row;
+      return call.table === 'users' ? user : row;
     };
     const result = await PasswordResetService.verifyToken('plain-token', 'ignored-context-tenant');
     expect(result.valid).toBe(true);
@@ -203,12 +210,28 @@ describe('verifyToken', () => {
     expect(scoped.every((call) => call.tenant === 't2')).toBe(true);
     expect(opArgs(scoped[0], 'where')[0]).toEqual(['expires_at', '<', NOW]);
     const lookup = scoped[1];
-    expect(lookup.table).toBe('password_reset_tokens as prt');
-    expect(opArgs(lookup, 'tenantJoin')[0]).toEqual(['users as u', 'prt.user_id', 'u.user_id']);
+    expect(lookup.table).toBe('password_reset_tokens');
     expect(opArgs(lookup, 'where')).toEqual([
-      [{ 'prt.token_hash': sha256('plain-token'), 'prt.used_at': null }],
-      ['prt.expires_at', '>', NOW],
+      [{ token_hash: sha256('plain-token'), used_at: null }],
+      ['expires_at', '>', NOW],
     ]);
+    expect(scoped[2].table).toBe('users');
+    expect(opArgs(scoped[2], 'where')[0]).toEqual([{ user_id: 'u1' }]);
+  });
+
+  it('is invalid once the user password changed after minting, or the user is inactive', async () => {
+    const row = {
+      tenant: 't2', token_id: 'tok-1', user_id: 'u1', token_hash: sha256('plain-token'), email: 'ada@example.com',
+      user_type: 'client', used_at: null, metadata: { password_fingerprint: PasswordResetService.passwordFingerprint('h1') },
+    };
+    const live = { user_id: 'u1', email: 'ada@example.com', user_type: 'client', is_inactive: false, hashed_password: 'h1' };
+    for (const user of [{ ...live, hashed_password: 'h2' }, { ...live, is_inactive: true }, { ...live, email: 'other@example.com' }]) {
+      handler = (call) => (call.unscoped ? { tenant: 't2' } : opsOf(call).includes('del') ? 0 : call.table === 'users' ? user : row);
+      expect(await PasswordResetService.verifyToken('plain-token')).toEqual({ valid: false, error: 'Invalid or expired reset token' });
+    }
+    // A row minted without a fingerprint is never live.
+    handler = (call) => (call.unscoped ? { tenant: 't2' } : opsOf(call).includes('del') ? 0 : call.table === 'users' ? live : { ...row, metadata: {} });
+    expect((await PasswordResetService.verifyToken('plain-token')).valid).toBe(false);
   });
 
   it('is invalid when the scoped lookup no longer finds the token', async () => {

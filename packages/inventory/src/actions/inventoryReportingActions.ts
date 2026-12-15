@@ -4,15 +4,15 @@ import { Knex } from 'knex';
 import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { resolveTenantTier } from '@alga-psa/licensing';
-import { refuseWhenClientRestricted } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
-import { IPurchaseOrder, ISalesOrder, tierAtLeast } from '@alga-psa/types';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { IPurchaseOrder, ISalesOrder, type IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
@@ -30,6 +30,22 @@ async function requireInvRead(user: any): Promise<void> {
 export type InventoryReportingActionError = ActionMessageError | ActionPermissionError;
 
 function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingActionError | null {
+  // Two Postgres codes the catalogued mapper also claims, kept here because these reports can name the
+  // control the reader has to fix: a bad window belongs to the date pickers, and a vanished row is an
+  // inventory record, not a "report record". Checked before the shared mapper so the sentence still
+  // points at the thing on screen.
+  const dbError = error as { code?: string };
+  if (dbError?.code === '22007' || dbError?.code === '22008' || dbError?.code === '22P02') {
+    return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
+  }
+  if (dbError?.code === '23503') {
+    return actionError('One of the selected inventory records is no longer valid. Please refresh and try again.', 'features/inventory:errors.shared.inventoryRecordInvalid');
+  }
+
+  // A client-restricted viewer asking for a report over MSP-owned stock is refused with the catalogued
+  // reason, which carries its own localised message.
+  const catalogued = reportingActionErrorFrom(error);
+  if (catalogued) return catalogued;
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
@@ -37,14 +53,6 @@ function inventoryReportingActionErrorFrom(error: unknown): InventoryReportingAc
     if (error.message === 'Invalid time value') {
       return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
     }
-  }
-
-  const dbError = error as { code?: string };
-  if (dbError?.code === '22007' || dbError?.code === '22008' || dbError?.code === '22P02') {
-    return actionError('Choose a valid report date range.', 'features/inventory:errors.reporting.invalidDateRange');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('One of the selected inventory records is no longer valid. Please refresh and try again.', 'features/inventory:errors.shared.inventoryRecordInvalid');
   }
 
   return null;
@@ -184,26 +192,6 @@ export interface InventoryValueDetailReport {
   totals: InventoryValueCurrencyTotal[];
 }
 
-// LEVERAGE: pattern report-access-guard — one of three copies (arAgingReportActions.ts in @alga-psa/billing,
-// slaBreachReportActions.ts in @alga-psa/sla); hub card 7f92a0e2's per-report permission definitions absorb all three.
-/**
- * One access rule for the inventory value report: internal users holding BOTH
- * `reports:read` and `inventory:read`. The tier floor matches its sibling
- * inventory reports, so the hub entry, the page and the action agree.
- */
-async function assertCanReadInventoryValueReport(user: any, tenant: string): Promise<void> {
-  if (user.user_type !== 'internal') {
-    throw new Error('Permission denied: this report is for internal users only');
-  }
-  if (!(await hasPermission(user, 'reports', 'read'))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-  await requireInvRead(user);
-  if (!tierAtLeast(await resolveTenantTier(tenant), 'solo')) {
-    throw new Error('Permission denied: inventory reporting is not available on this plan');
-  }
-}
-
 /**
  * Stock on hand valued at cost, by product and location (F-INV1).
  *
@@ -224,11 +212,10 @@ export const inventoryValueDetailReport = withAuth(
   async (user, { tenant }): Promise<InventoryValueDetailReport | InventoryReportingActionError> => {
     return withInventoryReportingActionErrors(async () => {
       const { knex: db } = await createTenantKnex();
-      await assertCanReadInventoryValueReport(user, tenant);
-      // Tenant-wide stock has no per-client row to narrow to, so a client-restricted
-      // reader is refused rather than shown everyone's inventory.
-      const refused = await refuseWhenClientRestricted(db, tenant, user, 'inventory.value');
-      if (refused) return refused;
+      // The catalog entry is the whole access rule: internal-only, the product, the plan floor,
+      // `reports:read` + `inventory:read`, and — because tenant-wide stock has no per-client row to
+      // narrow to — the refusal that keeps a client-restricted reader off everyone's inventory.
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-value', db);
 
       return withTransaction(db, async (trx: Knex.Transaction) => {
         const scopedDb = tenantDb(trx, tenant);
@@ -392,6 +379,7 @@ export const marginReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const from = normalizeReportBoundary(filter?.from, false);
@@ -614,6 +602,7 @@ export const writeOffReport = withAuth(
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
+      await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-write-offs', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);

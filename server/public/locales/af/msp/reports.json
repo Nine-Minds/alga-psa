@@ -1,0 +1,719 @@
+{
+  "page": {
+    "title": "Verslae"
+  },
+  "units": {
+    "hoursShort": "h",
+    "days": "dae",
+    "percent": "%",
+    "dash": "—"
+  },
+  "reportsPage": {
+    "cards": {
+      "timeUtilization": {
+        "title": "Tydbenutting",
+        "placeholder": "[Plekhouer vir die tydbenuttingsgrafiek]"
+      },
+      "projectProgress": {
+        "title": "Projekvordering",
+        "placeholder": "[Plekhouer vir die grafiek van projekvordering]"
+      },
+      "revenueByClient": {
+        "title": "Inkomste per kliënt",
+        "placeholder": "[Plekhouer vir die grafiek van inkomste per kliënt]"
+      },
+      "teamPerformance": {
+        "title": "Spanprestasie",
+        "placeholder": "[Plekhouer vir die grafiek van spanprestasie]"
+      }
+    },
+    "description": "Al die verslae in die werkruimte is op een plek. Elke verslag het sy eie skakel wat u as ’n boekmerk kan stoor of kan deel.",
+    "categories": {
+      "helpdesk": "Hulptoonbank",
+      "operations": "Bedrywighede",
+      "billing": "Rekeningadministrasie",
+      "inventory": "Voorraadbestuur",
+      "service": "Diensvlakke",
+      "sales": "Verkope"
+    },
+    "actions": {
+      "viewReport": "Bekyk verslag",
+      "openInBilling": "Maak in rekeningadministrasie oop",
+      "openReport": "Maak verslag oop",
+      "popOut": "Maak in ’n nuwe venster oop",
+      "refresh": "Verfris",
+      "openOwningScreen": "Gaan na die verslag se eie skerm"
+    },
+    "errors": {
+      "loadReport": "Die verslag kon nie gelaai word nie."
+    },
+    "empty": {
+      "noData": "Geen data vir hierdie verslag nie.",
+      "noOpenTicketsInRange": "Geen oop ondersteuningskaartjies in hierdie datumreeks nie.",
+      "noDate": "Geen datum",
+      "notAvailable": "n.v.t.",
+      "noEmailChannels": "Geen e-poskanale is opgestel nie.",
+      "noCapacity": "n.v.t. — geen kapasiteit ingestel nie",
+      "noEstimate": "n.v.t. — geen raming beskikbaar nie",
+      "noOverruns": "Geen taak het die geraamde tyd oorskry nie.",
+      "noReportsForRole": "U rol verleen nie toegang tot enige verslae nie. As u ’n verslag nodig het, vra ’n administrateur om u toegang te gee."
+    },
+    "fallbackTitle": "Verslag",
+    "dateRange": {
+      "lastDays": "Afgelope {{count}} dae",
+      "allActiveProjects": "Alle aktiewe projekte sedert hul onderskeie begindatums",
+      "customRange": "{{start}} tot {{end}}",
+      "customFrom": "Begindatum",
+      "customTo": "Einddatum",
+      "agingSnapshotNote": "Die getalle en ouderdomsgroepe weerspieël die ondersteuningskaartjies wat tans oop is. Die datumreeks filtreer slegs die lys van die oudste oop ondersteuningskaartjies.",
+      "selectRange": "Kies datumreeks",
+      "month": "Maand",
+      "contractBook": "Huidige kontrakportefeulje en inkomste sedert die begin van die jaar",
+      "pipelineSnapshot": "Huidige oop verkoopspyplyn, verkoopsgeleenthede wat dié kwartaal gewen is en dié wat na verwagting binne 30 dae sluit",
+      "asOfDate": "Saldo’s soos op die datum wat hieronder gekies is",
+      "stockOnHandNow": "Huidige voorraad op hande, teen kosprys gewaardeer"
+    },
+    "units": {
+      "daysWithCount": "Dae oop ({{count}})"
+    },
+    "metrics": {
+      "created": "Geskep",
+      "closed": "Gesluit",
+      "openNow": "Tans oop",
+      "awaitingCustomer": "Wag op die kliënt se antwoord",
+      "awaitingInternal": "Wag op ’n interne antwoord",
+      "under2Days": "Minder as 2 dae",
+      "days2To7": "2 tot 7 dae",
+      "days8To30": "8 tot 30 dae",
+      "over30Days": "Meer as 30 dae",
+      "activeChannels": "Aktiewe kanale",
+      "healthyChannels": "Kanale sonder probleme",
+      "problemChannels": "Kanale met probleme",
+      "emailsProcessed": "E-posboodskappe verwerk",
+      "ticketsFromEmail": "Ondersteuningskaartjies uit e-pos",
+      "failedEmails": "E-posboodskappe wat misluk het",
+      "avgProcessingTime": "Gem. verwerkingstyd",
+      "avgTicketCreationTime": "Gem. tyd van e-pos tot ondersteuningskaartjie",
+      "totalHours": "Totale ure",
+      "billableHours": "Faktureerbare ure",
+      "nonBillableHours": "Niefaktureerbare ure",
+      "billablePercent": "Faktureerbaar %",
+      "timeEntries": "Tydinskrywings",
+      "activeContracts": "Aktiewe kontrakte",
+      "monthlyRecurring": "Maandelikse herhalende inkomste",
+      "renewalsDue": "Komende hernuwings",
+      "bucketUsedHours": "Ure uit die urepoel gebruik",
+      "bucketOverageHours": "Ure bo die urepoellimiet",
+      "openAssigned": "Oop en toegewys",
+      "activeAssignees": "Aktiewe toegewysde persone",
+      "avgResolutionTime": "Gem. oplossingstyd",
+      "workedHours": "Ure gewerk",
+      "capacityHours": "Kapasiteit in ure",
+      "utilization": "Benutting",
+      "usersWithoutCapacity": "Gebruikers sonder vasgestelde kapasiteit",
+      "activeUsers": "Aktiewe gebruikers",
+      "activeProjects": "Aktiewe projekte",
+      "budgetedHours": "Begrote ure",
+      "estimatedHours": "Geraamde ure",
+      "actualHours": "Werklike ure",
+      "projectsOverEstimate": "Bo die raming",
+      "projectsOverBudget": "Bo die begroting",
+      "slaOverallRate": "Algehele nakoming %",
+      "slaResponseRate": "Nakoming van reaksietye %",
+      "slaResolutionRate": "Nakoming van oplossingstye %",
+      "slaTrackedTickets": "Ondersteuningskaartjies wat gemonitor word"
+    },
+    "sections": {
+      "openByStatus": "Oop volgens status",
+      "openByPriority": "Oop volgens prioriteit",
+      "openByAssignee": "Oop per toegewysde persoon",
+      "ageDistribution": "Ouderdomsverspreiding",
+      "responseOwnership": "Wie moet antwoord?",
+      "oldestOpenTickets": "Oudste oop ondersteuningskaartjies",
+      "emailProcessingStatus": "Verwerkingsstatus",
+      "emailChannels": "E-poskanale",
+      "timeByUser": "Tyd per gebruiker",
+      "billableHoursByService": "Faktureerbare ure per diens",
+      "entriesByWorkType": "Inskrywings volgens tipe werk",
+      "contractRevenue": "Kontrakinkomste",
+      "upcomingRenewals": "Komende hernuwings",
+      "bucketUsage": "Verbruik uit urepoele",
+      "performanceByAssignee": "Prestasie per toegewysde persoon",
+      "closedByAssignee": "Gesluit per toegewysde persoon",
+      "utilizationByUser": "Benutting per gebruiker",
+      "hoursByProject": "Ure per projek",
+      "hoursByPhase": "Ure per fase",
+      "largestTaskOverruns": "Take wat die geraamde tyd die meeste oorskry het",
+      "projects": "Projekte",
+      "hourBlockUsage": "Verbruik uit ureblokke",
+      "profitabilityByClient": "Winsgewendheid per kliënt",
+      "profitabilityByAgreement": "Winsgewendheid per ooreenkoms",
+      "slaBreachByPriority": "Persentasie oortredings volgens prioriteit",
+      "slaTrend": "Nakomingstendens",
+      "slaTicketsAtRisk": "Ondersteuningskaartjies naby die SLA-spertyd",
+      "slaRecentBreaches": "Onlangse SLA-oortredings"
+    },
+    "reportCatalog": {
+      "ticketWorkload": {
+        "title": "Werklas vir ondersteuningskaartjies",
+        "description": "Sien hoeveel ondersteuningskaartjies geskep is, hoeveel gesluit is en hoeveel tans oop is. Oop ondersteuningskaartjies word volgens status, prioriteit en toegewysde persoon gegroepeer."
+      },
+      "ticketAging": {
+        "title": "Ouderdom van ondersteuningskaartjies",
+        "description": "Sien hoe lank ondersteuningskaartjies al oop is, wie moet antwoord en watter aktiewe ondersteuningskaartjies die oudste is."
+      },
+      "emailChannelHealth": {
+        "title": "Status van e-poskanale",
+        "description": "Hoeveel e-pos inkom, hoe vinnig ondersteuningskaartjies geskep word en hoe goed die posbusverbindings werk."
+      },
+      "timeUtilization": {
+        "title": "Tydbenutting",
+        "description": "Aangetekende werk per persoon en diensgebied vir PSA-bedrywighede."
+      },
+      "teamPerformance": {
+        "title": "Spanprestasie",
+        "description": "In werkruimtes met meer as een gebruiker kan u sien hoeveel werk die span afhandel en wie moet antwoord."
+      },
+      "employeeUtilization": {
+        "title": "Personeelbenutting",
+        "description": "Ure gewerk teenoor elke spanlid se weeklikse kapasiteit."
+      },
+      "contractReports": {
+        "title": "Kontrakverslae",
+        "description": "Kontrakinkomste, komende hernuwings, benutting van urepoele en verbruik uit ureblokke."
+      },
+      "deferredRevenue": {
+        "title": "Uitgestelde inkomste",
+        "description": "Verpligtinge uit vooruitbetalings vir alle kliënte, met kredietsaldo’s en ongebruikte ure in urepoele per maand."
+      },
+      "inventoryMargin": {
+        "title": "Margeverslag",
+        "description": "Inkomste, koste van verkope en marge per produk vir uitgevoerde verkoopsbestellings."
+      },
+      "inventoryWriteOffs": {
+        "title": "Afskrywings",
+        "description": "Voorraadverliese en -aanpassings wat afgeskryf is, volgens rede en tydperk."
+      },
+      "inventoryGhostUsage": {
+        "title": "Onderdele moontlik nie aangeteken nie",
+        "description": "Geslote ondersteuningskaartjies vir hardeware waarvoor geen onderdele aangeteken is nie. Die onderneming het moontlik self die koste gedra."
+      },
+      "projectHours": {
+        "title": "Projekure teenoor ramings",
+        "description": "Aangetekende ure teenoor taakramings en projekbegrotings, met die fases wat langer as beplan duur."
+      },
+      "sla": {
+        "title": "SLA-nakoming",
+        "description": "Sien die nakomingspersentasie en oortredings volgens prioriteit, tegnikus en kliënt. Kyk vir watter ondersteuningskaartjies die SLA-spertyd moontlik oorskry sal word."
+      },
+      "csatDashboard": {
+        "title": "CSAT-kontrolepaneel",
+        "description": "Responskoers vir opnames, verspreiding van tevredenheidsvlakke en die probleme wat kliënte die meeste aanmeld."
+      },
+      "csatAnalytics": {
+        "title": "CSAT-ontleding",
+        "description": "Tendens in antwoorde, verspreiding van graderings en die volledige antwoordlogboek met filters."
+      },
+      "profitability": {
+        "title": "Winsgewendheid",
+        "description": "Inkomste, koste en marge per kliënt, ooreenkoms en ondersteuningskaartjie."
+      },
+      "spendByBillingProfile": {
+        "title": "Besteding per faktureringsprofiel",
+        "description": "Die bedrag wat vir elke faktureringsprofiel gehef is en die heffings waaruit die totaal bestaan."
+      },
+      "opportunityPipeline": {
+        "title": "Verkoopspyplyn",
+        "description": "Geweegde verkoopspyplyn en vooruitskatting volgens stadium en geldeenheid, met die transaksies waaruit elke totaal bestaan."
+      },
+      "arAging": {
+        "title": "Ouderdomsontleding van debiteure",
+        "description": "Uitstaande faktuursaldo’s per kliënt, verdeel in lopend, 1–30, 31–60, 61–90 en 90+ dae."
+      },
+      "slaBreach": {
+        "title": "DVO-oortredingskoers",
+        "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, met die kaartjies agter elke koers."
+      },
+      "inventoryValue": {
+        "title": "Voorraadwaarde",
+        "description": "Voorraad op hande teen kosprys gewaardeer, per produk en ligging, met totale per geldeenheid."
+      }
+    },
+    "table": {
+      "channel": "Kanaal",
+      "status": "Status",
+      "processed": "Verwerk",
+      "tickets": "Ondersteuningskaartjies",
+      "avgEmailToTicket": "Gem. tyd van e-pos tot ondersteuningskaartjie",
+      "assignee": "Toegewysde persoon",
+      "created": "Geskep",
+      "closed": "Gesluit",
+      "open": "Oop",
+      "avgResolution": "Gem. oplossingstyd",
+      "user": "Gebruiker",
+      "totalHours": "Totale ure",
+      "billableHours": "Faktureerbare ure",
+      "entries": "Inskrywings",
+      "ticket": "Ondersteuningskaartjie",
+      "entered": "Aangeteken",
+      "age": "Ouderdom",
+      "workedHours": "Ure gewerk",
+      "capacityHours": "Kapasiteit in ure",
+      "utilization": "Benutting",
+      "capacityEstimated": "Die raming berus op weeklikse kapasiteit omdat geen werksure ingestel is nie.",
+      "project": "Projek",
+      "client": "Kliënt",
+      "phase": "Fase",
+      "task": "Taak",
+      "budgetedHours": "Begroot",
+      "estimatedHours": "Geraam",
+      "actualHours": "Werklik",
+      "variance": "Afwyking",
+      "estimateUsed": "Geraamde ure gebruik (%)",
+      "tasksClosedOfTotal": "Voltooide take ({{closed}}/{{total}})",
+      "label": "Etiket",
+      "count": "Aantal",
+      "metric": "Maatstaf",
+      "value": "Waarde",
+      "hours": "Ure",
+      "title": "Titel",
+      "scope": "Omvang",
+      "total": "Totaal",
+      "date": "Datum",
+      "provider": "Verskaffer",
+      "failed": "Misluk",
+      "lastSync": "Laaste sinchronisasie",
+      "ticketsCreated": "Ondersteuningskaartjies geskep",
+      "openTasks": "Oop take",
+      "closedTasks": "Geslote take",
+      "contract": "Kontrak",
+      "currency": "Geldeenheid",
+      "monthlyRecurring": "Maandelikse herhalende inkomste",
+      "billedYtd": "Gefaktureer (YTD)",
+      "endDate": "Einddatum",
+      "daysUntil": "Dae tot verval",
+      "monthlyValue": "Maandelikse waarde",
+      "usedHours": "Ure gebruik",
+      "remainingHours": "Oorblywende ure",
+      "overageHours": "Ure bo die limiet",
+      "revenue": "Inkomste",
+      "laborCost": "Arbeidskoste",
+      "materialCost": "Materiaalkoste",
+      "margin": "Marge",
+      "marginPercent": "Marge %",
+      "breached": "Aantal oortredings",
+      "breachRate": "Oortredings %",
+      "complianceRate": "Nakoming %",
+      "dueAt": "Spertyd",
+      "breachedAt": "Tyd van oortreding"
+    },
+    "statusValues": {
+      "connected": "Gekoppel",
+      "disconnected": "Ontkoppel",
+      "error": "Fout",
+      "configuring": "Word opgestel",
+      "unknown": "Onbekend",
+      "success": "Sukses",
+      "failed": "Misluk",
+      "partial": "Gedeeltelik",
+      "processing": "Word verwerk"
+    },
+    "search": {
+      "placeholder": "Soek verslae",
+      "noMatches": "Geen verslae pas by dié soektog nie."
+    },
+    "loading": {
+      "slaDashboard": "SLA-kontrolepaneel word gelaai…"
+    },
+    "rosterScope": {
+      "self": "U sien slegs u eie werk. Om ander se ure te sien, moet u toestemming hê om tydstate goed te keur.",
+      "managed": "U sien slegs u eie werk en dié van die persone wat u bestuur."
+    },
+    "spendByBillingProfile": {
+      "client": "Kliënt",
+      "pickClient": "Kies ’n kliënt",
+      "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
+    }
+  },
+  "contractReports": {
+    "title": "Kontrakverslae",
+    "description": "Ontleed kontrakprestasie, inkomste en benutting.",
+    "errors": {
+      "loadingTitle": "Fout met die laai van verslae",
+      "loadData": "Die verslagdata kon nie gelaai word nie."
+    },
+    "summary": {
+      "totalMRR": {
+        "title": "Vaste MRR",
+        "subtitle": "Vaste maandelikse herhalende inkomste uit aktiewe kontrakte",
+        "variableUsageNote": "Aktiewe kontrakte met bykomende heffings vir wisselende verbruik ({{count}}). Die vaste MRR sluit dié heffings uit."
+      },
+      "ytdRevenue": {
+        "title": "Inkomste (YTD)",
+        "subtitle": "Sedert die begin van die jaar, volgens die dienstydperk waarvoor gefaktureer is"
+      },
+      "activeContracts": {
+        "title": "Aktiewe kontrakte",
+        "subtitle": "Aktiewe toewysings"
+      },
+      "renewalDecisions": {
+        "title": "Komende hernuwingsbesluite",
+        "subtitle": "Sperdatums binne die volgende 90 dae"
+      }
+    },
+    "tabs": {
+      "revenue": "Kontrakinkomste",
+      "expiration": "Verval",
+      "bucketUsage": "Ure in urepoele",
+      "profitability": "Winsgewendheid"
+    },
+    "sections": {
+      "revenue": {
+        "title": "Verslag oor kontrakinkomste",
+        "description": "Oorsig per kontrak van maandelikse herhalende inkomste en dienstydperke wat sedert die begin van die jaar gefaktureer is.",
+        "empty": "Geen data oor kontrakinkomste is beskikbaar nie."
+      },
+      "expiration": {
+        "title": "Kontrakverval en hernuwingsbesluite",
+        "description": "Volg komende vervaldatums van kontrakte en sperdatums vir hernuwingsbesluite.",
+        "empty": "Geen kontrakte verval binnekort nie en daar is geen komende sperdatums vir hernuwingsbesluite nie."
+      },
+      "bucketUsage": {
+        "title": "Benutting van urepoele",
+        "description": "Monitor verbruik uit urepoele en bepaal waar die limiet oorskry word. Die lys wys hoeveel ure van elke vooruitbetaalde ureblok oorbly, hetsy dit ingevolge ’n kontrak of ad hoc uitgereik is.",
+        "empty": "Geen kontrakte met urepoele is gevind nie."
+      },
+      "profitability": {
+        "title": "Winsgewendheidsverslag",
+        "description": "Marge per kliënt, ooreenkoms en ondersteuningskaartjie op grond van die ingestelde interne arbeidskostetariewe.",
+        "empty": "Geen data oor winsgewendheid is beskikbaar nie."
+      }
+    },
+    "table": {
+      "contract": "Kontrak",
+      "client": "Kliënt",
+      "monthlyRecurring": "Maandelikse herhalende inkomste",
+      "totalBilledYtd": "Totaal gefaktureer (YTD)",
+      "status": "Status",
+      "endDate": "Einddatum",
+      "daysUntilExpiration": "Dae tot verval",
+      "monthlyValue": "Maandelikse waarde",
+      "autoRenew": "Outomatiese hernuwing",
+      "totalHours": "Totale ure",
+      "usedHours": "Ure gebruik",
+      "remaining": "Oorblywend",
+      "utilization": "Benutting",
+      "overage": "Oorskryding",
+      "revenueYtd": "Inkomste (YTD)",
+      "costYtd": "Koste (YTD)",
+      "profit": "Wins",
+      "margin": "Marge",
+      "plusVariableUsage": "+ wisselende verbruik",
+      "variableUsage": "Wisselende verbruik",
+      "service": "Diens",
+      "hourlyRate": "Uurtarief",
+      "expirationDate": "Vervaldatum",
+      "neverExpires": "Nooit",
+      "adhocBlock": "Ad hoc",
+      "remainingValue": "Oorblywende waarde",
+      "validFrom": "Geldig vanaf"
+    },
+    "statusValues": {
+      "active": "Aktief",
+      "upcoming": "Nog nie aktief nie",
+      "yes": "Ja",
+      "no": "Nee",
+      "expired": "Verval",
+      "voided": "Nietig verklaar",
+      "all": "Alle statusse"
+    },
+    "profitability": {
+      "formats": {
+        "percent": "{{value}}%",
+        "hours": "{{value}} h",
+        "hourlyRate": "{{value}}/h",
+        "ticketWithNumber": "#{{number}} {{title}}",
+        "billableHours": "{{value}} h faktureerbaar",
+        "listSeparator": ", ",
+        "attributionUncosted": "{{attribution}} (koste nie bereken nie)",
+        "unassignedLine": "{{line}} (nie toegewys nie)"
+      },
+      "errors": {
+        "load": "Die data oor winsgewendheid kon nie gelaai word nie.",
+        "title": "Fout met die laai van winsgewendheidsdata"
+      },
+      "table": {
+        "revenue": "Inkomste",
+        "laborCost": "Arbeidskoste",
+        "materialCost": "Materiaalkoste",
+        "margin": "Marge",
+        "marginPct": "Marge %",
+        "hours": "Ure",
+        "ehr": "EHR",
+        "client": "Kliënt",
+        "agreement": "Ooreenkoms",
+        "ticket": "Ondersteuningskaartjie",
+        "attribution": "Toerekening",
+        "contractLine": "Kontrakreël",
+        "cost": "Koste"
+      },
+      "actions": {
+        "toggleLines": "Wys of versteek kontrakreëls",
+        "apply": "Pas toe",
+        "configureCostRates": "Stel kostetariewe op",
+        "clearClient": "Alle kliënte",
+        "clearAgreement": "Alle ooreenkomste"
+      },
+      "rowTypes": {
+        "adHoc": "Ad hoc",
+        "unattributed": "Nie toegereken nie",
+        "unassigned": "Nie toegewys nie"
+      },
+      "attribution": {
+        "exact": "Presies",
+        "allocated": "Toegedeel",
+        "none": "Geen"
+      },
+      "status": {
+        "uncosted": "Koste nie bereken nie"
+      },
+      "filters": {
+        "startDate": "Begindatum",
+        "endDate": "Einddatum"
+      },
+      "timingTooltip": "Inkomste word volgens faktuurdatum gefiltreer en arbeidskoste volgens die datum waarop die werk gedoen is. Vir gefaktureerde materiaalkoste geld die faktuurdatum en vir ongefaktureerde materiaalkoste die datum waarop die inskrywing geskep is.",
+      "empty": {
+        "costRates": "Kostetariewe is nie opgestel nie. Arbeidsure word sonder berekende koste gewys totdat ’n verstektarief vir die huurder of ’n gebruikerstarief ingestel is.",
+        "clients": "Geen data oor winsgewendheid per kliënt is vir hierdie datumreeks beskikbaar nie.",
+        "lines": "Geen besonderhede per kontrakreël is vir hierdie ry beskikbaar nie.",
+        "tickets": "Geen data oor winsgewendheid per ondersteuningskaartjie is vir hierdie seleksie beskikbaar nie.",
+        "agreements": "Geen data oor winsgewendheid per ooreenkoms is vir hierdie seleksie beskikbaar nie."
+      },
+      "print": {
+        "dateRange": "{{start}} tot {{end}}",
+        "client": "Kliënt",
+        "allClients": "Alle kliënte",
+        "agreement": "Ooreenkoms",
+        "allAgreements": "Alle ooreenkomste",
+        "currency": "Geldeenheid"
+      },
+      "warnings": {
+        "title": "Verslagwaarskuwings",
+        "uncostedMinutes": "{{hours}} h sonder berekende koste",
+        "unattributedMinutes": "{{hours}} h nie toegereken nie",
+        "unapprovedMinutes": "{{hours}} h ingesluit wat nie goedgekeur is nie",
+        "zeroDuration": "Inskrywings met ’n tydsduur van nul ({{count}})",
+        "uncostedMaterials": "Materiaalitems sonder berekende koste ({{count}})",
+        "unconvertedRevenue": "Inkomsterye met bedrae wat nie omgeskakel is nie ({{count}})",
+        "materialCurrencyMismatch": "Materiaalitems met ’n ander geldeenheid as dié van die verslag ({{count}})"
+      },
+      "summary": {
+        "revenue": "Inkomste",
+        "laborCost": "Arbeidskoste",
+        "materialCost": "Materiaalkoste",
+        "margin": "Marge",
+        "marginPct": "Marge %",
+        "ehr": "Effektiewe uurtarief"
+      },
+      "sections": {
+        "clients": "Kliënte",
+        "clientsDescription": "Kies ’n kliënt om die besonderhede van ooreenkomste en ondersteuningskaartjies te sien.",
+        "agreements": "Ooreenkomste vir {{client}}",
+        "agreementsDescription": "Ad hoc-rye en rye sonder toerekening word ingesluit sodat die totale ooreenstem.",
+        "linesForAgreement": "Kontrakreëls vir {{agreement}}",
+        "tickets": "Ondersteuningskaartjies",
+        "ticketsForAgreement": "Koste en inkomste per ondersteuningskaartjie vir {{agreement}}.",
+        "ticketsDescription": "Arbeidskoste, materiaalkoste, toegerekende inkomste en marge per ondersteuningskaartjie."
+      },
+      "fallbacks": {
+        "untitledTicket": "Ondersteuningskaartjie sonder titel"
+      }
+    },
+    "columnsMenu": {
+      "label": "Kolomme",
+      "title": "Kolomme",
+      "reset": "Herstel verstekkolomme"
+    }
+  },
+  "deferredRevenue": {
+    "title": "Uitgestelde inkomste / verpligtinge uit vooruitbetalings",
+    "description": "Maandelikse rekonsiliasie per kliënt van kredietsaldo’s en ongebruikte vooruitbetaalde ure (urepoeltydperke en ureblokke).",
+    "printSubtitle": "Maand {{month}}",
+    "printTable": "Rekonsiliasie per kliënt",
+    "empty": "Daar is geen verpligtinge uit vooruitbetalings vir hierdie maand nie.",
+    "actions": {
+      "csv": "Laai CSV af"
+    },
+    "errors": {
+      "load": "Die verslag oor uitgestelde inkomste kon nie gelaai word nie."
+    },
+    "summary": {
+      "totalLiability": "Totale verpligtinge uit vooruitbetalings",
+      "credits": "Krediete",
+      "hours": "Vooruitbetaalde ure",
+      "delta": "Verandering teenoor die vorige maand"
+    },
+    "table": {
+      "client": "Kliënt",
+      "credits": "Krediete",
+      "hours": "Vooruitbetaalde ure",
+      "total": "Totale eindsaldo",
+      "opening": "Beginsaldo",
+      "issued": "Uitgereik",
+      "applied": "Toegepas",
+      "expired": "Verval",
+      "adjustments": "Aanp.",
+      "closing": "Eindsaldo",
+      "currencyHeading": "Geldeenheid",
+      "noClients": "Geen kliënte het hierdie maand vooruitbetaalde saldo’s nie.",
+      "tenantTotal": "Totaal vir huurder"
+    },
+    "detail": {
+      "credits": "Kredietsaldo’s",
+      "noCredits": "Geen kredietinskrywings nie.",
+      "date": "Uitgereik",
+      "description": "Beskrywing",
+      "remaining": "Oorblywend",
+      "expires": "Vervaldatum",
+      "qbo": "QBO",
+      "reachable": "Gesinchroniseer",
+      "notReachable": "Nie in QBO nie",
+      "notReachableTitle": "Krediete vir vooruitbetalings of projekdeposito’s word nooit na QuickBooks uitgevoer nie. Alga is die amptelike bron van hierdie rekords.",
+      "buckets": "Vooruitbetaalde ure in urepoele",
+      "noBuckets": "Geen vooruitbetaalde urepoeltydperke nie.",
+      "line": "Kontrakreël",
+      "period": "Tydperk",
+      "included": "Ingesluit",
+      "used": "Gebruik",
+      "value": "Waarde",
+      "feeSource": "Fooi",
+      "rollover": "oorgedra",
+      "notBilled": "Nog nie gefaktureer nie",
+      "billed": "Gefaktureer",
+      "blocks": "Vooruitbetaalde ureblokke",
+      "noBlocks": "Geen vooruitbetaalde ureblokke nie.",
+      "service": "Diens",
+      "purchased": "Aangekoop",
+      "expiration": "Vervaldatum",
+      "never": "Nooit",
+      "status": "Status",
+      "statusActive": "Aktief",
+      "statusExpired": "Verval",
+      "statusVoided": "Nietig verklaar",
+      "statusPending": "Hangende"
+    },
+    "csv": {
+      "client": "Kliënt",
+      "currency": "Geldeenheid"
+    },
+    "month": "Maand"
+  },
+  "errors": {
+    "report": {
+      "invalidValue": "Een van die gekose verslagrekords is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Een van die gekose verslagrekords bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte verslagveld ontbreek.",
+      "missingFieldNamed": "Die verpligte verslagveld {{field}} ontbreek.",
+      "clientScopeRefused": {
+        "undeclared_table": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Die verslag lees data uit {{table}}, waar geen reël bepaal aan watter kliënt die data behoort nie.",
+        "raw_sql": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Dit is direk in SQL geskryf.",
+        "unsupported_join": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Die manier waarop {{table}} met ander tabelle verbind word, behou rye van ander kliënte.",
+        "no_client_anchor": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Geen van die data wat die verslag lees, behoort aan ’n kliënt nie.",
+        "not_client_attributable": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Die verslag lees data uit {{table}} wat nie aan ’n kliënt gekoppel kan word nie.",
+        "unnarrowable_report": "Hierdie verslag is nie vir u beskikbaar nie omdat dit nie tot u kliënte beperk kan word nie. Dit tel die rekeninge van alle kliënte bymekaar."
+      },
+      "clientOutOfScope": "U het nie toegang tot hierdie kliënt nie.",
+      "range": {
+        "malformed": "Die pasgemaakte datumreeks kon nie gelees word nie. Kies albei datums weer.",
+        "backwards": "Die einddatum is voor die begindatum.",
+        "tooLong": "’n Pasgemaakte datumreeks kan hoogstens {{maxDays}} dae dek.",
+        "startsInFuture": "Die pasgemaakte datumreeks begin ná vandag. Daar is dus nog niks om oor verslag te doen nie."
+      },
+      "access": {
+        "internalOnly": "Hierdie verslag is slegs vir interne gebruikers beskikbaar.",
+        "productUnavailable": "Hierdie verslag is nie in hierdie werkruimte beskikbaar nie.",
+        "planRequired": "Hierdie verslag is nie by u huidige plan ingesluit nie.",
+        "notPermitted": "U het nie toestemming om hierdie verslag te bekyk nie."
+      }
+    }
+  },
+  "arAging": {
+    "title": "Ouderdomsontleding van debiteure",
+    "description": "Uitstaande faktuursaldo’s per kliënt, verouder vanaf elke faktuur se vervaldatum, na aftrekking van toegepaste krediet en ontvangde betalings. Terugbetalings en terugskrywings plaas die geld terug op die saldo.",
+    "asOf": "Soos op",
+    "asOfNote": "Saldo’s soos op {{date}}.",
+    "empty": "Geen uitstaande saldo’s op hierdie datum nie.",
+    "printTable": "Uitstaande saldo’s per kliënt",
+    "errors": {
+      "load": "Kon nie die ouderdomsontleding van debiteure laai nie."
+    },
+    "table": {
+      "client": "Kliënt",
+      "currencyHeading": "Geldeenheid",
+      "total": "Totaal uitstaande",
+      "totalsRow": "Totaal ({{currency}})",
+      "invoices": "Oop fakture"
+    },
+    "buckets": {
+      "current": "Lopend",
+      "d1To30": "1–30 dae",
+      "d31To60": "31–60 dae",
+      "d61To90": "61–90 dae",
+      "d90Plus": "90+ dae"
+    },
+    "detail": {
+      "invoice": "Faktuur",
+      "dueDate": "Vervaldatum",
+      "bucket": "Ouderdom",
+      "balance": "Saldo",
+      "noDueDate": "Geen vervaldatum"
+    },
+    "csv": {
+      "totalsRow": "Totaal",
+      "sectionTitle": "Ouderdomsontleding van debiteure ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "DVO-oortredingskoers",
+    "description": "Reaksie- en oplossingsoortredingskoerse per tegnikus en per kliënt, elkeen gemeet teen die kaartjies waarvan die horlosie werklik geloop het.",
+    "notMeasured": "Nie gemeet nie",
+    "ratePercent": "{{rate}}%",
+    "ofTickets": "({{breached}} van {{total}})",
+    "unassigned": "Nie toegewys nie",
+    "noClient": "Geen kliënt",
+    "printTable": "Oortredingskoers per {{dimension}}",
+    "columns": {
+      "technician": "Tegnikus",
+      "client": "Kliënt",
+      "tickets": "Kaartjies",
+      "response": "Reaksie",
+      "resolution": "Oplossing",
+      "responseBreachRate": "Reaksie-oortredingskoers",
+      "resolutionBreachRate": "Oplossingsoortredingskoers"
+    },
+    "detail": {
+      "ticket": "Kaartjie",
+      "client": "Kliënt",
+      "priority": "Prioriteit",
+      "breached": "Oortree",
+      "truncatedNotice": "Wys die {{count}} mees onlangse oortredings — die kaartjietelling langs die koers dek steeds die hele tydperk. Verklein die datumreeks om almal te sien."
+    },
+    "empty": {
+      "noRows": "Geen DVO-uitkomste in hierdie tydperk aangeteken nie.",
+      "noBreachedTickets": "Geen oortrede kaartjies in hierdie tydperk nie."
+    },
+    "errors": {
+      "load": "Kon nie die DVO-oortredingsverslag laai nie.",
+      "drill": "Kon nie die oortrede kaartjies laai nie."
+    },
+    "csv": {
+      "responseMeasured": "Reaksie gemeet",
+      "responseBreached": "Reaksie oortree",
+      "responseRate": "Reaksie-oortreding %",
+      "resolutionMeasured": "Oplossing gemeet",
+      "resolutionBreached": "Oplossing oortree",
+      "resolutionRate": "Oplossingsoortreding %",
+      "totalsRow": "Totaal"
+    }
+  }
+}

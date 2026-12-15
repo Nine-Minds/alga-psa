@@ -1,8 +1,10 @@
 'use server';
 
-import { hasPermission, withAuth } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
+import { assertReportAccess, resolveRosterScope, type RosterScope } from '../catalog/assertReportAccess';
+import type { ReportRosterScope } from '../catalog/reportCatalog';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -100,7 +102,17 @@ export interface EmailChannelHealthReport extends ReportRangeEcho {
   }>;
 }
 
-export interface TimeUtilizationReport extends ReportRangeEcho {
+/**
+ * Whose work the figures cover, when the caller may not see everyone's time.
+ *
+ * Echoed so the hub can mark a narrowed report as narrowed. `managed` matters as much as `self`: a
+ * manager's team throughput is not the tenant's, and an unmarked summary would read as if it were.
+ */
+export interface RosterScopeEcho {
+  rosterScope: ReportRosterScope;
+}
+
+export interface TimeUtilizationReport extends ReportRangeEcho, RosterScopeEcho {
   summary: {
     totalHours: number;
     billableHours: number;
@@ -119,7 +131,7 @@ export interface TimeUtilizationReport extends ReportRangeEcho {
   byWorkType: ReportBucket[];
 }
 
-export interface TeamPerformanceReport extends ReportRangeEcho {
+export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho {
   summary: {
     createdTickets: number;
     closedTickets: number;
@@ -202,13 +214,14 @@ function minutesToHours(value: unknown): number {
   return Math.round(((Number(value ?? 0) || 0) / 60) * 10) / 10;
 }
 
-async function assertCanReadReports(
-  user: IUserWithRoles,
-  knex: Knex,
-): Promise<void> {
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
+/**
+ * A `roster-or-self` report limited to the people whose time the caller may see: everyone for a
+ * tenant-wide approver, the people they manage for a team approver, and only themselves for anyone
+ * else — rather than handing the whole roster's hours to anyone holding `reports:read`.
+ */
+function rosterFilter(roster: RosterScope, column: string) {
+  return (query: Knex.QueryBuilder): Knex.QueryBuilder =>
+    roster.userIds ? query.whereIn(column, roster.userIds) : query;
 }
 
 export const getTicketWorkloadReport = withAuth(
@@ -216,7 +229,7 @@ export const getTicketWorkloadReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'ticket-workload', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_workload', passthrough: [] });
       const withStatus = (query: Knex.QueryBuilder) =>
@@ -312,7 +325,10 @@ export const getTimeUtilizationReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'time-utilization', knex);
+      const roster = await resolveRosterScope(user, knex);
+      const ownRows = rosterFilter(roster, 'user_id');
+      const ownAliasedRows = rosterFilter(roster, 'te.user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.time_utilization', passthrough: [] });
       const withUser = (query: Knex.QueryBuilder) =>
@@ -321,14 +337,14 @@ export const getTimeUtilizationReport = withAuth(
         scopedDb.tenantJoin(query, 'service_catalog as sc', 'te.service_id', 'sc.service_id', { type: 'left' });
 
     const [summaryRow, userRows, serviceRows, workTypeRows] = await Promise.all([
-      withinWorkDays(scopedDb.table('time_entries'), '', reportWindow)
+      withinWorkDays(ownRows(scopedDb.table('time_entries')), '', reportWindow)
         .select(
           knex.raw('COUNT(*)::int as entries'),
           knex.raw('COALESCE(SUM(EXTRACT(EPOCH FROM (end_time - start_time)) / 60), 0) as total_minutes'),
           knex.raw('COALESCE(SUM(billable_duration), 0) as billable_minutes'),
         )
         .first(),
-      withinWorkDays(withUser(scopedDb.table('time_entries as te')), 'te', reportWindow)
+      withinWorkDays(ownAliasedRows(withUser(scopedDb.table('time_entries as te'))), 'te', reportWindow)
         .select(
           'te.user_id',
           knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unknown user') as name"),
@@ -339,13 +355,13 @@ export const getTimeUtilizationReport = withAuth(
         .groupBy('te.user_id', 'u.first_name', 'u.last_name')
         .orderBy('total_minutes', 'desc')
         .limit(10),
-      withinWorkDays(withService(scopedDb.table('time_entries as te')), 'te', reportWindow)
+      withinWorkDays(ownAliasedRows(withService(scopedDb.table('time_entries as te'))), 'te', reportWindow)
         .select(knex.raw("COALESCE(sc.service_name, 'No service') as label"))
         .sum<{ label: string | null; count: string }[]>({ count: 'te.billable_duration' })
         .groupBy('sc.service_name')
         .orderBy('count', 'desc')
         .limit(8),
-      withinWorkDays(scopedDb.table('time_entries'), '', reportWindow)
+      withinWorkDays(ownRows(scopedDb.table('time_entries')), '', reportWindow)
         .select(knex.raw("COALESCE(NULLIF(work_item_type, ''), 'No work type') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('work_item_type')
@@ -360,6 +376,7 @@ export const getTimeUtilizationReport = withAuth(
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
+        rosterScope: roster.scope,
         summary: {
           totalHours,
           billableHours,
@@ -396,7 +413,11 @@ export const getTeamPerformanceReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'team-performance', knex);
+      const roster = await resolveRosterScope(user, knex);
+      // Without the roster permission the report is about the caller's own queue, so only tickets
+      // assigned to them are counted — including in the summary aggregate.
+      const ownAssigned = rosterFilter(roster, 't.assigned_to');
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.team_performance', passthrough: [] });
       const withAssignee = (query: Knex.QueryBuilder) =>
@@ -410,7 +431,7 @@ export const getTeamPerformanceReport = withAuth(
       const closedInRange = rangeConditionSql('t.closed_at', reportWindow, timeZone);
 
     const [createdRows, closedRows, openRows, summaryRow] = await Promise.all([
-      withinRange(withAssignee(scopedDb.table('tickets as t')), 't.entered_at', reportWindow, timeZone)
+      withinRange(ownAssigned(withAssignee(scopedDb.table('tickets as t'))), 't.entered_at', reportWindow, timeZone)
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -419,7 +440,7 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      withinRange(withAssignee(scopedDb.table('tickets as t')).whereNotNull('t.closed_at'), 't.closed_at', reportWindow, timeZone)
+      withinRange(ownAssigned(withAssignee(scopedDb.table('tickets as t')).whereNotNull('t.closed_at')), 't.closed_at', reportWindow, timeZone)
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
           userNameExpression,
@@ -429,7 +450,7 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      withAssignee(withStatus(scopedDb.table('tickets as t')))
+      ownAssigned(withAssignee(withStatus(scopedDb.table('tickets as t'))))
         .where('s.is_closed', false)
         .select(
           knex.raw("COALESCE(t.assigned_to::text, 'unassigned') as user_id"),
@@ -439,7 +460,7 @@ export const getTeamPerformanceReport = withAuth(
         .groupBy('t.assigned_to', 'u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(10),
-      withStatus(scopedDb.table('tickets as t'), 'left')
+      ownAssigned(withStatus(scopedDb.table('tickets as t'), 'left'))
         .select(
           knex.raw(`SUM(CASE WHEN ${enteredInRange.sql} THEN 1 ELSE 0 END)::int as created_tickets`, enteredInRange.bindings),
           knex.raw(`SUM(CASE WHEN t.closed_at IS NOT NULL AND ${closedInRange.sql} THEN 1 ELSE 0 END)::int as closed_tickets`, closedInRange.bindings),
@@ -491,6 +512,7 @@ export const getTeamPerformanceReport = withAuth(
       return {
         rangeDays: reportWindow.rangeDays,
         range: reportWindow.range,
+        rosterScope: roster.scope,
         summary: {
           createdTickets: toCount((summaryRow as any)?.created_tickets),
           closedTickets: toCount((summaryRow as any)?.closed_tickets),
@@ -521,7 +543,7 @@ export const getEmailChannelHealthReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'email-channel-health', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.email_channel_health', passthrough: ['email_providers'] });
       const withTicketFromProcessedMessage = (query: Knex.QueryBuilder) =>
@@ -638,7 +660,7 @@ export const getTicketAgingReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'ticket-aging', knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.ticket_aging', passthrough: [] });
       const withStatus = (query: Knex.QueryBuilder) =>
@@ -753,7 +775,9 @@ export const getEmployeeUtilizationReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex);
+      await assertReportAccess(user, tenant, 'employee-utilization', knex);
+      const roster = await resolveRosterScope(user, knex);
+      const ownRows = rosterFilter(roster, 'user_id');
       const { reportWindow } = await windowForViewer(knex, tenant, user, requestedWindow);
       const scopedDb = await clientScopedTenantDb(knex, tenant, user, { reportId: 'helpdesk.employee_utilization', passthrough: ['users', 'resources', 'user_work_schedules'] });
 
@@ -763,15 +787,15 @@ export const getEmployeeUtilizationReport = withAuth(
       // already been cut off at the viewer's today, so the worked-hours
       // numerator covers exactly the days capacity is counted over.
       const timeEntryWindow = reportWindow.range
-        ? scopedDb.table('time_entries')
+        ? ownRows(scopedDb.table('time_entries'))
             .whereRaw('work_date >= ?::date', [reportWindow.range.from])
             .whereRaw('work_date <= ?::date', [reportWindow.range.to])
-        : scopedDb.table('time_entries')
+        : ownRows(scopedDb.table('time_entries'))
             .where('work_date', '>=', knex.raw('CURRENT_DATE - ?::int', [reportWindow.rangeDays - 1]))
             .where('work_date', '<=', knex.raw('CURRENT_DATE'));
 
       const [userRows, timeRows, capacityRows, scheduleRows, todayRow] = await Promise.all([
-        scopedDb.table('users')
+        ownRows(scopedDb.table('users'))
           .where('user_type', 'internal')
           .where('is_inactive', false)
           .select(
@@ -833,7 +857,7 @@ export const getEmployeeUtilizationReport = withAuth(
       const rangeEndDate = reportWindow.range
         ? reportWindow.range.to
         : String((todayRow as any)?.today ?? '').slice(0, 10);
-      return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range);
+      return buildEmployeeUtilizationReport(inputRows, reportWindow.rangeDays, rangeEndDate, reportWindow.range, roster.scope);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
       if (expected) return expected;

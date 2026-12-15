@@ -113,6 +113,23 @@ describe('StopwatchProvider', () => {
     expect(latest.getElapsedMs()).toBe(5 * 60_000);
   });
 
+  it('uses the streamed stopwatch on mount and performs a read on focus', async () => {
+    const session = runningSession(START) as NonNullable<typeof latest.session>;
+    getMyStopwatch.mockResolvedValue(null);
+    render(
+      <StopwatchProvider initialSession={Promise.resolve(session)}>
+        <Probe />
+      </StopwatchProvider>,
+    );
+    await act(async () => {});
+    expect(latest.state).toBe('running');
+    expect(getMyStopwatch).not.toHaveBeenCalled();
+
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(getMyStopwatch).toHaveBeenCalledTimes(1);
+    expect(latest.state).toBe('idle');
+  });
+
   it('is idle when the user has no open session', async () => {
     getMyStopwatch.mockResolvedValue(null);
     render(

@@ -3,10 +3,9 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
-import { resolveTenantTier } from '@alga-psa/licensing';
-import { tierAtLeast, type IUserWithRoles } from '@alga-psa/types';
+import { type IUserWithRoles } from '@alga-psa/types';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import {
   reportingActionErrorFrom,
@@ -57,32 +56,6 @@ export interface ArAgingReport {
   /** The day the balances were struck at (YYYY-MM-DD). */
   asOf: string;
   sections: ArAgingCurrencySection[];
-}
-
-// LEVERAGE: pattern report-access-guard — one of three copies (slaBreachReportActions.ts,
-// inventoryReportingActions.ts); hub card 7f92a0e2's per-report permission definitions absorb all three.
-/**
- * One access rule for this report, enforced in the action rather than only on
- * the page: internal users, holding BOTH `reports:read` and `billing:read`, on
- * a tenant whose tier includes the billing reports.
- */
-async function assertCanReadArAgingReport(
-  user: IUserWithRoles,
-  tenant: string,
-  knex: Knex,
-): Promise<void> {
-  if (user.user_type !== 'internal') {
-    throw new Error('Permission denied: this report is for internal users only');
-  }
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-  if (!(await hasPermission(user, 'billing', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read billing');
-  }
-  if (!tierAtLeast(await resolveTenantTier(tenant), 'pro')) {
-    throw new Error('Permission denied: AR aging requires the Pro plan');
-  }
 }
 
 const toNumber = (value: unknown): number => {
@@ -196,7 +169,9 @@ export const getArAgingReport = withAuth(
 
     try {
       const { knex } = await createTenantKnex();
-      await assertCanReadArAgingReport(user, tenant, knex);
+      // The catalog entry is the access rule, enforced here as well as on the route: internal-only,
+      // the product, the plan floor, and `reports:read` + `billing:read`.
+      await assertReportAccess(user as IUserWithRoles, tenant, 'ar-aging', knex);
 
       const timeZone = await resolveEffectiveTimeZone(knex, tenant, user.user_id);
       const today = localDateForInstant(new Date(), timeZone).toString();

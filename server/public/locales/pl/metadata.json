@@ -236,12 +236,6 @@
       "title": "Raporty",
       "deferredRevenue": {
         "title": "Przychód rozliczany w czasie"
-      },
-      "arAging": {
-        "title": "Wiekowanie należności"
-      },
-      "slaBreach": {
-        "title": "Wskaźnik naruszeń SLA"
       }
     },
     "securitySettings": {
@@ -263,7 +257,10 @@
       "settings": {
         "title": "Ustawienia ankiet"
       },
-      "title": "Ankiety"
+      "title": "Ankiety",
+      "formBuilder": {
+        "title": "Formularz odpowiedzi ankiety"
+      }
     },
     "technicianDispatch": {
       "title": "Dyspozycja techników"
@@ -384,6 +381,10 @@
       "audits": {
         "title": "Audyty lokalizacji",
         "detailTitle": "Audyt lokalizacji"
+      },
+      "licenses": {
+        "title": "Licencje",
+        "detailTitle": "Licencja"
       }
     },
     "createContact": {

@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Download } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -15,6 +13,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 // The import-free sibling, never `billingProfileAr` itself: that module imports
 // @alga-psa/db, and a value import from a 'use client' file puts knex (and `fs`)
 // in the browser bundle, which fails the build for every /msp page.
@@ -32,6 +31,12 @@ import { buildArAgingCsv, type ArAgingCsvLabels } from './arAgingCsv';
  *
  * Currencies get a section each, because a totals row that added them together
  * would be the one number on the page nobody could act on.
+ *
+ * Mounted in the reports hub, which carries the title, Print and Export CSV —
+ * so this draws neither, and hands the hub a CSV of whatever is on screen. The
+ * as-of day stays here: it is this report's own control, and no window in the
+ * hub's header could stand in for it, because what a client owes today includes
+ * every invoice still unpaid from before any window.
  */
 
 const isReportActionError = (value: unknown) =>
@@ -291,23 +296,20 @@ export default function ArAgingReport() {
       total: t('arAging.table.total', { defaultValue: 'Total outstanding' }),
       invoices: t('arAging.table.invoices', { defaultValue: 'Open invoices' }),
       totalsRow: t('arAging.csv.totalsRow', { defaultValue: 'Total' }),
+      sectionTitle: (currencyCode: string) =>
+        t('arAging.csv.sectionTitle', { defaultValue: 'AR aging ({{currency}})', currency: currencyCode }),
     }),
     [t],
   );
 
-  const handleCsvDownload = useCallback(() => {
-    if (!report) return;
-    const csv = buildArAgingCsv(report.sections, csvLabels);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `ar-aging-${report.asOf}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [csvLabels, report]);
+  // The hub's Export CSV button, handed a builder for exactly what loaded. No payload, no builder, and
+  // the button stays disabled — so there is no path from it to data the server has not already served.
+  useRegisterReportCsv(
+    useMemo(
+      () => (report ? () => buildArAgingCsv(report.sections, report.asOf, csvLabels) : null),
+      [csvLabels, report],
+    ),
+  );
 
   const printRows: PrintRow[] = useMemo(() => {
     if (!report) return [];
@@ -360,37 +362,19 @@ export default function ArAgingReport() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('arAging.title', { defaultValue: 'AR aging' })}
-          </h2>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('arAging.description', {
-              defaultValue:
-                'Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.',
-            })}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <DatePicker
-            id="ar-aging-as-of"
-            label={t('arAging.asOf', { defaultValue: 'As of' })}
-            value={dateFromString(asOf || report?.asOf)}
-            maxDate={new Date()}
-            onChange={(date) => setAsOf(dateToString(date))}
-          />
-          <Button
-            id="ar-aging-csv"
-            size="sm"
-            variant="outline"
-            onClick={handleCsvDownload}
-            disabled={!report || report.sections.length === 0}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {t('arAging.actions.csv', { defaultValue: 'Download CSV' })}
-          </Button>
-          <PrintButton id="ar-aging-print" size="sm" variant="outline" />
-        </div>
+        <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
+          {t('arAging.description', {
+            defaultValue:
+              'Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.',
+          })}
+        </p>
+        <DatePicker
+          id="ar-aging-as-of"
+          label={t('arAging.asOf', { defaultValue: 'As of' })}
+          value={dateFromString(asOf || report?.asOf)}
+          maxDate={new Date()}
+          onChange={(date) => setAsOf(dateToString(date))}
+        />
       </div>
 
       {error ? (

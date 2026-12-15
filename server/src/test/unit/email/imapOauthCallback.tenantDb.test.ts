@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   getTenantSecret: vi.fn(),
   setTenantSecret: vi.fn(),
   postSafeOutboundForm: vi.fn(),
-  hasPermission: vi.fn(),
+  hasPermission: vi.fn(async () => true),
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -35,6 +35,10 @@ vi.mock('@alga-psa/shared/services/email/imapOutboundTarget', async (importOrigi
   assertSafeImapOauthTokenEndpoint: vi.fn(async () => ({})),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => mocks.hasPermission(...args) }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: (...args: any[]) => mocks.hasPermission(...args) }));
+vi.mock('@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess', () => ({
+  requireOutboundEmailAdmin: async () => ({ allowed: true, message: 'Forbidden' }),
+}));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: vi.fn(async () => undefined),
   isProductAccessError: vi.fn(() => false),
@@ -72,7 +76,16 @@ function executeMemoryQuery(text: string, bindings: any[]) {
   if (command === 'INSERT') {
     const columns = text.match(/\(([^)]+)\)\s*values/i)?.[1]
       ?.split(',').map((column) => column.trim().replaceAll('"', '')) ?? [];
-    const inserted = Object.fromEntries(columns.map((column, index) => [column, bindings[index]]));
+    const values = text.match(/\bvalues\s*\(([^)]+)\)/i)?.[1].split(',').map((value) => value.trim()) ?? [];
+    const inserted = Object.fromEntries(columns.map((column, index) => {
+      const value = values[index];
+      const parameter = value?.match(/^\$(\d+)$/);
+      return [column, parameter
+        ? bindings[Number(parameter[1]) - 1]
+        : /^current_timestamp$/i.test(value ?? '')
+          ? new Date().toISOString()
+          : null];
+    }));
     if (table === 'imap_oauth_states' && typeof inserted.state === 'string') {
       inserted.state = JSON.parse(inserted.state);
     }
@@ -99,7 +112,12 @@ function executeMemoryQuery(text: string, bindings: any[]) {
     return { command, rows: text.includes('returning') ? removed : [], rowCount: removed.length };
   }
   if (command === 'UPDATE') {
-    return { command, rows: [], rowCount: 1 };
+    const selected = table === 'email_oauth_grants'
+      ? matchRows(text, bindings, rows).filter((row) => row.consumed_at === null &&
+        new Date(row.expires_at).getTime() > Date.now())
+      : [];
+    for (const row of selected) row.consumed_at = new Date().toISOString();
+    return { command, rows: text.includes('returning') ? selected : [], rowCount: selected.length || 1 };
   }
   throw new Error(`Unsupported test SQL command: ${text}`);
 }
@@ -139,6 +157,7 @@ function seedTenant(tenant: string) {
     },
   ];
   mocks.rows.imap_oauth_states = [];
+  mocks.rows.users = [{ tenant, user_id: 'msp-user', user_type: 'internal', is_inactive: false }];
 }
 
 function callbackRequest(state: string, tenantHeader = 'tenant-b') {
@@ -151,7 +170,7 @@ function callbackRequest(state: string, tenantHeader = 'tenant-b') {
 describe('IMAP OAuth routes with the real tenantDb facade', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.NEXTAUTH_SECRET = 'tenant-test-signing-key';
+    process.env.OAUTH_STATE_SIGNING_KEY = 'tenant-test-signing-key';
     mocks.user = { user_id: 'msp-user', user_type: 'internal', tenant: 'tenant-a' };
     mocks.permitted = true;
     mocks.hasPermission.mockImplementation(async () => mocks.permitted);

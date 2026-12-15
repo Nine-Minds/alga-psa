@@ -71,7 +71,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     tenant,
     client_id: issuance.client_id,
     invoice_date: today,
-    due_date: new Date().toISOString(),
+    due_date: today,
     invoice_number: invoiceNumber,
     status: 'draft',
     currency_code: currencyCode,

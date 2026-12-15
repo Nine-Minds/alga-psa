@@ -18,7 +18,7 @@ import { requireRequestContext } from '../utils/requestContext';
 import { ApiContext } from '../middleware/apiMiddleware';
 import { ProductAccessError, getTenantProduct } from '@/lib/productAccess';
 import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
-import { hasPermission } from '../../auth/rbac';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { getConnection } from '../../db/db';
 
 export class ApiAssetAuditController {
@@ -56,7 +56,7 @@ export class ApiAssetAuditController {
       return createErrorResponse('User context required', 401, 'UNAUTHORIZED');
     }
     const knex = await getConnection(context.tenant);
-    const allowed = await hasPermission(context.user, 'asset', action, knex);
+    const allowed = await hasApiContextPermission(context, 'asset', action, knex);
     if (!allowed) {
       return createErrorResponse(`Permission denied: Cannot ${action} asset`, 403, 'FORBIDDEN');
     }
@@ -64,7 +64,13 @@ export class ApiAssetAuditController {
   }
 
   private serviceContext(context: ApiContext) {
-    return { tenant: context.tenant, userId: context.userId, user: context.user ?? undefined } as never;
+    return {
+      tenant: context.tenant,
+      userId: context.userId,
+      user: context.user ?? undefined,
+      apiKeyId: context.apiKeyId,
+      viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+    } as never;
   }
 
   /** POST /api/v1/asset-audits */

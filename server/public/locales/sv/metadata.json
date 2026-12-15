@@ -224,6 +224,10 @@
       "audits": {
         "title": "Platsgranskningar",
         "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
       }
     },
     "billing": {
@@ -440,12 +444,6 @@
       "title": "Rapporter",
       "deferredRevenue": {
         "title": "Förutbetalda intäkter"
-      },
-      "arAging": {
-        "title": "Åldersanalys kundfordringar"
-      },
-      "slaBreach": {
-        "title": "SLA-brottsandel"
       }
     },
     "schedule": {
@@ -522,7 +520,10 @@
       "settings": {
         "title": "Enkätinställningar"
       },
-      "title": "Enkäter"
+      "title": "Enkäter",
+      "formBuilder": {
+        "title": "Enkätens svarsformulär"
+      }
     },
     "technicianDispatch": {
       "title": "Resursplanering"

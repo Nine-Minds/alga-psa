@@ -13,15 +13,18 @@ const dashboard = readFileSync(resolve(__dirname, '../slaReportingActions.ts'), 
  * reader cannot reconcile.
  */
 describe('SLA breach report access and visibility contract', () => {
-  it('gates every read on an internal user holding reports:read and ticket:read, plus the tier floor', () => {
-    expect(report).toContain("if (user.user_type !== 'internal')");
-    expect(report).toContain("hasPermission(user, 'reports', 'read', knex)");
-    expect(report).toContain("hasPermission(user, 'ticket', 'read', knex)");
-    expect(report).toContain("tierAtLeast(await resolveTenantTier(tenant), 'pro')");
+  /**
+   * One gate, the catalog's `sla-breach` entry: internal-only, the product, the plan floor and
+   * `reports:read` + `ticket:read`. Asserted in source because both exported actions must run it —
+   * the drill is as much a read of other clients' tickets as the aggregate is.
+   */
+  it('gates both reads on its catalog entry rather than a guard of its own', () => {
+    expect(report.match(/assertReportAccess\(user as IUserWithRoles, tenant, SLA_BREACH_REPORT_ID, knex\)/g))
+      .toHaveLength(2);
+    expect(report).not.toContain('assertCanReadSlaBreachReport');
+    expect(report).not.toContain('resolveTenantTier');
     // The policy-configuration permission is NOT what governs reading outcomes.
     expect(report).not.toContain("'sla_policy'");
-    // Both exported actions run the same guard.
-    expect(report.match(/assertCanReadSlaBreachReport\(user, tenant, knex\)/g)).toHaveLength(2);
   });
 
   it('narrows the aggregate AND the drill through client scope and ticket read scope', () => {
@@ -53,12 +56,14 @@ describe('SLA breach report access and visibility contract', () => {
     expect(report).toContain("if (rowScope === 'own') query.where('t.assigned_to', user.user_id)");
   });
 
-  it('applies the same rule to the SLA settings dashboard actions', () => {
-    expect(dashboard).toContain('async function assertCanReadSlaReports(');
-    expect(dashboard).toContain("hasPermission(user, 'reports', 'read', knex)");
-    expect(dashboard).toContain("hasPermission(user, 'ticket', 'read', knex)");
-    // Every exported dashboard read runs it — including the two the overview
-    // calls, which a portal user could otherwise invoke directly.
+  /**
+   * The settings dashboard's own actions answer for the sibling `sla` entry, which carries the same
+   * permission pair. Before this pair of cards those actions checked `withAuth` alone, so any
+   * authenticated user — a portal user invoking the server action directly included — could read
+   * tenant-wide SLA statistics. Every exported read now runs the gate, including the ones the overview
+   * composes, which were the directly-invokable hole.
+   */
+  it('applies the same catalog rule to the SLA settings dashboard actions', () => {
     for (const action of [
       'getSlaComplianceRate',
       'getAverageTimesMetrics',
@@ -74,23 +79,20 @@ describe('SLA breach report access and visibility contract', () => {
       expect(start, `${action} is exported`).toBeGreaterThanOrEqual(0);
       const next = dashboard.indexOf('export const ', start + 10);
       const body = dashboard.slice(start, next === -1 ? undefined : next);
-      expect(body, `${action} checks the reporting permissions`).toContain('await assertCanReadSlaReports(user, db);');
+      expect(body, `${action} asserts against its catalog entry`).toContain(
+        "await reportAccessRefusal(user, tenant, 'sla', db)",
+      );
     }
   });
 
   /**
-   * The dashboard's refusal has to cross the Server Action boundary as data.
-   * Next redacts a thrown error's message in production, so a page that reads
-   * `error.message` tells a technician without `reports:read` that the
-   * dashboard "could not load" — which sends them to support instead of to
-   * their administrator.
+   * The dashboard's refusal has to cross the Server Action boundary as data: Next redacts a thrown
+   * error's message in production, so a dashboard that read `error.message` would tell a technician
+   * without `reports:read` that it "could not load" — sending them to support rather than to their
+   * administrator. `reportAccessRefusal` is the returned-value half of the same gate.
    */
-  it('exposes the dashboard rule as a returned boolean, from the same single rule', () => {
-    expect(dashboard).toContain('export const canReadSlaReports = withAuth(');
-    expect(dashboard).toContain('return (await slaReportRefusal(user, knex)) === null;');
-    // One rule, used by both the assert and the predicate — they cannot drift.
-    expect(dashboard).toContain('const refusal = await slaReportRefusal(user, knex);');
-    // The predicate must not swallow real failures as refusals.
-    expect(dashboard).not.toMatch(/canReadSlaReports[\s\S]{0,400}catch/);
+  it('returns the dashboard refusal rather than throwing it', () => {
+    expect(dashboard).toContain('const refused = await reportAccessRefusal(user, tenant, ');
+    expect(dashboard).toContain('if (refused) return refused;');
   });
 });

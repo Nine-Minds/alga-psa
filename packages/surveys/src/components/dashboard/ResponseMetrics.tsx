@@ -109,7 +109,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
         <CardHeader className="space-y-1 pb-3">
           <CardTitle className="text-sm font-medium text-text-600">
             {t('dashboard.responseMetrics.cards.negative', {
-              defaultValue: 'Negative Responses (<= 2 stars)',
+              defaultValue: 'Negative Responses (bottom 40% of scale)',
             })}
           </CardTitle>
         </CardHeader>

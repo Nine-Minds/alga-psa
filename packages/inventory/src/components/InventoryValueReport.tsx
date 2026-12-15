@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
@@ -11,6 +10,10 @@ import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { downloadCsv } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
+import { Download } from 'lucide-react';
 import {
   inventoryValueDetailReport,
   type InventoryValueDetailReport as InventoryValueDetailReportData,
@@ -25,13 +28,18 @@ import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventor
  * Totals are listed one per currency — a serialized unit records the currency
  * it was bought in, and adding those together would produce a stock value that
  * is true in no currency.
+ *
+ * Hosted in the reports hub the frame carries the title, Print and Export CSV,
+ * so those step aside and the CSV is handed to the hub instead; on
+ * `/msp/inventory/value` nothing changes.
  */
 
-export function InventoryValueReport() {
+export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   const { t } = useTranslation('features/inventory');
   const { formatCurrency } = useFormatters();
   const [report, setReport] = useState<InventoryValueDetailReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const hosted = hostedRange !== undefined;
 
   const money = useCallback(
     (cents: number, currency: string) => formatCurrency(cents / 100, currency),
@@ -86,19 +94,15 @@ export function InventoryValueReport() {
     [t],
   );
 
+  // One builder, two buttons: the hub's Export CSV when hosted, this screen's own when standalone.
+  const csvDocument = useMemo(
+    () => (report ? () => buildInventoryValueCsv(report, csvLabels) : null),
+    [csvLabels, report],
+  );
+  useRegisterReportCsv(csvDocument);
   const handleCsvDownload = useCallback(() => {
-    if (!report) return;
-    const csv = buildInventoryValueCsv(report, csvLabels);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'inventory-value.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [csvLabels, report]);
+    if (csvDocument) downloadCsv(csvDocument());
+  }, [csvDocument]);
 
   const rows = report?.rows ?? [];
 
@@ -177,30 +181,32 @@ export function InventoryValueReport() {
   const emptyMessage = t('inventoryValue.empty', 'No stock on hand.');
 
   return (
-    <div className="space-y-5 p-6" id="inventory-value-report-page">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('inventoryValue.title', 'Inventory Value')}</h1>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
-          </p>
+    <div className={hosted ? 'space-y-5' : 'space-y-5 p-6'} id="inventory-value-report-page">
+      {hosted ? null : (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">{t('inventoryValue.title', 'Inventory Value')}</h1>
+            <p className="text-sm text-[rgb(var(--color-text-500))]">
+              {t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              id="inventory-value-csv"
+              variant="outline"
+              onClick={handleCsvDownload}
+              disabled={!report || loading}
+            >
+              <Download className="mr-2 h-4 w-4" />
+              {t('inventoryValue.actions.csv', 'Download CSV')}
+            </Button>
+            <PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />
+            <Button id="inventory-value-refresh" variant="outline" onClick={run} disabled={loading}>
+              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            id="inventory-value-csv"
-            variant="outline"
-            onClick={handleCsvDownload}
-            disabled={!report || loading}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {t('inventoryValue.actions.csv', 'Download CSV')}
-          </Button>
-          <PrintButton id="inventory-value-print" variant="outline" disabled={!report || loading} />
-          <Button id="inventory-value-refresh" variant="outline" onClick={run} disabled={loading}>
-            {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
-      </div>
+      )}
 
       {report ? (
         <>

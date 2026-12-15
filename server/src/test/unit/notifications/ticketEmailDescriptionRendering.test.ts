@@ -18,7 +18,7 @@ const HTML_DESCRIPTION_TEMPLATES = [
   'ticketTeamAssigned.cjs',
 ].map((file) => require(`${templates}/${file}`));
 
-const LANGUAGES = ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'];
+const LANGUAGES = ['en', ...Object.keys(require('../../../../../tools/i18n/locales.registry.json'))];
 
 const ticket = {
   id: 'T-1',

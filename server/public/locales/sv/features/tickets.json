@@ -1715,6 +1715,7 @@
       "boardInactive": "Måltavlan är inaktiv. Välj en aktiv tavla."
     },
     "bundle": {
+      "ambiguousNumber": "Flera ärenden matchar detta nummer. Välj ett ärende bland förslagen.",
       "masterAlreadyBundleMaster": "Ärende {{tickets}} är redan huvudärende i en grupp och kan inte läggas till som underärende. Lös upp gruppen först eller använd ärendet som huvudärende.",
       "masterAlreadyBundleMasters": "Ärendena {{tickets}} är redan huvudärenden i grupper och kan inte läggas till som underärenden. Lös upp grupperna först eller använd ett av ärendena som huvudärende.",
       "selectChild": "Välj minst ett underärende som skiljer sig från huvudärendet.",
@@ -2286,7 +2287,9 @@
       "projectTasks": "Projektuppgifter",
       "timeAndBilling": "Tid och fakturering",
       "useContactLocation": "Använd kontaktens plats",
-      "remote": "Distans"
+      "remote": "Distans",
+      "contactPhone": "Kontaktens telefon",
+      "clientPhone": "Kundens telefon"
     },
     "timeline": {
       "subtitle": "Svar, tid och systemändringar på ett ställe",
@@ -2437,6 +2440,7 @@
       "externalId": "Externt ID",
       "externalIdPlaceholder": "t.ex. 42 eller 1234567890",
       "realm": "Realm",
+      "sourceSystem": "Källsystem",
       "url": "URL",
       "urlOptional": "Valfri åsidosättning",
       "urlRequired": "https://...",
@@ -2478,7 +2482,8 @@
       "internal": "Endast internt",
       "shared": "Synlig i kundportalen",
       "help": "Kunder med åtkomst till det här ärendet kan se länken. Att dela länken ger inte åtkomst till det externa systemet."
-    }
+    },
+    "previousPsa": "Tidigare PSA"
   },
   "smartSearch": {
     "run": "Smart sökning",
@@ -3447,5 +3452,22 @@
     "loading": "Laddar kategorier...",
     "loadError": "Det gick inte att ladda kategorier. Försök igen.",
     "retry": "Försök igen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Bilagor:",
+    "providerLimit": "Vissa filer kunde inte bifogas på grund av e-postleverantörens gränser. Ladda ner dem inom en timme genom att verifiera den e-postadress som tog emot det här meddelandet. Du behöver inget konto i kundportalen.",
+    "downloadPreamble": "Ladda ner bilagorna inom en timme (verifiera mottagarens e-postadress; du behöver inget konto i kundportalen):",
+    "download": {
+      "title": "Ladda ner bilaga",
+      "verifyIntro": "Verifiera din e-postadress för att ladda ner den här bilagan. Du behöver inget konto i kundportalen.",
+      "codeIntro": "Ange den sexsiffriga koden som skickades till den e-postadress som fick länken till bilagan. Om ingen kod kommer inom en minut öppnar du länken i din e-post igen för att begära en ny.",
+      "emailLabel": "E-postadress",
+      "codeLabel": "Kod från e-postmeddelandet",
+      "sendCode": "Skicka verifieringskod",
+      "submit": "Ladda ner",
+      "unavailable": "Länken till bilagan är ogiltig, har gått ut eller är inte längre tillgänglig.",
+      "codeEmailSubject": "Din kod för att ladda ner bilagan",
+      "codeEmailBody": "Din kod för att ladda ner bilagan är {{code}}. Den gäller i tio minuter. Om du inte har begärt den kan du ignorera det här e-postmeddelandet."
+    }
   }
 }

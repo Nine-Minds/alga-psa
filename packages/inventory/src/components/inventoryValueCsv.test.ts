@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventoryValueCsv';
 import type { InventoryValueDetailReport } from '../actions/inventoryReportingActions';
 
@@ -54,7 +55,7 @@ const report = (overrides: Partial<InventoryValueDetailReport> = {}): InventoryV
 
 describe('buildInventoryValueCsv', () => {
   it('writes a row per product and location, then one totals row per currency', () => {
-    const lines = buildInventoryValueCsv(report(), LABELS).split('\n');
+    const lines = toCsv(buildInventoryValueCsv(report(), LABELS)).split('\n');
 
     expect(lines[0]).toBe('Product,SKU,Location,Serialized,On hand,Unit cost,Value at cost,Currency');
     expect(lines[1]).toBe('Widget,WDG-1,Warehouse,No,10,15.00,150.00,USD');
@@ -85,7 +86,7 @@ describe('buildInventoryValueCsv', () => {
       totals: [{ currency_code: 'USD', quantity: 1, value_cents: 100 }],
     });
 
-    const lines = buildInventoryValueCsv(hostile, LABELS).split('\n');
+    const lines = toCsv(buildInventoryValueCsv(hostile, LABELS)).split('\n');
     expect(lines[1].startsWith("'@SUM")).toBe(true);
     expect(lines[1]).toContain("'-DROP");
   });
@@ -95,6 +96,6 @@ describe('buildInventoryValueCsv', () => {
       rows: [{ ...report().rows[0], service_name: null }],
       totals: [{ currency_code: 'USD', quantity: 10, value_cents: 15000 }],
     });
-    expect(buildInventoryValueCsv(unnamed, LABELS).split('\n')[1]).toMatch(/^s1,/);
+    expect(toCsv(buildInventoryValueCsv(unnamed, LABELS)).split('\n')[1]).toMatch(/^s1,/);
   });
 });

@@ -195,6 +195,141 @@ describe('QuoteLineItemsEditor phase/section field', () => {
   });
 });
 
+describe('QuoteLineItemsEditor quote-currency price commit', () => {
+  afterEach(cleanup);
+
+  const unresolved = (id = 'unpriced'): DraftQuoteItem => ({
+    ...draftItem(id, 'Unpriced item', ''), unit_price: 0, needs_price: true,
+  });
+
+  const enterPrice = (currencyCode: string, value: string) => {
+    const onChange = vi.fn();
+    const screen = render(
+      <QuoteLineItemsEditor items={[unresolved()]} currencyCode={currencyCode} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByText('Set price'));
+    const input = screen.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+    return onChange;
+  };
+
+  it('commits a deliberately entered JPY amount in yen minor units', () => {
+    const onChange = enterPrice('JPY', '1700');
+    expect(onChange.mock.calls.at(-1)?.[0][0]).toMatchObject({ unit_price: 1700, needs_price: false });
+  });
+
+  it.each(['CAD', 'USD'])('keeps two-decimal inputs for %s', (currency) => {
+    const onChange = enterPrice(currency, '17.25');
+    expect(onChange.mock.calls.at(-1)?.[0][0]).toMatchObject({ unit_price: 1725, needs_price: false });
+  });
+
+  it.each(['', 'not a price'])('keeps an unresolved item when the entered value is %j', (value) => {
+    const onChange = enterPrice('JPY', value);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['JPY', '0.4'],
+    ['CAD', '0x10'],
+  ])('keeps an unresolved item for invalid %s decimal input %j', (currency, value) => {
+    const onChange = enterPrice(currency, value);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not resolve a price on an untouched blur', () => {
+    const untouchedChange = vi.fn();
+    const untouched = render(
+      <QuoteLineItemsEditor items={[unresolved()]} currencyCode="JPY" onChange={untouchedChange} />,
+    );
+    fireEvent.click(untouched.getByText('Set price'));
+    fireEvent.blur(untouched.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement);
+    expect(untouchedChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuoteLineItemsEditor fixed discount in the quote currency', () => {
+  afterEach(cleanup);
+
+  const addFixedDiscount = (currencyCode: string, value: string) => {
+    const onChange = vi.fn();
+    const screen = render(
+      <QuoteLineItemsEditor items={[draftItem('priced', 'Priced item', '')]} currencyCode={currencyCode} onChange={onChange} />,
+    );
+    fireEvent.click(document.getElementById('quote-line-toggle-discount') as HTMLButtonElement);
+    fireEvent.change(document.getElementById('quote-discount-type') as HTMLSelectElement, { target: { value: 'fixed' } });
+    const amount = screen.container.querySelector('input[type="number"][min="0"]') as HTMLInputElement;
+    return { onChange, amount, commit: () => {
+      fireEvent.change(amount, { target: { value } });
+      fireEvent.click(document.getElementById('quote-line-add-discount') as HTMLButtonElement);
+    } };
+  };
+
+  it('commits a JPY 1700 fixed discount as 1700 yen with whole-yen input', () => {
+    const { onChange, amount, commit } = addFixedDiscount('JPY', '1700');
+    expect(amount.getAttribute('step')).toBe('1');
+    commit();
+    expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1700 });
+  });
+
+  it.each(['CAD', 'USD'])('keeps cent precision for a %s fixed discount', (currency) => {
+    const { onChange, amount, commit } = addFixedDiscount(currency, '17.25');
+    expect(amount.getAttribute('step')).toBe('0.01');
+    commit();
+    expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1725 });
+  });
+
+  it('refuses a JPY fixed discount with fractional yen instead of rounding it', () => {
+    const { onChange, commit } = addFixedDiscount('JPY', '1700.5');
+    commit();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('QuoteLineItemsEditor missing quote price', () => {
+  afterEach(() => cleanup());
+
+  const MissingPriceHarness: React.FC<{ onChange: (next: DraftQuoteItem[]) => void }> = ({ onChange }) => {
+    const [draftItems, setDraftItems] = React.useState<DraftQuoteItem[]>([
+      { ...draftItem('missing-price', 'Foreign-only service', 'Services'), service_id: 'service-missing-rate', service_item_kind: 'service', service_name: 'Foreign-only service', unit_price: 0, needs_price: true },
+    ]);
+    return <QuoteLineItemsEditor items={draftItems} currencyCode="CAD" onChange={(next) => { setDraftItems(next); onChange(next); }} />;
+  };
+
+  const openPrice = () => {
+    const priceButton = Array.from(rowFor('missing-price').querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Set price'));
+    if (!priceButton) throw new Error('Set price control was not rendered');
+    fireEvent.click(priceButton);
+    const priceInput = Array.from(rowFor('missing-price').querySelectorAll('input'))
+      .find((input) => input.value === '0.00');
+    if (!priceInput) throw new Error('Price editor was not opened');
+    return priceInput;
+  };
+
+  it.each([
+    ['blur without typing', (input: HTMLInputElement) => fireEvent.blur(input)],
+    ['clear the field', (input: HTMLInputElement) => { fireEvent.change(input, { target: { value: '' } }); fireEvent.blur(input); }],
+    ['enter invalid text', (input: HTMLInputElement) => { fireEvent.change(input, { target: { value: 'not a price' } }); fireEvent.blur(input); }],
+  ])('keeps the item unresolved when the operator tries to %s', (_case, edit) => {
+    const onChange = vi.fn();
+    render(<MissingPriceHarness onChange={onChange} />);
+    edit(openPrice());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(rowFor('missing-price').textContent).toContain('No price in CAD');
+  });
+
+  it('accepts an explicitly entered zero', () => {
+    const onChange = vi.fn();
+    render(<MissingPriceHarness onChange={onChange} />);
+    const input = openPrice();
+    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0][0]).toMatchObject({ unit_price: 0, needs_price: false });
+  });
+});
+
 describe('QuoteLineItemsEditor row dragging', () => {
   afterEach(() => {
     cleanup();

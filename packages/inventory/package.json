@@ -55,7 +55,6 @@
     "@alga-psa/db": "*",
     "@alga-psa/event-bus": "*",
     "@alga-psa/event-schemas": "*",
-    "@alga-psa/licensing": "*",
     "@alga-psa/reporting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/types": "*",

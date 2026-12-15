@@ -25,3 +25,4 @@ export * from './ImportOpeningBalances';
 export * from './GhostUsageReport';
 export * from './rma/RmaWarrantyPanel';
 export * from './rma/NewWarrantyClaimDialog';
+export * from './ClientStockPoolsSection';

@@ -755,6 +755,7 @@ export async function handleTeamsQuickActionActivity(
     explicitTenantId: options.tenantIdHint || undefined,
     microsoftTenantId:
       options.verifiedIdentity?.microsoftTenantId || getTeamsTenantId(activity) || undefined,
+    allowedPsaTenants: options.verifiedIdentity?.allowedPsaTenants ?? null,
   });
 
   if (tenantContext.status !== 'resolved') {

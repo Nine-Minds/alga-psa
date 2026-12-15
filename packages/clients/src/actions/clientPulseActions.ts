@@ -12,6 +12,7 @@ import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/share
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { resolveDocumentReadScope, type DocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { toClientSinceDate } from '../lib/clientSince';
@@ -452,6 +453,7 @@ async function fetchRecord(
   ]);
 
   return {
+    clientName: clientRow.client_name ?? null,
     url: clientRow.url ?? null,
     accountManagerName: formatUserName(clientRow),
     defaultContactName: defaultContact?.full_name ?? null,
@@ -1178,6 +1180,13 @@ export const getClientPulse = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Client scope gate: runs before any client, child or section query. An out-of-scope client is
+    // indistinguishable from a missing one; a failure here propagates, so no data is served.
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!(await clientScope.permits('client', clientId))) {
+      throw new Error('Client not found');
+    }
+
     const clientRow = await trx('clients as c')
       .leftJoin('users as u', function joinAccountManager() {
         this.on('c.account_manager_id', '=', 'u.user_id').andOn('c.tenant', '=', 'u.tenant');
@@ -1185,6 +1194,7 @@ export const getClientPulse = withAuth(async (
       .where({ 'c.tenant': tenant, 'c.client_id': clientId })
       .select(
         'c.client_id',
+        'c.client_name',
         'c.created_at',
         'c.client_since',
         'c.url',

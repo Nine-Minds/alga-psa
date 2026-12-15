@@ -68,6 +68,19 @@ vi.mock('@alga-psa/auth/rbac', () => ({
     grantedPermissions.has(`${resource}.${action}`)),
 }));
 
+// The report's access rule is the catalog entry, asserted by `assertReportAccess`. Two of its inputs are
+// not this suite's subject: the product principal (a lookup this seed has no row for) and the edition
+// flag, which is what decides whether the plan floor is enforced at all. Both are supplied so the rule
+// under test here is the real one — permissions, internal-only, tier and client scope — against real rows.
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: vi.fn(async () => ({ rawProductCode: 'psa' })),
+}));
+
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  isEnterprise: true,
+}));
+
 vi.mock('@alga-psa/licensing', () => ({
   resolveTenantTier: vi.fn(async () => tenantTier),
 }));
@@ -319,16 +332,16 @@ describe('inventory value report (real DB)', () => {
   });
 
   /**
-   * The tier floor is enforced in the action, not only on the catalog entry, so
-   * the report cannot be read by calling the action or opening the URL on a
-   * tenant whose plan does not include it.
+   * Inventory carries no plan floor, and this report agrees with its three siblings in the Inventory
+   * sidebar: nothing in the app has ever gated inventory on the plan, and the catalog entry is where
+   * that is decided (INVENTORY_HAS_NO_PLAN_FLOOR). A floor here could only contradict itself — the page
+   * would load and the action refuse. The guard still runs; it is the tier rule that has nothing to say.
    */
-  it('refuses a tenant below the tier floor', async () => {
-    // 'essentials' is the one tier below this report's 'solo' floor.
+  it('answers on the lowest tier, because inventory has no plan floor', async () => {
     tenantTier = 'essentials';
-    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+    expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
 
-    tenantTier = 'solo';
+    tenantTier = 'pro';
     expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
   });
 

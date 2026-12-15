@@ -28,7 +28,15 @@
       "minDate": "Välj {{minDate}} eller senare.",
       "maxDate": "Välj {{maxDate}} eller tidigare.",
       "minSelected": "Välj minst {{minSelected}}.",
-      "maxSelected": "Välj högst {{maxSelected}}."
+      "maxSelected": "Välj högst {{maxSelected}}.",
+      "equipment": "Den här artikeln kan inte längre begäras."
+    },
+    "unsupportedField": "Den här frågan är inte tillgänglig.",
+    "equipment": {
+      "none": "Inget är tillgängligt att begära.",
+      "available": "Tillgänglig",
+      "unavailable": "Inte tillgänglig",
+      "availableCount": "{{quantity}} tillgängliga"
     }
   },
   "myRequests": {
@@ -47,7 +55,8 @@
     "statuses": {
       "pending": "Väntande",
       "succeeded": "Lyckades",
-      "failed": "Misslyckades"
+      "failed": "Misslyckades",
+      "cancelled": "Avbruten"
     },
     "noTicket": "Inget ärende"
   },
@@ -66,9 +75,11 @@
     "historyOperations": {
       "service_request_submission_created": "Förfrågan har skickats in",
       "service_request_submission_execution_succeeded": "Behandlingen av förfrågan har slutförts",
-      "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades"
+      "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades",
+      "service_request_submission_cancelled": "Förfrågan har avbrutits"
     },
-    "unnamedAttachment": "Bilaga"
+    "unnamedAttachment": "Bilaga",
+    "lookupUnavailable": "(inte längre tillgänglig)"
   },
   "recent": {
     "title": "Dina senaste förfrågningar",

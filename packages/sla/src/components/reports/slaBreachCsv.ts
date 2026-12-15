@@ -1,4 +1,4 @@
-import { unparseCSV } from '@alga-psa/core';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import type { SlaBreachRateReport } from '../../actions/slaBreachReportActions';
 
 /**
@@ -6,9 +6,9 @@ import type { SlaBreachRateReport } from '../../actions/slaBreachReportActions';
  * row, response and resolution kept in their own columns with the ticket count
  * each rate was computed over.
  *
- * Pure, and built on `unparseCSV` so a technician or client name starting with
- * `=`, `+`, `-` or `@` cannot execute when the export is opened in a
- * spreadsheet.
+ * Pure, and built on the shared report CSV document, whose escaper stops a
+ * technician or client name starting with `=`, `+`, `-` or `@` from executing
+ * when the export is opened in a spreadsheet.
  */
 
 export interface SlaBreachCsvLabels {
@@ -31,46 +31,40 @@ export interface SlaBreachCsvLabels {
   unnamedRow: string;
 }
 
-const FIELDS = [
-  'dimension',
-  'tickets',
-  'responseMeasured',
-  'responseBreached',
-  'responseRate',
-  'resolutionMeasured',
-  'resolutionBreached',
-  'resolutionRate',
-] as const;
-
-export function buildSlaBreachCsv(report: SlaBreachRateReport, labels: SlaBreachCsvLabels): string {
+export function buildSlaBreachCsv(report: SlaBreachRateReport, labels: SlaBreachCsvLabels): CsvDocument {
   const rate = (value: number | null): string => (value === null ? labels.notMeasured : value.toFixed(1));
+  const row = (name: string, counts: SlaBreachRateReport['totals']) => [
+    name,
+    counts.ticketCount,
+    counts.response.total,
+    counts.response.breached,
+    rate(counts.response.breachRate),
+    counts.resolution.total,
+    counts.resolution.breached,
+    rate(counts.resolution.breachRate),
+  ];
 
-  const rows: Array<Record<string, string>> = report.rows.map((row) => ({
-    dimension: row.dimensionName || labels.unnamedRow,
-    tickets: String(row.ticketCount),
-    responseMeasured: String(row.response.total),
-    responseBreached: String(row.response.breached),
-    responseRate: rate(row.response.breachRate),
-    resolutionMeasured: String(row.resolution.total),
-    resolutionBreached: String(row.resolution.breached),
-    resolutionRate: rate(row.resolution.breachRate),
-  }));
-
-  rows.push({
-    dimension: labels.totalsRow,
-    tickets: String(report.totals.ticketCount),
-    responseMeasured: String(report.totals.response.total),
-    responseBreached: String(report.totals.response.breached),
-    responseRate: rate(report.totals.response.breachRate),
-    resolutionMeasured: String(report.totals.resolution.total),
-    resolutionBreached: String(report.totals.resolution.breached),
-    resolutionRate: rate(report.totals.resolution.breachRate),
-  });
-
-  // The translated header goes through the escaper as a data row; `unparseCSV`
-  // joins its own field names raw and a localized column name may hold a comma.
-  const header: Record<string, string> = {};
-  for (const field of FIELDS) header[field] = labels[field];
-  const csv = unparseCSV([header, ...rows], [...FIELDS]);
-  return csv.slice(csv.indexOf('\n') + 1);
+  return {
+    // The window is named by the hub in the file it saves; the dimension is what distinguishes one
+    // export of this report from another.
+    filename: csvFilename(['sla-breach', report.dimension]),
+    sections: [
+      {
+        headers: [
+          labels.dimension,
+          labels.tickets,
+          labels.responseMeasured,
+          labels.responseBreached,
+          labels.responseRate,
+          labels.resolutionMeasured,
+          labels.resolutionBreached,
+          labels.resolutionRate,
+        ],
+        rows: [
+          ...report.rows.map((entry) => row(entry.dimensionName || labels.unnamedRow, entry)),
+          row(labels.totalsRow, report.totals),
+        ],
+      },
+    ],
+  };
 }

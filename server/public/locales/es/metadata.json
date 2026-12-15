@@ -230,12 +230,6 @@
       "title": "Informes",
       "deferredRevenue": {
         "title": "Ingresos diferidos"
-      },
-      "arAging": {
-        "title": "Antigüedad de cuentas por cobrar"
-      },
-      "slaBreach": {
-        "title": "Tasa de incumplimiento de SLA"
       }
     },
     "search": {
@@ -272,7 +266,10 @@
       "settings": {
         "title": "Configuración de encuestas"
       },
-      "title": "Encuestas"
+      "title": "Encuestas",
+      "formBuilder": {
+        "title": "Formulario de respuesta de la encuesta"
+      }
     },
     "technicianDispatch": {
       "title": "Despacho de técnicos"
@@ -393,6 +390,10 @@
       "audits": {
         "title": "Auditorías de sitios",
         "detailTitle": "Auditoría de sitio"
+      },
+      "licenses": {
+        "title": "Licencias",
+        "detailTitle": "Licencia"
       }
     },
     "chat": {

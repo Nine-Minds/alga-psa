@@ -46,4 +46,17 @@ describe('telephony provider registry', () => {
     expect(typeof adapter.getProviderState).toBe('function');
     expect(typeof adapter.setAutoCreateTickets).toBe('function');
   });
+
+  it('T011: the yeastar entry carries the PBX_TELEPHONY tier feature', () => {
+    const yeastar = getTelephonyProviderRegistryEntry('yeastar');
+    expect(yeastar?.requiresTierFeature).toBe(TIER_FEATURES.PBX_TELEPHONY);
+  });
+
+  it('T011: the yeastar EE loader resolves to an adapter over the EE module', async () => {
+    const adapter = await loadTelephonyProviderEe('yeastar');
+    expect(typeof adapter.activateProvider).toBe('function');
+    expect(typeof adapter.deactivateProvider).toBe('function');
+    expect(typeof adapter.getProviderState).toBe('function');
+    expect(typeof adapter.setAutoCreateTickets).toBe('function');
+  });
 });

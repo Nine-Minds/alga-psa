@@ -1,7 +1,10 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { createTenantKnex, resolveTenantToday, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -170,4 +173,18 @@ export const assignProjectBillingProfile = withAuth(async (
       .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
   });
   return { success: true };
+});
+
+export const getInvoiceTermChoices = withAuth(async (user, { tenant }, clientId: string, profileId?: string | null) => {
+  await assertBillingRead(user);
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('client', clientId)) return null;
+    if (profileId && !await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ client_id: clientId, billing_profile_id: profileId }).first('billing_profile_id')) return null;
+    const date = (await resolveTenantToday(trx, tenant)).toString();
+    const inherited = await resolveInvoiceBillingTerms(trx, tenant, clientId, date, profileId);
+    return { date, inherited: inherited.term, catalog: await listPaymentTerms(trx, tenant) };
+  });
 });

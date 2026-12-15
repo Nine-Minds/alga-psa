@@ -3,19 +3,18 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   createTenantKnex,
   localDateForInstant,
   resolveEffectiveTimeZone,
   withTransaction,
 } from '@alga-psa/db';
-import { resolveTenantTier } from '@alga-psa/licensing';
-import { tierAtLeast, type IUserWithRoles } from '@alga-psa/types';
+import { type IUserWithRoles } from '@alga-psa/types';
 import {
   createTicketReadScope,
   narrowTicketQueryToReadable,
 } from '@alga-psa/authorization/ticketReadAuthorization';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
 import {
   reportingActionErrorFrom,
@@ -125,34 +124,15 @@ const DrillInputSchema = ReportInputSchema.extend({
 export type GetSlaBreachRateReportInput = z.infer<typeof ReportInputSchema>;
 export type GetSlaBreachedTicketsInput = z.infer<typeof DrillInputSchema>;
 
-// LEVERAGE: pattern report-access-guard — one of three copies (arAgingReportActions.ts,
-// inventoryReportingActions.ts); hub card 7f92a0e2's per-report permission definitions absorb all three.
 /**
- * One access rule for the SLA reports: internal users holding BOTH
- * `reports:read` and `ticket:read` on a Pro-or-better tenant.
+ * The access rule is the `sla-breach` catalog entry, asserted here as well as on the route: internal
+ * users holding BOTH `reports:read` and `ticket:read` on a tenant at or above the entry's plan floor.
  *
- * `ticket:read` rather than `sla_policy:read`: that permission governs who may
- * configure policies, while these numbers are derived from tickets, and a
- * manager who may read tickets is exactly who may read how those tickets did.
+ * `ticket:read` rather than `sla_policy:read`: that permission governs who may configure policies,
+ * while these numbers are derived from tickets, and a manager who may read tickets is exactly who may
+ * read how those tickets did. The `sla` entry this sits beside carries the same pair.
  */
-async function assertCanReadSlaBreachReport(
-  user: IUserWithRoles,
-  tenant: string,
-  knex: Knex,
-): Promise<void> {
-  if (user.user_type !== 'internal') {
-    throw new Error('Permission denied: this report is for internal users only');
-  }
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-  if (!(await hasPermission(user, 'ticket', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read tickets');
-  }
-  if (!tierAtLeast(await resolveTenantTier(tenant), 'pro')) {
-    throw new Error('Permission denied: SLA breach reporting requires the Pro plan');
-  }
-}
+const SLA_BREACH_REPORT_ID = 'sla-breach' as const;
 
 async function windowForViewer(
   knex: Knex,
@@ -220,7 +200,7 @@ export const getSlaBreachRateReport = withAuth(
     try {
       const requestedWindow = resolveReportRange(parsed.data.range as ReportRangeInput | undefined);
       const { knex } = await createTenantKnex();
-      await assertCanReadSlaBreachReport(user, tenant, knex);
+      await assertReportAccess(user as IUserWithRoles, tenant, SLA_BREACH_REPORT_ID, knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -327,7 +307,7 @@ export const getSlaBreachedTickets = withAuth(
     try {
       const requestedWindow = resolveReportRange(parsed.data.range as ReportRangeInput | undefined);
       const { knex } = await createTenantKnex();
-      await assertCanReadSlaBreachReport(user, tenant, knex);
+      await assertReportAccess(user as IUserWithRoles, tenant, SLA_BREACH_REPORT_ID, knex);
       const { reportWindow, timeZone } = await windowForViewer(knex, tenant, user, requestedWindow);
 
       return await withTransaction(knex, async (trx: Knex.Transaction) => {

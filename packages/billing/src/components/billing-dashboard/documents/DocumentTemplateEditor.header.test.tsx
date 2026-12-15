@@ -227,6 +227,7 @@ describe('document layout editor header row', () => {
     await waitFor(() => expect(byId('document-template-label-class-select')).not.toBeNull());
     expect(byId('document-template-label-field-title')).not.toBeNull();
     expect(byId('document-template-label-field-clientName')).not.toBeNull();
+    expect(byId('document-template-label-field-title').className).toContain('alga-checkbox');
     expect(document.body.textContent).toContain('The record link (QR code) and the identifier are always shown.');
     expect(container).toBeTruthy();
   });

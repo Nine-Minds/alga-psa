@@ -1853,6 +1853,7 @@
       "boardInactive": "La bacheca di destinazione è inattiva. Scegliere una bacheca attiva."
     },
     "bundle": {
+      "ambiguousNumber": "Più ticket corrispondono a questo numero. Seleziona un ticket tra i suggerimenti.",
       "masterAlreadyBundleMaster": "Il ticket {{tickets}} è già un ticket principale di raggruppamento e non può essere aggiunto come ticket figlio. Sciogliere prima il raggruppamento oppure usarlo come ticket principale.",
       "masterAlreadyBundleMasters": "I ticket {{tickets}} sono già ticket principali di raggruppamento e non possono essere aggiunti come ticket figlio. Sciogliere prima i raggruppamenti oppure usarne uno come ticket principale.",
       "selectChild": "Selezionare almeno un ticket figlio diverso dal ticket principale.",
@@ -2432,7 +2433,9 @@
       "projectTasks": "Attività di progetto",
       "timeAndBilling": "Tempo e fatturazione",
       "useContactLocation": "Usa la sede del contatto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactPhone": "Telefono del contatto",
+      "clientPhone": "Telefono del cliente"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
@@ -2583,6 +2586,7 @@
       "externalId": "ID esterno",
       "externalIdPlaceholder": "ad es. 42 o 1234567890",
       "realm": "Ambito",
+      "sourceSystem": "Sistema di origine",
       "url": "URL",
       "urlOptional": "Sostituzione facoltativa",
       "urlRequired": "https://...",
@@ -2624,7 +2628,8 @@
       "internal": "Solo interno",
       "shared": "Visibile nel portale clienti",
       "help": "I clienti con accesso a questo ticket possono vedere questo link. La condivisione del link non concede accesso al sistema esterno."
-    }
+    },
+    "previousPsa": "PSA precedente"
   },
   "smartSearch": {
     "run": "Ricerca intelligente",
@@ -3593,5 +3598,22 @@
     "loading": "Caricamento delle categorie...",
     "loadError": "Impossibile caricare le categorie. Riprova.",
     "retry": "Riprova"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Allegati:",
+    "providerLimit": "Non è stato possibile allegare alcuni file a causa dei limiti del provider email. Scaricali entro un’ora verificando l’indirizzo email che ha ricevuto questo messaggio. Non serve un account del portale clienti.",
+    "downloadPreamble": "Scarica gli allegati entro un’ora (verifica l’indirizzo email del destinatario; non serve un account del portale clienti):",
+    "download": {
+      "title": "Scarica l’allegato",
+      "verifyIntro": "Verifica il tuo indirizzo email per scaricare questo allegato. Non serve un account del portale clienti.",
+      "codeIntro": "Inserisci il codice a sei cifre inviato all’indirizzo email che ha ricevuto il link dell’allegato. Se il codice non arriva entro un minuto, apri di nuovo il link dalla tua email per richiederne un altro.",
+      "emailLabel": "Indirizzo email",
+      "codeLabel": "Codice ricevuto per email",
+      "sendCode": "Invia codice di verifica",
+      "submit": "Scarica",
+      "unavailable": "Il link dell’allegato non è valido, è scaduto oppure non è più disponibile.",
+      "codeEmailSubject": "Il tuo codice per scaricare l’allegato",
+      "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
+    }
   }
 }

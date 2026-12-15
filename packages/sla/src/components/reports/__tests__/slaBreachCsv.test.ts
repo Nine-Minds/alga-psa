@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toCsv } from '@alga-psa/ui/lib/csv';
 import { buildSlaBreachCsv, type SlaBreachCsvLabels } from '../slaBreachCsv';
 import type { SlaBreachRateReport } from '../../../actions/slaBreachReportActions';
 
@@ -46,7 +47,7 @@ const report = (overrides: Partial<SlaBreachRateReport> = {}): SlaBreachRateRepo
 
 describe('buildSlaBreachCsv', () => {
   it('keeps response and resolution in their own columns with the counts behind each rate', () => {
-    const lines = buildSlaBreachCsv(report(), LABELS).split('\n');
+    const lines = toCsv(buildSlaBreachCsv(report(), LABELS)).split('\n');
 
     expect(lines[0]).toBe(
       'Technician,Tickets,Response measured,Response breached,Response breach %,Resolution measured,Resolution breached,Resolution breach %',
@@ -56,7 +57,7 @@ describe('buildSlaBreachCsv', () => {
   });
 
   it('writes "not measured" rather than 0% when a clock never ran', () => {
-    const lines = buildSlaBreachCsv(report(), LABELS).split('\n');
+    const lines = toCsv(buildSlaBreachCsv(report(), LABELS)).split('\n');
     expect(lines[2]).toBe('Unassigned,1,1,1,100.0,0,0,Not measured');
   });
 
@@ -66,7 +67,7 @@ describe('buildSlaBreachCsv', () => {
    * header row had been pasted into the middle of the data.
    */
   it('labels the nameless row the way the screen does, not with the column heading', () => {
-    const lines = buildSlaBreachCsv(report(), LABELS).split('\n');
+    const lines = toCsv(buildSlaBreachCsv(report(), LABELS)).split('\n');
     expect(lines[2].startsWith('Unassigned,')).toBe(true);
     expect(lines[2].startsWith(`${LABELS.dimension},`)).toBe(false);
   });
@@ -84,12 +85,12 @@ describe('buildSlaBreachCsv', () => {
       ],
     });
 
-    const lines = buildSlaBreachCsv(hostile, LABELS).split('\n');
+    const lines = toCsv(buildSlaBreachCsv(hostile, LABELS)).split('\n');
     expect(lines[1].startsWith('"\'=cmd')).toBe(true);
   });
 
   it('escapes a localized column name that holds a comma', () => {
-    const csv = buildSlaBreachCsv(report(), { ...LABELS, tickets: 'Tickets, measured' });
+    const csv = toCsv(buildSlaBreachCsv(report(), { ...LABELS, tickets: 'Tickets, measured' }));
     expect(csv.split('\n')[0]).toContain('"Tickets, measured"');
   });
 });

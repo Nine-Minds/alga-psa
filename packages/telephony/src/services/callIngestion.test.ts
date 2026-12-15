@@ -69,6 +69,18 @@ const hoisted = vi.hoisted(() => {
         predicates.push((row) => row[column(name)] != null);
         return query;
       },
+      whereNull(name: string) {
+        predicates.push((row) => row[column(name)] == null);
+        return query;
+      },
+      // The auto-ticket tail and the claim compare-and-set lock the call row.
+      forUpdate() { return query; },
+      async del() {
+        const rows = filtered();
+        const all = rowsFor(expression);
+        for (const row of rows) all.splice(all.indexOf(row), 1);
+        return rows.length;
+      },
       distinct() { return query; },
       select() { return query; },
       orderBy() { return query; },
@@ -800,5 +812,24 @@ describe('autoCreateTicketForCall', () => {
 
     expect(result).toEqual({ status: 'skipped', reason: 'no_defaults' });
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
+});
+
+describe('callDurationMinutes', () => {
+  it('keeps the minute floor for a short answered call', async () => {
+    const { callDurationMinutes } = await import('./ingestCanonicalCall');
+    expect(callDurationMinutes('inbound', 20)).toBe(1);
+    expect(callDurationMinutes('inbound', 95)).toBe(2);
+    expect(callDurationMinutes('outbound', 1)).toBe(1);
+  });
+
+  it('records nothing for a missed or zero-length call', async () => {
+    const { callDurationMinutes } = await import('./ingestCanonicalCall');
+    // A 1-minute journal entry for a call nobody took reads as a conversation
+    // that happened, and looks billable.
+    expect(callDurationMinutes('missed', 42)).toBeUndefined();
+    expect(callDurationMinutes('inbound', 0)).toBeUndefined();
+    expect(callDurationMinutes('inbound', null)).toBeUndefined();
+    expect(callDurationMinutes('inbound', undefined)).toBeUndefined();
   });
 });

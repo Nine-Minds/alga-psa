@@ -267,7 +267,8 @@
     "readOnlyNotice": "Dieses Angebot ist schreibgeschützt. Um Änderungen vorzunehmen, erstellen Sie eine neue Revision.",
     "validation": {
       "clientRequired": "Kunde ist erforderlich",
-      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt"
+      "titleRequired": "Der Titel ist erforderlich, es sei denn, es wird aus einer Vorlage erstellt",
+      "priceRequired": "Geben Sie vor dem Speichern einen expliziten Preis für {{item}} in der Angebotswährung ein. Geben Sie 0 ein, wenn null beabsichtigt ist."
     },
     "header": {
       "editTemplate": "Angebotsvorlage bearbeiten",
@@ -921,7 +922,8 @@
       "missingField": "Erforderliches Angebotsfeld fehlt.",
       "missingFieldNamed": "Erforderliches Angebotsfeld fehlt: {{field}}.",
       "templateCannotBeAccepted": "Angebotsvorlagen können nicht als angenommen markiert werden",
-      "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden"
+      "onlySentCanBeAccepted": "Nur gesendete Angebote können als angenommen markiert werden",
+      "priceRequired": "Geben Sie vor dem Speichern einen ausdrücklichen Artikelpreis in der Angebotswährung ein. Geben Sie 0 ein, wenn der Preis bewusst null sein soll."
     },
     "emailLinkReview": {
       "invalidLifetime": "Die Link-Gültigkeit muss eine ganze Zahl von Stunden zwischen 24 und 2160 sein"

@@ -2,10 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
-import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import {
@@ -14,11 +12,9 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  checkReportDateRange,
-  REPORT_RANGE_PROBLEMS,
-  type ReportRangeInput,
-} from '@alga-psa/reporting/actions/reportRange';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
+import { type ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
 import {
   getSlaBreachedTickets,
   getSlaBreachRateReport,
@@ -39,6 +35,9 @@ import { buildSlaBreachCsv, type SlaBreachCsvLabels } from './slaBreachCsv';
 
 const isReportActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+/** The window when the host passes none — the same default the hub's header opens on. */
+const DEFAULT_RANGE_DAYS = 30;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -169,28 +168,22 @@ function BreachDrill({
   );
 }
 
-export default function SlaBreachRateReport() {
+export default function SlaBreachRateReport({ hostedRange }: HostedReportProps = {}) {
   const { t } = useTranslation('msp/reports');
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
-  const [rangeDays, setRangeDays] = useState<number>(30);
-  const [customRange, setCustomRange] = useState<DateRange>({ from: undefined, to: undefined });
-  const [today] = useState(() => new Date());
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  // Half a span filters nothing, and a span the report cannot cover is shown as
-  // a problem rather than quietly swapped for the preset.
-  const customPick = useMemo(() => {
-    if (!(customRange.from && customRange.to)) return null;
-    const picked = { from: formatLocalYMD(customRange.from), to: formatLocalYMD(customRange.to) };
-    return { range: picked, problem: checkReportDateRange(picked, formatLocalYMD(today)) };
-  }, [customRange, today]);
-  const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
-
+  // The window is the hub's, which also carries the title, Print and Export CSV — so this report draws
+  // none of those and no second range control. The bounds are read off as strings so a host handing over
+  // a fresh object each render cannot start a refetch loop; with none, the action's own default window
+  // applies.
+  const hostedFrom = hostedRange?.from;
+  const hostedTo = hostedRange?.to;
   const range = useMemo<ReportRangeInput>(
-    () => (customPick && !customPick.problem ? customPick.range : rangeDays),
-    [customPick, rangeDays],
+    () => (hostedFrom && hostedTo ? { from: hostedFrom, to: hostedTo } : DEFAULT_RANGE_DAYS),
+    [hostedFrom, hostedTo],
   );
 
   useEffect(() => {
@@ -249,19 +242,11 @@ export default function SlaBreachRateReport() {
     [dimension, t, unnamedRow],
   );
 
-  const handleCsvDownload = useCallback(() => {
-    if (!report) return;
-    const csv = buildSlaBreachCsv(report, csvLabels);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `sla-breach-${report.dimension}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }, [csvLabels, report]);
+  // Hosted, the hub's Export CSV button builds from whatever loaded; standalone there is no button to
+  // feed and the hook is a no-op, so the same memo serves both mounts.
+  useRegisterReportCsv(
+    useMemo(() => (report ? () => buildSlaBreachCsv(report, csvLabels) : null), [csvLabels, report]),
+  );
 
   const printRows = useMemo(() => (report ? report.rows : []), [report]);
   const printColumns: PrintableTableColumn<SlaBreachRateReportPayload['rows'][number]>[] = useMemo(
@@ -299,17 +284,14 @@ export default function SlaBreachRateReport() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('slaBreach.title', { defaultValue: 'SLA breach rate' })}
-          </h2>
-          <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-            {t('slaBreach.description', {
-              defaultValue:
-                'Response and resolution breach rates per technician and per client, each against the tickets whose clock actually ran.',
-            })}
-          </p>
-        </div>
+        <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
+          {t('slaBreach.description', {
+            defaultValue:
+              'Response and resolution breach rates per technician and per client, each against the tickets whose clock actually ran.',
+          })}
+        </p>
+        {/* Which roster the rates are cut by: the report's own control, not a window, so it sits in the
+            pane rather than competing with the hub's header. */}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             id="sla-breach-dimension-technician"
@@ -327,42 +309,8 @@ export default function SlaBreachRateReport() {
           >
             {t('slaBreach.columns.client', { defaultValue: 'Client' })}
           </Button>
-          {[7, 30, 90].map((days) => (
-            <Button
-              key={days}
-              id={`sla-breach-range-${days}`}
-              size="sm"
-              variant={typeof range === 'number' && rangeDays === days ? 'default' : 'outline'}
-              onClick={() => {
-                setRangeDays(days);
-                setCustomRange({ from: undefined, to: undefined });
-              }}
-            >
-              {t('slaBreach.rangeDays', { defaultValue: '{{count}}d', count: days })}
-            </Button>
-          ))}
-          <DateRangePicker
-            id="sla-breach-custom-range"
-            value={customRange}
-            onChange={setCustomRange}
-            containerClassName=""
-            datePickerClassName="min-w-[150px]"
-            constrainOrder
-            maxDate={today}
-          />
-          <Button id="sla-breach-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!report}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('slaBreach.actions.csv', { defaultValue: 'Download CSV' })}
-          </Button>
-          <PrintButton id="sla-breach-print" size="sm" variant="outline" />
         </div>
       </div>
-
-      {customProblem ? (
-        <p id="sla-breach-custom-range-error" role="alert" className="text-xs text-[rgb(var(--color-destructive))]">
-          {t(customProblem.key, { defaultValue: customProblem.template, ...customProblem.params })}
-        </p>
-      ) : null}
 
       {error ? (
         <p id="sla-breach-error" className="text-sm text-[rgb(var(--color-destructive))]">

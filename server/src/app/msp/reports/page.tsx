@@ -1,10 +1,8 @@
-import Reports, { type ReportPermissionGrants } from '@alga-psa/msp-composition/reports/Reports';
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import ReportsHubEmpty from '@alga-psa/msp-composition/reports/ReportsHubEmpty';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { getSession } from '@alga-psa/auth';
-import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
-import { resolveTier } from '@alga-psa/types';
-import { getCurrentTenantProduct } from '@/lib/productAccess';
+import { loadAccessibleReports } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -15,31 +13,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Permissions the catalog's per-report rules are drawn from. Checked in one
- * batch so adding a report costs no extra round trip; a report whose rules are
- * not all granted is not listed.
+ * The hub's bare path. Every report has its own URL, so this only picks one: the first report this
+ * viewer may actually open. A viewer with no accessible report gets the empty state rather than a
+ * redirect to something that would then 404 on them.
  */
-const CATALOG_PERMISSIONS = [
-  { resource: 'reports', action: 'read' },
-  { resource: 'billing', action: 'read' },
-  { resource: 'ticket', action: 'read' },
-  { resource: 'inventory', action: 'read' },
-];
-
 export default async function ReportsPage() {
-  const [session, productCode, permissionResults] = await Promise.all([
-    getSession(),
-    getCurrentTenantProduct(),
-    checkCurrentUserPermissions(CATALOG_PERMISSIONS),
-  ]);
-  const { tier } = resolveTier(session?.user?.effectiveTier ?? session?.user?.plan);
+  const reports = await loadAccessibleReports();
+  const first = reports[0];
 
-  // `resource.action` is the catalog's grant key; Reports.tsx is a client
-  // boundary, so its own helper cannot be called from here.
-  const permissions: ReportPermissionGrants = {};
-  for (const result of permissionResults) {
-    permissions[`${result.resource}.${result.action}`] = result.granted;
+  if (!first) {
+    return <ReportsHubEmpty />;
   }
 
-  return <Reports productCode={productCode} tier={tier} permissions={permissions} />;
+  redirect(`/msp/reports/${first.id}`);
 }
