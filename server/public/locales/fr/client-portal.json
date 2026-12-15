@@ -154,6 +154,7 @@
     },
     "errors": {
       "portalOnly": "Seuls les utilisateurs du portail client peuvent consulter leur équipement.",
+      "permissionDenied": "Vous n'avez pas l'autorisation de consulter ou de traiter l'équipement.",
       "notFound": "Cette demande est introuvable.",
       "agreementChanged": "L'accord a changé. Rechargez la page et relisez-le.",
       "noLongerPending": "Cette demande n'attend plus de décision.",

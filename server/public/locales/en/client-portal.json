@@ -114,6 +114,7 @@
     },
     "errors": {
       "portalOnly": "Only client portal users can view their equipment.",
+      "permissionDenied": "You don't have permission to view or respond to equipment.",
       "notFound": "This request could not be found.",
       "agreementChanged": "The agreement has changed. Reload the page and review it again.",
       "noLongerPending": "This request is no longer awaiting a decision.",

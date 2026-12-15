@@ -148,6 +148,7 @@
     },
     "errors": {
       "portalOnly": "Somente usuários do portal do cliente podem ver seus equipamentos.",
+      "permissionDenied": "Você não tem permissão para ver ou responder a equipamentos.",
       "notFound": "Não foi possível encontrar esta solicitação.",
       "agreementChanged": "O termo mudou. Recarregue a página e revise-o novamente.",
       "noLongerPending": "Esta solicitação não está mais aguardando uma decisão.",

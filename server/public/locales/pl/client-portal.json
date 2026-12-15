@@ -154,6 +154,7 @@
     },
     "errors": {
       "portalOnly": "Tylko użytkownicy portalu klienta mogą przeglądać swój sprzęt.",
+      "permissionDenied": "Nie masz uprawnień do wyświetlania sprzętu ani odpowiadania na jego temat.",
       "notFound": "Nie znaleziono tego żądania.",
       "agreementChanged": "Umowa się zmieniła. Odśwież stronę i przejrzyj ją ponownie.",
       "noLongerPending": "To żądanie nie czeka już na decyzję.",

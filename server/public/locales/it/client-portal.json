@@ -154,6 +154,7 @@
     },
     "errors": {
       "portalOnly": "Solo gli utenti del portale clienti possono vedere la propria attrezzatura.",
+      "permissionDenied": "Non hai l'autorizzazione per visualizzare o rispondere alle attrezzature.",
       "notFound": "Impossibile trovare questa richiesta.",
       "agreementChanged": "L'accordo è cambiato. Ricarica la pagina e rileggilo.",
       "noLongerPending": "Questa richiesta non è più in attesa di una decisione.",

@@ -154,6 +154,7 @@
     },
     "errors": {
       "portalOnly": "Nur Benutzer des Kundenportals können ihre Ausrüstung einsehen.",
+      "permissionDenied": "Sie haben keine Berechtigung, Ausrüstung anzuzeigen oder darauf zu antworten.",
       "notFound": "Diese Anfrage wurde nicht gefunden.",
       "agreementChanged": "Die Vereinbarung hat sich geändert. Laden Sie die Seite neu und prüfen Sie sie erneut.",
       "noLongerPending": "Diese Anfrage wartet nicht mehr auf eine Entscheidung.",

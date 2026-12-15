@@ -154,6 +154,7 @@
     },
     "errors": {
       "portalOnly": "Endast användare av kundportalen kan se sin utrustning.",
+      "permissionDenied": "Du har inte behörighet att visa eller svara på utrustning.",
       "notFound": "Begäran hittades inte.",
       "agreementChanged": "Avtalet har ändrats. Läs in sidan igen och granska det på nytt.",
       "noLongerPending": "Den här begäran väntar inte längre på ett beslut.",
