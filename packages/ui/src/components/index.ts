@@ -95,6 +95,7 @@ export * from './ListDetailLayout';
 export * from './LoadingIndicator';
 export { default as LoadingIndicator } from './LoadingIndicator';
 export * from './ModalityContext';
+export * from './MonthSelect';
 export * from './MultiUserPicker';
 export { default as MultiUserPicker } from './MultiUserPicker';
 export * from './Pagination';

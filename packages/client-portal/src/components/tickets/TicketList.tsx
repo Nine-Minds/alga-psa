@@ -318,6 +318,7 @@ export function TicketList() {
         filteredTickets = filteredTickets.filter(ticket =>
           ticket.title?.toLowerCase().includes(query) ||
           ticket.ticket_number?.toLowerCase().includes(query) ||
+          ticket.source_ticket_number?.toLowerCase().includes(query) ||
           ticket.status_name?.toLowerCase().includes(query) ||
           ticket.priority_name?.toLowerCase().includes(query)
         );
@@ -457,6 +458,7 @@ export function TicketList() {
               >
                 {record.ticket_number}
               </Link>
+              {record.source_ticket_number && <span className="font-mono">· {record.source_ticket_number}</span>}
               {categoryLabel && (
                 <>
                   <span className="text-[rgb(var(--color-text-300))]">·</span>

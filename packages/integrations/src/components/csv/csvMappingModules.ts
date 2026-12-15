@@ -1,8 +1,8 @@
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
   createExternalEntityMapping,
   deleteExternalEntityMapping,
   getExternalEntityMappings,
+  getMappingPaymentTerms,
   updateExternalEntityMapping,
   type CreateMappingData,
   type ExternalEntityMapping,
@@ -37,12 +37,7 @@ type MappingLoadConfig<TAlga> = {
   mapAlga: (entity: TAlga) => { id: string; name: string };
 };
 
-type PaymentTermOption = {
-  id: string;
-  name: string;
-};
-
-export const PAYMENT_TERMS: PaymentTermOption[] = paymentTermOptions();
+type PaymentTermOption = Awaited<ReturnType<typeof getMappingPaymentTerms>>[number];
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -392,11 +387,8 @@ function createPaymentTermModule(tabLabel: string): AccountingMappingModule {
       return loadMappings<PaymentTermOption>({
         context,
         algaEntityType: 'payment_term',
-        loadAlgaEntities: async () => PAYMENT_TERMS,
-        mapAlga: (term) => ({
-          id: term.id,
-          name: term.name
-        })
+        loadAlgaEntities: () => getMappingPaymentTerms(),
+        mapAlga: term => term
       });
     },
     create(context, input) {
@@ -432,6 +424,7 @@ async function loadMappings<TAlga>({
     loadAlgaEntities(context)
   ]);
   throwIfActionError(mappings);
+  throwIfActionError(algaEntities);
 
   return {
     mappings: mappings as ExternalEntityMapping[],

@@ -74,6 +74,13 @@ vi.mock('@/lib/db', () => ({
   runWithApiKeyUser: vi.fn(async (_user: unknown, callback: () => Promise<any>) => callback()),
 }));
 vi.mock('@/lib/db/db', () => ({ getConnection: vi.fn(async () => ({})) }));
+vi.mock('@/lib/api/services/assetExportHolders', () => ({
+  EMPTY_ASSET_EXPORT_HOLDER: { holder_kind: '', holder_name: '', checkout_due_date: '' },
+  loadAssetExportHolders: vi.fn(async (_conn: unknown, _tenant: string, ids: readonly string[]) => {
+    state.exportHolderLoads.push([...ids]);
+    return new Map(ids.filter((id) => state.exportHolders.has(id)).map((id) => [id, state.exportHolders.get(id)!]));
+  }),
+}));
 
 // Controllers now use the shared subject resolver; model its complete current contract so these route tests can focus
 // on response projection rather than reproducing the resolver's database-backed role/relationship lookups.
@@ -1447,6 +1454,31 @@ describe('asset routes serialize the projection', () => {
     const csv = await (await controller().export(request('/api/v2/assets/export?format=csv'))).text();
     expect(csv.split('\n')[0]).not.toContain('purchase_cost');
     expect(csv).not.toContain('900');
+  });
+
+  it('export adds ledger holder columns only where the holder fields survived redaction', async () => {
+    state.assets = [
+      asset(A1, { holder_kind: 'contact', holder_id: 'c-1' }),
+      asset(A2, { holder_kind: 'contact', holder_id: 'c-2' }),
+    ];
+    state.exportHolders = new Map([
+      [A1, { holder_kind: 'contact', holder_name: 'Jane Doe', checkout_due_date: '2030-01-31T00:00:00.000Z' }],
+      [A2, { holder_kind: 'contact', holder_name: 'Secret Holder', checkout_due_date: '2030-02-28T00:00:00.000Z' }],
+    ]);
+    state.exportHolderLoads = [];
+    state.decisions.set(A2, { allowed: true, redactedFields: ['holder_kind', 'holder_id'] });
+
+    const json = await (await controller().export(request('/api/v2/assets/export?format=json'))).json();
+    const byId = new Map(json.data.map((a: any) => [a.asset_id, a]));
+    expect(byId.get(A1)).toMatchObject({ holder_kind: 'contact', holder_name: 'Jane Doe', checkout_due_date: '2030-01-31T00:00:00.000Z' });
+    const hidden = byId.get(A2) as Record<string, unknown>;
+    for (const k of ['holder_kind', 'holder_id', 'holder_name', 'checkout_due_date']) expect(hidden).not.toHaveProperty(k);
+    // The redacted row's holder is never looked up.
+    expect(state.exportHolderLoads.flat()).not.toContain(A2);
+
+    const csv = await (await controller().export(request('/api/v2/assets/export?format=csv'))).text();
+    expect(csv).toContain('Jane Doe');
+    expect(csv).not.toContain('Secret Holder');
   });
 
   it('asset tickets are redacted under the ticket policy and hidden tickets dropped', async () => {

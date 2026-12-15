@@ -189,6 +189,17 @@ function header(reportId: string, context: ReportRunContext): { title: string; s
   return { title: titleOf(report, context.t), subtitle: describeWindow(context, report) };
 }
 
+/** A roster-limited document describes the owner's scope, not the recipient's. */
+function rosterNotes(scope: string | undefined, t: Translate): string[] {
+  if (scope === 'self') return [t('scheduledReports.rosterScope.self', {
+    defaultValue: 'This report covers only the schedule owner’s work.',
+  })];
+  if (scope === 'managed') return [t('scheduledReports.rosterScope.managed', {
+    defaultValue: 'This report covers the schedule owner and the people they manage.',
+  })];
+  return [];
+}
+
 const RUNNERS: SchedulableReportRunner[] = [
   {
     reportId: 'ticket-workload',
@@ -315,6 +326,7 @@ const RUNNERS: SchedulableReportRunner[] = [
         ok: true,
         document: {
           ...header('time-utilization', context),
+          notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), value: hours(report.summary.totalHours) },
             { label: t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' }), value: hours(report.summary.billableHours) },
@@ -354,6 +366,7 @@ const RUNNERS: SchedulableReportRunner[] = [
         ok: true,
         document: {
           ...header('team-performance', context),
+          notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.created', { defaultValue: 'Created' }), value: report.summary.createdTickets },
             { label: t('reportsPage.metrics.closed', { defaultValue: 'Closed' }), value: report.summary.closedTickets },
@@ -398,6 +411,7 @@ const RUNNERS: SchedulableReportRunner[] = [
         ok: true,
         document: {
           ...header('employee-utilization', context),
+          notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), value: report.summary.activeUsers },
             { label: t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' }), value: hours(report.summary.totalWorkedHours) },

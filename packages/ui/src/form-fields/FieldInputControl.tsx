@@ -16,8 +16,13 @@ import { RadioGroup } from '../components/RadioGroup';
 import SearchableSelect from '../components/SearchableSelect';
 import { DatePicker } from '../components/DatePicker';
 import { DateTimePicker } from '../components/DateTimePicker';
+import { ContactPicker } from '../components/ContactPicker';
+import UserPicker from '../components/UserPicker';
+import type { IContact, IUser } from '@alga-psa/types';
 import { getFieldType } from './registry';
-import type { FieldOption, FieldTypeKey } from './types';
+import type { FieldLookupEntity, FieldLookupOption } from './lookup';
+import { DEFAULT_RATING_LABELS, getRatingMark } from './ratingMarks';
+import type { FieldOption, FieldRatingConfig, FieldTypeKey } from './types';
 
 export interface FieldInputControlProps {
   /** Element id, also the anchor an error message points at. */
@@ -26,6 +31,11 @@ export interface FieldInputControlProps {
   value: unknown;
   onChange: (value: unknown) => void;
   options?: readonly FieldOption[];
+  /**
+   * A lookup's picker: which entity it picks and the choices the server resolved for this
+   * requester. The control never fetches anything itself.
+   */
+  lookup?: { entity: FieldLookupEntity; options: readonly FieldLookupOption[] };
   placeholder?: string | null;
   required?: boolean;
   disabled?: boolean;
@@ -40,6 +50,26 @@ export interface FieldInputControlProps {
     selectPlaceholder?: string;
     datePlaceholder?: string;
   };
+  /** A rating element's marks, scale and per-score wording. */
+  rating?: FieldRatingConfig;
+}
+
+/** The scores a rating element offers, with the mark and the wording for each. */
+export function ratingChoices(
+  rating: FieldRatingConfig | undefined,
+): Array<{ score: number; mark: string; label: string }> {
+  const scale = Number(rating?.scale) > 0 ? Math.floor(Number(rating?.scale)) : 5;
+  const type = rating?.type ?? 'emojis';
+  const defaults = DEFAULT_RATING_LABELS[scale] ?? {};
+  return Array.from({ length: scale }, (_entry, index) => {
+    const score = index + 1;
+    const key = String(score);
+    return {
+      score,
+      mark: getRatingMark(score, type, scale),
+      label: rating?.labels?.[key] ?? defaults[key] ?? key,
+    };
+  });
 }
 
 function toIsoDateString(value: Date | undefined): string {
@@ -68,6 +98,35 @@ const asText = (value: unknown): string => (typeof value === 'string' ? value : 
 const asList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
 
+// The shared pickers take full entity rows; these carry only what the pickers read for display.
+function toPickerContact(option: FieldLookupOption): IContact {
+  return {
+    contact_name_id: option.id,
+    full_name: option.label,
+    email: option.secondaryLabel ?? null,
+    is_inactive: false,
+    client_id: null,
+    phone_numbers: [],
+    role: null,
+    notes: null,
+    created_at: '',
+    updated_at: '',
+    tenant: '',
+  } as unknown as IContact;
+}
+
+function toPickerUser(option: FieldLookupOption): IUser {
+  return {
+    user_id: option.id,
+    first_name: option.label,
+    last_name: '',
+    email: option.secondaryLabel ?? '',
+    user_type: 'internal',
+    is_inactive: false,
+    tenant: '',
+  } as unknown as IUser;
+}
+
 const errorRing = 'border-[rgb(var(--color-status-error))]';
 
 export function FieldInputControl(props: FieldInputControlProps): React.ReactElement | null {
@@ -77,6 +136,7 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
     value,
     onChange,
     options,
+    lookup,
     placeholder,
     required,
     disabled,
@@ -87,13 +147,59 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
     labels,
   } = props;
   const definition = getFieldType(type);
-  const control = definition?.control ?? 'text';
+  // A type with no registry entry has no control: drawing it as a text box would invite an
+  // answer the form can neither validate nor store.
+  if (!definition) return null;
+  const control = definition.control;
   const selectOptions = (options ?? []).map((option) => ({
     value: option.value,
     label: option.label,
   }));
 
   switch (control) {
+    case 'rating': {
+      const choices = ratingChoices(props.rating);
+      const selected = typeof value === 'number' ? value : Number(asText(value));
+      return (
+        <>
+          <div
+            id={id}
+            role="radiogroup"
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            className="flex flex-wrap gap-2"
+          >
+            {choices.map((choice) => {
+              const isSelected = selected === choice.score;
+              return (
+                <button
+                  key={choice.score}
+                  id={`${id}-${choice.score}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-label={`${choice.score} ${choice.label}`}
+                  disabled={disabled}
+                  onClick={() => onChange(choice.score)}
+                  className={`flex min-w-[4rem] flex-col items-center gap-1 rounded-lg border px-3 py-2 text-center transition-colors ${
+                    isSelected
+                      ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]'
+                      : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-border-300))]'
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-2xl leading-none">
+                    {choice.mark}
+                  </span>
+                  <span className="text-xs text-[rgb(var(--color-text-700))]">{choice.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {name ? <input type="hidden" name={name} value={asText(value)} /> : null}
+        </>
+      );
+    }
+
     case 'textarea':
       return (
         <TextArea
@@ -112,6 +218,10 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
         />
       );
 
+    // An Equipment answer is picked from the options the portal computed for the requester's
+    // client at render time, so it renders as the same searchable select; the stored value is the
+    // item reference. Each option carries the item's name and its availability, never an id.
+    case 'equipment':
     case 'select':
       return (
         <>
@@ -248,6 +358,41 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
           containerClassName="mb-0"
         />
       );
+
+    case 'lookup': {
+      const choices = lookup?.options ?? [];
+      const selectedId = asText(value);
+      return (
+        <>
+          {lookup?.entity === 'user' ? (
+            <UserPicker
+              id={id}
+              labelStyle="none"
+              value={selectedId}
+              onValueChange={(next) => onChange(next)}
+              users={choices.map(toPickerUser)}
+              userTypeFilter="internal"
+              placeholder={placeholder || labels?.selectPlaceholder}
+              buttonWidth="full"
+              disabled={disabled}
+              modal={false}
+            />
+          ) : (
+            <ContactPicker
+              id={id}
+              contacts={choices.map(toPickerContact)}
+              value={selectedId}
+              onValueChange={(next) => onChange(next)}
+              placeholder={placeholder || labels?.selectPlaceholder}
+              buttonWidth="full"
+              disabled={disabled}
+              modal={false}
+            />
+          )}
+          {name ? <input type="hidden" name={name} value={selectedId} /> : null}
+        </>
+      );
+    }
 
     case 'none':
       return null;

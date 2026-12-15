@@ -67,6 +67,7 @@ function schedule(overrides: Partial<ReportSchedule> = {}): ReportSchedule {
     lastError: null,
     consecutiveFailures: 0,
     canManage: true,
+    canDelete: true,
     lastRunWarnings: [],
     ...overrides,
   };
@@ -212,4 +213,30 @@ describe('ScheduledReportsList', () => {
     render(<ScheduledReportsList />);
     await waitFor(() => expect(screen.getByText(/Cannot read reports/)).toBeTruthy());
   });
+});
+
+it('withholds delete when a manager has only the update verb', async () => {
+  listReportSchedules.mockResolvedValue([schedule({ canDelete: false })]);
+  render(<ScheduledReportsList />);
+  await screen.findByText('Weekly workload');
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
+
+it('resumes a paused schedule', async () => {
+  listReportSchedules.mockResolvedValue([schedule({ isPaused: true, pausedReason: 'manual' })]);
+  render(<ScheduledReportsList />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+  expect(setReportSchedulePaused).toHaveBeenCalledWith('schedule-1', false);
+});
+
+it('deletes only after confirmation', async () => {
+  listReportSchedules.mockResolvedValue([schedule()]);
+  render(<ScheduledReportsList />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  expect(deleteReportSchedule).not.toHaveBeenCalled();
+  const confirm = document.querySelector('#reports-schedule-delete-confirm-confirm');
+  expect(confirm).toBeTruthy();
+  await userEvent.click(confirm as HTMLElement);
+  expect(deleteReportSchedule).toHaveBeenCalledWith('schedule-1');
 });

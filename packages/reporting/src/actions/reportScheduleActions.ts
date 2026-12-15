@@ -16,7 +16,7 @@
  * see a report may not list, open or inspect the runs of its schedules either.
  */
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { createTenantKnex, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { enqueueImmediateJob } from '@alga-psa/core/jobEnqueue';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -120,6 +120,7 @@ async function validateWrite(
   tenant: string,
   user: IUserWithRoles,
   input: unknown,
+  ownerUserId = user.user_id,
 ): Promise<
   | { ok: false; error: ReportingActionError }
   | { ok: true; value: ReportScheduleInput; nextRunAt: Date }
@@ -144,12 +145,21 @@ async function validateWrite(
   });
   if (!access.ok) return { ok: false, error: accessRefusalError(access) };
 
+  // An administrator edits the schedule without becoming its execution identity.
+  const owner = ownerUserId === user.user_id ? user : await getUserWithRoles(ownerUserId, tenant);
+  if (!owner) return { ok: false, error: permissionError('The owner no longer exists.', `${NS}:scheduledReports.errors.notAvailable`) };
+  const ownerAccess = await checkScheduledReportAccess(knex, {
+    tenant, user: owner, report, clientId, entitlement, caches,
+  });
+  if (!ownerAccess.ok) return { ok: false, error: accessRefusalError(ownerAccess) };
+
   const recipients = await qualifyRecipients(knex, {
     tenant,
     report,
     clientId,
     entitlement,
     caches,
+    dataOwnerId: ownerUserId,
     userIds: value.recipients.userIds,
     contactIds: value.recipients.contactIds,
   });
@@ -184,6 +194,7 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
   // Management also needs the update verb; without it the list would offer
   // buttons whose action refuses.
   const canChange = await hasPermission(user, 'reports', 'update', knex);
+  const canDelete = await hasPermission(user, 'reports', 'delete', knex);
 
   const visible: Array<{ row: ReportScheduleRow & { owner_name: string | null }; canManage: boolean }> = [];
   for (const row of rows) {
@@ -195,6 +206,7 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
       user,
       report,
       clientId: parameters?.clientId ?? null,
+      dataOwnerId: row.owner_user_id,
       entitlement,
       caches,
     });
@@ -215,6 +227,7 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
   return visible.map(({ row, canManage }) =>
     mapScheduleRow(row, {
       canManage,
+      canDelete: canManage && canDelete,
       lastRunWarnings: canManage ? warnings.get(row.schedule_id) ?? [] : [],
     }),
   );
@@ -226,17 +239,21 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
  *
  * The stock grants give `reports:create` to the MSP Admin role only — Finance,
  * Manager, Technician, Project Manager and Dispatcher get read — so most people
- * who can see the reports page cannot schedule one. Asked once per page, not per
- * card.
+ * who can see the reports page cannot schedule one. The selected report also
+ * has to pass the same server access check as schedule creation.
  */
-export const getReportScheduleCapabilities = withAuth(async (user) => {
+export const getReportScheduleCapabilities = withAuth(async (user, { tenant }, reportId?: string) => {
   try {
     const { knex } = await createTenantKnex();
     const [canRead, canCreate] = await Promise.all([
       hasPermission(user, 'reports', 'read', knex),
       hasPermission(user, 'reports', 'create', knex),
     ]);
-    return { canRead, canCreate };
+    const report = reportId ? findSchedulableReport(reportId) : undefined;
+    const access = report ? await checkScheduledReportAccess(knex, {
+      tenant, user, report, entitlement: await resolveTenantEntitlement(knex, tenant),
+    }) : null;
+    return { canRead, canCreate: canCreate && (!reportId || Boolean(access?.ok)) };
   } catch (error) {
     const expected = reportingActionErrorFrom(error);
     if (expected) return expected;
@@ -333,6 +350,7 @@ async function loadManageable(
     user,
     report,
     clientId: parameters?.clientId ?? null,
+    dataOwnerId: row.owner_user_id,
     entitlement,
   });
   if (!access.ok) {
@@ -373,7 +391,7 @@ export const updateReportSchedule = withAuth(
         (payload as { reportId?: string }).reportId = existing.row.report_id;
       }
 
-      const validated = await validateWrite(knex, tenant, user, payload);
+      const validated = await validateWrite(knex, tenant, user, payload, existing.row.owner_user_id);
       if (!validated.ok) return validated.error;
 
       await updateScheduleRow(knex, tenant, scheduleId, {
@@ -422,7 +440,7 @@ export const setReportSchedulePaused = withAuth(
         formats: typeof row.formats === 'string' ? JSON.parse(row.formats) : row.formats,
         includeLink: row.include_link,
         recipients: typeof row.recipients === 'string' ? JSON.parse(row.recipients) : row.recipients,
-      });
+      }, row.owner_user_id);
       if (!validated.ok) return validated.error;
 
       await setSchedulePaused(knex, tenant, scheduleId, {
@@ -485,6 +503,8 @@ export const listReportScheduleRuns = withAuth(async (user, { tenant }, schedule
     const refused = await reportVerbRefusal(user, knex, 'read');
     if (refused) return refused;
     // Run history names recipients, so it follows the manage gate, not the read one.
+    const manageRefused = await reportVerbRefusal(user, knex, 'update');
+    if (manageRefused) return manageRefused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
     if (!existing.ok) return existing.error;
     return await listRunsForSchedule(knex, tenant, scheduleId);
@@ -500,7 +520,7 @@ export const listReportScheduleRuns = withAuth(async (user, { tenant }, schedule
  * for a per-client report): exactly those the save would accept.
  */
 export const listReportScheduleRecipientOptions = withAuth(
-  async (user, { tenant }, reportId: string, clientId?: string | null) => {
+  async (user, { tenant }, reportId: string, clientId?: string | null, scheduleId?: string) => {
     try {
       const { knex } = await createTenantKnex();
       const refused = await reportVerbRefusal(user, knex, 'read');
@@ -521,11 +541,17 @@ export const listReportScheduleRecipientOptions = withAuth(
         entitlement,
       });
       if (!access.ok) return accessRefusalError(access);
+      const existing = scheduleId ? await loadManageable(knex, tenant, user, scheduleId) : null;
+      if (existing && !existing.ok) return existing.error;
+      if (existing?.ok && existing.row.report_id !== reportId) {
+        return permissionError('That schedule is not available.', `${NS}:scheduledReports.errors.notAvailable`);
+      }
       return await listEligibleUserRecipients(knex, {
         tenant,
         report,
         clientId: clientId ?? null,
         entitlement,
+        dataOwnerId: existing?.ok ? existing.row.owner_user_id : user.user_id,
       });
     } catch (error) {
       const expected = reportingActionErrorFrom(error);

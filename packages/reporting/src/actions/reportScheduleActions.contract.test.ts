@@ -79,7 +79,8 @@ describe('reportScheduleActions permission verbs', () => {
   it('tells the hub whether the caller may create a schedule at all', () => {
     const body = actionBody('getReportScheduleCapabilities');
     expect(body).toContain("hasPermission(user, 'reports', 'create', knex)");
-    expect(body).toContain('return { canRead, canCreate };');
+    expect(body).toContain('checkScheduledReportAccess(knex,');
+    expect(body).toContain('canCreate: canCreate && (!reportId || Boolean(access?.ok))');
   });
 });
 
@@ -93,7 +94,7 @@ describe('write validation', () => {
 
   it('validates on create, on update and on resume', () => {
     expect(actionBody('createReportSchedule')).toContain('await validateWrite(knex, tenant, user, input)');
-    expect(actionBody('updateReportSchedule')).toContain('await validateWrite(knex, tenant, user, payload)');
+    expect(actionBody('updateReportSchedule')).toContain('await validateWrite(knex, tenant, user, payload, existing.row.owner_user_id)');
     // Resuming re-validates, so a schedule the system paused for a real reason
     // cannot be clicked back to life while that reason holds.
     expect(actionBody('setReportSchedulePaused')).toContain('await validateWrite(knex, tenant, user, {');

@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  user: { user_id: 'owner', tenant: 'tenant', user_type: 'internal', is_inactive: false },
+  denied: new Set<string>(),
+  admin: false,
+  ownerInactive: false,
+  rows: [] as any[],
+  insert: vi.fn(), update: vi.fn(), remove: vi.fn(), pause: vi.fn(), enqueue: vi.fn(),
+  qualify: vi.fn(), history: vi.fn(),
+}));
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (fn: Function) => (...args: unknown[]) => fn(state.user, { tenant: 'tenant' }, ...args),
+  hasPermission: async (_user: unknown, resource: string, action: string) => !state.denied.has(`${resource}:${action}`),
+}));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+  resolveEffectiveTimeZone: async () => 'UTC',
+  getUserWithRoles: async (id: string) => ({ ...state.user, user_id: id, is_inactive: state.ownerInactive }),
+  // Exercise the actual management rule, including the portal-role MSP flag.
+  tenantDb: () => ({
+    tenantJoin: () => {},
+    table: () => {
+      let msp = false;
+      const query = {
+        where: (column: string, value: unknown) => { if (column === 'r.msp') msp = value === true; return query; },
+        whereRaw: () => query,
+        first: async () => state.admin && msp ? { user_id: state.user.user_id } : undefined,
+      };
+      return query;
+    },
+  }),
+}));
+vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
+vi.mock('@alga-psa/licensing', () => ({ resolveTenantTier: vi.fn() }));
+vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: vi.fn() }));
+vi.mock('@alga-psa/core/jobEnqueue', () => ({ enqueueImmediateJob: state.enqueue }));
+vi.mock('../lib/schedulable/entitlement', () => ({
+  resolveTenantEntitlement: async () => ({ productCode: 'psa', tier: 'pro' }),
+}));
+vi.mock('../lib/reports/clientScope/reportClientScope', () => ({
+  resolveReportClientScope: async () => ({ narrowed: false, permitsClient: async () => true }),
+}));
+vi.mock('../lib/schedulable/recipients', () => ({
+  qualifyRecipients: state.qualify,
+  listEligibleUserRecipients: vi.fn(), listClientContactOptions: vi.fn(),
+}));
+vi.mock('../lib/schedulable/store', async (original) => ({
+  ...await original<typeof import('../lib/schedulable/store')>(),
+  findScheduleRow: async (_db: unknown, tenant: string, id: string) => state.rows.find(row => row.tenant === tenant && row.schedule_id === id),
+  listScheduleRows: async () => state.rows,
+  insertScheduleRow: state.insert, updateScheduleRow: state.update,
+  deleteScheduleRow: state.remove, setSchedulePaused: state.pause,
+  latestRunWarnings: async () => new Map(), listRunsForSchedule: state.history,
+}));
+
+import {
+  createReportSchedule, updateReportSchedule, deleteReportSchedule, getReportSchedule,
+  listReportSchedules, listReportScheduleRuns, sendReportScheduleNow, setReportSchedulePaused,
+  getReportScheduleCapabilities,
+} from './reportScheduleActions';
+
+const input = {
+  reportId: 'deferred-revenue', name: 'Monthly liability',
+  parameters: { rangeToken: 'previousMonth', filters: {} },
+  recurrence: { frequency: 'monthly', day: 31 }, sendTime: '07:00',
+  formats: { pdf: true, csv: true }, includeLink: true,
+  recipients: { userIds: ['11111111-1111-4111-8111-111111111111'], contactIds: [] },
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.user = { user_id: 'owner', tenant: 'tenant', user_type: 'internal', is_inactive: false };
+  state.denied.clear(); state.admin = false; state.ownerInactive = false;
+  state.qualify.mockResolvedValue({ users: [], contacts: [], refused: [] });
+  state.insert.mockResolvedValue('schedule');
+  state.rows = [{
+    tenant: 'tenant', schedule_id: 'schedule', report_id: input.reportId, name: input.name,
+    parameters: input.parameters, recurrence: input.recurrence, send_time: input.sendTime,
+    formats: input.formats, include_link: true, recipients: input.recipients,
+    owner_user_id: 'owner', created_by: 'owner', is_paused: false, paused_reason: null,
+    next_run_at: null, last_run_at: null, last_error: null, consecutive_failures: 0,
+  }];
+});
+
+describe('schedule lifecycle under the hub access policy', () => {
+  it('creates, updates, pauses, resumes, queues and deletes for the owner', async () => {
+    expect(await createReportSchedule(input)).toMatchObject({ success: true });
+    expect(await updateReportSchedule('schedule', { ...input, name: 'Renamed' })).toEqual({ success: true });
+    expect(await setReportSchedulePaused('schedule', true)).toEqual({ success: true });
+    expect(await setReportSchedulePaused('schedule', false)).toEqual({ success: true });
+    expect(await sendReportScheduleNow('schedule')).toEqual({ success: true });
+    expect(state.enqueue).toHaveBeenCalledWith('report-schedule-send', {
+      tenantId: 'tenant', scheduleId: 'schedule', reason: 'manual',
+    });
+    expect(await deleteReportSchedule('schedule')).toEqual({ success: true });
+    expect(state.qualify).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dataOwnerId: 'owner' }));
+  });
+
+  it.each(['create', 'update', 'delete'] as const)('requires the reports:%s verb', async verb => {
+    state.denied.add(`reports:${verb}`);
+    const result = verb === 'create' ? await createReportSchedule(input)
+      : verb === 'update' ? await updateReportSchedule('schedule', input)
+      : await deleteReportSchedule('schedule');
+    expect(result).toHaveProperty('permissionError');
+    expect(state.insert).not.toHaveBeenCalled();
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+  });
+
+  it('hides and refuses every operation after the caller loses billing read', async () => {
+    state.denied.add('billing:read');
+    expect(await listReportSchedules()).toEqual([]);
+    for (const result of [
+      await getReportSchedule('schedule'), await updateReportSchedule('schedule', input),
+      await deleteReportSchedule('schedule'), await sendReportScheduleNow('schedule'),
+      await createReportSchedule(input),
+    ]) expect(result).toHaveProperty('permissionError');
+    expect(await getReportScheduleCapabilities('deferred-revenue')).toMatchObject({ canCreate: false });
+    expect(state.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refuses a non-owner and lets an MSP administrator edit without becoming the owner', async () => {
+    state.user.user_id = 'other';
+    expect(await updateReportSchedule('schedule', input)).toHaveProperty('permissionError');
+    state.admin = true;
+    expect(await updateReportSchedule('schedule', input)).toEqual({ success: true });
+    expect(state.update.mock.calls[0][3]).not.toHaveProperty('ownerUserId');
+    expect(state.qualify).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ dataOwnerId: 'owner' }));
+  });
+
+  it('does not let an administrator resume or save with a deactivated owner', async () => {
+    state.user.user_id = 'admin'; state.admin = true; state.ownerInactive = true;
+    expect(await updateReportSchedule('schedule', input)).toHaveProperty('permissionError');
+    expect(await setReportSchedulePaused('schedule', false)).toHaveProperty('permissionError');
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.pause).not.toHaveBeenCalled();
+  });
+
+  it('refuses a portal administrator even with report verbs', async () => {
+    state.user.user_type = 'client'; state.admin = true;
+    expect(await updateReportSchedule('schedule', input)).toHaveProperty('permissionError');
+  });
+
+  it('requires manage permission to read run history and exposes delete separately', async () => {
+    state.denied.add('reports:delete');
+    expect(await listReportSchedules()).toMatchObject([{ canManage: true, canDelete: false }]);
+    state.denied.add('reports:update');
+    expect(await listReportScheduleRuns('schedule')).toHaveProperty('permissionError');
+    expect(state.history).not.toHaveBeenCalled();
+  });
+});

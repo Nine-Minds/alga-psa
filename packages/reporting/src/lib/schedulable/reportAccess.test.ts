@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hasPermissionMock = vi.fn();
 const resolveReportClientScopeMock = vi.fn();
+const getUserWithRolesMock = vi.fn();
+vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
+vi.mock('@alga-psa/licensing', () => ({ resolveTenantTier: vi.fn() }));
+vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({ getUserWithRoles: getUserWithRolesMock }));
 
 vi.mock('@alga-psa/auth', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
@@ -166,4 +171,31 @@ describe('checkScheduledReportAccess', () => {
     });
     expect(result).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
   });
+});
+
+it('requires billing read for Deferred Revenue through the real hub assertion', async () => {
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'billing');
+  expect(await checkScheduledReportAccess(knex, {
+    tenant: TENANT, user: user(), report: DEFERRED,
+    entitlement: { productCode: 'psa', tier: 'pro' },
+  })).toMatchObject({ ok: false, reason: 'missing_permission' });
+});
+
+it('refuses another employee’s owner-rendered hours even when both may read reports', async () => {
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  getUserWithRolesMock.mockResolvedValue(user({ user_id: 'owner' }));
+  expect(await checkScheduledReportAccess(knex, {
+    tenant: TENANT, user: user(), dataOwnerId: 'owner',
+    report: findSchedulableReport('employee-utilization')!,
+    entitlement: { productCode: 'psa', tier: 'pro' },
+  })).toMatchObject({ ok: false, reason: 'missing_permission' });
+});
+
+it('allows an employee to receive their own roster report', async () => {
+  hasPermissionMock.mockImplementation(async (_user, resource) => resource === 'reports');
+  expect(await checkScheduledReportAccess(knex, {
+    tenant: TENANT, user: user(), dataOwnerId: 'user-1',
+    report: findSchedulableReport('employee-utilization')!,
+    entitlement: { productCode: 'psa', tier: 'pro' },
+  })).toEqual({ ok: true });
 });

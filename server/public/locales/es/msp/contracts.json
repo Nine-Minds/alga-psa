@@ -2660,7 +2660,11 @@
       "invalidReplayRange": "El rango de reproducción no es válido. Elija un rango que termine después de empezar y que no abarque más de 120 períodos de facturación.",
       "scenarioInvalid": "Este escenario no se puede simular porque su configuración está incompleta. Recargue la página e inténtelo de nuevo.",
       "scenarioReferenceInvalid": "Este escenario hace referencia a algo que ya no está disponible, como una línea de contrato, un servicio, una tasa de impuesto o una ubicación del cliente. Recargue la página para empezar desde el contrato actual.",
-      "unexpected": "El simulador no pudo ejecutarse por un error inesperado. Inténtelo de nuevo; si el problema continúa, contacte con soporte."
+      "horizonTooLong": "Una simulación puede abarcar como máximo {{maxPeriods}} períodos de facturación completos. Elija un horizonte más corto.",
+      "unexpected": "El simulador no pudo ejecutarse por un error inesperado. Inténtelo de nuevo; si el problema continúa, contacte con soporte.",
+      "permissionDenied": "No tiene acceso al simulador de contratos. Pida acceso a un administrador si lo necesita.",
+      "tierRequired": "El simulador de contratos no está incluido en su plan actual.",
+      "genericFailure": "El simulador no pudo completar la solicitud. Inténtelo de nuevo; si el problema continúa, contacte con soporte."
     },
     "explanation": {
       "amount": "Importe",

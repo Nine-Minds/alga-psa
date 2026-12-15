@@ -48,7 +48,7 @@ jobs:
     name: Integration shard ${{ matrix.shard }}
     needs: [check-changes, images]
     # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
     # Chromium install below dies with "Playwright does not support chromium
@@ -103,6 +103,12 @@ jobs:
       RUN_SLA_GREENMAIL_SMOKE: '1'
       DB_HOST: localhost
       DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
       DB_USER_ADMIN: postgres
       DB_PASSWORD_ADMIN: test_password
       DB_USER_SERVER: app_user
@@ -181,7 +187,7 @@ jobs:
           set -uo pipefail
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
           update_log="$(mktemp)"
-          if ! sudo apt-get update >"$update_log" 2>&1; then
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
             cat "$update_log"
             unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
             if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
@@ -287,10 +293,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # Both Tier 1 and full runs have shard 1. Use its existing database
+      # environment for the single manual inventory while workspace DB runs.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
+          retention-days: 30
+
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -352,7 +373,7 @@ jobs:
   infrastructure-tests:
     name: Infrastructure shard ${{ matrix.shard }}
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -484,7 +505,7 @@ jobs:
   infrastructure-complete:
     name: Infrastructure execution complete
     needs: [check-changes, infrastructure-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -531,7 +552,7 @@ jobs:
   workspace-db-tests:
     name: Workspace database tests
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -629,19 +650,6 @@ jobs:
         env:
           NODE_OPTIONS: '--max-old-space-size=8192'
 
-      - name: Collect small manual suites without executing test bodies
-        if: always()
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Upload workspace database execution evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -654,7 +662,7 @@ jobs:
   workspace-db-complete:
     name: Workspace database execution complete
     needs: [check-changes, workspace-db-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -664,7 +672,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

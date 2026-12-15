@@ -15,6 +15,18 @@ const TEMPLATE_NAME = 'scheduled-report';
 const SUBTYPE_NAME = 'Scheduled Report Delivery';
 
 const COPY = {
+  af: {
+    subject: '{{scheduleName}} — {{reportWindow}}',
+    headerLabel: 'Geskeduleerde verslag',
+    heading: '{{reportTitle}}',
+    intro: 'Hallo {{recipientName}}, hier is die verslag wat u volgens die skedule ontvang.',
+    windowLabel: 'Tydperk gedek',
+    scheduleLabel: 'Skedule',
+    attachmentNote: 'Die verslag is by hierdie boodskap aangeheg.',
+    cta: 'Maak die huidige verslag oop',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Aangedryf deur AlgaPSA',
+    textOpen: 'Maak die huidige verslag oop',
+  },
   en: {
     subject: '{{scheduleName}} — {{reportWindow}}',
     headerLabel: 'Scheduled report',

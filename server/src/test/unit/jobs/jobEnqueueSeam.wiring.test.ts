@@ -212,3 +212,14 @@ describe('job enqueue seam wiring', () => {
     ).toEqual([]);
   });
 });
+
+it('exports jobEnqueue at the source path used by Next and the compiled worker path', () => {
+  const manifest = JSON.parse(read('packages/core/package.json'));
+  expect(manifest.exports['./jobEnqueue']).toEqual({
+    import: './dist/lib/jobEnqueue.js', types: './src/lib/jobEnqueue.ts',
+  });
+  expect(existsSync(path.join(repoRoot, 'packages/core', manifest.exports['./jobEnqueue'].types))).toBe(true);
+  const config = read('server/next.config.mjs');
+  expect(config).toContain('...coreSourceAliases');
+  expect(config).toContain('...coreWebpackAliases');
+});

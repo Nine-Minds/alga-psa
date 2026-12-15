@@ -136,6 +136,7 @@ describe('TicketService materials', () => {
         expect.anything(), 'tenant-1',
         expect.objectContaining({ parent_type: 'ticket', parent_id: ticketId, billing_mode: 'non_billable', rate: 0, contract_id: null, asset_ownership: null }),
         'user-1',
+        { assetWarnings: expect.any(Array) },
       );
       expect(result).toMatchObject({ billing_mode: 'non_billable', rate: 0, contract_id: null, asset_ownership: null });
     });
@@ -147,8 +148,25 @@ describe('TicketService materials', () => {
         expect.anything(), 'tenant-1',
         expect.objectContaining({ billing_mode: 'contract_covered', contract_id: contractId }),
         'user-1',
+        { assetWarnings: expect.any(Array) },
       );
       expect(result).toMatchObject({ billing_mode: 'contract_covered', contract_id: contractId, contract_name: 'Gold Support' });
+    });
+
+    it('S44: returns the asset-link warnings the core recorded, and no warnings key when there are none', async () => {
+      const service = new TicketService();
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: vi.fn() });
+      core.addMaterial.mockImplementationOnce(async (_k: unknown, _t: string, _i: unknown, _u: unknown, internal: { assetWarnings: string[] }) => {
+        internal.assetWarnings.push('serial belongs to a different client');
+        return { ticket_material_id: materialId };
+      });
+      core.listMaterials.mockResolvedValueOnce([materialRow()]);
+      const withWarning = await service.addTicketMaterial(ticketId, base, context);
+      expect(withWarning.warnings).toEqual(['serial belongs to a different client']);
+
+      core.addMaterial.mockResolvedValueOnce({ ticket_material_id: materialId });
+      core.listMaterials.mockResolvedValueOnce([materialRow()]);
+      expect(await service.addTicketMaterial(ticketId, base, context)).not.toHaveProperty('warnings');
     });
 
     it('forwards asset_ownership and leaves billing_mode undefined so the core defaults it', async () => {

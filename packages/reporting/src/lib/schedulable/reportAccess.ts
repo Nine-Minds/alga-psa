@@ -6,17 +6,21 @@
  * the owner check the send handler runs before it renders anything. They all
  * call THIS function, so a schedule can never deliver a report to someone the
  * hub would refuse — including the owner, whose access is what the job renders
- * with. When the hub card lands its own `assertReportAccess`, the internals
- * swap here and every caller follows.
+ * with. The hub’s `assertReportAccess` owns product, tier and permission policy;
+ * delivery additionally checks the scope of the owner-rendered document.
  *
  * Deliberately capability-injected (product and tier are passed in): the
  * reporting package must not import the server's productAccess or the
  * licensing resolver, so the server hands them over at the call site.
  */
 import type { Knex } from 'knex';
-import { hasPermission } from '@alga-psa/auth';
+import { getUserWithRoles } from '@alga-psa/db';
+import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
+import { assertReportAccess, resolveRosterScope } from '../../catalog/assertReportAccess';
+import { ClientScopeRefusedError } from '../reports/clientScope/refusal';
+import type { ReportId } from '../../catalog/reportCatalog';
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
-import { tierAtLeast, type ProductCode, type TenantTier, type IUserWithRoles } from '@alga-psa/types';
+import type { ProductCode, TenantTier, IUserWithRoles } from '@alga-psa/types';
 import { resolveReportClientScope } from '../reports/clientScope/reportClientScope';
 import type { SchedulableReportMeta } from './catalog';
 import type { ReportAccessRefusalReason } from './types';
@@ -43,23 +47,16 @@ export interface TenantEntitlement {
  *
  * Nothing is remembered between calls unless a caller hands one of these in, so
  * the answer for one user is never reused for another. Opening the recipient
- * picker asks about every internal user in the workspace, and without this each
- * of them costs their own roles read plus their own tenant-authorization probe.
+ * picker shares the tenant-authorization probe, while the authoritative hub
+ * policy checks each person’s permissions.
  */
 export interface ReportAccessCaches {
   /** Shared across calls so the tenant-authorization probe runs once, not per user. */
   authorization?: AuthorizationRequestCache;
-  /** `${userId}|${resource}:${action}` → granted. Prefillable in one batch query. */
-  permissions?: Map<string, boolean>;
-}
-
-/** The cache key a prefill has to use for `permissions`. */
-export function permissionCacheKey(userId: string, permission: string): string {
-  return `${userId}|${permission}`;
 }
 
 export function createReportAccessCaches(): Required<ReportAccessCaches> {
-  return { authorization: new RequestLocalAuthorizationCache(), permissions: new Map() };
+  return { authorization: new RequestLocalAuthorizationCache() };
 }
 
 export interface CheckScheduledReportAccessInput {
@@ -70,6 +67,8 @@ export interface CheckScheduledReportAccessInput {
   clientId?: string | null;
   entitlement: TenantEntitlement;
   caches?: ReportAccessCaches;
+  /** The person whose rows the delivered document contains. */
+  dataOwnerId?: string;
 }
 
 function refuse(reason: ReportAccessRefusalReason, detail: string): ReportAccessRefusal {
@@ -93,27 +92,38 @@ export async function checkScheduledReportAccess(
     return refuse('inactive', 'The user is deactivated');
   }
 
-  for (const permission of report.requiredPermissions) {
-    const [resource, action] = permission.split(':');
-    const cacheKey = permissionCacheKey(user.user_id, permission);
-    let granted = input.caches?.permissions?.get(cacheKey);
-    if (granted === undefined) {
-      granted = await hasPermission(user as IUserWithRoles, resource, action, knex);
-      input.caches?.permissions?.set(cacheKey, granted);
+  let entry;
+  try {
+    entry = await assertReportAccess(user as IUserWithRoles, tenant, report.reportId as ReportId, knex, {
+      product: entitlement.productCode,
+      tier: entitlement.tier,
+    });
+  } catch (error) {
+    if (error instanceof ClientScopeRefusedError) {
+      return refuse('client_narrowed_user', error.message);
     }
-    if (!granted) {
-      return refuse('missing_permission', `Missing the ${permission} permission`);
+    const key = getActionErrorMessageKey(error);
+    if (key?.endsWith('productUnavailable')) return refuse('product_not_included', String(error));
+    if (key?.endsWith('planRequired')) return refuse('tier_not_included', String(error));
+    if (key?.endsWith('notPermitted') || key?.endsWith('internalOnly')) {
+      return refuse('missing_permission', String(error));
     }
+    throw error;
   }
 
-  if (!report.products.includes(entitlement.productCode)) {
-    return refuse(
-      'product_not_included',
-      `${report.reportId} is not part of the ${entitlement.productCode} product`,
-    );
-  }
-  if (!tierAtLeast(entitlement.tier, report.minimumTier)) {
-    return refuse('tier_not_included', `${report.reportId} needs the ${report.minimumTier} tier`);
+  // The hub may show only the viewer's own/team hours. A document rendered as
+  // its owner must never widen that roster for a recipient or schedule viewer.
+  if (entry.employeeScope === 'roster-or-self' && input.dataOwnerId && input.dataOwnerId !== user.user_id) {
+    const viewer = await resolveRosterScope(user as IUserWithRoles, knex);
+    if (viewer.userIds !== null) {
+      const owner = await getUserWithRoles(input.dataOwnerId, tenant);
+      if (!owner) return refuse('missing_permission', 'The schedule owner no longer exists');
+      const source = await resolveRosterScope(owner, knex);
+      const allowed = new Set(viewer.userIds);
+      if (source.userIds === null || source.userIds.some((id) => !allowed.has(id))) {
+        return refuse('missing_permission', 'The document contains employees outside this user’s report roster');
+      }
+    }
   }
 
   // Client scope last: it is the only check that costs a statement for a tenant
@@ -135,9 +145,9 @@ export async function checkScheduledReportAccess(
     return { ok: true };
   }
 
-  // A tenant-wide report rendered for a client-narrowed user would either leak
-  // the other clients' rows or silently report on a subset labelled as the
-  // whole workspace. Neither is a report anyone asked for, so it is refused.
+  // Delivery of tenant-wide documents requires unrestricted client scope for
+  // both owner and recipients. The hub may show a narrowed live view, but that
+  // alone does not authorize receiving a different owner’s combined document.
   if (scope.narrowed) {
     return refuse(
       'client_narrowed_user',

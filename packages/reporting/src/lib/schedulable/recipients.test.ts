@@ -6,7 +6,6 @@ const tenantDbMock = vi.fn();
 vi.mock('./reportAccess', () => ({
   checkScheduledReportAccess: (...args: unknown[]) => checkAccessMock(...args),
   createReportAccessCaches: () => ({ authorization: undefined, permissions: new Map() }),
-  permissionCacheKey: (userId: string, permission: string) => `${userId}|${permission}`,
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (...args: unknown[]) => tenantDbMock(...args),
@@ -296,7 +295,7 @@ describe('listEligibleUserRecipients', () => {
     };
   }
 
-  it('asks the permission question once for the whole roster, not once per user', async () => {
+  it('delegates each recipient to the authoritative access policy', async () => {
     const reads: string[] = [];
     tenantDbMock.mockReturnValue(countingTenantDb(ROSTER, reads));
     const eligible = await listEligibleUserRecipients({} as never, {
@@ -306,11 +305,9 @@ describe('listEligibleUserRecipients', () => {
       entitlement,
     });
     expect(eligible.map((option) => option.userId)).toEqual(['u-1', 'u-2', 'u-3']);
-    // One roster read plus one join per required permission — three users do not
-    // mean three role reads.
-    expect(reads.filter((table) => table === 'user_roles as ur')).toHaveLength(
-      WORKLOAD.requiredPermissions.length,
-    );
+    // Recipient enumeration does not maintain a second permission policy.
+    expect(reads.filter((table) => table === 'user_roles as ur')).toHaveLength(0);
+    expect(checkAccessMock).toHaveBeenCalledTimes(ROSTER.length);
     expect(reads.filter((table) => table === 'users')).toHaveLength(1);
   });
 

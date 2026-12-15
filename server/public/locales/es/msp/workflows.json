@@ -535,7 +535,9 @@
         "renewal": "la fecha de decisión de renovación del contrato",
         "contractEnd": "la fecha de finalización del contrato",
         "warrantyEnd": "la fecha de fin de garantía del activo",
+        "licenseExpiration": "la fecha de vencimiento de la licencia (o su fecha de recordatorio)",
         "maintenanceDue": "la fecha de vencimiento del mantenimiento del activo",
+        "checkinDue": "la fecha prevista de devolución del activo",
         "ticketDueDate": "la fecha de vencimiento del ticket",
         "ticketStatusAge": "el día en que el ticket alcanza el número de días en el estado"
       }
@@ -799,7 +801,9 @@
       "dateSourceRenewal": "Fecha de decisión de renovación del contrato",
       "dateSourceContractEnd": "Fecha de finalización del contrato",
       "dateSourceWarranty": "Fin de la garantía del activo",
+      "dateSourceLicenseExpiration": "Vencimiento de la licencia",
       "dateSourceMaintenanceDue": "Mantenimiento del activo pendiente",
+      "dateSourceCheckinDue": "Devolución del activo pendiente",
       "dateOffset": "Días",
       "dateDirection": "Momento",
       "before": "Antes",
@@ -1101,6 +1105,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausar o reanudar mantenimiento",
         "description": "Pausar o reanudar un plan de mantenimiento."
+      },
+      "assets.find": {
+        "label": "Buscar activos",
+        "description": "Seleccione los dispositivos que cumplen una condición: parches pendientes, parches fallidos, estado del agente, última conexión obsoleta, tiempo desde el último reinicio, garantía, uso del disco o estado del antivirus."
       }
     },
     "validation": {
@@ -1288,6 +1296,10 @@
           "label": "Ticket",
           "description": "Acciones de ticket"
         },
+        "asset": {
+          "label": "Activo",
+          "description": "Seleccione los dispositivos que cumplen una condición, como parches pendientes o una última conexión obsoleta."
+        },
         "contact": {
           "label": "Contacto",
           "description": "Acciones de contacto"
@@ -1316,6 +1328,10 @@
           "label": "CRM",
           "description": "Acciones de CRM"
         },
+        "activities": {
+          "label": "Actividades",
+          "description": "Resuelva los grupos de actividades de los usuarios y archive en ellos actividades como tickets."
+        },
         "transform": {
           "label": "Transformar",
           "description": "Acciones de transformación"
@@ -1331,6 +1347,10 @@
         "maintenance": {
           "label": "Mantenimiento",
           "description": "Buscar mantenimiento, vincular tickets, completar u omitir ocurrencias y pausar o reanudar planes."
+        },
+        "tags": {
+          "label": "Etiquetas",
+          "description": "Agregar o quitar etiquetas en tickets, clientes, contactos y otros registros etiquetables."
         }
       },
       "noMatches": {
@@ -1580,7 +1600,6 @@
         "not_contains_ci": "no contiene sin distinguir mayúsculas",
         "starts_with": "empieza por",
         "ends_with": "termina en",
-        "not_contains": "no contiene",
         "not_starts_with": "no empieza por",
         "not_ends_with": "no termina en",
         "is_empty": "está vacío",

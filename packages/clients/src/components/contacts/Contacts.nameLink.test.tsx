@@ -7,12 +7,13 @@
  */
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IContact } from '@alga-psa/types';
 
 const hoisted = vi.hoisted(() => ({
   getAllContacts: vi.fn(),
+  getContactsListPage: vi.fn(),
   getAllClients: vi.fn(),
   getCurrentUserAsync: vi.fn(),
   push: vi.fn(),
@@ -20,6 +21,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getAllContacts: hoisted.getAllContacts,
+  getContactsListPage: hoisted.getContactsListPage,
   getContactsByClient: vi.fn(async () => []),
   getAllClients: hoisted.getAllClients,
   searchContactListIds: vi.fn(async () => []),
@@ -31,6 +33,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 
 vi.mock('@alga-psa/tags/actions', () => ({
+  checkTagPermissions: vi.fn(async () => undefined),
   findTagsByEntityIds: vi.fn(async () => []),
   findAllTagsByType: vi.fn(async () => []),
   isTagActionError: () => false,
@@ -97,10 +100,15 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
 }));
 // Renders each row's Name cell through the page's own column renderer.
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
-  DataTable: ({ data, columns }: any) => {
+  DataTable: ({ data, columns, currentPage, onPageChange, totalItems }: any) => {
     const nameColumn = columns.find((column: any) => column.dataIndex === 'full_name');
     return (
       <div>
+        {totalItems > 10 && (
+          <button type="button" onClick={() => onPageChange(currentPage === 1 ? 2 : 1)}>
+            {currentPage === 1 ? 'Page two' : 'Page one'}
+          </button>
+        )}
         {data.map((row: any) => (
           <div key={row.contact_name_id} data-testid={`row-${row.contact_name_id}`}>
             {nameColumn.render(row.full_name, row)}
@@ -139,7 +147,7 @@ vi.mock('./EntraContactBadge', () => ({ EntraContactBadge: () => null }));
 vi.mock('./ContactsSkeleton', () => ({ default: () => <div data-testid="contacts-skeleton" /> }));
 vi.mock('./ContactsImportDialog', () => ({ default: () => null }));
 
-import Contacts from './Contacts';
+import Contacts, { type ContactsPageData } from './Contacts';
 
 const dorothy = {
   contact_name_id: 'contact-dorothy',
@@ -152,10 +160,23 @@ const dorothy = {
   additional_email_addresses: [],
 } as unknown as IContact;
 
+function seed(contacts: IContact[]): ContactsPageData {
+  return {
+    page: { contacts, tags: {}, totalCount: contacts.length, page: 1 },
+    query: { status: 'active', sortBy: 'full_name', sortDirection: 'asc', search: '', tags: [], page: 1, pageSize: 10 },
+    pageSize: 10,
+    userId: 'user-1',
+    listViews: { collection: { views: [], defaultViewId: null, canShare: false }, view: null, invalidView: false },
+    live: { filters: { status: 'active' }, sort: { by: 'full_name', direction: 'asc' }, pageSize: 10 },
+    tagPermissions: Promise.resolve(undefined),
+  };
+}
+
 describe('Contacts — the name cell is a real link', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.getAllContacts.mockResolvedValue([dorothy]);
+    hoisted.getContactsListPage.mockResolvedValue(seed([dorothy]).page);
     hoisted.getAllClients.mockResolvedValue([]);
     hoisted.getCurrentUserAsync.mockResolvedValue({ user_id: 'user-1' });
   });
@@ -166,5 +187,45 @@ describe('Contacts — the name cell is a real link', () => {
 
     expect(screen.getByRole('link', { name: 'Dorothy Gale' }))
       .toHaveAttribute('href', '/msp/contacts/contact-dorothy');
+  });
+
+  it('renders the active server seed and reloads only when refreshed', async () => {
+    render(<Contacts initialContacts={[dorothy]} initialPage={seed([dorothy])} />);
+
+    expect(screen.getByRole('link', { name: 'Dorothy Gale' })).toBeInTheDocument();
+    expect(hoisted.getAllContacts).not.toHaveBeenCalled();
+    expect(hoisted.getContactsListPage).not.toHaveBeenCalled();
+    expect(hoisted.getCurrentUserAsync).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('alga:quick-create:created', { detail: { entity: 'contact' } }));
+    });
+    await waitFor(() => expect(hoisted.getContactsListPage).toHaveBeenCalledWith(seed([dorothy]).query));
+    await screen.findByRole('link', { name: 'Dorothy Gale' });
+    expect(hoisted.getContactsListPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts an empty active server seed without refetching it', () => {
+    render(<Contacts initialContacts={[]} initialPage={seed([])} />);
+
+    expect(screen.queryByTestId('contacts-skeleton')).toBeNull();
+    expect(hoisted.getAllContacts).not.toHaveBeenCalled();
+    expect(hoisted.getContactsListPage).not.toHaveBeenCalled();
+  });
+
+  it('requests only an uncached page and reuses the server seed on return', async () => {
+    const initialPage = seed([dorothy]);
+    initialPage.page.totalCount = 20;
+    const glinda = { ...dorothy, contact_name_id: 'contact-glinda', full_name: 'Glinda' };
+    hoisted.getContactsListPage.mockResolvedValue({ contacts: [glinda], tags: {}, totalCount: 20, page: 2 });
+    render(<Contacts initialContacts={initialPage.page.contacts} initialPage={initialPage} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page two' }));
+    expect(await screen.findByRole('link', { name: 'Glinda' })).toBeInTheDocument();
+    expect(hoisted.getContactsListPage).toHaveBeenCalledWith({ ...initialPage.query, page: 2 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page one' }));
+    expect(await screen.findByRole('link', { name: 'Dorothy Gale' })).toBeInTheDocument();
+    expect(hoisted.getContactsListPage).toHaveBeenCalledTimes(1);
   });
 });

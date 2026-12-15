@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { PDFDocument } from 'pdf-lib';
 import jsQR from 'jsqr';
 import { afterAll, describe, expect, it } from 'vitest';
 import { recordUrl, type LabelViewModel } from '@alga-psa/types';
@@ -45,14 +44,15 @@ const item = (description = viewModel.ticketDescription): LabelPrintItem => ({
   viewModel: { ...viewModel, ticketDescription: description },
 });
 
-// Page geometry comes straight from the PDF MediaBox via pdf-lib. Text assertions need Poppler's `pdftotext`
-// on PATH (CI installs it via the install-poppler action); like labelBatch.e2e, these tests fail, not skip, without it.
-async function pdfPageSizes(pdf: Buffer): Promise<Array<{ width: number; height: number }>> {
-  const doc = await PDFDocument.load(pdf);
-  return doc.getPages().map((p) => {
-    const { width, height } = p.getSize();
-    return { width, height };
-  });
+// pdf-lib is deliberately aliased to an empty module in the server unit config.
+// Use the same Poppler path as labelBatch.e2e so these geometry assertions run
+// under the actual unit-test resolver.
+function pdfPageSizes(pdf: Buffer): Array<{ width: number; height: number }> {
+  const info = execFileSync('pdfinfo', ['-f', '1', '-l', '100000', '-'], { input: pdf, encoding: 'utf8' });
+  return [...info.matchAll(/^Page\s+\d+\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/gm)].map((match) => ({
+    width: Number(match[1]),
+    height: Number(match[2]),
+  }));
 }
 
 afterAll(async () => {
@@ -114,7 +114,7 @@ describe('Letter customer worksheet PDF', () => {
       ...item(), viewModel: { ...viewModel, ticketDescriptionRichText: JSON.stringify(richText) },
     }], pageLayout);
     const pdf = await renderHtmlToPdf(html, printOptions);
-    expect(await pdfPageSizes(pdf)).toHaveLength(1);
+    expect(pdfPageSizes(pdf)).toHaveLength(1);
     const printedText = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     for (const value of ['New Equipment / System Setup', 'Data Transfer', '50gb', 'Wi-Fi', 'Ethernet']) {
       expect(printedText).toContain(value);
@@ -169,7 +169,7 @@ describe('Letter customer worksheet PDF', () => {
     expect(html.match(/<tr>/g)).toHaveLength(rows.length);
     expect(html).toContain('Approved configuration for requirement 60');
     const pdf = await renderHtmlToPdf(html, printOptions);
-    expect((await pdfPageSizes(pdf)).length).toBeGreaterThan(1);
+    expect(pdfPageSizes(pdf).length).toBeGreaterThan(1);
     const printedText = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     for (let index = 1; index <= rows.length; index += 1) {
       expect(printedText).toContain(`Approved configuration for requirement ${index}`);
@@ -179,7 +179,7 @@ describe('Letter customer worksheet PDF', () => {
   it('prints the full serial and multiline description on one Letter page with a canonical QR', async () => {
     const { html, printOptions } = await renderLabelBatchHtml([item()], pageLayout);
     const pdf = await renderHtmlToPdf(html, printOptions);
-    const pages = await pdfPageSizes(pdf);
+    const pages = pdfPageSizes(pdf);
     expect(pages).toHaveLength(1);
     expect(pages[0].width).toBeCloseTo(612, 0);
     expect(pages[0].height).toBeCloseTo(792, 0);
@@ -230,7 +230,7 @@ describe('Letter customer worksheet PDF', () => {
     const { html, printOptions } = await renderLabelBatchHtml([item(), item(longDescription)], pageLayout);
     const pdf = await renderHtmlToPdf(html, printOptions);
     // The short worksheet stays on its own page and the 100-line description spills onto more.
-    const pages = await pdfPageSizes(pdf);
+    const pages = pdfPageSizes(pdf);
     expect(pages.length).toBeGreaterThanOrEqual(3);
     for (const page of pages) {
       expect(page.width).toBeCloseTo(612, 0);
@@ -261,7 +261,7 @@ describe('Letter customer worksheet PDF', () => {
       { ...item(), viewModel: { ...viewModel, identifier } },
     ], pageLayout);
     const pdf = await renderHtmlToPdf(html, printOptions);
-    expect(await pdfPageSizes(pdf)).toHaveLength(1);
+    expect(pdfPageSizes(pdf)).toHaveLength(1);
 
     const browser = await browserPoolService.getBrowser();
     const page = await browser.newPage();

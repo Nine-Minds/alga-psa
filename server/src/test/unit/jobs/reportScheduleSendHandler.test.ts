@@ -230,7 +230,7 @@ describe('a successful send', () => {
     expect(csv).toContain('Created');
     expect(csv).toContain('New,5');
     // An internal recipient gets the live-report link.
-    expect(sent.templateData.reportLink).toBe('https://app.example.test/msp/reports');
+    expect(sent.templateData.reportLink).toBe('https://app.example.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08');
     expect(sent.templateData.reportTitle).toBe('Ticket Workload');
     // Attributed to the notification subtype, so the send is accounted for in
     // email_sending_logs like every other notification.
@@ -281,7 +281,7 @@ describe('a successful send', () => {
     await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
     const sent = mocks.sendEmail.mock.calls[0][0] as Record<string, any>;
-    expect(sent.templateData.reportLink).toBe('https://portal.acme.test/msp/reports');
+    expect(sent.templateData.reportLink).toBe('https://portal.acme.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08');
   });
 
   it('omits the link when the schedule turned it off', async () => {
@@ -636,4 +636,31 @@ describe('failure handling', () => {
       /Schedule ID is required/,
     );
   });
+});
+
+it('links monthly delivery to the report and exact resolved month', async () => {
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({
+    report_id: 'deferred-revenue', parameters: { rangeToken: 'previousMonth', filters: {} },
+  }));
+  await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect((mocks.sendEmail.mock.calls[0][0] as any).templateData.reportLink)
+    .toBe('https://app.example.test/msp/reports/deferred-revenue?month=2026-02');
+});
+
+it('links life-to-date reports without a misleading date window', async () => {
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({ report_id: 'project-hours', parameters: { filters: {} } }));
+  await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect((mocks.sendEmail.mock.calls[0][0] as any).templateData.reportLink)
+    .toBe('https://app.example.test/msp/reports/project-hours');
+});
+
+it('pauses without sending when the action throws a permission refusal mid-run', async () => {
+  mocks.findReportRunner.mockReturnValue({ reportId: 'ticket-workload', run: vi.fn(async () => {
+    throw new Error('Permission denied: Cannot read reports');
+  }) });
+  const result = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect(result.paused).toBe('owner_refused_mid_run');
+  expect(mocks.sendEmail).not.toHaveBeenCalled();
+  expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT,
+    expect.objectContaining({ status: 'failed' }));
 });

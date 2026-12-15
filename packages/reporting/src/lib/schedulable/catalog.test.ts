@@ -6,18 +6,8 @@ import {
   permitsContactRecipients,
   SCHEDULABLE_REPORTS,
 } from './catalog';
+import { findReport, REPORT_CATALOG } from '../../catalog/reportCatalog';
 import { RELATIVE_RANGE_TOKENS } from '../../actions/relativeRange';
-
-/**
- * The hub's own catalog, read as source text. The schedulable rows have to agree
- * with it about products and tier: a report the hub locks behind Pro must not be
- * mailable on Essentials, and the two lists are only ever going to stay aligned
- * if something fails when they drift.
- */
-const HUB_SOURCE = readFileSync(
-  new URL('../../../../msp-composition/src/reports/Reports.tsx', import.meta.url),
-  'utf8',
-);
 
 /**
  * The runners, read as source text rather than imported: runtime.ts pulls in the
@@ -33,22 +23,8 @@ function declaredRunnerIds(): string[] {
   return [...block.matchAll(/^\s{4}reportId: '([^']+)',$/gm)].map((match) => match[1]);
 }
 
-function hubRow(reportId: string): { products: string[]; minimumTier: string; titleKey: string } {
-  const start = HUB_SOURCE.indexOf(`id: '${reportId}'`);
-  expect(start, `${reportId} is not in the hub catalog`).toBeGreaterThanOrEqual(0);
-  const block = HUB_SOURCE.slice(start, start + 900);
-  const products = /products: \[([^\]]*)\]/.exec(block)?.[1] ?? '';
-  const tier = /minimumTier: '([a-z]+)'/.exec(block)?.[1] ?? '';
-  const titleKey = /titleKey: '([^']+)'/.exec(block)?.[1] ?? '';
-  return {
-    products: [...products.matchAll(/'([a-z]+)'/g)].map((match) => match[1]),
-    minimumTier: tier,
-    titleKey,
-  };
-}
-
 describe('schedulable report catalog', () => {
-  it('covers the eight reports the hub ships today', () => {
+  it('retains delivery support for the original eight reports', () => {
     expect(SCHEDULABLE_REPORTS.map((report) => report.reportId)).toEqual([
       'ticket-workload',
       'ticket-aging',
@@ -63,10 +39,13 @@ describe('schedulable report catalog', () => {
 
   it('mirrors the hub catalog product and tier gates exactly', () => {
     for (const report of SCHEDULABLE_REPORTS) {
-      const hub = hubRow(report.reportId);
+      const hub = findReport(report.reportId)!;
       expect([...report.products], report.reportId).toEqual(hub.products);
       expect(report.minimumTier, report.reportId).toBe(hub.minimumTier);
       expect(report.titleKey, report.reportId).toBe(hub.titleKey);
+      expect(report.requiredPermissions).toEqual(hub.requiredPermissions.map(({ resource, action }) => `${resource}:${action}`));
+      expect(report.rangeTokens.length === 0).toBe(hub.rangeMode === 'none');
+      expect(Boolean(report.monthly)).toBe(hub.rangeMode === 'monthly');
     }
   });
 
@@ -76,7 +55,7 @@ describe('schedulable report catalog', () => {
     expect(declaredRunnerIds().sort()).toEqual(SCHEDULABLE_REPORTS.map((r) => r.reportId).sort());
   });
 
-  it('requires reports:read of every report, which is what each action checks', () => {
+  it('carries every authoritative permission, including billing read', () => {
     for (const report of SCHEDULABLE_REPORTS) {
       expect([...report.requiredPermissions], report.reportId).toContain('reports:read');
       for (const permission of report.requiredPermissions) {
@@ -131,6 +110,8 @@ describe('schedulable report catalog', () => {
   it('answers lookups by id', () => {
     expect(isSchedulableReport('ticket-workload')).toBe(true);
     expect(isSchedulableReport('contract-reports')).toBe(false);
+    expect(findSchedulableReport('deferred-revenue')!.requiredPermissions).toContain('billing:read');
+    expect(REPORT_CATALOG.filter((entry) => !isSchedulableReport(entry.id))).toHaveLength(10);
     expect(findSchedulableReport('nope')).toBeUndefined();
   });
 });

@@ -11,13 +11,14 @@
  * rows the job runs from, so the two can never disagree about which report is
  * per-client, financial or shareable with a client's own contacts.
  */
+import { findReport, type ReportCategory } from '../../catalog/reportCatalog';
 import type { ProductCode, TenantTier } from '@alga-psa/types';
 import { RELATIVE_RANGE_TOKENS, type RelativeRangeToken } from '../../actions/relativeRange';
 
-export type SchedulableReportCategory = 'helpdesk' | 'operations' | 'billing';
+export type SchedulableReportCategory = ReportCategory;
 
 export interface SchedulableReportMeta {
-  /** Matches the hub catalog id in Reports.tsx. */
+  /** Matches the authoritative report catalog id. */
   reportId: string;
   titleKey: string;
   titleDefault: string;
@@ -48,130 +49,31 @@ export interface SchedulableReportMeta {
   monthly?: boolean;
 }
 
-/** Every current report reads reports:read and nothing else, as its action does today. */
-const READ_ONLY: readonly string[] = ['reports:read'];
+/** Delivery support is explicit; access and window metadata come from the hub. */
+const SUPPORTED_REPORT_IDS = [
+  'ticket-workload', 'ticket-aging', 'email-channel-health', 'time-utilization',
+  'team-performance', 'employee-utilization', 'project-hours', 'deferred-revenue',
+] as const;
 
-const DAY_RANGES = RELATIVE_RANGE_TOKENS;
-/** A monthly rollforward only makes sense for whole or running months. */
-const MONTH_RANGES: readonly RelativeRangeToken[] = ['previousMonth', 'monthToDate'];
-
-/**
- * clientShareable is `false` on every row below, deliberately:
- *   - team-performance, employee-utilization, time-utilization and
- *     email-channel-health are internal-operational — staff throughput and
- *     mailbox health are not a customer's business;
- *   - deferred-revenue is financial, so it is categorically excluded;
- *   - the rest are tenant-wide, so there is no one client they are "about".
- * The first opt-in will be the per-client service summary.
- */
-export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = [
-  {
-    reportId: 'ticket-workload',
-    titleKey: 'reportsPage.reportCatalog.ticketWorkload.title',
-    titleDefault: 'Ticket Workload',
-    category: 'helpdesk',
-    financial: false,
+export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = SUPPORTED_REPORT_IDS.map((id) => {
+  const entry = findReport(id)!;
+  return {
+    reportId: entry.id,
+    titleKey: entry.titleKey,
+    titleDefault: entry.titleDefault,
+    category: entry.category,
+    financial: entry.category === 'billing',
+    // None of the existing delivery runners is about one client's data.
     clientShareable: false,
     perClient: false,
-    products: ['psa', 'algadesk'],
-    minimumTier: 'solo',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'ticket-aging',
-    titleKey: 'reportsPage.reportCatalog.ticketAging.title',
-    titleDefault: 'Ticket Aging',
-    category: 'helpdesk',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa', 'algadesk'],
-    minimumTier: 'solo',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'email-channel-health',
-    titleKey: 'reportsPage.reportCatalog.emailChannelHealth.title',
-    titleDefault: 'Email Channel Health',
-    category: 'helpdesk',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa', 'algadesk'],
-    minimumTier: 'solo',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'time-utilization',
-    titleKey: 'reportsPage.reportCatalog.timeUtilization.title',
-    titleDefault: 'Time Utilization',
-    category: 'operations',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa'],
-    minimumTier: 'solo',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'team-performance',
-    titleKey: 'reportsPage.reportCatalog.teamPerformance.title',
-    titleDefault: 'Team Performance',
-    category: 'operations',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa'],
-    minimumTier: 'pro',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'employee-utilization',
-    titleKey: 'reportsPage.reportCatalog.employeeUtilization.title',
-    titleDefault: 'Employee Utilization',
-    category: 'operations',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa'],
-    minimumTier: 'pro',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: DAY_RANGES,
-  },
-  {
-    reportId: 'project-hours',
-    titleKey: 'reportsPage.reportCatalog.projectHours.title',
-    titleDefault: 'Project Hours vs Estimates',
-    category: 'operations',
-    financial: false,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa'],
-    minimumTier: 'pro',
-    requiredPermissions: READ_ONLY,
-    // Project hours are life-to-date against the estimate: no window narrows them.
-    rangeTokens: [],
-  },
-  {
-    reportId: 'deferred-revenue',
-    titleKey: 'reportsPage.reportCatalog.deferredRevenue.title',
-    titleDefault: 'Deferred Revenue',
-    category: 'billing',
-    financial: true,
-    clientShareable: false,
-    perClient: false,
-    products: ['psa'],
-    minimumTier: 'pro',
-    requiredPermissions: READ_ONLY,
-    rangeTokens: MONTH_RANGES,
-    monthly: true,
-  },
-];
+    products: entry.products,
+    minimumTier: entry.minimumTier,
+    requiredPermissions: entry.requiredPermissions.map(({ resource, action }) => `${resource}:${action}`),
+    rangeTokens: entry.rangeMode === 'none' ? [] : entry.rangeMode === 'monthly'
+      ? ['previousMonth', 'monthToDate'] : RELATIVE_RANGE_TOKENS,
+    monthly: entry.rangeMode === 'monthly',
+  };
+});
 
 const BY_ID = new Map(SCHEDULABLE_REPORTS.map((report) => [report.reportId, report]));
 

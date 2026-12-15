@@ -34,6 +34,7 @@ import {
   type ScheduleParameters,
 } from '@alga-psa/reporting/lib/schedulable';
 import { monthOfRelativeRange, resolveRelativeRange } from '@alga-psa/reporting/actions/relativeRange';
+import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { findReportRunner } from '@alga-psa/reporting/lib/schedulable/runtime';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { runWithTenant } from 'server/src/lib/db';
@@ -286,9 +287,23 @@ export async function reportScheduleSendHandler(
         });
       }
 
-      const run = await runWithApiKeyUser(owner, () =>
-        runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
-      );
+      let run;
+      try {
+        run = await runWithApiKeyUser(owner, () =>
+          runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
+        );
+      } catch (error) {
+        const refusal = reportingActionErrorFrom(error);
+        if (!refusal) throw error;
+        const detail = error instanceof Error ? error.message : String(error);
+        return await finish({
+          error: say('scheduledReports.runError.reportRefused', 'The report refused to run for its owner: {{reason}}', {
+            reason: refusal.messageKey
+              ? t(refusal.messageKey, { defaultValue: detail, ...refusal.messageParams }) : detail,
+          }),
+          pause: 'owner_refused_mid_run',
+        });
+      }
       if (!run.ok) {
         // The report itself refused under the owner's access (permission, client
         // scope, a window it will not accept). Nothing is sent: a partial report
@@ -315,6 +330,7 @@ export async function reportScheduleSendHandler(
         clientId,
         entitlement,
         caches,
+        dataOwnerId: owner.user_id,
         userIds: stored.userIds,
         contactIds: stored.contactIds,
       });
@@ -403,7 +419,16 @@ export async function reportScheduleSendHandler(
       const mspBase = await resolveTenantAppBase(tenant, 'msp', { knex });
       const canonicalBase = String(process.env.APP_URL ?? process.env.NEXTAUTH_URL ?? '').replace(/\/$/, '');
       const baseUrl = mspBase.source === 'vanity' ? mspBase.baseUrl : canonicalBase;
-      const reportLink = row.include_link ? `${baseUrl}/msp/reports` : '';
+      const windowQuery = new URLSearchParams();
+      if (month) windowQuery.set('month', month);
+      else if (range) {
+        windowQuery.set('from', range.from);
+        windowQuery.set('to', range.to);
+      }
+      const query = windowQuery.toString();
+      const reportLink = row.include_link
+        ? `${baseUrl}/msp/reports/${encodeURIComponent(report.reportId)}${query ? `?${query}` : ''}`
+        : '';
 
       const emailService = TenantEmailService.getInstance(tenant);
 

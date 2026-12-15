@@ -78,8 +78,14 @@ describe('low-risk billing tenant-scoped query contract', () => {
     expect(billingRecipientService).toContain('const db = tenantDb(knexOrTrx, tenantId);');
     expect(billingRecipientService).toContain(".table('contacts')");
     expect(billingRecipientService).toContain(".table('client_locations')");
+    // Tenant-company + location lookup moved to the shared tenancy resolver so
+    // the client portal's support-contact fallback can reuse it; the adapter
+    // now delegates instead of querying tenant_companies directly.
     const tenantPartyAdapter = readSource('packages/billing/src/lib/adapters/tenantPartyAdapter.ts');
-    expect(tenantPartyAdapter).toContain("db.table('tenant_companies as tc')");
+    expect(tenantPartyAdapter).toContain('const db = tenantDb(knexOrTrx, tenant);');
+    expect(tenantPartyAdapter).toContain('fetchTenantDefaultCompanyLocationRow(knexOrTrx, tenant,');
+    const tenantSupportContact = readSource('packages/tenancy/src/lib/tenantSupportContact.ts');
+    expect(tenantSupportContact).toContain("db.table('tenant_companies as tc')");
 
     const quoteDocumentTemplates = readSource('packages/billing/src/actions/quoteDocumentTemplates.ts');
     expect(quoteDocumentTemplates).toContain("tenantScopedTable(trx, tenant, 'quote_document_templates')");

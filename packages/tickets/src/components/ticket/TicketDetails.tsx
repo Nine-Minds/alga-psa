@@ -108,6 +108,7 @@ import {
 } from '@shared/lib/tickets/watchList';
 import type { AddTicketWatcherInput } from '@shared/services/tickets/ticketWatcherService';
 import type { TicketWatchersResult } from '../../actions/ticketWatcherActions';
+import type { AddTicketCommentStatusAfterPostingInput } from '../../actions/optimizedTicketActions';
 import type {
     BundleMasterClosedContextActionResult,
     EligibleChildTicket
@@ -136,6 +137,35 @@ import {
 interface PendingCommentDelete {
     commentId: string;
     imageDocuments: CommentImageDocumentReference[];
+}
+
+/** A resolution typed for a close that has not been written yet (the two are saved together). */
+interface PendingResolutionClose {
+    content: string;
+    suppression: TicketNotificationSuppressionValue;
+    isInternal: boolean;
+    emailRecipients?: CommentEmailRecipientsPayload;
+    audienceId?: NativeComposerAudience | null;
+    /** Typed in the conversation composer, whose draft is cleared once the write lands. */
+    fromComposer?: boolean;
+}
+
+/**
+ * The suppression choice a close paired with a comment has to carry itself. The comment's own
+ * email is the suppressed one on this path (`closes_ticket`), so the Ticket Closed email is what
+ * the two checkboxes govern — "Don't notify the customer" and "Also don't notify agents and
+ * watchers" are silent otherwise. Internal suppression only ever travels with contact suppression:
+ * the checkbox enforces that pairing and the server refuses it the other way round.
+ */
+function closeSuppressionAfterPosting(
+    suppression: TicketNotificationSuppressionValue | undefined,
+): Pick<TicketNotificationSuppressionValue, 'suppressContactNotifications' | 'suppressInternalNotifications'> | Record<string, never> {
+    return suppression?.suppressContactNotifications
+        ? {
+            suppressContactNotifications: true,
+            suppressInternalNotifications: suppression.suppressInternalNotifications === true,
+        }
+        : {};
 }
 
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
@@ -524,6 +554,13 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         failures: CloseRuleFailure[];
         canOverride: boolean;
         suppression: TicketNotificationSuppressionValue | null;
+        /**
+         * The resolution the operator typed for this close, still unsaved: the resolution and the
+         * close are written in one transaction, so an override re-submits both together rather
+         * than closing a ticket whose resolution was never kept. Absent for every other close
+         * surface, which changes the status alone.
+         */
+        resolution?: PendingResolutionClose | null;
     }>({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
     const [closeOverrideReason, setCloseOverrideReason] = useState('');
     const [isSubmittingCloseOverride, setIsSubmittingCloseOverride] = useState(false);
@@ -675,19 +712,47 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 return;
             }
             setIsSubmittingBundlePropagation(true);
-            const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
-                overrideCloseRules: true,
-                overrideCloseRulesReason: closeOverrideReason.trim() || null,
-                propagateToChildren: propagationDecision.propagateToChildren,
-                ...(closeBlockedDialog.suppression?.suppressContactNotifications
-                    ? {
-                        suppressContactNotifications: true,
-                        suppressInternalNotifications: closeBlockedDialog.suppression.suppressInternalNotifications,
-                    }
-                    : {}),
-            });
-            if (isReturnedActionError(result)) {
-                throw result;
+            const pendingResolution = closeBlockedDialog.resolution;
+            if (pendingResolution) {
+                // The resolution the operator typed for this close, written with it in one
+                // transaction so the close email still carries that comment's files.
+                const saved = await addResolutionComment(
+                    pendingResolution.content,
+                    pendingResolution.suppression,
+                    pendingResolution.isInternal,
+                    pendingResolution.emailRecipients,
+                    pendingResolution.audienceId,
+                    {
+                        statusId: closeBlockedDialog.statusId,
+                        propagateToChildren: propagationDecision.propagateToChildren,
+                        overrideCloseRules: true,
+                        overrideCloseRulesReason: closeOverrideReason.trim() || null,
+                        ...closeSuppressionAfterPosting(pendingResolution.suppression),
+                    },
+                );
+                if (!saved) {
+                    return;
+                }
+                // The composer still holds the text this write just published; clear it so the
+                // same resolution cannot be posted a second time.
+                if (pendingResolution.fromComposer) {
+                    resetCommentComposer();
+                }
+            } else {
+                const result = await updateTicketWithCache(ticket.ticket_id, { status_id: closeBlockedDialog.statusId }, {
+                    overrideCloseRules: true,
+                    overrideCloseRulesReason: closeOverrideReason.trim() || null,
+                    propagateToChildren: propagationDecision.propagateToChildren,
+                    ...(closeBlockedDialog.suppression?.suppressContactNotifications
+                        ? {
+                            suppressContactNotifications: true,
+                            suppressInternalNotifications: closeBlockedDialog.suppression.suppressInternalNotifications,
+                        }
+                        : {}),
+                });
+                if (isReturnedActionError(result)) {
+                    throw result;
+                }
             }
             setTicket((prev: any) => ({ ...prev, status_id: closeBlockedDialog.statusId, response_state: null }));
             setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
@@ -754,12 +819,18 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         [statusOptions, ticket.status_id],
     );
 
+    /**
+     * One transaction writes the resolution and the close, so the TICKET_CLOSED event can name the
+     * comment it was written with: that pairing is what makes the close email carry this
+     * resolution's files, inline images and one-off Cc/Bcc — and only this one's.
+     */
     const addResolutionComment = useCallback(async (
         resolution: string,
         suppression: TicketNotificationSuppressionValue,
         isInternal: boolean = false,
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: NativeComposerAudience | null,
+        statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -782,6 +853,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         // subscriber's closes_ticket handling.
                         emailRecipients,
                         audienceId,
+                        statusAfterPosting ?? null,
                     );
                     if (isReturnedActionError(result)) {
                         throw result;
@@ -2128,6 +2200,28 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, [ticket.ticket_id, onSaved]);
 
     const [editorKey, setEditorKey] = useState(0);
+    /**
+     * Clears the composer draft and remounts its editor: resetting state alone does not, since the
+     * uncontrolled editor only reads `initialContent` on mount. Called once a published comment is
+     * durable, from the composer itself and from the blocked-close override that publishes the
+     * resolution still sitting in it.
+     */
+    const resetCommentComposer = useCallback(() => {
+        setNewCommentContent([{
+            type: "paragraph",
+            props: {
+                textAlignment: "left",
+                backgroundColor: "default",
+                textColor: "default"
+            },
+            content: [{
+                type: "text",
+                text: "",
+                styles: {}
+            }]
+        }]);
+        setEditorKey((k) => k + 1);
+    }, []);
     const refreshTicketDocuments = useCallback(async () => {
         // A data source without documents has no native document rows for this
         // ticket id; the workspace-level document provider must not be asked.
@@ -2240,6 +2334,14 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             const willCloseTicket = Boolean(
                 isResolution && closeStatusId && ticket.status_id !== closeStatusId
             );
+            // That close rides on the SAME submit as the comment, so the TICKET_CLOSED event can
+            // name the resolution it was written with: the pairing is what makes the close email
+            // carry this comment's files, inline images and one-off Cc/Bcc, since the comment's
+            // own email is suppressed. A scheduled comment closes nothing, and a source whose
+            // comment writer cannot carry a status keeps the separate close below.
+            const closeWithComment = Boolean(
+                willCloseTicket && !schedule && dataSource.capabilities.commentStatusChange
+            );
 
             // A non-closing status change rides with the comment in one submit.
             // Confirm it the same way a direct status-select change would —
@@ -2251,9 +2353,58 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 if (!propagationDecision.proceed) {
                     return false;
                 }
+            } else if (closeWithComment) {
+                // Close rules and the bundle prompt are answered before anything is written, so a
+                // blocked close leaves no resolution nobody was sent. The check is told the
+                // resolution rides on this submit, or a board that requires one reports it missing
+                // on every first close.
+                const closeSuppression = options ?? defaultNotificationSuppression();
+                try {
+                    const check = await checkTicketClosure(ticket.ticket_id!, closeStatusId!, null, {
+                        resolutionComment: isResolution,
+                    });
+                    if (check.wouldClose && !check.allowed) {
+                        setCloseOverrideReason('');
+                        setCloseBlockedDialog({
+                            isOpen: true,
+                            statusId: closeStatusId!,
+                            failures: check.failures,
+                            canOverride: check.canOverride,
+                            suppression: closeSuppression.suppressContactNotifications ? closeSuppression : null,
+                            resolution: {
+                                content: JSON.stringify(newCommentContent),
+                                suppression: closeSuppression,
+                                isInternal,
+                                emailRecipients,
+                                // Only a native source offers this picker, so the audience is one
+                                // of its own values.
+                                audienceId: (audienceId ?? null) as NativeComposerAudience | null,
+                                fromComposer: true,
+                            },
+                        });
+                        // Nothing is written; the draft stays in the composer until the override
+                        // publishes it or the operator abandons the close.
+                        return false;
+                    }
+                } catch (checkError) {
+                    // Fall through to the write; the server still enforces.
+                    console.error('Close rules pre-check failed:', checkError);
+                }
+                propagationDecision = await confirmBundlePropagation(closeStatusId!);
+                if (!propagationDecision.proceed) {
+                    return false;
+                }
             }
 
-            const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = openStatusChangeRequested
+            const statusAfterPosting: TicketCommentStatusAfterPosting | undefined = closeWithComment
+                ? {
+                    statusId: closeStatusId!,
+                    // The comment's own email is the suppressed one on this path, so the close
+                    // email is what the suppression checkboxes govern.
+                    ...closeSuppressionAfterPosting(options),
+                    propagateToChildren: propagationDecision.propagateToChildren,
+                }
+                : openStatusChangeRequested
                 ? {
                     statusId: openStatusId!,
                     // A customer-visible comment is the customer's one email for this
@@ -2277,7 +2428,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 emailRecipients,
                 audienceId,
                 statusAfterPosting,
-                // Keep resolution-close suppression on its existing close path.
+                // A close carries its suppression on `statusAfterPosting`: the comment's own email
+                // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
             );
             // An unconfirmed publish (rejected or unknown outcome) has already been
@@ -2312,7 +2464,18 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
 
             // If this was a resolution note and a closed status was selected, close the ticket.
-            if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
+            if (closeWithComment) {
+                // The resolution and the close committed together; reflect the closed status the
+                // one write left behind (the server clears response_state on close).
+                setTicket((prev: any) => ({
+                    ...prev,
+                    status_id: closeStatusId,
+                    response_state: null,
+                    updated_at: new Date().toISOString(),
+                }));
+                setUpdatedByUser(localActor);
+                setActivityLogRefreshKey((value) => value + 1);
+            } else if (!schedule && isResolution && closeStatusId && ticket.status_id !== closeStatusId) {
                 await closeTicketForResolution(closeStatusId, options);
             } else if (openStatusChangeRequested) {
                 // The comment and status have committed together. Reflect the
@@ -2353,23 +2516,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
 
             // Reset the comment input
-            setNewCommentContent([{
-                type: "paragraph",
-                props: {
-                    textAlignment: "left",
-                    backgroundColor: "default",
-                    textColor: "default"
-                },
-                content: [{
-                    type: "text",
-                    text: "",
-                    styles: {}
-                }]
-            }]);
-            // Remount the uncontrolled composer editor so the typed text
-            // clears from view; resetting newCommentContent state alone does
-            // not, since the editor only reads initialContent on mount.
-            setEditorKey((k) => k + 1);
+            resetCommentComposer();
 
             onSaved?.();
             return true;
@@ -3171,75 +3318,89 @@ const handleClose = () => {
         }
 
         setIsSubmittingResolutionClose(true);
-        let resolutionSaved = false;
-        // Fires onSaved: the resolution comment is durable, or the status write
-        // landed on the no-comment path. Either way the list row is stale.
+        // Fires onSaved: the resolution and the close commit together, so the list row is stale
+        // exactly when that one write landed.
         let ticketChanged = false;
         try {
             // A resolution is optional; an empty editor must not insert a blank
             // comment, so the close runs on its own.
-            if (hasEditorContent(contentBlocks)) {
-                const resolutionAdded = await addResolutionComment(
-                    JSON.stringify(contentBlocks),
-                    suppression,
-                    isInternal,
-                    emailRecipients,
-                    audienceId,
-                );
-                if (!resolutionAdded) {
-                    return false;
-                }
-                resolutionSaved = true;
-                ticketChanged = true;
-            }
+            const pendingResolution: PendingResolutionClose | null = hasEditorContent(contentBlocks)
+                ? { content: JSON.stringify(contentBlocks), suppression, isInternal, emailRecipients, audienceId }
+                : null;
 
-            // Any comment is already durable at this point. Close this dialog
-            // so a failed or blocked status write cannot accidentally create a
-            // duplicate resolution on resubmit.
-            setIsResolutionCloseDialogOpen(false);
-
+            // Checked before anything is written: a blocked close now leaves no resolution behind,
+            // and the override re-submits the resolution with it. The check is told that this
+            // submit writes the resolution, or a board that requires one would report it missing
+            // on every first close.
             try {
-                const check = await checkTicketClosure(ticket.ticket_id, statusId);
+                const check = await checkTicketClosure(ticket.ticket_id, statusId, null, {
+                    resolutionComment: Boolean(pendingResolution),
+                });
                 if (check.wouldClose && !check.allowed) {
                     setCloseOverrideReason('');
+                    setIsResolutionCloseDialogOpen(false);
                     setCloseBlockedDialog({
                         isOpen: true,
                         statusId,
                         failures: check.failures,
                         canOverride: check.canOverride,
                         suppression: suppression.suppressContactNotifications ? suppression : null,
+                        resolution: pendingResolution,
                     });
                     return true;
                 }
             } catch (checkError) {
                 // Fall through to the write; the server still enforces.
-                console.error('Close rules check failed after adding resolution:', checkError);
+                console.error('Close rules check failed before the resolution write:', checkError);
             }
 
-            // Any resolution comment is durable; ask about bundle propagation
-            // before the status write. Cancelling leaves the ticket open (the
-            // comment stays, as before).
+            // Nothing is written yet; cancelling the propagation choice leaves the ticket open
+            // with the typed resolution still in the dialog.
             const propagationDecision = await confirmBundlePropagation(statusId);
             if (!propagationDecision.proceed) {
-                return resolutionSaved;
+                return false;
             }
             setIsSubmittingBundlePropagation(true);
 
-            const result = await runWithPendingLiveFields(
+            const closed = await runWithPendingLiveFields(
                 ['status_id', 'response_state'],
-                () => updateTicketWithCache(
-                    ticket.ticket_id!,
-                    { status_id: statusId },
-                    {
-                        ...(suppression.suppressContactNotifications ? suppression : {}),
-                        propagateToChildren: propagationDecision.propagateToChildren,
-                    },
-                ),
+                async () => {
+                    if (!pendingResolution) {
+                        const result = await updateTicketWithCache(
+                            ticket.ticket_id!,
+                            { status_id: statusId },
+                            {
+                                ...(suppression.suppressContactNotifications ? suppression : {}),
+                                propagateToChildren: propagationDecision.propagateToChildren,
+                            },
+                        );
+                        if (isReturnedActionError(result)) {
+                            throw result;
+                        }
+                        return true;
+                    }
+                    // One transaction: the resolution, the close, and a TICKET_CLOSED event that
+                    // names this comment as the one it carries. The suppression choice rides with
+                    // it, because the close email is the one these checkboxes govern.
+                    return addResolutionComment(
+                        pendingResolution.content,
+                        pendingResolution.suppression,
+                        pendingResolution.isInternal,
+                        pendingResolution.emailRecipients,
+                        pendingResolution.audienceId,
+                        {
+                            statusId,
+                            propagateToChildren: propagationDecision.propagateToChildren,
+                            ...closeSuppressionAfterPosting(pendingResolution.suppression),
+                        },
+                    );
+                },
             );
-            if (isReturnedActionError(result)) {
-                throw result;
+            if (!closed) {
+                return false;
             }
             ticketChanged = true;
+            setIsResolutionCloseDialogOpen(false);
 
             setTicket((previousTicket) => ({
                 ...previousTicket,
@@ -3253,11 +3414,9 @@ const handleClose = () => {
             return true;
         } catch (error) {
             handleTicketActionError(error, t('messages.closeFailed', 'Failed to close ticket'));
-            return resolutionSaved;
+            return false;
         } finally {
-            // The resolution comment is durable once saved, even when the status
-            // write was blocked, cancelled or failed, so the list row is stale
-            // in every such case. Single call covers all exits.
+            // Nothing persists unless that single write landed, so one call covers every exit.
             if (ticketChanged) {
                 onSaved?.();
             }
@@ -4069,7 +4228,7 @@ const handleClose = () => {
             labels={ticketOriginLabels}
             size="sm"
             className="flex-shrink-0"
-            systemLabel={originExternalLink?.display.label ?? null}
+            systemLabel={originExternalLink?.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : originExternalLink?.display.label ?? null}
         />
     );
 

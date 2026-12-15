@@ -2,6 +2,236 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-15 — Asset chain-of-custody timeline; `checkout.accepted`, `checkout.declined` and `checkout.overdue` webhook events
+
+**Affected:** new `GET /api/v1/assets/{id}/custody-history`; outbound webhooks (`event_types`, `payload_fields.checkout`); `GET /api/v1/webhooks/events`
+
+**Changes:**
+
+- **Chain-of-custody timeline.** `GET /api/v1/assets/{id}/custody-history` returns one read-only, ordered timeline of everything that happened to an asset's custody: checkout requests, approvals and rejections, check-outs and check-ins, check-in requests, acceptance requests and decisions, custody episodes and steps (opened, moved, handed off, shipped, returned, closed), receiving, delivery and deployment, and project staging. The response is `{ data: { entries: [...] } }` and is not paginated. Each entry has `entry_id`, `occurred_at`, `source` (`approval`, `checkout`, `acceptance`, `receiving`, `custody`, `delivery` or `staging`), `kind` (for example `checkout_requested`, `checked_out`, `acceptance_accepted`, `custody_moved`, `deployed`, `staging_installed`), display names for `actor`, `holder` and `location` (never ids), `holder_kind`, `ticket_number`, `note`, a human-readable `summary`, and `ref` pointing at the source row. Entries are ordered by `occurred_at`, then by `source` in the order listed above, then by source row id. It needs `asset:read` plus record-level access to the asset, and fields hidden by the caller's asset redaction policy are removed. An asset the caller cannot read returns `404`. The endpoint is available whether or not the `asset-checkout` UI flag is on.
+- **`checkout.accepted` and `checkout.declined`.** A checkout of an asset or license seat to a contact or MSP user can now require acceptance by the holder. These events fire when that acceptance request is accepted or declined, with `acceptance_state` set to `accepted` or `declined`. A declined checkout stays open. New selectable checkout payload fields: `method` (`msp_marked`, `email_link` or `portal`), `signer_name`, `accepted_at` and `declined_at`. The signer's email, the agreement hash and the holder's comment are never delivered. Holder-facing accept and decline pages are not available yet, so today `checkout.accepted` comes from an MSP user's **Mark accepted** action.
+- **`checkout.overdue`.** Fires once when an open checkout passes its expected check-in. A date-only deadline becomes overdue at the next midnight in the tenant's timezone, and a timed deadline at that instant. Changing the expected check-in on an open checkout re-arms it. It comes from the hourly date-trigger scan, so delivery can lag by up to about an hour.
+- See "Checkout Events" and "Checkout Acceptance Webhooks" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-14 — Contract template lines get their own endpoints; recurring invoice preview and generate work for API keys; invoice items keep their unit
+
+**Affected endpoints:** new `GET /api/v1/contract-templates`, `GET /api/v1/contract-templates/{templateId}`, `GET|PUT|PATCH /api/v1/contract-templates/{templateId}/lines/{templateLineId}`; `/api/v1/contract-lines` (list, `{id}`, delete, `{id}/fixed-config`); `POST /api/v1/invoices/preview`, `POST /api/v1/invoices/generate`; `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`
+
+A contract template's lines used to be reachable only as hidden rows under `/api/v1/contract-lines`, where editing them could drift from what the template editor showed. Recurring invoice preview and generation failed for API-key callers that held invoice permissions but not `billing:read`, and replacing invoice items dropped their unit of measure.
+
+**Changes:**
+
+- **Contract templates are a separate resource.** `GET /api/v1/contract-templates` lists templates (paginated, `page`, `limit` up to 100, optional `status` and `search`) and needs `billing:read`. `GET /api/v1/contract-templates/{templateId}` returns the template with its lines. `GET /api/v1/contract-templates/{templateId}/lines/{templateLineId}` reads one line, and `PUT` or `PATCH` on the same path updates it (needs `billing:update`). The update body is strict and accepts `template_line_name` (or `contract_line_name`), `billing_frequency`, `billing_timing`, `cadence_owner`, `base_rate` (or `custom_rate`), `enable_proration`, `billing_cycle_alignment`, `invoice_line_description`, `invoice_line_subtitle`, `minimum_billable_time`, `round_up_to_nearest` and `is_active`; sending both aliases with different values returns `400 VALIDATION_ERROR`. These are the same values the template editor in the web app reads and writes, including proration on Fixed template lines.
+- **`/api/v1/contract-lines` no longer exposes template lines.** Listings leave them out. Reading, updating or deleting a template line through `/api/v1/contract-lines/{id}`, or reading its fixed configuration, returns `409 Conflict` with code `CONTRACT_TEMPLATE_LINE_USE_TEMPLATE_ENDPOINT`; the details carry `template_id` and `template_line_id`, and the message names the `/api/v1/contract-templates/...` path to use instead. Editing a client's contract lines never changes the source template.
+- **Recurring invoice preview and generate.** Both endpoints now require `invoice:create` or `invoice:generate` (preview previously checked only `invoice:read`). For a delegated API key, both the key's principal and the effective user must hold the permission. The request runs with the API key's user context, so downstream billing steps such as tax-source resolution no longer fail with a nested `billing:read` check. A permission failure in preview returns `403` instead of a generic error.
+- **Invoice items carry `unit_code` and `unit_label`.** Both are optional and nullable on items sent to `POST /api/v1/invoices` and `PUT /api/v1/invoices/{id}`. `unit_code` must be a known UN/ECE Rec 20 code (for example `C62` or `HUR`). When a value is omitted it is taken from the linked service in the catalog, and when neither is available the unit is `C62` / `Each`. Replacing a draft's items no longer resets their units.
+
+## 2026-12-13 — `checkout.*` webhook events for requested checkouts and check-in requests
+
+**Affected:** outbound webhooks (`event_types`, `payload_fields.checkout`, `event_filter.entity_types`); `GET /api/v1/webhooks/events`
+
+**Changes:**
+
+- New events `checkout.requested`, `checkout.approved`, `checkout.rejected` and `checkout.checkin_requested`, delivered with the `checkout` payload entity. `checkout_id` is always included; `event_filter.entity_ids` matches the checkout, asset or client.
+- New selectable checkout payload fields: `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, `checkin_requested_at`.
+- Approving or rejecting needs the new `asset_checkout:approve` permission. With the tenant's strict custody setting on (off by default), the holder of a checkout cannot check it in or transfer it, and a pending check-in request can be completed only by a different user holding `asset_checkout:approve`.
+- See "Checkout Request and Approval Webhooks" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-13 — Assets report owner, holder and physical location; custody can transfer a client's asset; material adds return link warnings
+
+**Affected endpoints:** `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `GET /api/v1/assets/export`, `POST /api/v1/assets/{id}/custody`, `POST /api/v1/tickets/{id}/materials`, `POST /api/v1/projects/{id}/materials`, asset-audit routes under `/api/v1/asset-audits`
+
+Asset reads now separate who owns an asset, who is accountable for it, and where it physically is. Receiving equipment and delivering serialized materials reuse an asset that already exists instead of creating a duplicate, and tell the caller when they could not.
+
+**Changes:**
+
+- Asset list and detail responses gain three derived, read-only fields: `owner` (`kind` `client` or `msp`, `client_id`, `name`), `holder` (the open checkout's `kind` — `contact`, `user`, `location`, `asset` or `client` — plus `id`, `name`, `client_id`) and `physical_location` (`source` `custody` with the stock location, bin and `custody_state`, or `source` `asset` with the asset's own location). They are returned whether or not the `asset-checkout` UI flag is on, and follow field-level redaction. A holder asset the caller cannot read appears with `name` and `client_id` set to `null`.
+- `GET /api/v1/assets/export` adds `holder_kind`, `holder_name` (display name only) and `checkout_due_date` (ISO) to every CSV and JSON row; they are empty strings for an asset with no open checkout and can be selected with `fields=`.
+- `POST /api/v1/assets/{id}/custody` accepts `ticket_id` and `transfer_to_ticket_client`. An MSP-owned asset is accepted whatever its client. A client-owned asset on another client is refused with `400 CLIENT_MISMATCH` carrying `details.assetId` and `details.transferable`; resending with `transfer_to_ticket_client: true` moves the asset to the ticket's client, records the move in asset history and opens custody in one transaction. It needs asset update permission on the asset (`403 PERMISSION_DENIED`, nothing changed, otherwise). `409` now also covers an ambiguous serial or tag match (`asset_identity_conflict`).
+- `POST /api/v1/tickets/{id}/materials` and `POST /api/v1/projects/{id}/materials` return an optional `warnings: string[]` on the `201` response when a serialized unit's asset link was refused (another client's asset, ambiguous serial, already linked, or checkout refused or failed). The key is absent when there is nothing to report. A delivered unit that matches an existing asset by serial or tag reuses it and checks it out to the ticket's or project's contact.
+- `POST /api/v1/projects/{id}/materials` now runs with the API key's user context, so a REST delivery with no matching asset can create the asset instead of returning a generic warning.
+- Asset-audit routes check permissions for act-as requests the same way as the asset routes: both the effective user and the delegating principal must hold `asset:read` (list, get) or `asset:update` (the write routes: create, mark item, complete, cancel). Previously only the effective user was checked.
+- See "Owner, Holder, and Physical Location", "Reusing Existing Assets on Receive and Delivery" and "Holders in CSV Import and Export" in `docs/features/asset_management.md`.
+
+## 2026-12-11 — Software licenses REST API with protected product keys
+
+**Affected endpoints (new):** `GET`/`POST /api/v1/licenses`, `GET`/`PATCH`/`PUT`/`DELETE /api/v1/licenses/{id}`, `GET /api/v1/licenses/{id}/product-key`, `GET /api/v1/licenses/{id}/seats`, `POST /api/v1/licenses/{id}/seats/checkout`, `POST /api/v1/licenses/{id}/seats/{checkoutId}/checkin`
+
+Software licenses can now be managed over REST. A license records the product, optional client, manufacturer and vendor, seat count, purchase, expiration and termination data, and whether its seats are reassignable. Seats are handed out to a contact, an MSP user, or an asset as checkouts.
+
+**Changes:**
+
+- New RBAC resource `license` with `create`, `read`, `update` and `delete`. Default grants: `read` for Admin, Dispatcher, Finance, Manager, Project Manager and Technician; `create` and `update` for Admin, Manager and Technician; `delete` for Admin. The co-managed Seat Technician role does not receive it. Existing tenants are reconciled by migration.
+- **Product keys are never returned in plaintext by the ordinary endpoints.** List, detail, create and update return masked key metadata only (the last four characters for keys longer than four, fully masked otherwise). The key is stored in the tenant secret store, not in the database row.
+- `GET /api/v1/licenses/{id}/product-key` reveals the plaintext key. It requires `license:update` (not just `license:read`) and responds with `Cache-Control: no-store`.
+- `GET /api/v1/licenses/{id}/seats` lists seat checkouts, filtered with `status=open|closed|all`. Seat checkout and check-in require `license:update`, and checkout also requires that the caller can read the holder (record-level client scope for contacts, asset read rules for assets).
+- Creating or updating a license with a `client_id` is checked against the caller's client scope.
+- `requires_acceptance` is accepted on licenses and seat checkouts, but checkouts are currently recorded as not requiring acceptance until the acceptance flow ships.
+
+## 2026-12-11 — Knowledge base articles can be restricted to specific clients
+
+**Affected endpoints:** `GET`/`POST /api/v1/kb-articles`, `GET`/`PUT /api/v1/kb-articles/{id}`
+
+**Changes:**
+
+- New optional fields `client_scope` (`all` | `restricted`, default `all`) and `client_ids` on create and update. `restricted` limits the article to the listed clients in the client portal; a restricted article with no `client_ids` is visible to no client, never to all. On update, `client_ids` replaces the list, and omitting it leaves the list unchanged.
+- `restricted` is refused for articles with `audience: public`.
+- List rows include `client_scope`; a single-article read also includes `client_ids`. The list accepts a `client_id` filter returning only the articles restricted to that client.
+- Internal (MSP) callers are not narrowed by the restriction; it bounds client-portal and co-managed seat readers.
+
+## 2026-12-11 — `PUT /api/v1/assets/{id}/software` replaces an asset's software list
+
+**Affected endpoint (new):** `PUT /api/v1/assets/{id}/software`
+
+**Changes:**
+
+- Send the complete `software` array (at most 5000 items) to replace an asset's installed software. Titles missing from the body are marked uninstalled, never deleted, so their history is kept; an empty array uninstalls everything. A repeated identical request changes nothing.
+- Within a title, an omitted field keeps the stored value and an explicit `null` clears it. Items with the same normalized name and publisher collapse into one row, and the last one wins.
+- `install_date` accepts only a calendar date (`YYYY-MM-DD`), while `GET` returns it as a timestamp, so shorten the value before sending back what you read.
+- Requires `asset:update` on that asset (record-level), not only the coarse permission. Invalid input returns `400` naming the failing field and writes nothing.
+- On an asset linked to an RMM, the next RMM sync can overwrite changes made through this endpoint.
+
+## 2026-12-08 — Ticket webhooks carry `ticket_origin` and `source`
+
+**Affected:** outbound ticket webhooks (`ticket.*` events), `payload_fields.ticket`, `event_filter` conditions; workflow action `tickets.find`
+
+Ticket webhook payloads now say how a ticket entered the system, so an integration can tell a portal or email ticket from one an MSP user or an API client opened without fetching the ticket.
+
+**Changes:**
+
+- New ticket payload fields: `ticket_origin` (`internal`, `client_portal`, `inbound_email`, `api` or `recurring`) and `source` (a free-form label recorded by the code path that created the ticket, such as `web_app` or `recurring_ticket`). Both can be `null`.
+- Both are selectable in `payload_fields.ticket` and are valid `event_filter` condition fields.
+- The workflow `tickets.find` action now returns `source` and `assigned_team_id` for each ticket. In co-managed deliveries `assigned_team_id` is redacted under the same rules as the other assignment fields.
+- See "Ticket Origin" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
+## 2026-12-07 — Client billing fields need billing permissions on the REST client endpoints
+
+**Affected endpoints:** `GET /api/v1/clients`, `GET /api/v1/clients/{id}`, `POST /api/v1/clients`, `PUT /api/v1/clients/{id}`, `GET /api/v1/clients/stats`
+
+Before this change, a caller with `client:read`/`client:update` could change billing settings and could infer hidden billing values without any billing permission. Read access and write access to a client's billing fields are now checked separately: `billing:read` to see them, `billing:update` to change them.
+
+The billing fields are `billing_type`, `payment_terms`, `billing_cycle`, `credit_limit`, `credit_balance`, `preferred_payment_method`, `auto_invoice`, `invoice_delivery_method`, `invoice_template_id`, `billing_contact_id` and `billing_email`.
+
+**Changes:**
+
+- `PUT /api/v1/clients/{id}` refuses with `403 FORBIDDEN` when the body contains any persisted billing field and the caller lacks `billing:update`. The check is based on presence, not on whether the value changes: sending the stored value again, or an explicit `null`, still counts as a billing write. Nothing is written when the request is refused.
+- The responses of `POST` and `PUT` omit the billing fields when the caller lacks `billing:read`, the same as the read endpoints already did.
+- `GET /api/v1/clients` refuses with `403 FORBIDDEN` when a caller without `billing:read` filters by `billing_cycle`, `credit_balance_min`, `credit_balance_max` or `has_credit_limit`, or sorts by a billing field. The request is refused instead of having the filter ignored, so page membership and totals cannot reveal hidden values. Non-billing filters and sorts still work.
+- `GET /api/v1/clients/stats` always returns the ordinary counts. Without `billing:read`, the response leaves out `clients_by_billing_cycle`, `total_credit_balance` and `average_credit_balance`, and those aggregates are not computed. The three keys are now optional in the response schema.
+
+## 2026-12-07 — Time entry REST endpoints enforce full read scope and lifecycle rules
+
+**Affected endpoints:** `/api/v1/time-entries` (list, `{id}`, `search`, `stats`, `export`, `approve`, `request-changes`, `bulk`, create, update, delete), `/api/v1/time-sheets/{id}/approve`, `/api/v1/time-sheets/{id}/request-changes`, `/api/v1/time-sheets/bulk`
+
+The REST time-entry surface now uses the same authorization core as the web app. Before this change, some endpoints checked a narrower set of rules or dropped the API key context.
+
+**Changes:**
+
+- **Reads follow the full `time_entry:read` rules.** List, count, get-by-id, search, statistics and export return only entries the caller may read under their authorization bundle rules. These include own and managed entries, assigned work, client-scoped templates, denials for closed bundles, API-key assignments and field projection. Totals in `stats` and rows in `export` are computed over that same scope.
+- **Mutations are authorized per entry.** Create, update, delete, bulk changes, `approve` and `request-changes` check the caller's rights on each entry (owner, managed delegation and bundle rules) instead of relying only on the route permission. In `approve` and `request-changes`, an entry the caller may not act on is reported as failed in the per-entry results.
+- **Destination work item must be readable.** Creating an entry, or moving one to a different ticket or project task, requires read access to that work item. When saving the entry would also change staffing on the work item, the matching `ticket:update` or project task update permission is required as well.
+- **Delete guards.** An invoiced entry is never deleted. An entry on a time sheet can be deleted only while the sheet is `DRAFT` or `CHANGES_REQUESTED`. A standalone entry can be deleted only while the entry itself is in one of those states.
+- **API key context.** Requests made with an API key are authorized as that key, including its acting principal, on every time-entry and time-sheet service call.
+
+## 2026-12-07 — Manual invoice currency is resolved, not defaulted to USD; draft billing-profile changes re-resolve terms
+
+**Affected endpoints:** `POST /api/v1/invoices/manual`, `PUT /api/v1/invoices/{id}`
+
+Manual invoices created over REST used to fall back to `USD` when no currency was supplied, and changing a draft's billing profile over REST or in the web app left the old profile's due date, payment method and charge attribution in place.
+
+**Changes:**
+
+- `POST /api/v1/invoices/manual` accepts an optional `currency_code` (3 uppercase letters). The currency is resolved in this order: `currency_code`, then the client's `default_currency_code`, then the tenant's `default_billing_settings.default_currency_code`. The hard-coded `USD` fallback is removed from both the insert and the response. When none of the three is set, the request is refused with `400 VALIDATION_ERROR` and no invoice is created. The web app's manual invoice action uses the same resolver.
+- Changing `billing_profile_id` on a draft with `PUT /api/v1/invoices/{id}` re-resolves billing terms from the new profile (`null` clears back to the client default profile): `due_date` and `payment_method` are recalculated unless the same request supplies them explicitly. Charges that follow the header profile are re-pointed to the new profile, except when the same request replaces `items`.
+
+## 2026-12-06 — Dated mid-period quantity true-ups on contract line services
+
+**Affected endpoint:** `PUT /api/v1/contract-lines/{id}/services/{serviceId}`
+
+The endpoint can now record a dated, quantity-only change inside an unbilled service period, using the same proration as the web app: a one-time charge or credit from the effective date through the period end, with the new standing quantity starting at the period end. Integrations such as license-quantity syncs can supply the effective date instead of waiting for the next boundary.
+
+**Changes:**
+
+- New optional request fields: `allow_mid_period`, `mid_period_effective_date`, `effective_period_start`, `expected_version`, `idempotency_key`. Requests without `allow_mid_period: true` behave as before.
+- Mid-period requests are quantity-only. `custom_rate`, `type_config`, `rate_tiers` and `user_type_rates` are rejected with `400 VALIDATION_ERROR`.
+- New error codes: `422 MID_PERIOD_DATE_NOT_ELIGIBLE`, `422 MID_PERIOD_BOUNDARY_MISMATCH`, `422 TRUE_UP_NOT_ELIGIBLE`, `409 REVISION_EXISTS`, `409 REVISION_VERSION_CONFLICT`, `409 IDEMPOTENCY_KEY_REUSED`. Failed requests leave billing state unchanged.
+- A touched draft invoice is recalculated in the same transaction.
+- Full request, retry and conflict rules: `docs/api/contract-line-mid-period-true-ups.md`.
+
+## 2026-12-06 — Co-managed Seat Technician role is system-managed
+
+**Affected endpoints:** `/api/v1/roles` and its sub-resources (create, update, delete, bulk, clone, permissions), and user role assignment
+
+The co-managed **Seat Technician** role is now owned by the co-managed seat lifecycle (`roles.managed_by = 'co-managed-seat'`) and can no longer be changed through general role administration.
+
+**Changes:**
+
+- Role responses include a read-only `managed_by` field (`null` for ordinary roles). A managed role is listed only for tenants currently served by its capability.
+- Renaming, deleting or changing the permissions of a managed role, assigning it to or removing it from users, and creating or renaming a role into its reserved name are refused with `409` and `code` `MANAGED_ROLE_DEFINITION`, `MANAGED_ROLE_GRANTS`, `MANAGED_ROLE_MEMBERSHIP` or `MANAGED_ROLE_IDENTITY_RESERVED`. In bulk role operations this refusal is returned as-is instead of the generic conflict error.
+- A pre-existing hand-made role named "Seat Technician" stays unmanaged and editable. See `docs/security/permissions-system.md` for the ownership model.
+
+## 2026-12-05 — Contract-line billing frequency follows the client's billing cycle
+
+**Affected endpoints:** `PUT /api/v1/contract-lines/{id}`, `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`, `POST /api/v1/contracts/{contractId}/contract-lines`, `POST /api/v1/contracts`, `POST /api/v1/quotes/{id}/convert`
+
+A line with `cadence_owner: "client"` bills its full rate once per client billing period, and the engine never reads its `billing_frequency`. The API used to accept a `billing_frequency` that differed from the client's cycle and silently ignore it, so a quarterly-labelled line on a monthly client billed every month. Such requests are now refused. Invoice amounts for existing lines do not change, and no stored data is rewritten.
+
+**Changes:**
+
+- **Behavior change:** `PUT /api/v1/contract-lines/{id}` returns `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` when a client-cadence line is given a changed `billing_frequency` that differs from the owning client's billing cycle, or is switched to `cadence_owner: "client"` while a divergent frequency is stored. Send the client's cycle to confirm the rate is per client period, or set `cadence_owner: "contract"` with a supported frequency. The same rule applies to partial update bodies.
+- Contract cadence supports only `monthly`, `quarterly`, `semi-annually` and `annually`. Setting `weekly` or `bi-weekly` on a contract-cadence line, or moving a line with one of those frequencies to contract cadence, returns the same `400`.
+- A request that repeats the stored values of an existing mismatched line, or changes unrelated fields, still succeeds and leaves `billing_frequency` unchanged.
+- `PUT /api/v1/contract-lines/{id}` returns `409` `PROTECTED_CONTRACT_LINE_CADENCE_LOCKED` when it would change `cadence_owner` on a line with billed or claimed history. Keep the owner unchanged and send the client's cycle to confirm the per-period rate, or create a replacement line for future periods.
+- Copying a client-cadence line whose frequency differs from the destination client's cycle now needs a decision. `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`, `POST /api/v1/contracts/{contractId}/contract-lines`, and each `lines` entry of `POST /api/v1/contracts` accept `divergent_frequency_resolution`: `"contract-cadence"` keeps the source frequency on the contract's own schedule, and `"client-period"` charges the source price every client period. Without it, a divergent copy returns `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` before anything is written. A weekly or bi-weekly source accepts only `"client-period"`.
+- The `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED` error carries `error.details` with `authoredFrequency`, `authoredRate`, `clientBillingCycle`, `contractCadenceSupported`, `choiceRequired` and `resolutions` (`["contract-cadence","client-period"]`, or `["client-period"]` when contract cadence cannot bill the frequency).
+- `POST /api/v1/quotes/{id}/convert` keeps each recurring item's quoted frequency. An item whose frequency differs from the client's cycle becomes a contract-cadence line anchored to the contract start. A divergent `weekly` or `bi-weekly` item refuses the whole conversion with `400` `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`, naming the item in `error.details.quoteItemName`; the quote remains unconverted.
+- Generic `POST /api/v1/contract-lines` and bulk create keep their existing request shape. The client-cadence check runs when a line is attached to a client-owned contract.
+
+## 2026-12-04 — Ticket materials carry a billing mode, covering contract and asset ownership
+
+**Affected endpoints:** `GET /api/v1/tickets/{id}/materials`, `POST /api/v1/tickets/{id}/materials`
+
+A ticket material can now be recorded without being invoiced. Each row has a billing mode, and only `billable` rows are ever picked up by invoicing (the billing engine, quick ticket invoices, charge claims and manual invoice links all skip the others). Non-billable and contract-covered rows still consume stock and keep their cost and history.
+
+**Changes:**
+
+- `POST` accepts optional `billing_mode` (`billable` (default), `non_billable`, `contract_covered`), `contract_id` and `asset_ownership` (`client` or `msp`).
+- `non_billable` and `contract_covered` rows require `rate` 0; a positive rate is refused with `400` on `rate`. A billable row with `rate` 0 is still invoiced.
+- `contract_id` is only accepted with `contract_covered`, and must be an active contract assigned to the ticket's client; otherwise `400` on `contract_id`. A `contract_covered` row may omit the contract. Deleting the contract later clears `contract_id` and keeps the row's billing mode.
+- `asset_ownership` applies only to serial-numbered products that create an asset on delivery. It sets who owns the delivered asset; when omitted, the product's default asset ownership is used, and `client` when the product has none.
+- Material validation failures (billing combination, insufficient or reserved stock on `quantity`) now return `400` with the field path.
+- `GET` and the `POST` response include `billing_mode`, `contract_id`, `contract_name` and `asset_ownership`. `asset_ownership` is read from the delivered asset and is `null` for non-serialized materials or when no asset exists. The asset is created after the write commits, so the `POST` response can show `null` while a later `GET` returns the resolved value.
+- Ticket material responses no longer include `catalog_unit_cost` or `catalog_cost_currency`, matching project materials.
+
+## 2026-12-04 — Submit a service request on behalf of a client contact
+
+**New endpoints:** `GET /api/v1/service-requests/catalog`, `POST /api/v1/service-requests/{definitionId}/submissions`
+
+Technicians and integrations can now file a published service request for a client contact, as the MSP-side "Submit on behalf of" flow does in the web app. The contact is the requester, so the catalog and the request's audience rules are evaluated for the contact, not for the caller.
+
+**Changes:**
+
+- `GET /api/v1/service-requests/catalog?clientId=&contactId=` returns the published catalog exactly as that contact would see it in the client portal (`definitionId`, `title`, `description`, `icon`, `categoryId`, `categoryName`, `sortOrder`). Use it to find the `definitionId` to submit.
+- `POST /api/v1/service-requests/{definitionId}/submissions` takes `clientId`, `contactId`, `payload` (answers keyed by the form's field keys) and an optional `clientSubmissionKey` (UUID). It returns `201` with `{ submissionId, executionStatus, ticketId }`. Repeating a `clientSubmissionKey` returns the original submission with `200` instead of creating a second one.
+- The contact does not need a portal login. When they have an active portal user, that user is recorded as the requester. The API-key user is recorded as the submitter, the created ticket is entered by the API-key user, and its origin is internal (source `msp`) rather than `client_portal`.
+- Both endpoints require `client:read` and `contact:read`; submitting also requires `ticket:create`. `service:*` permissions (catalog authoring) are not needed. Client-type users are refused with `403`.
+- `404` is returned when the contact does not belong to the client or is outside the caller's read scope, or when the definition is not visible to the contact. Missing required answers return `400`.
+- In the chat and MCP registries the `POST` is marked as requiring approval, like `POST /api/v1/tickets`.
+
+## 2026-12-03 — Webhook event filters: conditions, tags and entity types are enforced
+
+**Affected endpoints:** `POST /api/v1/webhooks`, `PUT /api/v1/webhooks/{id}`, and all webhook deliveries
+
+`event_filter.conditions` and `event_filter.tags` used to be accepted and stored but never evaluated, so a webhook configured with them received every event for its subscribed types. They are now enforced at delivery, together with the new `entity_types` part. The full rules are in `docs/api/api-rate-limiting-and-webhooks.md` under "Event Filters".
+
+**Changes:**
+
+- **Behavior change:** existing webhooks that stored `conditions` or `tags` now receive only the events that match them.
+- The four parts of `event_filter` (`entity_types`, `entity_ids`, `conditions`, `tags`) are AND-ed. Filters run on the full payload, before `payload_fields` trims it.
+- Conditions support `equals`, `not_equals`, `contains`, `not_contains`, `greater_than`, `less_than`, `in` and `not_in`, never coerce types, and fail when the field is absent from the event.
+- A filter that could never match is refused with `400` at create and update (unknown entity or condition field, a value type the operator cannot use, or `tags` with nothing taggable subscribed). Changing `event_types` re-runs the check against the stored filter.
+- Saving a webhook in Settings → Security → Webhooks keeps the API-only filter parts unchanged.
+
 ## 2026-12-01 — Ticket team assignment follows one rule on every write path
 
 **Affected endpoints:** `POST /api/v1/tickets`, `PUT /api/v1/tickets/{id}`
@@ -86,6 +316,31 @@ Invitations used to live for a fixed 24 hours, which made a rollout a manual cha
 - Only the latest invitation may be renewed or verified. A newer used or revoked row cannot expose an older usable token; superseded links show as revoked in history. Concurrent sends serialize on the contact.
 - A token is also refused at use time when the contact was deactivated or when the address the invitation was sent to is none of the contact's addresses any more — its primary one or any of its additional ones, the same set that decides whose address an incoming email is. A link sitting in an address the MSP kept on the contact therefore still works; resending repairs the rest. Lapsed invitations are now retained for 90 days instead of being deleted on the next completed setup, so they stay visible as expired.
 - `POST /api/v1/portal-invitations/bulk` also accepts optional `invitation_states` alongside required `contact_ids`, with the same validation, narrowing and per-contact mismatch result.
+
+## 2026-11-21 — Inbound webhook management works with API keys; authentication failures return `401`
+
+**Affected endpoints:** every `/api/v1/inbound-webhooks` route (list, create, get, update, delete, `test`, `capture-sample`, `rotate-secret`, `actions`, `deliveries`, delivery detail and `replay`), and any `/api/v1` route whose handler raises an authentication error
+
+The inbound webhook management routes only recognized a signed-in browser session. A caller that authenticated with an API key reached the handler without an identity and got `500`, so integrations could not create, inspect or replay inbound webhooks over REST.
+
+**Changes:**
+
+- All inbound webhook management routes now accept an API key (`x-api-key`) as well as a browser session. The key's user must hold the matching `inbound_webhook` permission (`read`, `create`, `update`, `delete` or `replay`); a key without it gets `403`. No new permissions were added, and request and response shapes are unchanged.
+- An authentication failure on a `/api/v1` route now returns `401` with `{"error": {"code": "UNAUTHORIZED", "message": "..."}}` instead of falling through to `500 INTERNAL_ERROR`. Errors that already carried their own status code keep it.
+- The receiver endpoint `POST /api/inbound/{tenantSlug}/{webhookSlug}` is not affected; it still authenticates each delivery with the webhook's own `auth_type`.
+
+## 2026-11-21 — Bulk invoice cancel requires `invoice:void`; permissions rechecked for each invoice
+
+**Affected endpoint:** `POST /api/v1/financial/bulk/invoices`
+
+This tightens the permission model described in the 2026-11-09 entry below. Each bulk operation now needs the same lifecycle permission as the matching single-invoice action, and a permission removed while a batch is running stops the remaining invoices from being processed.
+
+**Changes:**
+
+- The route requires `financial:update`. The service also requires `invoice:update` plus the permission for the chosen operation: `invoice:finalize` for `finalize` and `invoice:void` for `cancel`. Holding only `invoice:update` or `financial:update` is no longer enough for either operation, and the request returns `403` before any invoice is touched.
+- The operation's permission is checked once before the batch starts and again before each invoice. If the caller loses it partway through, each remaining invoice is reported in `results` with `success: false` and a permission error; invoices already processed stay finalized or voided.
+- `cancel` still requires `accounting_integrations:remote_mutate`, checked per invoice, when an accounting integration is connected.
+- API-key callers are recorded as the actor on the void, so cancellation ledger metadata names the API key's user.
 
 ## 2026-11-21 — Board team default, Admin team creation and category trees
 

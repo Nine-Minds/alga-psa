@@ -194,9 +194,9 @@ export default function ScheduledReportsList() {
       : t('scheduledReports.never', { defaultValue: '—' });
 
   return (
-    <Card id="reports-scheduled-list">
+    <Card id="reports-scheduled-list" role="region" aria-labelledby="reports-scheduled-title">
       <CardHeader>
-        <CardTitle>{t('scheduledReports.title', { defaultValue: 'Scheduled reports' })}</CardTitle>
+        <CardTitle id="reports-scheduled-title">{t('scheduledReports.title', { defaultValue: 'Scheduled reports' })}</CardTitle>
         <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.description', {
             defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.',
@@ -353,7 +353,7 @@ export default function ScheduledReportsList() {
                         >
                           {t('scheduledReports.actions.edit', { defaultValue: 'Edit' })}
                         </Button>
-                        <Button
+                        {schedule.canDelete ? <Button
                           id={`reports-schedule-delete-${schedule.scheduleId}`}
                           size="sm"
                           variant="outline"
@@ -361,7 +361,7 @@ export default function ScheduledReportsList() {
                           onClick={() => setPendingDelete(schedule)}
                         >
                           {t('scheduledReports.actions.delete', { defaultValue: 'Delete' })}
-                        </Button>
+                        </Button> : null}
                       </div>
                     ) : null}
                   </div>

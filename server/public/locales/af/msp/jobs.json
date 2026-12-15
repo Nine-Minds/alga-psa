@@ -1,0 +1,149 @@
+{
+  "shared": {
+    "fallbacks": {
+      "empty": "-"
+    },
+    "statusLabels": {
+      "completed": "Voltooi",
+      "failed": "Misluk",
+      "processing": "Word verwerk",
+      "pending": "Hangende"
+    },
+    "runnerLabels": {
+      "temporal": "Temporal",
+      "pgboss": "PG Boss"
+    }
+  },
+  "recentTable": {
+    "columns": {
+      "jobName": "Agtergrondtaaknaam",
+      "runner": "Uitvoerder",
+      "status": "Status",
+      "duration": "Tydsduur",
+      "started": "Begin",
+      "completed": "Geëindig"
+    },
+    "time": {
+      "justNow": "Nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede"
+    },
+    "duration": {
+      "milliseconds": "{{count}} ms",
+      "seconds": "{{count}} s",
+      "minutesSeconds": "{{minutes}} min {{seconds}} s",
+      "hoursMinutes": "{{hours}} h {{minutes}} min"
+    },
+    "externalId": "ID: {{id}}...",
+    "print": {
+      "title": "Onlangse agtergrondtake",
+      "subtitle": "Agtergrondtake: {{count}}",
+      "noJobs": "Geen agtergrondtake om te druk nie",
+      "columns": {
+        "jobName": "Agtergrondtaaknaam",
+        "runner": "Uitvoerder",
+        "status": "Status",
+        "duration": "Tydsduur",
+        "started": "Begin",
+        "completed": "Geëindig"
+      },
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme u wil insluit wanneer u die lys van onlangse agtergrondtake druk."
+      }
+    }
+  },
+  "metrics": {
+    "labels": {
+      "totalJobs": "Totale aantal agtergrondtake",
+      "totalJobsPgBoss": "Totale aantal agtergrondtake (PG Boss)",
+      "totalJobsTemporal": "Totale aantal agtergrondtake (Temporal)",
+      "completed": "Voltooi",
+      "failed": "Misluk",
+      "pending": "Hangende",
+      "processing": "Word verwerk",
+      "queued": "In die tou",
+      "running": "Word uitgevoer",
+      "pgboss": "PG Boss",
+      "temporal": "Temporal"
+    },
+    "successRate": "Suksessyfer: {{count}}%",
+    "successRateNone": "Nog geen agtergrondtake afgehandel nie"
+  },
+  "historyTable": {
+    "columns": {
+      "jobName": "Agtergrondtaaknaam",
+      "status": "Status",
+      "created": "Geskep",
+      "started": "Begin",
+      "completed": "Voltooi"
+    }
+  },
+  "progress": {
+    "loading": "Besonderhede van die agtergrondtaak word gelaai...",
+    "labels": {
+      "created": "Geskep:",
+      "jobData": "Agtergrondtaakdata"
+    }
+  },
+  "drawer": {
+    "title": "Besonderhede van die agtergrondtaak",
+    "jobId": "ID: {{id}}",
+    "sections": {
+      "progress": "Vordering van die agtergrondtaak",
+      "metrics": "Statistieke oor agtergrondtake",
+      "history": "Geskiedenis van die agtergrondtaak"
+    }
+  },
+  "stepHistory": {
+    "title": "Stappe van die agtergrondtaak",
+    "labels": {
+      "processed": "Verwerk:",
+      "retries": "Herpogings:"
+    }
+  },
+  "actions": {
+    "print": "Druk",
+    "printOptions": "Drukopsies"
+  },
+  "clearHistory": {
+    "button": "Vee geskiedenis uit",
+    "dialog": {
+      "title": "Vee die geskiedenis van agtergrondtake uit",
+      "warning": "Dit verwyder die geskiedenis van agtergrondtake permanent uit hierdie lys. U kan dit nie ongedaan maak nie. Dit stop of kanselleer nie agtergrondtake wat nog uitgevoer word nie.",
+      "daysLabel": "Ouderdom in dae",
+      "daysError": "Voer die aantal dae as ’n heelgetal in (1 of meer).",
+      "cancel": "Kanselleer",
+      "clearing": "Geskiedenis word uitgevee…",
+      "confirm": "Vee geskiedenis uit"
+    },
+    "scope": {
+      "finished": {
+        "label": "Slegs afgehandelde agtergrondtake",
+        "description": "Voltooide en mislukte agtergrondtake. Hangende agtergrondtake en dié wat in die tou is of nog uitgevoer word, bly behoue."
+      },
+      "all": {
+        "label": "Alle statusse",
+        "description": "Alle agtergrondtake, ook dié wat hangende is, in die tou is of nog uitgevoer word."
+      }
+    },
+    "age": {
+      "toggle": "Skrap slegs agtergrondtake ouer as die aantal dae wat u invoer"
+    },
+    "toast": {
+      "none": "Geen agtergrondtake voldoen aan die kriteria nie.",
+      "error": "Die geskiedenis van agtergrondtake kon nie uitgevee word nie. Probeer asseblief weer.",
+      "success_one": "{{count}} agtergrondtaak is uit die geskiedenis verwyder.",
+      "success_other": "{{count}} agtergrondtake is uit die geskiedenis verwyder."
+    }
+  },
+  "page": {
+    "heading": "Monitering van agtergrondtake",
+    "recentJobs": "Onlangse agtergrondtake"
+  },
+  "errors": {
+    "job": {
+      "notFound": "Die agtergrondtaak is nie gevind nie. Dit het moontlik verval of is dalk geskrap."
+    }
+  }
+}

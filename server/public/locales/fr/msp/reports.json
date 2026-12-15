@@ -27,20 +27,22 @@
         "placeholder": "[Espace réservé au graphique de performance de l'équipe]"
       }
     },
-    "description": "Rapports opérationnels prédéfinis pour l’espace de travail actuel. Une personnalisation plus poussée sera ajoutée à ce catalogue plus tard.",
+    "description": "Tous les rapports de l'espace de travail, au même endroit. Chacun a son propre lien, à mettre en favori ou à partager.",
     "categories": {
       "helpdesk": "Support",
       "operations": "Opérations",
       "billing": "Facturation",
-      "inventory": "Inventaire"
-    },
-    "badges": {
-      "planned": "Planifié"
+      "inventory": "Inventaire",
+      "service": "Niveaux de service",
+      "sales": "Ventes"
     },
     "actions": {
       "viewReport": "Voir le rapport",
       "openInBilling": "Ouvrir dans la facturation",
       "openReport": "Ouvrir le rapport",
+      "popOut": "Ouvrir dans une nouvelle fenêtre",
+      "refresh": "Actualiser",
+      "openOwningScreen": "Ouvrir sur son propre écran",
       "requiresTier": "Requiert {{tier}}",
       "comingSoon": "Bientôt disponible",
       "scheduleReport": "Planifier"
@@ -56,7 +58,8 @@
       "noEmailChannels": "Aucun canal e-mail n’est configure.",
       "noCapacity": "n/d — aucune capacité définie",
       "noEstimate": "n/d — aucune estimation définie",
-      "noOverruns": "Aucune tâche n’a dépassé son estimation."
+      "noOverruns": "Aucune tâche n’a dépassé son estimation.",
+      "noReportsForRole": "Votre rôle ne donne accès à aucun rapport. Demandez à un administrateur si vous en avez besoin."
     },
     "fallbackTitle": "Rapport",
     "dateRange": {
@@ -65,7 +68,11 @@
       "customRange": "Du {{start}} au {{end}}",
       "customFrom": "Du",
       "customTo": "Au",
-      "agingSnapshotNote": "Les totaux et tranches d’ancienneté montrent les tickets ouverts en ce moment. La période ne filtre que la liste des tickets ouverts les plus anciens."
+      "agingSnapshotNote": "Les totaux et tranches d’ancienneté montrent les tickets ouverts en ce moment. La période ne filtre que la liste des tickets ouverts les plus anciens.",
+      "selectRange": "Sélectionner une période",
+      "month": "Mois",
+      "contractBook": "Portefeuille de contrats en cours, revenus depuis le début de l’année",
+      "pipelineSnapshot": "Pipeline ouvert actuel, affaires gagnées ce trimestre, clôtures dans les 30 prochains jours"
     },
     "units": {
       "daysWithCount": "{{count}} jours"
@@ -111,7 +118,11 @@
       "estimatedHours": "Heures estimées",
       "actualHours": "Heures réelles",
       "projectsOverEstimate": "Au-delà de l’estimation",
-      "projectsOverBudget": "Hors budget"
+      "projectsOverBudget": "Hors budget",
+      "slaOverallRate": "Conformité globale %",
+      "slaResponseRate": "Conformité de réponse %",
+      "slaResolutionRate": "Conformité de résolution %",
+      "slaTrackedTickets": "Tickets suivis"
     },
     "sections": {
       "openByStatus": "Ouverts par statut",
@@ -133,7 +144,15 @@
       "utilizationByUser": "Utilisation par utilisateur",
       "hoursByProject": "Heures par projet",
       "hoursByPhase": "Heures par phase",
-      "largestTaskOverruns": "Principaux dépassements de tâches"
+      "largestTaskOverruns": "Principaux dépassements de tâches",
+      "projects": "Projets",
+      "hourBlockUsage": "Utilisation des blocs d’heures",
+      "profitabilityByClient": "Rentabilité par client",
+      "profitabilityByAgreement": "Rentabilité par contrat",
+      "slaBreachByPriority": "Taux de manquement par priorité",
+      "slaTrend": "Tendance de conformité",
+      "slaTicketsAtRisk": "Tickets à risque",
+      "slaRecentBreaches": "Manquements récents"
     },
     "reportCatalog": {
       "ticketWorkload": {
@@ -162,7 +181,7 @@
       },
       "contractReports": {
         "title": "Rapports de contrats",
-        "description": "Revenus de contrat, renouvellements, utilisation des forfaits et rentabilité."
+        "description": "Chiffre d'affaires des contrats, renouvellements à échéance, utilisation des forfaits et consommation des blocs d'heures."
       },
       "inventoryMargin": {
         "title": "Rapport de marge",
@@ -183,6 +202,30 @@
       "projectHours": {
         "title": "Heures de projet vs estimations",
         "description": "Heures suivies par rapport aux estimations des tâches et aux budgets des projets, avec les phases qui débordent."
+      },
+      "sla": {
+        "title": "Respect des SLA",
+        "description": "Taux de conformité, manquements par priorité, technicien et client, et les tickets actuellement à risque."
+      },
+      "csatDashboard": {
+        "title": "Tableau de bord CSAT",
+        "description": "Taux de réponse aux enquêtes, répartition de la satisfaction et les problèmes les plus signalés par les clients."
+      },
+      "csatAnalytics": {
+        "title": "Analyse CSAT",
+        "description": "Tendance des réponses, répartition des notes et le journal complet des réponses avec filtres."
+      },
+      "profitability": {
+        "title": "Rentabilité",
+        "description": "Chiffre d'affaires, coûts et marge par client, contrat et ticket."
+      },
+      "spendByBillingProfile": {
+        "title": "Dépenses par profil de facturation",
+        "description": "Ce qui a été facturé à chaque profil de facturation, et les charges derrière le total."
+      },
+      "opportunityPipeline": {
+        "title": "Pipeline d'opportunités",
+        "description": "Pipeline pondéré et prévisions par étape et devise, avec les affaires derrière chaque total."
       }
     },
     "table": {
@@ -219,8 +262,39 @@
       "tasksClosedOfTotal": "{{closed}}/{{total}} tâches terminées",
       "label": "Libellé",
       "count": "Nombre",
+      "metric": "Indicateur",
+      "value": "Valeur",
+      "hours": "Heures",
       "title": "Titre",
-      "failed": "En échec"
+      "scope": "Périmètre",
+      "total": "Total",
+      "date": "Date",
+      "provider": "Fournisseur",
+      "failed": "En échec",
+      "lastSync": "Dernière synchronisation",
+      "ticketsCreated": "Tickets créés",
+      "openTasks": "Tâches ouvertes",
+      "closedTasks": "Tâches clôturées",
+      "contract": "Contrat",
+      "currency": "Devise",
+      "monthlyRecurring": "Récurrent mensuel",
+      "billedYtd": "Facturé depuis le début de l’année",
+      "endDate": "Date de fin",
+      "daysUntil": "Jours restants",
+      "monthlyValue": "Valeur mensuelle",
+      "usedHours": "Heures utilisées",
+      "remainingHours": "Heures restantes",
+      "overageHours": "Heures en dépassement",
+      "revenue": "Chiffre d’affaires",
+      "laborCost": "Coût de main-d’œuvre",
+      "materialCost": "Coût des matériaux",
+      "margin": "Marge",
+      "marginPercent": "Marge %",
+      "breached": "Non respectés",
+      "breachRate": "Taux de manquement %",
+      "complianceRate": "Conformité %",
+      "dueAt": "Échéance",
+      "breachedAt": "Manquement le"
     },
     "statusValues": {
       "connected": "Connecte",
@@ -232,6 +306,25 @@
       "failed": "Echec",
       "partial": "Partiel",
       "processing": "En traitement"
+    },
+    "search": {
+      "placeholder": "Rechercher des rapports",
+      "noMatches": "Aucun rapport ne correspond à cette recherche."
+    },
+    "loading": {
+      "slaDashboard": "Chargement du tableau de bord SLA…"
+    },
+    "rosterScope": {
+      "self": "Seul votre propre travail est affiché. Voir les heures des autres personnes nécessite l'autorisation d'approbation des feuilles de temps.",
+      "managed": "Votre propre travail et celui des personnes que vous encadrez sont affichés, pas celui de tout le monde."
+    },
+    "spendByBillingProfile": {
+      "client": "Client",
+      "pickClient": "Choisir un client",
+      "chooseClientHint": "Choisissez un client pour comparer les dépenses entre ses profils de facturation. Seuls les clients facturés via plus d'un profil ont quelque chose à comparer."
+    },
+    "badges": {
+      "planned": "Planifié"
     }
   },
   "contractReports": {
@@ -504,7 +597,8 @@
     "csv": {
       "client": "Client",
       "currency": "Devise"
-    }
+    },
+    "month": "Mois"
   },
   "errors": {
     "report": {
@@ -526,6 +620,12 @@
         "backwards": "La date de fin est antérieure à la date de début.",
         "tooLong": "Une période personnalisée peut couvrir au maximum {{maxDays}} jours.",
         "startsInFuture": "La période personnalisée commence après aujourd’hui, il n’y a donc encore rien à afficher."
+      },
+      "access": {
+        "internalOnly": "Ce rapport est réservé aux utilisateurs internes.",
+        "productUnavailable": "Ce rapport n’est pas disponible dans cet espace de travail.",
+        "planRequired": "Ce rapport n’est pas inclus dans votre offre actuelle.",
+        "notPermitted": "Vous n’avez pas l’autorisation de consulter ce rapport."
       }
     }
   },
@@ -681,6 +781,10 @@
       "noRecipients": "Aucun destinataire de cette planification n’a plus le droit de la recevoir.",
       "deliveryFailed": "La remise a échoué : {{reason}}",
       "unknownCause": "aucune raison indiquée"
+    },
+    "rosterScope": {
+      "self": "Ce rapport couvre uniquement le travail du propriétaire de la planification.",
+      "managed": "Ce rapport couvre le propriétaire de la planification et les personnes qu’il supervise."
     }
   }
 }

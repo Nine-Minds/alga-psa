@@ -124,7 +124,7 @@ export default function ScheduleReportDialog({
   useEffect(() => {
     if (!isOpen || !report) return;
     let cancelled = false;
-    listReportScheduleRecipientOptions(reportId, clientId)
+    listReportScheduleRecipientOptions(reportId, clientId, schedule?.scheduleId)
       .then((result) => {
         if (cancelled) return;
         if (isRefusal(result)) {
@@ -146,7 +146,7 @@ export default function ScheduleReportDialog({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, reportId, clientId, report]);
+  }, [isOpen, reportId, clientId, report, schedule?.scheduleId]);
 
   useEffect(() => {
     if (!isOpen || !contactsAllowed || !clientId) {

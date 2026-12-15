@@ -257,6 +257,8 @@ export interface ReportSchedule extends ReportScheduleInput {
   consecutiveFailures: number;
   /** The caller may pause, edit, delete or send this one now. */
   canManage: boolean;
+  /** Delete also needs reports:delete. */
+  canDelete?: boolean;
   /** Recipients the latest run could not deliver to, so the list can say so. */
   lastRunWarnings: RecipientResult[];
 }

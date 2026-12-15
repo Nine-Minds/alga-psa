@@ -24,7 +24,8 @@ import { findRecurringInvoiceBillingCycle } from '../lib/billing/recurringInvoic
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
 import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { invoiceTermsFromIdentity } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
@@ -78,9 +79,13 @@ import {
 import { getNextBillingDate } from './billingAndTax';
 import { calculatePreviewTaxAfterDiscounts } from '../lib/billing/taxAfterDiscounts';
 import { getClientDefaultTaxRegionCode } from '@alga-psa/shared/billingClients';
+import {
+  DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES,
+  DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING,
+} from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 import { applyCreditToInvoice } from './creditActions';
 import { getCurrencySymbol } from '@alga-psa/core';
-import { getInitialInvoiceTaxSource, shouldUseTaxDelegation } from './taxSourceActions';
+import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
 import {
@@ -2488,7 +2493,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     client_id,
     selectedProfileId,
   );
-  const due_date = dueDateForPaymentTerms(previewInvoiceDate, previewBillingIdentity.paymentTerms);
+  const previewTerms = invoiceTermSnapshot(invoiceTermsFromIdentity(previewBillingIdentity, previewInvoiceDate));
   const previewProfileScope = await resolveInvoiceProfileScope(
     knex,
     tenant,
@@ -2752,10 +2757,11 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     },
     client,
     invoiceItems,
-    due_date,
+    previewTerms.due_date,
     previewTax,
     tenant,
   );
+  Object.assign(viewModel, previewTerms);
   viewModel.paymentMethod = paymentMethodDisplayLabel(previewBillingIdentity.preferredPaymentMethod);
 
   const usageServicePeriodStatuses = billingResult.usageServicePeriodStatuses;
@@ -3750,15 +3756,19 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
   const defaultSettings = await withTransaction(knex, async (trx: Knex.Transaction) => {
     return tenantDb(trx, tenant).table('default_billing_settings').first();
   });
-  const settings = clientSettings || defaultSettings;
-  if (!settings) {
-    throw new Error('No billing settings found');
-  }
+  const suppressZeroDollarInvoices =
+    clientSettings?.suppress_zero_dollar_invoices ??
+    defaultSettings?.suppress_zero_dollar_invoices ??
+    DEFAULT_SUPPRESS_ZERO_DOLLAR_INVOICES;
+  const zeroDollarInvoiceHandling =
+    clientSettings?.zero_dollar_invoice_handling ??
+    defaultSettings?.zero_dollar_invoice_handling ??
+    DEFAULT_ZERO_DOLLAR_INVOICE_HANDLING;
 
   const zeroDollarInvoice = billingResult.finalAmount === 0;
   const zeroDollarHasPersistableContent = hasPersistedInvoiceContent(billingResult);
   if (zeroDollarInvoice) {
-    if (settings.suppress_zero_dollar_invoices && !zeroDollarHasPersistableContent) {
+    if (suppressZeroDollarInvoices && !zeroDollarHasPersistableContent) {
       return null;
     }
 
@@ -3778,7 +3788,7 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         billingProfileId: intendedBillingProfileId,
       },
     );
-    if (settings.zero_dollar_invoice_handling === 'finalized') {
+    if (zeroDollarInvoiceHandling === 'finalized') {
       await finalizeInvoiceWithKnex(createdInvoice.invoice_id, knex, tenant, user.user_id);
     }
     return Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id);
@@ -4032,8 +4042,11 @@ export async function createInvoiceFromBillingResultImpl(
   // let subtotal = 0; // Subtotal will be calculated by persistInvoiceCharges
 
   // Determine tax source for this invoice based on client/tenant settings
-  const taxSource = await getInitialInvoiceTaxSource(clientId);
-  const useTaxDelegation = await shouldUseTaxDelegation(clientId);
+  // using the active transaction/connection (avoiding a nested `billing:read`
+  // action check that would reject invoice:create/generate-only principals).
+  const effectiveTaxSource = await resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
+  const useTaxDelegation = effectiveTaxSource.taxSource === 'external';
+  const taxSource: TaxSource = useTaxDelegation ? 'pending_external' : 'internal';
 
   const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
 
@@ -4067,7 +4080,7 @@ export async function createInvoiceFromBillingResultImpl(
   // Terms and payment method come from the invoice's profile too. The method
   // is snapshotted so a later profile edit never changes an issued invoice,
   // including whether it offers online payment.
-  const due_date = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
+  const billingTerms = invoiceTermsFromIdentity(billingIdentity, currentDate);
 
   // Create base invoice object
   const invoiceData = {
@@ -4078,7 +4091,7 @@ export async function createInvoiceFromBillingResultImpl(
     payment_method: billingIdentity.preferredPaymentMethod,
     po_number: invoicePoNumber,
     invoice_date: toISODate(Temporal.PlainDate.from(currentDate)),
-    due_date,
+    ...invoiceTermSnapshot(billingTerms),
     subtotal: 0,
     tax: 0,
     total_amount: 0,

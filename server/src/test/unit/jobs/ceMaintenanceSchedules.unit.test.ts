@@ -11,6 +11,10 @@ const slaTimerMock = vi.fn();
 const acquireLockMock = vi.fn();
 const releaseMock = vi.fn();
 
+// This suite checks registration and cadence, not worker startup. The runner
+// imports every handler (including external migration adapters) on main.
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -43,7 +47,7 @@ vi.mock('@alga-psa/jobs/handlers/calendarWebhookMaintenanceHandler', () => ({ ve
 vi.mock('@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler', () => ({ renewGoogleGmailWatchSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-google-gmail-watch', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/teamsMeetingArtifactWebhookHandler', () => ({ renewTeamsMeetingArtifactSubscriptions: (...a: unknown[]) => tenantHandlerMock('renew-teams-meeting-artifact-subscriptions', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/workflowQuotaResumeScanHandler', () => ({ workflowQuotaResumeScanHandler: (...a: unknown[]) => systemHandlerMock('workflow-quota-resume-scan', ...a) }));
-vi.mock('@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
+vi.mock('../../../lib/jobs/handlers/cleanupAiSessionKeysHandler', () => ({ cleanupAiSessionKeysHandler: (...a: unknown[]) => systemHandlerMock('cleanup-ai-session-keys', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupTemporaryFormsJob', () => ({ cleanupTemporaryFormsJob: (...a: unknown[]) => systemHandlerMock('cleanup-temporary-workflow-forms', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupWebhookDeliveriesJob', () => ({ cleanupWebhookDeliveriesJob: (...a: unknown[]) => systemHandlerMock('cleanup-webhook-deliveries', ...a) }));
 vi.mock('@alga-psa/jobs/handlers/cleanupInboundEmailQuarantineJob', () => ({ cleanupInboundEmailQuarantineJob: (...a: unknown[]) => systemHandlerMock('cleanup-inbound-email-quarantine', ...a) }));
@@ -79,11 +83,28 @@ beforeAll(() => {
 });
 const cronOf = (jobName: string) => catalog.find((e) => e.jobName === jobName)?.cron;
 
-function firesBetween(cron: string, start: string, end: string, tz = 'UTC'): number {
-  const it = parseExpression(cron, { tz, currentDate: new Date(new Date(start).getTime() - 1), endDate: new Date(end) });
+function firesBetween(
+  cron: string,
+  start: string,
+  end: string,
+  tz = 'UTC',
+  maxCount = Number.POSITIVE_INFINITY,
+): number {
+  const endMs = new Date(end).getTime();
+  const it = parseExpression(cron, {
+    tz,
+    currentDate: new Date(new Date(start).getTime() - 1),
+    endDate: new Date(endMs),
+  });
   let n = 0;
-  for (;;) {
-    try { const d = it.next(); if (d.getTime() >= new Date(end).getTime()) break; n += 1; } catch { break; }
+  while (n < maxCount) {
+    try {
+      const d = it.next();
+      if (d.getTime() >= endMs) break;
+      n += 1;
+    } catch {
+      break;
+    }
   }
   return n;
 }
@@ -92,27 +113,32 @@ describe('CE maintenance schedule catalog', () => {
   it('schedules the sub-daily jobs at their cron cadence', () => {
     expect(cronOf('auto-close-tickets')).toBe('*/15 * * * *');
     expect(cronOf('sla-timer')).toBe('*/5 * * * *');
+    expect(cronOf('report-schedule-dispatch')).toBe('*/5 * * * *');
+    expect(cronOf('board-unassigned-escalation-sweep')).toBe('*/5 * * * *');
     expect(cronOf('email-webhook-maintenance')).toBe('0 4 * * *');
   });
 
-  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer in UTC', () => {
+  it('fires 4x/hour for auto-close-tickets and 12x/hour for sla-timer and board-unassigned-escalation-sweep in UTC', () => {
     const [s, e] = ['2026-01-01T00:00:00Z', '2026-01-01T01:00:00Z'];
     expect(firesBetween(cronOf('auto-close-tickets')!, s, e)).toBe(4);
     expect(firesBetween(cronOf('sla-timer')!, s, e)).toBe(12);
+    expect(firesBetween(cronOf('board-unassigned-escalation-sweep')!, s, e)).toBe(12);
   });
 
   it('every entry fires at least once a day', () => {
+    // Only need the first firing in [start, end) — counting all 1,440 firings per */1 job is O(minutes/day) and flakes under CI load.
     for (const { jobName, cron } of catalog) {
-      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), jobName).toBeGreaterThanOrEqual(1);
+      expect(firesBetween(cron, '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1), jobName).toBe(1);
     }
+    expect(firesBetween('0 0 2 1 *', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 'UTC', 1)).toBe(0);
   });
 
   it('shares crons with the EE catalog and lists each name once', () => {
     for (const jobName of CE_SHARED_MAINTENANCE_JOBS) {
       expect(cronOf(jobName)).toBe(MAINTENANCE_FANOUT_SCHEDULES.find((s) => s.jobName === jobName)?.cron);
     }
-    // The co-managed SLA observation job is a CE global maintenance schedule contributed by its descriptor.
-    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 1);
+    // The co-managed SLA observation and schedule reminder descriptors contribute a global schedule each.
+    expect(catalog).toHaveLength(CE_SHARED_MAINTENANCE_JOBS.length + CE_ONLY_MAINTENANCE_SCHEDULES.length + 2);
     expect(cronOf('co-managed-sla-observation')).toBe('*/1 * * * *');
     expect(new Set(catalog.map((e) => e.jobName)).size).toBe(catalog.length);
     expect(catalog.map((e) => e.jobName)).not.toContain('renew-microsoft-calendar-webhooks');
@@ -160,9 +186,29 @@ describe('convergeCeMaintenanceSchedules', () => {
     expect(runner.scheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout', '*/5 * * * *', expect.objectContaining({
       scheduleId: 'maintenance-fanout:sla-timer', timezone: 'UTC', data: { jobName: 'sla-timer' }, queuePolicy: 'stately', expireInSeconds: 3600,
     }));
+    expect(runner.scheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout', '*/5 * * * *', expect.objectContaining({
+      scheduleId: 'maintenance-fanout:board-unassigned-escalation-sweep',
+      timezone: 'UTC',
+      data: { jobName: 'board-unassigned-escalation-sweep' },
+      queuePolicy: 'stately',
+      expireInSeconds: 3600,
+    }));
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledTimes(1);
     expect(runner.unscheduleGlobalRecurringJob).toHaveBeenCalledWith('maintenance-fanout:obsolete');
     expect(result.removed).toEqual(['maintenance-fanout:obsolete']);
+  });
+
+  it('converges one global pg-boss schedule for reminders every minute', async () => {
+    const runner = fakeRunner('pgboss');
+    await convergeCeMaintenanceSchedules(runner as any, {});
+    const schedules = runner.scheduleGlobalRecurringJob.mock.calls.filter(
+      ([, , options]) => options.scheduleId === 'maintenance-fanout:schedule-reminder-scan',
+    );
+    expect(schedules).toEqual([['maintenance-fanout', '* * * * *', expect.objectContaining({
+      timezone: 'UTC',
+      data: { jobName: 'schedule-reminder-scan' },
+    })]]);
+    expect(isKnownMaintenanceJob(schedules[0][2].data.jobName)).toBe(true);
   });
 });
 

@@ -361,7 +361,8 @@
       "retry": "Ponów"
     },
     "audits": "Audyty",
-    "submitServiceRequest": "Prześlij zgłoszenie usługi"
+    "submitServiceRequest": "Prześlij zgłoszenie usługi",
+    "editDetails": "Edytuj szczegóły"
   },
   "clientCommandCenter": {
     "cards": {
@@ -503,6 +504,7 @@
     "record": {
       "accountManager": "Opiekun klienta",
       "additionalInfo": "Dodatkowe informacje",
+      "clientName": "Nazwa klienta",
       "clientSince": "Klient od",
       "defaultContact": "Kontakt domyślny",
       "edit": "Edytuj",
@@ -1101,6 +1103,7 @@
   "clientQuickView": {
     "notFound": "Nie znaleziono klienta",
     "loadError": "Nie udało się załadować szczegółów klienta",
+    "contactsLoadError": "Nie udało się załadować kontaktów klienta",
     "unknownError": "Coś poszło nie tak"
   },
   "clientServiceOverlapMatrix": {
@@ -1430,7 +1433,8 @@
         "contactCount_few": "{{count}} kontakty",
         "contactCount_many": "{{count}} kontaktów",
         "contactCount_other": "{{count}} kontaktów",
-        "contactPrimary": "Główny"
+        "contactPrimary": "Główny",
+        "equipment": "Sprzęt"
       },
       "dialog": {
         "addTitle": "Dodaj nową lokalizację",
@@ -1806,7 +1810,8 @@
         "agent": "Agent",
         "patching": "Poprawki",
         "coverage": "Zakres",
-        "assignedTo": "Przypisano do"
+        "assignedTo": "Przypisano do",
+        "heldBy": "Posiadacz"
       },
       "details": {
         "local": "Lokalny",
@@ -2147,6 +2152,7 @@
       "otherClient": "Ten profil rozliczeniowy należy do innego klienta.",
       "archived": "Ten profil rozliczeniowy jest zarchiwizowany.",
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
+      "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
       "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
     },

@@ -20,7 +20,6 @@ import { permitsContactRecipients, type SchedulableReportMeta } from './catalog'
 import {
   checkScheduledReportAccess,
   createReportAccessCaches,
-  permissionCacheKey,
   type ReportAccessCaches,
   type TenantEntitlement,
 } from './reportAccess';
@@ -78,46 +77,7 @@ export interface QualifyRecipientsInput {
   userIds: readonly string[];
   contactIds: readonly string[];
   caches?: ReportAccessCaches;
-}
-
-/**
- * Answer "does this user hold the report's permissions?" for a whole set of
- * users in one statement per permission, and seed the access rule's cache with
- * the result.
- *
- * The rule still decides; this only saves it from reading one person's roles at
- * a time. Opening the recipient picker in a 200-user workspace asked 200 role
- * questions before this existed.
- */
-async function prefillPermissionCache(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  report: SchedulableReportMeta,
-  userIds: readonly string[],
-  caches: ReportAccessCaches,
-): Promise<void> {
-  if (!caches.permissions || userIds.length === 0) return;
-  for (const permission of report.requiredPermissions) {
-    const [resource, action] = permission.split(':');
-    const db = tenantDb(knex, tenant);
-    const query = db.table('user_roles as ur');
-    db.tenantJoin(query, 'roles as r', 'ur.role_id', 'r.role_id');
-    db.tenantJoin(query, 'role_permissions as rp', 'r.role_id', 'rp.role_id');
-    db.tenantJoin(query, 'permissions as p', 'rp.permission_id', 'p.permission_id');
-    const rows = await query
-      .whereIn('ur.user_id', [...userIds])
-      // MSP roles and MSP permissions only: the same portal filter hasPermission
-      // applies for an internal user.
-      .where('r.msp', true)
-      .where('p.msp', true)
-      .where('p.resource', resource)
-      .where('p.action', action)
-      .distinct('ur.user_id');
-    const holders = new Set((rows as Array<{ user_id: string }>).map((row) => row.user_id));
-    for (const userId of userIds) {
-      caches.permissions.set(permissionCacheKey(userId, permission), holders.has(userId));
-    }
-  }
+  dataOwnerId?: string;
 }
 
 /**
@@ -139,7 +99,6 @@ export async function qualifyRecipients(
       .whereIn('user_id', [...input.userIds])
       .select('user_id', 'email', 'first_name', 'last_name', 'user_type', 'is_inactive', 'tenant');
     const byId = new Map(rows.map((row) => [row.user_id, row]));
-    await prefillPermissionCache(knex, input.tenant, input.report, rows.map((row) => row.user_id), caches);
 
     for (const userId of input.userIds) {
       const row = byId.get(userId);
@@ -167,6 +126,7 @@ export async function qualifyRecipients(
         report: input.report,
         clientId: input.clientId,
         entitlement: input.entitlement,
+        dataOwnerId: input.dataOwnerId,
         caches,
       });
       if (!access.ok) {
@@ -266,6 +226,7 @@ export async function listEligibleUserRecipients(
     clientId: string | null;
     entitlement: TenantEntitlement;
     caches?: ReportAccessCaches;
+    dataOwnerId?: string;
   },
 ): Promise<ResolvedUserRecipient[]> {
   const rows: UserRow[] = await tenantDb(knex, input.tenant)
@@ -275,10 +236,9 @@ export async function listEligibleUserRecipients(
     .orderBy(['first_name', 'last_name'])
     .select('user_id', 'email', 'first_name', 'last_name', 'user_type', 'is_inactive', 'tenant');
 
-  // One statement per required permission and one shared authorization probe for
-  // the whole roster, instead of both per person.
+  // Share the client-scope authorization probe while the hub policy checks
+  // permissions separately for each person.
   const caches = input.caches ?? createReportAccessCaches();
-  await prefillPermissionCache(knex, input.tenant, input.report, rows.map((row) => row.user_id), caches);
 
   const eligible: ResolvedUserRecipient[] = [];
   for (const row of rows) {
@@ -288,6 +248,7 @@ export async function listEligibleUserRecipients(
       report: input.report,
       clientId: input.clientId,
       entitlement: input.entitlement,
+      dataOwnerId: input.dataOwnerId,
       caches,
     });
     if (access.ok) {

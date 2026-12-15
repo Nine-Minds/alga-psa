@@ -20,7 +20,17 @@ try {
   if (process.env.TEST_DB_BACKEND !== 'citus') throw new Error('This gate requires TEST_DB_BACKEND=citus');
   const before = testRevision(root);
   const run = args => spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'),
-    ...args], { cwd: server, stdio: 'inherit' });
+    ...args], {
+      cwd: server,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        REQUIRE_CITUS: '1',
+        CITUS_TEST_HOST: process.env.CITUS_TEST_HOST || process.env.DB_HOST || 'localhost',
+        CITUS_TEST_PORT: process.env.CITUS_TEST_PORT || process.env.DB_PORT || '5432',
+        CITUS_TEST_ADMIN_PASSWORD: process.env.CITUS_TEST_ADMIN_PASSWORD || process.env.DB_PASSWORD_ADMIN,
+      },
+    });
   const selection = citusRuntimeFiles.map(file => path.relative(server, path.join(root, file)));
   const fileCollection = run(['list', ...selection, '--filesOnly', `--json=${path.join(output, 'collected.json')}`]);
   if (fileCollection.status !== 0) throw new Error('Citus runtime file collection failed');

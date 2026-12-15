@@ -61,6 +61,12 @@ export interface IKBArticle {
   helpful_count: number;
   not_helpful_count: number;
   category_id: string | null;
+  /**
+   * `all` (the default: every client sees it, subject to status and audience)
+   * or `restricted`, in which case `kb_article_clients` names the clients that
+   * may. A restricted article with no clients is visible to none of them.
+   */
+  client_scope: KbArticleClientScopeValue;
   created_at: Date;
   updated_at: Date;
   created_by: string | null;
@@ -69,10 +75,14 @@ export interface IKBArticle {
   published_by: string | null;
 }
 
+export type KbArticleClientScopeValue = 'all' | 'restricted';
+
 export interface IKBArticleWithDocument extends IKBArticle {
   document?: IDocument;
   document_name?: string;
   block_data?: unknown;
+  /** The clients a `restricted` article is visible to; present on single-article reads. */
+  client_ids?: string[];
 }
 
 export interface IKBArticleReviewer {

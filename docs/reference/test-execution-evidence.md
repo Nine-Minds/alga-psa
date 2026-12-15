@@ -373,21 +373,14 @@ mounted at `/app` and the `node_modules` the shard installed from the
 lockfile. Their evidence binds to that runtime image and the mounted checkout,
 and the wrapper proves the source clean before and after, which covers what
 the development server writes into the checkout (all of it ignored by Git).
-Building on the runner is what lets the webpack filesystem cache
-(`server/node_modules/.cache/webpack`, configured in `next.config.mjs`) and
-the Nx cache survive between runs: `scripts/build-cache-snapshot.mjs` pulls a
-snapshot of both from `ghcr.io/<repository>/build-cache:<edition>-v2` before
-the build and, on runs of `main` only, pushes the new state afterwards (the
-tag's generation suffix moves when a pack has to start over cold). A pull
-request never writes a snapshot, because a cache can shape build output. A
-missing or unreadable snapshot is a cold build, not a failure. The daily
-candidate-image cleanup removes the superseded, untagged snapshot versions.
-Two details make the restored cache usable at all: the candidates build with
-a fixed, test-only `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`, because Next folds
-that key into the webpack cache version and generates a new one per build
-when it is unset; and `next.config.mjs` makes production builds validate
-webpack snapshots by content hash, because a fresh checkout gives every file a
-new mtime and the timestamp-only default would invalidate every module.
+
+The production build reuses the npm download cache. Nx artifacts stay local
+to each runner. In [main run 49608412868](https://github.com/Nine-Minds/alga-psa/actions/runs/49608412868),
+restoring and saving the enterprise Nx snapshot took 260 seconds in total.
+The upstream package build took 43 seconds. Production webpack caching remains
+disabled to bound memory use. BuildKit uses [gzip compression level 1](https://docs.docker.com/build/exporters/image-registry/)
+for the two server images published to the registry. Both image digests and
+the contents of the manifests are verified for each run.
 
 Every candidate carries the label `com.nineminds.source-tree` (the Git tree
 hash of the checkout it was built from, next to the commit in

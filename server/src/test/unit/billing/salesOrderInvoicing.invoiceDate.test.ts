@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
+import { dueDateForPaymentTerms } from '@alga-psa/shared/billingClients/paymentDueDate';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
+import type { resolveInvoiceBillingTerms } from '../../../../../packages/billing/src/lib/billing/invoiceDueDate';
 
-// generateInvoiceForSalesOrder: the date handed to getDueDate and the inserted
+// generateInvoiceForSalesOrder: the date handed to the terms resolver and the inserted
 // invoice_date must be the same tenant-local "today" (resolved once per order).
 // The real resolveTenantToday runs against the fake DB below; only the clock
 // (Temporal.Now.instant) is stubbed.
@@ -9,7 +12,7 @@ import { Temporal } from '@js-temporal/polyfill';
 const mocks = vi.hoisted(() => ({
   settings: undefined as Record<string, unknown> | undefined,
   insertedInvoices: [] as Array<Record<string, any>>,
-  getDueDate: vi.fn(),
+  resolveInvoiceBillingTerms: vi.fn<typeof resolveInvoiceBillingTerms>(),
 }));
 
 function makeBuilder(table: string) {
@@ -61,7 +64,9 @@ vi.mock('@alga-psa/inventory/actions/dropShipActions', () => ({ confirmDropShipS
 vi.mock('../../../../../packages/billing/src/actions/invoiceGeneration', () => ({
   generateInvoiceNumber: vi.fn(async () => 'INV-1'),
 }));
-vi.mock('../../../../../packages/billing/src/actions/billingAndTax', () => ({ getDueDate: mocks.getDueDate }));
+vi.mock('../../../../../packages/billing/src/lib/billing/invoiceDueDate', () => ({
+  resolveInvoiceBillingTerms: mocks.resolveInvoiceBillingTerms,
+}));
 vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
 }));
@@ -81,9 +86,15 @@ describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
   beforeEach(() => {
     mocks.settings = undefined;
     mocks.insertedInvoices.length = 0;
-    mocks.getDueDate.mockReset();
-    mocks.getDueDate.mockImplementation(async (_clientId: string, base: string) =>
-      Temporal.PlainDate.from(base).add({ days: 30 }).toString());
+    const term = builtInTerms.find(item => item.id === 'net_30')!;
+    mocks.resolveInvoiceBillingTerms.mockReset();
+    mocks.resolveInvoiceBillingTerms.mockImplementation(async (_trx, _tenant, _clientId, base) => ({
+      billingProfileId: 'profile-1',
+      paymentMethod: null,
+      term,
+      source: 'profile' as const,
+      dueDate: dueDateForPaymentTerms(base, term.rule),
+    }));
     vi.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-18T22:00:00Z'));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -94,17 +105,25 @@ describe('generateInvoiceForSalesOrder tenant-local invoice date', () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.getDueDate).toHaveBeenCalledTimes(1);
-    expect(mocks.getDueDate).toHaveBeenCalledWith('client-1', '2026-10-19');
-    expect(mocks.insertedInvoices[0].invoice_date).toBe('2026-10-19');
-    expect(mocks.insertedInvoices[0].due_date).toBe('2026-11-18');
+    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledTimes(1);
+    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledWith(fakeDb, 'tenant-1', 'client-1', '2026-10-19');
+    expect(mocks.insertedInvoices[0]).toMatchObject({
+      invoice_date: '2026-10-19',
+      due_date: '2026-11-18',
+      payment_term_id: 'net_30',
+      payment_term_name: 'Net 30',
+      payment_term_rule: { kind: 'days', days: 30 },
+      payment_term_source: 'profile',
+      due_date_overridden: false,
+    });
   });
 
   it('no saved timezone: both use the UTC date', async () => {
     const result = await (generateInvoiceForSalesOrder as any)('so-1');
 
     expect(result).toMatchObject({ success: true });
-    expect(mocks.getDueDate).toHaveBeenCalledWith('client-1', '2026-10-18');
+    expect(mocks.resolveInvoiceBillingTerms).toHaveBeenCalledWith(fakeDb, 'tenant-1', 'client-1', '2026-10-18');
     expect(mocks.insertedInvoices[0].invoice_date).toBe('2026-10-18');
+    expect(mocks.insertedInvoices[0].due_date).toBe('2026-11-17');
   });
 });

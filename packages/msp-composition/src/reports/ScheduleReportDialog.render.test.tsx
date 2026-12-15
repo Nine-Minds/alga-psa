@@ -86,7 +86,7 @@ describe('ScheduleReportDialog', () => {
     await waitFor(() => expect(document.getElementById('reports-schedule-user-u-1')).toBeTruthy());
     expect(document.getElementById('reports-schedule-user-u-2')).toBeTruthy();
     expect(screen.getByText(/Only users who are allowed to see this report/)).toBeTruthy();
-    expect(listReportScheduleRecipientOptions).toHaveBeenCalledWith('ticket-workload', null);
+    expect(listReportScheduleRecipientOptions).toHaveBeenCalledWith('ticket-workload', null, undefined);
   });
 
   it('says so when nobody in the workspace may receive the report', async () => {

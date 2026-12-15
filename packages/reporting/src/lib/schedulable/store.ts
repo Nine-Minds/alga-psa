@@ -70,7 +70,7 @@ function iso(value: Date | string | null | undefined): string | null {
  */
 export function mapScheduleRow(
   row: ReportScheduleRow & { owner_name?: string | null },
-  extras: { canManage: boolean; lastRunWarnings?: RecipientResult[] },
+  extras: { canManage: boolean; canDelete?: boolean; lastRunWarnings?: RecipientResult[] },
 ): ReportSchedule {
   return {
     scheduleId: row.schedule_id,
@@ -92,6 +92,7 @@ export function mapScheduleRow(
     lastError: row.last_error,
     consecutiveFailures: Number(row.consecutive_failures ?? 0),
     canManage: extras.canManage,
+    canDelete: extras.canManage && Boolean(extras.canDelete),
     lastRunWarnings: extras.canManage ? extras.lastRunWarnings ?? [] : [],
   };
 }

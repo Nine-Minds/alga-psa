@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { durationsFromProgressJournal, SHARD_DURATIONS } from './lib/server-unit-durations.mjs';
+import { durationsFromProgressJournal, readServerUnitDurations, SHARD_DURATIONS } from './lib/server-unit-durations.mjs';
 
 // Rewrites a lane's committed durations file (see SHARD_DURATIONS) from the
 // newest main run that published every one of the lane's artifacts (30-day
@@ -61,7 +61,22 @@ export async function updateShardDurations({ lane, root, repository, token, requ
       const { stdout } = await execute('unzip', ['-p', archive, member], { maxBuffer: 256 * 1024 * 1024, encoding: 'utf8' });
       journals.push(stdout);
     }
+    // A selected run measures only part of the lane. Preserve historical
+    // weights for untouched files still present in the complete discovery.
     const durationsMs = durationsFromProgressJournal(journals.join('\n'));
+    if (lane === 'server-unit') {
+      const previous = readServerUnitDurations(root)?.durationsMs;
+      if (previous) {
+        const archive = path.join(directory, artifacts[0].id + '.zip');
+        const { stdout } = await execute('unzip', ['-p', archive, 'test-results/server-coverage/evidence.json'], { maxBuffer: 128 * 1024 * 1024 });
+        if (JSON.parse(stdout).selection?.mode === 'impact') {
+          const inventory = await execute('unzip', ['-p', archive, 'test-results/server-coverage/collected-all.json'], { maxBuffer: 16 * 1024 * 1024 });
+          for (const file of JSON.parse(inventory.stdout)) {
+            if (previous[file] !== undefined) durationsMs[file] ??= previous[file];
+          }
+        }
+      }
+    }
     const [first] = artifacts;
     const document = { schemaVersion: 1, lane, generatedAt: now.toISOString(),
       source: { artifactIds: artifacts.map(artifact => artifact.id), createdAt: first.created_at,

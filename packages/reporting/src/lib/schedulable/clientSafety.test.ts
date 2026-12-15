@@ -76,7 +76,7 @@ function reachableBareImports(entries: readonly string[]): Set<string> {
 }
 
 const CLIENT_SURFACES = [
-  'packages/msp-composition/src/reports/Reports.tsx',
+  'packages/msp-composition/src/reports/ReportsHub.tsx',
   'packages/msp-composition/src/reports/ScheduleReportDialog.tsx',
   'packages/msp-composition/src/reports/ScheduledReportsList.tsx',
 ];

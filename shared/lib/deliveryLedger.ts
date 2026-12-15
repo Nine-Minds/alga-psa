@@ -50,6 +50,19 @@ export const COMMENT_EMAIL_LEDGER: DeliveryLedger = {
   normalized: ['recipient'],
 };
 
+/**
+ * Ticket Closed emails, keyed by the close event that produced them. Deliberately a different
+ * identity from the comment ledger: a close email quotes the resolution that closed the ticket,
+ * and an already-`sent` comment row must never suppress it (resolution emailed first, ticket
+ * closed later; ticket reopened and closed again). A replay of the SAME close finds its own
+ * `sent` rows and mails nobody twice.
+ */
+export const TICKET_CLOSE_EMAIL_LEDGER: DeliveryLedger = {
+  table: 'ticket_close_email_deliveries',
+  keyColumns: ['close_event_id', 'recipient'],
+  normalized: ['recipient'],
+};
+
 function canonicalKeyValue(value: unknown): string | undefined {
   if (typeof value === 'string') return value.length > 0 ? value : undefined;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value.toISOString();
@@ -113,16 +126,43 @@ export async function finishDelivery(
   tenant: string,
   key: DeliveryKey,
   state: DeliveryFinishState,
-  outcome?: { error?: string; errorCode?: string },
-): Promise<void> {
+  outcome?: { error?: string; errorCode?: string; notificationId?: string },
+): Promise<number> {
   const { tenant: _tenant, ...where } = qualify(ledger, tenant, key);
-  await tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
+  return tenantDb(db, tenant).table(ledger.table).where(where).where({ state: 'sending' }).update({
     state,
     updated_at: new Date(),
     last_error: outcome?.error || null,
     error_code: outcome?.errorCode || null,
     requires_reconciliation: state === 'sending',
+    ...(outcome?.notificationId ? { notification_id: outcome.notificationId } : {}),
   });
+}
+
+/**
+ * The copies that rode on one claimed message (its Cc/Bcc): real recipients with no claim of
+ * their own, recorded against the same delivery identity and given that claim's outcome. They are
+ * never re-sent on their own — the claimed row decides whether the message goes out again — so
+ * this is an upsert, not a claim.
+ */
+export async function recordCopyDeliveries(
+  db: Knex | Knex.Transaction,
+  ledger: DeliveryLedger,
+  tenant: string,
+  copies: readonly { key: DeliveryKey; extra?: Record<string, unknown> }[],
+  state: DeliveryFinishState,
+): Promise<void> {
+  if (copies.length === 0) return;
+  const rows = copies.map(copy => ({
+    ...copy.extra,
+    ...qualify(ledger, tenant, copy.key),
+    state,
+    requires_reconciliation: state === 'sending',
+    updated_at: new Date(),
+  }));
+  await tenantDb(db, tenant).table(ledger.table).insert(rows)
+    .onConflict(['tenant', ...ledger.keyColumns])
+    .merge(['state', 'requires_reconciliation', 'updated_at']);
 }
 
 /**
@@ -154,9 +194,10 @@ export const CO_MANAGED_LEDGER: DeliveryLedger = {
 };
 
 /**
- * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead). `entry_id` is the master entry
- * for recurring series. `occurrence_start` is timestamptz and `lead_minutes` an integer; build keys with
- * `scheduleReminderKey` so both are canonical (ISO-8601 UTC, decimal).
+ * Schedule entry reminders: one delivery per (entry, occurrence start, user, lead).
+ * Split segments keep existing keys in their assigned time ranges and use
+ * separate keys if their rules later overlap.
+ * `scheduleReminderKey` normalizes the timestamp and lead for ledger queries.
  */
 export const SCHEDULE_REMINDER_LEDGER: DeliveryLedger = {
   table: 'schedule_entry_reminder_deliveries',
