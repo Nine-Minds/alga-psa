@@ -176,6 +176,10 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
         />
       );
 
+    // An Equipment answer is picked from the options the portal computed for the requester's
+    // client at render time, so it renders as the same searchable select; the stored value is the
+    // item reference. Each option carries the item's name and its availability, never an id.
+    case 'equipment':
     case 'select':
       return (
         <>

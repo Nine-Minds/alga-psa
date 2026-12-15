@@ -735,7 +735,7 @@ describe('asset webhooks (F108, F109)', () => {
   });
 });
 
-describe('checkout webhooks (S24: checkout.requested, checkout.approved, checkout.rejected)', () => {
+describe('checkout webhooks (S24: checkout.requested, checkout.approved, checkout.rejected; S31: accepted, declined)', () => {
   const ASSET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const CHECKOUT = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
   const REQUESTER = '22222222-2222-4222-8222-222222222222';
@@ -924,5 +924,46 @@ describe('checkout webhooks (S24: checkout.requested, checkout.approved, checkou
         }),
       }),
     );
+  });
+
+  it('maps CHECKOUT_ACCEPTED and CHECKOUT_DECLINED to checkout.accepted / checkout.declined without signer email or hash', async () => {
+    mockAssetDb({ name: 'Loaner ThinkPad', asset_tag: 'MSP-009' });
+    state.enqueue.mockClear();
+    const base = {
+      checkoutId: CHECKOUT,
+      itemKind: 'asset',
+      itemId: ASSET,
+      assetId: ASSET,
+      clientId: CLIENT,
+      holderKind: 'contact',
+      holderId: REQUESTER,
+      acceptanceRequestId: '44444444-4444-4444-8444-444444444444',
+      method: 'msp_marked',
+    };
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_ACCEPTED', {
+        ...base,
+        signerName: 'Morgan Tech',
+        signerEmail: 'morgan@example.com',
+        agreementHash: 'abc',
+        acceptedAt: TS,
+      }),
+    );
+    await checkoutWebhookSubscriber.handle(
+      busEvent('CHECKOUT_DECLINED', { ...base, method: 'email_link', comment: 'Not mine', declinedAt: TS }),
+    );
+    const calls = state.enqueue.mock.calls.map((c: any[]) => c[0]);
+    const accepted = calls.find((c: any) => c.eventType === 'checkout.accepted');
+    const declined = calls.find((c: any) => c.eventType === 'checkout.declined');
+    expect(accepted.payload).toMatchObject({
+      checkout_id: CHECKOUT, asset_id: ASSET, client_id: CLIENT, method: 'msp_marked',
+      signer_name: 'Morgan Tech', accepted_at: TS, acceptance_state: 'accepted',
+    });
+    expect(accepted.payload).not.toHaveProperty('signer_email');
+    expect(accepted.payload).not.toHaveProperty('agreement_hash');
+    expect(declined.payload).toMatchObject({
+      checkout_id: CHECKOUT, method: 'email_link', declined_at: TS, acceptance_state: 'declined',
+    });
+    expect(declined.payload).not.toHaveProperty('comment');
   });
 });

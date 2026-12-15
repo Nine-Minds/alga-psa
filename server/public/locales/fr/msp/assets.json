@@ -720,7 +720,8 @@
       "orderNumber": "N° de commande",
       "billingProfile": "Profil de facturation",
       "ownership": "Propriété",
-      "heldBy": "Détenu par"
+      "heldBy": "Détenu par",
+      "requestable": "Demandable"
     },
     "placeholders": {
       "loadingClients": "Chargement des clients…",
@@ -871,7 +872,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Session à distance"
     },
     "remoteDesktop": "Bureau à distance",
     "remoteShell": "Shell à distance",
@@ -903,7 +906,7 @@
       "save": "Enregistrer",
       "label": "Libellé du bouton",
       "template": "Modèle d’URL",
-      "ninjaExample": "Exemple de tableau de bord d’appareil NinjaOne : https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Remplacez l’hôte par votre région NinjaOne : app, eu, ca, oc ou us2 .ninjarmm.com.",
+      "ninjaExample": "Exemple de tableau de bord d’appareil NinjaOne : https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Remplacez app dans l’hôte par votre région NinjaOne : app, eu, ca, oc ou us2.",
       "tokens": "Utilisez {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} et {field.<key>} avec les clés de champs personnalisés définies dans Paramètres → Équipements → Types d’équipement.",
       "errors": {
         "load": "Impossible de charger les liens d’accès à distance.",
@@ -2733,6 +2736,23 @@
       "checkinPending": "Retour demandé, en attente d’un approbateur",
       "checkinRequestedBy": "Retour demandé par {{name}}",
       "rejectionReason": "Motif : {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Acceptation requise",
+      "requiresAcceptanceHint": "Le détenteur doit accepter l'accord de prêt.",
+      "resend": "Renvoyer",
+      "resendSuccess": "Nouveau lien d'acceptation émis",
+      "resendFailed": "Échec du renvoi de la demande d'acceptation.",
+      "markAccepted": "Marquer comme accepté",
+      "markAcceptedTitle": "Marquer le prêt comme accepté",
+      "markAcceptedDescription": "Indiquez que {{name}} a accepté ce prêt en dehors de l'application. Votre nom et la note sont enregistrés avec la décision.",
+      "noteLabel": "Note",
+      "notePlaceholder": "Comment le détenteur a-t-il accepté ? Par exemple, oralement sur place.",
+      "noteRequired": "Saisissez une note expliquant comment le détenteur a accepté.",
+      "markAcceptedSubmit": "Marquer comme accepté",
+      "markAcceptedSubmitting": "Enregistrement...",
+      "markAcceptedSuccess": "Prêt marqué comme accepté",
+      "markAcceptedFailed": "Échec du marquage du prêt comme accepté."
     }
   },
   "holderEquipment": {

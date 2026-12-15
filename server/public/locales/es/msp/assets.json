@@ -720,7 +720,8 @@
       "orderNumber": "N.º de pedido",
       "billingProfile": "Perfil de facturación",
       "ownership": "Propiedad",
-      "heldBy": "En poder de"
+      "heldBy": "En poder de",
+      "requestable": "Solicitable"
     },
     "placeholders": {
       "loadingClients": "Cargando clientes…",
@@ -871,7 +872,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sesión remota"
     },
     "remoteDesktop": "Escritorio remoto",
     "remoteShell": "Shell remoto",
@@ -903,7 +906,7 @@
       "save": "Guardar",
       "label": "Etiqueta del botón",
       "template": "Plantilla de URL",
-      "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya el host por su región de NinjaOne: app, eu, ca, oc o us2 .ninjarmm.com.",
+      "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya app en el host por su región de NinjaOne: app, eu, ca, oc o us2.",
       "tokens": "Usa {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} y {field.<key>} con claves de campos personalizados definidas en Configuración → Activos → Tipos de activo.",
       "errors": {
         "load": "No se pudieron cargar los enlaces de acceso remoto.",
@@ -2733,6 +2736,23 @@
       "checkinPending": "Devolución solicitada, pendiente de un aprobador",
       "checkinRequestedBy": "Devolución solicitada por {{name}}",
       "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requiere aceptación",
+      "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
+      "resend": "Reenviar",
+      "resendSuccess": "Nuevo enlace de aceptación emitido",
+      "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
+      "markAccepted": "Marcar como aceptado",
+      "markAcceptedTitle": "Marcar la salida como aceptada",
+      "markAcceptedDescription": "Registre que {{name}} aceptó esta salida fuera de la aplicación. Su nombre y la nota se guardan con la decisión.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
+      "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
+      "markAcceptedSubmit": "Marcar como aceptado",
+      "markAcceptedSubmitting": "Guardando...",
+      "markAcceptedSuccess": "Salida marcada como aceptada",
+      "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
   },
   "holderEquipment": {

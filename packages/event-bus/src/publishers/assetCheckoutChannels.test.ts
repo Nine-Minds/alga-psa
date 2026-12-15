@@ -36,7 +36,7 @@ describe('asset checkout notification routing', () => {
     }
   );
 
-  it('delivers ASSET_CHECKIN_DUE to the global and email channels', async () => {
+  it('delivers ASSET_CHECKIN_DUE to the global, internal-notifications and email channels', async () => {
     await publishWorkflowEvent({
       eventType: 'ASSET_CHECKIN_DUE',
       payload: builtWorkflowPayload('ASSET_CHECKIN_DUE', {
@@ -56,6 +56,7 @@ describe('asset checkout notification routing', () => {
 
     expect(publish.mock.calls.map(([, options]) => options.channel ?? 'global')).toEqual([
       'global',
+      'internal-notifications',
       'emailservice::v7',
     ]);
   });

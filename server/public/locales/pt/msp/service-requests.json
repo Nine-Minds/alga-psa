@@ -105,7 +105,8 @@
         "text": "Instruções",
         "callout": "Nota em destaque",
         "divider": "Separador",
-        "rating": "Avaliação"
+        "rating": "Avaliação",
+        "equipment": "Equipamento"
       },
       "visibility": {
         "title": "Mostrar quando…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "Uma nota em uma escala, em emojis, estrelas ou números"
+      },
+      "equipment": {
+        "description": "Um dos ativos ou produtos solicitáveis do cliente"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Escolha {{minDate}} ou depois.",
         "maxDate": "Escolha {{maxDate}} ou antes.",
         "minSelected": "Escolha pelo menos {{minSelected}}.",
-        "maxSelected": "Escolha no máximo {{maxSelected}}."
+        "maxSelected": "Escolha no máximo {{maxSelected}}.",
+        "equipment": "Este item já não está disponível para pedido."
       }
     },
     "templates": {

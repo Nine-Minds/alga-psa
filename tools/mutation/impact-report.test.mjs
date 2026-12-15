@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { referenceTests, scoreMutations, summarize } from './impact-report.mjs';
+import { compareZones, referenceTests, scoreMutations, summarize } from './impact-report.mjs';
 
 const config = { testRunner: 'impact-reference', coverageAnalysis: 'off', disableBail: true, vitest: { related: false } };
 const clean = { a: ['one', 'two'], b: ['three'] };
@@ -33,4 +33,20 @@ test('rejects filtered reference runs and inconsistent attribution', () => {
   assert.throws(() => score([{ ...first, killedBy: [] }]), /attribution/);
   assert.throws(() => score([first, first]), /Duplicate/);
   assert.throws(() => score([{ ...first, status: 'Timeout' }]), /No completed/);
+});
+
+test('cross-zone comparison matches edits despite renumbering and credits only same-zone detection', () => {
+  const result = (zone, details) => ({ revision: 'fixture', zone, modules: [first.file], details });
+  const edit = (id, replacement, status, combined) => ({
+    file: first.file, id, status, replacement, mutatorName: 'ConditionalExpression',
+    location: { start: { line: 3, column: 4 }, end: { line: 3, column: 8 } },
+    failed: status === 'Killed' ? ['a'] : [], plans: { combined },
+  });
+  const utc = result('UTC', [edit('1', 'true', 'Survived', ['a']), edit('2', 'false', 'Killed', ['a'])]);
+  const east = result('Asia/Tokyo', [edit('1', 'false', 'Killed', ['a']), edit('2', 'true', 'Killed', ['b'])]);
+  assert.deepEqual(compareZones([utc, east]), [{ file: first.file, mutations: 2, killed: 2, caught: 1,
+    perZone: { UTC: 1, 'Asia/Tokyo': 2 } }]);
+  assert.throws(() => compareZones([utc, result('Asia/Tokyo', [east.details[0]])]), /Different mutations/);
+  assert.throws(() => compareZones([utc, { ...east, revision: 'stale' }]), /Revision changed/);
+  assert.throws(() => compareZones([utc, utc]), /Duplicate mutation zone/);
 });

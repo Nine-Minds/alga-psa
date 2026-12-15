@@ -25,6 +25,28 @@ vi.mock('swr', async (importOriginal) => {
   };
 });
 
+const featureFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: featureFlag.enabled, loading: false }),
+}));
+
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, label, checked, onCheckedChange, disabled }: any) => (
+    <label>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        checked={Boolean(checked)}
+        disabled={disabled}
+        onChange={(e) => onCheckedChange(e.target.checked)}
+      />
+      {label}
+    </label>
+  ),
+}));
+
 vi.mock('react-hot-toast', () => ({
   toast: {
     success: (...args: unknown[]) => mockToastSuccess(...args),
@@ -192,6 +214,7 @@ const CLIENT_ID = 'client-1';
 
 describe('CheckOutDialog (F019)', () => {
   beforeEach(() => {
+    featureFlag.enabled = false;
     mockCheckOutAsset.mockReset();
     mockGetAssetCheckoutSettings.mockReset();
     mockListAssets.mockReset();
@@ -855,6 +878,70 @@ describe('CheckOutDialog (F019)', () => {
       await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(checkbox()).toBeNull();
+    });
+  });
+
+  describe('requires-acceptance switch (S31 / F033)', () => {
+    const SWITCH_ID = 'asset-checkout-dialog-requires-acceptance';
+
+    it('is absent with the asset-checkout flag off, even for a contact holder', async () => {
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
+      expect(document.getElementById(SWITCH_ID)).toBeNull();
+    });
+
+    it('defaults from the tenant setting, shows only for contact and user holders, and is sent when on', async () => {
+      featureFlag.enabled = true;
+      mockGetAssetCheckoutSettings.mockResolvedValue({
+        ...(await mockGetAssetCheckoutSettings()),
+        default_requires_acceptance: true,
+      });
+      mockCheckOutAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1', state: 'open' }, previousCheckout: null });
+
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+
+      // Contact is the default kind: the switch appears, on by default from settings.
+      await waitFor(() => {
+        const input = document.getElementById(SWITCH_ID) as HTMLInputElement | null;
+        expect(input).not.toBeNull();
+        expect(input!.checked).toBe(true);
+      });
+
+      // Location and asset holders hide it.
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-location')!);
+      expect(document.getElementById(SWITCH_ID)).toBeNull();
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-asset')!);
+      expect(document.getElementById(SWITCH_ID)).toBeNull();
+
+      // User holder shows it again; submit sends requiresAcceptance.
+      fireEvent.click(document.getElementById('asset-checkout-dialog-kind-user')!);
+      expect((document.getElementById(SWITCH_ID) as HTMLInputElement).checked).toBe(true);
+      fireEvent.change(document.getElementById('asset-checkout-dialog-user-picker')!, { target: { value: 'user-active' } });
+      fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+      await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalledTimes(1));
+      expect(mockCheckOutAsset.mock.calls[0][2]).toMatchObject({ requiresAcceptance: true });
+
+      // Turning it off sends nothing for acceptance.
+      mockCheckOutAsset.mockClear();
+      fireEvent.click(document.getElementById(SWITCH_ID)!);
+      expect((document.getElementById(SWITCH_ID) as HTMLInputElement).checked).toBe(false);
+      fireEvent.click(document.getElementById('asset-checkout-dialog-submit')!);
+      await waitFor(() => expect(mockCheckOutAsset).toHaveBeenCalledTimes(1));
+      expect(mockCheckOutAsset.mock.calls[0][2]).not.toHaveProperty('requiresAcceptance');
+    });
+
+    it('defaults off when the tenant setting is off and is not offered on custom-confirm flows', async () => {
+      featureFlag.enabled = true;
+      render(<CheckOutDialog isOpen={true} onClose={vi.fn()} assetId={SELF_ASSET_ID} clientId={CLIENT_ID} />);
+      await waitFor(() => expect(document.getElementById(SWITCH_ID)).not.toBeNull());
+      expect((document.getElementById(SWITCH_ID) as HTMLInputElement).checked).toBe(false);
+      cleanup();
+
+      render(
+        <CheckOutDialog isOpen={true} onClose={vi.fn()} clientId={CLIENT_ID} onConfirm={vi.fn(async () => undefined)} />
+      );
+      await waitFor(() => expect(mockGetAssetCheckoutSettings).toHaveBeenCalled());
+      expect(document.getElementById(SWITCH_ID)).toBeNull();
     });
   });
 });

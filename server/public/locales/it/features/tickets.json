@@ -2433,7 +2433,9 @@
       "projectTasks": "Attività di progetto",
       "timeAndBilling": "Tempo e fatturazione",
       "useContactLocation": "Usa la sede del contatto",
-      "remote": "Remota"
+      "remote": "Remota",
+      "contactPhone": "Telefono del contatto",
+      "clientPhone": "Telefono del cliente"
     },
     "timeline": {
       "subtitle": "Risposte, tempo e modifiche di sistema in un unico posto",
@@ -3596,5 +3598,22 @@
     "loading": "Caricamento delle categorie...",
     "loadError": "Impossibile caricare le categorie. Riprova.",
     "retry": "Riprova"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Allegati:",
+    "providerLimit": "Non è stato possibile allegare alcuni file a causa dei limiti del provider email. Scaricali entro un’ora verificando l’indirizzo email che ha ricevuto questo messaggio. Non serve un account del portale clienti.",
+    "downloadPreamble": "Scarica gli allegati entro un’ora (verifica l’indirizzo email del destinatario; non serve un account del portale clienti):",
+    "download": {
+      "title": "Scarica l’allegato",
+      "verifyIntro": "Verifica il tuo indirizzo email per scaricare questo allegato. Non serve un account del portale clienti.",
+      "codeIntro": "Inserisci il codice a sei cifre inviato all’indirizzo email che ha ricevuto il link dell’allegato. Se il codice non arriva entro un minuto, apri di nuovo il link dalla tua email per richiederne un altro.",
+      "emailLabel": "Indirizzo email",
+      "codeLabel": "Codice ricevuto per email",
+      "sendCode": "Invia codice di verifica",
+      "submit": "Scarica",
+      "unavailable": "Il link dell’allegato non è valido, è scaduto oppure non è più disponibile.",
+      "codeEmailSubject": "Il tuo codice per scaricare l’allegato",
+      "codeEmailBody": "Il tuo codice per scaricare l’allegato è {{code}}. Scade tra dieci minuti. Se non l’hai richiesto, ignora questa email."
+    }
   }
 }

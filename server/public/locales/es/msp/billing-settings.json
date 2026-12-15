@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accesorio",
         "assetRoleConsumable": "Consumible",
         "assetRoleComponent": "Componente",
-        "assetRoleSerializedHint": "Las entregas de productos desde fondos de stock de cliente solo se admiten para productos no serializados."
+        "assetRoleSerializedHint": "Las entregas de productos desde fondos de stock de cliente solo se admiten para productos no serializados.",
+        "requestable": "Solicitable mediante solicitudes de servicio"
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"

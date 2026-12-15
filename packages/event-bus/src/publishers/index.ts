@@ -81,7 +81,10 @@ const INTERNAL_NOTIFICATION_EVENT_TYPES = new Set<Event['eventType']>([
   'APPOINTMENT_REQUEST_APPROVED',
   'APPOINTMENT_REQUEST_DECLINED',
   'APPOINTMENT_REQUEST_CANCELLED',
-  'CALENDAR_SHARE_GRANTED'
+  'CALENDAR_SHARE_GRANTED',
+  // Asset checkout in-app notifications (S31 / F042): decline and overdue go to the checking-out user.
+  'CHECKOUT_DECLINED',
+  'ASSET_CHECKIN_DUE'
 ]);
 
 /**

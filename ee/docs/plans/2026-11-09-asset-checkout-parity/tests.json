@@ -166,7 +166,7 @@
   {
     "id": "T018",
     "description": "Integration: decline keeps checkout open as declined, notifies the MSP user in-app; MSP mark-accepted and resend work",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F037",
@@ -278,7 +278,7 @@
   {
     "id": "T030",
     "description": "Playwright (portal + MSP): requestable asset offered in an Equipment service-request field; submitting creates a requested checkout that the MSP approves, opening it for the requester with source request",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F064",
       "F065",

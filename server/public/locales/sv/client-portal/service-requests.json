@@ -28,7 +28,14 @@
       "minDate": "Välj {{minDate}} eller senare.",
       "maxDate": "Välj {{maxDate}} eller tidigare.",
       "minSelected": "Välj minst {{minSelected}}.",
-      "maxSelected": "Välj högst {{maxSelected}}."
+      "maxSelected": "Välj högst {{maxSelected}}.",
+      "equipment": "Den här artikeln kan inte längre begäras."
+    },
+    "equipment": {
+      "none": "Inget är tillgängligt att begära.",
+      "available": "Tillgänglig",
+      "unavailable": "Inte tillgänglig",
+      "availableCount": "{{quantity}} tillgängliga"
     }
   },
   "myRequests": {

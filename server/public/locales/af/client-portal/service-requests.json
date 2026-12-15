@@ -28,7 +28,14 @@
       "minDate": "Kies {{minDate}} of ’n latere datum.",
       "maxDate": "Kies {{maxDate}} of ’n vroeëre datum.",
       "minSelected": "Kies minstens {{minSelected}}.",
-      "maxSelected": "Kies hoogstens {{maxSelected}}."
+      "maxSelected": "Kies hoogstens {{maxSelected}}.",
+      "equipment": "Hierdie item is nie meer beskikbaar om aan te vra nie."
+    },
+    "equipment": {
+      "none": "Niks is beskikbaar om aan te vra nie.",
+      "available": "Beskikbaar",
+      "unavailable": "Nie beskikbaar nie",
+      "availableCount": "{{quantity}} beskikbaar"
     }
   },
   "myRequests": {

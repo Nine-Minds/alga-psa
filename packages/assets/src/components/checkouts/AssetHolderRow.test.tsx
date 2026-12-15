@@ -6,6 +6,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'react-hot-toast';
 import type { AssetCheckoutRecord } from '@alga-psa/types';
 import { ClientDrawerContext, ContactDrawerContext } from '@alga-psa/ui';
 
@@ -14,6 +15,13 @@ const mockMutate = vi.fn();
 const mockApprove = vi.fn();
 const mockReject = vi.fn();
 const mockRequestCheckin = vi.fn();
+const mockResend = vi.fn();
+const mockMarkAccepted = vi.fn();
+const featureFlag = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: featureFlag.enabled, loading: false }),
+}));
 
 vi.mock('swr', async (importOriginal) => {
   const actual = await importOriginal<typeof import('swr')>();
@@ -30,6 +38,8 @@ vi.mock('../../actions/assetCheckoutActions', () => ({
   approveAssetCheckout: (...args: unknown[]) => mockApprove(...args),
   rejectAssetCheckout: (...args: unknown[]) => mockReject(...args),
   requestAssetCheckin: (...args: unknown[]) => mockRequestCheckin(...args),
+  resendAssetCheckoutAcceptance: (...args: unknown[]) => mockResend(...args),
+  markAssetCheckoutAccepted: (...args: unknown[]) => mockMarkAccepted(...args),
 }));
 
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -184,8 +194,11 @@ function renderRow(
 
 describe('AssetHolderRow & CheckoutHolderChip (F018)', () => {
   beforeEach(() => {
+    featureFlag.enabled = false;
     mockGetAssetCheckouts.mockReset();
     mockMutate.mockReset();
+    mockResend.mockReset();
+    mockMarkAccepted.mockReset();
   });
 
   afterEach(cleanup);
@@ -665,5 +678,86 @@ describe('AssetHolderRow requested checkouts and strict custody (S25 / F093)', (
       expect(document.getElementById('asset-holder-request-checkin-button')).toBeNull();
       expect(document.getElementById('asset-checkin-button')).not.toBeNull();
     });
+  });
+});
+
+describe('AssetHolderRow acceptance actions (S31 / F035)', () => {
+  const VIEWER_APPROVER = { user_id: 'u-9', can_approve: true, strict_custody: false };
+  const pending = () => makeCheckout({ acceptance_state: 'pending', acceptance_request_id: 'req-1' });
+
+  beforeEach(() => {
+    featureFlag.enabled = true;
+    mockMutate.mockReset();
+    mockResend.mockReset();
+    mockMarkAccepted.mockReset();
+  });
+
+  afterEach(cleanup);
+
+  const rowWith = (checkout: AssetCheckoutRecord, viewer: any = VIEWER_APPROVER) =>
+    renderRow({ openCheckoutOverride: checkout, pendingCheckoutOverride: null, viewerOverride: viewer });
+
+  it('shows the badge plus Resend and Mark accepted when acceptance is pending or declined', () => {
+    rowWith(pending());
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Acceptance pending');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).not.toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).not.toBeNull();
+    cleanup();
+
+    rowWith(makeCheckout({ acceptance_state: 'declined', acceptance_request_id: 'req-1' }));
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Declined');
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).not.toBeNull();
+  });
+
+  it('offers no actions once accepted or when acceptance is not required, and none to non-approvers', () => {
+    rowWith(makeCheckout({ acceptance_state: 'accepted', acceptance_request_id: 'req-1' }));
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Accepted');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    cleanup();
+
+    rowWith(makeCheckout());
+    expect(document.getElementById('asset-holder-acceptance-badge')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    cleanup();
+
+    rowWith(pending(), { ...VIEWER_APPROVER, can_approve: false });
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).toBeNull();
+  });
+
+  it('is unchanged with the flag off: badge stays, new actions are absent', () => {
+    featureFlag.enabled = false;
+    rowWith(pending());
+    expect(document.getElementById('asset-holder-acceptance-badge')?.textContent).toBe('Acceptance pending');
+    expect(document.getElementById('asset-holder-acceptance-resend-button')).toBeNull();
+    expect(document.getElementById('asset-holder-acceptance-mark-button')).toBeNull();
+  });
+
+  it('resends through the action and refreshes the asset cache', async () => {
+    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z' });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
+    await waitFor(() => expect(mockResend).toHaveBeenCalledWith('co-1'));
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    // Resend only issues a new link (no email), so the toast must not claim anything was sent.
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link issued');
+  });
+
+  it('requires a note to mark accepted, then submits it', async () => {
+    mockMarkAccepted.mockResolvedValue({ created: true });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-mark-button')!);
+
+    const submit = document.getElementById('asset-mark-accepted-dialog-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).toContain('Jane Doe');
+    expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).not.toContain(HOLDER_UUID);
+
+    fireEvent.change(document.getElementById('asset-mark-accepted-dialog-note')!, {
+      target: { value: 'Signed at the desk' },
+    });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(mockMarkAccepted).toHaveBeenCalledWith('co-1', 'Signed at the desk'));
   });
 });

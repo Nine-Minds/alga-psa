@@ -4,15 +4,20 @@ import React, { useState } from 'react';
 import useSWR from 'swr';
 import { ArrowLeftRight, LogIn, LogOut, Pencil } from 'lucide-react';
 import type { AssetCheckoutRecord, AssetCheckoutViewer } from '@alga-psa/types';
+import { toast } from 'react-hot-toast';
+import { useSWRConfig } from 'swr';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getAssetCheckouts } from '../../actions/assetCheckoutActions';
-import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
+import { getAssetCheckouts, resendAssetCheckoutAcceptance } from '../../actions/assetCheckoutActions';
+import { assetActionErrorMessage, isAssetActionError, unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext';
 import { CheckoutHolderChip } from './CheckoutHolderChip';
 import { CheckInDialog } from './CheckInDialog';
 import { CheckOutDialog } from './CheckOutDialog';
+import { MarkAcceptedDialog } from './MarkAcceptedDialog';
+import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
 import { EditExpectedCheckinDialog } from './EditExpectedCheckinDialog';
 import { RequestCheckinButton, RequestedCheckoutControls } from './CheckoutRequestControls';
 import {
@@ -65,6 +70,11 @@ export function AssetHolderRow({
   const [checkOutTransfer, setCheckOutTransfer] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [editDueOpen, setEditDueOpen] = useState(false);
+  const [markAcceptedOpen, setMarkAcceptedOpen] = useState(false);
+  const [resending, setResending] = useState(false);
+  const { mutate } = useSWRConfig();
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
 
   const shouldFetch = Boolean(assetId) && !sharedWorkspace && openCheckoutOverride === undefined;
   const { data } = useSWR(
@@ -104,6 +114,35 @@ export function AssetHolderRow({
   const canCloseOpenCheckout = custody === 'none' || custody === 'approver_checkin';
   const formattedDueDate = openCheckout ? formatExpectedCheckinDate(openCheckout.expected_checkin_at) : null;
   const acceptanceVariant = openCheckout ? acceptanceBadgeVariant(openCheckout.acceptance_state) : null;
+  // S31: Resend / Mark accepted need `asset_checkout:approve` (the actions' gate), so they show to approvers only.
+  const acceptanceActionable =
+    assetCheckoutEnabled
+    && canUpdate
+    && viewer?.can_approve === true
+    && openCheckout != null
+    && (openCheckout.acceptance_state === 'pending' || openCheckout.acceptance_state === 'declined');
+
+  const handleResend = async () => {
+    if (!openCheckout || resending) return;
+    setResending(true);
+    try {
+      const result = await resendAssetCheckoutAcceptance(openCheckout.checkout_id);
+      if (isAssetActionError(result)) {
+        toast.error(assetActionErrorMessage(result));
+        return;
+      }
+      toast.success(t('assetCheckouts.acceptanceControls.resendSuccess', { defaultValue: 'New acceptance link issued' }));
+      void mutate(matchAssetCacheKeys([assetId]));
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('assetCheckouts.acceptanceControls.resendFailed', { defaultValue: 'Failed to resend the acceptance request.' })
+      );
+    } finally {
+      setResending(false);
+    }
+  };
   const itemSummary = [assetName, assetTag].filter(Boolean).join(' · ') || undefined;
 
   return (
@@ -305,6 +344,32 @@ export function AssetHolderRow({
                     {acceptanceStateLabel(t, openCheckout.acceptance_state)}
                   </Badge>
                 ) : null}
+
+                {acceptanceActionable ? (
+                  <>
+                    <Button
+                      id="asset-holder-acceptance-resend-button"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-5 px-1.5 text-xs"
+                      disabled={resending}
+                      onClick={() => void handleResend()}
+                    >
+                      {t('assetCheckouts.acceptanceControls.resend', { defaultValue: 'Resend' })}
+                    </Button>
+                    <Button
+                      id="asset-holder-acceptance-mark-button"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-5 px-1.5 text-xs"
+                      onClick={() => setMarkAcceptedOpen(true)}
+                    >
+                      {t('assetCheckouts.acceptanceControls.markAccepted', { defaultValue: 'Mark accepted' })}
+                    </Button>
+                  </>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -348,6 +413,17 @@ export function AssetHolderRow({
               />
             </div>
           }
+        />
+      ) : null}
+
+      {acceptanceActionable && openCheckout ? (
+        <MarkAcceptedDialog
+          id="asset-mark-accepted-dialog"
+          isOpen={markAcceptedOpen}
+          onClose={() => setMarkAcceptedOpen(false)}
+          assetId={assetId}
+          checkoutId={openCheckout.checkout_id}
+          holderName={openCheckout.holder_name}
         />
       ) : null}
 

@@ -24,6 +24,8 @@ const setupSchedulesSource = [
 const middlewareSource = read('server/src/middleware.ts');
 const handlerSource = read('packages/jobs/src/lib/handlers/telephonyCallNotificationHandler.ts');
 const canonicalHandlerSource = read('packages/jobs/src/lib/handlers/telephonyCanonicalCallHandler.ts');
+const autoTicketPolicySource = read('packages/jobs/src/lib/handlers/telephonyAutoTicketPolicy.ts');
+const deferredAutoTicketSource = read('packages/jobs/src/lib/handlers/telephonyDeferredAutoTicketHandler.ts');
 
 describe('Telephony job wiring', () => {
   it('T036: the Temporal worker forwards the call notification back to the server', () => {
@@ -130,10 +132,35 @@ describe('Telephony job wiring', () => {
     expect(registerHandlersSource).toContain('YEASTAR_CALL_EVENT_JOB, YEASTAR_EXTENSION_REFRESH_JOB]');
   });
 
-  it('F012: the canonical-call handler reads the auto-ticket toggle from the ingesting provider', () => {
-    expect(canonicalHandlerSource).toContain("data.record.provider === 'yeastar'");
-    expect(canonicalHandlerSource).toContain('getYeastarProviderState(data.tenantId)');
-    expect(canonicalHandlerSource).toContain('getThreecxProviderState(data.tenantId)');
+  it('F012: the auto-ticket policy is read from the ingesting provider', () => {
+    // The selection moved into the shared policy module so the ingest tail and
+    // the deferred re-check answer the same question the same way; both must
+    // still pass the provider that actually ingested the call.
+    expect(canonicalHandlerSource).toContain(
+      'telephonyAutoTicketDeps(data.tenantId, data.record.provider)',
+    );
+    expect(autoTicketPolicySource).toContain("provider === 'yeastar'");
+    expect(autoTicketPolicySource).toContain('getYeastarProviderState(tenantId)');
+    expect(autoTicketPolicySource).toContain('getThreecxProviderState(tenantId)');
+    // Each provider's policy lives on its own row: a deferred Teams Phone call
+    // must not be re-checked against the 3CX row, which may not even exist.
+    expect(autoTicketPolicySource).toContain('provider === TEAMS_PHONE_PROVIDER');
+    expect(autoTicketPolicySource).toContain('getTeamsPhoneProviderState(tenantId)');
+  });
+
+  it('the per-call-kind policy reaches every provider, Teams Phone included', () => {
+    // Scope 7 is "separate options per provider": a Teams Phone tenant that
+    // ticks only "missed" must be obeyed, so its handler has to pass both the
+    // policy and the ingested call's direction to the shared tail.
+    expect(handlerSource).toContain('getAutoTicketCallKinds: async () =>');
+    expect(handlerSource).toContain('.autoTicketDirections ?? null');
+    expect(handlerSource).toContain('canonical.direction,');
+    expect(autoTicketPolicySource).toContain('getAutoTicketCallKinds:');
+  });
+
+  it('F012: the deferred re-check takes the provider from the stored call record', () => {
+    expect(deferredAutoTicketSource).toContain('telephonyAutoTicketDeps(data.tenantId, provider)');
+    expect(deferredAutoTicketSource).toContain('telephonyAutoTicketDeps(input.tenantId, record.provider)');
   });
 
   it('T226: the 3CX maintenance jobs are fanned out and scheduled', () => {
