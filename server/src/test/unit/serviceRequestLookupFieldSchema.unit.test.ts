@@ -20,14 +20,14 @@ const lookup = (extra: Record<string, unknown> = {}) => ({
 
 describe('unknown field types', () => {
   it('normalizer preserves an unknown type instead of coercing it to short-text', () => {
-    const { fields } = normalizeBasicFormSchema({ fields: [{ key: 'a', type: 'rating', label: 'Rating' }] });
-    expect(fields[0].type).toBe('rating');
+    const { fields } = normalizeBasicFormSchema({ fields: [{ key: 'a', type: 'hologram', label: 'Rating' }] });
+    expect(fields[0].type).toBe('hologram');
   });
 
   it('validation rejects it with the field label and position (the check is no longer dead)', () => {
-    const result = validateBasicFormSchema({ fields: [{ key: 'a', type: 'rating', label: 'Rating' }] });
+    const result = validateBasicFormSchema({ fields: [{ key: 'a', type: 'hologram', label: 'Rating' }] });
     expect(result.isValid).toBe(false);
-    expect(result.errors.join('\n')).toContain('Field #1 ("Rating") has unsupported type "rating"');
+    expect(result.errors.join('\n')).toContain('Field #1 ("Rating") has unsupported type "hologram"');
   });
 
   it('a missing type is the legacy plain-text field, not an unknown type', () => {
@@ -40,19 +40,22 @@ describe('unknown field types', () => {
   });
 
   it('re-saving a draft does not rewrite an unknown type', () => {
-    const once = normalizeBasicFormSchema({ fields: [{ key: 'a', type: 'rating', label: 'Rating' }] });
-    expect(normalizeBasicFormSchema(once).fields[0].type).toBe('rating');
+    const once = normalizeBasicFormSchema({ fields: [{ key: 'a', type: 'hologram', label: 'Rating' }] });
+    expect(normalizeBasicFormSchema(once).fields[0].type).toBe('hologram');
   });
 
   it('the registry says which types are unsupported; a missing type is not one', () => {
-    expect(isUnsupportedFieldType('rating')).toBe(true);
+    expect(isUnsupportedFieldType('hologram')).toBe(true);
     expect(isUnsupportedFieldType('lookup')).toBe(false);
+    // Types added beside the lookup are real types, never read as unsupported rows.
+    expect(isUnsupportedFieldType('rating')).toBe(false);
+    expect(isUnsupportedFieldType('equipment')).toBe(false);
     expect(isUnsupportedFieldType(undefined)).toBe(false);
   });
 
   it('static defaults skip an unknown type rather than treating it as text', () => {
     expect(
-      resolveStaticDefaultValues({ fields: [{ key: 'a', type: 'rating', label: 'A', defaultValue: 'x' }] })
+      resolveStaticDefaultValues({ fields: [{ key: 'a', type: 'hologram', label: 'A', defaultValue: 'x' }] })
     ).toEqual({});
   });
 });
@@ -160,7 +163,7 @@ describe('submission required check vs unsupported published types', () => {
   const formSchema = {
     fields: [
       { key: 'summary', type: 'short-text', label: 'Summary', required: true },
-      { key: 'satisfaction', type: 'rating', label: 'Satisfaction score', required: true },
+      { key: 'satisfaction', type: 'hologram', label: 'Satisfaction score', required: true },
       { key: 'untyped', label: 'Untyped', required: true },
     ],
   };
