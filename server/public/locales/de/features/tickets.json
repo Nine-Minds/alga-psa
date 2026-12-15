@@ -2586,7 +2586,8 @@
       "schedule": "Zeitplan",
       "behaviour": "Verhalten",
       "overrides": "Überschreibungen für diesen Zeitplan",
-      "dispatch": "Disposition"
+      "dispatch": "Disposition",
+      "assets": "Assets"
     },
     "fields": {
       "board": "Board",
@@ -2620,7 +2621,9 @@
       "empty": "Es wurde noch nichts erstellt.",
       "reasons": {
         "clientInactive": "Der Kunde war inaktiv",
-        "previousOpen": "Ticket {{number}} aus dem vorherigen Zyklus ist noch offen"
+        "previousOpen": "Ticket {{number}} aus dem vorherigen Zyklus ist noch offen",
+        "noMatchingAssets": "Kein Gerät entsprach der Asset-Regel dieses Kunden",
+        "invalidAssetRule": "Die Asset-Regel konnte nicht gelesen werden; bearbeiten Sie die Assets des Zeitplans: {{detail}}"
       },
       "status": {
         "created": "Erstellt",
@@ -2809,6 +2812,58 @@
     },
     "overridesSection": {
       "intro": "Lassen Sie eine Gruppe ausgeschaltet, um die Vorlage zu verwenden. Jeder Kunde kann diese erneut überschreiben."
+    },
+    "assetRule": {
+      "intro": "Die eigene Asset-Liste jedes Kunden wird immer verknüpft. Eine Regel ergänzt die Geräte, die auf sie zutreffen, ermittelt für diesen Kunden beim Erstellen des Tickets — zum Beispiel die Geräte mit ausstehenden Updates für ein monatliches Patch-Review-Ticket. Inaktive oder ausgemusterte Geräte werden nie erfasst.",
+      "enable": "Assets per Regel verknüpfen",
+      "enableHelp": "Ohne aktivierte Bedingung wird jedes im Einsatz befindliche Gerät des Kunden verknüpft (bis zu 500).",
+      "allMustHold": "Jede aktivierte Bedingung muss zutreffen, damit ein Gerät verknüpft wird. Ein Gerät, das zu einer Bedingung nichts meldet, erfüllt sie nie.",
+      "skipWhenNone": "Zyklus überspringen, wenn kein Gerät zutrifft",
+      "skipWhenNoneHelp": "Der Zyklus wird als übersprungen vermerkt, statt ein Ticket ohne Arbeitsinhalt zu erstellen.",
+      "antivirusHelp": "Groß- und Kleinschreibung spielt keine Rolle. AlgaPSA speichert {{known}}; meldet ein Anbieter eine eigene Bezeichnung, wird sie unverändert gespeichert.",
+      "conditions": {
+        "pendingPatches": "Ausstehende Patches, mindestens",
+        "notSeenForDays": "Seit mehr als (Tagen) nicht vom RMM gesehen",
+        "lastRebootOlderThanDays": "Letzter Neustart älter als (Tage)",
+        "warrantyEndsWithinDays": "Garantie endet innerhalb von (Tagen)",
+        "diskUtilization": "Speicherbelegung, mindestens (%)",
+        "failedPatches": "Fehlgeschlagene Patches",
+        "agentStatus": "Status des RMM-Agenten",
+        "antivirusStatus": "Virenschutzstatus ist",
+        "assetTypes": "Nur diese Asset-Typen",
+        "rmmManaged": "Nur Geräte mit RMM-Agent"
+      },
+      "failedPatches": {
+        "some": "Meldet fehlgeschlagene Patches",
+        "none": "Meldet null fehlgeschlagene Patches"
+      },
+      "rmmManaged": {
+        "managed": "Nur per RMM verwaltete Geräte",
+        "unmanaged": "Nur Geräte ohne RMM-Agent"
+      },
+      "preview": {
+        "heading": "Geräte, auf die die Asset-Regel jetzt zutrifft",
+        "note": "Wird für jeden Kunden beim Erstellen seines Tickets erneut ermittelt; verknüpft wird dann unter Umständen etwas anderes. Sie sehen nur Geräte, die Sie lesen dürfen.",
+        "loading": "Zutreffende Geräte werden gezählt …",
+        "count": "Derzeit zutreffende Geräte: {{total}}",
+        "countTruncated": "Derzeit zutreffende Geräte: mehr als {{limit}}",
+        "none": "Derzeit trifft kein Gerät zu"
+      },
+      "summary": {
+        "pendingPatches": "ausstehende Patches: {{value}}",
+        "failedPatches": "fehlgeschlagene Patches: {{value}}",
+        "agentStatus": "Agent: {{status}}",
+        "lastSeen": "zuletzt gesehen: {{date}}",
+        "lastReboot": "letzter Neustart: {{date}}",
+        "warrantyEnds": "Garantie endet: {{date}}",
+        "diskUse": "Speicherbelegung: {{percent}} %",
+        "antivirusStatus": "Virenschutz: {{status}}"
+      },
+      "comment": {
+        "heading": "Von der Asset-Regel dieses Zeitplans erfasste Geräte: {{total}}",
+        "moreLines": "und {{total}} weitere, die mit diesem Ticket verknüpft sind",
+        "truncated": "Es trafen mehr Geräte zu, als ein Ticket verknüpfen kann ({{cap}}); grenzen Sie die Regel ein, wenn die übrigen ebenfalls Arbeit benötigen."
+      }
     }
   },
   "stopwatch": {

@@ -2586,7 +2586,8 @@
       "schedule": "Schema",
       "behaviour": "Beteende",
       "overrides": "Åsidosättanden för det här schemat",
-      "dispatch": "Tilldelning"
+      "dispatch": "Tilldelning",
+      "assets": "Tillgångar"
     },
     "fields": {
       "board": "Tavla",
@@ -2620,7 +2621,9 @@
       "empty": "Inget har genererats ännu.",
       "reasons": {
         "clientInactive": "Kunden var inaktiv",
-        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet"
+        "previousOpen": "Ärende {{number}} från föregående tillfälle är fortfarande öppet",
+        "noMatchingAssets": "Ingen enhet matchade tillgångsregeln för den här kunden",
+        "invalidAssetRule": "Tillgångsregeln gick inte att läsa; redigera schemats tillgångar: {{detail}}"
       },
       "status": {
         "created": "Skapat",
@@ -2809,6 +2812,58 @@
     },
     "overridesSection": {
       "intro": "Lämna en grupp avstängd för att använda mallen. Varje kund kan åsidosätta dem igen."
+    },
+    "assetRule": {
+      "intro": "Varje kunds egen tillgångslista kopplas alltid. En regel lägger till de enheter som uppfyller den, framräknade för den kunden när ärendet skapas — till exempel enheterna med väntande uppdateringar, för ett månatligt ärende om patchgenomgång. Inaktiva eller utrangerade enheter matchar aldrig.",
+      "enable": "Koppla tillgångar med en regel",
+      "enableHelp": "Utan något villkor påslaget kopplas varje enhet i drift hos kunden (upp till 500).",
+      "allMustHold": "Varje villkor du slår på måste vara uppfyllt för att en enhet ska kopplas. En enhet som inte rapporterar något för ett villkor uppfyller det aldrig.",
+      "skipWhenNone": "Hoppa över tillfället när ingen enhet matchar",
+      "skipWhenNoneHelp": "Tillfället noteras som överhoppat i stället för att skapa ett ärende utan något att arbeta med.",
+      "antivirusHelp": "Matchningen bryr sig inte om versaler. AlgaPSA lagrar {{known}}, men rapporterar en leverantör sitt eget ord sparas det precis som det kom in.",
+      "conditions": {
+        "pendingPatches": "Väntande patchar, minst",
+        "notSeenForDays": "Inte sedd av RMM på mer än (dagar)",
+        "lastRebootOlderThanDays": "Senaste omstart äldre än (dagar)",
+        "warrantyEndsWithinDays": "Garantin löper ut inom (dagar)",
+        "diskUtilization": "Diskanvändning, minst (%)",
+        "failedPatches": "Misslyckade patchar",
+        "agentStatus": "RMM-agentens status",
+        "antivirusStatus": "Antivirusstatusen är",
+        "assetTypes": "Endast dessa tillgångstyper",
+        "rmmManaged": "Endast enheter med RMM-agent"
+      },
+      "failedPatches": {
+        "some": "Rapporterar misslyckade patchar",
+        "none": "Rapporterar noll misslyckade patchar"
+      },
+      "rmmManaged": {
+        "managed": "Endast RMM-hanterade enheter",
+        "unmanaged": "Endast enheter utan RMM-agent"
+      },
+      "preview": {
+        "heading": "Enheter som matchar tillgångsregeln nu",
+        "note": "Räknas fram på nytt för varje kund när kundens ärende skapas, så det som kopplas då kan skilja sig. Du ser bara enheter du får läsa.",
+        "loading": "Räknar matchande enheter …",
+        "count": "Enheter som matchar nu: {{total}}",
+        "countTruncated": "Enheter som matchar nu: fler än {{limit}}",
+        "none": "Ingen enhet matchar nu"
+      },
+      "summary": {
+        "pendingPatches": "väntande patchar: {{value}}",
+        "failedPatches": "misslyckade patchar: {{value}}",
+        "agentStatus": "agentstatus: {{status}}",
+        "lastSeen": "senast sedd: {{date}}",
+        "lastReboot": "senaste omstart: {{date}}",
+        "warrantyEnds": "garantin löper ut: {{date}}",
+        "diskUse": "diskanvändning: {{percent}} %",
+        "antivirusStatus": "antivirusstatus: {{status}}"
+      },
+      "comment": {
+        "heading": "Enheter som schemats tillgångsregel valde ut: {{total}}",
+        "moreLines": "och {{total}} till kopplade till det här ärendet",
+        "truncated": "Fler enheter matchade än ett ärende kopplar ({{cap}}); snäva in regeln om även de övriga behöver åtgärd."
+      }
     }
   },
   "stopwatch": {

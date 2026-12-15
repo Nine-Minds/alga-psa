@@ -2732,7 +2732,8 @@
       "schedule": "Pianificazione",
       "behaviour": "Comportamento",
       "overrides": "Sostituzioni per questa pianificazione",
-      "dispatch": "Assegnazione"
+      "dispatch": "Assegnazione",
+      "assets": "Asset"
     },
     "fields": {
       "board": "Bacheca",
@@ -2766,7 +2767,9 @@
       "empty": "Non è stato ancora generato nulla.",
       "reasons": {
         "clientInactive": "Il cliente era inattivo",
-        "previousOpen": "Il ticket {{number}} dell'occorrenza precedente è ancora aperto"
+        "previousOpen": "Il ticket {{number}} dell'occorrenza precedente è ancora aperto",
+        "noMatchingAssets": "Nessun dispositivo corrispondeva alla regola degli asset di questo cliente",
+        "invalidAssetRule": "Non è stato possibile leggere la regola degli asset; modifica gli asset della pianificazione: {{detail}}"
       },
       "status": {
         "created": "Creato",
@@ -2955,6 +2958,58 @@
     },
     "overridesSection": {
       "intro": "Lascia disattivato un gruppo per usare il modello. Ogni cliente può sostituirli di nuovo."
+    },
+    "assetRule": {
+      "intro": "L'elenco di asset di ogni cliente viene sempre collegato. Una regola aggiunge i dispositivi che la soddisfano, calcolati per quel cliente al momento della creazione del ticket: per esempio i dispositivi con aggiornamenti in attesa, per un ticket mensile di revisione delle patch. I dispositivi inattivi o dismessi non vengono mai selezionati.",
+      "enable": "Collega gli asset con una regola",
+      "enableHelp": "Senza alcuna condizione attiva viene collegato ogni dispositivo in servizio del cliente (fino a 500).",
+      "allMustHold": "Ogni condizione che attivi deve essere soddisfatta perché un dispositivo venga collegato. Un dispositivo che non riporta nulla per una condizione non la soddisfa mai.",
+      "skipWhenNone": "Salta l'occorrenza quando nessun dispositivo corrisponde",
+      "skipWhenNoneHelp": "L'occorrenza viene registrata come saltata invece di creare un ticket senza nulla su cui lavorare.",
+      "antivirusHelp": "La corrispondenza ignora maiuscole e minuscole. AlgaPSA memorizza {{known}}, ma se un fornitore riporta un proprio termine questo viene memorizzato così com'è arrivato.",
+      "conditions": {
+        "pendingPatches": "Patch in attesa, almeno",
+        "notSeenForDays": "Non visto dall'RMM da più di (giorni)",
+        "lastRebootOlderThanDays": "Ultimo riavvio più vecchio di (giorni)",
+        "warrantyEndsWithinDays": "La garanzia termina entro (giorni)",
+        "diskUtilization": "Utilizzo del disco, almeno (%)",
+        "failedPatches": "Patch non riuscite",
+        "agentStatus": "Stato dell'agente RMM",
+        "antivirusStatus": "Lo stato dell'antivirus è",
+        "assetTypes": "Solo questi tipi di asset",
+        "rmmManaged": "Solo dispositivi con agente RMM"
+      },
+      "failedPatches": {
+        "some": "Riporta patch non riuscite",
+        "none": "Riporta zero patch non riuscite"
+      },
+      "rmmManaged": {
+        "managed": "Solo dispositivi gestiti via RMM",
+        "unmanaged": "Solo dispositivi senza agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivi che ora soddisfano la regola degli asset",
+        "note": "Viene ricalcolato per ogni cliente quando viene creato il suo ticket, quindi ciò che verrà collegato allora può essere diverso. Vedi solo i dispositivi che puoi leggere.",
+        "loading": "Conteggio dei dispositivi corrispondenti…",
+        "count": "Dispositivi che corrispondono ora: {{total}}",
+        "countTruncated": "Dispositivi che corrispondono ora: più di {{limit}}",
+        "none": "Ora non corrisponde nessun dispositivo"
+      },
+      "summary": {
+        "pendingPatches": "patch in attesa: {{value}}",
+        "failedPatches": "patch non riuscite: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto l'ultima volta: {{date}}",
+        "lastReboot": "ultimo riavvio: {{date}}",
+        "warrantyEnds": "fine garanzia: {{date}}",
+        "diskUse": "utilizzo del disco: {{percent}}%",
+        "antivirusStatus": "stato antivirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivi selezionati dalla regola degli asset di questa pianificazione: {{total}}",
+        "moreLines": "e altri {{total}} collegati a questo ticket",
+        "truncated": "Hanno corrisposto più dispositivi di quanti un ticket possa collegarne ({{cap}}); restringi la regola se anche gli altri richiedono lavoro."
+      }
     }
   },
   "stopwatch": {

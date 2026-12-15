@@ -2732,7 +2732,8 @@
       "schedule": "Schedule",
       "behaviour": "Behaviour",
       "overrides": "Overrides for this schedule",
-      "dispatch": "Dispatch"
+      "dispatch": "Dispatch",
+      "assets": "Assets"
     },
     "fields": {
       "board": "Board",
@@ -2766,7 +2767,9 @@
       "empty": "Nothing has been generated yet.",
       "reasons": {
         "clientInactive": "The client was inactive",
-        "previousOpen": "Ticket {{number}} from the previous occurrence is still open"
+        "previousOpen": "Ticket {{number}} from the previous occurrence is still open",
+        "noMatchingAssets": "No device matched the asset rule for this client",
+        "invalidAssetRule": "The asset rule could not be read; edit the schedule's assets: {{detail}}"
       },
       "status": {
         "created": "Created",
@@ -2955,6 +2958,58 @@
     },
     "overridesSection": {
       "intro": "Leave a group off to use the template. Each client can override these again."
+    },
+    "assetRule": {
+      "intro": "Each client's own asset list is always linked. A rule adds the devices matching it, worked out for that client when the ticket is created — for example the devices with updates waiting, for a monthly patch-review ticket. Devices that are inactive or retired are never matched.",
+      "enable": "Link assets by rule",
+      "enableHelp": "With no condition turned on, every in-service device of the client is linked (up to 500).",
+      "allMustHold": "Every condition you turn on must hold for a device to be linked. A device that reports nothing for a condition never matches it.",
+      "skipWhenNone": "Skip the occurrence when no device matches",
+      "skipWhenNoneHelp": "The occurrence is recorded as skipped instead of creating a ticket with nothing to work on.",
+      "antivirusHelp": "Matched without regard to case. AlgaPSA stores {{known}}, but a provider that reports its own word is stored as it arrived.",
+      "conditions": {
+        "pendingPatches": "Pending patches, at least",
+        "notSeenForDays": "Not seen by the RMM for more than (days)",
+        "lastRebootOlderThanDays": "Last reboot older than (days)",
+        "warrantyEndsWithinDays": "Warranty ends within (days)",
+        "diskUtilization": "Disk use, at least (%)",
+        "failedPatches": "Failed patches",
+        "agentStatus": "RMM agent status",
+        "antivirusStatus": "Antivirus status is",
+        "assetTypes": "Only these asset types",
+        "rmmManaged": "Only devices with an RMM agent"
+      },
+      "failedPatches": {
+        "some": "Reports failed patches",
+        "none": "Reports zero failed patches"
+      },
+      "rmmManaged": {
+        "managed": "RMM-managed devices only",
+        "unmanaged": "Devices without an RMM agent only"
+      },
+      "preview": {
+        "heading": "Devices the asset rule matches now",
+        "note": "Worked out again for each client when its ticket is created, so what is linked then can differ. You only see devices you may read.",
+        "loading": "Counting matching devices…",
+        "count": "Devices matching now: {{total}}",
+        "countTruncated": "Devices matching now: more than {{limit}}",
+        "none": "No device matches now"
+      },
+      "summary": {
+        "pendingPatches": "pending patches: {{value}}",
+        "failedPatches": "failed patches: {{value}}",
+        "agentStatus": "agent: {{status}}",
+        "lastSeen": "last seen: {{date}}",
+        "lastReboot": "last reboot: {{date}}",
+        "warrantyEnds": "warranty ends: {{date}}",
+        "diskUse": "disk use: {{percent}}%",
+        "antivirusStatus": "antivirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Devices matched by this schedule's asset rule: {{total}}",
+        "moreLines": "and {{total}} more linked to this ticket",
+        "truncated": "More devices matched than one ticket links ({{cap}}); narrow the rule if the rest also need work."
+      }
     }
   },
   "stopwatch": {

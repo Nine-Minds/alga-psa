@@ -2742,7 +2742,8 @@
       "schedule": "Harmonogram",
       "behaviour": "Zachowanie",
       "overrides": "Nadpisania dla tego harmonogramu",
-      "dispatch": "Przydział"
+      "dispatch": "Przydział",
+      "assets": "Zasoby"
     },
     "fields": {
       "board": "Tablica",
@@ -2776,7 +2777,9 @@
       "empty": "Nic jeszcze nie zostało wygenerowane.",
       "reasons": {
         "clientInactive": "Klient był nieaktywny",
-        "previousOpen": "Zgłoszenie {{number}} z poprzedniego wystąpienia jest nadal otwarte"
+        "previousOpen": "Zgłoszenie {{number}} z poprzedniego wystąpienia jest nadal otwarte",
+        "noMatchingAssets": "Żadne urządzenie nie spełniło reguły zasobów tego klienta",
+        "invalidAssetRule": "Nie udało się odczytać reguły zasobów; edytuj zasoby harmonogramu: {{detail}}"
       },
       "status": {
         "created": "Utworzono",
@@ -2965,6 +2968,58 @@
     },
     "overridesSection": {
       "intro": "Pozostaw grupę wyłączoną, aby użyć szablonu. Każdy klient może je ponownie nadpisać."
+    },
+    "assetRule": {
+      "intro": "Własna lista zasobów każdego klienta jest zawsze powiązana. Reguła dodaje urządzenia, które ją spełniają, ustalane dla danego klienta w chwili tworzenia zgłoszenia — na przykład urządzenia z oczekującymi aktualizacjami dla comiesięcznego zgłoszenia przeglądu poprawek. Urządzenia nieaktywne lub wycofane nigdy nie są wybierane.",
+      "enable": "Powiąż zasoby według reguły",
+      "enableHelp": "Bez włączonego warunku powiązane zostaje każde używane urządzenie klienta (do 500).",
+      "allMustHold": "Każdy włączony warunek musi być spełniony, aby urządzenie zostało powiązane. Urządzenie, które nic nie raportuje dla danego warunku, nigdy go nie spełnia.",
+      "skipWhenNone": "Pomiń wystąpienie, gdy żadne urządzenie nie spełnia reguły",
+      "skipWhenNoneHelp": "Wystąpienie zostaje zapisane jako pominięte zamiast tworzyć zgłoszenie bez pracy do wykonania.",
+      "antivirusHelp": "Dopasowanie nie rozróżnia wielkości liter. AlgaPSA przechowuje {{known}}, ale jeśli dostawca raportuje własne określenie, zostaje ono zapisane w nadesłanej postaci.",
+      "conditions": {
+        "pendingPatches": "Oczekujące poprawki, co najmniej",
+        "notSeenForDays": "Niewidziane przez RMM dłużej niż (dni)",
+        "lastRebootOlderThanDays": "Ostatni restart starszy niż (dni)",
+        "warrantyEndsWithinDays": "Gwarancja kończy się w ciągu (dni)",
+        "diskUtilization": "Zajętość dysku, co najmniej (%)",
+        "failedPatches": "Nieudane poprawki",
+        "agentStatus": "Status agenta RMM",
+        "antivirusStatus": "Status antywirusa to",
+        "assetTypes": "Tylko te typy zasobów",
+        "rmmManaged": "Tylko urządzenia z agentem RMM"
+      },
+      "failedPatches": {
+        "some": "Raportuje nieudane poprawki",
+        "none": "Raportuje zero nieudanych poprawek"
+      },
+      "rmmManaged": {
+        "managed": "Tylko urządzenia zarządzane przez RMM",
+        "unmanaged": "Tylko urządzenia bez agenta RMM"
+      },
+      "preview": {
+        "heading": "Urządzenia spełniające regułę zasobów w tej chwili",
+        "note": "Ustalane ponownie dla każdego klienta w chwili tworzenia jego zgłoszenia, więc powiązane wtedy urządzenia mogą być inne. Widoczne są tylko urządzenia, które wolno odczytać.",
+        "loading": "Liczenie pasujących urządzeń…",
+        "count": "Urządzenia pasujące teraz: {{total}}",
+        "countTruncated": "Urządzenia pasujące teraz: więcej niż {{limit}}",
+        "none": "Teraz nie pasuje żadne urządzenie"
+      },
+      "summary": {
+        "pendingPatches": "oczekujące poprawki: {{value}}",
+        "failedPatches": "nieudane poprawki: {{value}}",
+        "agentStatus": "status agenta: {{status}}",
+        "lastSeen": "ostatnio widziane: {{date}}",
+        "lastReboot": "ostatni restart: {{date}}",
+        "warrantyEnds": "koniec gwarancji: {{date}}",
+        "diskUse": "zajętość dysku: {{percent}}%",
+        "antivirusStatus": "antywirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Urządzenia wybrane przez regułę zasobów tego harmonogramu: {{total}}",
+        "moreLines": "oraz {{total}} więcej powiązanych z tym zgłoszeniem",
+        "truncated": "Dopasowano więcej urządzeń, niż jedno zgłoszenie może powiązać ({{cap}}); zawęź regułę, jeśli pozostałe także wymagają pracy."
+      }
     }
   },
   "stopwatch": {

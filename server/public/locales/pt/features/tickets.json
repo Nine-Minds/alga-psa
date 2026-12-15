@@ -2732,7 +2732,8 @@
       "schedule": "Agendamento",
       "behaviour": "Comportamento",
       "overrides": "Substituições para este agendamento",
-      "dispatch": "Despacho"
+      "dispatch": "Despacho",
+      "assets": "Ativos"
     },
     "fields": {
       "board": "Quadro",
@@ -2766,7 +2767,9 @@
       "empty": "Nada foi gerado ainda.",
       "reasons": {
         "clientInactive": "O cliente estava inativo",
-        "previousOpen": "O ticket {{number}} da ocorrência anterior ainda está aberto"
+        "previousOpen": "O ticket {{number}} da ocorrência anterior ainda está aberto",
+        "noMatchingAssets": "Nenhum dispositivo correspondeu à regra de ativos deste cliente",
+        "invalidAssetRule": "Não foi possível ler a regra de ativos; edite os ativos da agenda: {{detail}}"
       },
       "status": {
         "created": "Criado",
@@ -2955,6 +2958,58 @@
     },
     "overridesSection": {
       "intro": "Deixe um grupo desativado para usar o modelo. Cada cliente pode substituí-los novamente."
+    },
+    "assetRule": {
+      "intro": "A lista de ativos de cada cliente é sempre vinculada. Uma regra acrescenta os dispositivos que a atendem, apurados para aquele cliente quando o ticket é criado — por exemplo, os dispositivos com atualizações pendentes, para um ticket mensal de revisão de patches. Dispositivos inativos ou desativados nunca são selecionados.",
+      "enable": "Vincular ativos por regra",
+      "enableHelp": "Sem nenhuma condição ativada, cada dispositivo em serviço do cliente é vinculado (até 500).",
+      "allMustHold": "Cada condição ativada precisa ser atendida para que um dispositivo seja vinculado. Um dispositivo que nada informa sobre uma condição nunca a atende.",
+      "skipWhenNone": "Pular a ocorrência quando nenhum dispositivo corresponder",
+      "skipWhenNoneHelp": "A ocorrência é registrada como pulada em vez de criar um ticket sem nada a tratar.",
+      "antivirusHelp": "A correspondência ignora maiúsculas e minúsculas. O AlgaPSA armazena {{known}}, mas se um provedor informa o próprio termo, ele é gravado como chegou.",
+      "conditions": {
+        "pendingPatches": "Patches pendentes, no mínimo",
+        "notSeenForDays": "Sem ser visto pelo RMM há mais de (dias)",
+        "lastRebootOlderThanDays": "Última reinicialização anterior a (dias)",
+        "warrantyEndsWithinDays": "A garantia termina em até (dias)",
+        "diskUtilization": "Uso de disco, no mínimo (%)",
+        "failedPatches": "Patches com falha",
+        "agentStatus": "Status do agente RMM",
+        "antivirusStatus": "O status do antivírus é",
+        "assetTypes": "Apenas estes tipos de ativo",
+        "rmmManaged": "Apenas dispositivos com agente RMM"
+      },
+      "failedPatches": {
+        "some": "Informa patches com falha",
+        "none": "Informa zero patches com falha"
+      },
+      "rmmManaged": {
+        "managed": "Apenas dispositivos gerenciados por RMM",
+        "unmanaged": "Apenas dispositivos sem agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivos que atendem à regra de ativos agora",
+        "note": "Apurado novamente para cada cliente quando o ticket dele é criado, então o que for vinculado na hora pode ser diferente. Você só vê dispositivos que pode ler.",
+        "loading": "Contando dispositivos correspondentes…",
+        "count": "Dispositivos correspondentes agora: {{total}}",
+        "countTruncated": "Dispositivos correspondentes agora: mais de {{limit}}",
+        "none": "Nenhum dispositivo corresponde agora"
+      },
+      "summary": {
+        "pendingPatches": "patches pendentes: {{value}}",
+        "failedPatches": "patches com falha: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto pela última vez: {{date}}",
+        "lastReboot": "última reinicialização: {{date}}",
+        "warrantyEnds": "fim da garantia: {{date}}",
+        "diskUse": "uso de disco: {{percent}}%",
+        "antivirusStatus": "antivírus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivos selecionados pela regra de ativos desta agenda: {{total}}",
+        "moreLines": "e mais {{total}} vinculados a este ticket",
+        "truncated": "Corresponderam mais dispositivos do que um ticket vincula ({{cap}}); restrinja a regra se os demais também precisarem de trabalho."
+      }
     }
   },
   "stopwatch": {

@@ -2732,7 +2732,8 @@
       "schedule": "Programación",
       "behaviour": "Comportamiento",
       "overrides": "Anulaciones para esta programación",
-      "dispatch": "Despacho"
+      "dispatch": "Despacho",
+      "assets": "Activos"
     },
     "fields": {
       "board": "Tablero",
@@ -2766,7 +2767,9 @@
       "empty": "Aún no se ha generado nada.",
       "reasons": {
         "clientInactive": "El cliente estaba inactivo",
-        "previousOpen": "El ticket {{number}} de la ocurrencia anterior sigue abierto"
+        "previousOpen": "El ticket {{number}} de la ocurrencia anterior sigue abierto",
+        "noMatchingAssets": "Ningún dispositivo coincidió con la regla de activos de este cliente",
+        "invalidAssetRule": "No se pudo leer la regla de activos; edite los activos del calendario: {{detail}}"
       },
       "status": {
         "created": "Creado",
@@ -2955,6 +2958,58 @@
     },
     "overridesSection": {
       "intro": "Deje un grupo desactivado para usar la plantilla. Cada cliente puede anularlos de nuevo."
+    },
+    "assetRule": {
+      "intro": "La lista de activos de cada cliente siempre se vincula. Una regla agrega los dispositivos que coinciden con ella, calculados para ese cliente cuando se crea el ticket; por ejemplo, los dispositivos con actualizaciones pendientes para un ticket mensual de revisión de parches. Los dispositivos inactivos o retirados nunca coinciden.",
+      "enable": "Vincular activos mediante una regla",
+      "enableHelp": "Sin ninguna condición activada se vincula cada dispositivo en servicio del cliente (hasta 500).",
+      "allMustHold": "Cada condición que active debe cumplirse para que un dispositivo se vincule. Un dispositivo que no informa nada sobre una condición nunca la cumple.",
+      "skipWhenNone": "Omitir la ocurrencia cuando ningún dispositivo coincide",
+      "skipWhenNoneHelp": "La ocurrencia se registra como omitida en lugar de crear un ticket sin nada en que trabajar.",
+      "antivirusHelp": "La coincidencia no distingue mayúsculas de minúsculas. AlgaPSA almacena {{known}}, pero si un proveedor informa su propia palabra se guarda tal como llegó.",
+      "conditions": {
+        "pendingPatches": "Parches pendientes, al menos",
+        "notSeenForDays": "Sin ser visto por el RMM durante más de (días)",
+        "lastRebootOlderThanDays": "Último reinicio anterior a (días)",
+        "warrantyEndsWithinDays": "La garantía termina dentro de (días)",
+        "diskUtilization": "Uso de disco, al menos (%)",
+        "failedPatches": "Parches fallidos",
+        "agentStatus": "Estado del agente RMM",
+        "antivirusStatus": "El estado del antivirus es",
+        "assetTypes": "Solo estos tipos de activo",
+        "rmmManaged": "Solo dispositivos con agente RMM"
+      },
+      "failedPatches": {
+        "some": "Informa parches fallidos",
+        "none": "Informa cero parches fallidos"
+      },
+      "rmmManaged": {
+        "managed": "Solo dispositivos administrados por RMM",
+        "unmanaged": "Solo dispositivos sin agente RMM"
+      },
+      "preview": {
+        "heading": "Dispositivos que coinciden ahora con la regla de activos",
+        "note": "Se vuelve a calcular para cada cliente cuando se crea su ticket, así que lo que se vincule entonces puede variar. Solo ve los dispositivos que puede leer.",
+        "loading": "Contando dispositivos coincidentes…",
+        "count": "Dispositivos que coinciden ahora: {{total}}",
+        "countTruncated": "Dispositivos que coinciden ahora: más de {{limit}}",
+        "none": "Ningún dispositivo coincide ahora"
+      },
+      "summary": {
+        "pendingPatches": "parches pendientes: {{value}}",
+        "failedPatches": "parches fallidos: {{value}}",
+        "agentStatus": "agente: {{status}}",
+        "lastSeen": "visto por última vez: {{date}}",
+        "lastReboot": "último reinicio: {{date}}",
+        "warrantyEnds": "la garantía termina: {{date}}",
+        "diskUse": "uso de disco: {{percent}} %",
+        "antivirusStatus": "estado del antivirus: {{status}}"
+      },
+      "comment": {
+        "heading": "Dispositivos que coinciden con la regla de activos de este calendario: {{total}}",
+        "moreLines": "y {{total}} más vinculados a este ticket",
+        "truncated": "Coincidieron más dispositivos de los que un ticket puede vincular ({{cap}}); acote la regla si los demás también necesitan trabajo."
+      }
     }
   },
   "stopwatch": {
