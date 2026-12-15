@@ -7777,6 +7777,65 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_assets_id_custodyhistory",
+    "method": "get",
+    "path": "/api/v1/assets/{id}/custody-history",
+    "displayName": "Get asset chain-of-custody timeline",
+    "summary": "Get asset chain-of-custody timeline",
+    "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+              }
+            }
+          },
+          "required": [
+            "entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "description": "Chain-of-custody timeline wrapped in the standard envelope."
+    }
+  },
+  {
     "id": "post-_api_v1_assets_id_custody_events",
     "method": "post",
     "path": "/api/v1/assets/{id}/custody/events",

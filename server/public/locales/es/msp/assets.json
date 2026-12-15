@@ -2968,5 +2968,50 @@
       "checkedOut": "Entregado el {{date}}",
       "expectedCheckin": "vence el {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Cadena de custodia",
+    "empty": "Aún no hay actividad de custodia registrada para este activo.",
+    "loadError": "No se pudo cargar la cadena de custodia.",
+    "showAll": "Mostrar todo ({{count}})",
+    "showLess": "Mostrar menos",
+    "holder": "Titular: {{name}}",
+    "location": "Ubicación: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Por {{name}}",
+    "sources": {
+      "approval": "Aprobación",
+      "checkout": "Salida",
+      "acceptance": "Aceptación",
+      "receiving": "Recepción",
+      "custody": "Custodia",
+      "delivery": "Entrega",
+      "staging": "Preparación"
+    },
+    "kinds": {
+      "checkout_requested": "Salida solicitada",
+      "checkout_approved": "Salida aprobada",
+      "checkout_rejected": "Salida rechazada",
+      "checked_out": "Entregado en salida",
+      "checked_in": "Devuelto",
+      "checkin_requested": "Devolución solicitada",
+      "acceptance_requested": "Aceptación solicitada",
+      "acceptance_accepted": "Aceptación confirmada",
+      "acceptance_declined": "Aceptación rechazada",
+      "acceptance_cancelled": "Solicitud de aceptación cancelada",
+      "received": "Recibido en custodia",
+      "custody_opened": "Custodia abierta",
+      "custody_closed": "Custodia cerrada",
+      "custody_moved": "Movido",
+      "custody_handed_off": "Traspasado",
+      "custody_shipped": "Enviado",
+      "custody_returned": "Devuelto",
+      "delivered": "Entregado",
+      "deployed": "Desplegado",
+      "staging_reserved": "Reservado para preparación de proyecto",
+      "staging_staged": "Preparado",
+      "staging_installed": "Instalado desde preparación",
+      "staging_released": "Liberado de preparación"
+    }
   }
 }

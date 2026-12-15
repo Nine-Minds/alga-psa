@@ -2968,5 +2968,50 @@
       "checkedOut": "Attribué le {{date}}",
       "expectedCheckin": "à restituer le {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Chaîne de traçabilité",
+    "empty": "Aucune activité de garde enregistrée pour cet actif.",
+    "loadError": "Impossible de charger la chaîne de traçabilité.",
+    "showAll": "Tout afficher ({{count}})",
+    "showLess": "Afficher moins",
+    "holder": "Détenteur : {{name}}",
+    "location": "Emplacement : {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Par {{name}}",
+    "sources": {
+      "approval": "Approbation",
+      "checkout": "Sortie",
+      "acceptance": "Acceptation",
+      "receiving": "Réception",
+      "custody": "Garde",
+      "delivery": "Livraison",
+      "staging": "Préparation"
+    },
+    "kinds": {
+      "checkout_requested": "Sortie demandée",
+      "checkout_approved": "Sortie approuvée",
+      "checkout_rejected": "Sortie refusée",
+      "checked_out": "Sorti",
+      "checked_in": "Retourné",
+      "checkin_requested": "Retour demandé",
+      "acceptance_requested": "Acceptation demandée",
+      "acceptance_accepted": "Acceptation confirmée",
+      "acceptance_declined": "Acceptation refusée",
+      "acceptance_cancelled": "Demande d'acceptation annulée",
+      "received": "Reçu en garde",
+      "custody_opened": "Garde ouverte",
+      "custody_closed": "Garde clôturée",
+      "custody_moved": "Déplacé",
+      "custody_handed_off": "Remis",
+      "custody_shipped": "Expédié",
+      "custody_returned": "Retourné",
+      "delivered": "Livré",
+      "deployed": "Déployé",
+      "staging_reserved": "Réservé pour la préparation du projet",
+      "staging_staged": "Préparé",
+      "staging_installed": "Installé depuis la préparation",
+      "staging_released": "Libéré de la préparation"
+    }
   }
 }

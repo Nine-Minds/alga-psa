@@ -6459,6 +6459,133 @@
         "additionalProperties": {},
         "description": "Fields depend on event_type: moved {location_id?, bin?}, handed_off {to_holder_user_id}, shipped {counterparty}, received {location_id, bin}, returned {counterparty?}."
       },
+      "AssetCustodyHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "description": "Stable entry key: <table>:<row id>:<phase>."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO-8601 instant. The list is ordered by this ascending."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "checkout",
+              "acceptance",
+              "receiving",
+              "custody",
+              "delivery",
+              "staging"
+            ],
+            "description": "Tie-break rank within the same instant follows this order."
+          },
+          "kind": {
+            "type": "string",
+            "description": "e.g. checkout_requested, checkout_approved, checked_out, checked_in, acceptance_accepted, received, custody_moved, delivered, deployed, staging_installed."
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name; never an id."
+          },
+          "holder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name of the holder, recipient or counterparty."
+          },
+          "holder_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name of the location."
+          },
+          "ticket_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "description": "The source row this entry was derived from."
+          }
+        },
+        "required": [
+          "entry_id",
+          "occurred_at",
+          "source",
+          "kind",
+          "actor",
+          "holder",
+          "holder_kind",
+          "location",
+          "ticket_number",
+          "note",
+          "summary",
+          "ref"
+        ]
+      },
+      "AssetCustodyHistoryEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+                }
+              }
+            },
+            "required": [
+              "entries"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "description": "Chain-of-custody timeline wrapped in the standard envelope."
+      },
       "AssetCustodyQueueQuery": {
         "type": "object",
         "properties": {
@@ -51941,6 +52068,169 @@
           },
           "422": {
             "description": "ACT_AS_REQUIRED: a service principal performed human work without the act-as header; ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service; HUMAN_WORK_ASSIGNEE_INVALID: a service user was given as assignee/resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{id}/custody-history": {
+      "get": {
+        "summary": "Get asset chain-of-custody timeline",
+        "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+        "tags": [
+          "Assets"
+        ],
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "extensions": {
+          "x-tenant-scoped": true,
+          "x-request-context-required": true,
+          "x-current-auth-wiring-missing": true,
+          "x-rbac-resource": "asset",
+          "x-rbac-action": "read",
+          "x-not-paginated": true
+        },
+        "x-alga-products": [
+          "psa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Asset UUID from assets.asset_id."
+            },
+            "required": true,
+            "description": "Asset UUID from assets.asset_id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+            },
+            "required": false,
+            "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+            "name": "X-Alga-Act-As",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Timeline returned successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCustodyHistoryEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ACT_AS_NOT_SUPPORTED: the act-as header was sent with a key that cannot act as another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x-api-key is missing at middleware.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMiddlewareUnauthorizedResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks asset read permission. ACT_AS_NOT_ALLOWED: the service principal is not allowed to act as users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Asset not found or not readable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApiErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ACT_AS_INVALID_TARGET: the act-as user is missing, inactive, client or service.",
             "content": {
               "application/json": {
                 "schema": {

@@ -6764,6 +6764,54 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_assets_id_custodyhistory",
+    "method": "get",
+    "path": "/api/v1/assets/{id}/custody-history",
+    "displayName": "Get asset chain-of-custody timeline",
+    "summary": "Get asset chain-of-custody timeline",
+    "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+              }
+            }
+          },
+          "required": [
+            "entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "description": "Chain-of-custody timeline wrapped in the standard envelope."
+    }
+  },
+  {
     "id": "post-_api_v1_assets_id_custody_events",
     "method": "post",
     "path": "/api/v1/assets/{id}/custody/events",

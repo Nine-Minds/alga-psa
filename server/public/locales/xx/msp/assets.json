@@ -2968,5 +2968,50 @@
       "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ {{date}}⟧",
       "expectedCheckin": "⟦ḓŭḗ {{date}}⟧"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "⟦Ƈħȧīƞ ȯƒ ƈŭşŧȯḓẏ⟧",
+    "empty": "⟦Ƞȯ ƈŭşŧȯḓẏ ȧƈŧīṽīŧẏ řḗƈȯřḓḗḓ ƒȯř ŧħīş ȧşşḗŧ ẏḗŧ.⟧",
+    "loadError": "⟦Ŭƞȧƀŀḗ ŧȯ ŀȯȧḓ ŧħḗ ƈħȧīƞ ȯƒ ƈŭşŧȯḓẏ.⟧",
+    "showAll": "⟦Şħȯẇ ȧŀŀ ({{count}})⟧",
+    "showLess": "⟦Şħȯẇ ŀḗşş⟧",
+    "holder": "⟦Ħȯŀḓḗř: {{name}}⟧",
+    "location": "⟦Ŀȯƈȧŧīȯƞ: {{name}}⟧",
+    "ticket": "⟦Ŧīƈķḗŧ {{number}}⟧",
+    "by": "⟦Ɓẏ {{name}}⟧",
+    "sources": {
+      "approval": "⟦Ȧƥƥřȯṽȧŀ⟧",
+      "checkout": "⟦Ƈħḗƈķȯŭŧ⟧",
+      "acceptance": "⟦Ȧƈƈḗƥŧȧƞƈḗ⟧",
+      "receiving": "⟦Řḗƈḗīṽīƞɠ⟧",
+      "custody": "⟦Ƈŭşŧȯḓẏ⟧",
+      "delivery": "⟦Ḓḗŀīṽḗřẏ⟧",
+      "staging": "⟦Şŧȧɠīƞɠ⟧"
+    },
+    "kinds": {
+      "checkout_requested": "⟦Ƈħḗƈķȯŭŧ řḗʠŭḗşŧḗḓ⟧",
+      "checkout_approved": "⟦Ƈħḗƈķȯŭŧ ȧƥƥřȯṽḗḓ⟧",
+      "checkout_rejected": "⟦Ƈħḗƈķȯŭŧ řḗĵḗƈŧḗḓ⟧",
+      "checked_out": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "checked_in": "⟦Ƈħḗƈķḗḓ īƞ⟧",
+      "checkin_requested": "⟦Ƈħḗƈķ-īƞ řḗʠŭḗşŧḗḓ⟧",
+      "acceptance_requested": "⟦Ȧƈƈḗƥŧȧƞƈḗ řḗʠŭḗşŧḗḓ⟧",
+      "acceptance_accepted": "⟦Ȧƈƈḗƥŧȧƞƈḗ ȧƈƈḗƥŧḗḓ⟧",
+      "acceptance_declined": "⟦Ȧƈƈḗƥŧȧƞƈḗ ḓḗƈŀīƞḗḓ⟧",
+      "acceptance_cancelled": "⟦Ȧƈƈḗƥŧȧƞƈḗ řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+      "received": "⟦Řḗƈḗīṽḗḓ īƞŧȯ ƈŭşŧȯḓẏ⟧",
+      "custody_opened": "⟦Ƈŭşŧȯḓẏ ȯƥḗƞḗḓ⟧",
+      "custody_closed": "⟦Ƈŭşŧȯḓẏ ƈŀȯşḗḓ⟧",
+      "custody_moved": "⟦Ḿȯṽḗḓ⟧",
+      "custody_handed_off": "⟦Ħȧƞḓḗḓ ȯƒƒ⟧",
+      "custody_shipped": "⟦Şħīƥƥḗḓ⟧",
+      "custody_returned": "⟦Řḗŧŭřƞḗḓ⟧",
+      "delivered": "⟦Ḓḗŀīṽḗřḗḓ⟧",
+      "deployed": "⟦Ḓḗƥŀȯẏḗḓ⟧",
+      "staging_reserved": "⟦Řḗşḗřṽḗḓ ƒȯř ƥřȯĵḗƈŧ şŧȧɠīƞɠ⟧",
+      "staging_staged": "⟦Şŧȧɠḗḓ⟧",
+      "staging_installed": "⟦Īƞşŧȧŀŀḗḓ ƒřȯḿ şŧȧɠīƞɠ⟧",
+      "staging_released": "⟦Řḗŀḗȧşḗḓ ƒřȯḿ şŧȧɠīƞɠ⟧"
+    }
   }
 }

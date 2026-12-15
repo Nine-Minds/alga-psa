@@ -2968,5 +2968,50 @@
       "checkedOut": "Checked out {{date}}",
       "expectedCheckin": "due {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Chain of custody",
+    "empty": "No custody activity recorded for this asset yet.",
+    "loadError": "Unable to load the chain of custody.",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "holder": "Holder: {{name}}",
+    "location": "Location: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "By {{name}}",
+    "sources": {
+      "approval": "Approval",
+      "checkout": "Checkout",
+      "acceptance": "Acceptance",
+      "receiving": "Receiving",
+      "custody": "Custody",
+      "delivery": "Delivery",
+      "staging": "Staging"
+    },
+    "kinds": {
+      "checkout_requested": "Checkout requested",
+      "checkout_approved": "Checkout approved",
+      "checkout_rejected": "Checkout rejected",
+      "checked_out": "Checked out",
+      "checked_in": "Checked in",
+      "checkin_requested": "Check-in requested",
+      "acceptance_requested": "Acceptance requested",
+      "acceptance_accepted": "Acceptance accepted",
+      "acceptance_declined": "Acceptance declined",
+      "acceptance_cancelled": "Acceptance request cancelled",
+      "received": "Received into custody",
+      "custody_opened": "Custody opened",
+      "custody_closed": "Custody closed",
+      "custody_moved": "Moved",
+      "custody_handed_off": "Handed off",
+      "custody_shipped": "Shipped",
+      "custody_returned": "Returned",
+      "delivered": "Delivered",
+      "deployed": "Deployed",
+      "staging_reserved": "Reserved for project staging",
+      "staging_staged": "Staged",
+      "staging_installed": "Installed from staging",
+      "staging_released": "Released from staging"
+    }
   }
 }

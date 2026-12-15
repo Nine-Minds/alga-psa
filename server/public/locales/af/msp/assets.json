@@ -2968,5 +2968,50 @@
       "checkedOut": "Uitgereik op {{date}}",
       "expectedCheckin": "terug teen {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaringsketting",
+    "empty": "Geen bewaringsaktiwiteit is nog vir hierdie bate aangeteken nie.",
+    "loadError": "Die bewaringsketting kon nie gelaai word nie.",
+    "showAll": "Wys almal ({{count}})",
+    "showLess": "Wys minder",
+    "holder": "Houer: {{name}}",
+    "location": "Ligging: {{name}}",
+    "ticket": "Kaartjie {{number}}",
+    "by": "Deur {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitreiking",
+      "acceptance": "Aanvaarding",
+      "receiving": "Ontvangs",
+      "custody": "Bewaring",
+      "delivery": "Aflewering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitreiking aangevra",
+      "checkout_approved": "Uitreiking goedgekeur",
+      "checkout_rejected": "Uitreiking afgekeur",
+      "checked_out": "Uitgereik",
+      "checked_in": "Terugontvang",
+      "checkin_requested": "Terugbesorging aangevra",
+      "acceptance_requested": "Aanvaarding aangevra",
+      "acceptance_accepted": "Aanvaarding bevestig",
+      "acceptance_declined": "Aanvaarding geweier",
+      "acceptance_cancelled": "Aanvaardingsversoek gekanselleer",
+      "received": "In bewaring ontvang",
+      "custody_opened": "Bewaring geopen",
+      "custody_closed": "Bewaring gesluit",
+      "custody_moved": "Verskuif",
+      "custody_handed_off": "Oorhandig",
+      "custody_shipped": "Versend",
+      "custody_returned": "Teruggestuur",
+      "delivered": "Afgelewer",
+      "deployed": "Ontplooi",
+      "staging_reserved": "Vir projekvoorbereiding gereserveer",
+      "staging_staged": "Voorberei",
+      "staging_installed": "Vanuit voorbereiding geïnstalleer",
+      "staging_released": "Uit voorbereiding vrygestel"
+    }
   }
 }

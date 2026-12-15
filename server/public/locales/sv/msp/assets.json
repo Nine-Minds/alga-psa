@@ -2968,5 +2968,50 @@
       "checkedOut": "Utlämnad {{date}}",
       "expectedCheckin": "ska återlämnas {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Förvaringskedja",
+    "empty": "Ingen förvaringsaktivitet har registrerats för den här tillgången ännu.",
+    "loadError": "Förvaringskedjan kunde inte läsas in.",
+    "showAll": "Visa alla ({{count}})",
+    "showLess": "Visa färre",
+    "holder": "Innehavare: {{name}}",
+    "location": "Plats: {{name}}",
+    "ticket": "Ärende {{number}}",
+    "by": "Av {{name}}",
+    "sources": {
+      "approval": "Godkännande",
+      "checkout": "Utlämning",
+      "acceptance": "Mottagande",
+      "receiving": "Inleverans",
+      "custody": "Förvaring",
+      "delivery": "Leverans",
+      "staging": "Driftsättningsförberedelse"
+    },
+    "kinds": {
+      "checkout_requested": "Utlämning begärd",
+      "checkout_approved": "Utlämning godkänd",
+      "checkout_rejected": "Utlämning avslagen",
+      "checked_out": "Utlämnad",
+      "checked_in": "Återlämnad",
+      "checkin_requested": "Återlämning begärd",
+      "acceptance_requested": "Mottagande begärt",
+      "acceptance_accepted": "Mottagande bekräftat",
+      "acceptance_declined": "Mottagande avböjt",
+      "acceptance_cancelled": "Mottagandebegäran avbruten",
+      "received": "Mottagen i förvaring",
+      "custody_opened": "Förvaring påbörjad",
+      "custody_closed": "Förvaring avslutad",
+      "custody_moved": "Flyttad",
+      "custody_handed_off": "Överlämnad",
+      "custody_shipped": "Skickad",
+      "custody_returned": "Returnerad",
+      "delivered": "Levererad",
+      "deployed": "Driftsatt",
+      "staging_reserved": "Reserverad för projektförberedelse",
+      "staging_staged": "Förberedd",
+      "staging_installed": "Installerad från förberedelse",
+      "staging_released": "Frisläppt från förberedelse"
+    }
   }
 }
