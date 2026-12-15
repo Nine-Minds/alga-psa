@@ -391,6 +391,9 @@
       "licenses": {
         "title": "Lizenzen",
         "detailTitle": "Lizenz"
+      },
+      "checkouts": {
+        "title": "Ausgaben"
       }
     },
     "chat": {

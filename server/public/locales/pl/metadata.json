@@ -382,6 +382,9 @@
       "licenses": {
         "title": "Licencje",
         "detailTitle": "Licencja"
+      },
+      "checkouts": {
+        "title": "Wydania"
       }
     },
     "createContact": {

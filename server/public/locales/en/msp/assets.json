@@ -2099,7 +2099,8 @@
       "updateAssets": "Permission denied: Cannot update assets",
       "readUsers": "Permission denied: Cannot read users",
       "readContacts": "Permission denied: Cannot read contacts",
-      "readClients": "Permission denied: Cannot read clients"
+      "readClients": "Permission denied: Cannot read clients",
+      "readCheckouts": "Permission denied: Cannot read checkouts"
     },
     "asset": {
       "tagAlreadyExists": "This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Installed from staging",
       "staging_released": "Released from staging"
     }
+  },
+  "checkoutLedger": {
+    "title": "Checkouts",
+    "description": "Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.",
+    "filters": {
+      "itemKind": "Item kind",
+      "holderKind": "Holder kind",
+      "client": "Client",
+      "status": "Status",
+      "acceptance": "Acceptance",
+      "from": "Checked out from",
+      "to": "Checked out to",
+      "clear": "Clear filters",
+      "allItemKinds": "All item kinds",
+      "allHolderKinds": "All holder kinds",
+      "allClients": "All clients",
+      "allStatuses": "All statuses",
+      "allAcceptance": "All acceptance states"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License",
+      "product": "Product"
+    },
+    "statuses": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Holder",
+      "client": "Client",
+      "checkedOut": "Checked out",
+      "due": "Due",
+      "checkedIn": "Checked in",
+      "acceptance": "Acceptance",
+      "source": "Source",
+      "note": "Note",
+      "quantity": "Quantity",
+      "checkedOutBy": "Checked out by"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "No checkouts have been recorded yet.",
+    "emptyFiltered": "No checkouts match these filters.",
+    "loading": "Loading checkouts…",
+    "loadError": "Unable to load the checkout ledger.",
+    "exportFailed": "Unable to export the checkout ledger.",
+    "exportTruncated": "Only the first {{cap}} of {{total}} checkouts were exported. Narrow the filters to export the rest."
   }
 }
