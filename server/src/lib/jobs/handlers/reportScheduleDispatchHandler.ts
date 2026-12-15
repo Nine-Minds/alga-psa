@@ -4,6 +4,7 @@ import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import {
   claimDueSchedules,
+  recoverFailedScheduleEnqueue,
   computeNextRunAt,
   REPORT_SCHEDULES_TABLE,
   REPORT_SCHEDULE_SEND_JOB,
@@ -40,9 +41,9 @@ function parseJson<T>(value: unknown, fallback: T): T {
  *
  * The claim advances `next_run_at` in the same UPDATE that selects the row, so
  * two overlapping ticks (a retried fan-out, two workers) claim disjoint sets and
- * nobody is mailed the same report twice. Enqueuing after the claim means a
- * crash between the two loses a send rather than repeating one — the schedule
- * then fires again at its next occurrence, which is the safer failure.
+ * nobody is mailed the same report twice. Each rejected enqueue restores its
+ * occurrence for the next tick and records the failure without abandoning the
+ * rest of the batch. Repeated queue failures pause at the delivery threshold.
  */
 export async function reportScheduleDispatchHandler(
   data: ReportScheduleDispatchJobData,
@@ -64,11 +65,19 @@ export async function reportScheduleDispatchHandler(
 
     const claimed = await claimDueSchedules(knex, data.tenantId, now, nextRunFor);
     for (const row of claimed) {
-      await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
-        tenantId: data.tenantId,
-        scheduleId: row.schedule_id,
-        reason: 'schedule',
-      });
+      try {
+        await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
+          tenantId: data.tenantId,
+          scheduleId: row.schedule_id,
+          reason: 'schedule',
+        });
+      } catch (error) {
+        logger.error('[reportScheduleDispatch] Could not enqueue report', {
+          tenant: data.tenantId, scheduleId: row.schedule_id, error,
+        });
+        await recoverFailedScheduleEnqueue(knex, data.tenantId, row, nextRunFor(row), now,
+          JSON.stringify({ messageKey: 'scheduledReports.runError.enqueueFailed', params: {} }));
+      }
     }
 
     if (claimed.length > 0) {

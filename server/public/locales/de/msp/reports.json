@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Entwicklung ({{currency}})",
-      "closingBalance": "Schlussbestand ({{currency}})"
+      "closingBalance": "Schlussbestand ({{currency}})",
+      "spanningPeriods": "Bei Stundenkontingentzeiträumen über Monatsgrenzen hinweg wird der Verbrauch dem Monat zugeordnet, in dem der Zeitraum endet.",
+      "missingLinkage": "Guthaben mit Buchungen ohne Zuordnung zu einem bestimmten Guthaben werden mit ihrem aktuellen Restbetrag ausgewiesen."
     },
     "dialog": {
       "createTitle": "Diesen Bericht planen",
@@ -709,7 +711,8 @@
       "noContacts": "Wählen Sie einen Kunden, um Kontakte auszuwählen.",
       "contactsNotAllowed": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
       "formats": "Anhänge",
-      "includeLink": "Link zum Live-Bericht einfügen (nur interne Empfänger)"
+      "includeLink": "Link zum Live-Bericht einfügen (nur interne Empfänger)",
+      "unavailableRecipient": "Nicht verfügbarer Empfänger ({{id}}) — zum Entfernen abwählen"
     },
     "actions": {
       "cancel": "Abbrechen",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Dieser Bericht verwendet keinen Zeitraum.",
       "rangeNotAccepted": "Dieser Bericht bietet diesen Zeitraum nicht an.",
       "clientRequired": "Dieser Bericht betrifft einen einzelnen Kunden, daher muss ein Kunde ausgewählt werden.",
-      "clientNotAllowed": "Dieser Bericht umfasst den gesamten Arbeitsbereich und verwendet keinen Kunden."
+      "clientNotAllowed": "Dieser Bericht umfasst den gesamten Arbeitsbereich und verwendet keinen Kunden.",
+      "invalidFields": "Prüfen Sie die Felder des Zeitplans und versuchen Sie es erneut."
     },
     "accessRefusal": {
       "notInternal": "Geplante Berichte sind nur für interne Benutzer.",
@@ -780,11 +784,21 @@
       "reportRefused": "Der Bericht konnte für seinen Eigentümer nicht laufen: {{reason}}",
       "noRecipients": "Kein Empfänger dieses Zeitplans darf ihn noch erhalten.",
       "deliveryFailed": "Zustellung fehlgeschlagen: {{reason}}",
-      "unknownCause": "kein Grund angegeben"
+      "unknownCause": "kein Grund angegeben",
+      "executionFailed": "Der geplante Bericht konnte nicht zugestellt werden. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
+      "enqueueFailed": "Der Bericht konnte nicht eingereiht werden. Die Zustellung wird erneut versucht."
     },
     "rosterScope": {
       "self": "Dieser Bericht umfasst nur die Arbeit des Zeitplaninhabers.",
       "managed": "Dieser Bericht umfasst den Zeitplaninhaber und die von ihm geführten Personen."
-    }
+    },
+    "filters": {
+      "technicianId": "Techniker",
+      "templateId": "Umfragevorlage",
+      "compare": "Mit dem vorherigen Zeitraum vergleichen",
+      "boardIds": "Boards",
+      "categoryIds": "Kategorien"
+    },
+    "amountUnits": "Beträge sind in Währungsuntereinheiten angegeben (zum Beispiel Cent)."
   }
 }

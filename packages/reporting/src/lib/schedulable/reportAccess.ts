@@ -69,6 +69,8 @@ export interface CheckScheduledReportAccessInput {
   caches?: ReportAccessCaches;
   /** The person whose rows the delivered document contains. */
   dataOwnerId?: string;
+  /** Capability discovery only: no report data or recipients are returned. */
+  selectingClient?: boolean;
 }
 
 function refuse(reason: ReportAccessRefusalReason, detail: string): ReportAccessRefusal {
@@ -136,6 +138,7 @@ export async function checkScheduledReportAccess(
   });
   if (report.perClient) {
     const clientId = input.clientId;
+    if (!clientId && input.selectingClient) return { ok: true };
     if (!clientId) {
       return refuse('client_not_in_scope', `${report.reportId} needs a client`);
     }

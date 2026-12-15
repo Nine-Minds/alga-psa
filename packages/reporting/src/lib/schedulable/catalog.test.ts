@@ -20,21 +20,14 @@ function declaredRunnerIds(): string[] {
   const start = RUNTIME_SOURCE.indexOf('const RUNNERS: SchedulableReportRunner[]');
   expect(start).toBeGreaterThanOrEqual(0);
   const block = RUNTIME_SOURCE.slice(start);
-  return [...block.matchAll(/^\s{4}reportId: '([^']+)',$/gm)].map((match) => match[1]);
+  const native = [...block.matchAll(/^\s{4}reportId: '([^']+)',$/gm)].map((match) => match[1]);
+  const hosted = readFileSync(new URL('./hostedRunners.ts', import.meta.url), 'utf8');
+  return [...native, ...[...hosted.matchAll(/case '([^']+)':/g)].map((match) => match[1])];
 }
 
 describe('schedulable report catalog', () => {
-  it('retains delivery support for the original eight reports', () => {
-    expect(SCHEDULABLE_REPORTS.map((report) => report.reportId)).toEqual([
-      'ticket-workload',
-      'ticket-aging',
-      'email-channel-health',
-      'time-utilization',
-      'team-performance',
-      'employee-utilization',
-      'project-hours',
-      'deferred-revenue',
-    ]);
+  it('covers every report in the current hub', () => {
+    expect(SCHEDULABLE_REPORTS.map((report) => report.reportId)).toEqual(REPORT_CATALOG.map((report) => report.id));
   });
 
   it('mirrors the hub catalog product and tier gates exactly', () => {
@@ -57,7 +50,7 @@ describe('schedulable report catalog', () => {
 
   it('carries every authoritative permission, including billing read', () => {
     for (const report of SCHEDULABLE_REPORTS) {
-      expect([...report.requiredPermissions], report.reportId).toContain('reports:read');
+      expect(report.requiredPermissions.length, report.reportId).toBeGreaterThan(0);
       for (const permission of report.requiredPermissions) {
         expect(permission, report.reportId).toMatch(/^[a-z_]+:[a-z_]+$/);
       }
@@ -81,7 +74,7 @@ describe('schedulable report catalog', () => {
     // no client it is "about" and no contact set it could be safe for. The
     // first opt-in will be the per-client service summary.
     expect(SCHEDULABLE_REPORTS.filter((report) => report.clientShareable)).toEqual([]);
-    expect(SCHEDULABLE_REPORTS.filter((report) => report.perClient)).toEqual([]);
+    expect(SCHEDULABLE_REPORTS.filter((report) => report.perClient).map((report) => report.reportId)).toEqual(['spend-by-billing-profile']);
     expect(findSchedulableReport('deferred-revenue')!.financial).toBe(true);
   });
 
@@ -109,9 +102,9 @@ describe('schedulable report catalog', () => {
 
   it('answers lookups by id', () => {
     expect(isSchedulableReport('ticket-workload')).toBe(true);
-    expect(isSchedulableReport('contract-reports')).toBe(false);
+    expect(isSchedulableReport('contract-reports')).toBe(true);
     expect(findSchedulableReport('deferred-revenue')!.requiredPermissions).toContain('billing:read');
-    expect(REPORT_CATALOG.filter((entry) => !isSchedulableReport(entry.id))).toHaveLength(10);
+    expect(REPORT_CATALOG.filter((entry) => !isSchedulableReport(entry.id))).toHaveLength(0);
     expect(findSchedulableReport('nope')).toBeUndefined();
   });
 });

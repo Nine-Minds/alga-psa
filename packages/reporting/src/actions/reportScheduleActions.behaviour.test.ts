@@ -150,3 +150,12 @@ describe('schedule lifecycle under the hub access policy', () => {
     expect(state.history).not.toHaveBeenCalled();
   });
 });
+
+it('offers per-client scheduling before a client is chosen and validates the client on save', async () => {
+  expect(await getReportScheduleCapabilities('spend-by-billing-profile')).toMatchObject({ canCreate: true });
+  expect(await createReportSchedule({ ...input, reportId: 'spend-by-billing-profile' })).toHaveProperty('actionError');
+  expect(state.insert).not.toHaveBeenCalled();
+  expect(await createReportSchedule({ ...input, reportId: 'spend-by-billing-profile',
+    parameters: { rangeToken: 'previousMonth', clientId: '22222222-2222-4222-8222-222222222222', filters: { compare: true } },
+  })).toMatchObject({ success: true });
+});

@@ -1,3 +1,5 @@
+import { csvLine as csvRow } from '@alga-psa/ui/lib/csv';
+
 /**
  * The neutral shape every schedulable report renders into, and the two
  * renderers (print HTML for the PDF, CSV for the spreadsheet attachment).
@@ -106,16 +108,6 @@ export function renderReportHtml(document: ReportDocument): string {
     ${notes}
   </body>
 </html>`;
-}
-
-function csvCell(value: string | number): string {
-  const text = String(value ?? '');
-  // Quote whenever a separator, quote or newline is present; double inner quotes.
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function csvRow(cells: Array<string | number>): string {
-  return cells.map(csvCell).join(',');
 }
 
 /**

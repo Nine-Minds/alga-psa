@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from 'puppeteer';
+import { renderScheduledReportPdf } from './reportSchedulePdf';
 import logger from '@alga-psa/core/logger';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { getUserWithRoles, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -33,9 +33,12 @@ import {
   type ScheduleFormats,
   type ScheduleParameters,
 } from '@alga-psa/reporting/lib/schedulable';
+import { reportMessage, translateReportMessage } from '@alga-psa/reporting/lib/schedulable/messages';
+import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { monthOfRelativeRange, resolveRelativeRange } from '@alga-psa/reporting/actions/relativeRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { findReportRunner } from '@alga-psa/reporting/lib/schedulable/runtime';
+import { reportDocumentHeader } from '@alga-psa/reporting/lib/schedulable/header';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { runWithTenant } from 'server/src/lib/db';
 import { getConnection } from 'server/src/lib/db/db';
@@ -100,35 +103,6 @@ function pausedReasonFor(reason: string): PausedReason {
   }
 }
 
-async function renderPdf(html: string): Promise<Buffer> {
-  const [{ browserPoolService }, { configureIsolatedPage, prepareHtmlForIsolatedRendering }] = await Promise.all([
-    import('@alga-psa/billing/services/browserPoolService'),
-    import('@alga-psa/core/rendering/isolatedRendering'),
-  ]);
-  const isolatedHtml = await prepareHtmlForIsolatedRendering(html);
-  const browser = await browserPoolService.getBrowser();
-  let context: BrowserContext | null = null;
-  let page: Page | null = null;
-  try {
-    // A fresh context per render: pooled browsers must never carry a document's
-    // cookies, cache or storage from one tenant's report into another's.
-    context = await browser.createBrowserContext();
-    page = await context.newPage();
-    await configureIsolatedPage(page);
-    await page.setContent(isolatedHtml, { waitUntil: 'load' });
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
-    });
-    return Buffer.from(pdf);
-  } finally {
-    if (page) await page.close().catch(() => undefined);
-    if (context) await context.close().catch(() => undefined);
-    await browserPoolService.releaseBrowser(browser).catch(() => undefined);
-  }
-}
-
 function attachmentBaseName(name: string, stamp: string): string {
   const safe = name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'report';
   return `${safe}-${stamp}`;
@@ -172,18 +146,18 @@ export async function reportScheduleSendHandler(
       return { scheduleId: data.scheduleId, sent: 0, skipped: 0, paused: null, error: null };
     }
 
+    // A cadence job may have waited in the queue while its owner paused it.
+    if (row.is_paused && data.reason !== 'manual') {
+      return { scheduleId: row.schedule_id, sent: 0, skipped: 0, paused: row.paused_reason, error: null };
+    }
+
     const formats = parseJson<ScheduleFormats>(row.formats, { pdf: true, csv: false });
 
-    // The attachment and everything recorded on the run are written in the
-    // tenant's default internal language: one document is rendered and attached
-    // to every recipient's mail, so it cannot be in each of their languages at
-    // once, and `last_error` is read on a schedule, not per viewer. The email
-    // body around the attachment IS per-recipient.
+    // Attachments use the tenant language; stored errors carry message identifiers.
+    // Covering email values use the resolved template's language per recipient.
     const documentLocale = await getTenantDefaultLocale(tenant, 'internal');
     const { t } = await getServerTranslation(documentLocale as never, REPORTS_NAMESPACE);
-    /** A recorded message, in the workspace's own language rather than English. */
-    const say = (key: string, defaultValue: string, params: Record<string, string | number> = {}) =>
-      t(key, { defaultValue, ...params });
+    const say = reportMessage;
 
     /** Record the run, bump the failure counters, and pause when told to. */
     const finish = async (
@@ -218,7 +192,7 @@ export async function reportScheduleSendHandler(
         sent: recipientResults.filter((result) => result.status === 'sent').length,
         skipped: recipientResults.filter((result) => result.status !== 'sent').length,
         paused,
-        error: outcome.error,
+        error: outcome.error ? translateReportMessage(outcome.error, t) : null,
       };
     };
 
@@ -266,14 +240,8 @@ export async function reportScheduleSendHandler(
         });
       }
 
-      // The window is resolved in the OWNER's effective zone — their own
-      // setting, falling back to the workspace's — because the report action
-      // re-clamps a custom window against exactly that zone. Resolving it in the
-      // workspace zone instead makes a month-to-date schedule refuse outright on
-      // the 1st for an owner whose day has not turned yet, and silently shortens
-      // every other window by a day while the PDF still prints the longer one.
-      // The cadence (which day, what time) stays on the workspace clock.
-      const timeZone = await resolveEffectiveTimeZone(knex, tenant, row.owner_user_id);
+      // Cadence and report windows use the same tenant calendar.
+      const timeZone = await resolveEffectiveTimeZone(knex, tenant);
       const today = localDateForInstant(startedAt, timeZone).toString();
       const range = parameters.rangeToken ? resolveRelativeRange(parameters.rangeToken, today) : null;
       const month =
@@ -290,16 +258,16 @@ export async function reportScheduleSendHandler(
       let run;
       try {
         run = await runWithApiKeyUser(owner, () =>
-          runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
+          runWithReportExecutionClock({ tenant, timeZone, today }, () =>
+            runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
+          ),
         );
       } catch (error) {
         const refusal = reportingActionErrorFrom(error);
         if (!refusal) throw error;
-        const detail = error instanceof Error ? error.message : String(error);
         return await finish({
           error: say('scheduledReports.runError.reportRefused', 'The report refused to run for its owner: {{reason}}', {
-            reason: refusal.messageKey
-              ? t(refusal.messageKey, { defaultValue: detail, ...refusal.messageParams }) : detail,
+            reason: say('scheduledReports.accessRefusal.missingPermission', 'That user is not allowed to read this report.'),
           }),
           pause: 'owner_refused_mid_run',
         });
@@ -313,7 +281,7 @@ export async function reportScheduleSendHandler(
           error: say(
             'scheduledReports.runError.reportRefused',
             'The report refused to run for its owner: {{reason}}',
-            { reason: run.messageKey ? say(run.messageKey, run.reason, run.messageParams) : run.reason },
+            { reason: run.messageKey ? say(run.messageKey, run.reason, run.messageParams) : say('scheduledReports.accessRefusal.missingPermission', 'That user is not allowed to read this report.') },
           ),
           pause: 'owner_refused_mid_run',
         });
@@ -410,7 +378,7 @@ export async function reportScheduleSendHandler(
       if (formats.pdf) {
         attachments.push({
           filename: `${baseName}.pdf`,
-          content: await renderPdf(renderReportHtml(document)),
+          content: await renderScheduledReportPdf(renderReportHtml(document)),
           contentType: 'application/pdf',
         });
       }
@@ -467,7 +435,13 @@ export async function reportScheduleSendHandler(
               ? { notificationSubtypeId: notificationGate.subtypeId }
               : {}),
             ...(recipient.kind === 'contact' ? { contactId: recipient.id } : { userId: recipient.id }),
-            templateProcessor: new LanguageAwareTemplateProcessor(knex, 'scheduled-report', () => ({})),
+            templateProcessor: new LanguageAwareTemplateProcessor(knex, 'scheduled-report', async (language) => {
+              const { t: translate } = await getServerTranslation(language, REPORTS_NAMESPACE);
+              const header = reportDocumentHeader(report.reportId, {
+                range, month, clientId, filters: parameters.filters ?? {}, t: translate, locale: language,
+              });
+              return { reportTitle: header.title, reportWindow: header.subtitle };
+            }),
             templateData: {
               recipientName: recipient.name,
               scheduleName: row.name,
@@ -502,9 +476,9 @@ export async function reportScheduleSendHandler(
       const failed = recipientResults.filter((result) => result.status === 'failed');
       return await finish({
         error:
-          failed.length === sendTo.length
+          failed.length > 0 && !recipientResults.some((result) => result.status === 'sent')
             ? say('scheduledReports.runError.deliveryFailed', 'Delivery failed: {{reason}}', {
-                reason: failed[0]?.reason ?? say('scheduledReports.runError.unknownCause', 'no reason given'),
+                reason: say('scheduledReports.recipientRefusal.sendFailed', 'The message could not be delivered.'),
               })
             : null,
       });
@@ -518,7 +492,7 @@ export async function reportScheduleSendHandler(
       // Swallowed on purpose: the failure is recorded on the schedule and the
       // run, and the next occurrence will try again. Rethrowing would hand the
       // job runner a retry loop over an error that is usually permanent.
-      return await finish({ error: message });
+      return await finish({ error: say('scheduledReports.runError.executionFailed', 'The scheduled report could not be delivered. Try again or contact your administrator.') });
     }
   });
 }

@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Utveckling ({{currency}})",
-      "closingBalance": "Utgående ({{currency}})"
+      "closingBalance": "Utgående ({{currency}})",
+      "spanningPeriods": "För timpottsperioder som sträcker sig över flera kalendermånader hänförs förbrukningen till den månad då perioden slutar.",
+      "missingLinkage": "Krediter med bokföringsposter som inte kan kopplas till en viss kredit redovisas med sitt nuvarande återstående saldo."
     },
     "dialog": {
       "createTitle": "Schemalägg den här rapporten",
@@ -709,7 +711,8 @@
       "noContacts": "Välj en kund för att välja kontakter.",
       "contactsNotAllowed": "Den här rapporten kan inte delas med kundkontakter.",
       "formats": "Bilagor",
-      "includeLink": "Ta med en länk till den aktuella rapporten (endast interna mottagare)"
+      "includeLink": "Ta med en länk till den aktuella rapporten (endast interna mottagare)",
+      "unavailableRecipient": "Otillgänglig mottagare ({{id}}) — avmarkera för att ta bort"
     },
     "actions": {
       "cancel": "Avbryt",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Den här rapporten använder inget datumintervall.",
       "rangeNotAccepted": "Den här rapporten erbjuder inte den perioden.",
       "clientRequired": "Den här rapporten gäller en enda kund, så en kund måste väljas.",
-      "clientNotAllowed": "Den här rapporten täcker hela arbetsytan och använder ingen kund."
+      "clientNotAllowed": "Den här rapporten täcker hela arbetsytan och använder ingen kund.",
+      "invalidFields": "Kontrollera schemats fält och försök igen."
     },
     "accessRefusal": {
       "notInternal": "Schemalagda rapporter är bara för interna användare.",
@@ -780,11 +784,21 @@
       "reportRefused": "Rapporten kunde inte köras för sin ägare: {{reason}}",
       "noRecipients": "Ingen mottagare av det här schemat får längre ta emot det.",
       "deliveryFailed": "Leveransen misslyckades: {{reason}}",
-      "unknownCause": "ingen orsak angiven"
+      "unknownCause": "ingen orsak angiven",
+      "executionFailed": "Den schemalagda rapporten kunde inte levereras. Försök igen eller kontakta administratören.",
+      "enqueueFailed": "Rapporten kunde inte läggas i kö. Leveransen kommer att försökas igen."
     },
     "rosterScope": {
       "self": "Den här rapporten omfattar endast schemaägarens arbete.",
       "managed": "Den här rapporten omfattar schemaägaren och de personer som hen leder."
-    }
+    },
+    "filters": {
+      "technicianId": "Tekniker",
+      "templateId": "Enkätmall",
+      "compare": "Jämför med föregående period",
+      "boardIds": "Tavlor",
+      "categoryIds": "Kategorier"
+    },
+    "amountUnits": "Beloppen anges i valutans mindre enheter (till exempel ören)."
   }
 }

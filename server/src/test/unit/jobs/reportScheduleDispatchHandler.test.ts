@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   resolveEffectiveTimeZone: vi.fn(async () => 'America/New_York'),
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: null })),
   claimDueSchedules: vi.fn(),
+  recoverFailedScheduleEnqueue: vi.fn(async () => undefined),
   computeNextRunAt: vi.fn(() => new Date('2026-03-18T11:00:00Z')),
   unscoped: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock('@alga-psa/reporting/lib/schedulable', () => ({
   REPORT_SCHEDULES_TABLE: 'report_schedules',
   REPORT_SCHEDULE_SEND_JOB: 'report-schedule-send',
   claimDueSchedules: (...args: unknown[]) => mocks.claimDueSchedules(...args),
+  recoverFailedScheduleEnqueue: mocks.recoverFailedScheduleEnqueue,
   computeNextRunAt: (...args: unknown[]) => mocks.computeNextRunAt(...args),
 }));
 vi.mock('server/src/lib/db', () => ({ runWithTenant: mocks.runWithTenant }));
@@ -196,4 +198,16 @@ describe('tenantsWithDueReportSchedules', () => {
       ['distinct', 'tenant'],
     ]);
   });
+});
+
+
+it('recovers rejected enqueues and still hands off every other claimed schedule', async () => {
+  mocks.claimDueSchedules.mockResolvedValue([row('s-1'), row('s-2'), row('s-3')]);
+  mocks.enqueueImmediateJob.mockRejectedValueOnce(new Error('queue unavailable'));
+  await reportScheduleDispatchHandler({ tenantId: TENANT });
+  expect(mocks.enqueueImmediateJob).toHaveBeenCalledTimes(3);
+  expect(mocks.recoverFailedScheduleEnqueue).toHaveBeenCalledWith(
+    expect.anything(), TENANT, expect.objectContaining({ schedule_id: 's-1' }),
+    new Date('2026-03-18T11:00:00Z'), expect.any(Date), expect.stringContaining('enqueueFailed'),
+  );
 });

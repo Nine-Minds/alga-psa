@@ -1,5 +1,7 @@
 'use client';
 
+import { translateReportMessage } from '@alga-psa/reporting/lib/schedulable/messages';
+
 /**
  * The scheduled reports of this workspace: what is set up, when it next goes
  * out, and what went wrong last time.
@@ -290,7 +292,7 @@ export default function ScheduledReportsList() {
                       ) : null}
                       {schedule.lastError ? (
                         <p className="mt-1 text-xs text-[rgb(var(--color-destructive))]">
-                          {t('scheduledReports.lastError', { defaultValue: 'Last error' })}: {schedule.lastError}
+                          {t('scheduledReports.lastError', { defaultValue: 'Last error' })}: {translateReportMessage(schedule.lastError, t)}
                         </p>
                       ) : null}
                       {schedule.lastRunWarnings.length > 0 ? (

@@ -49,17 +49,17 @@ describe('validateScheduleParameters', () => {
   });
 
   it('requires a client exactly when the report is per-client', () => {
-    const perClient = { ...WORKLOAD, perClient: true };
+    const perClient = findSchedulableReport('spend-by-billing-profile')!;
     expect(validateScheduleParameters(perClient, { rangeToken: 'last7Days', filters: {} })).toMatchObject({
       ok: false,
     });
     expect(
-      validateScheduleParameters(perClient, { rangeToken: 'last7Days', clientId: 'client-a', filters: {} }),
+      validateScheduleParameters(perClient, { rangeToken: 'last7Days', clientId: '11111111-1111-4111-8111-111111111111', filters: {} }),
     ).toEqual({ ok: true });
     // A tenant-wide report takes no client: a stored one would be ignored at
     // run time and silently mean nothing.
     expect(
-      validateScheduleParameters(WORKLOAD, { rangeToken: 'last7Days', clientId: 'client-a', filters: {} }),
+      validateScheduleParameters(WORKLOAD, { rangeToken: 'last7Days', clientId: '11111111-1111-4111-8111-111111111111', filters: {} }),
     ).toMatchObject({ ok: false });
   });
 });
@@ -76,7 +76,7 @@ describe('parseScheduleInput', () => {
   });
 
   it('refuses an unknown report', () => {
-    const result = parseScheduleInput(payload({ reportId: 'contract-reports' }));
+    const result = parseScheduleInput(payload({ reportId: 'unknown-report' }));
     expect(result).toMatchObject({ ok: false });
     expect((result as { reason: string }).reason).toContain('Unknown report');
   });
@@ -138,4 +138,13 @@ describe('pause policy constants', () => {
     expect(MAX_CONSECUTIVE_FAILURES).toBeGreaterThan(0);
     expect(MAX_CONSECUTIVE_FAILURES).toBeLessThanOrEqual(10);
   });
+});
+
+it('validates the declared filter keys and types rather than storing arbitrary parameters', () => {
+  expect(parseScheduleInput(payload({ parameters: { rangeToken: 'last7Days', filters: { clientId: 'injected' } } })))
+    .toMatchObject({ ok: false, problem: 'invalid_payload' });
+  const report = findSchedulableReport('spend-by-billing-profile')!;
+  const parameters = { rangeToken: 'last7Days' as const, clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  expect(validateScheduleParameters(report, parameters)).toEqual({ ok: true });
+  expect(validateScheduleParameters(report, { ...parameters, filters: { compare: 'yes' } })).toMatchObject({ ok: false });
 });

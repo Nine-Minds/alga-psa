@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Saldoverloop ({{currency}})",
-      "closingBalance": "Eindsaldo ({{currency}})"
+      "closingBalance": "Eindsaldo ({{currency}})",
+      "spanningPeriods": "Vir uurpoeltydperke wat oor kalendermaandgrense strek, word verbruik toegeskryf aan die maand waarin die tydperk eindig.",
+      "missingLinkage": "Kredietsaldo’s met grootboekaktiwiteit wat nie aan ’n spesifieke krediet gekoppel kan word nie, word teen hul huidige oorblywende saldo aangegee."
     },
     "dialog": {
       "createTitle": "Skeduleer hierdie verslag",
@@ -709,7 +711,8 @@
       "noContacts": "Kies eers ’n kliënt om kontakpersone te kies.",
       "contactsNotAllowed": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
       "formats": "Aanhegsels",
-      "includeLink": "Sluit ’n skakel na die huidige verslag in (slegs interne ontvangers)"
+      "includeLink": "Sluit ’n skakel na die huidige verslag in (slegs interne ontvangers)",
+      "unavailableRecipient": "Onbeskikbare ontvanger ({{id}}) — ontmerk om te verwyder"
     },
     "actions": {
       "cancel": "Kanselleer",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Hierdie verslag gebruik geen datumreeks nie.",
       "rangeNotAccepted": "Hierdie verslag bied nie daardie tydperk nie.",
       "clientRequired": "Hierdie verslag handel oor een kliënt, dus moet ’n kliënt gekies word.",
-      "clientNotAllowed": "Hierdie verslag dek die hele werkruimte en aanvaar geen kliënt nie."
+      "clientNotAllowed": "Hierdie verslag dek die hele werkruimte en aanvaar geen kliënt nie.",
+      "invalidFields": "Gaan die skedulevelde na en probeer weer."
     },
     "accessRefusal": {
       "notInternal": "Geskeduleerde verslae is slegs vir interne gebruikers.",
@@ -780,11 +784,21 @@
       "reportRefused": "Die verslag kon nie vir sy eienaar uitgevoer word nie: {{reason}}",
       "noRecipients": "Geen ontvanger van hierdie skedule kwalifiseer meer om dit te ontvang nie.",
       "deliveryFailed": "Aflewering het misluk: {{reason}}",
-      "unknownCause": "geen rede verskaf nie"
+      "unknownCause": "geen rede verskaf nie",
+      "executionFailed": "Die geskeduleerde verslag kon nie afgelewer word nie. Probeer weer of kontak u administrateur.",
+      "enqueueFailed": "Die verslag kon nie in die waglys geplaas word nie. Aflewering sal weer probeer word."
     },
     "rosterScope": {
       "self": "Hierdie verslag dek slegs die werk van die skedule se eienaar.",
       "managed": "Hierdie verslag dek die skedule se eienaar en die mense wat deur die eienaar bestuur word."
-    }
+    },
+    "filters": {
+      "technicianId": "Tegnikus",
+      "templateId": "Opnamesjabloon",
+      "compare": "Vergelyk met die vorige tydperk",
+      "boardIds": "Borde",
+      "categoryIds": "Kategorieë"
+    },
+    "amountUnits": "Bedrae is in die kleinste geldeenhede (byvoorbeeld sent)."
   }
 }

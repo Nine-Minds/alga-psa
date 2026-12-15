@@ -118,3 +118,23 @@ describe('renderReportHtml', () => {
     expect(html).toContain('&lt;img src=x onerror=1&gt;');
   });
 });
+
+describe('spreadsheet formula protection', () => {
+  it('neutralizes untrusted cells in every section without corrupting numeric amounts', () => {
+    const csv = renderReportCsv({
+      title: '=1+1', subtitle: '@SUM(A1:A2)', metrics: [{ label: '+cmd', value: -12 }],
+      tables: [{ title: '-formula()', columns: ['=column'], rows: [['\tformula', '=HYPERLINK("https://example.test")', '-12.5']], emptyMessage: '' }],
+      notes: ['=note'],
+    });
+    expect(csv).toContain("'=1+1");
+    expect(csv).toContain("'@SUM(A1:A2)");
+    expect(csv).toContain("'+cmd");
+    expect(csv).toContain("'-formula()");
+    expect(csv).toContain("'=column");
+    expect(csv).toContain("'\tformula");
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain("'=note");
+    expect(csv).toContain('\n-12\n');
+    expect(csv).toContain(',-12.5\n');
+  });
+});

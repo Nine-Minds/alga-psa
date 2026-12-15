@@ -199,3 +199,11 @@ it('allows an employee to receive their own roster report', async () => {
     entitlement: { productCode: 'psa', tier: 'pro' },
   })).toEqual({ ok: true });
 });
+
+it('allows opening a per-client picker but still requires an authorized client to run', async () => {
+  resolveReportClientScopeMock.mockResolvedValue(narrowedTo(['client-a']));
+  const request = { tenant: TENANT, user: user(), report: findSchedulableReport('spend-by-billing-profile')!, entitlement: { productCode: 'psa' as const, tier: 'pro' as const } };
+  expect(await checkScheduledReportAccess(knex, { ...request, selectingClient: true })).toEqual({ ok: true });
+  expect(await checkScheduledReportAccess(knex, request)).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
+  expect(await checkScheduledReportAccess(knex, { ...request, clientId: 'client-b' })).toMatchObject({ ok: false });
+});

@@ -1,5 +1,8 @@
 'use client';
 
+import { buildSurveyAnalyticsCsv } from '../../lib/SurveyAnalyticsViewCsv';
+export { buildSurveyAnalyticsCsv } from '../../lib/SurveyAnalyticsViewCsv';
+
 import { useEffect, useMemo, useState } from 'react';
 
 import type { SurveyDashboardData, SurveyDashboardFilters } from '@alga-psa/types';
@@ -8,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import {
@@ -22,7 +24,6 @@ import ExportOptions from './ExportOptions';
 import SurveyPrintReport from '../SurveyPrintReport';
 import SurveyReportNoAccess from '../SurveyReportNoAccess';
 
-type Translator = ReturnType<typeof useTranslation>['t'];
 
 /**
  * CSAT analytics, as one self-fetching view.
@@ -151,28 +152,4 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
       />
     </div>
   );
-}
-
-/** The satisfaction trend behind the chart, point by point, for the window on screen. */
-export function buildSurveyAnalyticsCsv(data: SurveyDashboardData, t: Translator): CsvDocument {
-  return {
-    filename: csvFilename(['csat-analytics']),
-    sections: [
-      {
-        title: t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' }),
-        headers: [
-          t('print.columns.date', { defaultValue: 'Date' }),
-          t('print.columns.averageRating', { defaultValue: 'Average Rating' }),
-          t('print.columns.responses', { defaultValue: 'Responses' }),
-          t('print.metrics.responseRate', { defaultValue: 'Response Rate' }),
-        ],
-        rows: data.trend.map((point) => [
-          point.date,
-          point.averageRating ?? '',
-          point.responseCount,
-          data.metrics.responseRate,
-        ]),
-      },
-    ],
-  };
 }

@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Evolução ({{currency}})",
-      "closingBalance": "Saldo final ({{currency}})"
+      "closingBalance": "Saldo final ({{currency}})",
+      "spanningPeriods": "Nos períodos de pacotes de horas que abrangem vários meses, o consumo é atribuído ao mês em que o período termina.",
+      "missingLinkage": "Os créditos com movimentos contabilísticos sem ligação a um crédito específico são apresentados com o saldo restante atual."
     },
     "dialog": {
       "createTitle": "Agende este relatório",
@@ -709,7 +711,8 @@
       "noContacts": "Escolha um cliente para selecionar contatos.",
       "contactsNotAllowed": "Este relatório não pode ser compartilhado com contatos do cliente.",
       "formats": "Anexos",
-      "includeLink": "Inclua um link para o relatório ao vivo (apenas destinatários internos)"
+      "includeLink": "Inclua um link para o relatório ao vivo (apenas destinatários internos)",
+      "unavailableRecipient": "Destinatário indisponível ({{id}}) — desmarque para remover"
     },
     "actions": {
       "cancel": "Cancelar",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Este relatório não usa intervalo de datas.",
       "rangeNotAccepted": "Este relatório não oferece esse período.",
       "clientRequired": "Este relatório trata de um único cliente, então é preciso escolher um cliente.",
-      "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente."
+      "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente.",
+      "invalidFields": "Verifique os campos do agendamento e tente novamente."
     },
     "accessRefusal": {
       "notInternal": "Relatórios agendados são apenas para usuários internos.",
@@ -780,11 +784,21 @@
       "reportRefused": "O relatório não pôde ser executado para o proprietário: {{reason}}",
       "noRecipients": "Nenhum destinatário deste agendamento ainda pode recebê-lo.",
       "deliveryFailed": "A entrega falhou: {{reason}}",
-      "unknownCause": "nenhum motivo informado"
+      "unknownCause": "nenhum motivo informado",
+      "executionFailed": "Não foi possível entregar o relatório agendado. Tente novamente ou contacte o administrador.",
+      "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente."
     },
     "rosterScope": {
       "self": "Este relatório abrange apenas o trabalho do proprietário do agendamento.",
       "managed": "Este relatório abrange o proprietário do agendamento e as pessoas que ele gerencia."
-    }
+    },
+    "filters": {
+      "technicianId": "Técnico",
+      "templateId": "Modelo de inquérito",
+      "compare": "Comparar com o período anterior",
+      "boardIds": "Quadros",
+      "categoryIds": "Categorias"
+    },
+    "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos)."
   }
 }

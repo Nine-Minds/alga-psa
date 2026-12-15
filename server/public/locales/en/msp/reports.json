@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Rollforward ({{currency}})",
-      "closingBalance": "Closing ({{currency}})"
+      "closingBalance": "Closing ({{currency}})",
+      "spanningPeriods": "Bucket periods spanning calendar-month boundaries attribute their burn to the month the period ends in.",
+      "missingLinkage": "Credit balances affected by ledger activity that cannot be attributed to a specific credit (missing credit linkage) are reported at their current remaining balance."
     },
     "dialog": {
       "createTitle": "Schedule this report",
@@ -709,7 +711,8 @@
       "noContacts": "Pick a client to choose contacts.",
       "contactsNotAllowed": "This report is not shareable with client contacts.",
       "formats": "Attachments",
-      "includeLink": "Include a link to the live report (internal recipients only)"
+      "includeLink": "Include a link to the live report (internal recipients only)",
+      "unavailableRecipient": "Unavailable recipient ({{id}}) — uncheck to remove"
     },
     "actions": {
       "cancel": "Cancel",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "This report takes no date range.",
       "rangeNotAccepted": "This report does not offer that period.",
       "clientRequired": "This report is about one client, so a client has to be chosen.",
-      "clientNotAllowed": "This report covers the whole workspace and takes no client."
+      "clientNotAllowed": "This report covers the whole workspace and takes no client.",
+      "invalidFields": "Check the schedule fields and try again."
     },
     "accessRefusal": {
       "notInternal": "Scheduled reports are for internal users only.",
@@ -780,11 +784,21 @@
       "reportRefused": "The report refused to run for its owner: {{reason}}",
       "noRecipients": "No recipient of this schedule still qualifies to receive it.",
       "deliveryFailed": "Delivery failed: {{reason}}",
-      "unknownCause": "no reason given"
+      "unknownCause": "no reason given",
+      "executionFailed": "The scheduled report could not be delivered. Try again or contact your administrator.",
+      "enqueueFailed": "The report could not be queued. Delivery will be attempted again."
     },
     "rosterScope": {
       "self": "This report covers only the schedule owner’s work.",
       "managed": "This report covers the schedule owner and the people they manage."
-    }
+    },
+    "filters": {
+      "technicianId": "Technician",
+      "templateId": "Survey template",
+      "compare": "Compare with the preceding period",
+      "boardIds": "Boards",
+      "categoryIds": "Categories"
+    },
+    "amountUnits": "Amounts are in currency minor units (for example, cents)."
   }
 }

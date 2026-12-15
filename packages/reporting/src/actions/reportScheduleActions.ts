@@ -16,7 +16,7 @@
  * see a report may not list, open or inspect the runs of its schedules either.
  */
 import { hasPermission, withAuth } from '@alga-psa/auth';
-import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { enqueueImmediateJob } from '@alga-psa/core/jobEnqueue';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -251,7 +251,7 @@ export const getReportScheduleCapabilities = withAuth(async (user, { tenant }, r
     ]);
     const report = reportId ? findSchedulableReport(reportId) : undefined;
     const access = report ? await checkScheduledReportAccess(knex, {
-      tenant, user, report, entitlement: await resolveTenantEntitlement(knex, tenant),
+      tenant, user, report, selectingClient: true, entitlement: await resolveTenantEntitlement(knex, tenant),
     }) : null;
     return { canRead, canCreate: canCreate && (!reportId || Boolean(access?.ok)) };
   } catch (error) {
@@ -532,6 +532,7 @@ export const listReportScheduleRecipientOptions = withAuth(
           `${NS}:${SCHEDULE_INPUT_PROBLEM_LABELS.unknown_report.key}`,
         );
       }
+      if (report.perClient && !clientId) return [];
       const entitlement = await resolveTenantEntitlement(knex, tenant);
       const access = await checkScheduledReportAccess(knex, {
         tenant,
@@ -575,6 +576,7 @@ export const listReportScheduleContactOptions = withAuth(
       if (refused) return refused;
       const report = findSchedulableReport(reportId);
       if (!report || !permitsContactRecipients(report) || !clientId) return [];
+      if (report.perClient && !clientId) return [];
       const entitlement = await resolveTenantEntitlement(knex, tenant);
       const access = await checkScheduledReportAccess(knex, {
         tenant,
@@ -592,3 +594,43 @@ export const listReportScheduleContactOptions = withAuth(
     }
   },
 );
+
+
+/** Filter choices are report-gated and tenant-scoped; table names come only from descriptors. */
+export const listReportScheduleFilterOptions = withAuth(async (user, { tenant }, reportId: string, clientId?: string | null) => {
+  try {
+    const { knex } = await createTenantKnex();
+    const refused = await reportVerbRefusal(user, knex, 'read');
+    if (refused) return refused;
+    const report = findSchedulableReport(reportId);
+    if (!report) return actionError('Unknown report', `${NS}:scheduledReports.errors.unknownReport`);
+    const access = await checkScheduledReportAccess(knex, {
+      tenant, user, report, clientId, selectingClient: true, entitlement: await resolveTenantEntitlement(knex, tenant),
+    });
+    if (!access.ok) return accessRefusalError(access);
+    const db = tenantDb(knex, tenant);
+    const result: Record<string, Array<{ value: string; label: string }>> = {};
+    for (const field of report.filterFields) {
+      switch (field.optionSource) {
+        case 'users':
+          result[field.id] = await db.table('users').where({ user_type: 'internal', is_inactive: false })
+            .select('user_id as value', knex.raw("TRIM(CONCAT(first_name, ' ', last_name)) as label")).orderBy('first_name');
+          break;
+        case 'survey_templates':
+          result[field.id] = await db.table('survey_templates').select('template_id as value', 'template_name as label').orderBy('template_name');
+          break;
+        case 'boards':
+          result[field.id] = await db.table('boards').select('board_id as value', 'board_name as label').orderBy('board_name');
+          break;
+        case 'categories':
+          result[field.id] = await db.table('categories').select('category_id as value', 'category_name as label').orderBy('category_name');
+          break;
+      }
+    }
+    return result;
+  } catch (error) {
+    const expected = reportingActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});

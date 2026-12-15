@@ -13,13 +13,8 @@
  */
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import type { SupportedLocale } from '@alga-psa/core/i18n/config';
-import {
-  getActionErrorMessageKey,
-  getActionErrorMessageParams,
-  isActionMessageError,
-  isActionPermissionError,
-  isActionResultError,
-} from '@alga-psa/ui/lib/errorHandling';
+import { reportActionRefusal } from './actionRefusal';
+export { reportActionRefusal } from './actionRefusal';
 import {
   getEmailChannelHealthReport,
   getEmployeeUtilizationReport,
@@ -31,7 +26,10 @@ import {
 import { getProjectHoursReport } from '../../actions/projectReportActions';
 import { getDeferredRevenueReport } from '../../actions/report-actions/getDeferredRevenueReport';
 import type { ReportDateRange, ReportRangeInput } from '../../actions/reportRange';
-import { findSchedulableReport, type SchedulableReportMeta } from './catalog';
+import { SCHEDULABLE_REPORTS, findSchedulableReport } from './catalog';
+import type { ReportId } from '../../catalog/reportCatalog';
+import { reportDocumentHeader } from './header';
+export { describeWindow, reportDocumentHeader } from './header';
 import type { ReportDocument, ReportTable } from './document';
 
 /** Translation lookup, the same `t(key, { defaultValue, ...params })` shape the UI uses. */
@@ -69,48 +67,6 @@ export type ReportRunResult =
 export interface SchedulableReportRunner {
   reportId: string;
   run(context: ReportRunContext): Promise<ReportRunResult>;
-}
-
-/**
- * A refusal returned by one of the report actions, or null when the payload is a
- * report.
- *
- * The report actions answer in the repo's returned-payload shapes —
- * `{ actionError }` and `{ permissionError }` (a `ReportingActionError`), plus
- * the older `{ success: false, error }` channel — never a bare success flag.
- * Reading the wrong shape here is not a cosmetic miss: the refusal payload would
- * be used as report data and the first field access would throw
- * "Cannot read properties of undefined", which is what the owner would then see
- * as their last error instead of the real reason.
- *
- * `withAuth` has already localized the message and resolved its params by the
- * time a payload reaches here, so the key is carried on only so the handler can
- * re-translate it into the tenant's own language.
- */
-export function reportActionRefusal(value: unknown): ReportRunRefusal | null {
-  const reason = isActionPermissionError(value)
-    ? value.permissionError
-    : isActionMessageError(value)
-      ? value.actionError
-      : isActionResultError(value)
-        ? value.error
-        : null;
-  if (reason === null) return null;
-
-  const messageKey = getActionErrorMessageKey(value);
-  const params = getActionErrorMessageParams(value);
-  const messageParams = params
-    ? Object.fromEntries(
-        Object.entries(params).filter(
-          ([, param]) => typeof param === 'string' || typeof param === 'number',
-        ) as Array<[string, string | number]>,
-      )
-    : undefined;
-  return {
-    reason,
-    ...(messageKey ? { messageKey } : {}),
-    ...(messageParams && Object.keys(messageParams).length > 0 ? { messageParams } : {}),
-  };
 }
 
 /** The range argument the helpdesk actions take: a custom window, else 30 days. */
@@ -163,32 +119,6 @@ function bucketTable(
   };
 }
 
-function titleOf(report: SchedulableReportMeta, t: Translate): string {
-  return t(report.titleKey, { defaultValue: report.titleDefault });
-}
-
-/** The window line under the title, matching the hub's own subtitle. */
-export function describeWindow(context: ReportRunContext, report: SchedulableReportMeta): string {
-  if (context.month) {
-    return context.t('scheduledReports.window.month', { defaultValue: 'Month {{month}}', month: context.month });
-  }
-  if (!context.range) {
-    return context.t('reportsPage.dateRange.allActiveProjects', {
-      defaultValue: 'All active projects, life-to-date',
-    });
-  }
-  return context.t('reportsPage.dateRange.customRange', {
-    defaultValue: '{{start}} to {{end}}',
-    start: context.range.from,
-    end: context.range.to,
-  });
-}
-
-function header(reportId: string, context: ReportRunContext): { title: string; subtitle: string } {
-  const report = findSchedulableReport(reportId)!;
-  return { title: titleOf(report, context.t), subtitle: describeWindow(context, report) };
-}
-
 /** A roster-limited document describes the owner's scope, not the recipient's. */
 function rosterNotes(scope: string | undefined, t: Translate): string[] {
   if (scope === 'self') return [t('scheduledReports.rosterScope.self', {
@@ -212,7 +142,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('ticket-workload', context),
+          ...reportDocumentHeader('ticket-workload', context),
           metrics: [
             { label: t('reportsPage.metrics.created', { defaultValue: 'Created' }), value: report.summary.created },
             { label: t('reportsPage.metrics.closed', { defaultValue: 'Closed' }), value: report.summary.closed },
@@ -240,7 +170,10 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('ticket-aging', context),
+          ...reportDocumentHeader('ticket-aging', context),
+          notes: [t('reportsPage.dateRange.agingSnapshotNote', {
+            defaultValue: 'Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.',
+          })],
           metrics: [
             { label: t('reportsPage.metrics.openNow', { defaultValue: 'Open now' }), value: report.summary.open },
             { label: t('reportsPage.metrics.under2Days', { defaultValue: 'Under 2 days' }), value: report.summary.under2Days },
@@ -279,7 +212,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('email-channel-health', context),
+          ...reportDocumentHeader('email-channel-health', context),
           metrics: [
             { label: t('reportsPage.metrics.activeChannels', { defaultValue: 'Active channels' }), value: report.summary.activeChannels },
             { label: t('reportsPage.metrics.healthyChannels', { defaultValue: 'Healthy channels' }), value: report.summary.healthyChannels },
@@ -325,7 +258,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('time-utilization', context),
+          ...reportDocumentHeader('time-utilization', context),
           notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), value: hours(report.summary.totalHours) },
@@ -365,7 +298,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('team-performance', context),
+          ...reportDocumentHeader('team-performance', context),
           notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.created', { defaultValue: 'Created' }), value: report.summary.createdTickets },
@@ -410,7 +343,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('employee-utilization', context),
+          ...reportDocumentHeader('employee-utilization', context),
           notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), value: report.summary.activeUsers },
@@ -455,7 +388,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('project-hours', context),
+          ...reportDocumentHeader('project-hours', context),
           metrics: [
             { label: t('reportsPage.metrics.activeProjects', { defaultValue: 'Active projects' }), value: report.summary.projects },
             { label: t('reportsPage.metrics.budgetedHours', { defaultValue: 'Budgeted hours' }), value: hours(report.summary.budgetedHours) },
@@ -550,7 +483,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       return {
         ok: true,
         document: {
-          ...header('deferred-revenue', context),
+          ...reportDocumentHeader('deferred-revenue', context),
           metrics: report.sections.map((section: any) => ({
             label: t('scheduledReports.deferredRevenue.closingBalance', {
               defaultValue: 'Closing ({{currency}})',
@@ -559,7 +492,11 @@ const RUNNERS: SchedulableReportRunner[] = [
             value: money(section.totals.total.closing, section.currencyCode),
           })),
           tables,
-          notes: report.notes,
+          notes: report.notes.map((note: string) => t(
+            note.startsWith('Bucket periods') ? 'scheduledReports.deferredRevenue.spanningPeriods'
+              : 'scheduledReports.deferredRevenue.missingLinkage',
+            { defaultValue: note },
+          )),
         },
       };
     },
@@ -569,9 +506,15 @@ const RUNNERS: SchedulableReportRunner[] = [
 const RUNNERS_BY_ID = new Map(RUNNERS.map((runner) => [runner.reportId, runner]));
 
 export function findReportRunner(reportId: string): SchedulableReportRunner | undefined {
-  return RUNNERS_BY_ID.get(reportId);
+  const runner = RUNNERS_BY_ID.get(reportId);
+  if (runner) return runner;
+  if (!findSchedulableReport(reportId)) return undefined;
+  return { reportId, run: async (context) => {
+    const { runHostedReport } = await import('./hostedRunners');
+    return runHostedReport(reportId as ReportId, context);
+  } };
 }
 
 export function listReportRunnerIds(): string[] {
-  return RUNNERS.map((runner) => runner.reportId);
+  return SCHEDULABLE_REPORTS.map((report) => report.reportId);
 }

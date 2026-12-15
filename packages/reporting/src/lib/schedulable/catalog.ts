@@ -11,7 +11,8 @@
  * rows the job runs from, so the two can never disagree about which report is
  * per-client, financial or shareable with a client's own contacts.
  */
-import { findReport, type ReportCategory } from '../../catalog/reportCatalog';
+import { z } from 'zod';
+import { REPORT_IDS, findReport, type ReportCategory } from '../../catalog/reportCatalog';
 import type { ProductCode, TenantTier } from '@alga-psa/types';
 import { RELATIVE_RANGE_TOKENS, type RelativeRangeToken } from '../../actions/relativeRange';
 
@@ -47,25 +48,59 @@ export interface SchedulableReportMeta {
   rangeTokens: readonly RelativeRangeToken[];
   /** The report takes a calendar month rather than a day window. */
   monthly?: boolean;
+  parameterSchema: z.ZodTypeAny;
+  filterFields: readonly ScheduleFilterField[];
+}
+
+export interface ScheduleFilterField {
+  id: string;
+  type: 'boolean' | 'uuid' | 'uuidList';
+  optionSource?: 'users' | 'survey_templates' | 'boards' | 'categories';
+  labelKey: string;
+  labelDefault: string;
 }
 
 /** Delivery support is explicit; access and window metadata come from the hub. */
-const SUPPORTED_REPORT_IDS = [
-  'ticket-workload', 'ticket-aging', 'email-channel-health', 'time-utilization',
-  'team-performance', 'employee-utilization', 'project-hours', 'deferred-revenue',
-] as const;
+const FILTER_FIELDS: Record<string, ScheduleFilterField[]> = {
+  'csat-dashboard': [
+    { id: 'technicianId', optionSource: 'users', type: 'uuid', labelKey: 'scheduledReports.filters.technicianId', labelDefault: 'Technician' },
+    { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
+  ],
+  'csat-analytics': [
+    { id: 'technicianId', optionSource: 'users', type: 'uuid', labelKey: 'scheduledReports.filters.technicianId', labelDefault: 'Technician' },
+    { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
+  ],
+  'spend-by-billing-profile': [
+    { id: 'compare', type: 'boolean', labelKey: 'scheduledReports.filters.compare', labelDefault: 'Compare with the preceding period' },
+  ],
+  'inventory-ghost-usage': [
+    { id: 'boardIds', optionSource: 'boards', type: 'uuidList', labelKey: 'scheduledReports.filters.boardIds', labelDefault: 'Boards' },
+    { id: 'categoryIds', optionSource: 'categories', type: 'uuidList', labelKey: 'scheduledReports.filters.categoryIds', labelDefault: 'Categories' },
+  ],
+};
 
-export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = SUPPORTED_REPORT_IDS.map((id) => {
+export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = REPORT_IDS.map((id) => {
   const entry = findReport(id)!;
+  const perClient = id === 'spend-by-billing-profile';
+  const filterFields = FILTER_FIELDS[id] ?? [];
+  const filterSchema = z.object(Object.fromEntries(filterFields.map((field) => [field.id,
+    (field.type === 'boolean' ? z.boolean() : field.type === 'uuidList' ? z.array(z.string().uuid()) : z.string().uuid()).optional(),
+  ]))).strict();
   return {
+    parameterSchema: z.object({
+      rangeToken: entry.rangeMode === 'none' ? z.never().optional() : z.enum(RELATIVE_RANGE_TOKENS),
+      clientId: perClient ? z.string().uuid() : z.never().optional(),
+      filters: filterSchema.default({}),
+    }).strict(),
+    filterFields,
     reportId: entry.id,
     titleKey: entry.titleKey,
     titleDefault: entry.titleDefault,
     category: entry.category,
-    financial: entry.category === 'billing',
-    // None of the existing delivery runners is about one client's data.
+    financial: entry.category === 'billing' || entry.category === 'inventory' || entry.category === 'sales',
+    // No current report opts in; the per-client spend report is financial.
     clientShareable: false,
-    perClient: false,
+    perClient,
     products: entry.products,
     minimumTier: entry.minimumTier,
     requiredPermissions: entry.requiredPermissions.map(({ resource, action }) => `${resource}:${action}`),

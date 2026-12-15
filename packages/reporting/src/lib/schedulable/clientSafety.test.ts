@@ -118,7 +118,7 @@ describe('schedulable modules the client surfaces import', () => {
       expect(
         specifier,
         `${surface} imports ${specifier}; use .../schedulable/catalog or .../schedulable/types`,
-      ).toMatch(/\/schedulable\/(catalog|types)$/);
+      ).toMatch(/\/schedulable\/(catalog|types|messages)$/);
     }
   });
 });

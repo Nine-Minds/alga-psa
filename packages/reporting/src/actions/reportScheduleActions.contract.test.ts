@@ -27,6 +27,7 @@ describe('reportScheduleActions permission verbs', () => {
     ['listReportScheduleRuns', 'read'],
     ['listReportScheduleRecipientOptions', 'read'],
     ['listReportScheduleContactOptions', 'read'],
+    ['listReportScheduleFilterOptions', 'read'],
     ['createReportSchedule', 'create'],
     ['updateReportSchedule', 'update'],
     ['setReportSchedulePaused', 'update'],

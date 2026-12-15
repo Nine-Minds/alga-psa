@@ -378,11 +378,11 @@ describe('ReportsHub scheduling', () => {
     expect(screen.queryByRole('button', { name: 'Schedule', exact: true })).toBeNull();
   });
 
-  it('does not offer scheduling for a report without a delivery runner', async () => {
+  it('offers scheduling for inventory reports from the expanded delivery catalog', async () => {
     scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
     renderHub({ selectedReportId: 'inventory-margin' });
     await screen.findByRole('region', { name: 'Scheduled reports' });
-    expect(screen.queryByRole('button', { name: 'Schedule', exact: true })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Schedule', exact: true }).id).toBe('reports-schedule-inventory-margin');
     expect(screen.getByTestId('mounted-report')).toBeTruthy();
   });
 });

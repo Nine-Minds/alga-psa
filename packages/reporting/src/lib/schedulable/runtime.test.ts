@@ -110,8 +110,8 @@ describe('every runner', () => {
     for (const action of Object.values(ACTION_BY_REPORT)) action.mockReset();
   });
 
-  it('has a stub for each declared report', () => {
-    expect(listReportRunnerIds().sort()).toEqual(Object.keys(ACTION_BY_REPORT).sort());
+  it('has runners for the original action adapters', () => {
+    expect(listReportRunnerIds()).toEqual(expect.arrayContaining(Object.keys(ACTION_BY_REPORT)));
   });
 
   it.each(Object.keys(ACTION_BY_REPORT))('refuses rather than throws when %s is denied', async (reportId) => {
@@ -164,7 +164,8 @@ describe('a runner that gets its report', () => {
       byResponseState: [],
       oldestOpenTickets: [],
     });
-    await findReportRunner('ticket-aging')!.run(context);
+    const result = await findReportRunner('ticket-aging')!.run(context);
+    expect(result.ok && result.document.notes?.[0]).toContain('Counts and age groups show tickets open right now');
     expect(getTicketAgingReport).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30' });
   });
 
@@ -212,4 +213,15 @@ describe('a runner that gets its report', () => {
     if (!english.ok) return;
     expect(String(english.document.tables[0].rows[0][1])).toContain('1,234.56');
   });
+});
+
+it('translates deferred revenue qualifications with the document locale', async () => {
+  getDeferredRevenueReport.mockResolvedValue({ sections: [], notes: [
+    'Bucket periods spanning calendar-month boundaries attribute their burn to the month the period ends in.',
+    'Credit balances affected by ledger activity that cannot be attributed to a specific credit (missing credit linkage) are reported at their current remaining balance.',
+  ] });
+  const result = await findReportRunner('deferred-revenue')!.run({ ...context, month: '2026-11', locale: 'fr', t: (key) => `fr:${key}` });
+  expect(result.ok && result.document.notes).toEqual([
+    'fr:scheduledReports.deferredRevenue.spanningPeriods', 'fr:scheduledReports.deferredRevenue.missingLinkage',
+  ]);
 });

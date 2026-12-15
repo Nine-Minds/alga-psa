@@ -277,8 +277,8 @@ export const SCHEDULE_INPUT_PROBLEM_LABELS: Record<
   { key: string; defaultValue: string }
 > = {
   invalid_payload: {
-    key: 'scheduledReports.errors.invalidPayload',
-    defaultValue: 'This schedule is incomplete: {{detail}}',
+    key: 'scheduledReports.errors.invalidFields',
+    defaultValue: 'Check the schedule fields and try again.',
   },
   unknown_report: {
     key: 'scheduledReports.errors.unknownReport',
@@ -348,6 +348,9 @@ export function validateScheduleParameters(
       reason: `${report.reportId} is tenant-wide and takes no client`,
     };
   }
+  if (!report.parameterSchema.safeParse(parameters).success) {
+    return { ok: false, problem: 'invalid_payload', reason: 'Invalid report parameters' };
+  }
   return { ok: true };
 }
 
@@ -358,7 +361,7 @@ export function parseScheduleInput(
   const parsed = reportScheduleInputSchema.safeParse(input);
   if (!parsed.success) {
     const detail = parsed.error.issues.map((issue) => issue.message).join('; ');
-    return { ok: false, problem: 'invalid_payload', reason: detail, params: { detail } };
+    return { ok: false, problem: 'invalid_payload', reason: detail };
   }
   const report = findSchedulableReport(parsed.data.reportId);
   if (!report) {

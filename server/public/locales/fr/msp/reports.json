@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Évolution ({{currency}})",
-      "closingBalance": "Clôture ({{currency}})"
+      "closingBalance": "Clôture ({{currency}})",
+      "spanningPeriods": "Pour les périodes de forfait d’heures couvrant plusieurs mois, la consommation est attribuée au mois de fin de la période.",
+      "missingLinkage": "Les crédits comportant des écritures sans lien avec un crédit précis sont présentés avec leur solde restant actuel."
     },
     "dialog": {
       "createTitle": "Planifier ce rapport",
@@ -709,7 +711,8 @@
       "noContacts": "Choisissez un client pour sélectionner des contacts.",
       "contactsNotAllowed": "Ce rapport ne peut pas être partagé avec les contacts du client.",
       "formats": "Pièces jointes",
-      "includeLink": "Inclure un lien vers le rapport en direct (destinataires internes uniquement)"
+      "includeLink": "Inclure un lien vers le rapport en direct (destinataires internes uniquement)",
+      "unavailableRecipient": "Destinataire indisponible ({{id}}) — décochez pour le retirer"
     },
     "actions": {
       "cancel": "Annuler",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Ce rapport n’utilise aucune plage de dates.",
       "rangeNotAccepted": "Ce rapport ne propose pas cette période.",
       "clientRequired": "Ce rapport porte sur un seul client ; il faut donc choisir un client.",
-      "clientNotAllowed": "Ce rapport couvre tout l’espace de travail et n’utilise aucun client."
+      "clientNotAllowed": "Ce rapport couvre tout l’espace de travail et n’utilise aucun client.",
+      "invalidFields": "Vérifiez les champs de la planification et réessayez."
     },
     "accessRefusal": {
       "notInternal": "Les rapports planifiés sont réservés aux utilisateurs internes.",
@@ -780,11 +784,21 @@
       "reportRefused": "Le rapport n’a pas pu s’exécuter pour son propriétaire : {{reason}}",
       "noRecipients": "Aucun destinataire de cette planification n’a plus le droit de la recevoir.",
       "deliveryFailed": "La remise a échoué : {{reason}}",
-      "unknownCause": "aucune raison indiquée"
+      "unknownCause": "aucune raison indiquée",
+      "executionFailed": "Le rapport planifié n’a pas pu être envoyé. Réessayez ou contactez votre administrateur.",
+      "enqueueFailed": "Le rapport n’a pas pu être mis en file d’attente. Un nouvel envoi sera tenté."
     },
     "rosterScope": {
       "self": "Ce rapport couvre uniquement le travail du propriétaire de la planification.",
       "managed": "Ce rapport couvre le propriétaire de la planification et les personnes qu’il supervise."
-    }
+    },
+    "filters": {
+      "technicianId": "Technicien",
+      "templateId": "Modèle d’enquête",
+      "compare": "Comparer à la période précédente",
+      "boardIds": "Tableaux",
+      "categoryIds": "Catégories"
+    },
+    "amountUnits": "Les montants sont exprimés en unités monétaires mineures (par exemple, en centimes)."
   }
 }

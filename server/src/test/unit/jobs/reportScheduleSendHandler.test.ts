@@ -374,7 +374,7 @@ describe('the owner check', () => {
     const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
     expect(summary.paused).toBe('owner_refused_mid_run');
-    expect(summary.error).toContain('totals the ledgers');
+    expect(summary.error).toContain('not allowed to read this report');
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
@@ -400,7 +400,7 @@ describe('the owner check', () => {
     expect(mocks.sendEmail).not.toHaveBeenCalled();
   });
 
-  it('resolves the report window in the OWNER’s zone, not the workspace’s', async () => {
+  it('resolves the report window on the tenant calendar', async () => {
     // The report action re-clamps a custom window against the owner's own
     // effective zone; resolving it anywhere else refuses a month-to-date
     // schedule outright on the 1st and shortens every other window by a day.
@@ -409,7 +409,6 @@ describe('the owner check', () => {
     expect(mocks.resolveEffectiveTimeZone).toHaveBeenCalledWith(
       expect.anything(),
       TENANT,
-      OWNER.user_id,
     );
   });
 });
@@ -578,10 +577,10 @@ describe('failure handling', () => {
 
     const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
-    expect(summary.error).toContain('SMTP 550');
+    expect(summary.error).toContain('could not be delivered');
     expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID, {
       ranAt: expect.any(Date),
-      error: expect.stringContaining('SMTP 550'),
+      error: expect.stringContaining('scheduledReports.runError.deliveryFailed'),
     });
   });
 
@@ -611,11 +610,11 @@ describe('failure handling', () => {
 
     const summary = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
-    expect(summary.error).toBe('database unavailable');
+    expect(summary.error).toContain('could not be delivered');
     expect(mocks.recordRun).toHaveBeenCalledWith(
       expect.anything(),
       TENANT,
-      expect.objectContaining({ status: 'failed', error: 'database unavailable' }),
+      expect.objectContaining({ status: 'failed', error: expect.stringContaining('scheduledReports.runError.executionFailed') }),
     );
   });
 
@@ -663,4 +662,43 @@ it('pauses without sending when the action throws a permission refusal mid-run',
   expect(mocks.sendEmail).not.toHaveBeenCalled();
   expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT,
     expect.objectContaining({ status: 'failed' }));
+});
+
+it('skips a paused cadence job before execution but honors an intentional manual send', async () => {
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({ is_paused: true, paused_reason: 'manual' }));
+  expect(await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID, reason: 'schedule' }))
+    .toMatchObject({ sent: 0, paused: 'manual' });
+  expect(mocks.findReportRunner).not.toHaveBeenCalled();
+  expect(mocks.recordRun).not.toHaveBeenCalled();
+  expect(mocks.sendEmail).not.toHaveBeenCalled();
+  expect(await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID, reason: 'manual' }))
+    .toMatchObject({ sent: 1 });
+});
+
+it('records failure when the only attempted email fails and the other recipient opted out', async () => {
+  mocks.qualifyRecipients.mockResolvedValue(qualified({ users: [
+    { userId: 'u-1', email: 'one@example.test', name: 'One' },
+    { userId: 'u-2', email: 'two@example.test', name: 'Two' },
+  ] }));
+  mocks.resolveRecipientEmailNotificationBlock.mockResolvedValueOnce('opted_out' as never).mockResolvedValueOnce(null);
+  mocks.sendEmail.mockResolvedValue({ success: false, error: 'SMTP rejected' } as never);
+  const result = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect(result.sent).toBe(0);
+  expect(result.error).toContain('could not be delivered');
+  expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT, expect.objectContaining({ status: 'failed' }));
+  expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID,
+    expect.objectContaining({ error: expect.stringContaining('deliveryFailed') }));
+});
+
+it('derives email title and window in the resolved template language, including tenant overrides', async () => {
+  mocks.getServerTranslation.mockImplementation(async (locale: string) => ({
+    t: (key: string, options?: Record<string, unknown>) => `${locale}:${key}:${options?.month ?? ''}`,
+  }) as never);
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({ report_id: 'deferred-revenue', parameters: { rangeToken: 'previousMonth', filters: {} } }));
+  await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  const options = mocks.sendEmail.mock.calls[0][0] as any;
+  const values = await options.templateProcessor.derive('fr');
+  expect(values.reportTitle).toBe('fr:reportsPage.reportCatalog.deferredRevenue.title:');
+  expect(values.reportWindow).toBe('fr:scheduledReports.window.month:2026-02');
+  expect(mocks.findReportRunner).toHaveBeenCalledTimes(1);
 });

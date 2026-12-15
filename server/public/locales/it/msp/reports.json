@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Andamento ({{currency}})",
-      "closingBalance": "Saldo finale ({{currency}})"
+      "closingBalance": "Saldo finale ({{currency}})",
+      "spanningPeriods": "Per i periodi dei pacchetti ore che attraversano più mesi, il consumo è attribuito al mese in cui termina il periodo.",
+      "missingLinkage": "I crediti con movimenti contabili non riconducibili a un credito specifico sono riportati con il saldo residuo attuale."
     },
     "dialog": {
       "createTitle": "Pianifica questo report",
@@ -709,7 +711,8 @@
       "noContacts": "Scegli un cliente per selezionare i contatti.",
       "contactsNotAllowed": "Questo report non è condivisibile con i contatti del cliente.",
       "formats": "Allegati",
-      "includeLink": "Includi un link al report dal vivo (solo destinatari interni)"
+      "includeLink": "Includi un link al report dal vivo (solo destinatari interni)",
+      "unavailableRecipient": "Destinatario non disponibile ({{id}}) — deselezionare per rimuoverlo"
     },
     "actions": {
       "cancel": "Annulla",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Questo report non usa alcun intervallo di date.",
       "rangeNotAccepted": "Questo report non offre quel periodo.",
       "clientRequired": "Questo report riguarda un solo cliente, quindi bisogna scegliere un cliente.",
-      "clientNotAllowed": "Questo report copre tutta l’area di lavoro e non usa alcun cliente."
+      "clientNotAllowed": "Questo report copre tutta l’area di lavoro e non usa alcun cliente.",
+      "invalidFields": "Controllare i campi della pianificazione e riprovare."
     },
     "accessRefusal": {
       "notInternal": "I report pianificati sono solo per utenti interni.",
@@ -780,11 +784,21 @@
       "reportRefused": "Il report non è stato eseguito per il proprietario: {{reason}}",
       "noRecipients": "Nessun destinatario di questa pianificazione può più riceverla.",
       "deliveryFailed": "Consegna fallita: {{reason}}",
-      "unknownCause": "nessun motivo indicato"
+      "unknownCause": "nessun motivo indicato",
+      "executionFailed": "Impossibile consegnare il rapporto pianificato. Riprovare o contattare l’amministratore.",
+      "enqueueFailed": "Impossibile accodare il rapporto. La consegna verrà ritentata."
     },
     "rosterScope": {
       "self": "Questo report riguarda solo il lavoro del proprietario della pianificazione.",
       "managed": "Questo report riguarda il proprietario della pianificazione e le persone che gestisce."
-    }
+    },
+    "filters": {
+      "technicianId": "Tecnico",
+      "templateId": "Modello di sondaggio",
+      "compare": "Confronta con il periodo precedente",
+      "boardIds": "Bacheche",
+      "categoryIds": "Categorie"
+    },
+    "amountUnits": "Gli importi sono espressi in unità monetarie minori (ad esempio, centesimi)."
   }
 }

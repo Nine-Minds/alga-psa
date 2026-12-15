@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Verloop ({{currency}})",
-      "closingBalance": "Eindstand ({{currency}})"
+      "closingBalance": "Eindstand ({{currency}})",
+      "spanningPeriods": "Bij urenbundelperioden die meerdere kalendermaanden omvatten, wordt het verbruik toegerekend aan de maand waarin de periode eindigt.",
+      "missingLinkage": "Tegoeden met boekingen die niet aan een specifiek tegoed kunnen worden gekoppeld, worden weergegeven met hun huidige resterende saldo."
     },
     "dialog": {
       "createTitle": "Plan dit rapport",
@@ -709,7 +711,8 @@
       "noContacts": "Kies een klant om contacten te selecteren.",
       "contactsNotAllowed": "Dit rapport kan niet met klantcontacten worden gedeeld.",
       "formats": "Bijlagen",
-      "includeLink": "Voeg een link naar het live rapport toe (alleen interne ontvangers)"
+      "includeLink": "Voeg een link naar het live rapport toe (alleen interne ontvangers)",
+      "unavailableRecipient": "Niet-beschikbare ontvanger ({{id}}) — vink uit om te verwijderen"
     },
     "actions": {
       "cancel": "Annuleren",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Dit rapport gebruikt geen datumbereik.",
       "rangeNotAccepted": "Dit rapport biedt die periode niet.",
       "clientRequired": "Dit rapport gaat over één klant, dus er moet een klant worden gekozen.",
-      "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant."
+      "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant.",
+      "invalidFields": "Controleer de planningsvelden en probeer het opnieuw."
     },
     "accessRefusal": {
       "notInternal": "Geplande rapporten zijn alleen voor interne gebruikers.",
@@ -780,11 +784,21 @@
       "reportRefused": "Het rapport kon niet voor de eigenaar lopen: {{reason}}",
       "noRecipients": "Geen enkele ontvanger van deze planning mag die nog ontvangen.",
       "deliveryFailed": "Bezorging mislukt: {{reason}}",
-      "unknownCause": "geen reden gegeven"
+      "unknownCause": "geen reden gegeven",
+      "executionFailed": "Het geplande rapport kon niet worden bezorgd. Probeer het opnieuw of neem contact op met uw beheerder.",
+      "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd."
     },
     "rosterScope": {
       "self": "Dit rapport omvat alleen het werk van de eigenaar van de planning.",
       "managed": "Dit rapport omvat de eigenaar van de planning en de mensen aan wie deze leidinggeeft."
-    }
+    },
+    "filters": {
+      "technicianId": "Technicus",
+      "templateId": "Enquêtesjabloon",
+      "compare": "Vergelijken met de vorige periode",
+      "boardIds": "Borden",
+      "categoryIds": "Categorieën"
+    },
+    "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen)."
   }
 }

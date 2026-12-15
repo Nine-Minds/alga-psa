@@ -130,7 +130,7 @@ describe('ScheduledReportsList', () => {
     ]);
     render(<ScheduledReportsList />);
 
-    await waitFor(() => expect(screen.getByText(/Last error: SMTP 550/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Last error: The scheduled report could not be delivered/)).toBeTruthy());
     // No reasonCode on this row: a run recorded before the codes existed still
     // shows the English detail rather than nothing.
     expect(

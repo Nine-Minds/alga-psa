@@ -1,82 +1,91 @@
-# Scheduled report delivery: ReportsHub port
+# Scheduled report delivery: review fixes
 
-Merged `origin/main` at `cce9c39229e5f171ab1a429656ef029ed7c46b3e`
-into `feature/reports_scheduled_delivery` on 2026-12-15. The retired grid and
-its retired tests remain removed. Unrelated main changes are retained.
+The ReportsHub port from commit a7471c5a44 remains intact. This round fixes the
+reviewed delivery defects and adds scheduling for all 18 reports currently in
+the authoritative hub catalog. No retired grid, report builder, saved views or
+client service summary was introduced.
 
-## Behavior and coverage
+## Behavior
 
-Schedule appears beside Print/CSV for a supported selected report only after
-its server capability check succeeds. Switching reports closes the create
-dialog. Saving refreshes the accessible Scheduled reports region. Management
-retains ownership and report-access checks; Delete additionally requires its
-own permission. Run history requires management permission.
+- CSV uses the existing formula-safe report serializer, including headings,
+  notes and customer-controlled cells. Numeric values remain numeric.
+- Each rejected dispatch enqueue is recorded and conditionally restored for a
+  subsequent tick, without abandoning the remaining claimed schedules. Five
+  consecutive failures pause the schedule. Recovery does not overwrite a
+  schedule whose next occurrence was changed by an intervening edit.
+- A paused cadence job exits before report execution. An explicit manual send
+  still runs the full owner and recipient checks. Failed attempted deliveries
+  count as a failure even when other recipients opted out.
+- Cadence and relative report windows use the tenant calendar. An async-local,
+  server-only execution clock gives existing helpdesk actions that same date
+  and timezone when they clamp ranges. Normal hub requests keep viewer-clock
+  behavior. Ticket Aging attachments explain their current-snapshot counts.
+- Schedule descriptors carry strict parameter schemas and filter declarations.
+  Spend by Billing Profile requires a client and can compare periods. Survey
+  technician/template and Ghost Usage board/category filters have named choices
+  from a report-gated, tenant-scoped action. Editing preserves filter values.
+- Per-client capability discovery permits opening the client picker; saving,
+  reading, managing and delivering still require access to the selected client.
+  Stored recipients who disappeared or lost access remain removable in Edit.
+- The ten additional adapters call existing authenticated report actions. Their
+  CSV builders were extracted into shared pure modules used by both live views
+  and attachments. No screen data path was replaced. Inventory amount units
+  are explicitly qualified in attachments.
+- Covering-email title/window values are derived in the resolved template
+  language, including tenant-template fallback. Attachments use the tenant
+  language. Stored failures carry message identifiers/parameters for translation
+  by each schedule viewer; raw unexpected exceptions stay in server logs.
+  Deferred Revenue qualifications and the new notification names are translated.
+- All current reports remain closed to client-contact delivery. The per-client
+  spend report is financial. Financial reports cannot opt into contacts. The
+  existing owner/recipient/management access rules, roster coverage checks,
+  MSP Admin distinction, notification preferences, and management-only history
+  remain enforced. Attachments stay in memory and links go only to internal users.
 
-The eight delivery runners remain: ticket-workload, ticket-aging,
-email-channel-health, time-utilization, team-performance, employee-utilization,
-project-hours and deferred-revenue. Their titles, products, tiers, permission
-requirements and window modes now derive from the authoritative report catalog.
-The server calls `assertReportAccess` for owners, viewers and internal
-recipients. This includes Deferred Revenue's billing permission and main's CE
-versus EE tier behavior. Tenant-wide delivery retains the approved unrestricted
-client-scope requirement. Recipients and viewers must also cover the owner's
-employee roster; self/team documents identify that scope in their notes.
+## Verification in this session
 
-Delivered internal links name `/msp/reports/<id>` and the resolved dates or month;
-project-hours has no date parameter. Contacts never receive live-report links,
-and financial reports remain prohibited for contacts. Permission exceptions
-thrown during execution now pause the schedule before any delivery, as returned
-refusals already did. Notification opt-outs and in-memory Buffer attachments
-are preserved.
+Focused selections passed **317 distinct tests** across incremental runs:
 
-**Coverage gap:** main's other ten reports have no delivery runner in this card,
-so Schedule is hidden for SLA, CSAT Dashboard, CSAT Analytics, Contract Reports,
-Profitability, Spend by Billing Profile, Opportunity Pipeline, Inventory Margin,
-Inventory Write-offs and Inventory Ghost Usage. Their existing hub modules and
-links remain available under main's access rules. No other card's report was
-built here. The future client service summary still needs its catalog entry
-and delivery descriptor/runner before it can be scheduled.
+- Reporting/access/ranges/scheduling: 190, including hosted adapters and new
+  formula-injection, parameter-validation, tenant-clock and localization tests.
+  The final rerun of the three updated suites passed 67 tests.
+- ReportsHub/dialog/list render tests: 41, including filter preservation,
+  expanded catalog coverage and removal of revoked recipients.
+- Delivery/dispatcher/CE cadence/template parity: 57.
+- Shared export and hosted-view regressions: inventory 7, surveys 3, contract
+  reports 2, profitability/spend/SLA 17.
+- Focused TypeScript check: passed for the schedule actions, ReportsHub,
+  delivery/dispatch handlers, notification preferences, and the new database
+  tests, including their imported source graphs.
+- Locale audits: no untranslated values, forbidden terms or structural errors
+  in af/de/es/fr/it/nl/pl/pt/sv for msp/reports. All 592 keys and interpolation
+  tokens match across en plus those languages and xx/yy; pseudo-locales match
+  the generator exactly. This is not a claim of human translation review.
+- Diff whitespace check: passed. No full production build or full suite ran.
 
-## Verification
+## Database/runtime verification still required
 
-- Reporting catalog/access/scheduling tests: 257 passed initially; the final
-  scheduling/lifecycle selection passed 161 tests, including nine new executed
-  CRUD/permission cases. These selections overlap and are not additive.
-- Reports render tests: 95 passed, including four new hub scheduling cases.
-  The final hub/dialog/list selection passed 39 tests after accessibility edits.
-- Delivery handler: 28 passed, covering CSV Buffer content, PDF presence,
-  internal/contact links, dated/monthly/life-to-date links, owner revocation,
-  recipient skips, notifications and bounded failure handling.
-- Dispatcher: 8 passed; enqueue/Temporal wiring: 4 passed; CE maintenance
-  cadence/registry parity: 13 passed; email template locale parity: 4 passed.
-- Shared and Temporal tenant deletion manifests: 12 tests passed in each.
-- Migration lint against origin/main: zero violations, two justified annotations.
-- Reports translation audit for af/de/es/fr/it/nl/pl/pt/sv: zero untranslated
-  values and zero forbidden terms (580 keys each). Human review is not claimed.
-- TypeScript check of the changed reporting actions, ReportsHub and delivery
-  handler, including their imported source graph: passed. The full server
-  typecheck exhausted the default 8 GB Node heap; it is not reported as passing.
-- Diff whitespace check against origin/main: passed. Existing whitespace in
-  unrelated files brought in from main was left intact.
+Two required DB-lane tests were added and typechecked, **not executed here**:
 
-The focused typecheck extended server/tsconfig.json with incremental disabled
-and those three source files as its include list, using a 12 GB Node heap.
-Tests use mocked database/email/browser boundaries; this is not evidence of an
-SMTP delivery or a migrated database run.
+- `packages/reporting/src/lib/schedulable/store.db.test.ts` races two real
+  PostgreSQL transactions against a committed schedule and verifies one claim,
+  then checks enqueue recovery and the persisted failed run.
+- `server/src/test/integration/reportScheduleDelivery.db.test.ts` seeds the
+  existing Deferred Revenue ledger fixture, runs the actual report composer,
+  delivery runner and handler/store, and asserts CSV amounts plus a real
+  headless Chromium PDF. Authentication/access and outbound transport are test
+  boundaries; it captures attachments rather than sending external email.
 
-## Browser setup diagnosis
+These tests require the workspace runner's migrated disposable database; the
+second also requires Chromium. No isolated runtime is provisioned for this
+card, and no local PostgreSQL binaries were available. Migrated PostgreSQL/Citus
+behavior, actual concurrent claims, actual PDF generation, SMTP, and live CE/EE
+worker delivery are therefore not claimed as verified by this session. The
+existing process-crash window between a successful claim and enqueue is not a
+transactional outbox; this round recovers rejected enqueues, not arbitrary
+process termination or ambiguous transport acknowledgements.
 
-The existing worktree `.mc-dev.log` records a Turbopack instrumentation failure:
-`@alga-psa/core/jobEnqueue` resolved to `packages/core/src/jobEnqueue`, which does
-not exist. The implementation lives in `src/lib/jobEnqueue.ts`, but its package
-subpath was not exported. Added the export; main's generated Turbopack and
-Webpack aliases now map it to the source/compiled paths. A wiring test pins it.
-The same log also contains Postgres/Redis connection failures and repeated
-HTTP 500 responses on the sign-in route; it does not prove that the missing
-export was the only cause of those responses.
-
-No runtime is provisioned for this card. No app/browser load was attempted,
-no screenshot was taken, and localhost:3000 was never accessed. Actual browser
-verification remains for the pipeline with an isolated, provisioned runtime.
-No containers, databases, external artifacts, agents, or scheduled follow-ups
-were created. Nothing was pushed.
+No app/browser load was attempted, localhost:3000 was never accessed, and no
+containers, databases, external artifacts, agents or follow-ups were created.
+Nothing was pushed. The Surveys Email Digest button and legacy ReportDefinition
+scheduling field remain untouched. No operator deployment actions were taken.

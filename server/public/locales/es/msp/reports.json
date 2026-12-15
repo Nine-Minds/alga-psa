@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Evolución ({{currency}})",
-      "closingBalance": "Cierre ({{currency}})"
+      "closingBalance": "Cierre ({{currency}})",
+      "spanningPeriods": "En los períodos de bolsas de horas que abarcan varios meses, el consumo se atribuye al mes en el que termina el período.",
+      "missingLinkage": "Los créditos con movimientos contables sin vínculo a un crédito concreto se muestran con su saldo restante actual."
     },
     "dialog": {
       "createTitle": "Programe este informe",
@@ -709,7 +711,8 @@
       "noContacts": "Elija un cliente para seleccionar contactos.",
       "contactsNotAllowed": "Este informe no se puede compartir con contactos del cliente.",
       "formats": "Adjuntos",
-      "includeLink": "Incluya un enlace al informe en vivo (solo destinatarios internos)"
+      "includeLink": "Incluya un enlace al informe en vivo (solo destinatarios internos)",
+      "unavailableRecipient": "Destinatario no disponible ({{id}}) — desmarque para eliminarlo"
     },
     "actions": {
       "cancel": "Cancelar",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Este informe no usa ningún rango de fechas.",
       "rangeNotAccepted": "Este informe no ofrece ese período.",
       "clientRequired": "Este informe trata de un solo cliente, así que hay que elegir un cliente.",
-      "clientNotAllowed": "Este informe abarca todo el espacio de trabajo y no usa ningún cliente."
+      "clientNotAllowed": "Este informe abarca todo el espacio de trabajo y no usa ningún cliente.",
+      "invalidFields": "Revise los campos de la programación e inténtelo de nuevo."
     },
     "accessRefusal": {
       "notInternal": "Los informes programados son solo para usuarios internos.",
@@ -780,11 +784,21 @@
       "reportRefused": "El informe no se pudo ejecutar para su propietario: {{reason}}",
       "noRecipients": "Ningún destinatario de esta programación puede recibirla ya.",
       "deliveryFailed": "La entrega falló: {{reason}}",
-      "unknownCause": "sin motivo indicado"
+      "unknownCause": "sin motivo indicado",
+      "executionFailed": "No se pudo entregar el informe programado. Inténtelo de nuevo o contacte con su administrador.",
+      "enqueueFailed": "No se pudo poner el informe en la cola. Se volverá a intentar la entrega."
     },
     "rosterScope": {
       "self": "Este informe incluye solo el trabajo de la persona propietaria de la programación.",
       "managed": "Este informe incluye a la persona propietaria de la programación y a las personas que supervisa."
-    }
+    },
+    "filters": {
+      "technicianId": "Técnico",
+      "templateId": "Plantilla de encuesta",
+      "compare": "Comparar con el período anterior",
+      "boardIds": "Tableros",
+      "categoryIds": "Categorías"
+    },
+    "amountUnits": "Los importes se expresan en unidades monetarias menores (por ejemplo, céntimos)."
   }
 }

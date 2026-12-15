@@ -686,7 +686,9 @@
     },
     "deferredRevenue": {
       "currencySection": "Zmiany ({{currency}})",
-      "closingBalance": "Saldo końcowe ({{currency}})"
+      "closingBalance": "Saldo końcowe ({{currency}})",
+      "spanningPeriods": "W okresach pakietów godzin obejmujących kilka miesięcy zużycie przypisywane jest do miesiąca zakończenia okresu.",
+      "missingLinkage": "Salda kredytów z zapisami księgowymi bez powiązania z konkretnym kredytem są przedstawiane według aktualnego pozostałego salda."
     },
     "dialog": {
       "createTitle": "Zaplanuj ten raport",
@@ -709,7 +711,8 @@
       "noContacts": "Wybierz klienta, aby wskazać kontakty.",
       "contactsNotAllowed": "Tego raportu nie można udostępniać kontaktom klienta.",
       "formats": "Załączniki",
-      "includeLink": "Dołącz link do raportu na żywo (tylko odbiorcy wewnętrzni)"
+      "includeLink": "Dołącz link do raportu na żywo (tylko odbiorcy wewnętrzni)",
+      "unavailableRecipient": "Niedostępny odbiorca ({{id}}) — odznacz, aby usunąć"
     },
     "actions": {
       "cancel": "Anuluj",
@@ -748,7 +751,8 @@
       "rangeNotOffered": "Ten raport nie korzysta z zakresu dat.",
       "rangeNotAccepted": "Ten raport nie oferuje tego okresu.",
       "clientRequired": "Ten raport dotyczy jednego klienta, więc trzeba wybrać klienta.",
-      "clientNotAllowed": "Ten raport obejmuje całą przestrzeń roboczą i nie korzysta z klienta."
+      "clientNotAllowed": "Ten raport obejmuje całą przestrzeń roboczą i nie korzysta z klienta.",
+      "invalidFields": "Sprawdź pola harmonogramu i spróbuj ponownie."
     },
     "accessRefusal": {
       "notInternal": "Zaplanowane raporty są tylko dla użytkowników wewnętrznych.",
@@ -780,11 +784,21 @@
       "reportRefused": "Raport nie uruchomił się dla swojego właściciela: {{reason}}",
       "noRecipients": "Żaden odbiorca tego harmonogramu nie może go już otrzymać.",
       "deliveryFailed": "Dostarczenie nie udało się: {{reason}}",
-      "unknownCause": "brak podanej przyczyny"
+      "unknownCause": "brak podanej przyczyny",
+      "executionFailed": "Nie udało się dostarczyć zaplanowanego raportu. Spróbuj ponownie lub skontaktuj się z administratorem.",
+      "enqueueFailed": "Nie udało się dodać raportu do kolejki. Dostarczenie zostanie ponowione."
     },
     "rosterScope": {
       "self": "Ten raport obejmuje tylko pracę właściciela harmonogramu.",
       "managed": "Ten raport obejmuje właściciela harmonogramu i osoby, którymi zarządza."
-    }
+    },
+    "filters": {
+      "technicianId": "Technik",
+      "templateId": "Szablon ankiety",
+      "compare": "Porównaj z poprzednim okresem",
+      "boardIds": "Tablice",
+      "categoryIds": "Kategorie"
+    },
+    "amountUnits": "Kwoty są podane w mniejszych jednostkach waluty (na przykład w groszach)."
   }
 }

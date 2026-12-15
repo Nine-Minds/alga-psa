@@ -43,6 +43,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 }));
 
 vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  listReportScheduleFilterOptions: async () => ({}),
   createReportSchedule: (...args: unknown[]) => createReportSchedule(...args),
   updateReportSchedule: (...args: unknown[]) => updateReportSchedule(...args),
   listReportScheduleRecipientOptions: (...args: unknown[]) => listReportScheduleRecipientOptions(...args),
@@ -210,4 +211,37 @@ describe('ScheduleReportDialog', () => {
       }),
     );
   });
+});
+
+it('lets an owner remove a stored recipient who no longer qualifies', async () => {
+  const user = userEvent.setup();
+  updateReportSchedule.mockResolvedValue({ success: true });
+  open('ticket-workload', { schedule: {
+    scheduleId: 's-1', name: 'Repair recipients', parameters: { rangeToken: 'last7Days', filters: {} },
+    recurrence: { frequency: 'weekly', weekday: 1 }, sendTime: '07:00', formats: { pdf: false, csv: true },
+    includeLink: true, recipients: { userIds: ['u-1', 'revoked-user'], contactIds: ['moved-contact'] },
+  } });
+  await waitFor(() => expect(document.getElementById('reports-schedule-user-u-1')).toBeTruthy());
+  await user.click(document.getElementById('reports-schedule-unavailable-user-revoked-user')!);
+  await user.click(document.getElementById('reports-schedule-unavailable-contact-moved-contact')!);
+  await user.click(document.getElementById('reports-schedule-save')!);
+  await waitFor(() => expect(updateReportSchedule).toHaveBeenCalledWith('s-1', expect.objectContaining({
+    recipients: { userIds: ['u-1'], contactIds: [] },
+  })));
+});
+
+it('loads and saves descriptor filters without clearing the saved values', async () => {
+  const user = userEvent.setup();
+  updateReportSchedule.mockResolvedValue({ success: true });
+  open('spend-by-billing-profile', { schedule: {
+    scheduleId: 's-2', name: 'Spend comparison', parameters: { rangeToken: 'previousMonth', clientId: 'client-1', filters: { compare: true } },
+    recurrence: { frequency: 'monthly', day: 1 }, sendTime: '07:00', formats: { pdf: false, csv: true },
+    includeLink: true, recipients: { userIds: ['u-1'], contactIds: [] },
+  } });
+  await waitFor(() => expect(document.getElementById('reports-schedule-user-u-1')).toBeTruthy());
+  expect((document.getElementById('reports-schedule-filter-compare') as HTMLInputElement).checked).toBe(true);
+  await user.click(document.getElementById('reports-schedule-save')!);
+  await waitFor(() => expect(updateReportSchedule).toHaveBeenCalledWith('s-2', expect.objectContaining({
+    parameters: { rangeToken: 'previousMonth', clientId: 'client-1', filters: { compare: true } },
+  })));
 });
