@@ -4,6 +4,8 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { teamsSettingsWarmupPath, warmTeamsDashboard } from '../../e2e-tests/harness/warm-teams-dashboard.mjs';
 
+const canonicalSettingsPath = '/msp/settings/integrations?category=providers';
+
 async function fixture(t, defect) {
   const calls = [], sockets = new Set();
   const server = http.createServer(async (req, res) => {
@@ -35,8 +37,13 @@ async function fixture(t, defect) {
     if (defect === 'server-error') res.statusCode = 500;
     res.setHeader('Content-Type', 'text/html');
     if (req.url === teamsSettingsWarmupPath) {
+      // Like the app, canonicalize the legacy `?tab=integrations` link to its settings segment.
+      res.removeHeader('Content-Type');
+      res.writeHead(307, { Location: defect === 'settings-redirect' ? '/msp/dashboard' : canonicalSettingsPath });
+      return res.end();
+    }
+    if (req.url === canonicalSettingsPath) {
       // Cold-compiled settings route: the provider tab only appears once the client renders it.
-      if (defect === 'settings-redirect') { res.writeHead(302, { Location: '/msp/dashboard' }); return res.end(); }
       res.write('<html>');
       return setTimeout(() => res.end(defect === 'missing-settings' ? '<main>Settings</main></html>'
         : defect === 'settings-error' ? '<button id="provider-credentials-microsoft-tab">Microsoft</button><div data-nextjs-error>Failure</div></html>'
@@ -59,7 +66,7 @@ test('warms a streamed dashboard through real CSRF, credential and chunked sessi
   const f = await fixture(t);
   assert.equal((await f.run()).status, 'passed');
   assert.deepEqual(f.calls, ['/api/auth/csrf', '/api/auth/callback/credentials', '/api/auth/session', '/msp/dashboard', '/msp/dashboard',
-    teamsSettingsWarmupPath]);
+    teamsSettingsWarmupPath, canonicalSettingsPath]);
 });
 
 // Regression: the Teams journey's first navigation (provider settings) timed out on
@@ -69,6 +76,8 @@ test('renders the Teams provider settings route before the journey starts', asyn
   assert.equal((await f.run()).status, 'passed');
   assert.equal(f.calls.filter(path => path === teamsSettingsWarmupPath).length, 1);
   assert.ok(f.calls.indexOf(teamsSettingsWarmupPath) > f.calls.lastIndexOf('/msp/dashboard'));
+  // Regression: the app's canonical redirect to /msp/settings/integrations is followed, not rejected.
+  assert.equal(f.calls.filter(path => path === canonicalSettingsPath).length, 1);
 });
 
 for (const [defect, code] of [

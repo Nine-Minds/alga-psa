@@ -99,10 +99,21 @@ export async function warmTeamsDashboard({ env = process.env, timeoutMs = 240_00
     const settings = await page.goto(settingsUrl, { waitUntil: 'domcontentloaded', timeout: remaining() });
     diagnostics.code = 'settings-navigation-status';
     assert.equal(settings?.status(), 200);
+    // The app canonicalizes legacy `?tab=` links to their settings segment
+    // (/msp/settings/integrations?category=providers), exactly as the journey
+    // experiences it. Only a redirect that leaves settings or drops the provider
+    // category means the journey's route was not the one warmed.
+    const landedOnSettings = () => {
+      const landed = new URL(page.url());
+      return landed.origin === base.origin && /^\/msp\/settings(\/|$)/.test(landed.pathname)
+        && landed.searchParams.get('category') === 'providers';
+    };
     diagnostics.code = 'settings-navigation-redirect';
-    assert.equal(page.url(), settingsUrl);
+    assert.ok(landedOnSettings());
     diagnostics.code = 'settings-marker-missing';
     await page.locator(teamsSettingsWarmupMarker).waitFor({ state: 'visible', timeout: remaining() });
+    diagnostics.code = 'settings-navigation-redirect';
+    assert.ok(landedOnSettings());
     diagnostics.code = 'settings-error-ui';
     assert.equal(await page.locator('#__next_error__, [data-nextjs-error]').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText({ timeout: remaining() }), /Application error:/);
