@@ -39,6 +39,7 @@ import {
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
 } from './schemas';
@@ -73,6 +74,7 @@ import type {
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from './schemas';
@@ -139,6 +141,12 @@ export interface AlgaPayV1FixtureManifest {
     createReceiptRequest: CreateDeliveryRequest;
     createReceiptResponse: DeliveryRecord;
     getBySendReferenceResponse: DeliveryRecord;
+    updateStatusDeliveredRequest: UpdateDeliveryStatusRequest;
+    updateStatusDeliveredResponse: DeliveryRecord;
+    updateStatusBouncedRequest: UpdateDeliveryStatusRequest;
+    updateStatusBouncedResponse: DeliveryRecord;
+    updateStatusDelayedRequest: UpdateDeliveryStatusRequest;
+    updateStatusDelayedResponse: DeliveryRecord;
   };
   confirmations: {
     approveRequest: CreateConfirmationRequest;
@@ -263,6 +271,24 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       createReceiptRequest: CreateDeliveryRequestSchema.parse(deliveriesJson.createReceiptRequest),
       createReceiptResponse: DeliveryRecordSchema.parse(deliveriesJson.createReceiptResponse),
       getBySendReferenceResponse: DeliveryRecordSchema.parse(deliveriesJson.getBySendReferenceResponse),
+      updateStatusDeliveredRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusDeliveredRequest,
+      ),
+      updateStatusDeliveredResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusDeliveredResponse,
+      ),
+      updateStatusBouncedRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusBouncedRequest,
+      ),
+      updateStatusBouncedResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusBouncedResponse,
+      ),
+      updateStatusDelayedRequest: UpdateDeliveryStatusRequestSchema.parse(
+        deliveriesJson.updateStatusDelayedRequest,
+      ),
+      updateStatusDelayedResponse: DeliveryRecordSchema.parse(
+        deliveriesJson.updateStatusDelayedResponse,
+      ),
     },
     confirmations: {
       approveRequest: CreateConfirmationRequestSchema.parse(confirmationsJson.approveRequest),

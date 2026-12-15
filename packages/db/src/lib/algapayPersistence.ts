@@ -175,8 +175,10 @@ export interface AlgapayMerchantMappingRow {
 
 export type AlgapayOnlinePaymentMethod = 'ach_debit' | 'card';
 
+export type AlgapayDeliveryMode = 'automatic' | 'local' | 'delegated' | 'nonpayment';
+
 /**
- * Non-secret per-level AlgaPay collection and data-sharing preference overrides (slice S7).
+ * Non-secret per-level AlgaPay collection and data-sharing preference overrides (slices S7–S8).
  * Stored in nullable `algapay_preferences` JSONB columns on `default_billing_settings`,
  * `client_billing_settings`, `client_billing_profiles`, and `invoices`.
  * Null/omitted fields inherit from the parent level (MSP -> client -> billing profile -> invoice).
@@ -187,6 +189,7 @@ export interface AlgapayPreferencesJson {
   share_contact?: boolean | null;
   share_description?: boolean | null;
   share_pdf?: boolean | null;
+  delivery_mode?: AlgapayDeliveryMode | null;
 }
 
 export type AlgapayDelegationPendingAction =
@@ -324,6 +327,10 @@ export interface AlgapayDeliveryRecordRow {
   resend_count: number;
   status: string;
   acknowledged_at: Date | null;
+  remote_delivery_id?: string | null;
+  provider_message_id?: string | null;
+  bounce_reason?: string | null;
+  delay_reason?: string | null;
   created_at: Date;
   updated_at: Date;
 }

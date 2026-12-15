@@ -1250,7 +1250,30 @@
       "scheduleFailed": "Rechnungs-E-Mail konnte nicht geplant werden"
     },
     "invoiceCancelledRefusal": "Diese Rechnung wurde storniert und kann daher nicht per E-Mail versendet werden.",
-    "paidReceiptNotice": "Diese Rechnung ist bezahlt – die E-Mail wird als Zahlungsbeleg versendet."
+    "paidReceiptNotice": "Diese Rechnung ist bezahlt – die E-Mail wird als Zahlungsbeleg versendet.",
+    "deliveryMode": {
+      "label": "Zustellmethode",
+      "automatic": "Automatisch (lokalen Absender bevorzugen)",
+      "local": "Lokaler E-Mail-Absender",
+      "delegated": "Delegierte AlgaPay-Zustellung",
+      "nonpayment": "Lokale E-Mail ohne Zahlungslink"
+    },
+    "resend": {
+      "label": "Als absichtlichen erneuten Versand senden (erstellt eine neue Zustellung)",
+      "hint": "Lassen Sie diese Option deaktiviert, um sicher einen neuen Versuch ohne Duplizierung einer bereits gesendeten Rechnung durchzuführen.",
+      "previousDelivery": "Vorheriger Zustellstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Für diesen Mandanten ist kein konfigurierter lokaler E-Mail-Absender verfügbar. Konfigurieren Sie die Einstellungen für ausgehende E-Mails oder wählen Sie die delegierte AlgaPay-Zustellung.",
+      "connectionUnusable": "Die delegierte AlgaPay-Zustellung ist nicht verfügbar, da die AlgaPay-Verbindung nicht aktiv und bereit ist.",
+      "missingDeliveryGrants": "Die delegierte AlgaPay-Zustellung erfordert die Berechtigungen deliveries:write und deliveries:read für die AlgaPay-Verbindung.",
+      "delegatedDeliveryUnsupported": "Die delegierte AlgaPay-Zustellung ist für diese Händlerverbindung nicht aktiviert.",
+      "delegationNotPublished": "Diese Rechnung wird in AlgaPay noch bereitgestellt. Warten Sie, bis die Veröffentlichung abgeschlossen ist, wiederholen Sie die Synchronisierung oder wählen Sie die lokale Zustellung bzw. die Zustellung ohne Zahlungslink.",
+      "delegationNotFound": "Die delegierte AlgaPay-Zustellung erfordert eine aktive AlgaPay-Delegierung für diese Rechnung.",
+      "pdfTransferProhibited": "Die delegierte AlgaPay-Zustellung kann das Rechnungs-PDF nicht anhängen, da die Einwilligung zur PDF-Freigabe oder die Funktion pdf_transfer deaktiviert ist.",
+      "contactSharingProhibited": "Die delegierte AlgaPay-Zustellung erfordert vor dem Versand die Einwilligung zur Weitergabe der Empfänger-Kontaktdaten.",
+      "communicationOwnerConflict": "Diese Rechnungskommunikation gehört bereits einem anderen Zustellkanal und kann den Eigentümer nicht wechseln."
+    }
   },
   "generateTab": {
     "fields": {
