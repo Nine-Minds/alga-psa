@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Aktuella saldon per {{date}}; inte historiska saldon för den valda perioden.",
       "title": "Serviceöversikt",
       "period": "{{start}} till {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Totalt antal timmar",
         "billableHours": "Fakturerbara timmar",
         "projectsOpen": "Öppna projekt",
-        "projectsCompleted": "Stängda projekt med slutdatum under perioden",
+        "projectsCompleted": "Projekt slutförda under perioden",
         "csatPeriod": "Genomsnittligt betyg",
         "csatResponses": "Svar",
         "csatAllTime": "Genomsnitt totalt"
@@ -1291,7 +1290,9 @@
       "description": "Support, servicenivåer, timmar och projekt för ditt konto.",
       "noStatus": "Ingen status",
       "rollover": "Överförda: {{hours}}",
-      "completedInPeriod": "Stängt, slutdatum under perioden"
+      "completedInPeriod": "Slutfört under perioden",
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     },
     "actions": {
       "exportCsv": "Exportera CSV"

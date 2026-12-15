@@ -328,7 +328,6 @@
       "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
     },
     "serviceSummary": {
-      "balanceAsOf": "Current balances as of {{date}}; not historical balances for the selected period.",
       "printTitle": "Service summary — {{client}}",
       "pickClient": "Select a client",
       "pickClientHint": "Choose a client to build their service summary.",
@@ -350,7 +349,7 @@
         "avgResponse": "Avg response",
         "avgResolution": "Avg resolution",
         "projectsOpen": "Open projects",
-        "projectsCompleted": "Closed projects due in period",
+        "projectsCompleted": "Projects completed in period",
         "csatPeriod": "Satisfaction",
         "csatResponses": "Responses",
         "csatAllTime": "All-time average",
@@ -384,7 +383,7 @@
         "noService": "Other work",
         "noStatus": "No status",
         "projectNumber": "Project number",
-        "completedInPeriod": "Closed, due in period",
+        "completedInPeriod": "Completed in period",
         "actualHours": "Hours logged",
         "budgetedHours": "Budgeted hours",
         "yes": "Yes",
@@ -397,7 +396,9 @@
         "permission": "{{section}} is not shown: your role does not include this data.",
         "setting": "{{section}} is not shown: it is switched off for this report.",
         "scope": "{{section}} is not shown: you only see part of this client’s records."
-      }
+      },
+      "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
+      "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }
   },
   "contractReports": {

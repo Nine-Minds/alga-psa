@@ -328,7 +328,6 @@
       "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
     },
     "serviceSummary": {
-      "balanceAsOf": "Bieżące salda na dzień {{date}}; nie są to salda historyczne z wybranego okresu.",
       "printTitle": "Podsumowanie usług — {{client}}",
       "pickClient": "Wybierz klienta",
       "pickClientHint": "Wybierz klienta, aby zbudować jego podsumowanie usług.",
@@ -350,7 +349,7 @@
         "avgResponse": "Średni czas reakcji",
         "avgResolution": "Średni czas rozwiązania",
         "projectsOpen": "Otwarte projekty",
-        "projectsCompleted": "Zamknięte projekty z terminem w wybranym okresie",
+        "projectsCompleted": "Projekty ukończone w okresie",
         "csatPeriod": "Satysfakcja",
         "csatResponses": "Odpowiedzi",
         "csatAllTime": "Średnia ogółem",
@@ -384,7 +383,7 @@
         "noService": "Inne prace",
         "noStatus": "Brak statusu",
         "projectNumber": "Numer projektu",
-        "completedInPeriod": "Zamknięty, termin w wybranym okresie",
+        "completedInPeriod": "Ukończono w okresie",
         "actualHours": "Zarejestrowane godziny",
         "budgetedHours": "Zaplanowane godziny",
         "yes": "Tak",
@@ -397,7 +396,9 @@
         "permission": "{{section}} nie jest wyświetlane: Twoja rola nie obejmuje tych danych.",
         "setting": "{{section}} nie jest wyświetlane: wyłączono je dla tego raportu.",
         "scope": "{{section}} nie jest wyświetlane: widzisz tylko część rekordów tego klienta."
-      }
+      },
+      "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
+      "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
     }
   },
   "contractReports": {

@@ -1,3 +1,4 @@
+import { formatServiceSummaryInstant } from './clientServiceSummaryDates';
 import { csvFilename, type CsvDocument, type CsvRow, type CsvSection } from '@alga-psa/ui/lib/csv';
 import type { ClientServiceSummary, ClientServiceSummarySection } from '../actions/report-actions/clientServiceSummary';
 
@@ -18,6 +19,7 @@ export function buildClientServiceSummaryCsv(
   };
   const metricHeaders = [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })];
   const day = (value: string | null) => value ? formatDay(value) : '';
+  const instant = (value: string | null) => value ? formatServiceSummaryInstant(value, report.timeZone, formatDay) : '';
   const status = (value: string) => value || label('table.noStatus', 'No status');
   sections.push({
     title: t('reportsPage.serviceSummary.printTitle', { defaultValue: 'Service summary — {{client}}', client: report.clientName }),
@@ -32,7 +34,7 @@ export function buildClientServiceSummaryCsv(
     ]);
     if (audience === 'msp') {
       add('tickets', 'Tickets', ['ticketNumber', 'title', 'priority', 'status', 'opened', 'closed'].map((key, i) => label(`table.${key}`, ['Ticket', 'Title', 'Priority', 'Status', 'Opened', 'Closed'][i])),
-        tickets.rows.map((row) => [row.ticketNumber, row.title, row.priority, status(row.status), day(row.openedAt), day(row.closedAt)]));
+        tickets.rows.map((row) => [row.ticketNumber, row.title, row.priority, status(row.status), instant(row.openedAt), instant(row.closedAt)]));
     } else {
       add('tickets', 'Tickets', [label('table.status', 'Status'), t('reportsPage.table.count', { defaultValue: 'Count' })], tickets.byStatus.map((row) => [status(row.label), row.count]));
     }
@@ -64,18 +66,17 @@ export function buildClientServiceSummaryCsv(
     add('hours', 'Work delivered', [label('table.service', 'Service'), t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })],
       hours.byService.map((row) => [row.serviceName || label('table.noService', 'Other work'), row.hours]));
   }
-  if (has('buckets') && report.bucketBalanceAsOf) sections.push({ rows: [[t('reportsPage.serviceSummary.balanceAsOf', {
-    defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.', date: day(report.bucketBalanceAsOf),
-  })]] });
+  if (has('buckets')) sections.push({ rows: [[label('periodUsageNote', 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.')]] });
   if (has('buckets')) add('buckets', 'Prepaid hours', ['pool', 'purchased', 'used', 'rollover', 'remaining'].map((key, i) => label(`table.${key}`, ['Prepaid pool', 'Purchased', 'Used', 'Rolled over', 'Remaining'][i])),
     report.buckets!.map((row) => [row.label || label('table.pool', 'Prepaid pool'), row.purchasedHours, row.usedHours, row.rolloverHours, row.remainingHours]));
   if (has('projects')) {
     const projects = report.projects!;
+    sections.push({ rows: [[label('completionHistoryNote', 'Completions use recorded status changes; older projects without history are excluded from the completion count.')]] });
     add('projects', 'Projects', metricHeaders, [
       [label('metrics.projectsOpen', 'Open projects'), projects.open],
-      [label('metrics.projectsCompleted', 'Closed projects due in period'), projects.completedInPeriod],
+      [label('metrics.projectsCompleted', 'Projects completed in period'), projects.completedInPeriod],
     ]);
-    const headers = ['projectNumber', 'project', 'status', 'start', 'end', 'completedInPeriod'].map((key, i) => label(`table.${key}`, ['Project number', 'Project', 'Status', 'Start', 'Deadline', 'Closed, due in period'][i]));
+    const headers = ['projectNumber', 'project', 'status', 'start', 'end', 'completedInPeriod'].map((key, i) => label(`table.${key}`, ['Project number', 'Project', 'Status', 'Start', 'Deadline', 'Completed in period'][i]));
     if (audience === 'msp') headers.push(label('table.actualHours', 'Hours logged'), label('table.budgetedHours', 'Budgeted hours'));
     add('projects', 'Projects', headers, projects.rows.map((row) => [
       row.projectNumber, row.projectName, status(row.statusName), day(row.startDate), day(row.endDate),

@@ -56,6 +56,7 @@ function summary(overrides: Record<string, unknown> = {}) {
   return {
     rangeDays: 90,
     range: { from: '2026-09-01', to: '2026-11-30' },
+    timeZone: 'America/New_York',
     clientId: 'client-a',
     clientName: 'Emerald City IT',
     period: { from: '2026-09-01', to: '2026-11-30' },
@@ -156,8 +157,8 @@ describe('Client Service Summary (MSP) rendering', () => {
     expect(screen.getAllByText('Yellow Brick Road').length).toBeGreaterThan(0);
     expect(screen.getAllByText('4.6 / 5').length).toBeGreaterThan(0);
     // The ticket detail table only exists in the print variant.
-    expect(screen.getAllByText('Closed projects due in period').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Completed in period')).toBeNull();
+    expect(screen.getAllByText('Projects completed in period').length).toBeGreaterThan(0);
+    expect(screen.getByText('Completed in period')).toBeTruthy();
     expect(screen.getAllByText('Scarecrow cannot print').length).toBeGreaterThan(0);
     expect(getClientServiceSummaryReport).toHaveBeenCalledWith('client-a', 90);
     // No picker when the client is fixed.
@@ -224,14 +225,29 @@ describe('Client Service Summary (MSP) rendering', () => {
   });
 });
 
-it('labels current prepaid balances in both screen and print and uses the app locale', async () => {
+it('labels period prepaid usage in both screen and print and uses the app locale', async () => {
   formatterLocale = 'de';
   try {
-    getClientServiceSummaryReport.mockResolvedValue(summary({ bucketBalanceAsOf: '2026-12-15' }));
+    getClientServiceSummaryReport.mockResolvedValue(summary({ timeZone: 'America/New_York' }));
     const { container } = render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
     await screen.findAllByText('4,6 / 5');
     expect(screen.getAllByText(/128,5 hrs/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Current balances as of 2026-12-15/).length).toBeGreaterThan(1);
-    expect(container.querySelector('.app-print-root')?.textContent).toContain('not historical balances');
+    expect(screen.getAllByText(/Usage is for the selected period/).length).toBeGreaterThan(1);
+    expect(container.querySelector('.app-print-root')?.textContent).toContain('remaining hours are calculated at period end');
   } finally { formatterLocale = 'en'; }
+});
+
+
+it('prints ticket timestamps in the report timezone while preserving date-only deadlines', async () => {
+  const data = summary();
+  data.tickets!.rows[0].openedAt = '2026-12-02T04:30:00Z';
+  data.tickets!.rows[0].closedAt = '2026-12-02T04:45:00Z';
+  data.projects!.rows[0].endDate = '2026-12-02';
+  getClientServiceSummaryReport.mockResolvedValue(data);
+  const { container } = render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+  await screen.findAllByText('Scarecrow cannot print');
+  const print = container.querySelector('.app-print-root')!;
+  const ticket = Array.from(print.querySelectorAll('tr')).find((row) => row.textContent?.includes('TK-1001'))!;
+  expect(ticket.textContent).toContain('2026-12-012026-12-01');
+  expect(print.textContent).toContain('2026-12-02');
 });

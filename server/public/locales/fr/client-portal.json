@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Soldes actuels au {{date}} ; il ne s’agit pas des soldes historiques de la période sélectionnée.",
       "title": "Synthèse de service",
       "period": "Du {{start}} au {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Heures totales",
         "billableHours": "Heures facturables",
         "projectsOpen": "Projets ouverts",
-        "projectsCompleted": "Projets clôturés avec échéance sur la période",
+        "projectsCompleted": "Projets terminés sur la période",
         "csatPeriod": "Note moyenne",
         "csatResponses": "Réponses",
         "csatAllTime": "Moyenne globale"
@@ -1291,7 +1290,9 @@
       "description": "Assistance, niveaux de service, heures et projets de votre compte.",
       "noStatus": "Aucun statut",
       "rollover": "Reportées : {{hours}}",
-      "completedInPeriod": "Clôturé, échéance sur la période"
+      "completedInPeriod": "Terminé sur la période",
+      "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
+      "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     },
     "actions": {
       "exportCsv": "Exporter en CSV"

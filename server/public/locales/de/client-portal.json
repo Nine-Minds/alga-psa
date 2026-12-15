@@ -1247,7 +1247,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Aktuelle Guthaben zum {{date}}; keine historischen Guthaben für den gewählten Zeitraum.",
       "title": "Leistungsübersicht",
       "period": "{{start}} bis {{end}}",
       "sections": {
@@ -1269,7 +1268,7 @@
         "totalHours": "Gesamtstunden",
         "billableHours": "Abrechenbare Stunden",
         "projectsOpen": "Offene Projekte",
-        "projectsCompleted": "Geschlossene Projekte mit Frist im Zeitraum",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
         "csatPeriod": "Ø Bewertung",
         "csatResponses": "Antworten",
         "csatAllTime": "Durchschnitt insgesamt"
@@ -1287,7 +1286,9 @@
       "description": "Support, Service-Level, Stunden und Projekte für Ihr Konto.",
       "noStatus": "Kein Status",
       "rollover": "Übertragen: {{hours}}",
-      "completedInPeriod": "Geschlossen, Frist im Zeitraum"
+      "completedInPeriod": "Im Zeitraum abgeschlossen",
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     },
     "actions": {
       "exportCsv": "CSV exportieren"

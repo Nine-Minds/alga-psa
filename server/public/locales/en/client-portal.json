@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Current balances as of {{date}}; not historical balances for the selected period.",
       "title": "Service summary",
       "period": "{{start}} to {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Total hours",
         "billableHours": "Billable hours",
         "projectsOpen": "Open projects",
-        "projectsCompleted": "Closed projects due in period",
+        "projectsCompleted": "Projects completed in period",
         "csatPeriod": "Average rating",
         "csatResponses": "Responses",
         "csatAllTime": "All-time average"
@@ -1291,7 +1290,9 @@
       "description": "Support, service levels, hours and projects for your account.",
       "noStatus": "No status",
       "rollover": "Rolled over: {{hours}}",
-      "completedInPeriod": "Closed, due in period"
+      "completedInPeriod": "Completed in period",
+      "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
+      "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     },
     "actions": {
       "exportCsv": "Export CSV"

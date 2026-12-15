@@ -1386,6 +1386,8 @@ export async function computePoolContributionsByService(
     connection: Knex | Knex.Transaction,
     tenant: string,
     opts: {
+        /** Optional report scope when a contract line is shared across clients. */
+        clientId?: string;
         bucketId: string;
         contractLineId: string;
         coversAllServices: boolean;
@@ -1446,6 +1448,20 @@ export async function computePoolContributionsByService(
         if (!isLineScoped) {
             entriesQuery.whereIn('service_id', memberServiceIds);
         }
+        if (opts.clientId) {
+            const tickets = db.table('tickets').select('ticket_id').where('client_id', opts.clientId);
+            const tasks = db.table('project_tasks as task').select('task.task_id');
+            db.tenantJoin(tasks, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
+            db.tenantJoin(tasks, 'projects as project', 'phase.project_id', 'project.project_id');
+            tasks.where('project.client_id', opts.clientId);
+            entriesQuery.where(function () {
+                this.where(function () {
+                    this.where('work_item_type', 'ticket').whereIn('work_item_id', tickets);
+                }).orWhere(function () {
+                    this.where('work_item_type', 'project_task').whereIn('work_item_id', tasks);
+                });
+            });
+        }
         const entries = await entriesQuery.select('service_id', 'start_time', 'end_time', 'billable_duration');
         for (const entry of entries) {
             if (!canDraw(entry.service_id)) continue;
@@ -1474,6 +1490,7 @@ export async function computePoolContributionsByService(
         if (!isLineScoped) {
             usageQuery.whereIn('service_id', memberServiceIds);
         }
+        if (opts.clientId) usageQuery.where('client_id', opts.clientId);
         const usageRows = await usageQuery.select('service_id', 'quantity');
         for (const usage of usageRows) {
             if (!canDraw(usage.service_id)) continue;

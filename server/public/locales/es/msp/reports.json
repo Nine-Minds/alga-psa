@@ -328,7 +328,6 @@
       "chooseClientHint": "Elija un cliente para comparar el gasto entre sus perfiles de facturación. Solo los clientes facturados con más de un perfil tienen algo que comparar."
     },
     "serviceSummary": {
-      "balanceAsOf": "Saldos actuales al {{date}}; no son saldos históricos del período seleccionado.",
       "printTitle": "Resumen de servicio: {{client}}",
       "pickClient": "Seleccione un cliente",
       "pickClientHint": "Elija un cliente para generar su resumen de servicio.",
@@ -350,7 +349,7 @@
         "avgResponse": "Respuesta promedio",
         "avgResolution": "Resolución promedio",
         "projectsOpen": "Proyectos abiertos",
-        "projectsCompleted": "Proyectos cerrados con fecha límite en el período",
+        "projectsCompleted": "Proyectos completados en el período",
         "csatPeriod": "Satisfacción",
         "csatResponses": "Respuestas",
         "csatAllTime": "Promedio histórico",
@@ -384,7 +383,7 @@
         "noService": "Otros trabajos",
         "noStatus": "Sin estado",
         "projectNumber": "Número de proyecto",
-        "completedInPeriod": "Cerrado, fecha límite en el período",
+        "completedInPeriod": "Completado en el período",
         "actualHours": "Horas registradas",
         "budgetedHours": "Horas presupuestadas",
         "yes": "Sí",
@@ -397,7 +396,9 @@
         "permission": "{{section}} no se muestra: su rol no incluye estos datos.",
         "setting": "{{section}} no se muestra: está desactivado para este informe.",
         "scope": "{{section}} no se muestra: usted solo ve parte de los registros de este cliente."
-      }
+      },
+      "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
+      "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     }
   },
   "contractReports": {

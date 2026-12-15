@@ -13,7 +13,7 @@
  */
 
 import type { Knex } from 'knex';
-import { tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { tenantDb } from '@alga-psa/db';
 import {
   applyTicketVisibilityFilter,
   type TicketVisibilityScope,
@@ -22,10 +22,9 @@ import {
   querySlaAverageTimes,
   querySlaComplianceRate,
 } from '@alga-psa/shared/lib/sla/slaMetricsQueries';
-import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
+import { queryClientPrepaidPeriod } from '../../lib/clientMetrics/clientPrepaidPeriod';
 import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import {
-  queryClientBucketUsage,
   queryClientHoursByService,
 } from '../../lib/clientMetrics';
 import { rangeConditionSql, type ResolvedReportRange } from '../reportRange';
@@ -123,7 +122,7 @@ export interface ClientServiceSummaryProjectRow {
   statusName: string;
   startDate: string | null;
   endDate: string | null;
-  /** Closed now with a planned deadline in the period; NOT a completion date. */
+  /** A recorded transition into a closed status inside the report window. */
   completedInPeriod: boolean;
   /** Detail only: hours logged against the project's tasks, and its budget. */
   actualHours: number | null;
@@ -133,7 +132,7 @@ export interface ClientServiceSummaryProjectRow {
 
 export interface ClientServiceSummaryProjects {
   open: number;
-  /** Closed now with a planned deadline in the period; NOT completion history. */
+  /** Projects with a recorded completion in the window, including reopened projects. */
   completedInPeriod: number;
   rows: ClientServiceSummaryProjectRow[];
 }
@@ -148,6 +147,8 @@ export interface ClientServiceSummaryCsat {
 export interface ClientServiceSummary extends ReportRangeEcho {
   clientId: string;
   clientName: string;
+  /** Zone used to resolve the window and display ticket instants. */
+  timeZone: string;
   /** The window as calendar days, including for a rolling preset. */
   period: ReportDateRange;
   includedSections: ClientServiceSummarySection[];
@@ -156,8 +157,6 @@ export interface ClientServiceSummary extends ReportRangeEcho {
   sla: ClientServiceSummarySla | null;
   hours: ClientServiceSummaryHours | null;
   buckets: ClientServiceSummaryBucket[] | null;
-  /** Current ledger balances, explicitly separate from the activity window. */
-  bucketBalanceAsOf?: string;
   projects: ClientServiceSummaryProjects | null;
   csat: ClientServiceSummaryCsat | null;
 }
@@ -298,10 +297,6 @@ export async function buildClientServiceSummary(
   const omitted = [...options.omitted];
   const bounds = windowBounds(reportWindow, timeZone);
   const visibility = options.ticketVisibility;
-  // Billing periods use the tenant's calendar, just like the portal balance card.
-  const balanceDay = wanted.has('buckets')
-    ? (await resolveTenantToday(conn, tenant)).toString()
-    : undefined;
 
   // Boards the viewer may read, or null for "every board". The ticket queries
   // get the whole visibility predicate; the SLA and satisfaction figures are
@@ -327,7 +322,7 @@ export async function buildClientServiceSummary(
       : Promise.resolve(null),
     wanted.has('sla') ? buildSla(conn, tenant, clientId, bounds, visibleBoardIds) : Promise.resolve(null),
     wanted.has('hours') ? buildHours(conn, tenant, clientId, bounds) : Promise.resolve(null),
-    wanted.has('buckets') ? buildBuckets(conn, tenant, clientId, balanceDay!) : Promise.resolve(null),
+    wanted.has('buckets') ? queryClientPrepaidPeriod(conn, tenant, clientId, bounds) : Promise.resolve(null),
     wanted.has('projects')
       ? buildProjects(conn, scopedDb, clientId, bounds, options.detail)
       : Promise.resolve(null),
@@ -341,6 +336,7 @@ export async function buildClientServiceSummary(
     range: reportWindow.range,
     clientId,
     clientName: (clientRow as any)?.client_name ?? '',
+    timeZone,
     period: { from: bounds.fromDay, to: bounds.toDay },
     includedSections: CLIENT_SERVICE_SUMMARY_SECTIONS.filter((section) => wanted.has(section)),
     omittedSections: omitted,
@@ -348,7 +344,6 @@ export async function buildClientServiceSummary(
     sla,
     hours,
     buckets,
-    ...(buckets ? { bucketBalanceAsOf: balanceDay } : {}),
     projects,
     csat,
   };
@@ -545,44 +540,6 @@ async function buildHours(
   };
 }
 
-async function buildBuckets(
-  conn: Knex | Knex.Transaction,
-  tenant: string,
-  clientId: string,
-  today: string,
-): Promise<ClientServiceSummaryBucket[]> {
-  // These ledgers and their allowance/configuration are mutable. They are
-  // current balances, never an invented snapshot of the selected period end.
-  const [rows, blocks] = await Promise.all([
-    queryClientBucketUsage(conn, tenant, clientId, today),
-    queryClientHourBlockBalances(conn, tenant, clientId, today, true),
-  ]);
-  return [
-    ...rows.map((row) => ({
-      bucketKey: `${row.contract_line_id}:${row.service_id}`,
-      label: row.display_label,
-      serviceName: row.service_name,
-      purchasedHours: Math.round((row.total_minutes / 60) * 100) / 100,
-      usedHours: row.hours_used,
-      rolloverHours: Math.round((row.rolled_over_minutes / 60) * 100) / 100,
-      remainingHours: row.hours_remaining,
-      periodStart: row.period_start ?? null,
-      periodEnd: row.period_end ?? null,
-    })),
-    ...blocks.map((row) => ({
-      bucketKey: `block:${row.block_id}`,
-      label: [row.contract_name, row.service_name].filter(Boolean).join(' - '),
-      serviceName: row.service_name ?? '',
-      purchasedHours: Number(row.total_minutes) / 60,
-      usedHours: (Number(row.total_minutes) - Number(row.remaining_minutes)) / 60,
-      rolloverHours: 0,
-      remainingHours: Number(row.remaining_minutes) / 60,
-      periodStart: toDayString(row.valid_from),
-      periodEnd: toDayString(row.expiration_date),
-    })),
-  ];
-}
-
 async function buildProjects(
   conn: Knex | Knex.Transaction,
   scopedDb: ReturnType<typeof tenantDb>,
@@ -590,25 +547,28 @@ async function buildProjects(
   bounds: ClientServiceSummaryWindowBounds,
   detail: boolean,
 ): Promise<ClientServiceSummaryProjects> {
-  const activeProjects = () => {
+  const clientProjects = () => {
     const query = scopedDb.table('projects as p')
-      .where('p.client_id', clientId)
-      .where('p.is_inactive', false);
+      .where('p.client_id', clientId);
+    // Archived projects are not exposed by the portal project list.
+    if (!detail) query.where('p.is_inactive', false);
     scopedDb.tenantJoin(query, 'statuses as s', 'p.status', 's.status_id', { type: 'left' });
     return query;
   };
 
-  // The headline counts are taken over every active project, never over the
+  // The headline counts are taken over every project, never over the
   // capped row list: a client with more projects than the cap would otherwise
   // be reported as having exactly the cap's worth of open work.
-  const countsQuery = activeProjects().select(
-    'p.end_date',
+  const countsQuery = clientProjects().select(
+    'p.is_inactive',
+    'p.completion_timestamps',
     conn.raw('COALESCE(s.is_closed, false) as is_closed'),
   );
 
-  const rowsQuery = activeProjects()
+  const rowsQuery = clientProjects()
     .select(
       'p.project_id',
+      'p.completion_timestamps',
       'p.project_number',
       'p.project_name',
       'p.start_date',
@@ -622,14 +582,12 @@ async function buildProjects(
 
   const [countRows, projectRows] = (await Promise.all([countsQuery, rowsQuery])) as [any[], any[]];
 
-  // end_date is a planned deadline, not a completion timestamp. Without stored
-  // completion transitions we can only report closed projects due in the window.
-  // Every surface/export labels this explicitly; it is not completion history.
   const isClosedRow = (row: any): boolean => row.is_closed === true || row.is_closed === 'true';
-  const closedWithDeadlineInWindow = (row: any): boolean => {
-    const endDay = toDayString(row.end_date);
-    return Boolean(isClosedRow(row) && endDay && endDay >= bounds.fromDay && endDay <= bounds.toDay);
-  };
+  const completedInWindow = (row: any): boolean => (row.completion_timestamps ?? [])
+    .some((value: string | Date) => {
+      const instant = new Date(value).getTime();
+      return instant >= bounds.from.getTime() && instant < bounds.to.getTime();
+    });
 
   const rows: ClientServiceSummaryProjectRow[] = projectRows.map((row) => {
     const endDay = toDayString(row.end_date);
@@ -640,7 +598,7 @@ async function buildProjects(
       statusName: row.status_name || '',
       startDate: toDayString(row.start_date),
       endDate: endDay,
-      completedInPeriod: closedWithDeadlineInWindow(row),
+      completedInPeriod: completedInWindow(row),
       actualHours: null,
       budgetedHours: detail ? minutesToHours(row.budgeted_minutes) : null,
       estimatedHours: null,
@@ -693,8 +651,8 @@ async function buildProjects(
   }
 
   return {
-    open: countRows.filter((row) => !isClosedRow(row)).length,
-    completedInPeriod: countRows.filter((row) => closedWithDeadlineInWindow(row)).length,
+    open: countRows.filter((row) => !row.is_inactive && !isClosedRow(row)).length,
+    completedInPeriod: countRows.filter((row) => completedInWindow(row)).length,
     rows,
   };
 }

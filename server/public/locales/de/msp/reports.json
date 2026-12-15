@@ -328,7 +328,6 @@
       "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
     },
     "serviceSummary": {
-      "balanceAsOf": "Aktuelle Guthaben zum {{date}}; keine historischen Guthaben für den gewählten Zeitraum.",
       "printTitle": "Leistungsübersicht – {{client}}",
       "pickClient": "Kunde auswählen",
       "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",
@@ -350,7 +349,7 @@
         "avgResponse": "Ø Reaktionszeit",
         "avgResolution": "Ø Lösungszeit",
         "projectsOpen": "Offene Projekte",
-        "projectsCompleted": "Geschlossene Projekte mit Frist im Zeitraum",
+        "projectsCompleted": "Im Zeitraum abgeschlossene Projekte",
         "csatPeriod": "Zufriedenheit",
         "csatResponses": "Antworten",
         "csatAllTime": "Durchschnitt insgesamt",
@@ -384,7 +383,7 @@
         "noService": "Sonstige Arbeiten",
         "noStatus": "Kein Status",
         "projectNumber": "Projektnummer",
-        "completedInPeriod": "Geschlossen, Frist im Zeitraum",
+        "completedInPeriod": "Im Zeitraum abgeschlossen",
         "actualHours": "Erfasste Stunden",
         "budgetedHours": "Geplante Stunden",
         "yes": "Ja",
@@ -397,7 +396,9 @@
         "permission": "{{section}} wird nicht angezeigt: Ihre Rolle umfasst diese Daten nicht.",
         "setting": "{{section}} wird nicht angezeigt: Es ist für diesen Bericht deaktiviert.",
         "scope": "{{section}} wird nicht angezeigt: Sie sehen nur einen Teil der Datensätze dieses Kunden."
-      }
+      },
+      "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
+      "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
   },
   "contractReports": {

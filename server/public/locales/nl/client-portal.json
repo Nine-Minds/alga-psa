@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Actuele saldi per {{date}}; geen historische saldi voor de geselecteerde periode.",
       "title": "Serviceoverzicht",
       "period": "{{start}} tot {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Totaal aantal uren",
         "billableHours": "Factureerbare uren",
         "projectsOpen": "Open projecten",
-        "projectsCompleted": "Gesloten projecten met deadline in de periode",
+        "projectsCompleted": "Projecten voltooid in de periode",
         "csatPeriod": "Gemiddelde beoordeling",
         "csatResponses": "Reacties",
         "csatAllTime": "Gemiddelde aller tijden"
@@ -1291,7 +1290,9 @@
       "description": "Ondersteuning, serviceniveaus, uren en projecten voor uw account.",
       "noStatus": "Geen status",
       "rollover": "Overgedragen: {{hours}}",
-      "completedInPeriod": "Gesloten, deadline in de periode"
+      "completedInPeriod": "Voltooid in de periode",
+      "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
+      "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     },
     "actions": {
       "exportCsv": "CSV exporteren"

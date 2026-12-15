@@ -282,7 +282,7 @@ const ProjectModel = {
 
     try {
       // Remove derived fields before insert
-      const { status_name, is_closed, client_portal_config, ...insertData } = projectData as any;
+      const { status_name, is_closed, completion_timestamps, client_portal_config, ...insertData } = projectData as any;
 
       // Build insert data, serializing JSONB fields
       const finalInsertData: Record<string, unknown> = {
@@ -333,6 +333,7 @@ const ProjectModel = {
       const {
         status_name,
         is_closed,
+        completion_timestamps,
         client_name,
         assigned_to_first_name,
         assigned_to_last_name,

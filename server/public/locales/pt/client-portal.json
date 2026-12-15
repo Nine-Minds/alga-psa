@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Saldos atuais em {{date}}; não são saldos históricos do período selecionado.",
       "title": "Resumo de serviço",
       "period": "De {{start}} a {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Horas totais",
         "billableHours": "Horas faturáveis",
         "projectsOpen": "Projetos abertos",
-        "projectsCompleted": "Projetos fechados com prazo no período",
+        "projectsCompleted": "Projetos concluídos no período",
         "csatPeriod": "Avaliação média",
         "csatResponses": "Respostas",
         "csatAllTime": "Média histórica"
@@ -1291,7 +1290,9 @@
       "description": "Suporte, níveis de serviço, horas e projetos da sua conta.",
       "noStatus": "Sem estado",
       "rollover": "Transitadas: {{hours}}",
-      "completedInPeriod": "Fechado, prazo no período"
+      "completedInPeriod": "Concluído no período",
+      "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
+      "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     },
     "actions": {
       "exportCsv": "Exportar CSV"

@@ -59,6 +59,7 @@ function summary(overrides: Record<string, unknown> = {}) {
   return {
     rangeDays: 90,
     range: { from: '2026-09-01', to: '2026-11-30' },
+    timeZone: 'America/New_York',
     clientId: 'client-a',
     clientName: 'Emerald City IT',
     period: { from: '2026-09-01', to: '2026-11-30' },
@@ -154,7 +155,7 @@ describe('client portal ServiceSummaryReport', () => {
     expect(screen.getByText('Hours by service')).toBeTruthy();
     expect(screen.getByText('Prepaid hours')).toBeTruthy();
     expect(screen.getByText('Projects')).toBeTruthy();
-    expect(screen.getAllByText('Closed projects due in period').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Projects completed in period').length).toBeGreaterThan(0);
     expect(screen.queryByText('Completed in period')).toBeNull();
     expect(screen.getByText('Your feedback')).toBeTruthy();
     expect(screen.getByText('localized(2026-09-01) to localized(2026-11-30)')).toBeTruthy();
@@ -310,13 +311,13 @@ describe('client portal ServiceSummaryReport', () => {
    expect(screen.queryByText('Remote support')).toBeNull();
  });
 
-it('labels current prepaid balances and formats ratings using the application locale', async () => {
+it('labels period prepaid usage and formats ratings using the application locale', async () => {
   formatterLocale = 'de';
   try {
-    getClientPortalServiceSummary.mockResolvedValue(summary({ bucketBalanceAsOf: '2026-12-15' }));
+    getClientPortalServiceSummary.mockResolvedValue(summary({ timeZone: 'America/New_York' }));
     const { container } = render(<ServiceSummaryReport />);
     await screen.findByText('4,6 / 5');
-    expect(container.querySelector('.app-print-root')?.textContent).toContain('Current balances as of localized(2026-12-15); not historical balances');
+    expect(container.querySelector('.app-print-root')?.textContent).toContain('Usage is for the selected period.');
     expect(screen.getByText('128,5 h')).toBeTruthy();
   } finally { formatterLocale = 'en'; }
 });

@@ -7,7 +7,7 @@ const t = (_key: string, options?: Record<string, any>) => String(options?.defau
   .replace(/\{\{(\w+)\}\}/g, (_, key) => String(options?.[key]));
 const day = (value: string) => `localized(${value})`;
 const report: ClientServiceSummary = {
-  clientId: 'client-a', clientName: 'Client A', rangeDays: 30, range: null,
+  timeZone: 'America/New_York', clientId: 'client-a', clientName: 'Client A', rangeDays: 30, range: null,
   period: { from: '2026-09-01', to: '2026-09-30' },
   includedSections: ['tickets', 'sla', 'hours', 'buckets', 'projects', 'csat'], omittedSections: [],
   tickets: { openedInPeriod: 4, closedInPeriod: 2, openAtPeriodEnd: 2, byStatus: [{ label: '', count: 2 }],
@@ -46,18 +46,18 @@ describe('service summary exports', () => {
   });
 });
 
-it('preserves the current-balance qualification in both exports', () => {
+it('preserves the period-usage qualification in both exports', () => {
   for (const audience of ['portal', 'msp'] as const) {
-    const csv = toCsv(buildClientServiceSummaryCsv({ ...report, bucketBalanceAsOf: '2026-12-15' }, audience, t, day));
-    expect(csv).toContain('Current balances as of localized(2026-12-15); not historical balances for the selected period.');
+    const csv = toCsv(buildClientServiceSummaryCsv({ ...report, timeZone: 'America/New_York' }, audience, t, day));
+    expect(csv).toContain('Usage is for the selected period.');
   }
 });
 
-it('labels the project deadline measure honestly in both exports', () => {
+it('labels recorded project completions in both exports', () => {
   for (const audience of ['portal', 'msp'] as const) {
     const csv = toCsv(buildClientServiceSummaryCsv(report, audience, t, day));
-    expect(csv).toContain('Closed projects due in period');
+    expect(csv).toContain('Projects completed in period');
     expect(csv).toContain('Deadline');
-    expect(csv).not.toContain('Completed in period');
+    expect(csv).toContain('Completed in period');
   }
 });

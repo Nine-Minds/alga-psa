@@ -1251,7 +1251,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Saldos actuales al {{date}}; no son saldos históricos del período seleccionado.",
       "title": "Resumen de servicio",
       "period": "Del {{start}} al {{end}}",
       "sections": {
@@ -1273,7 +1272,7 @@
         "totalHours": "Horas totales",
         "billableHours": "Horas facturables",
         "projectsOpen": "Proyectos abiertos",
-        "projectsCompleted": "Proyectos cerrados con fecha límite en el período",
+        "projectsCompleted": "Proyectos completados en el período",
         "csatPeriod": "Calificación promedio",
         "csatResponses": "Respuestas",
         "csatAllTime": "Promedio histórico"
@@ -1291,7 +1290,9 @@
       "description": "Soporte, niveles de servicio, horas y proyectos de su cuenta.",
       "noStatus": "Sin estado",
       "rollover": "Transferidas: {{hours}}",
-      "completedInPeriod": "Cerrado, fecha límite en el período"
+      "completedInPeriod": "Completado en el período",
+      "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
+      "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     },
     "actions": {
       "exportCsv": "Exportar CSV"

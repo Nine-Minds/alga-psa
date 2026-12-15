@@ -328,7 +328,6 @@
       "chooseClientHint": "Choisissez un client pour comparer les dépenses entre ses profils de facturation. Seuls les clients facturés via plus d'un profil ont quelque chose à comparer."
     },
     "serviceSummary": {
-      "balanceAsOf": "Soldes actuels au {{date}} ; il ne s’agit pas des soldes historiques de la période sélectionnée.",
       "printTitle": "Synthèse de service — {{client}}",
       "pickClient": "Sélectionner un client",
       "pickClientHint": "Choisissez un client pour générer sa synthèse de service.",
@@ -350,7 +349,7 @@
         "avgResponse": "Réponse moyenne",
         "avgResolution": "Résolution moyenne",
         "projectsOpen": "Projets ouverts",
-        "projectsCompleted": "Projets clôturés avec échéance sur la période",
+        "projectsCompleted": "Projets terminés sur la période",
         "csatPeriod": "Satisfaction",
         "csatResponses": "Réponses",
         "csatAllTime": "Moyenne globale",
@@ -384,7 +383,7 @@
         "noService": "Autres travaux",
         "noStatus": "Aucun statut",
         "projectNumber": "Numéro de projet",
-        "completedInPeriod": "Clôturé, échéance sur la période",
+        "completedInPeriod": "Terminé sur la période",
         "actualHours": "Heures saisies",
         "budgetedHours": "Heures prévues",
         "yes": "Oui",
@@ -397,7 +396,9 @@
         "permission": "{{section}} n’est pas affiché : votre rôle ne couvre pas ces données.",
         "setting": "{{section}} n’est pas affiché : la section est désactivée pour ce rapport.",
         "scope": "{{section}} n’est pas affiché : vous ne voyez qu’une partie des enregistrements de ce client."
-      }
+      },
+      "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
+      "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     }
   },
   "contractReports": {

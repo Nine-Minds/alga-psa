@@ -265,10 +265,9 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('buckets') && report.buckets ? (
             <SummarySection title={t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
-              {report.bucketBalanceAsOf && <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.balanceAsOf', {
-                defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.',
-                date: formatCalendarDate(report.bucketBalanceAsOf),
-              })}</p>}
+              <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.periodUsageNote', {
+                defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
+              })}</p>
               {report.buckets.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
                   {t('reports.serviceSummary.empty.noBuckets', { defaultValue: 'You have no prepaid hour pools.' })}
@@ -296,9 +295,12 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('projects') && report.projects ? (
             <SummarySection title={t('reports.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
+              <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.completionHistoryNote', {
+                defaultValue: 'Completions use recorded status changes; older projects without history are excluded from the completion count.',
+              })}</p>
               <div className="grid gap-3 md:grid-cols-2">
                 <Metric label={t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
-                <Metric label={t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' })} value={report.projects.completedInPeriod} />
+                <Metric label={t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' })} value={report.projects.completedInPeriod} />
               </div>
               <ul className="mt-3 space-y-1">
                 {report.projects.rows.length === 0 ? (
@@ -314,7 +316,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                       </span>
                       <span className="text-[rgb(var(--color-text-500))]">
                         {row.statusName || noStatus}
-                        {row.completedInPeriod ? ` · ${t('reports.serviceSummary.completedInPeriod', { defaultValue: 'Closed, due in period' })}` : ''}
+                        {row.completedInPeriod ? ` · ${t('reports.serviceSummary.completedInPeriod', { defaultValue: 'Completed in period' })}` : ''}
                         {row.startDate || row.endDate
                           ? ` · ${row.startDate ? formatCalendarDate(row.startDate) : dash} – ${row.endDate ? formatCalendarDate(row.endDate) : dash}`
                           : ''}

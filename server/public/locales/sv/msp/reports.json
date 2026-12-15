@@ -328,7 +328,6 @@
       "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
     },
     "serviceSummary": {
-      "balanceAsOf": "Aktuella saldon per {{date}}; inte historiska saldon för den valda perioden.",
       "printTitle": "Serviceöversikt — {{client}}",
       "pickClient": "Välj en kund",
       "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",
@@ -350,7 +349,7 @@
         "avgResponse": "Genomsnittlig svarstid",
         "avgResolution": "Genomsnittlig lösningstid",
         "projectsOpen": "Öppna projekt",
-        "projectsCompleted": "Stängda projekt med slutdatum under perioden",
+        "projectsCompleted": "Projekt slutförda under perioden",
         "csatPeriod": "Nöjdhet",
         "csatResponses": "Svar",
         "csatAllTime": "Genomsnitt totalt",
@@ -384,7 +383,7 @@
         "noService": "Övrigt arbete",
         "noStatus": "Ingen status",
         "projectNumber": "Projektnummer",
-        "completedInPeriod": "Stängt, slutdatum under perioden",
+        "completedInPeriod": "Slutfört under perioden",
         "actualHours": "Registrerade timmar",
         "budgetedHours": "Budgeterade timmar",
         "yes": "Ja",
@@ -397,7 +396,9 @@
         "permission": "{{section}} visas inte: din roll omfattar inte dessa uppgifter.",
         "setting": "{{section}} visas inte: det är avstängt för den här rapporten.",
         "scope": "{{section}} visas inte: du ser bara en del av den här kundens poster."
-      }
+      },
+      "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
+      "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
   },
   "contractReports": {

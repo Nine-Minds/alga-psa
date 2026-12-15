@@ -328,7 +328,6 @@
       "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
     },
     "serviceSummary": {
-      "balanceAsOf": "Saldos atuais em {{date}}; não são saldos históricos do período selecionado.",
       "printTitle": "Resumo de serviço — {{client}}",
       "pickClient": "Selecione um cliente",
       "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",
@@ -350,7 +349,7 @@
         "avgResponse": "Resposta média",
         "avgResolution": "Resolução média",
         "projectsOpen": "Projetos abertos",
-        "projectsCompleted": "Projetos fechados com prazo no período",
+        "projectsCompleted": "Projetos concluídos no período",
         "csatPeriod": "Satisfação",
         "csatResponses": "Respostas",
         "csatAllTime": "Média histórica",
@@ -384,7 +383,7 @@
         "noService": "Outros trabalhos",
         "noStatus": "Sem estado",
         "projectNumber": "Número do projeto",
-        "completedInPeriod": "Fechado, prazo no período",
+        "completedInPeriod": "Concluído no período",
         "actualHours": "Horas registadas",
         "budgetedHours": "Horas orçamentadas",
         "yes": "Sim",
@@ -397,7 +396,9 @@
         "permission": "{{section}} não é exibido: o seu perfil não inclui estes dados.",
         "setting": "{{section}} não é exibido: está desativado para este relatório.",
         "scope": "{{section}} não é exibido: vê apenas parte dos registos deste cliente."
-      }
+      },
+      "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
+      "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     }
   },
   "contractReports": {

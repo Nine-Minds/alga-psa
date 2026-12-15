@@ -328,7 +328,6 @@
       "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
     },
     "serviceSummary": {
-      "balanceAsOf": "Huidige saldo’s op {{date}}; nie historiese saldo’s vir die geselekteerde tydperk nie.",
       "printTitle": "Diensopsomming — {{client}}",
       "pickClient": "Kies ’n kliënt",
       "pickClientHint": "Kies ’n kliënt om sy diensopsomming saam te stel.",
@@ -350,7 +349,7 @@
         "avgResponse": "Gem. reaksietyd",
         "avgResolution": "Gem. oplossingstyd",
         "projectsOpen": "Oop projekte",
-        "projectsCompleted": "Geslote projekte met sperdatums in die tydperk",
+        "projectsCompleted": "Projekte wat in die tydperk voltooi is",
         "csatPeriod": "Tevredenheid",
         "csatResponses": "Antwoorde",
         "csatAllTime": "Gemiddeld tot op hede",
@@ -384,7 +383,7 @@
         "noService": "Ander werk",
         "noStatus": "Geen status",
         "projectNumber": "Projeknommer",
-        "completedInPeriod": "Gesluit, sperdatum in die tydperk",
+        "completedInPeriod": "Voltooi in die tydperk",
         "actualHours": "Aangetekende ure",
         "budgetedHours": "Begrote ure",
         "yes": "Ja",
@@ -397,7 +396,9 @@
         "permission": "{{section}} word nie gewys nie: u rol sluit nie hierdie data in nie.",
         "setting": "{{section}} word nie gewys nie: dit is vir hierdie verslag afgeskakel.",
         "scope": "{{section}} word nie gewys nie: u sien slegs ’n deel van hierdie kliënt se rekords."
-      }
+      },
+      "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
+      "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
     }
   },
   "contractReports": {

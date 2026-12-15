@@ -15,6 +15,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import { formatServiceSummaryInstant } from '@alga-psa/reporting/lib/clientServiceSummaryDates';
 import { buildClientServiceSummaryCsv } from '@alga-psa/reporting/lib/clientServiceSummaryCsv';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -147,10 +148,12 @@ function SummaryBody({
   const formatRating = (value: number | null, empty: string) => value === null ? empty
     : `${formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`;
 
-  const balanceCaption = report.bucketBalanceAsOf ? t('reportsPage.serviceSummary.balanceAsOf', {
-    defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.',
-    date: formatCalendarDate(report.bucketBalanceAsOf),
-  }) : '';
+  const balanceCaption = t('reportsPage.serviceSummary.periodUsageNote', {
+    defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
+  });
+  const completionCaption = t('reportsPage.serviceSummary.completionHistoryNote', {
+    defaultValue: 'Completions use recorded status changes; older projects without history are excluded from the completion count.',
+  });
   const printMetrics: PrintMetric[] = [];
   if (report.includedSections.includes('tickets') && report.tickets) {
     printMetrics.push(
@@ -168,7 +171,7 @@ function SummaryBody({
   if (report.includedSections.includes('projects') && report.projects) {
     printMetrics.push(
       { label: t('reportsPage.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' }), value: report.projects.open },
-      { label: t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' }), value: report.projects.completedInPeriod },
+      { label: t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' }), value: report.projects.completedInPeriod },
     );
   }
   if (report.includedSections.includes('csat') && report.csat) {
@@ -189,8 +192,8 @@ function SummaryBody({
     { key: 'title', header: t('reportsPage.serviceSummary.table.title', { defaultValue: 'Title' }), render: (row) => row.title },
     { key: 'priority', header: t('reportsPage.serviceSummary.table.priority', { defaultValue: 'Priority' }), render: (row) => row.priority || dash },
     { key: 'status', header: t('reportsPage.serviceSummary.table.status', { defaultValue: 'Status' }), render: (row) => row.status || t('reportsPage.serviceSummary.table.noStatus', { defaultValue: 'No status' }) },
-    { key: 'opened', header: t('reportsPage.serviceSummary.table.opened', { defaultValue: 'Opened' }), render: (row) => formatCalendarDate(row.openedAt) },
-    { key: 'closed', header: t('reportsPage.serviceSummary.table.closed', { defaultValue: 'Closed' }), render: (row) => (row.closedAt ? formatCalendarDate(row.closedAt) : dash) },
+    { key: 'opened', header: t('reportsPage.serviceSummary.table.opened', { defaultValue: 'Opened' }), render: (row) => formatServiceSummaryInstant(row.openedAt, report.timeZone, formatCalendarDate) },
+    { key: 'closed', header: t('reportsPage.serviceSummary.table.closed', { defaultValue: 'Closed' }), render: (row) => (row.closedAt ? formatServiceSummaryInstant(row.closedAt, report.timeZone, formatCalendarDate) : dash) },
   ];
 
   type ProjectRow = NonNullable<ClientServiceSummary['projects']>['rows'][number];
@@ -198,7 +201,7 @@ function SummaryBody({
     { key: 'name', header: t('reportsPage.serviceSummary.table.project', { defaultValue: 'Project' }), render: (row) => row.projectName },
     { key: 'status', header: t('reportsPage.serviceSummary.table.status', { defaultValue: 'Status' }), render: (row) => row.statusName || t('reportsPage.serviceSummary.table.noStatus', { defaultValue: 'No status' }) },
     { key: 'start', header: t('reportsPage.serviceSummary.table.start', { defaultValue: 'Start' }), render: (row) => (row.startDate ? formatCalendarDate(row.startDate) : dash) },
-    { key: 'completed', header: t('reportsPage.serviceSummary.table.completedInPeriod', { defaultValue: 'Closed, due in period' }), render: (row) => row.completedInPeriod ? t('reportsPage.serviceSummary.table.yes', { defaultValue: 'Yes' }) : t('reportsPage.serviceSummary.table.no', { defaultValue: 'No' }) },
+    { key: 'completed', header: t('reportsPage.serviceSummary.table.completedInPeriod', { defaultValue: 'Completed in period' }), render: (row) => row.completedInPeriod ? t('reportsPage.serviceSummary.table.yes', { defaultValue: 'Yes' }) : t('reportsPage.serviceSummary.table.no', { defaultValue: 'No' }) },
     { key: 'end', header: t('reportsPage.serviceSummary.table.end', { defaultValue: 'Deadline' }), render: (row) => (row.endDate ? formatCalendarDate(row.endDate) : dash) },
     {
       key: 'hours',
@@ -310,9 +313,10 @@ function SummaryBody({
 
         {report.includedSections.includes('projects') && report.projects ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
+            <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{completionCaption}</p>
             <div className="grid gap-3 md:grid-cols-2">
               <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
-              <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' })} value={report.projects.completedInPeriod} />
+              <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' })} value={report.projects.completedInPeriod} />
             </div>
             <ul className="mt-3 space-y-1">
               {report.projects.rows.length === 0 ? (
@@ -403,7 +407,7 @@ function SummaryBody({
         ) : null}
         {report.includedSections.includes('projects') && report.projects ? (
           <PrintableTable
-            title={t('reportsPage.serviceSummary.sections.projects', { defaultValue: 'Projects' })}
+            title={[t('reportsPage.serviceSummary.sections.projects', { defaultValue: 'Projects' }), completionCaption].join(' — ')}
             rows={report.projects.rows}
             columns={projectColumns}
             getRowKey={(row) => row.projectId}

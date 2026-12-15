@@ -216,6 +216,7 @@ describe('client service summary (real DB)', () => {
     statusId: string;
     startDate: string;
     endDate: string | null;
+    completedAt?: Date;
   }): Promise<string> {
     const projectId = randomUUID();
     await scoped().table('projects').insert({
@@ -230,6 +231,8 @@ describe('client service summary (real DB)', () => {
       end_date: params.endDate,
       is_inactive: false,
     });
+    if (params.completedAt) await scoped().table('projects').where('project_id', projectId)
+      .update({ completion_timestamps: [params.completedAt] });
     return projectId;
   }
 
@@ -482,6 +485,11 @@ describe('client service summary (real DB)', () => {
       rolled_over_minutes: 60,
     });
 
+    await scoped().table('usage_tracking').insert({
+      tenant: tenantId, usage_id: randomUUID(), client_id: clientA, service_id: serviceId,
+      contract_line_id: contractLineId, usage_date: daysAgo(10), quantity: 180,
+    });
+
     // Client A tickets:
     //  - 2 opened inside the window, one of them closed inside it,
     //  - 1 opened before the window and still open (open at period end only).
@@ -543,7 +551,7 @@ describe('client service summary (real DB)', () => {
     });
     await insertProject({
       clientId: clientA, name: 'Emerald Rollout', statusId: projectClosedStatusId,
-      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(15)),
+      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(90)), completedAt: daysAgo(15),
     });
     const bProject = await insertProject({
       clientId: clientB, name: 'Winkie Country Migration', statusId: projectOpenStatusId,
@@ -571,7 +579,7 @@ describe('client service summary (real DB)', () => {
     }
     await insertProject({
       clientId: clientC, name: 'Munchkin handover', statusId: projectClosedStatusId,
-      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(10)),
+      startDate: dayOf(daysAgo(80)), endDate: dayOf(daysAgo(10)), completedAt: daysAgo(10),
     });
 
     // Satisfaction. Client A: 5 and 3 inside the window (avg 4), plus a 1
@@ -769,7 +777,7 @@ describe('client service summary (real DB)', () => {
         const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
         const { resolveReportRange } = await import('@alga-psa/reporting/actions/reportRange');
         const report = () => buildClientServiceSummary(trx, tenantId, clientA, resolveReportRange(RANGE), 'UTC', {
-          sections: ['tickets', 'hours', 'sla', 'csat', 'buckets'], omitted: [], detail: true,
+          sections: ['tickets', 'hours', 'sla', 'csat', 'buckets', 'projects'], omitted: [], detail: true,
         });
         await check(trx, report);
       } finally { await trx.rollback(); }
@@ -860,11 +868,12 @@ describe('client service summary (real DB)', () => {
       });
     });
 
-    it('uses the same tenant day for summary and portal bucket balances at a month boundary', async () => {
+    it('uses the tenant day for the portal balance card independently of test order', async () => {
       await asPortalUser();
       await withReportTransaction(async (trx, report) => {
         const tables = tenantDb(trx, tenantId);
-        await tables.table('tenant_settings').update({ settings: JSON.stringify({ timezone: 'America/New_York' }) });
+        await tables.table('tenant_settings').insert({ tenant: tenantId, settings: JSON.stringify({ timezone: 'America/New_York' }) })
+          .onConflict('tenant').merge();
         await tables.table('client_contracts').where('client_id', clientA).update({ start_date: '2026-12-01', end_date: '2026-12-31' });
         await tables.table('bucket_usage').where('client_id', clientA).update({ period_start: '2026-12-01', period_end: '2026-12-31' });
         vi.useFakeTimers({ toFake: ['Date'] });
@@ -872,16 +881,10 @@ describe('client service summary (real DB)', () => {
         mockDb = trx;
         try {
           const { getClientBucketUsage } = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing-metrics');
-          const summary = await report();
           const card = await getClientBucketUsage();
-          expect(summary.bucketBalanceAsOf).toBe('2026-12-31');
           expect(Array.isArray(card)).toBe(true);
           expect(card).toHaveLength(1);
-          expect(summary.buckets[0]).toMatchObject({
-            usedHours: (card as any[])[0].hours_used,
-            remainingHours: (card as any[])[0].hours_remaining,
-            periodEnd: '2026-12-31',
-          });
+          expect(card[0]).toMatchObject({ hours_used: 3, hours_remaining: 8, period_end: '2026-12-31' });
         } finally { vi.useRealTimers(); mockDb = db; }
       });
     });
@@ -940,18 +943,89 @@ describe('client service summary (real DB)', () => {
       });
     });
 
-    it('includes purchased hour blocks only for this client and labels balances as current', async () => {
+    it('reports period allocations from expired purchases without including other clients or later usage', async () => {
       await withReportTransaction(async (trx, report) => {
         const tables = tenantDb(trx, tenantId);
         const blockId = randomUUID();
         await tables.table('hour_blocks').insert([
-          { tenant: tenantId, block_id: blockId, client_id: clientA, service_id: serviceId, total_minutes: 600, remaining_minutes: 120, hourly_rate: 10000, status: 'active', purchased_at: new Date() },
-          { tenant: tenantId, block_id: randomUUID(), client_id: clientB, service_id: serviceId, total_minutes: 6000, remaining_minutes: 1200, hourly_rate: 10000, status: 'active', purchased_at: new Date() },
+          { tenant: tenantId, block_id: blockId, client_id: clientA, service_id: serviceId, total_minutes: 600, remaining_minutes: 0, hourly_rate: 10000, status: 'expired', purchased_at: daysAgo(50), expiration_date: windowTo },
+          { tenant: tenantId, block_id: randomUUID(), client_id: clientB, service_id: serviceId, total_minutes: 6000, remaining_minutes: 1200, hourly_rate: 10000, status: 'active', purchased_at: daysAgo(50) },
         ]);
+        const entries = await tables.table('time_entries').orderBy('start_time').limit(3);
+        for (const [index, at] of [daysAgo(40), daysAgo(5), new Date()].entries()) {
+          await tables.table('time_entries').where('entry_id', entries[index].entry_id).update({ start_time: at, end_time: new Date(at.getTime() + 3600000) });
+          await tables.table('hour_block_time_allocations').insert({ tenant: tenantId, allocation_id: randomUUID(), block_id: blockId, time_entry_id: entries[index].entry_id, minutes: [120, 180, 300][index] });
+        }
         const summary = await report();
-        expect(summary.bucketBalanceAsOf).toBe(dayOf(new Date()));
         expect(summary.buckets).toHaveLength(2);
-        expect(summary.buckets.find((row: any) => row.bucketKey === `block:${blockId}`)).toMatchObject({ purchasedHours: 10, usedHours: 8, remainingHours: 2, rolloverHours: 0 });
+        expect(summary.buckets.find((row: any) => row.bucketKey === `block:${blockId}`)).toMatchObject({ purchasedHours: 10, usedHours: 3, remainingHours: 5, rolloverHours: 0 });
+        await tables.table('hour_block_audit').insert([
+          { tenant: tenantId, audit_id: randomUUID(), block_id: blockId, type: 'adjustment', minutes_delta: -900, metadata: { previous_remaining_minutes: 300 }, created_at: daysAgo(3) },
+          { tenant: tenantId, audit_id: randomUUID(), block_id: blockId, type: 'adjustment', minutes_delta: 60, metadata: { previous_remaining_minutes: 0 }, created_at: daysAgo(2) },
+          { tenant: tenantId, audit_id: randomUUID(), block_id: blockId, type: 'adjustment', minutes_delta: 600, metadata: { previous_remaining_minutes: 60 }, created_at: new Date() },
+        ]);
+        // Apply the writer's clamped debit, and exclude adjustments after the window.
+        expect((await report()).buckets.find((row: any) => row.bucketKey === `block:${blockId}`))
+          .toMatchObject({ usedHours: 3, remainingHours: 1 });
+      });
+    });
+
+    it('counts completions independently of deadlines, current status and archived state', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const closed = await tables.table('projects').where('project_name', 'Emerald Rollout').first();
+        const open = await tables.table('projects').where('project_name', 'Yellow Brick Road').first();
+        expect((await report()).projects.completedInPeriod).toBe(1);
+        const cloneId = randomUUID();
+        await tables.table('projects').insert({ ...closed, project_id: cloneId, project_number: `CLONE-${cloneId.slice(0, 8)}`, wbs_code: `CLONE-${cloneId.slice(0, 8)}`, status: open.status });
+        expect((await tables.table('projects').where('project_id', cloneId).first()).completion_timestamps).toEqual([]);
+        await tables.table('projects').where('project_id', closed.project_id).update({ status: open.status, end_date: dayOf(daysAgo(90)), is_inactive: true });
+        expect((await report()).projects.completedInPeriod).toBe(1);
+        await tables.table('projects').where('project_id', open.project_id).update({ status: closed.status, end_date: windowTo });
+        const after = await report();
+        expect(after.projects.completedInPeriod).toBe(1); // today's closure is outside RANGE
+        const changed = await tables.table('projects').where('project_id', open.project_id).first();
+        expect(changed.completion_timestamps).toHaveLength(1);
+        await tables.table('projects').where('project_id', open.project_id).update({ status: open.status });
+        await tables.table('projects').where('project_id', open.project_id).update({ status: closed.status });
+        expect((await tables.table('projects').where('project_id', open.project_id).first()).completion_timestamps).toHaveLength(2);
+      });
+    });
+
+    it('backfills only retained completion events, deduplicated and isolated by tenant and project', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const { createRequire } = await import('node:module');
+        const migration = createRequire(import.meta.url)('../../../migrations/20261215120000_track_project_completions.cjs');
+        const tables = tenantDb(trx, tenantId);
+        const closed = await tables.table('projects').where('project_name', 'Emerald Rollout').first();
+        const open = await tables.table('projects').where('project_name', 'Yellow Brick Road').first();
+        await migration.down(trx);
+        const payload = { projectId: closed.project_id, previousStatus: open.status, newStatus: closed.status, changedAt: daysAgo(12).toISOString() };
+        await tables.table('workflow_runtime_events').insert([
+          { tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED', payload },
+          { tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED', payload },
+          { tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED', payload: { ...payload, projectId: open.project_id, previousStatus: closed.status, newStatus: open.status } },
+        ]);
+        await migration.up(trx);
+        expect((await report()).projects.completedInPeriod).toBe(1);
+        expect((await tables.table('projects').where('project_id', closed.project_id).first()).completion_timestamps).toHaveLength(1);
+        expect((await tables.table('projects').where('project_id', open.project_id).first()).completion_timestamps).toEqual([]);
+        // A legacy closed project with a deadline, but no retained event, has no invented completion.
+        expect((await tables.table('projects').where('project_name', 'Munchkin handover').first()).completion_timestamps).toEqual([]);
+      });
+    });
+
+    it('limits bucket draws to the selected interval even after the contract expires', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const usage = await tables.table('usage_tracking').where('client_id', clientA).first();
+        await tables.table('client_contracts').where('client_id', clientA).update({ is_active: false, end_date: windowTo });
+        await tables.table('usage_tracking').insert([
+          { ...usage, usage_id: randomUUID(), usage_date: daysAgo(40), quantity: 60 },
+          { ...usage, usage_id: randomUUID(), usage_date: new Date(), quantity: 120 },
+          { ...usage, usage_id: randomUUID(), client_id: clientB, quantity: 900 },
+        ]);
+        expect((await report()).buckets[0]).toMatchObject({ purchasedHours: 10, usedHours: 3, rolloverHours: 1, remainingHours: 7 });
       });
     });
 

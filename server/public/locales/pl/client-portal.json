@@ -1255,7 +1255,6 @@
       }
     },
     "serviceSummary": {
-      "balanceAsOf": "Bieżące salda na dzień {{date}}; nie są to salda historyczne z wybranego okresu.",
       "title": "Podsumowanie usług",
       "period": "Od {{start}} do {{end}}",
       "sections": {
@@ -1277,7 +1276,7 @@
         "totalHours": "Łączna liczba godzin",
         "billableHours": "Godziny rozliczalne",
         "projectsOpen": "Otwarte projekty",
-        "projectsCompleted": "Zamknięte projekty z terminem w wybranym okresie",
+        "projectsCompleted": "Projekty ukończone w okresie",
         "csatPeriod": "Średnia ocena",
         "csatResponses": "Odpowiedzi",
         "csatAllTime": "Średnia ogółem"
@@ -1295,7 +1294,9 @@
       "description": "Wsparcie, poziomy usług, godziny i projekty na Twoim koncie.",
       "noStatus": "Brak statusu",
       "rollover": "Przeniesione: {{hours}}",
-      "completedInPeriod": "Zamknięty, termin w wybranym okresie"
+      "completedInPeriod": "Ukończono w okresie",
+      "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
+      "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
     },
     "actions": {
       "exportCsv": "Eksportuj CSV"
