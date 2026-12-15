@@ -685,14 +685,14 @@
     "columns": {
       "technician": "Tegnikus",
       "client": "Kliënt",
-      "tickets": "Kaartjies",
+      "tickets": "Ondersteuningskaartjies",
       "response": "Reaksie",
       "resolution": "Oplossing",
       "responseBreachRate": "Reaksie-oortredingskoers",
       "resolutionBreachRate": "Oplossingsoortredingskoers"
     },
     "detail": {
-      "ticket": "Kaartjie",
+      "ticket": "Ondersteuningskaartjie",
       "client": "Kliënt",
       "priority": "Prioriteit",
       "breached": "Oortree",
