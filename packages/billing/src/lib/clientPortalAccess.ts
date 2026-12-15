@@ -35,3 +35,49 @@ export async function hasClientBillingReadPermission(
   scopedDb.tenantJoin(query, 'user_roles as ur', 'rp.role_id', 'ur.role_id');
   return Boolean(await query);
 }
+
+/**
+ * Returns the set of billing profile IDs a portal user is restricted to within `clientId`,
+ * or `null` when unrestricted (no rows in `client_portal_user_billing_profiles`).
+ * Mirrors `getPermittedBillingProfileIds` in `@alga-psa/client-portal` so `@alga-psa/billing`
+ * server actions enforce the exact same profile restriction without a circular dependency.
+ */
+export async function getPermittedBillingProfileIdsForPortalUser(
+  connection: Knex | Knex.Transaction,
+  tenant: string,
+  user: Pick<IUserWithRoles, 'user_id'>,
+  clientId: string,
+): Promise<Set<string> | null> {
+  const db = tenantDb(connection, tenant);
+  if (typeof db.tenantJoin !== 'function') {
+    return null;
+  }
+  const query = db.table('client_portal_user_billing_profiles as access');
+  db.tenantJoin(
+    query,
+    'client_billing_profiles as p',
+    'p.billing_profile_id',
+    'access.billing_profile_id',
+  );
+  const rows = await query
+    .where('access.user_id', user.user_id)
+    .where('p.client_id', clientId)
+    .select('access.billing_profile_id');
+
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  return new Set(rows.map((row: { billing_profile_id: string }) => row.billing_profile_id));
+}
+
+export async function resolveEffectiveInvoiceBillingProfileId(
+  connection: Knex | Knex.Transaction,
+  tenant: string,
+  invoice: { billing_profile_id?: string | null; client_id?: string | null },
+): Promise<string | null> {
+  if (invoice.billing_profile_id) return invoice.billing_profile_id;
+  if (!invoice.client_id) return null;
+  const def = await tenantDb(connection, tenant)
+    .table('client_billing_profiles')
+    .where({ client_id: invoice.client_id, is_default: true })
+    .first<{ billing_profile_id?: string | null }>('billing_profile_id');
+  return def?.billing_profile_id ?? null;
+}

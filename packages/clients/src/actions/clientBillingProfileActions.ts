@@ -2,7 +2,7 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { algapayTables, createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import {
   ensureClientDefaultBillingProfile,
@@ -162,6 +162,14 @@ export const setClientAutopay = withAuth(async (user, { tenant }, input: { clien
   const profile = await tenantDb(knex, tenant).table('client_billing_profiles').where({ client_id: input.clientId, billing_profile_id: input.billingProfileId }).first();
   if (!profile) throw new Error('Billing profile not found');
   if (!input.enabled) return await disableBillingProfileAutopay(tenant, input.billingProfileId, 'msp_request', user.user_id);
+  // Exclusive ownership (F012): prevent direct Stripe autopay when AlgaPay autopay is active on this profile.
+  const activeAlgaPay = await algapayTables(knex, tenant)
+    .billingProfileAuthorizations()
+    .where({ billing_profile_id: input.billingProfileId, consent_status: 'active' })
+    .first('billing_profile_id');
+  if (activeAlgaPay) {
+    throw new Error('AlgaPay auto-pay is active on this billing profile. Revoke AlgaPay consent before enabling direct auto-pay.');
+  }
   if (!input.paymentMethodId) throw new Error('Select a chargeable card');
   if (input.clientAuthorized !== true) throw new Error('Confirm that the client has authorized recurring charges');
   const requestHeaders = await headers();
