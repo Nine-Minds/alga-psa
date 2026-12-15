@@ -1,3 +1,4 @@
+export { TICKET_DRAWER_WIDTH } from './ticketDrawer';
 export { createTicketColumns } from './ticket-columns';
 export {
   ticketReadFieldHidden,
