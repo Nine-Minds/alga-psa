@@ -91,6 +91,8 @@
     "./lib/sla/itilSlaDefaults": "./dist/lib/sla/itilSlaDefaults.js",
     "./lib/assets/assetConditions": "./dist/lib/assets/assetConditions.js",
     "./lib/assets/assetConditions.js": "./dist/lib/assets/assetConditions.js",
+    "./lib/assets/assetConditionsSchema": "./dist/lib/assets/assetConditionsSchema.js",
+    "./lib/assets/assetConditionsSchema.js": "./dist/lib/assets/assetConditionsSchema.js",
     "./lib/inventory/stockMovements": "./dist/lib/inventory/stockMovements.js",
     "./lib/inventory/stockMovements.js": "./dist/lib/inventory/stockMovements.js",
     "./lib/itil/priorityMatrix": "./dist/lib/itil/priorityMatrix.js",
