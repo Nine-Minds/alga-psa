@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/email/senderActions', () => ({ listSelectableSenders: mocks.senders }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({
   getInvoiceEmailRecipientAction: mocks.recipients,
   scheduleInvoiceEmailAction: mocks.schedule,

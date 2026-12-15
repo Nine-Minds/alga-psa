@@ -48,6 +48,7 @@ import {
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
 } from './schemas';
@@ -82,6 +83,7 @@ import type {
   RevokeConnectionResponse,
   SnapshotPageResponse,
   SnapshotReversal,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from './schemas';
@@ -577,6 +579,24 @@ export class AlgaPayClient {
       method: 'GET',
       path: ALGAPAY_V1_PATHS.deliveryBySendReference(sendReference),
       responseSchema: DeliveryRecordSchema,
+    });
+  }
+
+  async updateDeliveryStatus(
+    sendReference: string,
+    input: UpdateDeliveryStatusRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<DeliveryRecord> {
+    this.assertNonEmptyId('sendReference', sendReference);
+    const body = UpdateDeliveryStatusRequestSchema.parse(input);
+    return this.request({
+      method: 'PATCH',
+      path: ALGAPAY_V1_PATHS.deliveryBySendReference(sendReference),
+      body,
+      responseSchema: DeliveryRecordSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
     });
   }
 

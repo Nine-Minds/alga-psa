@@ -1250,7 +1250,30 @@
       "scheduleFailed": "Falha ao agendar o e-mail da fatura"
     },
     "invoiceCancelledRefusal": "Esta fatura foi anulada e, por isso, não pode ser enviada por e-mail.",
-    "paidReceiptNotice": "Esta fatura está paga: o e-mail será enviado como recibo de pagamento."
+    "paidReceiptNotice": "Esta fatura está paga: o e-mail será enviado como recibo de pagamento.",
+    "deliveryMode": {
+      "label": "Método de entrega",
+      "automatic": "Automático (preferir remetente local)",
+      "local": "Remetente de e-mail local",
+      "delegated": "Entrega delegada do AlgaPay",
+      "nonpayment": "E-mail local sem link de pagamento"
+    },
+    "resend": {
+      "label": "Enviar como reenvio intencional (gera uma nova entrega)",
+      "hint": "Deixe desmarcado para tentar novamente com segurança sem duplicar uma fatura já enviada.",
+      "previousDelivery": "Status da entrega anterior: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Nenhum remetente de e-mail local configurado está disponível para este tenant. Configure as definições de e-mail de saída ou escolha a entrega delegada do AlgaPay.",
+      "connectionUnusable": "A entrega delegada do AlgaPay está indisponível porque a conexão do AlgaPay não está ativa e pronta.",
+      "missingDeliveryGrants": "A entrega delegada do AlgaPay exige as permissões deliveries:write e deliveries:read na conexão do AlgaPay.",
+      "delegatedDeliveryUnsupported": "A entrega delegada do AlgaPay não está habilitada nesta conexão de comerciante.",
+      "delegationNotPublished": "Esta fatura ainda está em provisionamento no AlgaPay. Aguarde a conclusão da publicação, tente sincronizar novamente ou escolha a entrega local ou sem pagamento.",
+      "delegationNotFound": "A entrega delegada do AlgaPay exige uma delegação ativa do AlgaPay para esta fatura.",
+      "pdfTransferProhibited": "A entrega delegada do AlgaPay não pode anexar o PDF da fatura porque o consentimento para compartilhamento de PDF ou o recurso pdf_transfer está desativado.",
+      "contactSharingProhibited": "A entrega delegada do AlgaPay exige consentimento para compartilhar os dados de contato do destinatário antes do envio.",
+      "communicationOwnerConflict": "Esta comunicação de fatura já pertence a outro canal de entrega e não pode alterar o proprietário."
+    }
   },
   "generateTab": {
     "fields": {

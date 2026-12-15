@@ -19,6 +19,7 @@ import {
   RefreshCredentialsRequestSchema,
   RenewPaymentRequestRequestSchema,
   RevokeConnectionRequestSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
   formatEventCursor,
@@ -61,6 +62,7 @@ import type {
   RevokeConnectionResponse,
   SnapshotPageResponse,
   SnapshotReversal,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from '@alga-psa/shared/lib/algapay';
@@ -1821,6 +1823,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
 
       const nowIso = this.nowIso();
       const occurredAt = input.occurred_at ?? nowIso;
+      const initialStatus = input.status ?? 'sent';
       const delivery: DeliveryRecord = {
         delivery_id: this.nextId('deliv'),
         send_reference: input.send_reference,
@@ -1829,17 +1832,17 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         revision: req.revision,
         communication_type: input.communication_type,
         owner: input.owner,
-        status: 'sent',
+        status: initialStatus,
         occurred_at: occurredAt,
         updated_at: nowIso,
-        bounce_reason: null,
-        delay_reason: null,
+        bounce_reason: input.bounce_reason ?? null,
+        delay_reason: input.delay_reason ?? null,
       };
       scope.deliveries[input.send_reference] = delivery;
 
       if (input.communication_type === 'original') {
         req.delivery_status = {
-          original: 'sent',
+          original: initialStatus,
           last_send_reference: delivery.send_reference,
           last_sent_at: occurredAt,
         };
@@ -1852,21 +1855,122 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       }
       req.updated_at = nowIso;
 
-      this.emitEvent(scope, {
-        type: 'delivery.sent',
-        external_reference: req.external_reference,
-        request_id: req.request_id,
-        revision: req.revision,
-        payload: {
-          delivery_id: delivery.delivery_id,
-          send_reference: delivery.send_reference,
+      if (
+        initialStatus === 'sent' ||
+        initialStatus === 'delivered' ||
+        initialStatus === 'bounced' ||
+        initialStatus === 'delayed'
+      ) {
+        const eventType =
+          initialStatus === 'sent'
+            ? 'delivery.sent'
+            : initialStatus === 'delivered'
+              ? 'delivery.delivered'
+              : initialStatus === 'bounced'
+                ? 'delivery.bounced'
+                : 'delivery.delayed';
+        this.emitEvent(scope, {
+          type: eventType,
+          external_reference: req.external_reference,
           request_id: req.request_id,
-          communication_type: delivery.communication_type,
-          owner: delivery.owner,
-          status: 'sent',
-        },
-      });
+          revision: req.revision,
+          payload: {
+            delivery_id: delivery.delivery_id,
+            send_reference: delivery.send_reference,
+            request_id: req.request_id,
+            communication_type: delivery.communication_type,
+            owner: delivery.owner,
+            status: initialStatus,
+            ...(delivery.bounce_reason ? { bounce_reason: delivery.bounce_reason } : {}),
+            ...(delivery.delay_reason ? { delay_reason: delivery.delay_reason } : {}),
+          },
+        });
+      }
       return delivery;
+    });
+  }
+
+  updateDeliveryStatus(
+    auth: AuthContext,
+    sendReference: string,
+    rawInput: unknown,
+    idempotencyKey: string | undefined,
+  ): { status: number; body: DeliveryRecord } {
+    const parsed = UpdateDeliveryStatusRequestSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw this.validationError(parsed.error.issues);
+    }
+    const input: UpdateDeliveryStatusRequest = parsed.data;
+    const scope = this.getScope(auth.connectionId);
+    this.assertConnectionActive(scope);
+    this.assertWriterGeneration(scope, auth);
+    this.assertGrant(scope, 'deliveries:write');
+
+    const existing = scope.deliveries[sendReference];
+    if (!existing) {
+      throw new AlgaPayWireError({
+        status: 404,
+        code: 'not_found',
+        message: `Delivery ${sendReference} was not found.`,
+      });
+    }
+
+    const operation = `PATCH /deliveries/${sendReference}`;
+    return this.withIdempotency(scope, operation, idempotencyKey, input, 200, () => {
+      const delivery = scope.deliveries[sendReference];
+      const nowIso = input.occurred_at ?? this.nowIso();
+      delivery.status = input.status;
+      delivery.updated_at = nowIso;
+      if (input.bounce_reason !== undefined) {
+        delivery.bounce_reason = input.bounce_reason;
+      } else if (input.status === 'delivered' || input.status === 'sent') {
+        delivery.bounce_reason = null;
+      }
+      if (input.delay_reason !== undefined) {
+        delivery.delay_reason = input.delay_reason;
+      } else if (input.status === 'delivered' || input.status === 'sent') {
+        delivery.delay_reason = null;
+      }
+
+      const req = scope.paymentRequests[delivery.request_id];
+      if (req && delivery.communication_type === 'original') {
+        req.delivery_status.original = input.status;
+        req.updated_at = nowIso;
+      }
+
+      if (
+        input.status === 'sent' ||
+        input.status === 'delivered' ||
+        input.status === 'bounced' ||
+        input.status === 'delayed'
+      ) {
+        const eventType =
+          input.status === 'sent'
+            ? 'delivery.sent'
+            : input.status === 'delivered'
+              ? 'delivery.delivered'
+              : input.status === 'bounced'
+                ? 'delivery.bounced'
+                : 'delivery.delayed';
+        this.emitEvent(scope, {
+          type: eventType,
+          external_reference: delivery.external_reference,
+          request_id: delivery.request_id,
+          revision: delivery.revision,
+          payload: {
+            delivery_id: delivery.delivery_id,
+            send_reference: delivery.send_reference,
+            request_id: delivery.request_id,
+            communication_type: delivery.communication_type,
+            owner: delivery.owner,
+            status: input.status,
+            ...(delivery.bounce_reason ? { bounce_reason: delivery.bounce_reason } : {}),
+            ...(delivery.delay_reason ? { delay_reason: delivery.delay_reason } : {}),
+          },
+        });
+      }
+
+      return structuredClone(delivery);
     });
   }
 
@@ -1889,8 +1993,8 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
   emitDeliveryFeedback(params: {
     connectionId: string;
     sendReference: string;
-    status: 'bounced' | 'delayed';
-    reason: string;
+    status: 'delivered' | 'bounced' | 'delayed';
+    reason?: string;
   }): DeliveryRecord {
     const scope = this.getScope(params.connectionId);
     const delivery = scope.deliveries[params.sendReference];
@@ -1905,9 +2009,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     delivery.status = params.status;
     delivery.updated_at = nowIso;
     if (params.status === 'bounced') {
-      delivery.bounce_reason = params.reason;
+      delivery.bounce_reason = params.reason ?? 'Delivery bounced';
+    } else if (params.status === 'delayed') {
+      delivery.delay_reason = params.reason ?? 'Delivery delayed';
     } else {
-      delivery.delay_reason = params.reason;
+      delivery.bounce_reason = null;
+      delivery.delay_reason = null;
     }
     const req = scope.paymentRequests[delivery.request_id];
     if (req && delivery.communication_type === 'original') {
@@ -1915,8 +2022,14 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       req.updated_at = nowIso;
     }
 
+    const eventType =
+      params.status === 'delivered'
+        ? 'delivery.delivered'
+        : params.status === 'bounced'
+          ? 'delivery.bounced'
+          : 'delivery.delayed';
     this.emitEvent(scope, {
-      type: params.status === 'bounced' ? 'delivery.bounced' : 'delivery.delayed',
+      type: eventType,
       external_reference: delivery.external_reference,
       request_id: delivery.request_id,
       revision: delivery.revision,
@@ -1927,7 +2040,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         communication_type: delivery.communication_type,
         owner: delivery.owner,
         status: params.status,
-        ...(params.status === 'bounced' ? { bounce_reason: params.reason } : { delay_reason: params.reason }),
+        ...(params.status === 'bounced' && delivery.bounce_reason
+          ? { bounce_reason: delivery.bounce_reason }
+          : {}),
+        ...(params.status === 'delayed' && delivery.delay_reason
+          ? { delay_reason: delivery.delay_reason }
+          : {}),
       },
     });
     return structuredClone(delivery);
