@@ -66,6 +66,13 @@ Deliberately absent:
    carry the same paragraph). One line per device with the readings the rule matched on
    (`LAPTOP04 (WS-004) — pending patches: 12`), 50 lines then "and N more", plus an explicit note when
    more devices matched than one ticket links.
+6. A fixed list long enough to fill the 500 links on its own leaves the rule's matches outside the
+   ticket's asset links. They are still named: the comment lists them under "matched but not linked",
+   sharing the same 50-line budget, and the heading counts every matched device whichever side of the cap
+   it fell. The alternative — linking what fits and saying nothing about the rest — makes a schedule whose
+   rule did match read exactly like one that matched nothing, which is the one thing this feature must
+   never do. The comment is therefore written whenever the rule matched a device, not only when one of
+   them was linked.
 
 The comment is localized with the tenant's default locale: the job handler resolves it (it already did,
 for the title tokens) and injects a `features/tickets` translator, since a worker has no request locale.
@@ -113,11 +120,13 @@ regenerated both specs, both MCP registries and the pseudo-locales.
   OpenAPI registration walks it).
 - `assetRule.test.ts` — the condition/scope split, including the null client the editor previews with.
 - `assetRuleComment.test.ts` — line composition, the 50-line cap and "and N more", the truncation note,
-  reporting only the matched signals, omitting unreported ones, and translator injection.
+  the matched-but-not-linked block and its share of the line budget, reporting only the matched signals,
+  omitting unreported ones, and translator injection.
 - `recurringTicketGenerator.integration.test.ts` — link + first comment, union with the fixed list without
   duplicates, skip with `no_matching_assets`, zero matches without the flag still creating, unknown
-  signals never matching, the truncation probe, and a corrupted rule failing only its own occurrence while
-  a sibling definition in the same sweep still generates.
+  signals never matching, the truncation probe, a 500-device fixed list still naming the matches it left
+  no link for, and a corrupted rule failing only its own occurrence while a sibling definition in the same
+  sweep still generates.
 - `recurringTicketsApiMcp.contract.test.ts` — the published body carries the rule with its full condition
   set and the skip flag.
 - `AssetRuleBuilder.render.test.tsx` — every condition row present, keys added and dropped, other
