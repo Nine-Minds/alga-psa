@@ -340,3 +340,17 @@ record content has to stay what it was; unlike an export artifact, that case
 already exists today. The misleading comment in the upload route — it claimed
 `external_files` has no `metadata` column, which stopped being true in
 October — now states the real reason.
+
+
+## 2026-12-15 operator scope amendment
+
+The approved scope is now full Alga-to-Alga transfer in both deployment directions,
+including historical billing restoration and reconciliation. F079–F086 and
+T080–T087 record the additional acceptance work. Earlier carried-only billing
+results apply only to partial imports and do not satisfy full transfer.
+
+Initial inspection: HEAD 4d05d696f9, existing uncommitted export corrections
+(invoice charge details, Temporal export timeout, exclusion reporting) preserved.
+Fetched origin/main at 2af4ffc725. Its new AlgaPay delivery work must be included
+in the outbound-activity safety review. No runtime provisioned; no app/browser
+or shared infrastructure accessed. Both direction proofs remain pending.

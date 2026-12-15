@@ -676,7 +676,7 @@
   },
   {
     "id": "F076",
-    "description": "Import of a package containing billing entities succeeds and reports them as carried, not applied",
+    "description": "Import of a package containing billing entities succeeds and reports them as carried, not applied (ordinary partial imports only; full transfers must restore and reconcile billing)",
     "implemented": true,
     "commitGroup": "billing-surface",
     "prdRefs": [
@@ -699,6 +699,78 @@
     "commitGroup": "billing-surface",
     "prdRefs": [
       "FR21"
+    ]
+  },
+  {
+    "id": "F079",
+    "description": "Authorize a fresh isolated destination with server-owned package/target provenance and an operator handoff; ordinary tenants with co-management off",
+    "implemented": false,
+    "commitGroup": "transfer-admission",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F080",
+    "description": "Distinguish extended AMP 2.3 from both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
+    "implemented": false,
+    "commitGroup": "transfer-compatibility",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F081",
+    "description": "Carry payments, credits, allocations, transactions and complete billing references needed for balances",
+    "implemented": false,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F082",
+    "description": "Restore every billing entity in full transfers using the existing worker, ledger and deferred references; retain partial-import behavior",
+    "implemented": false,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F083",
+    "description": "Block completion on skipped billing, broken references or financial/count/hash discrepancies",
+    "implemented": false,
+    "commitGroup": "transfer-reconciliation",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F084",
+    "description": "Keep imported identities inactive and suppress billing generation, delivery, workflows, payments and accounting dispatch until authorized activation",
+    "implemented": false,
+    "commitGroup": "transfer-safety",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F085",
+    "description": "Prove self-hosted to hosted with downloaded AMP, real isolated storage/DB/workers, retries and authorization",
+    "implemented": false,
+    "commitGroup": "transfer-proof",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F086",
+    "description": "Prove hosted to self-hosted independently, including co-management off and older-reader recovery",
+    "implemented": false,
+    "commitGroup": "transfer-proof",
+    "prdRefs": [
+      "FR29\u2013FR35"
     ]
   }
 ]

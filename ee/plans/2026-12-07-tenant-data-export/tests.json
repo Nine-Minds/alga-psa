@@ -696,7 +696,7 @@
   },
   {
     "id": "T077",
-    "description": "Integration: importing a package with billing entities completes and the report lists them as carried, not applied; no billing rows are created",
+    "description": "Integration: importing a package with billing entities completes and the report lists them as carried, not applied; no billing rows are created (ordinary partial imports only; this is not evidence of a complete transfer)",
     "implemented": false,
     "commitGroup": "billing-surface",
     "featureIds": [
@@ -719,6 +719,78 @@
     "commitGroup": "billing-surface",
     "featureIds": [
       "F078"
+    ]
+  },
+  {
+    "id": "T080",
+    "description": "Extended 2.3 writer accepts both legacy 2.2 schemas and rejects a future version; older 2.2 reader refuses extended packages before writes",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F079"
+    ]
+  },
+  {
+    "id": "T081",
+    "description": "Normal upload cannot set server-owned target provenance; unauthorized/nonempty-target/wrong-package resume refused",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F080"
+    ]
+  },
+  {
+    "id": "T082",
+    "description": "Full-transfer preflight blocks missing capabilities, exclusions, unsupported billing and incomplete financial history before tenant data writes",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F081"
+    ]
+  },
+  {
+    "id": "T083",
+    "description": "Restore contracts, configuration, tax, quotes, invoices, payments, credits, transactions and billable time with all links and source balances",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F082"
+    ]
+  },
+  {
+    "id": "T084",
+    "description": "Interrupted full transfer resumes without duplicates and cannot complete with carried billing or unresolved references",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F083"
+    ]
+  },
+  {
+    "id": "T085",
+    "description": "No charges, invoice delivery, payments, notifications, workflows or accounting sync replay; users inactive until review",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F084"
+    ]
+  },
+  {
+    "id": "T086",
+    "description": "Self-hosted to hosted Settings download/upload proof with real isolated storage, DB and workers; counts, relationships and attachment hashes reconcile",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F085"
+    ]
+  },
+  {
+    "id": "T087",
+    "description": "Hosted to self-hosted independent proof; co-management off, isolation, authorized provisioning and recovery documentation",
+    "implemented": false,
+    "testType": "integration",
+    "featureIds": [
+      "F086"
     ]
   }
 ]

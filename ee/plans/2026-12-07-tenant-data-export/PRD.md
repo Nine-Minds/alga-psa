@@ -1,8 +1,8 @@
-# PRD — Tenant Data Export
+# PRD — Tenant Export and Alga-to-Alga Transfer
 
 - Slug: `tenant-data-export`
 - Date: `2026-12-07`
-- Status: Draft (scope and open questions settled with Natallia 2026-12-07)
+- Status: Expanded by operator amendment on 2026-12-15; transfer acceptance is pending.
 
 ## Summary
 
@@ -54,8 +54,7 @@ includes billing data.
 - Scheduled or recurring exports.
 - Selecting individual entities, date ranges or clients. An export is the whole tenant, with
   one switch for including files.
-- Importing billing entities back into AlgaPSA. Phase 2 entities are exported; the import
-  engine reports them as carried-but-not-applied.
+- Replaying payments, invoice delivery, notifications, workflows or accounting sync during import.
 - Exporting secrets: the credential vault, sessions, provider tokens and connection secrets
   stay excluded in every format.
 - Multi-volume packages. One package is capped at 1 GiB of files, which is enough for now;
@@ -182,8 +181,9 @@ download.
   they are stored; the CSV bundle adds a decimal-formatted column beside each.
 - FR26. The CSV bundle includes the new entities with no code path of its own (it is driven by
   the entity catalog).
-- FR27. Importing a package that contains billing entities succeeds; those entities are
-  reported as carried, not applied.
+- FR27. A full tenant transfer must restore billing and its references and reconcile
+  currencies, tax, totals, paid amounts and outstanding balances. Carried/skipped billing
+  is never full-transfer success. Ordinary partial imports retain explicit carried outcomes.
 - FR28. The co-managed customer-admin export continues to exclude commercial data.
 
 ### Non-functional Requirements
@@ -228,7 +228,9 @@ A separate table rather than `migration_jobs`, whose required columns (`source_f
 **Phase 2**
 
 - `packages/migration-spec/src/workspace.ts`, `tables.ts`, conformance fixture; spec minor
-  version bump (`2.1.0`), `compatibility.ts` accepts it.
+  version bump (`2.3.0`), `compatibility.ts` accepts it. Main already uses 2.2 for
+  catalog additions; the unpublished export branch reused that version for billing.
+  Preserve both older schema variants and distinguish extended exports as 2.3.
 - `server/src/lib/migrations/workspaceMapping.ts` — billing extractors.
 - `docs/reference/amp/data-dictionary.md` and `spec.md`.
 
@@ -262,7 +264,8 @@ Nothing beyond the job record itself and the standard job-runner logging.
 
 Not scheduled and not in `features.json` yet. Each gets its own breakdown when picked up.
 
-- Remaining money records: payments, credits, transactions, accounting-export history.
+- Payments, credits and financial transaction history are now required in this card,
+  not a later phase. Provider bindings and accounting dispatch stay excluded.
 - Any other tenant data the workspace catalog and Phase 2 still leave out. The way to find it
   is to diff the exported entity catalog against the tenant table manifest in `@alga-psa/db`
   (`tenantExportOrder`), which already lists every tenant table for the operator dump.
@@ -276,8 +279,8 @@ None blocking. Settled on 2026-12-07:
 - Community Edition gets the feature.
 - Retention is 7 days.
 - Private and draft documents are included; the tenant gets all of its own data.
-- Phase 2 is the four billing areas named above; the rest of the data follows in later,
-  unscheduled phases.
+- Superseded on 2026-12-15: full financial restoration, including payments, credits
+  and transaction history, is required before a transfer is complete.
 - `import_export:manage` is granted to the Admin role only by
   `server/migrations/20251102090500_add_import_permissions.cjs`, so only admins can export
   unless a tenant has changed its roles.
@@ -312,3 +315,46 @@ confirm both resolve in a CE build.
   formats, with totals in the export matching the totals shown in the product for a sample
   invoice, quote and contract.
 - The co-managed customer-admin export output is unchanged.
+
+
+## Phase 3 — Authorized Alga-to-Alga tenant transfer (2026-12-15)
+
+This amendment supersedes the export-only non-goal, original FR27 and any
+acceptance test equating carried billing with a complete transfer. Keep tenant
+exports, CSV, co-managed restrictions and ordinary partial imports.
+
+- FR29. Support self-hosted → hosted and hosted → self-hosted independently.
+  Deployment model is distinct from product edition and co-management. An ordinary
+  tenant with co-management off must be eligible.
+- FR30. Reuse chunked upload, preparation, validation, staging, preflight, worker
+  application, identity ledger and resume. Normal uploads cannot authorize target
+  creation. Destination admission is server-owned and binds the package digest,
+  package ID and fresh target tenant, with an auditable authorized operator handoff
+  where provisioning requires installation authority. No privileged browser credentials.
+- FR31. Refuse unrelated/nonempty destinations and wrong-package resumes. Preserve
+  database-owner admission checks and inactive imported users. Imported outbound
+  work remains paused until authorized review, reconnection and activation.
+- FR32. Preflight version pairs, target capabilities, limits, exclusions and every
+  unsupported entity before tenant mutations. Older packages remain usable for partial
+  imports; incomplete packages cannot pass full-transfer readiness. Recovery guidance
+  must identify whether to upgrade, re-export, provision or use a partial import.
+- FR33. Restore contracts and assignments, lines and service configuration, tax and
+  price catalogs, quotes/items, invoices/charges/tax lines, billable time and links,
+  payments, credits, allocations and transaction history. Preserve historical values
+  and balances without recalculating charges or dispatching external activity.
+- FR34. Reconcile source/destination counts, relationships, attachment SHA-256,
+  currencies, tax, totals, paid and outstanding amounts. Any skipped billing,
+  unresolved reference or mismatch blocks completion.
+- FR35. Prove both directions separately with actual Settings downloads and destination
+  imports using disposable seeded databases, storage and applicable workers. Exercise
+  interruption, idempotent retry, package mismatch, unauthorized admission, nonempty
+  target, disabled co-management, isolation and older-reader refusal. Record versions,
+  job IDs, counts, exclusions, reconciliation and recovery evidence.
+
+### Acceptance and execution constraints
+
+No customer or production data. Resources outside the worktree must carry `mc4`
+and be removed. No runtime is currently provisioned. Never use localhost:3000.
+The latest browser constraint permits at most one headless screen load; the full
+browser walkthrough belongs to the pipeline. Unrun directions, database, storage,
+worker and browser checks must remain explicit gaps; unit tests do not prove them.
