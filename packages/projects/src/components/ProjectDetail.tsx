@@ -30,7 +30,6 @@ import TaskQuickAdd from './TaskQuickAdd';
 import TaskEdit from './TaskEdit';
 import PhaseQuickAdd from './PhaseQuickAdd';
 import TaskListView from './TaskListView';
-import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useDependencyGuard } from './useDependencyGuard';
 import { useUrlTaskOpenGuard } from './useUrlTaskOpenGuard';
 import { addDependencyToMap, removeDependencyFromMap } from '../lib/taskDependencyMap';
@@ -302,11 +301,8 @@ export default function ProjectDetail({
     },
   ]);
   const { value: storedViewMode, setValue: setViewMode, isLoading: isViewModeLoading } = prefs[PROJECT_VIEW_MODE_SETTING];
-  // The timeline ships dark behind the 2.0 release flag. Only its entry point is
-  // gated: a saved preference or ?view=gantt falls back to kanban while it is off.
-  const { enabled: timelineFlagEnabled } = useFeatureFlag('release-v2-0-feature', { defaultValue: false });
   // Gantt and billing read the viewer's own tenant by project id; a shared source offers kanban and list only.
-  const timelineEnabled = timelineFlagEnabled && !sharedMode;
+  const timelineEnabled = !sharedMode;
   const viewMode: ProjectViewMode = (storedViewMode === 'gantt' && !timelineEnabled) || (sharedMode && storedViewMode === 'billing') ? 'kanban' : storedViewMode;
   const { value: isPhasesPanelVisible, setValue: setIsPhasesPanelVisible } = prefs[PROJECT_PHASES_PANEL_VISIBLE_SETTING];
   const { value: kanbanZoomLevel, setValue: setKanbanZoomLevel } = prefs[PROJECT_KANBAN_ZOOM_LEVEL_SETTING];
@@ -715,7 +711,8 @@ export default function ProjectDetail({
   // A ?view= URL parameter (e.g. the Invoicing Hub's review-queue links)
   // overrides the persisted view preference once per navigation; the billing
   // target additionally waits for the permission check so the RBAC fallback
-  // above cannot race it.
+  // above cannot race it. It applies only once the preference has loaded, so
+  // every deep-link target paints the persisted view (default kanban) first.
   const appliedInitialViewRef = useRef(false);
   useEffect(() => {
     if (appliedInitialViewRef.current || !initialViewMode || isViewModeLoading) return;

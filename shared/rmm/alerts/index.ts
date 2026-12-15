@@ -18,6 +18,7 @@ export {
   runRmmAlertReconciliation,
   RECONCILIATION_INGEST_MARKER,
   type RmmActiveAlertFetcher,
+  type RmmActiveAlertFetchArgs,
   type RmmActiveAlertSnapshot,
   type ReconciliationResult,
 } from './reconciliation';

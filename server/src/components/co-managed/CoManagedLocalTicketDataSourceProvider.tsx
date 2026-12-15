@@ -59,6 +59,10 @@ export function CoManagedLocalTicketDataSourceProvider({ ticketId, readOnly = fa
     const viaWriter = (audience: unknown, parent?: string | null) =>
       !!session && (audience === 'shared_it' || (!!parent && session.audienceOf(parent) === 'shared_it'));
     const failure = (error: unknown) => ({ actionError: error instanceof Error ? error.message : 'Failed to add comment' }) as never;
+    // A `shared_it` message is written to the shared thread, so nothing the native comment
+    // seam carries alongside the comment travels with it — including a paired status change
+    // (`statusAfterPosting`). The composer keeps the two apart: picking a status narrows the
+    // audience to the native ones, exactly as "Mark as Resolution" already does.
     const addComment = (nativeAdd: (...args: any[]) => Promise<unknown>) => async (...args: any[]) => {
       const [, content, , , , , , , audienceId] = args;
       if (!viaWriter(audienceId)) return nativeAdd(...args);

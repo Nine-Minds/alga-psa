@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { isCapabilityServed } from '@alga-psa/core/capability';
+import { globalSlot } from '@alga-psa/core/globalSlot';
 import { prepareTicketResourceReassignment } from './reassignTicketResources';
 import { tenantDb, type TenantDb } from './tenantDb';
 
@@ -37,11 +38,7 @@ export interface SeatResponsibilityChange {
 type SeatResponsibilityObserver = (trx: Knex.Transaction, change: SeatResponsibilityChange) => Promise<void>;
 
 // LEVERAGE: friction lifecycle-below-db — the ticket lifecycle registry lives in @alga-psa/tickets, above this layer, so writers down here reach it through a second globalThis-keyed registry that co-managed bridges; a lifecycle dispatch below the feature packages would remove the bridge
-const OBSERVER_KEY = '__algaSeatResponsibilityObservers';
-const observers = (): Map<string, SeatResponsibilityObserver> => {
-  const g = globalThis as Record<string, unknown>;
-  return (g[OBSERVER_KEY] ??= new Map<string, SeatResponsibilityObserver>()) as Map<string, SeatResponsibilityObserver>;
-};
+const observers = globalSlot('alga.db.seatResponsibilityObservers', () => new Map<string, SeatResponsibilityObserver>());
 
 /**
  * Responsibility changes made by writers below the co-managed package (a move out of the
@@ -193,7 +190,7 @@ export async function releaseSeatTicketOnMove(
     // Additional agents are keyed to the primary assignee, so they go with it, as on any unassignment.
     const finalizeResources = await prepareTicketResourceReassignment(trx, tenant, ticketId, ticket.assigned_to, null);
     // LEVERAGE: friction seat-handoff-assignee — the assignee is set on the ticket row directly; the native assignment writer's side effects (events, notifications) are not reachable from here
-    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, updated_at: new Date() });
+    await sponsor.table('tickets').where('ticket_id', ticketId).update({ assigned_to: null, assigned_team_id: null, updated_at: new Date() });
     await finalizeResources();
     settled.assigneeCleared = true;
   }

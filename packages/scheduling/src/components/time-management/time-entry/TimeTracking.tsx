@@ -22,9 +22,10 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 interface TimeTrackingProps {
   currentUser: IUserWithRoles;
   isManager: boolean;
+  showTimeSettingsLink?: boolean;
 }
 
-export default function TimeTracking({ currentUser, isManager }: TimeTrackingProps) {
+export default function TimeTracking({ currentUser, isManager, showTimeSettingsLink }: TimeTrackingProps) {
   const { t } = useTranslation('msp/time-entry');
   const router = useRouter();
   const pathname = usePathname();
@@ -228,6 +229,7 @@ export default function TimeTracking({ currentUser, isManager }: TimeTrackingPro
         onDeleteTimeSheets={handleDeleteTimeSheets}
         onDeletePeriods={handleDeletePeriods}
         canManagePeriods={isManager}
+        showTimeSettingsLink={showTimeSettingsLink}
       />
     </div>
   );

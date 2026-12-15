@@ -20,6 +20,14 @@ const h = vi.hoisted(() => ({
   queryCatalog: vi.fn(),
   queryPrices: vi.fn(),
   queryAvailable: vi.fn(),
+  queryCategories: vi.fn(),
+  updateMaterial: vi.fn(),
+  TicketRecordAccessDeniedError: class extends Error {
+    constructor() {
+      super('Permission denied: Cannot access ticket');
+      this.name = 'TicketRecordAccessDeniedError';
+    }
+  },
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -36,6 +44,8 @@ vi.mock('@alga-psa/inventory/lib', () => ({
   deleteMaterial: (...args: any[]) => h.deleteMaterial(...args),
   listMaterials: (...args: any[]) => h.listMaterials(...args),
   MaterialValidationError: class MaterialValidationError extends Error {},
+  validateTicketMaterialBilling: async (_trx: unknown, _tenant: string, _client: unknown, fields: object) => fields,
+  queryActiveClientContracts: vi.fn(),
   queryAvailableStockUnits: (...args: any[]) => h.queryAvailable(...args),
   queryCatalogPickerItems: (...args: any[]) => h.queryCatalog(...args),
   queryServicePrices: (...args: any[]) => h.queryPrices(...args),
@@ -44,16 +54,19 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
   InsufficientStockError: class InsufficientStockError extends Error {},
   stockConflictResultFrom: () => null,
 }));
-vi.mock('../lib/ticketRecordAuthorization', () => ({
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => h.authorizeTicket(...args),
+  TicketRecordAccessDeniedError: h.TicketRecordAccessDeniedError,
 }));
 
 import {
   addTicketMaterial,
   deleteTicketMaterial,
+  getTicketCatalogCategories,
   getServicePrices,
   listTicketMaterials,
   searchServiceCatalogForPicker,
+  updateTicketMaterial,
 } from './materialCatalogActions';
 
 const ticketMaterialId = 'material-1';
@@ -68,7 +81,20 @@ function setPermission(resource: string, action: string, allowed: boolean) {
   else h.permissions.delete(key);
 }
 
+function categoryQuery() {
+  const builder: any = {
+    distinct: () => builder,
+    where: () => builder,
+    whereIn: () => builder,
+    orderBy: () => builder,
+    then: (resolve: (rows: unknown) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve(h.queryCategories()).then(resolve, reject),
+  };
+  return builder;
+}
+
 function materialQuery(table: string) {
+  if (table.startsWith('service_categories')) return categoryQuery();
   let tenantFilter: string | undefined;
   let materialFilter: string | undefined;
   const builder: any = {
@@ -111,9 +137,12 @@ beforeEach(() => {
       h.queryTenant = tenant;
       return conn(table);
     },
+    tenantJoin: (query: unknown) => query,
   }));
+  h.queryCategories.mockReset().mockResolvedValue([{ category_id: 'category-1', category_name: 'Hardware', display_order: 1 }]);
+  h.updateMaterial.mockReset();
   h.authorizeTicket.mockReset().mockImplementation(async ({ ticketId }: { ticketId: string }) => {
-    if (!h.visibleTickets.has(ticketId)) throw new Error('Permission denied: Cannot access ticket');
+    if (!h.visibleTickets.has(ticketId)) throw new h.TicketRecordAccessDeniedError();
     return { ticket_id: ticketId };
   });
   h.addMaterial.mockReset().mockResolvedValue({ ticket_material_id: 'material-new' });
@@ -128,30 +157,51 @@ describe('material catalog action authorization', () => {
   it('denies clients catalog and price reads before reaching internal catalog queries', async () => {
     h.currentUser = user('client');
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
+    expect(await getTicketCatalogCategories()).toEqual([]);
     expect(await getServicePrices('service-1')).toEqual([]);
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
+    expect(h.queryCategories).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed catalog category filter with an actionable error', async () => {
+    await expect(searchServiceCatalogForPicker({ category_id: 'not-a-uuid' }))
+      .rejects.toThrow('Invalid service catalog category filter "not-a-uuid": expected a category UUID.');
+    expect(h.queryCatalog).not.toHaveBeenCalled();
+  });
+
+  it('denies clients ticket material edits before any material lookup', async () => {
+    h.currentUser = user('client');
+    const result = await updateTicketMaterial(ticketMaterialId, { quantity: 2, description: '' });
+    expect(result).toHaveProperty('permissionError', 'Permission denied: MSP ticket access required');
+    expect(h.permission).not.toHaveBeenCalled();
+    expect(h.createTenantKnex).not.toHaveBeenCalled();
   });
 
   it('requires both MSP catalog and inventory read permissions for both catalog entry points', async () => {
     setPermission('inventory', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
+    expect(await getTicketCatalogCategories()).toEqual([]);
     expect(await getServicePrices('service-1')).toEqual([]);
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
     setPermission('inventory', 'read', true);
     setPermission('service', 'read', false);
     expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
+    expect(await getTicketCatalogCategories()).toEqual([]);
     expect(await getServicePrices('service-1')).toEqual([]);
     expect(h.queryCatalog).not.toHaveBeenCalled();
     expect(h.queryPrices).not.toHaveBeenCalled();
+    expect(h.queryCategories).not.toHaveBeenCalled();
   });
 
   it('returns internal catalog results to an MSP principal with both read permissions', async () => {
     await expect(searchServiceCatalogForPicker({})).resolves.toMatchObject({ totalCount: 1 });
     await expect(getServicePrices('service-1')).resolves.toEqual([{ service_id: 'service-1', price: 20 }]);
+    await expect(getTicketCatalogCategories()).resolves.toEqual([{ category_id: 'category-1', category_name: 'Hardware' }]);
     expect(h.queryCatalog).toHaveBeenCalledTimes(1);
     expect(h.queryPrices).toHaveBeenCalledTimes(1);
+    expect(h.queryCategories).toHaveBeenCalledTimes(1);
   });
 
   it('denies clients protected material operations without invoking inventory mutations or reads', async () => {
@@ -203,6 +253,18 @@ describe('material catalog action authorization', () => {
     expect(h.deleteMaterial).not.toHaveBeenCalled();
   });
 
+  it('returns delivered-asset warnings recorded by inventory alongside the added ticket material', async () => {
+    h.addMaterial.mockImplementationOnce(async (_db: unknown, _tenant: unknown, _input: unknown, _by: unknown, internal: { assetWarnings?: string[] }) => {
+      internal.assetWarnings?.push('The existing asset with serial S1 is already linked to another stock unit.');
+      return { ticket_material_id: 'material-new' };
+    });
+    const input = { ticket_id: 'ticket-1', client_id: 'client-1', service_id: 'service-1', quantity: 1, rate: 100, currency_code: 'USD' };
+    await expect(addTicketMaterial(input)).resolves.toEqual({
+      ticket_material_id: 'material-new',
+      warnings: ['The existing asset with serial S1 is already linked to another stock unit.'],
+    });
+  });
+
   it('continues authorized MSP reads, adds, and deletes with the requested ticket', async () => {
     const input = { ticket_id: 'ticket-1', client_id: 'client-1', service_id: 'service-1', quantity: 1, rate: 100, currency_code: 'USD' };
     await expect(listTicketMaterials('ticket-1')).resolves.toEqual([{ ticket_material_id: ticketMaterialId }]);
@@ -218,7 +280,7 @@ describe('material catalog action authorization', () => {
     expect(h.authorizeTicket.mock.calls[2][0].trx).toBe(h.deleteMaterial.mock.calls[0][0]);
     expect(h.listMaterials).toHaveBeenCalledWith(expect.anything(), h.tenant, 'ticket', 'ticket-1');
     expect(h.addMaterial).toHaveBeenCalledWith(expect.anything(), h.tenant,
-      { ...input, parent_type: 'ticket', parent_id: 'ticket-1' }, h.currentUser.user_id);
+      { ...input, parent_type: 'ticket', parent_id: 'ticket-1' }, h.currentUser.user_id, { assetWarnings: [] });
     expect(h.deleteMaterial).toHaveBeenCalledWith(expect.anything(), h.tenant, 'ticket', ticketMaterialId, h.currentUser.user_id);
     [h.listMaterials, h.addMaterial, h.deleteMaterial].forEach((operation, index) => {
       expect(h.authorizeTicket.mock.invocationCallOrder[index]).toBeLessThan(operation.mock.invocationCallOrder[0]);

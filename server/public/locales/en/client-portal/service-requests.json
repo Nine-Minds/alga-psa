@@ -17,7 +17,26 @@
     "datePlaceholder": "Select date",
     "optionLabel": "Option {{index}}",
     "submit": "Submit Request",
-    "requiredField": "This field is required."
+    "requiredField": "This field is required.",
+    "validation": {
+      "type": "This answer is not in the expected form.",
+      "pattern": "This answer is not in the expected form.",
+      "minLength": "Use at least {{minLength}} characters.",
+      "maxLength": "Use {{maxLength}} characters or fewer.",
+      "min": "Enter {{min}} or more.",
+      "max": "Enter {{max}} or less.",
+      "minDate": "Pick {{minDate}} or later.",
+      "maxDate": "Pick {{maxDate}} or earlier.",
+      "minSelected": "Pick at least {{minSelected}}.",
+      "maxSelected": "Pick {{maxSelected}} at most.",
+      "equipment": "This item is no longer available to request."
+    },
+    "equipment": {
+      "none": "Nothing is available to request.",
+      "available": "Available",
+      "unavailable": "Not available",
+      "availableCount": "{{quantity}} available"
+    }
   },
   "myRequests": {
     "title": "My Requests",
@@ -35,7 +54,8 @@
     "statuses": {
       "pending": "Pending",
       "succeeded": "Succeeded",
-      "failed": "Failed"
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     },
     "noTicket": "No ticket"
   },
@@ -54,7 +74,8 @@
     "historyOperations": {
       "service_request_submission_created": "Request submitted",
       "service_request_submission_execution_succeeded": "Request processing completed",
-      "service_request_submission_execution_failed": "Request processing failed"
+      "service_request_submission_execution_failed": "Request processing failed",
+      "service_request_submission_cancelled": "Request cancelled"
     },
     "unnamedAttachment": "Attachment"
   },

@@ -74,6 +74,10 @@ import { getContractLineBillingTimingLabel } from "./contractLineBillingTimingLa
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { unitFixedServiceAmountCents } from "../../../lib/fixedServiceBasis";
 import {
+  hourlyMinutesOrNull,
+  resolveHourlyMinutes,
+} from "../../../lib/billing/compute/hourlyTerms";
+import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
@@ -81,6 +85,22 @@ import {
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
+
+/**
+ * What a template line + service pair would bill under, by the engine's own
+ * rule (resolveHourlyMinutes: the line's value wins, an explicit 0 included;
+ * the per-service copy applies only when the line carries none). null = neither
+ * side states a term, so there is nothing honest to print and the row is
+ * dropped — never a hardcoded 15.
+ */
+const templateHourlyMinutes = (
+  lineValue: number | null | undefined,
+  serviceValue: number | null | undefined,
+): number | null =>
+  hourlyMinutesOrNull(lineValue) === null &&
+  hourlyMinutesOrNull(serviceValue) === null
+    ? null
+    : resolveHourlyMinutes(lineValue, serviceValue);
 
 import TemplatePrepaidBlockPanel from "./TemplatePrepaidBlockPanel";
 
@@ -147,6 +167,11 @@ type TemplateContractLine = {
   invoice_line_description?: string | null;
   /** Muted second line under the bundle title (Fixed lines). */
   invoice_line_subtitle?: string | null;
+  /** The line's own hourly terms; null = the per-service copy applies. */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
   services: TemplateLineService[];
 };
 
@@ -158,6 +183,8 @@ type DetailedContractLineRow = {
   billing_timing?: "arrears" | "advance";
   invoice_line_description?: string | null;
   invoice_line_subtitle?: string | null;
+  enable_proration?: boolean;
+  billing_cycle_alignment?: "start" | "end" | "prorated";
 };
 
 type RawContractSummary = Awaited<ReturnType<typeof getContractSummary>>;
@@ -279,6 +306,14 @@ const ContractTemplateDetail: React.FC = () => {
   const formatTemplateAmount = useTemplateMoney(templateCurrency);
   const formatTemplateRate = (minorUnits?: number | null) =>
     formatTemplateMinorUnits(formatTemplateAmount, t, minorUnits);
+  /** Resolved minutes as words: 0 is "none", never "0 min". */
+  const hourlyTermLabel = (minutes: number, noneLabel: string): string =>
+    minutes === 0
+      ? noneLabel
+      : t("templateDetail.composition.minutesValue", {
+          count: minutes,
+          defaultValue: "{{count}} min",
+        });
   const [summary, setSummary] = useState<TemplateSummary | null>(null);
   const [templateLines, setTemplateLines] = useState<TemplateContractLine[]>(
     [],
@@ -580,6 +615,10 @@ const ContractTemplateDetail: React.FC = () => {
               display_kind: (line as { display_kind?: string }).display_kind,
               invoice_line_description: (line as DetailedContractLineRow).invoice_line_description ?? null,
               invoice_line_subtitle: (line as DetailedContractLineRow).invoice_line_subtitle ?? null,
+              minimum_billable_time: line.minimum_billable_time ?? null,
+              round_up_to_nearest: line.round_up_to_nearest ?? null,
+              enable_proration: Boolean((line as DetailedContractLineRow).enable_proration ?? false),
+              billing_cycle_alignment: (line as DetailedContractLineRow).billing_cycle_alignment,
               services,
             } as TemplateContractLine;
           }),
@@ -1886,6 +1925,25 @@ const ContractTemplateDetail: React.FC = () => {
                                 line.billing_timing,
                               )}
                             </span>
+                            {line.contract_line_type === "Fixed" && (
+                              <>
+                                {" • "}
+                                <span
+                                  data-testid={`template-composition-line-proration-${line.contract_line_id}`}
+                                >
+                                  {t("templateReview.fixed.partialPeriodLabel", {
+                                    defaultValue: "Partial-period adjustment:",
+                                  })}{" "}
+                                  {line.enable_proration
+                                    ? t("templateReview.common.enabled", {
+                                        defaultValue: "Enabled",
+                                      })
+                                    : t("templateReview.common.disabled", {
+                                        defaultValue: "Disabled",
+                                      })}
+                                </span>
+                              </>
+                            )}
                           </p>
                         </div>
                         <Badge variant="outline" className="text-xs">
@@ -2007,7 +2065,10 @@ const ContractTemplateDetail: React.FC = () => {
                                     </span>
                                   </span>
                                 )}
-                                {service.minimum_billable_time != null && (
+                                {templateHourlyMinutes(
+                                  line.minimum_billable_time,
+                                  service.minimum_billable_time,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.minimumTimeLabel",
@@ -2015,30 +2076,44 @@ const ContractTemplateDetail: React.FC = () => {
                                         defaultValue: "Minimum Time:",
                                       },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.minimum_billable_time,
-                                          defaultValue: "{{count}} min",
-                                        },
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-minimum-${service.service_id}`}
+                                    >
+                                      {/* The line's own value wins; a stored 0 is "none", not "0 min". */}
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.minimum_billable_time,
+                                          service.minimum_billable_time,
+                                        ),
+                                        t("templateDetail.composition.noMinimum", {
+                                          defaultValue: "No minimum",
+                                        }),
                                       )}
                                     </span>
                                   </span>
                                 )}
-                                {service.round_up_to_nearest != null && (
+                                {templateHourlyMinutes(
+                                  line.round_up_to_nearest,
+                                  service.round_up_to_nearest,
+                                ) !== null && (
                                   <span>
                                     {t(
                                       "templateDetail.composition.roundUpLabel",
                                       { defaultValue: "Round Up:" },
                                     )}{" "}
-                                    <span className="font-medium">
-                                      {t(
-                                        "templateDetail.composition.minutesValue",
-                                        {
-                                          count: service.round_up_to_nearest,
-                                          defaultValue: "{{count}} min",
-                                        },
+                                    <span
+                                      className="font-medium"
+                                      data-testid={`template-composition-round-up-${service.service_id}`}
+                                    >
+                                      {hourlyTermLabel(
+                                        resolveHourlyMinutes(
+                                          line.round_up_to_nearest,
+                                          service.round_up_to_nearest,
+                                        ),
+                                        t("templateDetail.composition.noRounding", {
+                                          defaultValue: "No rounding",
+                                        }),
                                       )}
                                     </span>
                                   </span>
@@ -2130,6 +2205,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
     billingTiming: "arrears" | "advance",
     invoiceLineDescription: string | null,
     invoiceLineSubtitle?: string | null,
+    enableProration?: boolean,
   ) => {
     try {
       const result = await updateContractLineRate(
@@ -2142,11 +2218,19 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
       if (isReturnedActionError(result)) {
         throw new Error(getErrorMessage(result));
       }
-      if (invoiceLineSubtitle !== undefined) {
-        // Template-line branch of updateContractLine: text-only patch.
-        const textResult = await updateContractLine(contractLineId, { invoice_line_subtitle: invoiceLineSubtitle });
-        if (isReturnedActionError(textResult)) {
-          throw new Error(getErrorMessage(textResult));
+      if (invoiceLineSubtitle !== undefined || enableProration !== undefined) {
+        // Template-line branch of updateContractLine writes directly to
+        // contract_template_lines + contract_template_line_fixed_config.
+        const templatePatch: Record<string, unknown> = {};
+        if (invoiceLineSubtitle !== undefined) {
+          templatePatch.invoice_line_subtitle = invoiceLineSubtitle;
+        }
+        if (enableProration !== undefined) {
+          templatePatch.enable_proration = enableProration;
+        }
+        const templateLineResult = await updateContractLine(contractLineId, templatePatch);
+        if (isReturnedActionError(templateLineResult)) {
+          throw new Error(getErrorMessage(templateLineResult));
         }
       }
       setEditingLine(null);
@@ -2195,6 +2279,23 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                         line.billing_timing,
                       )}
                     </span>
+                    {line.contract_line_type === "Fixed" && (
+                      <>
+                        {" • "}
+                        <span data-testid={`template-line-proration-${line.contract_line_id}`}>
+                          {t("templateReview.fixed.partialPeriodLabel", {
+                            defaultValue: "Partial-period adjustment:",
+                          })}{" "}
+                          {line.enable_proration
+                            ? t("templateReview.common.enabled", {
+                                defaultValue: "Enabled",
+                              })
+                            : t("templateReview.common.disabled", {
+                                defaultValue: "Disabled",
+                              })}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2282,6 +2383,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
             contract_line_type: editingLine.contract_line_type,
             invoice_line_description: editingLine.invoice_line_description ?? null,
             invoice_line_subtitle: editingLine.invoice_line_subtitle ?? null,
+            enable_proration: editingLine.enable_proration ?? false,
           }}
           currencyCode={currencyCode}
           exactMinorUnits

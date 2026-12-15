@@ -1,0 +1,603 @@
+{
+  "listResponse": {
+    "data": [
+      {
+        "event_id": "evt_sandbox_0001",
+        "sequence": 1,
+        "schema_version": "1.0",
+        "occurred_at": "2027-01-01T12:00:00Z",
+        "type": "payment_request.created",
+        "external_reference": "demo-invoice",
+        "request_id": "pr_sandbox_demo_001",
+        "revision": 1,
+        "payload": {
+          "request_id": "pr_sandbox_demo_001",
+          "external_reference": "demo-invoice",
+          "revision": 1,
+          "state": "open",
+          "amount": 345000,
+          "amount_remaining": 345000,
+          "currency": "USD",
+          "authority_until": "2027-01-02T12:00:00Z",
+          "reason": null
+        }
+      },
+      {
+        "event_id": "evt_sandbox_0002",
+        "sequence": 2,
+        "schema_version": "1.0",
+        "occurred_at": "2027-01-01T12:10:00Z",
+        "type": "payment.succeeded",
+        "external_reference": "demo-invoice",
+        "request_id": "pr_sandbox_demo_001",
+        "revision": 1,
+        "payload": {
+          "payment_id": "pay_sandbox_001",
+          "transaction_id": "txn_sandbox_001",
+          "allocation_id": "alloc_sandbox_001",
+          "attempt_id": "att_guest_001",
+          "method": "card",
+          "amount": 345000,
+          "fee_amount": 10035,
+          "net_amount": 334965,
+          "currency": "USD",
+          "original_transaction_id": null
+        }
+      }
+    ],
+    "next_cursor": "evt_seq_2",
+    "has_more": false
+  },
+  "families": {
+    "connectionUpdated": {
+      "event_id": "evt_fam_conn_updated",
+      "sequence": 1,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:00:00Z",
+      "type": "connection.updated",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "connection_id": "conn_sandbox_001",
+        "status": "active",
+        "verification_state": "verified",
+        "pending_requirements": [],
+        "writer_generation": 1
+      }
+    },
+    "connectionCapabilityChanged": {
+      "event_id": "evt_fam_conn_cap",
+      "sequence": 2,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:01:00Z",
+      "type": "connection.capability_changed",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "connection_id": "conn_sandbox_001",
+        "enabled_capabilities": {
+          "ach_debit": true,
+          "card": true,
+          "autopay": true,
+          "delegated_delivery": true,
+          "pdf_transfer": false,
+          "refunds": true
+        },
+        "grants": [
+          "connections:read",
+          "payment_requests:read",
+          "payment_requests:write",
+          "events:read"
+        ]
+      }
+    },
+    "connectionRevoked": {
+      "event_id": "evt_fam_conn_revoked",
+      "sequence": 3,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:02:00Z",
+      "type": "connection.revoked",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "connection_id": "conn_sandbox_001",
+        "reason": "Merchant administrator revoked access",
+        "revoked_at": "2027-01-01T12:02:00Z"
+      }
+    },
+    "connectionWriterRotated": {
+      "event_id": "evt_fam_conn_writer",
+      "sequence": 4,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:03:00Z",
+      "type": "connection.writer_rotated",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "connection_id": "conn_sandbox_001",
+        "previous_writer_generation": 1,
+        "writer_generation": 2,
+        "installation_reference": "inst_sandbox_beta_002"
+      }
+    },
+    "paymentRequestCreated": {
+      "event_id": "evt_fam_pr_created",
+      "sequence": 5,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:04:00Z",
+      "type": "payment_request.created",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "revision": 1,
+        "state": "open",
+        "amount": 345000,
+        "amount_remaining": 345000,
+        "currency": "USD",
+        "authority_until": "2027-01-02T12:00:00Z",
+        "reason": null
+      }
+    },
+    "paymentRequestAmended": {
+      "event_id": "evt_fam_pr_amended",
+      "sequence": 6,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:05:00Z",
+      "type": "payment_request.amended",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 2,
+      "payload": {
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "revision": 2,
+        "state": "open",
+        "amount": 300000,
+        "amount_remaining": 300000,
+        "currency": "USD",
+        "authority_until": "2027-01-02T12:00:00Z",
+        "reason": "Applied service credit"
+      }
+    },
+    "paymentRequestAuthorityRenewed": {
+      "event_id": "evt_fam_pr_renewed",
+      "sequence": 7,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-02T12:05:00Z",
+      "type": "payment_request.authority_renewed",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 3,
+      "payload": {
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "revision": 3,
+        "state": "open",
+        "amount": 300000,
+        "amount_remaining": 300000,
+        "currency": "USD",
+        "authority_until": "2027-01-03T12:00:00Z",
+        "reason": "Reconciled authority renewal"
+      }
+    },
+    "paymentRequestAuthorityExpired": {
+      "event_id": "evt_fam_pr_expired",
+      "sequence": 8,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-02T12:00:01Z",
+      "type": "payment_request.authority_expired",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 2,
+      "payload": {
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "revision": 2,
+        "state": "expired",
+        "amount": 300000,
+        "amount_remaining": 300000,
+        "currency": "USD",
+        "authority_until": "2027-01-02T12:00:00Z",
+        "reason": "Delegated guest collection authority elapsed"
+      }
+    },
+    "paymentRequestWithdrawn": {
+      "event_id": "evt_fam_pr_withdrawn",
+      "sequence": 9,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-02T13:00:00Z",
+      "type": "payment_request.withdrawn",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 4,
+      "payload": {
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "revision": 4,
+        "state": "withdrawn",
+        "amount": 300000,
+        "amount_remaining": 0,
+        "currency": "USD",
+        "authority_until": "2027-01-03T12:00:00Z",
+        "reason": "Invoice voided"
+      }
+    },
+    "collectionConfirmationRequested": {
+      "event_id": "evt_fam_conf_req",
+      "sequence": 10,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:14:00Z",
+      "type": "collection.confirmation_requested",
+      "external_reference": "inv_opaque_2027_003",
+      "request_id": "pr_sandbox_auto_003",
+      "revision": 1,
+      "payload": {
+        "attempt_id": "att_auto_sandbox_001",
+        "request_id": "pr_sandbox_auto_003",
+        "external_reference": "inv_opaque_2027_003",
+        "revision": 1,
+        "amount": 125000,
+        "currency": "USD",
+        "deadline": "2027-01-01T12:29:00Z",
+        "authorization_reference": "authz_sandbox_ach_001"
+      }
+    },
+    "collectionConfirmationResolved": {
+      "event_id": "evt_fam_conf_res",
+      "sequence": 11,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:15:00Z",
+      "type": "collection.confirmation_resolved",
+      "external_reference": "inv_opaque_2027_003",
+      "request_id": "pr_sandbox_auto_003",
+      "revision": 1,
+      "payload": {
+        "confirmation_id": "conf_sandbox_001",
+        "attempt_id": "att_auto_sandbox_001",
+        "request_id": "pr_sandbox_auto_003",
+        "revision": 1,
+        "decision": "approve",
+        "reason": "Balance reserved transactionally in PSA",
+        "resolved_at": "2027-01-01T12:15:00Z"
+      }
+    },
+    "deliverySent": {
+      "event_id": "evt_fam_deliv_sent",
+      "sequence": 12,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:01:00Z",
+      "type": "delivery.sent",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "delivery_id": "deliv_sandbox_001",
+        "send_reference": "send_demo_orig_001",
+        "request_id": "pr_sandbox_demo_001",
+        "communication_type": "original",
+        "owner": "psa",
+        "status": "sent"
+      }
+    },
+    "deliveryBounced": {
+      "event_id": "evt_fam_deliv_bounced",
+      "sequence": 13,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:01:30Z",
+      "type": "delivery.bounced",
+      "external_reference": "inv_opaque_2027_002",
+      "request_id": "pr_sandbox_rich_002",
+      "revision": 1,
+      "payload": {
+        "delivery_id": "deliv_sandbox_002",
+        "send_reference": "send_demo_rev_002",
+        "request_id": "pr_sandbox_rich_002",
+        "communication_type": "revision",
+        "owner": "algapay",
+        "status": "bounced",
+        "bounce_reason": "550 5.1.1 Mailbox unavailable"
+      }
+    },
+    "deliveryDelayed": {
+      "event_id": "evt_fam_deliv_delayed",
+      "sequence": 14,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:02:00Z",
+      "type": "delivery.delayed",
+      "external_reference": "inv_opaque_2027_002",
+      "request_id": "pr_sandbox_rich_002",
+      "revision": 1,
+      "payload": {
+        "delivery_id": "deliv_sandbox_003",
+        "send_reference": "send_demo_rem_003",
+        "request_id": "pr_sandbox_rich_002",
+        "communication_type": "reminder",
+        "owner": "algapay",
+        "status": "delayed",
+        "delay_reason": "Recipient MX greylisting; retrying"
+      }
+    },
+    "authorizationCreated": {
+      "event_id": "evt_fam_authz_created",
+      "sequence": 15,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T11:30:00Z",
+      "type": "authorization.created",
+      "external_reference": "prof_acme_002",
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "authorization_reference": "authz_sandbox_ach_001",
+        "customer_reference": "prof_acme_002",
+        "method": "ach_debit",
+        "masked_label": "Checking ••••4821",
+        "max_amount": 500000,
+        "currency": "USD",
+        "status": "active"
+      }
+    },
+    "authorizationRevoked": {
+      "event_id": "evt_fam_authz_revoked",
+      "sequence": 16,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-05T09:00:00Z",
+      "type": "authorization.revoked",
+      "external_reference": "prof_acme_002",
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "authorization_reference": "authz_sandbox_ach_001",
+        "customer_reference": "prof_acme_002",
+        "method": "ach_debit",
+        "masked_label": "Checking ••••4821",
+        "max_amount": 500000,
+        "currency": "USD",
+        "status": "revoked",
+        "revoked_reason": "Payer revoked autopay mandate in portal"
+      }
+    },
+    "paymentProcessing": {
+      "event_id": "evt_fam_pay_processing",
+      "sequence": 17,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T15:00:00Z",
+      "type": "payment.processing",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ach_001",
+        "allocation_id": "alloc_sandbox_ach_001",
+        "attempt_id": "att_guest_ach_001",
+        "method": "ach_debit",
+        "amount": 345000,
+        "fee_amount": 250,
+        "net_amount": 344750,
+        "currency": "USD",
+        "original_transaction_id": null
+      }
+    },
+    "paymentSucceeded": {
+      "event_id": "evt_fam_pay_succeeded",
+      "sequence": 18,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-03T15:00:00Z",
+      "type": "payment.succeeded",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ach_001",
+        "allocation_id": "alloc_sandbox_ach_001",
+        "attempt_id": "att_guest_ach_001",
+        "method": "ach_debit",
+        "amount": 345000,
+        "fee_amount": 250,
+        "net_amount": 344750,
+        "currency": "USD",
+        "original_transaction_id": null
+      }
+    },
+    "paymentFailed": {
+      "event_id": "evt_fam_pay_failed",
+      "sequence": 19,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-02T16:00:00Z",
+      "type": "payment.failed",
+      "external_reference": "inv_opaque_2027_002",
+      "request_id": "pr_sandbox_rich_002",
+      "revision": 1,
+      "payload": {
+        "payment_id": "pay_sandbox_card_002",
+        "transaction_id": "txn_sandbox_card_002",
+        "allocation_id": "alloc_sandbox_card_002",
+        "attempt_id": "att_guest_card_002",
+        "method": "card",
+        "amount": 189500,
+        "fee_amount": 0,
+        "net_amount": 0,
+        "currency": "USD",
+        "original_transaction_id": null,
+        "failure_code": "card_declined",
+        "failure_message": "Issuer declined authorization"
+      }
+    },
+    "paymentReturned": {
+      "event_id": "evt_fam_pay_returned",
+      "sequence": 20,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-08T15:00:00Z",
+      "type": "payment.returned",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ret_001",
+        "allocation_id": "alloc_sandbox_ret_001",
+        "attempt_id": "att_guest_ach_001",
+        "method": "ach_debit",
+        "amount": 345000,
+        "fee_amount": 1500,
+        "net_amount": -346500,
+        "currency": "USD",
+        "original_transaction_id": "txn_sandbox_ach_001",
+        "return_code": "R01",
+        "return_reason": "Insufficient Funds"
+      }
+    },
+    "refundSucceeded": {
+      "event_id": "evt_fam_refund_succeeded",
+      "sequence": 21,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-04T11:00:00Z",
+      "type": "refund.succeeded",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "refund_id": "ref_sandbox_001",
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ref_001",
+        "allocation_id": "alloc_sandbox_ref_001",
+        "original_transaction_id": "txn_sandbox_ach_001",
+        "amount": 45000,
+        "currency": "USD",
+        "reason": "Partial SLA service credit refund",
+        "status": "succeeded"
+      }
+    },
+    "refundFailed": {
+      "event_id": "evt_fam_refund_failed",
+      "sequence": 22,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-04T11:05:00Z",
+      "type": "refund.failed",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "refund_id": "ref_sandbox_002",
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ref_002",
+        "allocation_id": "alloc_sandbox_ref_002",
+        "original_transaction_id": "txn_sandbox_ach_001",
+        "amount": 45000,
+        "currency": "USD",
+        "reason": "Duplicate refund attempt",
+        "status": "failed",
+        "failure_reason": "Original payment already returned"
+      }
+    },
+    "disputeOpened": {
+      "event_id": "evt_fam_dispute_opened",
+      "sequence": 23,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-09T10:00:00Z",
+      "type": "dispute.opened",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "dispute_id": "dsp_sandbox_001",
+        "payment_id": "pay_sandbox_001",
+        "transaction_id": "txn_sandbox_dsp_001",
+        "allocation_id": "alloc_sandbox_dsp_001",
+        "original_transaction_id": "txn_sandbox_001",
+        "amount": 345000,
+        "currency": "USD",
+        "reason": "general",
+        "status": "opened",
+        "evidence_due_by": "2027-01-23T23:59:59Z"
+      }
+    },
+    "disputeResolved": {
+      "event_id": "evt_fam_dispute_resolved",
+      "sequence": 24,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-25T16:00:00Z",
+      "type": "dispute.resolved",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "dispute_id": "dsp_sandbox_001",
+        "payment_id": "pay_sandbox_001",
+        "transaction_id": "txn_sandbox_dsp_002",
+        "allocation_id": "alloc_sandbox_dsp_002",
+        "original_transaction_id": "txn_sandbox_001",
+        "amount": 345000,
+        "currency": "USD",
+        "reason": "general",
+        "status": "won",
+        "evidence_due_by": null
+      }
+    },
+    "payoutPaid": {
+      "event_id": "evt_fam_payout_paid",
+      "sequence": 25,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-06T08:00:00Z",
+      "type": "payout.paid",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "payout_id": "po_sandbox_001",
+        "status": "paid",
+        "currency": "USD",
+        "gross_amount": 345000,
+        "fee_amount": 250,
+        "net_amount": 344750,
+        "payment_ids": ["pay_sandbox_ach_001"],
+        "transaction_ids": ["txn_sandbox_ach_001"],
+        "arrival_date": "2027-01-06"
+      }
+    },
+    "payoutFailed": {
+      "event_id": "evt_fam_payout_failed",
+      "sequence": 26,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-07T08:00:00Z",
+      "type": "payout.failed",
+      "external_reference": null,
+      "request_id": null,
+      "revision": null,
+      "payload": {
+        "payout_id": "po_sandbox_002",
+        "status": "failed",
+        "currency": "USD",
+        "gross_amount": 189500,
+        "fee_amount": 5525,
+        "net_amount": 183975,
+        "payment_ids": ["pay_sandbox_card_002"],
+        "transaction_ids": ["txn_sandbox_card_002"],
+        "arrival_date": "2027-01-07",
+        "failure_reason": "Destination settlement account closed"
+      }
+    }
+  },
+  "unknownFinancialSchemaVersion": {
+    "event_id": "evt_future_v2_001",
+    "sequence": 27,
+    "schema_version": "2.0",
+    "occurred_at": "2027-01-10T09:00:00Z",
+    "type": "payment.succeeded",
+    "external_reference": "demo-invoice",
+    "request_id": "pr_sandbox_demo_001",
+    "revision": 1,
+    "payload": {
+      "payment_id": "pay_future_001",
+      "split_settlement_v2": true
+    }
+  }
+}

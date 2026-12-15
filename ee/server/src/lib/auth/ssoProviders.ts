@@ -46,21 +46,8 @@ async function resolveTenantIdFromVanityHost(host?: string | null): Promise<stri
     return undefined;
   }
 
-  const normalizedHost = host.trim().toLowerCase();
-  if (!normalizedHost) {
-    return undefined;
-  }
-
-  const { getAdminConnection } = await import('@alga-psa/db/admin');
-  const { tenantDb } = await import('@alga-psa/db');
-  const knex = await getAdminConnection();
-  const record = await tenantDb(knex, '__sso_vanity_host_tenant_discovery__')
-    .unscoped('portal_domains', 'SSO vanity host lookup discovers tenant before tenant context exists')
-    .select('tenant')
-    .where({ domain: normalizedHost })
-    .first();
-
-  return record?.tenant;
+  const { resolveTenantFromPortalDomain } = await import('@alga-psa/auth/lib/portalDomainTenant');
+  return (await resolveTenantFromPortalDomain(host)) ?? undefined;
 }
 
 export type EnterpriseOAuthProvider = 'google' | 'microsoft' | 'keycloak';

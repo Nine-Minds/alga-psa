@@ -44,6 +44,23 @@ export interface IContractWithClient extends IContract {
   /** Real uploaded client logo URL (batched); null when none. */
   logoUrl?: string | null;
   owner_client_name?: string | null;
+  /** `clients.billing_cycle` of the owning client: what client-cadence lines bill on. */
+  owner_client_billing_cycle?: string | null;
+  /**
+   * ACTIVE lines billing on the contract's OWN schedule. Zero means every line
+   * that can bill follows the owning client's cycle, so the contract-level
+   * billing frequency is a value the engine never reads. Inactive lines are
+   * excluded: the engine bills none of them, so they describe no cadence.
+   */
+  contract_cadence_line_count?: number;
+  /** ACTIVE lines following the owning client's billing schedule. */
+  client_cadence_line_count?: number;
+  /**
+   * Distinct `billing_frequency` of the ACTIVE lines billing on the contract's
+   * own schedule. With the two counts and the owner's cycle this is what the
+   * list's Billing Frequency column is derived from.
+   */
+  contract_cadence_billing_frequencies?: string[];
   client_contract_id?: string;
   assignment_status?: ClientContractDerivedStatus;
   contract_header_status?: ContractStatus;
@@ -70,6 +87,7 @@ export interface IContractLineMapping extends TenantEntity {
   rate_provenance?: 'custom' | 'inherited' | 'unreviewed' | null;
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
   location_id?: string | null;
   created_at?: ISO8601String;
 }
@@ -105,6 +123,12 @@ export interface IClientContract extends TenantEntity {
   renewal_cycle_start?: ISO8601String | null;
   renewal_cycle_end?: ISO8601String | null;
   renewal_cycle_key?: string;
+  /**
+   * Derived (never stored): first day of the term that is ending, which the auto-renew
+   * extension keeps in `renewal_cycle_start`. Renewal term lengths are measured from here,
+   * never from `start_date`, so a renewed term never doubles the next one.
+   */
+  current_term_start_date?: ISO8601String | null;
   days_until_due?: number;
   is_active: boolean;
   /**

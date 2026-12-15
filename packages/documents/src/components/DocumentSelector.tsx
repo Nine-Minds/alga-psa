@@ -5,11 +5,11 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Search, X, Check, FileText, FileImage, Video, File } from 'lucide-react';
+import { X, Check, FileText, FileImage, Video, File } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DocumentStorageCard from './DocumentStorageCard';
 import type { IDocument } from '@alga-psa/types';
 import { getAllDocuments, createDocumentAssociations, getDocumentsByFolder } from '../actions/documentActions';
@@ -307,16 +307,15 @@ export default function DocumentSelector({
 
                         {/* Search Bar */}
                         <div className="relative">
-                            <Input
+                            <SearchInput
                                 id={`${id}-search`}
-                                type="text"
                                 placeholder={t('documents.selector.searchPlaceholder', 'Search documents...')}
                                 value={searchTerm}
                                 onChange={handleSearchChange}
+                              onClear={() => setSearchTerm('')}
                                 onKeyPress={handleSearchKeyPress}
-                                className="pl-10"
+                                className="w-full h-9 text-sm"
                             />
-                            <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
                         </div>
 
                         {/* Error Message */}

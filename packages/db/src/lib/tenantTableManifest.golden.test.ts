@@ -5,11 +5,12 @@ import {
   TENANT_TABLE_MANIFEST,
   TenantManifestCycleError,
   computeTenantDeletionOrder,
+  deletionEdges,
   placeTenantTable,
   tenantDeletionOrder,
   type TenantTableEntry,
 } from './tenantTableManifest';
-import type { TenantTableForeignKey } from './tenantTableForeignKeys';
+import { TENANT_TABLE_FOREIGN_KEYS, type TenantTableForeignKey } from './tenantTableForeignKeys';
 
 const ACTIVITY = path.resolve(__dirname, '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities.ts');
 
@@ -31,10 +32,40 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 627 unique ordered names', () => {
+  it('orders Stripe customer mappings before the bindings their ownership FK restricts', () => {
+    const ownerFk = deletionEdges().filter(fk => fk.name === 'stripe_customers_binding_owner_fk');
+    expect(ownerFk).toEqual([expect.objectContaining({ child: 'stripe_customers', parent: 'stripe_customer_bindings' })]);
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(627);
-    expect(new Set(order).size).toBe(627);
+    expect(order.indexOf('stripe_customers')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
+  });
+
+  it('has 669 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections and conversation file tables', () => {
+    const order = tenantDeletionOrder();
+    expect(order).toHaveLength(669);
+    expect(new Set(order).size).toBe(669);
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('catalog_price_book_staged_prices');
+    expect(order).toContain('comment_attachment_drafts');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+    // A restricted article's client rows go before the article they belong to.
+    expect(order).toContain('kb_article_clients');
+    expect(order.indexOf('kb_article_clients')).toBeLessThan(order.indexOf('kb_articles'));
+  });
+
+  it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {
+    const table = 'ticket_fixed_fee_services';
+    const entry = TENANT_TABLE_MANIFEST.find(entry => entry.table === table);
+    expect(entry).toMatchObject({ deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } });
+    const order = tenantDeletionOrder();
+    const foreignKeys = TENANT_TABLE_FOREIGN_KEYS.filter(fk => fk.child === table);
+    expect(foreignKeys.map(fk => fk.parent).sort()).toEqual(['clients', 'service_catalog', 'tenants', 'tickets']);
+    expect(order.indexOf(table)).toBeGreaterThan(-1);
+    for (const fk of foreignKeys.filter(fk => fk.parent !== 'tenants')) {
+      expect(order.indexOf(table), fk.name).toBeLessThan(order.indexOf(fk.parent));
+    }
   });
 
   it('declares the eight breakCircularDependencies FKs as null-before-delete', () => {

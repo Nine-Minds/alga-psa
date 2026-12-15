@@ -49,6 +49,10 @@ const TEMPLATES = [
         title: 'Aviso de SLA: {{thresholdPercent}}% do tempo decorrido',
         message: 'O ticket #{{ticketNumber}} "{{ticketTitle}}" está em {{thresholdPercent}}% do SLA {{slaType}}. Tempo restante: {{remainingTime}}.',
       },
+      af: {
+        title: 'SLA-waarskuwing: {{thresholdPercent}}% van die tyd het verloop',
+        message: 'Vir ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” het {{thresholdPercent}}% van die SLA-tyd vir {{slaType}} verloop. Oorblywende tyd: {{remainingTime}}.',
+      },
       sv: {
         title: 'SLA-varning: {{thresholdPercent}} % av SLA-tiden har förbrukats',
         message: 'Ärende #{{ticketNumber}} ”{{ticketTitle}}” har förbrukat {{thresholdPercent}} % av SLA-tiden ({{slaType}}). Återstående tid: {{remainingTime}}.',
@@ -92,6 +96,10 @@ const TEMPLATES = [
       pt: {
         title: 'SLA violado',
         message: 'VIOLAÇÃO DE SLA: o ticket #{{ticketNumber}} "{{ticketTitle}}" excedeu a meta de SLA {{slaType}}. Política: {{policyName}}. Cliente: {{clientName}}.',
+      },
+      af: {
+        title: 'SLA nie nagekom nie',
+        message: 'SLA-OORTREDING: Ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” het die SLA-teikentyd vir {{slaType}} oorskry. Beleid: {{policyName}}. Kliënt: {{clientName}}.',
       },
       sv: {
         title: 'SLA-brott',
@@ -137,6 +145,10 @@ const TEMPLATES = [
         title: 'SLA de resposta cumprido',
         message: 'O SLA de resposta do ticket #{{ticketNumber}} "{{ticketTitle}}" foi cumprido. A primeira resposta foi fornecida dentro do prazo previsto.',
       },
+      af: {
+        title: 'SLA vir reaksietyd nagekom',
+        message: 'Die SLA vir reaksietyd is vir ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” nagekom. Die eerste antwoord is binne die teikentyd gegee.',
+      },
       sv: {
         title: 'SLA-mål för svarstid uppfyllt',
         message: 'SLA-målet för svarstid för ärende #{{ticketNumber}} ”{{ticketTitle}}” uppfylldes. Det första svaret gavs inom den angivna tidsgränsen.',
@@ -181,6 +193,10 @@ const TEMPLATES = [
         title: 'SLA de resolução cumprido',
         message: 'O ticket #{{ticketNumber}} "{{ticketTitle}}" foi resolvido dentro da meta de SLA. Ótimo trabalho!',
       },
+      af: {
+        title: 'SLA vir oplossingstyd nagekom',
+        message: 'Ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” is binne die SLA-teikentyd opgelos. Goeie werk!',
+      },
       sv: {
         title: 'SLA-mål för lösningstid uppfyllt',
         message: 'Ärende #{{ticketNumber}} ”{{ticketTitle}}” löstes inom SLA-målet. Bra jobbat.',
@@ -224,6 +240,10 @@ const TEMPLATES = [
       pt: {
         title: 'Ticket escalonado (SLA)',
         message: 'O ticket #{{ticketNumber}} "{{ticketTitle}}" foi escalonado para o nível {{escalationLevel}} devido ao SLA. Você foi adicionado como gerente de escalonamento.',
+      },
+      af: {
+        title: 'Ondersteuningskaartjie geëskaleer (SLA)',
+        message: 'Ondersteuningskaartjie #{{ticketNumber}} “{{ticketTitle}}” is ingevolge die SLA na vlak {{escalationLevel}} geëskaleer. U is as eskalasiebestuurder bygevoeg.',
       },
       sv: {
         title: 'Ärende eskalerat (SLA)',

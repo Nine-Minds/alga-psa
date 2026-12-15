@@ -1101,7 +1101,7 @@ describe('service request store-only submissions', () => {
             payload: REPRESENTATIVE_PAYLOAD,
             attachments: [{ fieldKey: 'evidence', fileId, fileName: 'evidence.pdf' }],
           })
-        ).rejects.toThrow('Failed to write audit log');
+        ).rejects.toThrow('audit write rejected by test');
       }
     );
 
@@ -1136,7 +1136,7 @@ describe('service request store-only submissions', () => {
             clientId: fixture.clientId,
             payload: REPRESENTATIVE_PAYLOAD,
           })
-        ).rejects.toThrow('Failed to write audit log');
+        ).rejects.toThrow('audit write rejected by test');
       }
     );
 

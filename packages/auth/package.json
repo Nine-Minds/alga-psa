@@ -14,6 +14,10 @@
       "import": "./src/actions/index.ts",
       "types": "./src/actions/index.ts"
     },
+    "./lib/meetingDocumentActor": {
+      "import": "./src/lib/meetingDocumentActor.ts",
+      "types": "./src/lib/meetingDocumentActor.ts"
+    },
     "./session": {
       "import": "./src/lib/session.ts",
       "types": "./src/lib/session.ts"
@@ -78,6 +82,10 @@
       "import": "./src/types/next-auth.ts",
       "types": "./src/types/next-auth.ts"
     },
+    "./lib/portalDomainTenant": {
+      "import": "./src/lib/portalDomainTenant.ts",
+      "types": "./src/lib/portalDomainTenant.ts"
+    },
     "./nextauth/auth": {
       "import": "./src/nextauth/auth.ts",
       "types": "./src/nextauth/auth.ts"
@@ -89,6 +97,10 @@
     "./lib/commercialAccess": {
       "import": "./src/lib/commercialAccess.ts",
       "types": "./src/lib/commercialAccess.ts"
+    },
+    "./lib/authenticateUserForAuth": {
+      "import": "./src/lib/authenticateUserForAuth.ts",
+      "types": "./src/lib/authenticateUserForAuth.ts"
     },
     "./lib/authPolicy": {
       "import": "./src/lib/authPolicy.ts",
@@ -129,6 +141,14 @@
     "./nextauth/edge-auth": {
       "import": "./src/nextauth/edge-auth.ts",
       "types": "./src/nextauth/edge-auth.ts"
+    },
+    "./lib/managedRoles": {
+      "import": "./src/lib/managedRoles.ts",
+      "types": "./src/lib/managedRoles.ts"
+    },
+    "./components/settings/policy/ManagedRoleNotice": {
+      "import": "./src/components/settings/policy/ManagedRoleNotice.tsx",
+      "types": "./src/components/settings/policy/ManagedRoleNotice.tsx"
     },
     "./lib/permissionCapabilities": {
       "import": "./src/lib/permissionCapabilities.ts",
@@ -172,6 +192,7 @@
     "jose": "^6.1.3",
     "knex": "^3.1.0",
     "next-auth": "^5.0.0-beta.32",
+    "server-only": "0.0.1",
     "ua-parser-js": "^1.0.37"
   },
   "devDependencies": {

@@ -70,7 +70,7 @@ export function ExternalLinkFields({
   const { t } = useTranslation('features/tickets');
 
   const systemOptions = useMemo(() => {
-    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.label });
+    const optionFor = (system: ExternalSystemOption) => ({ value: system.key, label: system.key === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : system.label });
     const builtIns = systems.filter((system) => !system.isCustom).map(optionFor);
     const customs = systems.filter((system) => system.isCustom).map(optionFor);
     const options: { value: string; label: string; disabled?: boolean }[] = [];
@@ -105,7 +105,9 @@ export function ExternalLinkFields({
     if (!selectedSystem) return null;
     const needsRealm = selectedSystem.urlTemplate?.includes('{realm}') ?? false;
     if (!selectedSystem.realmLabel && !needsRealm) return null;
-    return { label: selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
+    return { label: selectedSystem.realmLabelKey
+      ? t(selectedSystem.realmLabelKey, selectedSystem.realmLabel ?? 'Realm')
+      : selectedSystem.realmLabel ?? t('externalLinks.fields.realm', 'Realm') };
   }, [selectedSystem, t]);
 
   const previewHref = useMemo(
@@ -164,7 +166,7 @@ export function ExternalLinkFields({
           onChange={(event) => onChange({ url: event.target.value })}
           disabled={disabled}
           placeholder={
-            selectedSystem?.urlTemplate
+            (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
               ? t('externalLinks.fields.urlOptional', 'Optional override')
               : t('externalLinks.fields.urlRequired', 'https://...')
           }

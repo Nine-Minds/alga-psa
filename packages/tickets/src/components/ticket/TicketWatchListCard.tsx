@@ -137,7 +137,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
   };
 
   const handleContactScopeChange = async (nextScope: string) => {
-    if (nextScope !== 'client' && nextScope !== 'all') {
+    if (nextScope !== 'client' && (nextScope !== 'all' || !onLoadAllContacts)) {
       return;
     }
 
@@ -326,7 +326,8 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 {t('watchList.tabs.email', 'Email')}
               </TabsTrigger>
             </TabsList>
-            {watcherAddMode === 'client-contact' ? (
+            {/* "All contacts" reaches beyond the ticket's client, so it is offered only when the host wires its loader. */}
+            {watcherAddMode === 'client-contact' && onLoadAllContacts ? (
               <ViewSwitcher
                 currentView={contactScope}
                 onChange={(view) => void handleContactScopeChange(view)}

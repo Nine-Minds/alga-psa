@@ -1,6 +1,7 @@
 import { registerTicketEmailSubscriber, unregisterTicketEmailSubscriber } from './ticketEmailSubscriber';
 import { registerTicketListChangeSubscriber, unregisterTicketListChangeSubscriber } from './ticketListChangeSubscriber';
 import { registerProjectEmailSubscriber, unregisterProjectEmailSubscriber } from './projectEmailSubscriber';
+import { registerAssetEmailSubscriber, unregisterAssetEmailSubscriber } from './assetEmailSubscriber';
 import { registerSurveySubscriber, unregisterSurveySubscriber } from './surveySubscriber';
 import { registerCalendarSyncSubscriber, unregisterCalendarSyncSubscriber } from './calendarSyncSubscriber';
 import { registerInternalNotificationSubscriber, unregisterInternalNotificationSubscriber } from './internalNotificationSubscriber';
@@ -33,11 +34,19 @@ import {
   unregisterInboundQuarantineNotificationSubscriber,
 } from './inboundQuarantineNotificationSubscriber';
 import {
+  registerWorkflowInAppNotificationSubscriber,
+  unregisterWorkflowInAppNotificationSubscriber,
+} from './workflowInAppNotificationSubscriber';
+import {
   registerProjectBillingPaymentStatusSubscriber,
   unregisterProjectBillingPaymentStatusSubscriber,
 } from './projectBillingPaymentStatusSubscriber';
 import { registerCoManagedRoutingSubscriber, unregisterCoManagedRoutingSubscriber } from './coManagedRoutingSubscriber';
 import { registerCoManagedSeatHandoffNotifications, unregisterCoManagedSeatHandoffNotifications } from '../../notifications/coManagedSeatNotifications';
+import {
+  registerBoardUnassignedEscalationSubscriber,
+  unregisterBoardUnassignedEscalationSubscriber,
+} from '../../notifications/boardUnassignedEscalationSweep';
 import { ENTITY_WEBHOOK_SUBSCRIBERS } from './entityWebhookSubscribers';
 import { registerThreecxPhonebookSubscriber, unregisterThreecxPhonebookSubscriber } from './threecxPhonebookSubscriber';
 
@@ -50,6 +59,7 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'ticketEmail', register: registerTicketEmailSubscriber },
   { name: 'ticketListChange', register: registerTicketListChangeSubscriber },
   { name: 'projectEmail', register: registerProjectEmailSubscriber },
+  { name: 'assetEmail', register: registerAssetEmailSubscriber },
   { name: 'survey', register: registerSurveySubscriber },
   { name: 'calendarSync', register: registerCalendarSyncSubscriber },
   { name: 'internalNotification', register: registerInternalNotificationSubscriber },
@@ -69,11 +79,13 @@ const REGISTRATIONS: SubscriberRegistration[] = [
   { name: 'maintenanceJob', register: registerMaintenanceJobSubscriber },
   { name: 'inboundAuthPauseNotification', register: registerInboundAuthPauseNotificationSubscriber },
   { name: 'inboundQuarantineNotification', register: registerInboundQuarantineNotificationSubscriber },
+  { name: 'workflowInAppNotification', register: registerWorkflowInAppNotificationSubscriber },
   { name: 'projectBillingPaymentStatus', register: registerProjectBillingPaymentStatusSubscriber },
   { name: 'threecxPhonebook', register: registerThreecxPhonebookSubscriber },
   { name: 'coManagedRouting', register: registerCoManagedRoutingSubscriber },
   // Not a bus subscription: listens for seat handoffs the command announces after commit.
   { name: 'coManagedSeatHandoff', register: registerCoManagedSeatHandoffNotifications },
+  { name: 'boardUnassignedEscalation', register: registerBoardUnassignedEscalationSubscriber },
   // client / contact / client_location webhooks: one registry-driven subscriber per entity.
   ...ENTITY_WEBHOOK_SUBSCRIBERS.map((s) => ({ name: `webhook:${s.entity}`, register: () => s.register() })),
 ];
@@ -82,6 +94,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'ticketEmail', register: unregisterTicketEmailSubscriber },
   { name: 'ticketListChange', register: unregisterTicketListChangeSubscriber },
   { name: 'projectEmail', register: unregisterProjectEmailSubscriber },
+  { name: 'assetEmail', register: unregisterAssetEmailSubscriber },
   { name: 'survey', register: unregisterSurveySubscriber },
   { name: 'calendarSync', register: unregisterCalendarSyncSubscriber },
   { name: 'internalNotification', register: unregisterInternalNotificationSubscriber },
@@ -95,6 +108,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'maintenanceJob', register: unregisterMaintenanceJobSubscriber },
   { name: 'inboundAuthPauseNotification', register: unregisterInboundAuthPauseNotificationSubscriber },
   { name: 'inboundQuarantineNotification', register: unregisterInboundQuarantineNotificationSubscriber },
+  { name: 'workflowInAppNotification', register: unregisterWorkflowInAppNotificationSubscriber },
   { name: 'webhook', register: unregisterWebhookSubscriber },
   { name: 'searchIndex', register: unregisterSearchIndexSubscriber },
   { name: 'inventoryNotification', register: unregisterInventoryNotificationSubscriber },
@@ -105,6 +119,7 @@ const UNREGISTRATIONS: SubscriberRegistration[] = [
   { name: 'threecxPhonebook', register: unregisterThreecxPhonebookSubscriber },
   { name: 'coManagedRouting', register: unregisterCoManagedRoutingSubscriber },
   { name: 'coManagedSeatHandoff', register: unregisterCoManagedSeatHandoffNotifications },
+  { name: 'boardUnassignedEscalation', register: unregisterBoardUnassignedEscalationSubscriber },
   ...ENTITY_WEBHOOK_SUBSCRIBERS.map((s) => ({ name: `webhook:${s.entity}`, register: () => s.unregister() })),
 ];
 

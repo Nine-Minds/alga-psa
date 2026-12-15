@@ -1,6 +1,8 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -84,6 +86,8 @@ export type CreateQuoteFromTemplateItemInput = Partial<
   local_id: string;
   description: string;
   quantity: number;
+  /** Distinguishes a missing applicable catalog rate from an explicit zero. */
+  needs_price?: boolean;
 };
 
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
@@ -237,6 +241,9 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
   }
   if (dbError?.code === '23514') {
     return actionError('One of the quote values is not allowed. Please review the form and try again.', 'msp/quotes:errors.quote.notAllowed');
+  }
+  if (error instanceof Error && error.message.startsWith('Set an explicit ')) {
+    return actionError(error.message, 'msp/quotes:errors.quote.priceRequired');
   }
 
   return null;
@@ -1368,6 +1375,10 @@ async function createDraftItemsOnQuote(
     resolveLocationId: (locationId?: string | null) => string | null;
   }
 ): Promise<void> {
+  const unresolved = draftItems.find((item) => item.needs_price === true);
+  if (unresolved) {
+    throw new Error(`Set an explicit ${unresolved.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
   const localToNew = new Map<string, string>();
   const displayOrderByLocalId = new Map<string, number>();
   draftItems.forEach((item, index) => displayOrderByLocalId.set(item.local_id, index));
@@ -1435,6 +1446,11 @@ export const createQuoteFromTemplate = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
+
+  const unresolvedPrice = input.items?.find((item) => item.needs_price === true);
+  if (unresolvedPrice) {
+    throw new Error(`Set an explicit ${unresolvedPrice.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
 
   return await withTransaction(knex, async (trx) => {
     const template = await assertQuoteReadAllowedForMutation(
@@ -2270,6 +2286,9 @@ export const sendQuoteReminder = withAuth(async (
 export type QuoteConversionActionError = ActionPermissionError | ActionMessageError;
 
 function quoteConversionActionErrorFrom(error: unknown): QuoteConversionActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (!(error instanceof Error)) return null;
 
   if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
@@ -2625,7 +2644,12 @@ export const renderQuotePreview = withAuth(async (
   { tenant },
   quoteId: string,
   templateId?: string,
-): Promise<{ html: string; css: string } | QuoteActionError> => {
+  /**
+   * `paginate` also returns the render as the pages it prints as (`documentHtml`), so a
+   * layout with page breaks is read as separate sheets rather than one endless roll.
+   */
+  options?: { paginate?: boolean },
+): Promise<{ html: string; css: string; documentHtml?: string } | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   const denied = await requireBillingReadPermission(user);
   if (denied) {
@@ -2650,6 +2674,21 @@ export const renderQuotePreview = withAuth(async (
 
   const service = createPDFGenerationService(tenant);
   const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst });
-  return { html: preview.html, css: preview.css };
+  if (!options?.paginate || !preview.templateAst) {
+    return { html: preview.html, css: preview.css };
+  }
+
+  // The reader sees the pages this quote prints as, chunked by the engine that prints them.
+  // Images are inlined first, or the chunker measures a header the reader's frame draws taller.
+  const locale = (await service.resolveRenderLocale({ quoteId: quote.quote_id })) ?? undefined;
+  const { buildTemplateHtmlDocument, inlinePreviewDocumentImages } = await import('../lib/invoice-template-ast/server-render');
+  const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
+  const paginated = await paginateDocumentPreviewHtml(
+    await inlinePreviewDocumentImages(
+      buildTemplateHtmlDocument(preview.templateAst, { html: preview.html, css: preview.css, locale }, { title: 'Quote preview' }),
+    ),
+    preview.templateAst,
+  );
+  return { html: preview.html, css: preview.css, documentHtml: paginated.html };
   });
 });

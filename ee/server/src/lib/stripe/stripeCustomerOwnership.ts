@@ -16,6 +16,9 @@
  *    treated as *no proof*, never as "pick one".
  */
 
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+
 export const STRIPE_TENANT_METADATA_KEYS = ['tenant_id', 'alga_tenant_id'] as const;
 
 export type StripeOwnershipFailureCode =
@@ -122,4 +125,37 @@ export function selectOwnedCustomer(
     };
   }
   return { customerId: owned[0].id, error: null };
+}
+
+/**
+ * Claim a Stripe customer id for a tenant in the global stripe_customer_bindings
+ * table. Every stripe_customers write must call this first, in the same
+ * transaction: the composite FK stripe_customers_binding_owner_fk rejects a
+ * mapping without a matching binding. Idempotent for the same tenant; throws
+ * StripeOwnershipError('already_bound') when another tenant holds the id.
+ */
+export async function bindStripeCustomerId(
+  trx: Knex | Knex.Transaction,
+  tenantId: string,
+  stripeCustomerId: string,
+): Promise<void> {
+  const claimed = await tenantDb(trx, tenantId).table('stripe_customer_bindings')
+    .insert({ stripe_customer_external_id: stripeCustomerId, tenant: tenantId })
+    .onConflict('stripe_customer_external_id')
+    .ignore()
+    .returning('stripe_customer_external_id');
+  if (claimed.length > 0) return;
+
+  const existing = await tenantDb(trx, tenantId)
+    .unscoped('stripe_customer_bindings', 'Global uniqueness check: which tenant already holds this Stripe customer id')
+    .where({ stripe_customer_external_id: stripeCustomerId })
+    .first();
+  if (existing?.tenant === tenantId) return;
+
+  throw new StripeOwnershipError(
+    'already_bound',
+    tenantId,
+    [stripeCustomerId],
+    `Stripe customer is already bound to tenant ${existing?.tenant ?? 'unknown'}.`,
+  );
 }

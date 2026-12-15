@@ -1,20 +1,63 @@
 {
   "reviewOutcome": "prepared",
-  "reviewDocumentPath": "/home/robert/alga-copies/feature-security-2-findings-in-deliveryprovider-ts/docs/reviews/255f8e1d/index.html",
-  "reviewDocumentUrl": null,
-  "reviewHeadSha": "007c0683590a471007379557c82b1644d46428a9",
-  "smokeHeadSha": "2fb583e4b2a7994aee65c37471b625ca508fed1a",
-  "reviewPreparedAt": "2026-11-04T20:54:05.695489+00:00",
-  "reviewEnvironment": "Committed HTML guide with links to the preserved local evidence packet. No review-guide service registered or started. reviewHeadSha identifies the inspected code revision; this handoff commit changes documentation only. Existing live smoke demonstrates 2fb583e4b2, not 007c0683.",
-  "evidenceDirectory": "/home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence",
-  "sourceEvidenceDirectory": "/tmp/alga-smoke-evidence/delivery-provider-20261104-1937",
+  "guideStatus": "current-revision-runtime-evidence",
+  "currentRevisionRuntimeRequired": true,
+  "reviewDocumentPath": "docs/reviews/255f8e1d/index.html",
+  "reviewDocumentUrl": "http://100.109.101.64:4394/index.html",
+  "reviewHeadSha": "a242e1a6e020d4794427518d266e824a25f7d5c0",
+  "securitySourceRevision": "4ef99e75d5d0535fa815a0daf51e9e76fe87ba9f",
+  "documentationOnlyCommitsAfterEvidence": true,
+  "smokeHeadSha": "a242e1a6e020d4794427518d266e824a25f7d5c0",
+  "reviewPreparedAt": "2026-12-01T04:31:11.637Z",
+  "reviewEnvironment": "Isolated card database alga_card255f8e1d_evidence on local PostgreSQL 127.0.0.1:5472, provisioned with this checkout's own bootstrap (1341 migrations). App: PORT=3988 npm run dev, stopped after capture to free the port. SMTP: GreenMail :3025. Shared server database at 127.0.0.1:6472 was not migrated, altered, or dropped. Optional production review app remains stopped/unbuilt.",
+  "evidenceDirectory": "docs/reviews/255f8e1d/evidence/current-a242e1a6-live",
+  "sourceEvidenceDirectory": "/tmp/255f8e1d-evidence/current-a242e1a6",
   "evidenceLinks": [
-    "file:///home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence/REPORT.md",
-    "file:///home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence/smoke-walkthrough.webm",
-    "file:///home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence/routing-completed.json",
-    "file:///home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence/current-address-mail.json",
-    "file:///home/robert/.alga-review/255f8e1d-085c-568b-8132-6200e4aa1e05/evidence/redacted-mail.json"
+    "evidence/current-a242e1a6-live/README.md",
+    "evidence/current-a242e1a6-live/acceptance.json",
+    "evidence/current-a242e1a6-live/environment.json",
+    "evidence/current-a242e1a6-live/commands.txt",
+    "evidence/current-a242e1a6-live/db-verification.json",
+    "evidence/current-a242e1a6-live/restricted-comment-mail.eml",
+    "evidence/current-a242e1a6-live/control-comment-mail.eml",
+    "evidence/current-a242e1a6-live/restricted-notification-panel.png",
+    "evidence/current-a242e1a6-live/visible-notification-panel.png",
+    "evidence/current-a242e1a6-live/current-customer-restricted-comment.webm",
+    "evidence/current-a242e1a6-live/current-control-visible-sponsor.webm",
+    "evidence/current-a242e1a6-live/tests-co-managed.log"
   ],
-  "boardStateUpdated": false,
-  "approvalGranted": false
+  "boardStateUpdated": true,
+  "approvalGranted": false,
+  "reviewReport": "Current-revision live evidence captured at a242e1a6 on a fresh isolated database. Canonical qa@emeraldcity.oz sign-in passed. The customer author persisted two Shared IT comments on NOTIFY-001. The restricted sponsor mail omitted title, ticket number and canary and the persisted in-app preview was empty; the unrestricted control retained title and the full control comment in both mail and in-app. Focused checks passed: 51 co-managed projection/routing tests, 12 fixture tests, 6 persisted in-app payload tests, and fixture prerequisite verification. The card's security-finding-resolved verification was recorded passed on the Human Review Approval run (attemptRunId 03f52676-03ff-426d-a63e-02163df169df). No production code changed; PR #4459 remains documentation/evidence only.",
+  "liveRuntimeCaptureWaived": false,
+  "liveRuntimeCaptureWaiver": null,
+  "securityCodeRevision": "4ef99e75d5d0535fa815a0daf51e9e76fe87ba9f",
+  "checksRevision": "a242e1a6e020d4794427518d266e824a25f7d5c0",
+  "currentRevisionRuntimeStatus": "met",
+  "securityFindingResolvedStatus": "passed",
+  "securityFindingResolvedVerification": {
+    "label": "security-finding-resolved",
+    "status": "passed",
+    "runId": "046273b4-bb65-4e19-ae4c-0eba225ae5e0",
+    "attemptRunId": "03f52676-03ff-426d-a63e-02163df169df",
+    "recordedAt": "2026-12-01T04:31:11.637Z"
+  },
+  "isolatedDatabase": {
+    "name": "alga_card255f8e1d_evidence",
+    "host": "127.0.0.1",
+    "port": 5472,
+    "appliedMigrations": 1341,
+    "sharedServerDatabaseTouched": false
+  },
+  "outcomes": {
+    "persistedCustomerComments": "pass",
+    "restrictedSponsorEmail": "pass",
+    "restrictedInAppRedaction": "pass",
+    "unrestrictedCommentControl": "pass",
+    "qaSignIn": "pass"
+  },
+  "canaries": {
+    "restricted": "CANARY-A242-20261201041846",
+    "control": "CONTROL-A242-20261201042648"
+  }
 }

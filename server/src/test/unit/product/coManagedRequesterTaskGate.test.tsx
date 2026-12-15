@@ -24,12 +24,12 @@ const view = (flags?: Record<string, boolean | string>, shared: string[] | null 
 describe('requester task conversation button gating', () => {
   afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
-  it('is absent with the flag off (nothing bootstrapped)', () => {
+  it('is absent with nothing bootstrapped', () => {
     view();
     expect(screen.queryByRole('button')).toBeNull();
   });
-  it('is absent when only the release flag is on: the raw flag is not the capability', () => {
-    view({ 'release-v2-0-feature': true });
+  it('is absent when an unrelated flag is bootstrapped: a flag is not the capability', () => {
+    view({ 'sample-release-flag': true });
     expect(screen.queryByRole('button')).toBeNull();
   });
   it('is absent with FORCE_CAPABILITIES=co-managed:off', () => {

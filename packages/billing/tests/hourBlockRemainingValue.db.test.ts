@@ -23,11 +23,27 @@ let db: Knex;
 let tenant: string;
 let userId: string;
 
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing resolve from the request and are covered by their own tests in `packages/reporting`. This
+// suite pins the hour-block arithmetic against a real database, so the gate is stubbed open and the
+// report gets the plain tenant handle a subject nothing narrows is given.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', async () => {
+  const { tenantDb } = await import('@alga-psa/db');
+  return {
+    clientScopedTenantDb: async (conn: any, tenantId: string) => tenantDb(conn, tenantId),
+  };
+});
+
 // The actions are withAuth-wrapped and call createTenantKnex(); stub the auth
 // stack and point the connection at the real test DB. Everything else
 // (tenantDb, withTransaction) keeps its real implementation.
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({

@@ -3,6 +3,8 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
+import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
+import { resolvePrincipalKind } from '@alga-psa/authorization/subject';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
 import type {
   CannedResponseListItem,
@@ -96,6 +98,17 @@ async function teamIdsOf(trx: Knex.Transaction, tenant: string, userId: string):
   return rows.map((row: Row) => row.team_id as string);
 }
 
+async function resolveLibraryVisibility(trx: Knex.Transaction, tenant: string, user: AuthUser) {
+  const kind = await resolvePrincipalKind(trx, { tenant, userId: user.user_id });
+  if (kind?.kind !== 'co_managed_seat') return libraryVisibility(user.user_id);
+
+  const [teamIds, boardIds] = await Promise.all([
+    teamIdsOf(trx, tenant, user.user_id),
+    resolveOperationBoardIds(trx, { tenant, user, action: 'read' }),
+  ]);
+  return libraryVisibility(user.user_id, { teamIds, boardIds: boardIds ?? [] });
+}
+
 async function boardIdOfTicket(trx: Knex.Transaction, tenant: string, ticketId: string | null | undefined): Promise<string | null> {
   if (!ticketId || !UUID_PATTERN.test(ticketId)) return null;
   const ticket = await tenantDb(trx, tenant).table('tickets').where({ ticket_id: ticketId }).first('board_id');
@@ -138,11 +151,11 @@ function visibleQuery(trx: Knex.Transaction, tenant: string, userId: string, vie
 async function loadVisibleRow(
   trx: Knex.Transaction,
   tenant: string,
-  user: { user_id: string },
+  user: AuthUser,
   canned_response_id: string
 ): Promise<Row> {
   const row = UUID_PATTERN.test(canned_response_id)
-    ? await visibleQuery(trx, tenant, user.user_id, libraryVisibility(user.user_id))
+    ? await visibleQuery(trx, tenant, user.user_id, await resolveLibraryVisibility(trx, tenant, user))
         .where('r.canned_response_id', canned_response_id)
         .first('r.*')
     : undefined;
@@ -211,7 +224,7 @@ export interface ListCannedResponsesOptions {
   scope?: CannedResponseScope;
 }
 
-/** The admin library: every shared response plus the caller's own personal ones. */
+/** The library contains only responses visible to the caller. */
 export const listCannedResponses = withAuth(async (
   user,
   { tenant },
@@ -223,7 +236,7 @@ export const listCannedResponses = withAuth(async (
     return await withTransaction(knex, async (trx) => {
       await requirePermission(user, 'canned_response', 'read', trx);
       const db = tenantDb(trx, tenant);
-      const query = visibleQuery(trx, tenant, user.user_id, libraryVisibility(user.user_id));
+      const query = visibleQuery(trx, tenant, user.user_id, await resolveLibraryVisibility(trx, tenant, user));
       db.tenantJoin(query, 'teams as t', 'r.team_id', 't.team_id', { type: 'left' });
       db.tenantJoin(query, 'boards as b', 'r.board_id', 'b.board_id', { type: 'left' });
       if (!options.includeInactive) query.where('r.is_active', true);
@@ -276,7 +289,7 @@ export const listCannedResponseCategories = withAuth(async (
     const { knex } = await createTenantKnex();
     return await withTransaction(knex, async (trx) => {
       await requirePermission(user, 'canned_response', 'read', trx);
-      const query = visibleQuery(trx, tenant, user.user_id, libraryVisibility(user.user_id));
+      const query = visibleQuery(trx, tenant, user.user_id, await resolveLibraryVisibility(trx, tenant, user));
       const rows = await query.whereNotNull('r.category').where('r.is_active', true).distinct('r.category').orderBy('r.category');
       const seen = new Map<string, string>();
       for (const row of rows) seen.set((row.category as string).toLowerCase(), row.category as string);
@@ -448,11 +461,14 @@ async function pickerItems(
   user: { user_id: string },
   options: PickerQueryOptions
 ): Promise<CannedResponsePickerItem[]> {
+  const kind = options.surface === 'client_portal'
+    ? await resolvePrincipalKind(trx, { tenant, userId: user.user_id })
+    : null;
   const viewer = pickerVisibility({
     userId: user.user_id,
     teamIds: await teamIdsOf(trx, tenant, user.user_id),
     boardId: await boardIdOfTicket(trx, tenant, options.ticketId),
-    surface: options.surface ?? 'msp',
+    surface: kind?.kind === 'co_managed_seat' ? 'msp' : options.surface ?? 'msp',
   });
   const query = visibleQuery(trx, tenant, user.user_id, viewer).where('r.is_active', true);
   if (options.category) query.whereRaw('lower(r.category) = lower(?)', [options.category]);
