@@ -756,9 +756,14 @@ export function createKnexAlgaPaySyncTx(
       return rows as never;
     },
     async insertDelegation(t, values) {
+      const insertValues: Record<string, unknown> = { ...values, tenant: t };
+      if ('coordination_state' in values) {
+        insertValues.coordination_state =
+          values.coordination_state == null ? null : JSON.stringify(values.coordination_state);
+      }
       const [row] = await algapayTables(trx, t)
         .invoiceDelegations()
-        .insert({ ...values, tenant: t } as never)
+        .insert(insertValues as never)
         .returning('*');
       return row as never;
     },
@@ -770,6 +775,12 @@ export function createKnexAlgaPaySyncTx(
       if ('state' in patch) safePatch.state = patch.state;
       if ('authority_expires_at' in patch) safePatch.authority_expires_at = patch.authority_expires_at;
       if ('writer_generation' in patch) safePatch.writer_generation = patch.writer_generation;
+      if ('effective_amount_minor' in patch) safePatch.effective_amount_minor = patch.effective_amount_minor;
+      if ('pending_amount_minor' in patch) safePatch.pending_amount_minor = patch.pending_amount_minor;
+      if ('coordination_state' in patch) {
+        safePatch.coordination_state =
+          patch.coordination_state == null ? null : JSON.stringify(patch.coordination_state);
+      }
       const [row] = await algapayTables(trx, t)
         .invoiceDelegations()
         .where({ connection_id: cid, delegation_id: did })

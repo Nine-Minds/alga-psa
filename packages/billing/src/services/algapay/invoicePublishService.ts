@@ -377,6 +377,8 @@ export async function recordAlgaPayFinalizationIntentInTx(
     },
     state: 'pending',
     revision: 1,
+    effectiveAmountMinor: null,
+    pendingAmountMinor: decision.amountMinor,
     requiredGrant: ALGAPAY_PUBLISH_REQUIRED_GRANTS,
   });
 

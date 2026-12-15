@@ -1,12 +1,12 @@
-import connectionsJson from './fixtures/connections.json';
-import customersJson from './fixtures/customers.json';
-import paymentRequestsJson from './fixtures/payment-requests.json';
-import deliveriesJson from './fixtures/deliveries.json';
-import confirmationsJson from './fixtures/confirmations.json';
-import eventsJson from './fixtures/events.json';
-import snapshotJson from './fixtures/snapshot.json';
-import paymentsPayoutsRefundsJson from './fixtures/payments-payouts-refunds.json';
-import errorsJson from './fixtures/errors.json';
+import connectionsJson from './fixtures/connections.json' with { type: 'json' };
+import customersJson from './fixtures/customers.json' with { type: 'json' };
+import paymentRequestsJson from './fixtures/payment-requests.json' with { type: 'json' };
+import deliveriesJson from './fixtures/deliveries.json' with { type: 'json' };
+import confirmationsJson from './fixtures/confirmations.json' with { type: 'json' };
+import eventsJson from './fixtures/events.json' with { type: 'json' };
+import snapshotJson from './fixtures/snapshot.json' with { type: 'json' };
+import paymentsPayoutsRefundsJson from './fixtures/payments-payouts-refunds.json' with { type: 'json' };
+import errorsJson from './fixtures/errors.json' with { type: 'json' };
 import {
   AlgaPayErrorEnvelopeSchema,
   AlgaPayEventEnvelopeSchema,

@@ -32,7 +32,7 @@
   {
     "id": "F007",
     "description": "Coordinate credit, cancellation, external payment, void and revision paths with authority, pending reservations, amendment, renewal and withdrawal.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",

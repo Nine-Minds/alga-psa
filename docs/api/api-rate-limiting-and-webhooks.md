@@ -632,7 +632,7 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
 | Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
-| Checkout | `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.checkin_requested`, `checkout.overdue` |
+| Checkout | `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.accepted`, `checkout.declined`, `checkout.checkin_requested`, `checkout.overdue` |
 
 ### What Triggers Each Event
 
@@ -807,7 +807,30 @@ Checkouts of assets, software license seats, and accessory products can be reque
 
 **Strict custody.** The tenant setting `asset_checkout_settings.strict_custody` is off by default. With it off, check-in and transfer behave as before and `checkout.checkin_requested` never fires. With it on, the holder can never check in or transfer their own checkout (Admins and `asset_checkout:approve` holders included). The rule applies on every close path: asset, license seat, and product (accessory, consumable, component) check-in, loaner check-in, asset transfer, and holder reassignment from the asset edit form. While a check-in request is pending, only a different user who holds `asset_checkout:approve` can check the item in or transfer it; anyone else is refused with `checkin_approver_required`. A refused close writes nothing and publishes no event.
 
-`checkout_id` is always included in delivered payloads, and `event_filter.entity_ids` matches the `checkout_id`, the `asset_id`, or the `client_id`. `payload_fields.checkout` accepts the asset and holder fields of the asset payload plus the request fields `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, and `checkin_requested_at`. Commercial fields follow the same opt-in-only rule as asset events.
+`checkout_id` is always included in delivered payloads, and `event_filter.entity_ids` matches the `checkout_id`, the `asset_id`, or the `client_id`. `payload_fields.checkout` accepts the asset and holder fields of the asset payload plus the request fields `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, and `checkin_requested_at`, and the acceptance fields `method`, `signer_name`, `accepted_at`, and `declined_at` (see below). Commercial fields follow the same opt-in-only rule as asset events.
+
+### Checkout Acceptance Webhooks
+
+A checkout can be marked as requiring acceptance, meaning the holder must acknowledge receipt of the item against the tenant's checkout agreement. Only checkouts of an asset or a software license seat to a contact or an MSP user can require acceptance; for other holder kinds the option is ignored. The tenant must have checkout agreement text set and the holder must have an email address, or the checkout is refused (`acceptance_agreement_missing`, `acceptance_recipient_email_missing`). The checkout still opens right away, with `acceptance_state` `pending`, and an acceptance request is created for the holder. Two events report the decision:
+
+| Event | Fires when |
+| --- | --- |
+| `checkout.accepted` | The acceptance request on an open checkout is accepted. The checkout's `acceptance_state` becomes `accepted`. |
+| `checkout.declined` | The acceptance request is declined. The checkout's `acceptance_state` becomes `declined`, but the checkout **stays open**: a decline does not check the item back in. |
+
+Each decision fires once. A repeated decision on the same request changes nothing and publishes nothing. Requests that are already decided are never changed. Resending the acceptance link or marking the checkout accepted after a decline starts a new request, so a later `checkout.accepted` can follow an earlier `checkout.declined` for the same `checkout_id`. Checking the item in while acceptance is still pending cancels the request, and no event fires.
+
+The payload sets `acceptance_state` to `accepted` or `declined` and adds:
+
+| Field | Meaning |
+| --- | --- |
+| `method` | How the decision was recorded: `msp_marked` (an MSP user used **Mark accepted** and entered a required note), `email_link`, or `portal`. |
+| `signer_name` | Who accepted or declined. For `msp_marked` this is the MSP user who marked it. An acceptance with no signer name falls back to the holder's display name. |
+| `accepted_at` / `declined_at` | When the decision was recorded. |
+
+The signer's email address, the agreement hash, and any free-text comment from the holder are never included in webhook payloads.
+
+Holder-facing accept and decline pages (email link and client portal) are not available yet. Until they ship, `checkout.accepted` comes from **Mark accepted**, and `checkout.declined` has no trigger in the product. The events and payloads are delivered whether or not the `asset-checkout` feature flag is on, but the UI for requiring, resending, and marking acceptance appears only when the flag is on.
 
 ## Shared Webhook Mechanics
 

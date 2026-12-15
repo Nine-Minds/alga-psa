@@ -32,6 +32,8 @@ export type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
   AlgapayConnectionStatus,
+  AlgapayDelegationCoordinationStateJson,
+  AlgapayDelegationPendingAction,
   AlgapayDeliveryMode,
   AlgapayDeliveryRecordRow,
   AlgapayEventCursorRow,
@@ -39,6 +41,7 @@ export type {
   AlgapayInvoiceDelegationRow,
   AlgapayMerchantMappingRow,
   AlgapayOnlinePaymentMethod,
+  AlgapayOutsideSettlementMismatch,
   AlgapayPreferencesJson,
   AlgapayTransactionIdentityRow,
 } from './lib/algapayPersistence';

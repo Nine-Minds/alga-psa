@@ -38,7 +38,7 @@
       "F010"
     ],
     "description": "Race a credit, checkout, payment by check and void with a scheduled debit. Verify stale confirmations never charge, reservations block conflicting changes, and unresolved outside payments enter review.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",

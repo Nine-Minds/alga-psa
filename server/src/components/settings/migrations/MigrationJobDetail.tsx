@@ -109,6 +109,19 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
     await refresh();
   }, [refresh]);
 
+  // Saving does not change the job's state, so move on to preflight by hand.
+  const handleConfigurationSaved = useCallback(async () => {
+    await refresh();
+    setStepOverride('preflight');
+  }, [refresh]);
+
+  // A failed preflight drops the job back to needs_configuration; stay on the
+  // step so its error stays on screen.
+  const handlePreflightChanged = useCallback(async () => {
+    const next = await refresh();
+    setStepOverride(next?.state === 'needs_configuration' ? 'preflight' : null);
+  }, [refresh]);
+
   if (isLoading) {
     return (
       <Card>
@@ -203,10 +216,10 @@ const MigrationJobDetail = ({ migrationJobId, onBack }: MigrationJobDetailProps)
 
               {activeStep === 'inspect' && <InspectPanel details={details} />}
               {activeStep === 'configure' && (
-                <MigrationConfigurePanel details={details} onSaved={handleStateChanged} />
+                <MigrationConfigurePanel details={details} onSaved={handleConfigurationSaved} />
               )}
               {activeStep === 'preflight' && (
-                <MigrationPreflightPanel details={details} onStateChanged={handleStateChanged} />
+                <MigrationPreflightPanel details={details} onStateChanged={handlePreflightChanged} />
               )}
               {activeStep === 'run' && (
                 <MigrationRunPanel details={details} onStateChanged={handleStateChanged} />

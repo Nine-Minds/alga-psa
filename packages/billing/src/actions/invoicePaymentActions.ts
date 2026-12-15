@@ -709,7 +709,7 @@ export const reverseInvoicePayment = withAuth(async (
         return reversal;
       }
       if (!reversal.success || !reversal.paymentId) {
-        throw new Error(reversal.error ?? 'Failed to reverse the payment.');
+        return reversal;
       }
       await new SyncMappingLedger(trx, tenant, mapping.integrationType).tombstone(mapping.mappingId, {
         syncStatus: 'reversed',

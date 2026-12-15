@@ -91,6 +91,10 @@ export interface PinInvoiceDelegationInput {
   state?: string;
   /** Initial revision (defaults to 1). */
   revision?: number;
+  /** Initial effective amount confirmed remotely (defaults to null until published). */
+  effectiveAmountMinor?: number | null;
+  /** Initial local balance awaiting publish (minor units). */
+  pendingAmountMinor?: number | null;
   writerGeneration?: number;
   requiredGrant?: AlgaPayGrant | readonly AlgaPayGrant[];
   requiredCapability?: keyof EnabledCapabilities | ReadonlyArray<keyof EnabledCapabilities>;
@@ -564,6 +568,12 @@ export async function pinInvoiceDelegationInTx(
     revision: input.revision ?? 1,
     state: input.state ?? 'pending',
     writer_generation: route.writerGeneration,
+    ...(input.effectiveAmountMinor !== undefined
+      ? { effective_amount_minor: input.effectiveAmountMinor }
+      : {}),
+    ...(input.pendingAmountMinor !== undefined
+      ? { pending_amount_minor: input.pendingAmountMinor }
+      : {}),
   });
 
   return { delegation, route: { ...route, delegation }, created: true };

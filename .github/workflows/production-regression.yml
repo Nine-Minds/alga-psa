@@ -151,7 +151,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Only the candidate and diff base are needed. readChangedFiles
+          # fetches the exact base when a multi-commit push goes further back.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -201,7 +203,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Only the candidate and diff base are needed. readChangedFiles
+          # fetches the exact base when a multi-commit push goes further back.
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
