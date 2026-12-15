@@ -63,6 +63,6 @@ it('shows a save failure and does not claim success', async () => {
 it('shows the empty state when there is no sponsored workspace', async () => {
   mocks.list.mockResolvedValue([{ relationshipId: 'c', name: 'Sponsor', side: 'customer', effective: true, delegated: true }]);
   render(<CoManagedSlaPolicyPanel />);
-  expect(await screen.findByText('coManaged.administration.empty')).toBeInTheDocument();
+  expect(await screen.findByText('coManaged.sla.emptyTitle')).toBeInTheDocument();
   expect(mocks.load).not.toHaveBeenCalled();
 });

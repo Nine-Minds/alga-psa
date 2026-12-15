@@ -43,6 +43,7 @@ const STATUS_BY_CODE: Record<CustodyErrorCode, number> = {
   ticket_not_found: 404,
   ticket_has_no_client: 400,
   client_mismatch: 400,
+  asset_identity_conflict: 409,
   open_episode_exists: 409,
   episode_closed: 409,
   invalid_transition: 409,
@@ -54,8 +55,14 @@ const STATUS_BY_CODE: Record<CustodyErrorCode, number> = {
   permission_denied: 403,
 };
 
+const ASSET_CUSTODY_PERMISSION_ACTIONS = ['read', 'update'] as const;
+
 export class ApiAssetCustodyController {
   private assetService = new AssetService();
+
+  getPermissionRequirements(): Array<{ resource: string; action: string }> {
+    return ASSET_CUSTODY_PERMISSION_ACTIONS.map((action) => ({ resource: 'asset', action }));
+  }
 
   private async requireAllowedContext(req: NextRequest): Promise<ApiContext> {
     const context = requireRequestContext(req);
@@ -82,6 +89,9 @@ export class ApiAssetCustodyController {
 
   /** 401 unless a user, 403 without asset:<action>. Runs BEFORE any record load. */
   private async requirePermission(context: ApiContext, action: 'read' | 'update'): Promise<NextResponse | null> {
+    if (!(ASSET_CUSTODY_PERMISSION_ACTIONS as readonly string[]).includes(action)) {
+      throw new Error(`Undeclared asset custody permission action: ${action}`);
+    }
     if (!context.user) return createErrorResponse('User context required', 401, 'UNAUTHORIZED');
     const knex = await getConnection(context.tenant);
     if (!(await hasPermission(context.user, 'asset', action, knex))) {
@@ -92,7 +102,7 @@ export class ApiAssetCustodyController {
 
   private fail(error: unknown): NextResponse {
     if (isCustodyError(error)) {
-      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase());
+      return createErrorResponse(error.message, STATUS_BY_CODE[error.code] ?? 400, error.code.toUpperCase(), error.details);
     }
     if (error instanceof ZodError) {
       return createErrorResponse('Invalid request data', 400, 'VALIDATION_ERROR', error.issues);

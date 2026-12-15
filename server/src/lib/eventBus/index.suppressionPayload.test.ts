@@ -89,4 +89,27 @@ describe('EventBus workflow payload suppression flags', () => {
 
     await eventBus.close();
   });
+  it('preserves status-transition suppression through schema validation and stream serialization', async () => {
+    const { getEventBus } = await import('./index');
+    const eventBus = getEventBus();
+    await eventBus.publish({
+      eventType: 'TICKET_STATUS_CHANGED',
+      payload: {
+        tenantId: 'tenant-1',
+        occurredAt: '2026-07-09T12:00:00.000Z',
+        ticketId: '00000000-0000-4000-8000-000000000001',
+        previousStatusId: '00000000-0000-4000-8000-000000000002',
+        newStatusId: '00000000-0000-4000-8000-000000000003',
+        suppressContactNotifications: true,
+        suppressInternalNotifications: true,
+      },
+    } as any);
+    const workflowPublish = redisState.xAddCalls.find((call) => call.stream === 'workflow:events:global');
+    expect(JSON.parse(workflowPublish?.fields.payload_json ?? '{}')).toMatchObject({
+      suppressContactNotifications: true,
+      suppressInternalNotifications: true,
+    });
+    await eventBus.close();
+  });
+
 });

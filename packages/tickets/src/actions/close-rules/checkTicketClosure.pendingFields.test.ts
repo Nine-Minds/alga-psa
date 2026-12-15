@@ -67,6 +67,10 @@ vi.mock('../../lib/validateTicketClosure', async () => {
   };
 });
 
+vi.mock('../../lib/ticketRecordAuthorization', () => ({
+  authorizeTicketRecordAccessConcealed: async () => undefined,
+}));
+
 const { checkTicketClosure } = await import('./closeRuleActions');
 
 describe('checkTicketClosure pending required fields', () => {
@@ -74,7 +78,7 @@ describe('checkTicketClosure pending required fields', () => {
     evaluateTicketCloseRulesMock.mockReset();
     evaluateTicketCloseRulesMock.mockResolvedValue([]);
     hasPermissionMock.mockReset();
-    hasPermissionMock.mockResolvedValue(false);
+    hasPermissionMock.mockResolvedValue(true);
   });
 
   it('evaluates the gates against the classification the batch is about to save', async () => {
@@ -144,6 +148,40 @@ describe('checkTicketClosure pending required fields', () => {
       priority_id: 'priority-1',
       assigned_to: 'user-9',
     });
+  });
+
+  // Resolve-and-close writes the resolution and the status in one transaction, so the comment the
+  // gate looks for does not exist when the UI asks. Reporting it would push every first close on
+  // such a board into the override dialog (and a false "rules overridden" audit row).
+  it('ignores the resolution-comment gate when this submit writes the resolution', async () => {
+    evaluateTicketCloseRulesMock.mockResolvedValue([
+      { rule: 'resolution_comment', message: 'A resolution comment is required before closing' },
+    ]);
+
+    const result = await checkTicketClosure('ticket-1', 'status-closed', null, { resolutionComment: true });
+
+    expect(result).toEqual({ wouldClose: true, allowed: true, failures: [], canOverride: false });
+  });
+
+  it('keeps the resolution-comment gate for a close that writes nothing', async () => {
+    const failure = { rule: 'resolution_comment', message: 'A resolution comment is required before closing' };
+    evaluateTicketCloseRulesMock.mockResolvedValue([failure]);
+
+    const result = await checkTicketClosure('ticket-1', 'status-closed', null, { resolutionComment: false });
+
+    expect(result).toMatchObject({ allowed: false, failures: [failure], canOverride: true });
+  });
+
+  it('keeps every other gate while the resolution rides along', async () => {
+    evaluateTicketCloseRulesMock.mockResolvedValue([
+      { rule: 'resolution_comment', message: 'A resolution comment is required before closing' },
+      { rule: 'time_entry', message: 'At least one time entry must be logged before closing' },
+    ]);
+
+    const result = await checkTicketClosure('ticket-1', 'status-closed', null, { resolutionComment: true });
+
+    expect(result.allowed).toBe(false);
+    expect(result.failures.map(failure => failure.rule)).toEqual(['time_entry']);
   });
 
   it('skips evaluation when the target status does not close the ticket', async () => {

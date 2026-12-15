@@ -44,6 +44,7 @@ import { DialogComponent, FormFieldComponent, ButtonComponent, ContainerComponen
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { calculateItilPriority, ItilLabels } from '@alga-psa/tickets/lib/itilUtils';
+import { filterPrioritiesForBoard, getBoardDefaultPriorityId } from '../lib/boardDefaultPriority';
 import { QuickAddTagPicker } from '@alga-psa/tags/components/QuickAddTagPicker';
 import type { PendingTag } from '@alga-psa/types';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -51,12 +52,13 @@ import { createTagsForEntity } from '@alga-psa/tags/actions/tagActions';
 import { getTeams } from '@alga-psa/teams/actions/team-actions/teamActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
 import { isTeamActionError } from '@alga-psa/teams/actions/team-actions/teamActionErrors';
-import { assignTeamToTicket } from '../actions/teamAssignmentActions';
 import type { ITeam } from '@alga-psa/types';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useContactCreatePermission } from '../hooks/useContactCreatePermission';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import QuickAddCategory from './QuickAddCategory';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -144,36 +146,6 @@ const getDefaultStatus = (availableStatuses: ITicketStatus[]): ITicketStatus | n
   );
 };
 
-const getDefaultPriorityId = (availablePriorities: IPriority[], priorityType?: 'custom' | 'itil'): string => {
-  if (!availablePriorities.length) return '';
-
-  if (priorityType === 'itil') {
-    const itilPriorities = availablePriorities.filter(priority => priority.is_from_itil_standard);
-    const mediumItilPriority = itilPriorities.find(priority => priority.itil_priority_level === 3);
-    return mediumItilPriority?.priority_id || itilPriorities[0]?.priority_id || availablePriorities[0]?.priority_id || '';
-  }
-
-  const customPriorities = availablePriorities.filter(priority => !priority.is_from_itil_standard);
-  return customPriorities[0]?.priority_id || availablePriorities[0]?.priority_id || '';
-};
-
-const getBoardDefaultPriorityId = (board: IBoard | undefined, availablePriorities: IPriority[]): string => {
-  if (!availablePriorities.length) return '';
-
-  const boardDefault = board?.default_priority_id || '';
-  if (boardDefault) {
-    const match = availablePriorities.find(p => p.priority_id === boardDefault);
-    if (match) {
-      // Guard against misconfiguration: only use ITIL defaults for ITIL boards and vice versa.
-      const priorityType = board?.priority_type || 'custom';
-      if (priorityType === 'itil' && match.is_from_itil_standard) return boardDefault;
-      if (priorityType !== 'itil' && !match.is_from_itil_standard) return boardDefault;
-    }
-  }
-
-  return getDefaultPriorityId(availablePriorities, board?.priority_type);
-};
-
 interface QuickAddTicketProps {
   id?: string;
   open: boolean;
@@ -251,6 +223,7 @@ export function QuickAddTicket({
 }: QuickAddTicketProps) {
   const router = useRouter();
   const { data: session } = useSession();
+  const canCreateContact = useContactCreatePermission();
   const { renderQuickAddClient, renderQuickAddContact } = useQuickAddClient();
   const { t } = useTranslation('features/tickets');
   const [error, setError] = useState<string | null>(null);
@@ -309,8 +282,6 @@ export function QuickAddTicket({
   const [boardConfig, setBoardConfig] = useState<BoardCategoryData['boardConfig']>({
     category_type: 'custom',
     priority_type: 'custom',
-    display_itil_impact: false,
-    display_itil_urgency: false,
   });
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
@@ -319,6 +290,10 @@ export function QuickAddTicket({
   const [isLoadingStatuses, setIsLoadingStatuses] = useState(false);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
   const [contacts, setContacts] = useState<IContact[]>([]);
+  // The client's default contact, waiting for that client's contact list to load before it is picked.
+  const [pendingDefaultContactId, setPendingDefaultContactId] = useState<string | null>(null);
+  // Which client the loaded `contacts` belong to, so a default missing from them can be dropped.
+  const [contactsClientId, setContactsClientId] = useState<string | null>(null);
   const [locations, setLocations] = useState<IClientLocation[]>([]);
   const [locationId, setLocationId] = useState<string | null>(null);
   // Who put the location there. A location the dispatcher chose by hand is never replaced when the
@@ -336,6 +311,18 @@ export function QuickAddTicket({
   const [isPrefilledClient, setIsPrefilledClient] = useState(false);
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
   const [isQuickAddCategoryOpen, setIsQuickAddCategoryOpen] = useState(false);
+  // UI gating only: createTicketCategory enforces ticket_settings:update itself. False until the
+  // check resolves (and on failure), so a seat technician is never offered the control.
+  const [canCreateCategory, setCanCreateCategory] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    checkCurrentUserPermissions([{ resource: 'ticket_settings', action: 'update' }])
+      .then((results) => {
+        if (!cancelled) setCanCreateCategory(results.some((r) => r.granted));
+      })
+      .catch(() => { /* stay hidden; the server remains the boundary */ });
+    return () => { cancelled = true; };
+  }, []);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const [quickAddBoardFilterState, setQuickAddBoardFilterState] = useState<'active' | 'inactive' | 'all'>('active');
   const [pendingTags, setPendingTags] = useState<PendingTag[]>([]);
@@ -378,6 +365,11 @@ export function QuickAddTicket({
     }
     return null;
   }, [itilImpact, itilUrgency]);
+
+  // R4: the pair is needed unless the form already carries an ITIL priority (a prefill from a
+  // duplicate or a template can), and one value without the other is never enough.
+  const needsItilAssessment =
+    !itilImpact || !itilUrgency ? (!priorityId || Boolean(itilImpact) !== Boolean(itilUrgency)) : false;
 
   // ITIL options for selects
   const itilImpactOptions = useMemo<SelectOption[]>(() => [
@@ -457,6 +449,11 @@ export function QuickAddTicket({
           setSelectedClientType(formData.selectedClient.client_type as 'company' | 'individual');
           if (formData.contacts) {
             setContacts(formData.contacts);
+            setContactsClientId(formData.selectedClient.client_id);
+          }
+          // An explicit contact (prefilled or duplicated) wins over the client's default.
+          if (!prefilledContact && !duplicateFromTicketId) {
+            setPendingDefaultContactId(formData.selectedClient.default_contact_id ?? null);
           }
         } else {
           // No prefilled client, ensure isPrefilledClient is false
@@ -563,6 +560,7 @@ export function QuickAddTicket({
       if (!clientId) {
         // Clear both contacts and locations when no client is selected
         setContacts([]);
+        setContactsClientId(null);
         setLocations([]);
         return;
       }
@@ -589,6 +587,7 @@ export function QuickAddTicket({
           const contactsData = results[1];
           console.log('Fetched contacts:', contactsData);
           setContacts(contactsData || []);
+          setContactsClientId(clientId);
         }
       } catch (error) {
         console.error('Error fetching client data:', error);
@@ -596,6 +595,7 @@ export function QuickAddTicket({
         // Only clear contacts if we were trying to fetch them
         if (!isPrefilledClient) {
           setContacts([]);
+          setContactsClientId(null);
         }
       }
     };
@@ -671,8 +671,6 @@ export function QuickAddTicket({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
             return;
           }
@@ -686,8 +684,6 @@ export function QuickAddTicket({
             setBoardConfig({
               category_type: 'custom',
               priority_type: 'custom',
-              display_itil_impact: false,
-              display_itil_urgency: false,
             });
           }
         } catch (error) {
@@ -696,8 +692,6 @@ export function QuickAddTicket({
           setBoardConfig({
             category_type: 'custom',
             priority_type: 'custom',
-            display_itil_impact: false,
-            display_itil_urgency: false,
           });
         }
       } else {
@@ -743,6 +737,7 @@ export function QuickAddTicket({
     // Assets are picked from the client's own list, so the previous client's selection no longer applies.
     setExtraAssetIds([]);
     setContactId(null);
+    setPendingDefaultContactId(null);
     // The location belongs to the client that was selected before.
     applyLocation(null, null);
     setContactLocationIds([]);
@@ -764,6 +759,9 @@ export function QuickAddTicket({
             ? selectedClient.client_type
             : null
         );
+        if (selectedClient?.client_type) {
+          setPendingDefaultContactId(selectedClient.properties?.primary_contact_id || null);
+        }
       } catch (error) {
         console.error('Error fetching selected client:', error);
       }
@@ -897,6 +895,29 @@ export function QuickAddTicket({
 
     await loadContactLocations(nextContactId);
   };
+
+  // Picks the client's default contact once that client's contacts are loaded, as though the
+  // dispatcher chose it, so its location fills too. A contact chosen first wins, and an inactive
+  // default is skipped. Applied once: clearing the contact afterwards leaves it cleared. A default
+  // missing from the client's loaded contacts (deleted or out of scope) is dropped, so a later
+  // contacts refresh cannot apply it unexpectedly.
+  useEffect(() => {
+    if (!pendingDefaultContactId) return;
+    if (contactId) {
+      setPendingDefaultContactId(null);
+      return;
+    }
+    const defaultContact = contacts.find(
+      (candidate) => candidate.contact_name_id === pendingDefaultContactId && candidate.client_id === clientId
+    );
+    if (!defaultContact) {
+      if (clientId && contactsClientId === clientId) setPendingDefaultContactId(null);
+      return;
+    }
+    setPendingDefaultContactId(null);
+    if (defaultContact.is_inactive) return;
+    void handleContactSelect(defaultContact.contact_name_id);
+  }, [pendingDefaultContactId, contacts, contactsClientId, contactId, clientId]);
 
   // The contact's own sites first and marked, then everything else the client has.
   const contactLocationIdSet = useMemo(() => new Set(contactLocationIds), [contactLocationIds]);
@@ -1053,6 +1074,8 @@ export function QuickAddTicket({
     setContactPrimaryLocationId(null);
     setLocations([]);
     setContacts([]);
+    setContactsClientId(null);
+    setPendingDefaultContactId(null);
     // Reset isPrefilledClient - it will be set to true again if there's a prefilled client
     setIsPrefilledClient(false);
     // client_type for a prefilled client is resolved by getTicketFormData (selectedClient) on load.
@@ -1167,9 +1190,13 @@ export function QuickAddTicket({
         validationErrors.push(t('validation.quickAdd.priorityRequired', 'Please select a priority'));
       }
     } else if (boardConfig.priority_type === 'itil') {
-      // ITIL priority boards require impact and urgency
-      if (!itilImpact) validationErrors.push(t('validation.quickAdd.impactRequired', 'Please select an impact'));
-      if (!itilUrgency) validationErrors.push(t('validation.quickAdd.urgencyRequired', 'Please select an urgency'));
+      // R4: Impact and Urgency go together or not at all. A ticket prefilled from a duplicate or a
+      // template may carry an ITIL priority with no assessment ("Not assessed", D5); that is a
+      // valid ticket, so the pair is only required when neither it nor a priority is there.
+      if (needsItilAssessment) {
+        if (!itilImpact) validationErrors.push(t('validation.quickAdd.impactRequired', 'Please select an impact'));
+        if (!itilUrgency) validationErrors.push(t('validation.quickAdd.urgencyRequired', 'Please select an urgency'));
+      }
     } else {
       // Default to custom behavior if priority_type is undefined
       if (!priorityId) {
@@ -1287,6 +1314,7 @@ export function QuickAddTicket({
 
     try {
       const formData = new FormData();
+      if (assignedTeamId) formData.append('assigned_team_id', assignedTeamId);
       formData.append('title', title);
       const stagedClipboardImageUrls = new Set(
         descriptionUploadSession.stagedClipboardImages.map((image) => image.url)
@@ -1311,7 +1339,7 @@ export function QuickAddTicket({
 
       formData.append('client_id', clientId);
 
-      if (selectedClientType === 'company' && contactId) {
+      if (contactId) {
         formData.append('contact_name_id', contactId);
       }
 
@@ -1413,21 +1441,6 @@ export function QuickAddTicket({
         }
       }
 
-      // Assign team if selected
-      if (assignedTeamId && newTicket.ticket_id) {
-        try {
-          const assignResult = await assignTeamToTicket(newTicket.ticket_id, assignedTeamId);
-          if (isReturnedActionError(assignResult)) {
-            throw new Error(getErrorMessage(assignResult));
-          }
-        } catch (teamError) {
-          console.error('Failed to assign team:', teamError);
-          toast.error(teamError instanceof Error
-            ? teamError.message
-            : t('quickAdd.teamAssignmentPartialFailure', 'Ticket created but team assignment failed'));
-        }
-      }
-
       // Create tags for the new ticket
       let createdTags: typeof newTicket.tags = [];
       if (pendingTags.length > 0 && newTicket.ticket_id) {
@@ -1500,7 +1513,7 @@ export function QuickAddTicket({
 
   const hasRequiredFieldErrors = !title.trim() || !boardId || !statusId ||
     (boardConfig.priority_type === 'custom' && !priorityId) ||
-    (boardConfig.priority_type === 'itil' && (!itilImpact || !itilUrgency)) ||
+    (boardConfig.priority_type === 'itil' && needsItilAssessment) ||
     (boardConfig.priority_type === undefined && !priorityId) ||
     !clientId;
 
@@ -1522,10 +1535,7 @@ export function QuickAddTicket({
       const selectedBoard = boards.find(board => board.board_id === boardId);
       const priorityType = selectedBoard?.priority_type ?? boardConfig.priority_type ?? 'custom';
 
-      return priorities
-        .filter(priority => priorityType === 'itil'
-          ? Boolean(priority.is_from_itil_standard)
-          : !priority.is_from_itil_standard)
+      return filterPrioritiesForBoard(priorities, priorityType)
         .map((priority): SelectOption => ({
           value: priority.priority_id,
           label: (
@@ -1773,7 +1783,7 @@ export function QuickAddTicket({
                     />
                   </div>
 
-                  {clientId && selectedClientType === 'company' && (
+                  {clientId && selectedClientType && (
                     <ContactPicker
                       id={`${id}-contact`}
                       contacts={contacts}
@@ -1789,7 +1799,7 @@ export function QuickAddTicket({
                           : t('quickAdd.selectContact', 'Select contact')
                       }
                       buttonWidth="full"
-                      onAddNew={() => setIsQuickAddContactOpen(true)}
+                      onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   )}
                   {clientId && (
@@ -1952,7 +1962,7 @@ export function QuickAddTicket({
                         : t('quickAdd.selectItilCategory', 'Select ITIL category')}
                       multiSelect={false}
                       className="w-full"
-                      onAddNew={() => setIsQuickAddCategoryOpen(true)}
+                      onAddNew={canCreateCategory ? () => setIsQuickAddCategoryOpen(true) : undefined}
                     />
                   )}
 
@@ -2052,6 +2062,19 @@ export function QuickAddTicket({
                                   <span className="text-sm text-gray-500">
                                     ({t('itil.impact', 'Impact')} {itilImpact} × {t('itil.urgency', 'Urgency')} {itilUrgency})
                                   </span>
+                                </div>
+                              ) : priorityId ? (
+                                /* A prefill can carry an ITIL priority with no assessment (D5). */
+                                <div className="flex items-center gap-2" id="quick-add-itil-not-assessed">
+                                  <div
+                                    className="w-3 h-3 rounded-full border border-border"
+                                    style={{ backgroundColor: priorities.find((priority) => priority.priority_id === priorityId)?.color || '#6B7280' }}
+                                  />
+                                  <span className="text-foreground">
+                                    {priorities.find((priority) => priority.priority_id === priorityId)?.priority_name
+                                      ?? t('itil.notAssessed', 'Not assessed')}
+                                  </span>
+                                  <span className="text-sm text-muted-foreground">({t('itil.notAssessed', 'Not assessed')})</span>
                                 </div>
                               ) : (
                                 <span className="text-gray-500">{t('itil.calculatePrompt', 'Select Impact and Urgency to calculate priority')}</span>

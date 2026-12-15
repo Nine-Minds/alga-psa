@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Laden…",
+    "loading": "Archieven laden…",
     "denied": "U hebt geen toestemming om dit archief te bekijken.",
     "empty": "Nog geen archieven. Er wordt er een gemaakt wanneer een relatie eindigt.",
     "unknownClient": "Naamloze klant",
@@ -59,7 +59,34 @@
       "integrityFailed": "De integriteitscontrole van de oorspronkelijke bijlage is mislukt"
     },
     "retentionFailuresHeading": "Niet bewaarde bijlagen",
-    "retentionFailed": "Bijlage niet bewaard: {{reason}}"
+    "retentionFailed": "Bijlage niet bewaard: {{reason}}",
+    "title": "Archief gezamenlijk beheer",
+    "description": "Een alleen-lezen overzicht van beëindigde relaties voor gezamenlijk beheer: wat met elke klant is gedeeld, bewaard nadat de toegang is gesloten.",
+    "backToOverview": "Gezamenlijk beheerde IT",
+    "backToList": "Alle archieven",
+    "opening": "Openen…",
+    "loadingMore": "Laden…",
+    "emptyTitle": "Nog geen archieven",
+    "notRetainedHeading": "Niet opgenomen in dit archief",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Opmerking",
+      "privateConversation": "Privéopmerking",
+      "handoff": "Escalatie",
+      "time": "Tijdregistratie",
+      "workAudit": "Wijziging",
+      "workSnapshot": "Momentopname"
+    },
+    "recordSubtitle": "Gearchiveerd op {{sealed}} · Records tot {{date}} · Alleen-lezen",
+    "recordSubtitleSameDay": "Gearchiveerd op {{sealed}} · Alleen-lezen",
+    "untitledTicket": "Ticket",
+    "groupCount_one": "{{count}} vermelding",
+    "groupCount_other": "{{count}} vermeldingen",
+    "missingTitle": "Archiefrecord niet gevonden",
+    "missing": "Dit archiefrecord bestaat niet of is niet beschikbaar voor deze werkruimte.",
+    "loadError": "Het archief kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen."
   },
   "seatEnd": {
     "title": "De zetelovereenkomst voor {{name}} beëindigen?",

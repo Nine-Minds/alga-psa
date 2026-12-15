@@ -419,18 +419,28 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
     consoleLogSpy.mockClear();
   });
 
+  // The resolution and the close are one write, so the close event can name the comment it was
+  // saved with — that pairing is what carries this resolution's files and images.
   it('fires onSaved after a successful resolve-and-close', async () => {
     const onSaved = renderDetails();
     expect(await resolveAndClose()).toBe(true);
-    expect(updateTicketWithCacheMock).toHaveBeenCalledWith(
+    expect(addTicketCommentWithCacheMock).toHaveBeenCalledWith(
       'ticket-1',
-      { status_id: 'status-closed' },
-      expect.anything(),
+      JSON.stringify(resolutionBlocks),
+      false,
+      true,
+      true,
+      noSuppression,
+      null,
+      undefined,
+      undefined,
+      expect.objectContaining({ statusId: 'status-closed' }),
     );
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onSaved when the resolution comment saved but close rules blocked the status write', async () => {
+  it('writes nothing when close rules block a resolve-and-close', async () => {
     checkTicketClosureMock.mockResolvedValue({
       wouldClose: true,
       allowed: false,
@@ -438,9 +448,12 @@ describe('TicketDetails onSaved notifications (activity list refresh)', () => {
       canOverride: true,
     });
     const onSaved = renderDetails();
+    // The dialog keeps the typed resolution for the override; nothing is persisted here, so the
+    // ticket is not closed with a resolution nobody was sent.
     expect(await resolveAndClose()).toBe(true);
+    expect(addTicketCommentWithCacheMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
-    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it('does not fire onSaved when the resolution comment itself failed to save', async () => {

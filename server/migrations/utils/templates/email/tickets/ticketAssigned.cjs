@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -192,6 +193,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Ticket atribuído • {{ticket.title}} ({{ticket.priority}})';
+SUBJECTS.af = 'Ondersteuningskaartjie toegewys • {{ticket.title}} ({{ticket.priority}})';
 SUBJECTS.sv = 'Ärende tilldelat • {{ticket.title}} ({{ticket.priority}})';
 COPY.pt = {
   headerLabel: 'Ticket atribuído',
@@ -215,6 +217,29 @@ COPY.pt = {
   textRequester: 'Solicitante',
   textDescription: 'Descrição',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Ondersteuningskaartjie toegewys',
+  intro: '’n Ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is aan u toegewys. Gaan die besonderhede hieronder na en doen die nodige.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  assignedBy: 'Toegewys deur',
+  assignedTo: 'Toegewys aan',
+  requester: 'Versoeker',
+  board: 'Bord',
+  category: 'Kategorie',
+  location: 'Ligging',
+  descriptionLabel: 'Beskrywing',
+  descriptionVar: '{{{ticket.description}}}',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Ondersteuningskaartjie aan u toegewys',
+  textAssignedBy: 'Toegewys deur',
+  textAssigned: 'Toegewys aan',
+  textRequester: 'Versoeker',
+  textDescription: 'Beskrywing',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ärende tilldelat',
@@ -328,7 +353,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{ticket.title}}',
         headerMeta: '{{ticket.metaLine}}',
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
         footerText: copy.footer,
       }),
       textContent: buildText(copy),

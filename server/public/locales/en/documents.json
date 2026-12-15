@@ -11,7 +11,8 @@
       "oneTime": "One-time",
       "other": "Other",
       "quarterly": "Quarterly",
-      "semiAnnually": "Semi-annually"
+      "semiAnnually": "Semi-annually",
+      "weekly": "Weekly"
     },
     "cadenceTotal": "{{cadence}} Total",
     "currency": "Currency",
@@ -141,7 +142,31 @@
     "replacementSerial": "Replacement serial",
     "shipping": "Shipping",
     "returnBy": "Return by",
-    "returnShipTo": "Return ship to"
+    "returnShipTo": "Return ship to",
+    "yes": "Yes",
+    "no": "No",
+    "worksheet": {
+      "ticketNumber": "Ticket #",
+      "customer": "Customer",
+      "assetTag": "Asset Tag",
+      "serial": "Serial",
+      "custodyLocation": "Custody location",
+      "nextAction": "Next action",
+      "assetSpecifications": "Asset Specifications",
+      "ticketDetails": "Ticket Details",
+      "imageNotIncluded": "[Image not included]",
+      "imageNotIncludedNamed": "[Image not included: {{name}}]",
+      "assetName": "Name",
+      "make": "Make",
+      "model": "Model",
+      "os": "Operating system",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Storage",
+      "cpuCoreCount_one": "{{count}} core",
+      "cpuCoreCount_other": "{{count}} cores",
+      "cpuCoreCount_many": "{{count}} cores"
+    }
   },
   "errors": {
     "permissions": {

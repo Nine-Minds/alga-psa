@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { TICKET_EMAIL_VARIABLE_AUDIENCE } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
@@ -13,7 +14,7 @@ import { createClient, createTenant, createUser } from '../../../test-utils/test
  * handed: the client side gets `recipient.isInternal = false`, the client template where one
  * exists and client-safe variables only; staff get `true` and the whole context.
  */
-type Sent = { to: string; template: string; context: any; notificationSubtypeId?: number };
+type Sent = { to: string; template: string; context: any; notificationSubtypeId?: number; quotedComment?: any };
 const sent: Sent[] = [];
 let testDb: Knex;
 
@@ -30,7 +31,8 @@ vi.mock('../../lib/db', async (importOriginal) => ({
 vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/notifications/sendEventEmail')>()),
   sendEventEmail: vi.fn(async (params: Sent) => {
-    sent.push({ to: params.to, template: params.template, context: params.context, notificationSubtypeId: params.notificationSubtypeId });
+    sent.push({ to: params.to, template: params.template, context: params.context,
+      notificationSubtypeId: params.notificationSubtypeId, quotedComment: params.quotedComment });
   }),
 }));
 
@@ -41,6 +43,29 @@ const STAFF_WATCHER_EMAIL = 'sam.watcher@msp.example.com';
 const OUTSIDE_WATCHER_EMAIL = 'vendor@elsewhere.example.com';
 
 const note = (text: string) => JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]);
+
+function expectNoTicketVariableLost(
+  staff: Record<string, unknown>,
+  ...clients: Record<string, unknown>[]
+): void {
+  const expected = Object.keys(staff)
+    .filter((key) => TICKET_EMAIL_VARIABLE_AUDIENCE[`ticket.${key}`] !== 'msp')
+    .sort();
+  for (const client of clients) expect(Object.keys(client).sort()).toEqual(expected);
+}
+
+describe('ticket variable preservation guard', () => {
+  it('excludes only explicitly MSP-only keys and catches unclassified drops or leaks', () => {
+    const staff = { title: 'Printer', materials: [], somethingNew: 'unclassified' };
+    expect(() => expectNoTicketVariableLost(staff, { title: 'Printer' })).toThrow();
+    expect(() => expectNoTicketVariableLost(staff, {
+      title: 'Printer', somethingNew: 'unclassified', materials: [],
+    })).toThrow();
+    expect(() => expectNoTicketVariableLost(staff, {
+      title: 'Printer', somethingNew: 'unclassified',
+    })).not.toThrow();
+  });
+});
 
 describe('ticket email audience split (integration)', () => {
   let handlers: {
@@ -116,15 +141,14 @@ describe('ticket email audience split (integration)', () => {
     return mails[0];
   };
   /**
-   * The client rendering is built from client-safe variables only. Every variable the handlers
-   * send today is client-safe, so a client copy must carry the same ticket variables as a staff
-   * copy: a variable missing here was dropped by the classification and now renders empty.
+   * Everything not explicitly marked MSP-only must survive the client projection.
+   * This also catches unclassified fields, which are otherwise dropped by default.
    */
-  const expectNoTicketVariableLost = () => {
-    const staff = Object.keys(mailTo(ASSIGNEE_EMAIL).context.ticket).sort();
-    expect(Object.keys(mailTo(CONTACT_EMAIL).context.ticket).sort()).toEqual(staff);
-    expect(Object.keys(mailTo(OUTSIDE_WATCHER_EMAIL).context.ticket).sort()).toEqual(staff);
-  };
+  const expectTicketVariablesPreserved = () => expectNoTicketVariableLost(
+    mailTo(ASSIGNEE_EMAIL).context.ticket,
+    mailTo(CONTACT_EMAIL).context.ticket,
+    mailTo(OUTSIDE_WATCHER_EMAIL).context.ticket,
+  );
   const audienceOf = () => Object.fromEntries(sent.map((mail) => [mail.to.toLowerCase(), {
     template: mail.template, isInternal: mail.context.recipient?.isInternal,
   }]));
@@ -141,7 +165,7 @@ describe('ticket email audience split (integration)', () => {
     });
     expect(mailTo(CONTACT_EMAIL).context.ticket.url).toContain('/client-portal/tickets/');
     expect(mailTo(ASSIGNEE_EMAIL).context.ticket.url).toContain('/msp/tickets/');
-    expectNoTicketVariableLost();
+    expectTicketVariablesPreserved();
   });
 
   it('ticket updated: the same split, decided once', async () => {
@@ -156,7 +180,7 @@ describe('ticket email audience split (integration)', () => {
       [ASSIGNEE_EMAIL]: { template: 'ticket-updated', isInternal: true },
       [STAFF_WATCHER_EMAIL]: { template: 'ticket-updated', isInternal: true },
     });
-    expectNoTicketVariableLost();
+    expectTicketVariablesPreserved();
   });
 
   it('a client-facing subtype switched off silences the client side only', async () => {
@@ -224,7 +248,7 @@ describe('ticket email audience split (integration)', () => {
     const assignee = mailTo(ASSIGNEE_EMAIL);
     expect(assignee.context.recipient).toEqual({ isInternal: true });
     expect(assignee.context.comment.authorType).toBe('internal');
-    expectNoTicketVariableLost();
+    expectTicketVariablesPreserved();
     // The one comment variable clients lose is the unclassified one.
     expect(Object.keys(assignee.context.comment).filter((key) => !(key in contact.context.comment))).toEqual(['authorType']);
     expect(assignee.context.ticket.url).toContain('/msp/tickets/');
@@ -281,6 +305,47 @@ describe('ticket email audience split (integration)', () => {
       [STAFF_WATCHER_EMAIL]: { template: 'ticket-closed', isInternal: true },
     });
     expect(mailTo(CONTACT_EMAIL).context.ticket.closedBy).not.toBe('');
-    expectNoTicketVariableLost();
+    expectTicketVariablesPreserved();
+  });
+
+  /** A resolution on `ticketId`, written by the desk's own agent. */
+  async function resolution(target: Desk, ticketId: string, text: string, isInternal: boolean, createdAt: Date): Promise<string> {
+    const created = await testDb.transaction((trx) => TicketModel.createComment({
+      ticket_id: ticketId, content: note(text), author_type: 'internal', author_id: target.author,
+      is_internal: isInternal, is_resolution: true,
+    } as any, target.tenant, trx));
+    await tenantDb(testDb, target.tenant).table('comments')
+      .where({ comment_id: created.comment_id }).update({ created_at: createdAt });
+    return created.comment_id;
+  }
+
+  /**
+   * Which resolution a close email quotes decides which files are prepared for its recipient, so
+   * the quoted comment has to follow the content split: of the comments this close wrote, the
+   * latest of any visibility for staff and the latest client-visible one for everyone outside. The
+   * swap of an out-of-scope seat technician onto that client-safe rendering is covered by the
+   * subscriber unit suite, which owns the co-managed seat fixture.
+   */
+  it('ticket closed: staff quote the internal resolution, the client side only the client-visible one', async () => {
+    const ticketId = await desk.createTicket();
+    const clientVisible = await resolution(desk, ticketId, 'AUDIENCE-CLIENT-RESOLUTION', false, new Date(Date.now() - 60_000));
+    const internal = await resolution(desk, ticketId, 'AUDIENCE-INTERNAL-RESOLUTION', true, new Date());
+
+    await runWithTenant(desk.tenant, () => handlers.handleTicketClosed(event(desk.tenant, 'TICKET_CLOSED', ticketId, {
+      userId: desk.author, actorUserId: desk.author, actorType: 'USER',
+      closingCommentIds: [clientVisible, internal],
+    })));
+
+    for (const staff of [ASSIGNEE_EMAIL, STAFF_WATCHER_EMAIL]) {
+      const mail = mailTo(staff);
+      expect(mail.quotedComment, staff).toEqual({ ticketId, commentId: internal, contextTarget: 'ticket.resolution' });
+      expect(mail.context.ticket.resolution, staff).toContain('AUDIENCE-INTERNAL-RESOLUTION');
+    }
+    for (const outside of [CONTACT_EMAIL, OUTSIDE_WATCHER_EMAIL]) {
+      const mail = mailTo(outside);
+      expect(mail.quotedComment, outside).toEqual({ ticketId, commentId: clientVisible, contextTarget: 'ticket.resolution' });
+      expect(mail.context.ticket.resolution, outside).toContain('AUDIENCE-CLIENT-RESOLUTION');
+      expect(JSON.stringify(mail.context), outside).not.toContain('AUDIENCE-INTERNAL-RESOLUTION');
+    }
   });
 });

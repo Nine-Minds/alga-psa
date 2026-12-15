@@ -1274,7 +1274,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       )}
 
       {/* Co-managed IT sponsor pool. The editor asks the server whether the purchase surface is open
-          (kill switch, release flag, price id) and renders nothing when it is not, so ordinary
+          (kill switch, configured offer) and renders nothing when it is not, so ordinary
           account/subscription controls are unchanged. Not behind `admits`: a purchase is how the
           first entitlement comes to exist. */}
       <section id="account-co-managed" className="space-y-4 empty:hidden">

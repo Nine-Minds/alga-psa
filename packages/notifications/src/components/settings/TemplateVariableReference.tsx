@@ -1,13 +1,13 @@
 "use client";
 
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Input } from "@alga-psa/ui/components/Input";
-import { Check, Copy, ExternalLink, Search } from "lucide-react";
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Check, Copy, ExternalLink } from "lucide-react";
 import {
   CLIENT_TICKET_EMAIL_TEMPLATES,
   templateVariableCategories,
@@ -16,12 +16,25 @@ import {
 } from "../../lib/templateVariables";
 
 const DOCUMENTATION_URL =
-  "https://algapsa.com/documentation/email-template-variables";
+  "https://www.nineminds.com/documentation/email-template-variables";
+
+const TICKET_ARRAY_ROWS: Record<string, string> = {
+  "ticket.assets": "{{name}}",
+  "ticket.materials": "{{name}}: {{quantity}} \u00d7 {{rate}} = {{amount}}",
+  "ticket.timeEntries": "{{date}} | {{technician}} | {{worked}} | {{billable}}",
+};
 
 function tokenFor(variable: VariableDef): string {
+  const arrayRow = variable.type === "array" ? TICKET_ARRAY_ROWS[variable.path] : undefined;
+  if (arrayRow) {
+    return `{{#each ${variable.path}}}${arrayRow}{{/each}}`;
+  }
+  const path = variable.path.includes("[].")
+    ? `this.${variable.path.split("[].").pop()}`
+    : variable.path;
   return variable.type === "raw-html"
-    ? `{{{${variable.path}}}}`
-    : `{{${variable.path}}}`;
+    ? `{{{${path}}}}`
+    : `{{${path}}}`;
 }
 
 function matchesSearch(variable: VariableDef, search: string): boolean {
@@ -48,11 +61,29 @@ function VariableRow({
 }) {
   const { t } = useTranslation("msp/settings");
   const [copied, setCopied] = useState(false);
+  const copyFeedback = useRef<{ timeoutId?: number } | null>(null);
+
+  useEffect(() => {
+    copyFeedback.current = {};
+    const feedback = copyFeedback.current;
+    return () => {
+      copyFeedback.current = null;
+      window.clearTimeout(feedback.timeoutId);
+    };
+  }, []);
+
   const token = tokenFor(variable);
   const copy = async () => {
+    const feedback = copyFeedback.current;
     await navigator.clipboard.writeText(token);
+    if (!feedback || copyFeedback.current !== feedback) return;
+
+    window.clearTimeout(feedback.timeoutId);
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    feedback.timeoutId = window.setTimeout(() => {
+      feedback.timeoutId = undefined;
+      setCopied(false);
+    }, 1200);
   };
 
   return (
@@ -161,13 +192,13 @@ export function TemplateVariablePanel({
           </div>
         )}
         <div className="relative mt-3">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[rgb(var(--color-text-400))]" />
-          <Input
+          <SearchInput
             id={`template-variable-search-${templateName}`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.search.placeholder')}
-            className="pl-8"
+            className="w-full h-9 text-sm"
           />
         </div>
       </div>
@@ -266,11 +297,13 @@ export function VariableReferenceDialog({
           {t('notifications.templateVariables.description')}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
-          <Input
+          <SearchInput
             id="global-template-variable-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.globalSearch.placeholder')}
+            className="w-full h-9 text-sm"
           />
           <CustomSelect
             id="global-template-variable-category"

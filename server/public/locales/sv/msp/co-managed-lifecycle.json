@@ -25,7 +25,7 @@
     }
   },
   "archive": {
-    "loading": "Läser in…",
+    "loading": "Läser in arkiv…",
     "denied": "Du har inte behörighet att visa det här arkivet.",
     "empty": "Inga arkiv ännu. Ett skapas när en relation avslutas.",
     "unknownClient": "Namnlös kund",
@@ -59,7 +59,34 @@
       "integrityFailed": "Integritetskontrollen av den ursprungliga bilagan misslyckades"
     },
     "retentionFailuresHeading": "Bilagor som inte har sparats",
-    "retentionFailed": "Bilagan har inte sparats: {{reason}}"
+    "retentionFailed": "Bilagan har inte sparats: {{reason}}",
+    "title": "Arkiv för samförvaltning",
+    "description": "En skrivskyddad historik över avslutade samhanteringsrelationer: vad som delades med varje kund, sparad efter att åtkomsten stängts.",
+    "backToOverview": "Samförvaltad IT",
+    "backToList": "Alla arkiv",
+    "opening": "Öppnar…",
+    "loadingMore": "Läser in…",
+    "emptyTitle": "Inga arkiv ännu",
+    "notRetainedHeading": "Ingår inte i detta arkiv",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Kommentar",
+      "privateConversation": "Privat kommentar",
+      "handoff": "Eskalering",
+      "time": "Tidspost",
+      "workAudit": "Ändring",
+      "workSnapshot": "Ögonblicksbild"
+    },
+    "recordSubtitle": "Arkiverad {{sealed}} · Poster till {{date}} · Skrivskyddad",
+    "recordSubtitleSameDay": "Arkiverad {{sealed}} · Skrivskyddad",
+    "untitledTicket": "Ärende",
+    "groupCount_one": "{{count}} post",
+    "groupCount_other": "{{count}} poster",
+    "missingTitle": "Arkivposten hittades inte",
+    "missing": "Den här arkivposten finns inte eller är inte tillgänglig för den här arbetsytan.",
+    "loadError": "Arkivet kunde inte läsas in. Läs in sidan igen för att försöka på nytt."
   },
   "seatEnd": {
     "title": "Avsluta platsavtalet för {{name}}?",

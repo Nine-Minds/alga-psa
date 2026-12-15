@@ -1056,6 +1056,7 @@ export const getNinjaOneRemoteAccessUrl = withAdvancedAssetsAccess(async (user, 
     // Write formal audit log entry
     try {
       await auditLog(knex, {
+        tenant: tenant,
         userId: user.user_id,
         operation: 'REMOTE_ACCESS_INITIATED',
         tableName: 'assets',

@@ -16,6 +16,7 @@ import {
   updateScheduleEntrySchema,
   updateTimePeriodSchema,
 } from '../../schemas/timeSheet';
+import { createTicketMaterialSchema, ticketMaterialResponseSchema } from '../../schemas/ticket';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   recurringSchedulePreviewInputSchema,
@@ -202,6 +203,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
       board_id: zOpenApi.string().guid().optional(),
+      assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400.'),
       priority_id: zOpenApi.string().guid().optional(),
       status_id: zOpenApi.string().guid().optional(),
       severity_id: zOpenApi.string().guid().optional().describe('Optional severity reference (same tenant); stored as a nullable UUID. Distinct from numeric itil_impact/itil_urgency; null is rejected.'),
@@ -250,6 +253,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       category_id: zOpenApi.string().guid().nullable().optional().describe('Parent category, or null to clear the classification.'),
       subcategory_id: zOpenApi.string().guid().nullable().optional().describe('Child of category_id, or null when the selected category has no subcategory.'),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
+      assigned_team_id: zOpenApi.string().guid().nullable().optional().describe('Assigns the team lead when no primary assignee is set, preserves an explicit or existing assignee, and adds active team members as additional agents. A team without a lead is refused with HTTP 400. Null clears the team while keeping the assignee and additional agents.'),
       priority_id: zOpenApi.string().guid().optional(),
       attributes: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
@@ -312,6 +316,58 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       text: zOpenApi.string().optional(),
       color: zOpenApi.string().optional(),
       background_color: zOpenApi.string().optional(),
+    }),
+  );
+
+  const TagAssignment = registry.registerSchema(
+    'WorkV1TagAssignment',
+    zOpenApi.object({
+      tag_id: zOpenApi.string().guid(),
+      tag_text: zOpenApi.string(),
+      tagged_id: zOpenApi.string().guid(),
+      tagged_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+      background_color: zOpenApi.string().nullable(),
+      text_color: zOpenApi.string().nullable(),
+      tenant: zOpenApi.string().guid(),
+      created_at: zOpenApi.string().datetime().optional(),
+      updated_at: zOpenApi.string().datetime().optional(),
+    }).describe('REST tag assignment fields. board_id and created_by are not part of this response contract.'),
+  );
+  const TagByIdResponse = registry.registerSchema(
+    'WorkV1TagByIdResponse',
+    zOpenApi.object({ data: TagAssignment }),
+  );
+  const EntityTagsResponse = registry.registerSchema(
+    'WorkV1EntityTagsResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        total_tags: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsCreatedResponse = registry.registerSchema(
+    'WorkV1EntityTagsCreatedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        created_count: zOpenApi.number().int(),
+      }),
+    }),
+  );
+  const EntityTagsReplacedResponse = registry.registerSchema(
+    'WorkV1EntityTagsReplacedResponse',
+    zOpenApi.object({
+      data: zOpenApi.object({
+        entity_id: zOpenApi.string().guid(),
+        entity_type: zOpenApi.enum(['contact', 'client', 'ticket', 'project', 'project_task', 'workflow_form', 'opportunity']),
+        tags: zOpenApi.array(TagAssignment),
+        replaced_count: zOpenApi.number().int(),
+      }),
     }),
   );
 
@@ -436,6 +492,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'delete', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Remove tags from entity', description: 'Removes tag set from entity route params/body.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'List tags for entity', description: 'Lists tags attached to entity route params.', family: 'tag' },
     { method: 'post', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Attach tags to entity', description: 'Adds tags to entity route params/body.', family: 'tag' },
+    { method: 'put', path: '/api/v1/tags/entity/{entityType}/{entityId}', summary: 'Replace entity tags', description: 'Replaces the tag set attached to an entity.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/search', summary: 'Search tags', description: 'Searches tags via ApiTagController.search().', family: 'tag' },
     { method: 'delete', path: '/api/v1/tags/{id}', summary: 'Delete tag', description: 'Deletes tag UUID.', family: 'tag' },
     { method: 'get', path: '/api/v1/tags/{id}', summary: 'Get tag', description: 'Gets tag UUID.', family: 'tag' },
@@ -444,13 +501,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     { method: 'put', path: '/api/v1/tags/{id}/text', summary: 'Update tag text', description: 'Updates tag display text.', family: 'tag' },
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, asking for the time later logged on it to bill as project work unless bill_under_project is false — the billing resolver still requires the project to belong to the ticket\'s own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links for the effective answer. A task that does not exist, or that the caller cannot read or update, refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },
@@ -737,6 +794,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       };
     }
 
+    if (def.method === 'get' && def.path === '/api/v1/tags/{id}') {
+      responses[200] = { description: 'Tag assignment. The response omits board_id and created_by.', schema: TagByIdResponse };
+    } else if (def.path === '/api/v1/tags/entity/{entityType}/{entityId}') {
+      if (def.method === 'get') {
+        responses[200] = { description: 'Tag assignments for the entity; assignment objects omit board_id and created_by.', schema: EntityTagsResponse };
+      } else if (def.method === 'post') {
+        responses[201] = { description: 'Created tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsCreatedResponse };
+      } else if (def.method === 'put') {
+        responses[200] = { description: 'Replacement tag assignments; assignment objects omit board_id and created_by.', schema: EntityTagsReplacedResponse };
+      }
+    }
+
     if (def.path.includes('/{id}') || def.path.includes('/{taskId}') || def.path.includes('/{sessionId}') || def.path.includes('/{entityId}')) {
       responses[404] = { description: 'Target resource not found.', schema: ApiError };
     }
@@ -843,7 +912,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       data: zOpenApi.object({
         session: StopwatchSessionSchema,
-        time_entry: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).describe('The persisted time entry.'),
+        time_entry: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).describe('The persisted time entry (the first one when the session spans several work days).'),
+        time_entries: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).describe('Every persisted time entry, one per work day with active time.'),
       }),
     }),
   );
@@ -975,7 +1045,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/stopwatch/{id}/log',
     summary: 'Log stopwatch as time entry',
-    description: 'Logs the session as exactly one time entry: start = first segment start (to the minute), end = start + active duration, billable_duration = active minutes (min 1). Any body field overrides the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.',
+    description: 'Logs the session as one time entry per work day (in the entry user timezone) that has active time: each entry starts at the first active instant of that day (to the minute) and lasts the active minutes of that day, ending no later than 23:59; paused time is never booked. A session within one day is one entry (billable_duration = active minutes, min 1). An explicit start_time/end_time in the body produces exactly one entry over that span. Other body fields override the derived value. The time sheet is resolved server-side from the start date; a locked (submitted/approved) sheet returns 409 and the session is left untouched.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: StopwatchLogBody } },
@@ -1033,6 +1103,16 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     'WorkV1TicketCategoriesQuery',
     zOpenApi.object({ board_id: zOpenApi.string().uuid().optional().describe('Filter categories to this board.') }),
   );
+  const TicketPrioritiesQuery = registry.registerSchema(
+    'WorkV1TicketPrioritiesQuery',
+    zOpenApi.object({
+      board_id: zOpenApi
+        .string()
+        .uuid()
+        .optional()
+        .describe('Return only the priorities this board accepts.'),
+    }),
+  );
   const TicketCommentUpdateBody = registry.registerSchema(
     'WorkV1TicketCommentUpdateBody',
     zOpenApi.object({ comment_text: zOpenApi.string().min(1).max(5000).describe('Updated comment text (1–5000 visible chars).') }),
@@ -1043,13 +1123,18 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   );
   const TicketMaterialBody = registry.registerSchema(
     'WorkV1TicketMaterialBody',
-    zOpenApi.object({
-      service_id: zOpenApi.string().guid(),
-      quantity: zOpenApi.number().positive(),
-      rate: zOpenApi.number().min(0),
-      currency_code: zOpenApi.string().length(3),
-      description: zOpenApi.string().max(1000).nullable().optional(),
-    }),
+    createTicketMaterialSchema.describe(
+      'Material to add to a ticket. rate is integer minor units. billing_mode defaults to billable; asset_ownership applies only to serialized products that create an asset on delivery.',
+    ),
+  );
+  const TicketMaterialResource = registry.registerSchema('WorkV1TicketMaterialResource', ticketMaterialResponseSchema);
+  const TicketMaterialEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialEnvelope',
+    zOpenApi.object({ data: TicketMaterialResource }),
+  );
+  const TicketMaterialListEnvelope = registry.registerSchema(
+    'WorkV1TicketMaterialListEnvelope',
+    zOpenApi.object({ data: zOpenApi.array(TicketMaterialResource) }),
   );
   const TicketChecklistItemParams = registry.registerSchema(
     'WorkV1TicketChecklistItemParams',
@@ -1126,6 +1211,43 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const ProjectLinkParams = registry.registerSchema(
+    'WorkV1TicketProjectLinkParams',
+    zOpenApi.object({
+      id: zOpenApi.string().guid().describe('Ticket UUID.'),
+      linkId: zOpenApi.string().guid().describe('Project link UUID from project_ticket_links.link_id, as returned by GET /api/v1/tickets/{id}/project-links.'),
+    }),
+  );
+  // One sentence, reused across the three write descriptions: an agent that
+  // links or unlinks a ticket is changing where its time bills. It states the
+  // request, and then the two conditions the billing resolver adds, so neither
+  // an agent nor a client reports billing that no invoice run will perform.
+  const PROJECT_LINK_BILLING = "Linking asks for the ticket's uninvoiced time to bill as project work, which it does unless bill_under_project is false. Two further conditions decide the outcome, and both are the resolver's, not this request's: the project must belong to the ticket's own client, and the ticket must have exactly one such link, because a ticket linked into two projects attributes its time to neither. Read bills_as_project_time on the returned link for the effective answer rather than assuming bill_under_project settles it";
+  const PROJECT_LINK_LIST = 'GET /api/v1/tickets/{id}/project-links returns';
+  const ProjectLinkCreateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkCreateBody',
+    zOpenApi.object({
+      task_id: zOpenApi.string().guid().describe('Required. Project task to link the ticket to, from GET /api/v1/projects/{id}/tasks or GET /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project are resolved server-side.'),
+      phase_id: zOpenApi.string().guid().optional().describe("Optional assertion about the task's own phase, from GET /api/v1/projects/{id}/phases. When sent it must be the phase that task belongs to, or the request is refused with 400; it is never needed, since the task resolves its own phase."),
+      bill_under_project: zOpenApi.boolean().optional().describe("Whether the ticket's uninvoiced time is asked to bill as project work. Defaults to true; send false to keep billing it at the ticket's client."),
+    }).describe('A link always names one project task: a link with no task would be a row the product shows nowhere while still counting for billing, so task_id is required and a body without it is refused with 400.'),
+  );
+  const ProjectLinkUpdateBody = registry.registerSchema(
+    'WorkV1TicketProjectLinkUpdateBody',
+    zOpenApi.object({
+      bill_under_project: zOpenApi.boolean().describe("Required. True bills the ticket's uninvoiced time as project work; false bills it at the ticket's client."),
+    }),
+  );
+  // A project link is a project-side record: project:update decides the write,
+  // ticket:read gates the ticket named in the path.
+  const projectLinkExt = () => ({
+    'x-tenant-scoped': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': 'update',
+    'x-rbac-additional-required': 'ticket:read',
+    'x-chat-approval-required': true,
+  });
+
   const ticketStdResponses = (success: { code: number; description: string }, withNotFound = true) => ({
     [success.code]: { description: success.description, schema: ApiSuccess },
     400: { description: 'Validation or request parsing failure.', schema: ApiError },
@@ -1152,8 +1274,9 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/priorities',
     summary: 'List ticket priorities',
-    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name.',
+    description: 'Returns the tenant ticket priorities (item_type=ticket), ordered by name, each with is_from_itil_standard and itil_priority_level. With board_id, only the priorities that board accepts: a board whose priority_type is itil accepts only ITIL priorities, any other board only the custom ones.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { query: TicketPrioritiesQuery },
     responses: ticketStdResponses({ code: 200, description: 'Ticket priorities.' }, false),
     extensions: ticketExt('read'), edition: 'both',
   });
@@ -1292,8 +1415,8 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     category_id: zOpenApi.string().guid().nullable().optional().describe('Category on that board; a subcategory requires its parent category.'),
     subcategory_id: zOpenApi.string().guid().nullable().optional(),
     priority_id: zOpenApi.string().guid().nullable().optional().describe('Priority. Resolve with GET /api/v1/tickets/priorities first.'),
-    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional(),
-    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional(),
+    itil_impact: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Impact, 1 (widest) to 5 (one user). Stored only when the template’s board uses ITIL priorities; supplying it with itil_urgency decides the priority through the ITIL matrix and any priority_id is ignored.'),
+    itil_urgency: zOpenApi.number().int().min(1).max(5).nullable().optional().describe('ITIL Urgency, 1 (work stopped) to 5 (work continues). Supply it together with itil_impact; one without the other is refused.'),
     tags: zOpenApi.array(zOpenApi.string().min(1).max(100)).max(50).optional().describe('Tag text applied to the created ticket (tag definitions are created as needed).'),
     custom_fields: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional().describe('Custom field values copied onto the ticket.'),
     offer_for_manual_use: zOpenApi.boolean().optional().describe('Whether the template is offered for manual ticket creation. Defaults to true; turn it off for templates only recurring schedules use.'),
@@ -1696,11 +1819,41 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/{id}/project-links',
     summary: 'List the project tasks a ticket is linked to',
-    description: 'Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Requires read on the ticket and on project; links to projects the caller cannot read are omitted.',
+    description: "Returns each project task the ticket is linked to, with its project, phase and current status (custom status name, then project status, then standard), is_closed, and when the task last changed. Each link carries both bill_under_project (what was asked for) and bills_as_project_time (what the billing resolver actually does with it — false when the project belongs to another client, or when the ticket is linked into more than one project and so attributes its time to none). Requires read on the ticket and on project; links to projects the caller cannot read are omitted.",
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 200, description: 'Linked project tasks.' }),
     extensions: ticketExt('read'), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post', path: '/api/v1/tickets/{id}/project-links',
+    summary: 'Link a ticket to a project task',
+    description: `Links the ticket to a project task, so the work on the ticket is tracked as part of the project. ${PROJECT_LINK_BILLING}. A ticket may be linked to several tasks; the same ticket and task pair twice returns 409. Needs project read and update plus ticket:read, and the caller must be able to update the task's project — the same rules the Projects UI applies. Returns the created link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: IdParam, body: { schema: ProjectLinkCreateBody } },
+    responses: ticketStdResponses({ code: 201, description: 'Project link created.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'patch', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Change whether a project link bills as project work',
+    description: `Flips bill_under_project on a link that belongs to this ticket (404 otherwise). ${PROJECT_LINK_BILLING}; setting it false hands that time back to the ticket's own client billing. Invoiced time is never re-attributed either way. Returns the updated link in the same shape ${PROJECT_LINK_LIST}.`,
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams, body: { schema: ProjectLinkUpdateBody } },
+    responses: ticketStdResponses({ code: 200, description: 'Project link updated.' }),
+    extensions: projectLinkExt(), edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete', path: '/api/v1/tickets/{id}/project-links/{linkId}',
+    summary: 'Unlink a ticket from a project task',
+    description: "Removes a link that belongs to this ticket (404 otherwise). Only the link is deleted: the ticket and the project task both remain, as does any time already logged. The ticket's uninvoiced time stops billing as that project's work from then on; invoiced time is untouched. Note the one case where unlinking starts attribution instead of stopping it: a ticket linked into two projects attributes its time to neither, so removing one of the two links leaves the remaining project carrying it.",
+    tags: [tag], security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectLinkParams },
+    responses: ticketStdResponses({ code: 200, description: 'Project link removed.' }),
+    extensions: projectLinkExt(), edition: 'both',
   });
 
   registry.registerRoute({
@@ -1716,7 +1869,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/documents',
     summary: 'Upload a ticket document',
-    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    description: 'Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
     responses: ticketStdResponses({ code: 201, description: 'Document uploaded.' }),
@@ -1939,17 +2092,24 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Returns the materials (service items/supplies) recorded against a ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam },
-    responses: ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Ticket materials.' }),
+      200: { description: 'Ticket materials, newest first, with billing_mode, contract_id, contract_name and asset_ownership.', schema: TicketMaterialListEnvelope },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/materials',
     summary: 'Add a ticket material',
-    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Returns the created material.',
+    description: 'Associates a service item (material/supply) with a ticket, specifying quantity, rate, and currency. Optional billing_mode (billable, non_billable, contract_covered), contract_id and asset_ownership are validated by the materials core: non-billable and contract-covered rows require rate 0, contract_id requires contract_covered and an active contract of the ticket client. The delivered asset for a serialized product is created after the transaction commits, so the returned material can show asset_ownership null; a later GET returns the resolved value. Returns the created material.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: TicketMaterialBody } },
-    responses: ticketStdResponses({ code: 201, description: 'Material added.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'Material added.' }),
+      201: { description: 'Material added.', schema: TicketMaterialEnvelope },
+      400: { description: 'Invalid body or billing combination (field path reported, e.g. contract_id or rate); insufficient or reserved stock (path: quantity).', schema: ApiError },
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 

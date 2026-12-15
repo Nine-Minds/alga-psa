@@ -151,7 +151,7 @@ const SidebarMenuItem: React.FC<SidebarMenuItemProps> = ({
     <Link
       prefetch={false}
       href={item.href || '#'}
-      className={`${rowClass} ${isActive(item.href || '#') ? 'bg-[rgb(var(--color-primary-500)/0.2)]' : ''}`}
+      className={`${rowClass} ${isActive(item.href || '#') || (item.highlightOnRelatedPaths && item.relatedPaths && isRelatedPathActive?.(item.relatedPaths)) ? 'bg-[rgb(var(--color-primary-500)/0.2)]' : ''}`}
       data-automation-id={`sidebar-menu-${id}`}
       onClick={() => onMenuItemClick?.(item.href)}
     >

@@ -166,6 +166,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Você foi atribuído à tarefa: {{task.name}}';
+SUBJECTS.af = 'Hierdie taak is aan u toegewys: {{task.name}}';
 SUBJECTS.sv = 'Du har tilldelats uppgiften: {{task.name}}';
 COPY.pt = {
   headerLabel: 'Atribuição de tarefa',
@@ -185,6 +186,25 @@ COPY.pt = {
   textHeader: 'Atribuição de tarefa',
   textIntro: 'Você foi atribuído(a) como responsável principal por esta tarefa:',
   textView: 'Ver tarefa em',
+};
+COPY.af = {
+  headerLabel: 'Taaktoewysing',
+  intro: 'Hallo{{#if recipientName}} {{recipientName}}{{/if}}, u is as die primêre persoon aan ’n projektaak toegewys.',
+  assignedBadge: 'Primêre toegewysde persoon',
+  badgeBg: BADGE_BG,
+  badgeColor: BRAND_DARK,
+  taskLabel: 'Taak',
+  projectLabel: 'Projek',
+  dueDateLabel: 'Sperdatum',
+  assignedByLabel: 'Toegewys deur',
+  roleLabel: 'Rol',
+  descriptionTitle: 'Beskrywing',
+  viewButton: 'Bekyk taak',
+  buttonColor: BRAND_PRIMARY,
+  footer: 'Aangedryf deur AlgaPSA',
+  textHeader: 'Taaktoewysing',
+  textIntro: 'U is die primêre persoon aan wie hierdie taak toegewys is:',
+  textView: 'Bekyk die taak hier',
 };
 COPY.sv = {
   headerLabel: 'Uppgiftstilldelning',

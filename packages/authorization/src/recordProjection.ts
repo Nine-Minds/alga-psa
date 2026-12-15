@@ -18,11 +18,28 @@ export function isResourceHidden(redactions: readonly string[], resources: reado
 }
 
 export function isReadFieldHidden(redactions: readonly string[], names: readonly string[]): boolean {
+  const overlaps = (pattern: string, source: string): boolean => {
+    const segments = pattern.split('.');
+    const sourceSegments = source.split('.');
+    // A wildcard spans zero or more whole path segments, including omitted
+    // collection indexes such as tasks.*.due_date -> tasks.0.due_date.
+    let next = Array<boolean>(sourceSegments.length + 1).fill(true);
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const current = Array<boolean>(sourceSegments.length + 1).fill(false);
+      for (let j = sourceSegments.length - 1; j >= 0; j--) {
+        current[j] = segments[i] === '*'
+          ? next[j] || current[j + 1]
+          : segments[i] === sourceSegments[j] && (j + 1 === sourceSegments.length || next[j + 1]);
+      }
+      next = current;
+    }
+    return next[0];
+  };
   return redactions.some(redaction => {
     if (typeof redaction !== 'string') throw new InvalidRedactionError();
     if (redaction === '*' || redaction === 'fields') return true;
     const path = redaction.startsWith('fields.') ? redaction.slice(7) : redaction;
-    return names.some(name => path === name || path.startsWith(`${name}.`) || name.startsWith(`${path}.`));
+    return names.some(name => overlaps(path, name));
   });
 }
 
@@ -456,6 +473,22 @@ const ASSET_ROW_SOURCE: RedactableRecordSource = {
     vendor_name: ids('vendor_id', 'vendors'),
     contact_name: ids('contact_name_id', 'contacts', 'contacts.full_name'),
     warranty_status: ids('warranty_end_date'),
+    owner: ids('ownership', 'client_id', 'client_name', 'clients', 'clients.client_name'),
+    holder: ids('holder_kind', 'holder_id', 'contact_name_id', 'contact_name', 'contacts', 'contacts.full_name'),
+    physical_location: ids(
+      'location_id',
+      'location',
+      'client_locations',
+      'client_locations.location_name',
+      'asset_custody',
+      'asset_custody.custody_id',
+      'asset_custody.state',
+      'asset_custody.location_id',
+      'asset_custody.bin',
+      'stock_locations',
+      'stock_locations.location_id',
+      'stock_locations.name',
+    ),
   },
 };
 
@@ -860,7 +893,7 @@ const quoteConversionSources = [
   'net_amount', 'location_id', 'locations', 'locations.location_name',
 ] as const;
 
-export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task';
+export type ProjectableResource = 'project' | 'ticket' | 'quote' | 'asset' | 'phase' | 'task' | 'time_entry';
 
 const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
   project: {
@@ -973,6 +1006,16 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
       client_name: commonClientName,
     },
   },
+  time_entry: {
+    aliases: ['time_entry', 'time_entries'],
+    identifiers: ['entry_id', 'entryId', 'time_entries.entry_id'],
+    fields: {
+      user_name: ['user_name', 'user_id', 'users', 'users.first_name', 'users.last_name'],
+      service_name: ['service_name', 'service_id', 'service_catalog', 'service_catalog.service_name'],
+      duration_hours: ['duration_hours', 'billable_duration'],
+      is_billable: ['is_billable', 'billable_duration'],
+    },
+  },
 };
 
 function sourceAliases(definition: ResourceDefinition, sources: readonly string[]): string[] {
@@ -1005,6 +1048,11 @@ function projectableRecordSource(resource: ProjectableResource): RedactableRecor
     fields: {},
     derived: Object.fromEntries(Object.keys(definition.fields).map((field) => [field, definition.fields[field]])),
   };
+}
+
+/** Exact field spellings supported by the shared projector for one canonical field. */
+export function recordProjectionFieldAliases(resource: ProjectableResource, field: string): readonly string[] {
+  return recordFieldAliases(projectableRecordSource(resource), field);
 }
 
 export function isRecordFieldHidden(resource: ProjectableResource, field: string, redactedFields: readonly string[]): boolean {

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -24,9 +25,12 @@ import PaperInvoice from '../PaperInvoice';
 import CreditExpirationInfo from '../CreditExpirationInfo';
 import CreditApplicationUI from '../CreditApplicationUI';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { voidInvoice } from '../../../actions/voidInvoiceActions';
+import { getInvoicePaymentLinkAction } from '../../../actions/invoicePaymentLinkActions';
+import { voidInvoice, voidInvoiceInAlgaOnly } from '../../../actions/voidInvoiceActions';
+import { useAccountingCapabilities } from '@alga-psa/auth/hooks/useAccountingCapabilities';
 import { getEffectiveTaxSourceForClient, updateInvoiceTaxSource } from '@alga-psa/billing/actions/taxSourceActions';
 import { InvoiceTaxSourceBadge } from '../../invoices/InvoiceTaxSourceBadge';
 import { InvoiceSyncBadge, qboInvoiceDeepLink, xeroInvoiceDeepLink } from '../../invoices/InvoiceSyncBadge';
@@ -34,6 +38,7 @@ import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
 import { resolveTemplatePrintSettingsFromAst } from '../../../lib/invoice-template-ast/printSettings';
 import DraftInvoiceDetailsCard, { type DraftInvoiceDetailsSummary } from './DraftInvoiceDetailsCard';
 import DraftInvoiceAdjustmentsCard from './DraftInvoiceAdjustmentsCard';
+import DraftInvoicePaymentsNotice from './DraftInvoicePaymentsNotice';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -127,9 +132,18 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState<string | null>(null);
   const [voidLoading, setVoidLoading] = useState(false);
+  // "Void in AlgaPSA only": leaves the accounting system's copy untouched and
+  // unlinks this invoice from it.
+  const [voidAlgaOnly, setVoidAlgaOnly] = useState(false);
   // Set once this panel voids the invoice: the listing row (invoiceSummary) is
   // the status source and stays stale until the parent reloads it.
   const [voidedHere, setVoidedHere] = useState(false);
+  const [paymentLinkBusy, setPaymentLinkBusy] = useState(false);
+  const [paymentLinkRefusal, setPaymentLinkRefusal] = useState<{ reason: string | null; message: string } | null>(null);
+  // Set when the link was built but the browser refused the clipboard write
+  // (permission policy, or no Clipboard API outside a secure context): the
+  // link is shown for manual copying instead of being lost behind an error.
+  const [paymentLinkToCopy, setPaymentLinkToCopy] = useState<string | null>(null);
   const [applyCreditOpen, setApplyCreditOpen] = useState(false);
   const [clientDelegatesTax, setClientDelegatesTax] = useState(false);
   const [delegateTaxDialogOpen, setDelegateTaxDialogOpen] = useState(false);
@@ -185,11 +199,46 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     }
   };
 
+  const handleCopyPaymentLink = async () => {
+    if (!invoiceId) return;
+    setPaymentLinkBusy(true);
+    setPaymentLinkRefusal(null);
+    setPaymentLinkToCopy(null);
+    try {
+      const result = await getInvoicePaymentLinkAction(invoiceId);
+      if (isReturnedActionError(result)) {
+        setPaymentLinkRefusal({ reason: null, message: getErrorMessage(result) });
+        return;
+      }
+      if ('reason' in result) {
+        setPaymentLinkRefusal({ reason: result.reason, message: result.message });
+        return;
+      }
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(result.url);
+      } catch {
+        setPaymentLinkToCopy(result.url);
+        return;
+      }
+      toast.success(t('invoicePreview.paymentLink.copied', { defaultValue: 'Payment link copied' }));
+    } catch (err) {
+      setPaymentLinkRefusal({ reason: null, message: getErrorMessage(err) });
+    } finally {
+      setPaymentLinkBusy(false);
+    }
+  };
+
+  const accountingCapabilities = useAccountingCapabilities();
+
   // QBO sync status for this invoice
   const syncIds = invoiceId ? [invoiceId] : [];
   const { statuses: syncStatuses, hidden: syncHidden } = useInvoiceSyncStatuses(syncIds);
   const syncStatus = invoiceId ? syncStatuses[invoiceId] : undefined;
   const syncProviderLabel = syncStatus?.provider === 'xero' ? 'Xero' : 'QuickBooks';
+  // A remote document exists for this invoice: it carries an external id, so a
+  // normal void would be pushed to the provider.
+  const isInvoiceMappedToAccounting = Boolean(syncStatus?.externalId);
   const invoiceStatus = voidedHere
     ? 'cancelled'
     : invoiceSummary?.status ?? (detailedInvoiceData as any)?.status ?? null;
@@ -467,13 +516,18 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
     setVoidError(null);
     setVoidLoading(true);
     try {
-      const result = await voidInvoice(invoiceId, voidReason);
+      const result = voidAlgaOnly
+        ? await voidInvoiceInAlgaOnly(invoiceId, voidReason)
+        : await voidInvoice(invoiceId, voidReason);
       if (!result.success) {
+        // Already in the caller's locale: structured refusals carry a
+        // messageKey that withAuth rewrites on the way out.
         setVoidError((result as { error?: string }).error ?? null);
         return;
       }
       setVoidDialogOpen(false);
       setVoidReason('');
+      setVoidAlgaOnly(false);
       setVoidedHere(true);
       setSyncActionFeedback(null);
       setPreviewRefreshCounter((c) => c + 1);
@@ -531,8 +585,16 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
         ) : null}
 
         {!readOnly && !isFinalized && draftInvoiceSummary && draftInvoiceSummary.status === 'draft' ? (
+          <DraftInvoicePaymentsNotice
+            invoiceId={draftInvoiceSummary.invoice_id}
+            refreshKey={previewRefreshCounter}
+          />
+        ) : null}
+
+        {!readOnly && !isFinalized && draftInvoiceSummary && draftInvoiceSummary.status === 'draft' ? (
           <DraftInvoiceAdjustmentsCard
             invoice={draftInvoiceSummary}
+            refreshKey={previewRefreshCounter}
             blockedReason={
               syncStatus?.state === 'synced'
                 ? t('draftInvoiceAdjustments.blocked.exported', {
@@ -823,6 +885,32 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
           <>
             <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
 
+            {paymentLinkRefusal ? (
+              <Alert variant="info" className="mb-4" id="invoice-payment-link-refusal">
+                <AlertDescription>
+                  {paymentLinkRefusal.reason
+                    ? t(`invoicePreview.paymentLink.reasons.${paymentLinkRefusal.reason}`, { defaultValue: paymentLinkRefusal.message })
+                    : paymentLinkRefusal.message}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {paymentLinkToCopy ? (
+              <Alert variant="info" className="mb-4" id="invoice-payment-link-manual-copy">
+                <AlertDescription>
+                  <Input
+                    id="invoice-payment-link-url"
+                    label={t('invoicePreview.paymentLink.manualCopy', {
+                      defaultValue: 'Your browser blocked copying. Copy the payment link from here:',
+                    })}
+                    value={paymentLinkToCopy}
+                    readOnly
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             <div className="flex flex-wrap gap-2 mb-4">
               {!isFinalized && onFinalize && (
                 <Button
@@ -900,6 +988,18 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 </Button>
               )}
 
+              {isFinalized && invoiceId && (
+                <Button
+                  id="invoice-copy-payment-link"
+                  variant="outline"
+                  onClick={handleCopyPaymentLink}
+                  disabled={isActionLoading || paymentLinkBusy}
+                  className="flex-1 whitespace-nowrap"
+                >
+                  {t('invoicePreview.paymentLink.copy', { defaultValue: 'Copy payment link' })}
+                </Button>
+              )}
+
               {isFinalized && onUnfinalize && (
                 <Button
                   id="invoice-unfinalize"
@@ -951,6 +1051,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   onClick={() => {
                     setVoidReason('');
                     setVoidError(null);
+                    setVoidAlgaOnly(false);
                     setVoidDialogOpen(true);
                   }}
                   disabled={isActionLoading}
@@ -1037,6 +1138,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   })}
                 </p>
                 <textarea
+                  id="void-invoice-reason"
                   className="w-full rounded border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   rows={3}
                   placeholder={t('invoicePreview.voidDialog.reasonPlaceholder', { defaultValue: 'Reason for voiding...' })}
@@ -1044,6 +1146,39 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   onChange={(e) => setVoidReason(e.target.value)}
                   disabled={voidLoading}
                 />
+                {/* An invoice linked to the accounting system normally carries
+                    its void into those books. A test invoice, or one the
+                    onboarding wizard matched to the wrong remote document,
+                    must not — so unlinking is offered explicitly, to the same
+                    admin-level capability that may change remote records. */}
+                {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
+                  <div className="space-y-2 rounded border border-border p-3">
+                    <label htmlFor="void-invoice-alga-only" className="flex items-start gap-2 text-sm">
+                      <input
+                        id="void-invoice-alga-only"
+                        type="checkbox"
+                        className="mt-1"
+                        checked={voidAlgaOnly}
+                        onChange={(e) => setVoidAlgaOnly(e.target.checked)}
+                        disabled={voidLoading}
+                      />
+                      <span>
+                        {t('invoicePreview.voidDialog.algaOnly', {
+                          defaultValue: 'Void in AlgaPSA only (unlink from {{provider}})',
+                          provider: syncProviderLabel,
+                        })}
+                      </span>
+                    </label>
+                    {voidAlgaOnly && (
+                      <p className="text-xs text-muted-foreground" id="void-invoice-alga-only-warning">
+                        {t('invoicePreview.voidDialog.algaOnlyWarning', {
+                          defaultValue: 'The {{provider}} document is left exactly as it is and this invoice is unlinked from it, so AlgaPSA and {{provider}} will disagree about it.',
+                          provider: syncProviderLabel,
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {voidError && (
                   <Alert variant="destructive">
                     <AlertDescription className="text-sm">{voidError}</AlertDescription>
@@ -1109,21 +1244,28 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                   );
                 })}
               </div>
-              <div
-                style={{
-                  zoom: scale,
-                  width: `${baseInvoiceWidth}px`,
-                  transition: 'zoom 0.2s ease-out'
-                }}
-              >
-                <PaperInvoice templateAst={selectedTemplate?.templateAst ?? null}>
-                  <TemplateRenderer
-                    template={selectedTemplate}
-                    invoiceData={detailedInvoiceData}
-                    invoiceId={invoiceId}
-                  />
-                </PaperInvoice>
-              </div>
+              {/* The pages this invoice prints as: a layout with page breaks is read as the
+                  separate sheets it will be read on. The renderer falls back to the single
+                  roll (framed by PaperInvoice below) when the chunking pass cannot run. */}
+              <TemplateRenderer
+                template={selectedTemplate}
+                invoiceData={detailedInvoiceData}
+                invoiceId={invoiceId}
+                paginated
+                fallbackWrapper={(children) => (
+                  <div
+                    style={{
+                      zoom: scale,
+                      width: `${baseInvoiceWidth}px`,
+                      transition: 'zoom 0.2s ease-out'
+                    }}
+                  >
+                    <PaperInvoice templateAst={selectedTemplate?.templateAst ?? null}>
+                      {children}
+                    </PaperInvoice>
+                  </div>
+                )}
+              />
             </div>
 
             {creditApplied > 0 && (

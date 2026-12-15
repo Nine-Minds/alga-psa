@@ -3,11 +3,16 @@
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { getAuthorizedDocumentById } from '@alga-psa/shared/lib/documentAccess';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import type { IUser } from '@alga-psa/types';
+import { isDocumentFieldRedacted } from '@alga-psa/shared/lib/documentAuthorization';
 import { toCalendarDateString } from '@alga-psa/core';
 import { deriveClientContractStatus, getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTicketReadScope, type TicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
 import { resolveDocumentReadScope, type DocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { toClientSinceDate } from '../lib/clientSince';
@@ -351,6 +356,7 @@ function blockNoteBlockText(block: unknown): string {
 async function fetchNotes(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUser,
   notesDocumentId: string | null,
   legacyNotes: string | null,
 ): Promise<ClientPulseNotes> {
@@ -366,6 +372,11 @@ async function fetchNotes(
       : empty;
   };
   if (!notesDocumentId) return legacyPreview();
+
+  if (!await hasPermission(user, 'document', 'read', trx)) return empty;
+  const document = await getAuthorizedDocumentById(trx, tenant, user, notesDocumentId, () => resolveMeetingDocumentBrowserActor(user, tenant));
+  // A denied or redacted document must not reveal its preview or a legacy copy.
+  if (!document || isDocumentFieldRedacted(document, 'content')) return empty;
 
   const contentRow = await trx('document_block_content')
     .where({ tenant, document_id: notesDocumentId })
@@ -439,6 +450,7 @@ async function fetchRecord(
   ]);
 
   return {
+    clientName: clientRow.client_name ?? null,
     url: clientRow.url ?? null,
     accountManagerName: formatUserName(clientRow),
     defaultContactName: defaultContact?.full_name ?? null,
@@ -1153,6 +1165,13 @@ export const getClientPulse = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+    // Client scope gate: runs before any client, child or section query. An out-of-scope client is
+    // indistinguishable from a missing one; a failure here propagates, so no data is served.
+    const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    if (!(await clientScope.permits('client', clientId))) {
+      throw new Error('Client not found');
+    }
+
     const clientRow = await trx('clients as c')
       .leftJoin('users as u', function joinAccountManager() {
         this.on('c.account_manager_id', '=', 'u.user_id').andOn('c.tenant', '=', 'u.tenant');
@@ -1160,6 +1179,7 @@ export const getClientPulse = withAuth(async (
       .where({ 'c.tenant': tenant, 'c.client_id': clientId })
       .select(
         'c.client_id',
+        'c.client_name',
         'c.created_at',
         'c.client_since',
         'c.url',
@@ -1191,7 +1211,7 @@ export const getClientPulse = withAuth(async (
       fetchPeople(trx, tenant, clientId, defaultContactId),
       fetchLocations(trx, tenant, clientId, canReadAssets),
       fetchRecord(trx, tenant, clientRow, defaultContactId),
-      fetchNotes(trx, tenant, clientRow.notes_document_id ?? null, clientRow.notes ?? null),
+      fetchNotes(trx, tenant, user, clientRow.notes_document_id ?? null, clientRow.notes ?? null),
     ]);
 
     // Each optional section degrades on its own (see optionalSection): one

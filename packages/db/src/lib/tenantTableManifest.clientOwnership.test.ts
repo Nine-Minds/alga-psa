@@ -157,6 +157,20 @@ describe('client ownership in the manifest', () => {
     expect(tenantClientKeyedTables()).toContain('user_client_portfolios');
   });
 
+  it('tracks stock_locations.client_id with its enforced client foreign key', () => {
+    expect(tenantClientOwnership('stock_locations')).toEqual({ by: 'column', column: 'client_id' });
+    expect(tenantClientColumns()).toContainEqual({ table: 'stock_locations', column: 'client_id', owned: true });
+    expect(tenantClientKeyedTables()).toContain('stock_locations');
+    expect(clientOwnershipViolations(TENANT_TABLE_MANIFEST, TENANT_TABLE_FOREIGN_KEYS)).toEqual([]);
+
+    const withoutStockLocationsClientKey = TENANT_TABLE_FOREIGN_KEYS.filter(
+      key => !(key.child === 'stock_locations' && key.parent === 'clients'),
+    );
+    expect(clientOwnershipViolations(TENANT_TABLE_MANIFEST, withoutStockLocationsClientKey)).toEqual([
+      'stock_locations.clientKeyed: no foreign key stock_locations.client_id -> clients; fix the declaration or mark it enforced: false',
+    ]);
+  });
+
   it('names the client columns that are not client_id', () => {
     expect(tenantClientOwnership('contracts')).toEqual({ by: 'column', column: 'owner_client_id' });
     expect(tenantClientOwnership('purchase_orders')).toEqual({ by: 'column', column: 'drop_ship_client_id' });

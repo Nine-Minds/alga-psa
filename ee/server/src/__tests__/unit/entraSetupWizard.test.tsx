@@ -352,6 +352,7 @@ describe('EntraSetupWizard', () => {
     expect(document.getElementById('entra-connection-method-reassurance')?.textContent).toContain(
       'review the permission prompt'
     );
+    expect(document.getElementById('entra-connection-method-blocked')).toBeNull();
     fireEvent.click(document.getElementById('entra-connection-method-continue') as HTMLButtonElement);
 
     const dialog = document.getElementById('entra-direct-consent-dialog');
@@ -370,6 +371,21 @@ describe('EntraSetupWizard', () => {
       writable: true,
       value: realLocation,
     });
+  });
+
+  it('says why Direct cannot continue until an app registration is chosen', async () => {
+    renderWizard(statusOf());
+
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    await waitFor(() => expect(document.getElementById('entra-app-registration-empty')).not.toBeNull());
+
+    const continueButton = document.getElementById('entra-connection-method-continue') as HTMLButtonElement;
+    expect(continueButton.disabled).toBe(true);
+    expect(document.getElementById('entra-connection-method-blocked')?.textContent).toContain(
+      'Add or select a Microsoft app registration above'
+    );
+    expect(continueButton.getAttribute('aria-describedby')).toBe('entra-connection-method-blocked');
+    expect(document.getElementById('entra-connection-method-reassurance')).toBeNull();
   });
 
   it('opens the CIPP dialog rather than redirecting when CIPP is chosen', () => {
