@@ -504,7 +504,7 @@
   {
     "id": "F062",
     "description": "Client portal My equipment page lists directly and effectively held assets (including MSP-owned loaners checked out to the contact), license seats and accessories with due dates and acceptance state; client-scope users also see location- and client-held items",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H1"
     ]
@@ -512,7 +512,7 @@
   {
     "id": "F063",
     "description": "Client portal shows pending acceptances with Accept / Decline for the signed-in contact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H2",
       "FR-D D4"

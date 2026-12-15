@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ui/lib/cookies', () => ({
   getPreferenceWithFallback: (_k: string, d: string) => d,
   savePreference: () => {},
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => ({ enabled: false, loading: false, error: null }) }));
 vi.mock('./ClientPortalExtensionsNav', () => ({ ClientPortalExtensionsNav: () => null }));
 
 const base = {
