@@ -4122,6 +4122,14 @@
       "fetchRoles": "Rollen konnten nicht abgerufen werden",
       "fetchRolePermissions": "Rollenberechtigungen konnten nicht abgerufen werden",
       "savePermissions": "Berechtigungen konnten nicht gespeichert werden"
+    },
+    "resources": {
+      "client_report": "Kundenberichte"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Den Bereich Berichte im Kundenportal anzeigen"
+      }
     }
   },
   "sla": {

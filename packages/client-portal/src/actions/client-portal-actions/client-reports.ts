@@ -166,8 +166,8 @@ export const getClientPortalServiceSummary = withAuth(async (
     } else {
       sections.push('tickets');
       include('sla', featureSettings.serviceSummarySlaEnabled, 'setting');
-      // Every rating is attached to a ticket, so satisfaction follows exactly
-      // the gate the ticket figures do.
+      // The builder limits portal satisfaction to ticket surveys; project
+      // surveys have separate visibility and are not part of this aggregate.
       sections.push('csat');
     }
 

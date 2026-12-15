@@ -1273,7 +1273,7 @@
         "totalHours": "⟦Ŧȯŧȧŀ ħȯŭřş⟧",
         "billableHours": "⟦Ɓīŀŀȧƀŀḗ ħȯŭřş⟧",
         "projectsOpen": "⟦Ȯƥḗƞ ƥřȯĵḗƈŧş⟧",
-        "projectsCompleted": "⟦Ƈȯḿƥŀḗŧḗḓ īƞ ƥḗřīȯḓ⟧",
+        "projectsCompleted": "⟦Ƈŀȯşḗḓ ƥřȯĵḗƈŧş ḓŭḗ īƞ ƥḗřīȯḓ⟧",
         "csatPeriod": "⟦Ȧṽḗřȧɠḗ řȧŧīƞɠ⟧",
         "csatResponses": "⟦Řḗşƥȯƞşḗş⟧",
         "csatAllTime": "⟦Ȧŀŀ-ŧīḿḗ ȧṽḗřȧɠḗ⟧"
@@ -1291,7 +1291,7 @@
       "description": "⟦Şŭƥƥȯřŧ, şḗřṽīƈḗ ŀḗṽḗŀş, ħȯŭřş ȧƞḓ ƥřȯĵḗƈŧş ƒȯř ẏȯŭř ȧƈƈȯŭƞŧ.⟧",
       "noStatus": "⟦Ƞȯ şŧȧŧŭş⟧",
       "rollover": "⟦Řȯŀŀḗḓ ȯṽḗř: {{hours}}⟧",
-      "completedInPeriod": "⟦Ƈȯḿƥŀḗŧḗḓ īƞ ƥḗřīȯḓ⟧"
+      "completedInPeriod": "⟦Ƈŀȯşḗḓ, ḓŭḗ īƞ ƥḗřīȯḓ⟧"
     },
     "actions": {
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧"

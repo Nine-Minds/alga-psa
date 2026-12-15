@@ -13,7 +13,7 @@
  */
 
 import type { Knex } from 'knex';
-import { tenantDb, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import {
   applyTicketVisibilityFilter,
   type TicketVisibilityScope,
@@ -123,6 +123,7 @@ export interface ClientServiceSummaryProjectRow {
   statusName: string;
   startDate: string | null;
   endDate: string | null;
+  /** Closed now with a planned deadline in the period; NOT a completion date. */
   completedInPeriod: boolean;
   /** Detail only: hours logged against the project's tasks, and its budget. */
   actualHours: number | null;
@@ -132,6 +133,7 @@ export interface ClientServiceSummaryProjectRow {
 
 export interface ClientServiceSummaryProjects {
   open: number;
+  /** Closed now with a planned deadline in the period; NOT completion history. */
   completedInPeriod: number;
   rows: ClientServiceSummaryProjectRow[];
 }
@@ -298,7 +300,7 @@ export async function buildClientServiceSummary(
   const visibility = options.ticketVisibility;
   // Billing periods use the tenant's calendar, just like the portal balance card.
   const balanceDay = wanted.has('buckets')
-    ? localDateForInstant(new Date(), await resolveEffectiveTimeZone(conn, tenant)).toString()
+    ? (await resolveTenantToday(conn, tenant)).toString()
     : undefined;
 
   // Boards the viewer may read, or null for "every board". The ticket queries
@@ -330,7 +332,7 @@ export async function buildClientServiceSummary(
       ? buildProjects(conn, scopedDb, clientId, bounds, options.detail)
       : Promise.resolve(null),
     wanted.has('csat')
-      ? buildCsat(conn, tenant, clientId, bounds, visibleBoardIds)
+      ? buildCsat(conn, tenant, clientId, bounds, visibleBoardIds, Boolean(visibility))
       : Promise.resolve(null),
   ]);
 
@@ -620,18 +622,17 @@ async function buildProjects(
 
   const [countRows, projectRows] = (await Promise.all([countsQuery, rowsQuery])) as [any[], any[]];
 
-  // A project counts as finished inside the window when its status is a closed
-  // one and the end date it carries falls in the window. Projects have no
-  // completed_at column, so the end date is the only date that can say when.
+  // end_date is a planned deadline, not a completion timestamp. Without stored
+  // completion transitions we can only report closed projects due in the window.
+  // Every surface/export labels this explicitly; it is not completion history.
   const isClosedRow = (row: any): boolean => row.is_closed === true || row.is_closed === 'true';
-  const completedInWindow = (row: any): boolean => {
+  const closedWithDeadlineInWindow = (row: any): boolean => {
     const endDay = toDayString(row.end_date);
     return Boolean(isClosedRow(row) && endDay && endDay >= bounds.fromDay && endDay <= bounds.toDay);
   };
 
   const rows: ClientServiceSummaryProjectRow[] = projectRows.map((row) => {
     const endDay = toDayString(row.end_date);
-    const isClosed = isClosedRow(row);
     return {
       projectId: row.project_id,
       projectNumber: row.project_number || '',
@@ -639,7 +640,7 @@ async function buildProjects(
       statusName: row.status_name || '',
       startDate: toDayString(row.start_date),
       endDate: endDay,
-      completedInPeriod: completedInWindow(row),
+      completedInPeriod: closedWithDeadlineInWindow(row),
       actualHours: null,
       budgetedHours: detail ? minutesToHours(row.budgeted_minutes) : null,
       estimatedHours: null,
@@ -693,7 +694,7 @@ async function buildProjects(
 
   return {
     open: countRows.filter((row) => !isClosedRow(row)).length,
-    completedInPeriod: countRows.filter((row) => completedInWindow(row)).length,
+    completedInPeriod: countRows.filter((row) => closedWithDeadlineInWindow(row)).length,
     rows,
   };
 }
@@ -704,15 +705,16 @@ async function buildCsat(
   clientId: string,
   bounds: ClientServiceSummaryWindowBounds,
   visibleBoardIds: string[] | null,
+  ticketSubjectsOnly: boolean,
 ): Promise<ClientServiceSummaryCsat> {
-  // Every rating hangs off a ticket, so a portal viewer's satisfaction figure
-  // covers the boards they may read and nothing else.
+  // MSP aggregates include project surveys. Portal aggregates are ticket-only
+  // because their permission and visibility gates authorize ticket subjects.
   const summary = await queryClientSurveyPeriodSummary(
     conn as Knex,
     tenant,
     clientId,
     { from: bounds.from, to: bounds.to, endExclusive: true },
-    { boardIds: visibleBoardIds },
+    { boardIds: visibleBoardIds, ticketSubjectsOnly },
   );
 
   return {

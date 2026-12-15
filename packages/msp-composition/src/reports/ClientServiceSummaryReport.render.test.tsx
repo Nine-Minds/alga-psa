@@ -156,6 +156,8 @@ describe('Client Service Summary (MSP) rendering', () => {
     expect(screen.getAllByText('Yellow Brick Road').length).toBeGreaterThan(0);
     expect(screen.getAllByText('4.6 / 5').length).toBeGreaterThan(0);
     // The ticket detail table only exists in the print variant.
+    expect(screen.getAllByText('Closed projects due in period').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Completed in period')).toBeNull();
     expect(screen.getAllByText('Scarecrow cannot print').length).toBeGreaterThan(0);
     expect(getClientServiceSummaryReport).toHaveBeenCalledWith('client-a', 90);
     // No picker when the client is fixed.

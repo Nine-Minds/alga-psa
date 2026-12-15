@@ -448,20 +448,22 @@ const SurveyAnalyticsService = {
    * rides along so a single quiet quarter is readable against the history.
    *
    * `submitted_at` bounds the responses (when the client answered), while the
-   * response rate counts the invitations *sent* in the same window, matching
-   * the dashboard's invitation-based rate.
+   * response rate counts answers received by period end to invitations *sent*
+   * in the window. Late replies to older invitations affect only response counts.
    *
    * `boardIds` narrows every figure to ratings given on tickets of those
    * boards. The client portal passes the boards a contact's visibility group
    * exposes, so the satisfaction number a client reads covers exactly the
-   * tickets they may see; omit it (or pass null) for the MSP's client-wide view.
+   * tickets they may see. `ticketSubjectsOnly` excludes project surveys even
+   * when every board is visible; the portal must enable it. Omit both options
+   * for the MSP's client-wide view.
    */
   async getClientPeriodSummary(
     knex: Knex,
     tenantId: string,
     clientId: string,
     period: { from: Date; to: Date; endExclusive?: boolean },
-    options: { boardIds?: string[] | null } = {}
+    options: { boardIds?: string[] | null; ticketSubjectsOnly?: boolean } = {}
   ): Promise<SurveyClientPeriodSummary> {
     return queryClientSurveyPeriodSummary(knex, tenantId, clientId, period, options);
   },

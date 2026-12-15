@@ -4122,6 +4122,14 @@
       "fetchRoles": "Failed to fetch roles",
       "fetchRolePermissions": "Failed to fetch role permissions",
       "savePermissions": "Failed to save permissions"
+    },
+    "resources": {
+      "client_report": "Client reports"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "See the Reports section in the client portal"
+      }
     }
   },
   "sla": {

@@ -168,7 +168,7 @@ function SummaryBody({
   if (report.includedSections.includes('projects') && report.projects) {
     printMetrics.push(
       { label: t('reportsPage.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' }), value: report.projects.open },
-      { label: t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Completed in period' }), value: report.projects.completedInPeriod },
+      { label: t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' }), value: report.projects.completedInPeriod },
     );
   }
   if (report.includedSections.includes('csat') && report.csat) {
@@ -198,8 +198,8 @@ function SummaryBody({
     { key: 'name', header: t('reportsPage.serviceSummary.table.project', { defaultValue: 'Project' }), render: (row) => row.projectName },
     { key: 'status', header: t('reportsPage.serviceSummary.table.status', { defaultValue: 'Status' }), render: (row) => row.statusName || t('reportsPage.serviceSummary.table.noStatus', { defaultValue: 'No status' }) },
     { key: 'start', header: t('reportsPage.serviceSummary.table.start', { defaultValue: 'Start' }), render: (row) => (row.startDate ? formatCalendarDate(row.startDate) : dash) },
-    { key: 'completed', header: t('reportsPage.serviceSummary.table.completedInPeriod', { defaultValue: 'Completed in period' }), render: (row) => row.completedInPeriod ? t('reportsPage.serviceSummary.table.yes', { defaultValue: 'Yes' }) : t('reportsPage.serviceSummary.table.no', { defaultValue: 'No' }) },
-    { key: 'end', header: t('reportsPage.serviceSummary.table.end', { defaultValue: 'End' }), render: (row) => (row.endDate ? formatCalendarDate(row.endDate) : dash) },
+    { key: 'completed', header: t('reportsPage.serviceSummary.table.completedInPeriod', { defaultValue: 'Closed, due in period' }), render: (row) => row.completedInPeriod ? t('reportsPage.serviceSummary.table.yes', { defaultValue: 'Yes' }) : t('reportsPage.serviceSummary.table.no', { defaultValue: 'No' }) },
+    { key: 'end', header: t('reportsPage.serviceSummary.table.end', { defaultValue: 'Deadline' }), render: (row) => (row.endDate ? formatCalendarDate(row.endDate) : dash) },
     {
       key: 'hours',
       header: t('reportsPage.serviceSummary.table.hoursVsBudget', { defaultValue: 'Hours / budget' }),
@@ -312,7 +312,7 @@ function SummaryBody({
           <SectionCard title={t('reportsPage.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
             <div className="grid gap-3 md:grid-cols-2">
               <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
-              <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Completed in period' })} value={report.projects.completedInPeriod} />
+              <MetricCard label={t('reportsPage.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' })} value={report.projects.completedInPeriod} />
             </div>
             <ul className="mt-3 space-y-1">
               {report.projects.rows.length === 0 ? (

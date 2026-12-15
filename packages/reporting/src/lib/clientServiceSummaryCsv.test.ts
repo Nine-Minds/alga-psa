@@ -52,3 +52,12 @@ it('preserves the current-balance qualification in both exports', () => {
     expect(csv).toContain('Current balances as of localized(2026-12-15); not historical balances for the selected period.');
   }
 });
+
+it('labels the project deadline measure honestly in both exports', () => {
+  for (const audience of ['portal', 'msp'] as const) {
+    const csv = toCsv(buildClientServiceSummaryCsv(report, audience, t, day));
+    expect(csv).toContain('Closed projects due in period');
+    expect(csv).toContain('Deadline');
+    expect(csv).not.toContain('Completed in period');
+  }
+});

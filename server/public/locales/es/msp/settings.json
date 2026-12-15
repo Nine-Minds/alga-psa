@@ -4122,6 +4122,14 @@
       "fetchRoles": "No se pudieron obtener los roles",
       "fetchRolePermissions": "No se pudieron obtener los permisos del rol",
       "savePermissions": "No se pudieron guardar los permisos"
+    },
+    "resources": {
+      "client_report": "Informes de clientes"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Ver la sección Informes en el portal de clientes"
+      }
     }
   },
   "sla": {

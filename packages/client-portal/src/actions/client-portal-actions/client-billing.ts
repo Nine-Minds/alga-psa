@@ -3,8 +3,8 @@
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal billing actions intentionally compose billing feature APIs for end-user self-service flows. */
 
 import { recordQuoteLifecycleTransition } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
-import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { enqueueImmediateJob, toCalendarDateString, toCalendarDateStringInTimeZone } from '@alga-psa/core';
+import { getConnection, createTenantKnex, withTransaction, tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { enqueueImmediateJob, toCalendarDateString } from '@alga-psa/core';
 import { buildDocumentFileName } from '@alga-psa/core/fileNames';
 import { Knex } from 'knex';
 import {
@@ -1429,9 +1429,8 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       // "Today" for the expiring-soon badge is the TENANT's calendar date (same
       // invariant as auto-expiration / the burn engine): the badge must be
       // worker-independent, so a UTC server cannot shift a Berlin tenant's
-      // "expires in N days". resolveEffectiveTimeZone falls back to UTC.
-      const timeZone = await resolveEffectiveTimeZone(trx, tenant);
-      const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
+      // "expires in N days". The report and bucket card share this resolution.
+      const today = (await resolveTenantToday(trx, tenant)).toString();
       const rows = await queryClientHourBlockBalances(trx, tenant, clientId, today);
 
       return rows.map((row: Record<string, unknown>) => {

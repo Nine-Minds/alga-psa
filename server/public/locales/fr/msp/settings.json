@@ -4122,6 +4122,14 @@
       "fetchRoles": "Impossible de récupérer les rôles",
       "fetchRolePermissions": "Impossible de récupérer les autorisations du rôle",
       "savePermissions": "Impossible d’enregistrer les autorisations"
+    },
+    "resources": {
+      "client_report": "Rapports clients"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Voir la section Rapports dans le portail client"
+      }
     }
   },
   "sla": {

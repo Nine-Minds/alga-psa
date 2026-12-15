@@ -1273,7 +1273,7 @@
         "totalHours": "Totaal aantal uren",
         "billableHours": "Factureerbare uren",
         "projectsOpen": "Open projecten",
-        "projectsCompleted": "Afgerond in de periode",
+        "projectsCompleted": "Gesloten projecten met deadline in de periode",
         "csatPeriod": "Gemiddelde beoordeling",
         "csatResponses": "Reacties",
         "csatAllTime": "Gemiddelde aller tijden"
@@ -1291,7 +1291,7 @@
       "description": "Ondersteuning, serviceniveaus, uren en projecten voor uw account.",
       "noStatus": "Geen status",
       "rollover": "Overgedragen: {{hours}}",
-      "completedInPeriod": "Voltooid in de periode"
+      "completedInPeriod": "Gesloten, deadline in de periode"
     },
     "actions": {
       "exportCsv": "CSV exporteren"

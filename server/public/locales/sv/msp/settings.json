@@ -4122,6 +4122,14 @@
       "fetchRoles": "Det gick inte att hämta rollerna",
       "fetchRolePermissions": "Det gick inte att hämta rollbehörigheterna",
       "savePermissions": "Det gick inte att spara behörigheterna"
+    },
+    "resources": {
+      "client_report": "Kundrapporter"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Visa avsnittet Rapporter i kundportalen"
+      }
     }
   },
   "sla": {

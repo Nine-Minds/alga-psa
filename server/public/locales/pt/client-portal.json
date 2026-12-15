@@ -1273,7 +1273,7 @@
         "totalHours": "Horas totais",
         "billableHours": "Horas faturáveis",
         "projectsOpen": "Projetos abertos",
-        "projectsCompleted": "Concluídos no período",
+        "projectsCompleted": "Projetos fechados com prazo no período",
         "csatPeriod": "Avaliação média",
         "csatResponses": "Respostas",
         "csatAllTime": "Média histórica"
@@ -1291,7 +1291,7 @@
       "description": "Suporte, níveis de serviço, horas e projetos da sua conta.",
       "noStatus": "Sem estado",
       "rollover": "Transitadas: {{hours}}",
-      "completedInPeriod": "Concluído no período"
+      "completedInPeriod": "Fechado, prazo no período"
     },
     "actions": {
       "exportCsv": "Exportar CSV"

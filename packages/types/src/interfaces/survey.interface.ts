@@ -123,6 +123,7 @@ export interface SurveyClientPeriodSummary {
   periodAverageRating: number | null;
   periodResponseCount: number;
   periodInvitationCount: number;
+  /** Invitations sent in the period that were answered by its end, as a percentage. */
   periodResponseRate: number | null;
   allTimeAverageRating: number | null;
   allTimeResponseCount: number;

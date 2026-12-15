@@ -68,6 +68,13 @@ interface RolePermissionRow {
 
 export default function PermissionsMatrix() {
   const { t } = useTranslation('msp/settings');
+  const resourceLabel = useCallback((resource: string) => resource === 'client_report'
+    ? t('permissions.resources.client_report', { defaultValue: 'Client reports' })
+    : resource.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), [t]);
+  const permissionDescription = (permission: IPermission) =>
+    permission.resource === 'client_report' && permission.action === 'read'
+      ? t('permissions.descriptions.client_report.read', { defaultValue: 'See the Reports section in the client portal' })
+      : permission.description;
   // Fetchers read the latest translator through a ref so a new `t` (namespace load,
   // language switch) never re-triggers them and reset the saved-permission baseline.
   const tRef = useRef(t);
@@ -202,10 +209,10 @@ export default function PermissionsMatrix() {
       { value: 'all', label: t('permissions.filters.allResources', { defaultValue: 'All Resources' }) },
       ...sortedResources.map(resource => ({
         value: resource,
-        label: resource.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+        label: resourceLabel(resource)
       }))
     ];
-  }, [filteredPermissions]);
+  }, [filteredPermissions, resourceLabel, t]);
 
   // Create permission rows (one per resource)
   const permissionRows = useMemo((): PermissionRow[] => {
@@ -513,7 +520,7 @@ export default function PermissionsMatrix() {
 
     if (permission.description) {
       return (
-        <Tooltip content={permission.description}>
+        <Tooltip content={permissionDescription(permission)}>
           <div className="inline-block">
             {checkbox}
           </div>
@@ -547,7 +554,7 @@ export default function PermissionsMatrix() {
 
     if (permission.description) {
       return (
-        <Tooltip content={permission.description}>
+        <Tooltip content={permissionDescription(permission)}>
           <div className="inline-block">
             {checkbox}
           </div>
@@ -566,7 +573,7 @@ export default function PermissionsMatrix() {
       width: '30%',
       render: (value: string) => (
         <span className="font-medium capitalize">
-          {value.replace(/_/g, ' ')}
+          {resourceLabel(value)}
         </span>
       )
     },
@@ -805,7 +812,7 @@ export default function PermissionsMatrix() {
         {/* Stats */}
         <div className="text-sm text-gray-600">
           {viewType === 'empty' ? t('permissions.stats.empty', { defaultValue: 'Select a role or resource to view permissions' }) :
-           viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: selectedResource }) :
+           viewType === 'all-roles-specific-resource' ? t('permissions.stats.rolesForResource', { defaultValue: '{{count}} roles for {{resource}}', count: tableData.length, resource: resourceLabel(selectedResource) }) :
            t('permissions.stats.resourcesAndPermissions', { defaultValue: '{{count}} resources • {{assigned}}/{{total}} permissions', count: tableData.length, assigned: stats.assigned, total: stats.total })}
         </div>
 

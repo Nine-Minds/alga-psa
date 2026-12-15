@@ -8,13 +8,14 @@ export async function queryClientSurveyPeriodSummary(
     tenantId: string,
     clientId: string,
     period: { from: Date; to: Date; endExclusive?: boolean },
-    options: { boardIds?: string[] | null } = {}
+    options: { boardIds?: string[] | null; ticketSubjectsOnly?: boolean } = {}
   ): Promise<SurveyClientPeriodSummary> {
     const db = tenantDb(knex, tenantId);
-    const { boardIds } = options;
-    // Every rating and invitation hangs off a ticket (both columns are NOT
-    // NULL), so restricting the ticket is enough to restrict the rating.
+    const { boardIds, ticketSubjectsOnly } = options;
+    // Portal satisfaction is authorized through tickets. Project surveys have
+    // a null ticket_id and must stay excluded even when every board is visible.
     const onVisibleBoards = (query: Knex.QueryBuilder, ticketColumn: string): Knex.QueryBuilder => {
+      if (ticketSubjectsOnly) query.whereNotNull(ticketColumn);
       if (!boardIds) return query;
       return query.whereIn(
         ticketColumn,
@@ -41,7 +42,16 @@ export async function queryClientSurveyPeriodSummary(
           .andWhere('si.sent_at', period.endExclusive ? '<' : '<=', period.to),
         'si.ticket_id'
       )
-        .count<{ count: string }>('si.invitation_id as count')
+        .select(
+          knex.raw('COUNT(si.invitation_id) as count'),
+          // The submission writer stamps these fields atomically with the
+          // response. Count answers to this invitation cohort as of period end,
+          // independently of the submitted-in-period response count above.
+          knex.raw(
+            `COUNT(*) FILTER (WHERE si.responded = true AND si.responded_at ${period.endExclusive ? '<' : '<='} ?) as responded_count`,
+            [period.to],
+          ),
+        )
         .first(),
       onVisibleBoards(
         db.table<any>(`survey_responses as sr`).where({ 'sr.client_id': clientId }),
@@ -64,7 +74,7 @@ export async function queryClientSurveyPeriodSummary(
       periodInvitationCount,
       periodResponseRate:
         periodInvitationCount > 0
-          ? Number(((periodResponseCount / periodInvitationCount) * 100).toFixed(2))
+          ? Number(((toNumber(periodInvitationsRow?.responded_count) / periodInvitationCount) * 100).toFixed(2))
           : null,
       allTimeAverageRating: toNullableNumber(allTimeAverageRow?.average_rating),
       allTimeResponseCount: toNumber(allTimeAverageRow?.response_count),

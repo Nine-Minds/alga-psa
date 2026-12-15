@@ -73,9 +73,9 @@ export function buildClientServiceSummaryCsv(
     const projects = report.projects!;
     add('projects', 'Projects', metricHeaders, [
       [label('metrics.projectsOpen', 'Open projects'), projects.open],
-      [label('metrics.projectsCompleted', 'Completed in period'), projects.completedInPeriod],
+      [label('metrics.projectsCompleted', 'Closed projects due in period'), projects.completedInPeriod],
     ]);
-    const headers = ['projectNumber', 'project', 'status', 'start', 'end', 'completedInPeriod'].map((key, i) => label(`table.${key}`, ['Project number', 'Project', 'Status', 'Start', 'End', 'Completed in period'][i]));
+    const headers = ['projectNumber', 'project', 'status', 'start', 'end', 'completedInPeriod'].map((key, i) => label(`table.${key}`, ['Project number', 'Project', 'Status', 'Start', 'Deadline', 'Closed, due in period'][i]));
     if (audience === 'msp') headers.push(label('table.actualHours', 'Hours logged'), label('table.budgetedHours', 'Budgeted hours'));
     add('projects', 'Projects', headers, projects.rows.map((row) => [
       row.projectNumber, row.projectName, status(row.statusName), day(row.startDate), day(row.endDate),

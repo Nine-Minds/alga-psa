@@ -4122,6 +4122,14 @@
       "fetchRoles": "Rollen konden niet worden opgehaald",
       "fetchRolePermissions": "Rolmachtigingen konden niet worden opgehaald",
       "savePermissions": "Machtigingen konden niet worden opgeslagen"
+    },
+    "resources": {
+      "client_report": "Klantrapporten"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "De sectie Rapporten in het klantportaal bekijken"
+      }
     }
   },
   "sla": {

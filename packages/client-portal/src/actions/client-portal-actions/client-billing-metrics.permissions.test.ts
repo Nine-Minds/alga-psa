@@ -14,6 +14,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
+  resolveTenantToday: async () => ({ toString: () => '2026-12-31' }),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),

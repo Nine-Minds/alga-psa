@@ -154,6 +154,8 @@ describe('client portal ServiceSummaryReport', () => {
     expect(screen.getByText('Hours by service')).toBeTruthy();
     expect(screen.getByText('Prepaid hours')).toBeTruthy();
     expect(screen.getByText('Projects')).toBeTruthy();
+    expect(screen.getAllByText('Closed projects due in period').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Completed in period')).toBeNull();
     expect(screen.getByText('Your feedback')).toBeTruthy();
     expect(screen.getByText('localized(2026-09-01) to localized(2026-11-30)')).toBeTruthy();
     expect(screen.getByText('Remote support')).toBeTruthy();

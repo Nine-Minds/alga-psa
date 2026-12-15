@@ -1273,7 +1273,7 @@
         "totalHours": "Totalt antal timmar",
         "billableHours": "Fakturerbara timmar",
         "projectsOpen": "Öppna projekt",
-        "projectsCompleted": "Avslutade under perioden",
+        "projectsCompleted": "Stängda projekt med slutdatum under perioden",
         "csatPeriod": "Genomsnittligt betyg",
         "csatResponses": "Svar",
         "csatAllTime": "Genomsnitt totalt"
@@ -1291,7 +1291,7 @@
       "description": "Support, servicenivåer, timmar och projekt för ditt konto.",
       "noStatus": "Ingen status",
       "rollover": "Överförda: {{hours}}",
-      "completedInPeriod": "Slutfört under perioden"
+      "completedInPeriod": "Stängt, slutdatum under perioden"
     },
     "actions": {
       "exportCsv": "Exportera CSV"

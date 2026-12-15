@@ -4122,6 +4122,14 @@
       "fetchRoles": "Rolle kon nie verkry word nie.",
       "fetchRolePermissions": "Roltoestemmings kon nie verkry word nie.",
       "savePermissions": "Toestemmings kon nie gestoor word nie."
+    },
+    "resources": {
+      "client_report": "Kliëntverslae"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Sien die Verslae-afdeling in die kliëntportaal"
+      }
     }
   },
   "sla": {

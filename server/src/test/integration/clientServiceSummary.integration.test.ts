@@ -775,6 +775,117 @@ describe('client service summary (real DB)', () => {
       } finally { await trx.rollback(); }
     }
 
+    it.each(['no project permission', 'contact-scoped projects'])(
+      'keeps project surveys out of portal CSAT with all boards visible and %s', async (scope) => {
+        await asPortalUser(scope === 'no project permission'
+          ? ['client_report:read', 'ticket:read']
+          : ['client_report:read', 'ticket:read', 'project:read']);
+        await setServiceSummaryEnabled(true);
+        await withReportTransaction(async (trx, report) => {
+          const tables = tenantDb(trx, tenantId);
+          await tables.table('boards').update({ client_portal_visible: true });
+          if (scope === 'contact-scoped projects') {
+            const groupId = randomUUID();
+            await tables.table('client_portal_visibility_groups').insert({
+              tenant: tenantId, group_id: groupId, client_id: clientA,
+              name: 'Ticket-wide project-restricted summary', ticket_scope: 'client', project_scope: 'contact',
+            });
+            await tables.table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: groupId, is_client_admin: false });
+            const boards = await tables.table('boards').select('board_id');
+            await tables.table('client_portal_visibility_group_boards').insert(boards.map((board: any) => ({
+              tenant: tenantId, group_id: groupId, board_id: board.board_id,
+            })));
+          }
+          const { getClientContactVisibilityContext } = await import('@alga-psa/authorization/portal/visibility.server');
+          const visibility = await getClientContactVisibilityContext(trx, tenantId, portalContactId);
+          if (scope === 'no project permission') expect(visibility.visibleBoardIds).toBeNull();
+          else expect(visibility.visibleBoardIds?.length).toBeGreaterThan(0);
+          mockDb = trx;
+          try {
+            const before = await getClientPortalServiceSummary(RANGE);
+            const mspBefore = await report();
+            const project = await tables.table('projects').where('client_id', clientA).first();
+            const response = await tables.table('survey_responses').where('client_id', clientA).first();
+            const invitation = await tables.table('survey_invitations').where('client_id', clientA).first();
+            const submittedAt = daysAgo(3);
+            await tables.table('survey_responses').insert({
+              ...response, response_id: randomUUID(), survey_token_hash: randomUUID(),
+              ticket_id: null, project_id: project.project_id, rating: 1, submitted_at: submittedAt,
+            });
+            await tables.table('survey_invitations').insert({
+              ...invitation, invitation_id: randomUUID(), survey_token_hash: randomUUID(),
+              ticket_id: null, project_id: project.project_id, sent_at: submittedAt, responded_at: submittedAt,
+            });
+            const portal = await getClientPortalServiceSummary(RANGE);
+            expect(portal.csat).not.toBeNull();
+            expect(portal.csat).toEqual(before.csat);
+            expect(portal.projects).toBeNull();
+            expect((await report()).csat.responseCount).toBe(mspBefore.csat.responseCount + 1);
+          } finally { mockDb = db; }
+        });
+      },
+    );
+
+    it('uses the sent-in-period invitation cohort for response rate, not late replies', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const invitation = await tables.table('survey_invitations').where('client_id', clientA).first();
+        const response = await tables.table('survey_responses').where('client_id', clientA).first();
+        await tables.table('survey_invitations').where('client_id', clientA).delete();
+        await tables.table('survey_responses').where('client_id', clientA).delete();
+        for (let i = 0; i < 2; i++) {
+          await tables.table('survey_invitations').insert({
+            ...invitation, invitation_id: randomUUID(), survey_token_hash: randomUUID(),
+            sent_at: daysAgo(60), responded: true, responded_at: daysAgo(3),
+          });
+          await tables.table('survey_responses').insert({
+            ...response, response_id: randomUUID(), survey_token_hash: randomUUID(), submitted_at: daysAgo(3),
+          });
+        }
+        const invitationId = randomUUID();
+        await tables.table('survey_invitations').insert({
+          ...invitation, invitation_id: invitationId, survey_token_hash: randomUUID(),
+          sent_at: daysAgo(5), responded: false, responded_at: null,
+        });
+        expect((await report()).csat).toMatchObject({ responseCount: 2, responseRate: 0 });
+        // An answer after the window must not rewrite that period's rate.
+        await tables.table('survey_invitations').where('invitation_id', invitationId)
+          .update({ responded: true, responded_at: new Date() });
+        expect((await report()).csat.responseRate).toBe(0);
+        await tables.table('survey_invitations').where('invitation_id', invitationId)
+          .update({ responded_at: daysAgo(2) });
+        expect((await report()).csat.responseRate).toBe(100);
+        await tables.table('survey_invitations').where('client_id', clientA).delete();
+        expect((await report()).csat).toMatchObject({ responseCount: 2, responseRate: null });
+      });
+    });
+
+    it('uses the same tenant day for summary and portal bucket balances at a month boundary', async () => {
+      await asPortalUser();
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('tenant_settings').update({ settings: JSON.stringify({ timezone: 'America/New_York' }) });
+        await tables.table('client_contracts').where('client_id', clientA).update({ start_date: '2026-12-01', end_date: '2026-12-31' });
+        await tables.table('bucket_usage').where('client_id', clientA).update({ period_start: '2026-12-01', period_end: '2026-12-31' });
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2027-01-01T02:00:00Z'));
+        mockDb = trx;
+        try {
+          const { getClientBucketUsage } = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing-metrics');
+          const summary = await report();
+          const card = await getClientBucketUsage();
+          expect(summary.bucketBalanceAsOf).toBe('2026-12-31');
+          expect(Array.isArray(card)).toBe(true);
+          expect(card).toHaveLength(1);
+          expect(summary.buckets[0]).toMatchObject({
+            usedHours: (card as any[])[0].hours_used,
+            remainingHours: (card as any[])[0].hours_remaining,
+            periodEnd: '2026-12-31',
+          });
+        } finally { vi.useRealTimers(); mockDb = db; }
+      });
+    });
+
     it('excludes next-midnight tickets, hours, ratings and invitations consistently', async () => {
       await withReportTransaction(async (trx, report) => {
         const before = await report();

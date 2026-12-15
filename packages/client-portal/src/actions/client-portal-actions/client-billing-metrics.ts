@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, withTransaction, tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { IUsageRecord } from '@alga-psa/types';
 import { toPlainDate, formatDateOnly } from '@alga-psa/core';
@@ -433,7 +433,7 @@ export const getClientBucketUsage = withAuth(async (user, { tenant }): Promise<C
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
-      const currentDate = new Date().toISOString().split('T')[0]; // Format as YYYY-MM-DD
+      const currentDate = (await resolveTenantToday(trx, tenant)).toString();
       console.log(`Fetching bucket usage for client client ${clientId} in tenant ${tenant} as of ${currentDate}`);
 
       // The pool query lives in @alga-psa/reporting so this card and the client

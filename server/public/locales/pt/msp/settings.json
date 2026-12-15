@@ -4122,6 +4122,14 @@
       "fetchRoles": "Não foi possível carregar as funções",
       "fetchRolePermissions": "Não foi possível carregar as permissões da função",
       "savePermissions": "Não foi possível salvar as permissões"
+    },
+    "resources": {
+      "client_report": "Relatórios de clientes"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Ver a secção Relatórios no portal do cliente"
+      }
     }
   },
   "sla": {

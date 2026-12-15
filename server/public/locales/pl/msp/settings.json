@@ -4142,6 +4142,14 @@
       "fetchRoles": "Nie udało się pobrać ról",
       "fetchRolePermissions": "Nie udało się pobrać uprawnień roli",
       "savePermissions": "Nie udało się zapisać uprawnień"
+    },
+    "resources": {
+      "client_report": "Raporty klientów"
+    },
+    "descriptions": {
+      "client_report": {
+        "read": "Wyświetlanie sekcji Raporty w portalu klienta"
+      }
     }
   },
   "sla": {

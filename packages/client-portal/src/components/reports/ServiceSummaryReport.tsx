@@ -298,7 +298,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
             <SummarySection title={t('reports.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
               <div className="grid gap-3 md:grid-cols-2">
                 <Metric label={t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
-                <Metric label={t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Completed in period' })} value={report.projects.completedInPeriod} />
+                <Metric label={t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Closed projects due in period' })} value={report.projects.completedInPeriod} />
               </div>
               <ul className="mt-3 space-y-1">
                 {report.projects.rows.length === 0 ? (
@@ -314,7 +314,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                       </span>
                       <span className="text-[rgb(var(--color-text-500))]">
                         {row.statusName || noStatus}
-                        {row.completedInPeriod ? ` · ${t('reports.serviceSummary.completedInPeriod', { defaultValue: 'Completed in period' })}` : ''}
+                        {row.completedInPeriod ? ` · ${t('reports.serviceSummary.completedInPeriod', { defaultValue: 'Closed, due in period' })}` : ''}
                         {row.startDate || row.endDate
                           ? ` · ${row.startDate ? formatCalendarDate(row.startDate) : dash} – ${row.endDate ? formatCalendarDate(row.endDate) : dash}`
                           : ''}
