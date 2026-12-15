@@ -328,7 +328,7 @@
     },
     "warrantyAging": {
       "asOf": "Oorblywende waarborgdekking op {{date}}",
-      "truncated": "Die {{count}} wat eerste verval, word gewys; die getalle hierbo sluit elke toestel in.",
+      "truncated": "Die {{count}} toestelle waarvan die waarborg eerste verval, word gewys; die getalle hierbo sluit elke toestel in.",
       "buckets": {
         "expired": "Verval",
         "d30": "Binne 30 dae",
@@ -342,7 +342,7 @@
         "withWarranty": "Toestelle met ’n waarborg",
         "expired": "Verval",
         "within90Days": "Reeds verval of verval binne 90 dae",
-        "clients": "Kliënte met dekking"
+        "clients": "Kliënte ingesluit"
       },
       "sections": {
         "buckets": "Toestelle volgens oorblywende tyd",
@@ -351,9 +351,9 @@
       "table": {
         "device": "Toestel",
         "type": "Tipe",
-        "serial": "Reeksnommer / etiket",
+        "serial": "Reeksnommer / bate-etiket",
         "location": "Ligging",
-        "expiry": "Waarborg eindig",
+        "expiry": "Waarborgeinddatum",
         "daysRemaining": "Oorblywende dae",
         "bucket": "Oorblywende tyd",
         "devices": "Toestelle"
