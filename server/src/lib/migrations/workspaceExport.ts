@@ -421,4 +421,3 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
 function timestamp(value: unknown): string | null {
   return value == null ? null : new Date(String(value)).toISOString();
 }
-
