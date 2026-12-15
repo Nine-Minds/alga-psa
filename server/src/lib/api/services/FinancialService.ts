@@ -131,7 +131,7 @@ import {
 } from '../../../interfaces/billing.interfaces';
 
 import { BillingEngine as BillingEngineClass } from '@alga-psa/billing/services';
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 
 /**
  * HATEOAS Link interface for API discoverability
@@ -2009,22 +2009,7 @@ export class FinancialService extends BaseService<ITransaction> {
   async getPaymentTerms(context?: ServiceContext): Promise<FinancialResponse<Array<{ id: string; name: string }>>> {
     const { knex, tenant } = await this.getKnex();
 
-    const hasPaymentTermsTable = await knex.schema.hasTable('payment_terms');
-    if (!hasPaymentTermsTable) {
-      return {
-        data: paymentTermOptions(),
-        links: []
-      };
-    }
-
-    const terms = await tenantDb(knex, tenant).unscoped(
-      'payment_terms',
-      'optional global payment terms reference table; clients store selected payment_terms as a column'
-    )
-      .select({ id: 'term_code', name: 'term_name' })
-      .where({ is_active: true })
-      .orderBy('sort_order', 'asc');
-
+    const terms = (await listPaymentTerms(knex, tenant)).map(({ id, name }) => ({ id, name }));
     return {
       data: terms,
       links: []

@@ -556,6 +556,7 @@ const TENANT_TABLE_METADATA = {
   tenant_email_settings: { scope: 'tenant' },
   tenant_email_templates: { scope: 'tenant' },
   tenant_time_period_settings: { scope: 'tenant' },
+  tenant_payment_terms: { scope: 'tenant' },
   tenant_reactivation_tokens: { scope: 'tenant' },
   tenant_secrets: { scope: 'tenant' },
   tenant_secrets_audit_log: { scope: 'tenant' },

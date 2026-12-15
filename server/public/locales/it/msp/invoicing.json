@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "La quantità deve essere maggiore di zero.",
       "NO_TAX_RATE": "Non è stata trovata un'aliquota fiscale attiva per {{region}} alla data {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Il servizio {{serviceId}} per questo sconto non è stato trovato.",
+      "INVALID_PAYMENT_TERM": "Questo termine di pagamento non è disponibile. Aggiorna la pagina e scegli un termine attivo.",
       "INVOICE_NUMBER_CONFLICT": "Questo numero di fattura è già in uso.",
       "PERMISSION_DENIED": "Non disponi dell'autorizzazione per creare o aggiornare questa fattura.",
       "UNEXPECTED": "Si è verificato un errore durante la generazione della fattura. Indica il riferimento {{ref}} quando contatti l'assistenza.",

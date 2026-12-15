@@ -56,6 +56,7 @@ export type {
   IntegrationHealthSeverity
 } from './integrationHealthActions';
 export {
+  getMappingPaymentTerms,
   getExternalEntityMappings,
   createExternalEntityMapping,
   createExternalEntityMappings,

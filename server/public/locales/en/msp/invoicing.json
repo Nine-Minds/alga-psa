@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
+      "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
       "PERMISSION_DENIED": "You do not have permission to create or update this invoice.",
       "UNEXPECTED": "Something went wrong generating the invoice. Quote reference {{ref}} when contacting support.",

@@ -1,3 +1,5 @@
+import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -1414,13 +1416,18 @@ async function convertQuoteToDraftInvoiceRecords(
     quote.client_id,
   );
   const delegatesTax = clientTaxSource === 'external';
+  const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
+  const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
+    issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
   await tenantScopedTable(knexOrTrx, tenant, 'invoices').insert({
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
-    invoice_date: quote.accepted_at || quote.quote_date || nowIso,
-    due_date: quote.accepted_at || quote.quote_date || nowIso,
+    invoice_date: issueDate,
+    ...invoiceTermSnapshot(terms),
+    billing_profile_id: terms.billingProfileId,
+    payment_method: terms.paymentMethod,
     subtotal: 0,
     tax: 0,
     total_amount: 0,

@@ -81,6 +81,67 @@ jobs:
     uses: ./.github/workflows/citus-migration-smoke.yml
     secrets: inherit
 
+  # Observe the first attempt only. Failed-job reruns can reuse earlier bundles.
+  # Neither shadow job participates in inventory, readiness or runner selection.
+  shadow-plan:
+    name: Predict integration and browser tests
+    needs: selection
+    if: needs.selection.outputs.should_run == 'true' && github.run_attempt == '1' && github.event_name != 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 32
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install the locked compiler for import analysis
+        run: |
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/impact" --ignore-scripts --no-audit --no-fund "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/impact/node_modules/typescript" node_modules/typescript
+      - name: Freeze plans from the candidate checkout
+        run: node scripts/regression-shadow.mjs plan
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-shadow-plan
+          path: test-results/regression-shadow/plan.json
+          if-no-files-found: error
+          retention-days: 30
+
+  shadow-score:
+    name: Compare integration and browser predictions
+    needs: [shadow-plan, integration, browser]
+    if: ${{ !cancelled() && github.run_attempt == '1' && needs.shadow-plan.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{regression-shadow-plan,server-integration-shard-*,workspace-db-evidence,fresh-install-playwright-community,fresh-install-playwright-enterprise}"
+          path: test-results/shadow-input
+          merge-multiple: false
+      - run: node scripts/regression-shadow.mjs score
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-shadow-comparison
+          path: test-results/regression-shadow/comparison.json
+          if-no-files-found: error
+          retention-days: 30
+
   inventory:
     name: Repository test inventory
     if: ${{ !cancelled() }}

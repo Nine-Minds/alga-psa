@@ -167,7 +167,12 @@
       "model": "Modello",
       "group": "Gruppo",
       "importSource": "Origine importazione",
-      "moreImportSources": "+{{count}} altri"
+      "moreImportSources": "+{{count}} altri",
+      "heldBy": "In carico a",
+      "heldVia": "Contatto effettivo: {{name}}",
+      "due": "Scadenza",
+      "noDueDate": "—",
+      "overdue": "Scaduto"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Nessun audit negli ultimi 90 giorni"
       },
       "sourceIdPlaceholder": "ID di origine",
-      "sourceIdLabel": "Filtra per ID di origine"
+      "sourceIdLabel": "Filtra per ID di origine",
+      "holderKind": {
+        "any": "Qualsiasi assegnatario"
+      },
+      "overdue": {
+        "any": "Qualsiasi scadenza",
+        "overdue": "Scaduto"
+      },
+      "acceptance": {
+        "any": "Qualsiasi accettazione"
+      }
     },
     "activeFilters": {
       "status": "Stato: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nome del cliente",
       "location": "posizione",
       "actions": "azioni",
-      "import_source": "origine importazione"
+      "import_source": "origine importazione",
+      "held_by": "In carico a",
+      "due": "Scadenza"
     },
     "print": {
       "title": "Asset",
@@ -290,7 +307,9 @@
         "assignContact": "Assegna a contatto",
         "addToGroup": "Aggiungi al gruppo",
         "printLabels": "Stampa etichette",
-        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta"
+        "printLabelsLimit": "Puoi stampare al massimo {{max}} etichette alla volta",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "actions": {
         "apply": "Applica",
@@ -299,7 +318,9 @@
         "deleting": "Eliminazione...",
         "updateLocation": "Aggiornamento posizione",
         "updateStatus": "Aggiornamento stato",
-        "assignContact": "Assegnazione"
+        "assignContact": "Assegnazione",
+        "checkOut": "Assegna in uscita",
+        "checkIn": "Riconsegna"
       },
       "deleteDialog": {
         "description": "Elimina {{count}} asset selezionati. Gli asset con dipendenze potrebbero essere ignorati.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Impossibile eliminare gli asset selezionati.",
         "updateLocationFailed": "Impossibile aggiornare le posizioni degli asset selezionati.",
         "updateStatusFailed": "Impossibile aggiornare gli asset selezionati.",
-        "assignFailed": "Impossibile assegnare gli asset selezionati."
+        "assignFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkOutFailed": "Impossibile assegnare gli asset selezionati.",
+        "checkInFailed": "Impossibile riconsegnare gli asset selezionati."
       },
       "locationDialog": {
         "clearLocation": "Rimuovi posizione",
@@ -336,6 +359,15 @@
         "title": "Aggiungi al gruppo",
         "description": "Aggiungi {{count}} asset selezionati a un gruppo di questo cliente oppure creane uno nuovo.",
         "newGroup": "Crea un nuovo gruppo"
+      },
+      "checkInNoneOpen": "Nessuno degli asset selezionati è assegnato.",
+      "checkOutDialog": {
+        "title": "Assegna gli asset selezionati",
+        "summary": "Assegna {{count}} asset selezionato/i a un unico assegnatario."
+      },
+      "checkInDialog": {
+        "title": "Riconsegna gli asset selezionati",
+        "message": "Riconsegna ogni asset selezionato con un'assegnazione aperta ({{count}} selezionati). Gli asset non assegnati vengono saltati."
       }
     }
   },
@@ -2967,6 +2999,51 @@
       "title": "Postazioni licenza",
       "checkedOut": "Assegnata il {{date}}",
       "expectedCheckin": "da riconsegnare il {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Catena di custodia",
+    "empty": "Nessuna attività di custodia registrata per questo asset.",
+    "loadError": "Impossibile caricare la catena di custodia.",
+    "showAll": "Mostra tutto ({{count}})",
+    "showLess": "Mostra meno",
+    "holder": "Detentore: {{name}}",
+    "location": "Posizione: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Da {{name}}",
+    "sources": {
+      "approval": "Approvazione",
+      "checkout": "Consegna in uso",
+      "acceptance": "Accettazione",
+      "receiving": "Ricezione",
+      "custody": "Custodia",
+      "delivery": "Consegna",
+      "staging": "Predisposizione"
+    },
+    "kinds": {
+      "checkout_requested": "Uscita richiesta",
+      "checkout_approved": "Uscita approvata",
+      "checkout_rejected": "Uscita rifiutata",
+      "checked_out": "Dato in uso",
+      "checked_in": "Restituito",
+      "checkin_requested": "Restituzione richiesta",
+      "acceptance_requested": "Accettazione richiesta",
+      "acceptance_accepted": "Accettazione confermata",
+      "acceptance_declined": "Accettazione rifiutata",
+      "acceptance_cancelled": "Richiesta di accettazione annullata",
+      "received": "Ricevuto in custodia",
+      "custody_opened": "Custodia aperta",
+      "custody_closed": "Custodia chiusa",
+      "custody_moved": "Spostato",
+      "custody_handed_off": "Passato di mano",
+      "custody_shipped": "Spedito",
+      "custody_returned": "Restituito",
+      "delivered": "Consegnato",
+      "deployed": "Distribuito",
+      "staging_reserved": "Riservato per la predisposizione del progetto",
+      "staging_staged": "Predisposto",
+      "staging_installed": "Installato dalla predisposizione",
+      "staging_released": "Rilasciato dalla predisposizione"
     }
   }
 }

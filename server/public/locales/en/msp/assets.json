@@ -167,7 +167,12 @@
       "model": "Model",
       "group": "Group",
       "importSource": "Import source",
-      "moreImportSources": "+{{count}} more"
+      "moreImportSources": "+{{count}} more",
+      "heldBy": "Held by",
+      "heldVia": "Effective contact: {{name}}",
+      "due": "Due",
+      "noDueDate": "—",
+      "overdue": "Overdue"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Not audited in 90 days"
       },
       "sourceIdPlaceholder": "Source ID",
-      "sourceIdLabel": "Filter by source ID"
+      "sourceIdLabel": "Filter by source ID",
+      "holderKind": {
+        "any": "Any holder"
+      },
+      "overdue": {
+        "any": "Any due date",
+        "overdue": "Overdue"
+      },
+      "acceptance": {
+        "any": "Any acceptance"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "client name",
       "location": "location",
       "actions": "actions",
-      "import_source": "import source"
+      "import_source": "import source",
+      "held_by": "Held by",
+      "due": "Due"
     },
     "print": {
       "title": "Assets",
@@ -290,7 +307,9 @@
         "assignContact": "Assign to contact",
         "addToGroup": "Add to group",
         "printLabels": "Print labels",
-        "printLabelsLimit": "You can print at most {{max}} labels at a time"
+        "printLabelsLimit": "You can print at most {{max}} labels at a time",
+        "checkOut": "Check out",
+        "checkIn": "Check in"
       },
       "actions": {
         "apply": "Apply",
@@ -299,7 +318,9 @@
         "deleting": "Deleting...",
         "updateLocation": "Location update",
         "updateStatus": "Status update",
-        "assignContact": "Assignment"
+        "assignContact": "Assignment",
+        "checkOut": "Check out",
+        "checkIn": "Check in"
       },
       "deleteDialog": {
         "description": "Delete {{count}} selected asset(s). Assets with dependencies may be skipped.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Unable to delete selected assets.",
         "updateLocationFailed": "Unable to update selected asset locations.",
         "updateStatusFailed": "Unable to update selected assets.",
-        "assignFailed": "Unable to assign selected assets."
+        "assignFailed": "Unable to assign selected assets.",
+        "checkOutFailed": "Unable to check out selected assets.",
+        "checkInFailed": "Unable to check in selected assets."
       },
       "locationDialog": {
         "clearLocation": "Clear location",
@@ -336,6 +359,15 @@
         "title": "Add to group",
         "description": "Add {{count}} selected asset(s) to one of this client’s groups, or create a new one.",
         "newGroup": "Create a new group"
+      },
+      "checkInNoneOpen": "None of the selected assets are checked out.",
+      "checkOutDialog": {
+        "title": "Check out selected assets",
+        "summary": "Check out {{count}} selected asset(s) to one holder."
+      },
+      "checkInDialog": {
+        "title": "Check in selected assets",
+        "message": "Check in every selected asset that has an open checkout ({{count}} selected). Assets that are not checked out are skipped."
       }
     }
   },
@@ -2967,6 +2999,51 @@
       "title": "License seats",
       "checkedOut": "Checked out {{date}}",
       "expectedCheckin": "due {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Chain of custody",
+    "empty": "No custody activity recorded for this asset yet.",
+    "loadError": "Unable to load the chain of custody.",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "holder": "Holder: {{name}}",
+    "location": "Location: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "By {{name}}",
+    "sources": {
+      "approval": "Approval",
+      "checkout": "Checkout",
+      "acceptance": "Acceptance",
+      "receiving": "Receiving",
+      "custody": "Custody",
+      "delivery": "Delivery",
+      "staging": "Staging"
+    },
+    "kinds": {
+      "checkout_requested": "Checkout requested",
+      "checkout_approved": "Checkout approved",
+      "checkout_rejected": "Checkout rejected",
+      "checked_out": "Checked out",
+      "checked_in": "Checked in",
+      "checkin_requested": "Check-in requested",
+      "acceptance_requested": "Acceptance requested",
+      "acceptance_accepted": "Acceptance accepted",
+      "acceptance_declined": "Acceptance declined",
+      "acceptance_cancelled": "Acceptance request cancelled",
+      "received": "Received into custody",
+      "custody_opened": "Custody opened",
+      "custody_closed": "Custody closed",
+      "custody_moved": "Moved",
+      "custody_handed_off": "Handed off",
+      "custody_shipped": "Shipped",
+      "custody_returned": "Returned",
+      "delivered": "Delivered",
+      "deployed": "Deployed",
+      "staging_reserved": "Reserved for project staging",
+      "staging_staged": "Staged",
+      "staging_installed": "Installed from staging",
+      "staging_released": "Released from staging"
     }
   }
 }

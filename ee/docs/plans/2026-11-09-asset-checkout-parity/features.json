@@ -177,7 +177,7 @@
   {
     "id": "F022",
     "description": "Asset list shows Held by (all holder kinds) and Due columns with filters for holder kind, overdue and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B5"
     ]
@@ -185,7 +185,7 @@
   {
     "id": "F023",
     "description": "Asset list bulk Check out and bulk Check in replace bulk Assign",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B6"
     ]
@@ -775,7 +775,7 @@
   {
     "id": "F095",
     "description": "Chain-of-custody read model merges checkouts, approvals, acceptance decisions, custody episodes and events, receiving, delivery and staging per asset, exposed at GET /api/v1/assets/{id}/custody-history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4"
     ]
@@ -783,7 +783,7 @@
   {
     "id": "F096",
     "description": "Asset detail shows the chain-of-custody timeline",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4",
       "UX / UI Notes"

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { isUnitOfMeasureCode } from '@alga-psa/core/unitOfMeasure';
 import { INVOICE_FIELD_POLICY } from './invoiceFieldPolicy';
 import type { InvoiceCreateField, InvoiceFieldRule, InvoiceUpdateField } from './invoiceFieldPolicy';
+import { paymentTermIdSchema, paymentTermRuleSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
 import {
   uuidSchema,
@@ -163,6 +164,11 @@ const baseInvoiceSchema = z.object({
   client_id: uuidSchema,
   invoice_date: invoiceDateSchema,
   due_date: dueDateSchema,
+  payment_term_id: paymentTermIdSchema.nullish(),
+  payment_term_name: z.string().nullish(),
+  payment_term_rule: paymentTermRuleSchema.nullish(),
+  payment_term_source: z.enum(['invoice', 'profile', 'client', 'tenant', 'system']).nullish(),
+  due_date_overridden: z.boolean().nullish(),
   payment_method: z.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),
   billing_profile_id: uuidSchema.nullable().optional(),
   subtotal: monetaryAmountSchema,
@@ -194,6 +200,7 @@ const createInvoiceShape = Object.fromEntries(
   (Object.entries(INVOICE_FIELD_POLICY) as [string, InvoiceFieldRule][])
     .filter(([key, rule]) => key === 'tenant' || (rule.create.kind === 'writable' || !!rule.createAllows))
     .flatMap(([key, rule]) => {
+      if (key === 'due_date') return [[key, dueDateSchema.optional()]];
       if (key === 'tenant') return [[key, uuidSchema.optional()]];
       if (key === 'items') return [[key, z.array(createInvoiceItemSchema).optional()]];
       const schema = (baseInvoiceShape as Record<string, z.ZodTypeAny>)[key];
@@ -233,7 +240,7 @@ const updateInvoiceFields = Object.fromEntries(
     .filter(([, rule]) => rule.update.kind === 'writable')
     .map(([key]) => [
       key,
-      key === 'tax_source'
+      key === 'due_date_overridden' ? z.literal(false) : key === 'tax_source'
         ? z.enum(['internal', 'external', 'pending_external']).optional()
         : key === 'items'
           ? z.array(createInvoiceItemSchema).optional()
@@ -246,6 +253,7 @@ const updateInvoiceSchema = z.object(updateInvoiceFields).strict();
 
 // Invoice response schema
 const invoiceResponseSchema = baseInvoiceSchema.merge(baseEntitySchema).extend({
+  due_date: dueDateSchema.nullable(),
   invoice_charges: z.array(invoiceItemResponseSchema).optional(),
   invoice_items: z.array(invoiceItemResponseSchema).optional(),
 });
@@ -281,6 +289,11 @@ const invoiceViewModelSchema = z.object({
   tax: z.number(),
   total: z.number(),
   total_amount: z.number(),
+  payment_term_id: baseInvoiceShape.payment_term_id,
+  payment_term_name: baseInvoiceShape.payment_term_name,
+  payment_term_rule: baseInvoiceShape.payment_term_rule,
+  payment_term_source: baseInvoiceShape.payment_term_source,
+  due_date_overridden: baseInvoiceShape.due_date_overridden,
   invoice_charges: z.array(invoiceItemResponseSchema),
   service_period_start: z.string().nullable().optional(),
   service_period_end: z.string().nullable().optional(),
@@ -444,6 +457,8 @@ const generateInvoicePDFSchema = z.object({
 const manualInvoiceRequestSchema = z.object({
   clientId: uuidSchema,
   billingProfileId: uuidSchema.optional(),
+  paymentTermId: paymentTermIdSchema.nullish(),
+  dueDate: dueDateSchema.optional(),
   items: z.array(manualInvoiceItemSchema).min(1),
   expirationDate: z.string().optional(),
   isPrepayment: z.boolean().default(false),
@@ -808,7 +823,7 @@ export type UpdateInvoiceItem = z.infer<typeof updateInvoiceItemSchema>;
 export type ManualInvoiceItem = z.infer<typeof manualInvoiceItemSchema>;
 export type Invoice = z.infer<typeof baseInvoiceSchema>;
 type InvoiceBase = z.infer<typeof baseInvoiceSchema>;
-type RequiredCreateInvoiceField = 'client_id' | 'invoice_date' | 'due_date';
+type RequiredCreateInvoiceField = 'client_id' | 'invoice_date';
 export type CreateInvoice = Pick<InvoiceBase, RequiredCreateInvoiceField>
   & Partial<Pick<InvoiceBase, Exclude<Extract<InvoiceCreateField, keyof InvoiceBase>, RequiredCreateInvoiceField>>>
   & { tenant?: string; items?: CreateInvoiceItem[] };
