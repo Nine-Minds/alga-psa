@@ -37,6 +37,7 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  EXCLUSION_REPORT_PREFIX,
   isMigrationSourceOrigin,
   migrationTargetPolicies,
   type MigrationConflictResolution,
@@ -936,7 +937,19 @@ export async function getMigrationReportCsv(
       const row = await db.table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
       const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
-      return unparseCSV(summary?.exclusions ?? [], ['package_record_id', 'entity_package_record_id', 'reason', 'detail']);
+      const fields = ['package_record_id', 'entity_package_record_id', 'reason', 'detail'];
+      if (!summary?.exclusionPages) return unparseCSV(summary?.exclusions ?? [], fields);
+      const header = unparseCSV([], fields);
+      const parts = [header];
+      for (let page = 0; page < summary.exclusionPages; page++) {
+        const chunk = await db.table('migration_reports').where({
+          migration_job_id: migrationJobId, report_type: `${EXCLUSION_REPORT_PREFIX}${page}`,
+        }).first('summary');
+        if (!chunk) throw new Error('Missing attachment exclusion report page.');
+        const data = typeof chunk.summary === 'string' ? JSON.parse(chunk.summary) : chunk.summary;
+        parts.push(unparseCSV(data.exclusions, fields).slice(header.length));
+      }
+      return parts.join('');
     }
     if (!report?.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')) return '';
     const prices = await db.table('migration_staged_records')

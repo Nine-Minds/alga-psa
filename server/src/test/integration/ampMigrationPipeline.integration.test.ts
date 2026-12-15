@@ -694,6 +694,7 @@ describe('AMP migration pipeline integration', () => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
     const product = source === 'connectwise-psa';
+    const fileCount = product ? 1001 : 1;
     const packagePath = path.join(packageDir, 'external-prices.amp');
     const ns = { external_identifier_namespace: source };
     const configuration = fullConfiguration(fixture);
@@ -708,8 +709,10 @@ describe('AMP migration pipeline integration', () => {
       catalog_prices: [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
         ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
           : { name: 'Travel', item_kind: 'service' as const }) }],
-      exclusions: [{ package_record_id: 'attachment-1', entity_type: 'tickets', entity_package_record_id: 'ticket-1001',
-        reason: 'attachment_unreadable', detail: 'Ticket 1001 — report.txt (100 bytes)' }],
+      exclusions: Array.from({ length: fileCount }, (_, index) => ({
+        package_record_id: `attachment-${index + 1}`, entity_type: 'tickets' as const, entity_package_record_id: 'ticket-1001',
+        reason: 'attachment_unreadable' as const, detail: `Ticket 1001 — report-${index + 1}.txt (100 bytes)`,
+      })),
     });
     const job = await createJob(fixture);
     await new MigrationStager(db, tenantId).stage(job, packagePath);
@@ -725,7 +728,14 @@ describe('AMP migration pipeline integration', () => {
         expect(plan.state).toBe('ready');
         expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
         expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
-        expect(await getMigrationReportCsv(job, 'exclusions')).toContain('report.txt (100 bytes)');
+        expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
+        const csv = await getMigrationReportCsv(job, 'exclusions');
+        expect(csv.split('\n')).toHaveLength(fileCount + 1);
+        expect(new Set(csv.match(/report-\d+\.txt/g)).size).toBe(fileCount);
+        const inspection = await tenantTable(tenantId, 'migration_reports')
+          .where({ migration_job_id: job, report_type: 'inspection' }).first();
+        expect(inspection.summary.exclusions).toHaveLength(product ? 0 : 1);
+        expect(inspection.summary.exclusionPages).toBe(product ? 3 : 0);
         const applier = new MigrationDomainApplier(db, tenantId);
         if (product) {
           await expect(executeMigrationJob(job)).rejects.toThrow(/service:create/);

@@ -10,6 +10,7 @@ import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
+import { isExternalPsaSource } from '../sourceTypes';
 import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
@@ -98,7 +99,7 @@ export class MigrationPlanner {
     let serviceMatched = 0;
     // External imports have no reviewed book or effective date. Preserve
     // the prices for separate review without publishing them on apply.
-    const { external, deferPrices } = catalogImportPolicy(job, new Set(Object.keys(stagedCounts)));
+    const { deferPrices } = catalogImportPolicy(job, new Set(Object.keys(stagedCounts)));
     if (deferPrices) {
       const deferred = await db.table('migration_staged_records')
         .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'new' })
@@ -112,13 +113,15 @@ export class MigrationPlanner {
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
     }
-    if (external) {
+    if (isExternalPsaSource(job.source_system)) {
       const inspection = await db.table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
       const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
-      const omitted = summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable');
-      if (omitted?.length) issues.push({
-        severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', recordCount: omitted.length,
+      // Older jobs only stored the inline list.
+      const omitted = summary?.attachmentExclusionCount
+        ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;
+      if (omitted) issues.push({
+        severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', recordCount: omitted,
         message: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
       });
     }

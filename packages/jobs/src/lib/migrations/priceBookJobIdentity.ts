@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import { isExternalPsaSource } from './sourceTypes';
 import { parseConfiguration } from './types';
 import type { MigrationJobConfiguration } from './types';
 
@@ -15,13 +16,11 @@ export function catalogImportPolicy(
   job: { source_system: string | null; price_book_id: string | null },
   stagedTypes: ReadonlySet<string>,
 ) {
-  const external = job.source_system === 'connectwise-psa' || job.source_system === 'nable-msp-manager';
   const hasBookOrServices = Boolean(job.price_book_id) || stagedTypes.has('services');
   const hasPrices = stagedTypes.has('catalog_prices');
   return {
-    external,
     hasCatalogImports: hasBookOrServices || hasPrices,
-    deferPrices: external && !hasBookOrServices && hasPrices,
+    deferPrices: isExternalPsaSource(job.source_system) && !hasBookOrServices && hasPrices,
   };
 }
 

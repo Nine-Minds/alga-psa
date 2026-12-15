@@ -4,6 +4,8 @@ import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
+export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
+
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
   // Three states precede `uploaded` on a job that pulls its own records:
