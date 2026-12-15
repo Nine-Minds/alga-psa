@@ -95,6 +95,10 @@ includes billing data.
 
 - After the retention window the artifacts are deleted and the row stays in history as
   *Expired* with who ran it, when, and what it contained.
+- Housekeeping includes suspended tenants. Upload ownership must be durable before
+  provider writes and released atomically with the export inventory commit. Recovery
+  must cover crashes without file metadata, older uploads absent from the inventory,
+  and abandoned jobs whose history is never opened. Failed deletion is retried.
 
 **Read-only users** with `import_export:read` see the history but cannot start, cancel or
 download.
@@ -248,6 +252,9 @@ A separate table rather than `migration_jobs`, whose required columns (`source_f
   reject tenant-export artifacts. Only the authorized export route may open the bound
   job/format artifact; it records the download before returning bytes. Retention uses its
   separate server-owned cleanup path. Knowing a file ID grants no export access.
+- Unrecognized failures expose only localized generic copy and a safe failure code;
+  technical diagnostics stay in worker logs identified by export job ID. Legacy stored
+  error messages must not be returned or rendered as raw technical detail.
 - Artifact storage paths are under the tenant prefix and are validated before any provider
   read, as `tenantFileLocator` does today.
 - CSV cells beginning with `=`, `+`, `-`, `@`, tab or CR are neutralised to prevent formula

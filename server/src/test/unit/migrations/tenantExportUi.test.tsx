@@ -319,7 +319,8 @@ describe('one export in detail (T055, T056, T058)', () => {
     })));
     render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
 
-    expect(await screen.findByText(/connect ETIMEDOUT/)).toBeTruthy();
+    expect(await screen.findByText(/The export failed before it could be written/)).toBeTruthy();
+    expect(screen.queryByText(/connect ETIMEDOUT/)).toBeNull();
     expect(screen.queryByText('Artifacts')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
   });

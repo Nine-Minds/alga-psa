@@ -7,6 +7,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_FORMAT_VERSION } from '@alga-psa/migration-spec';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { runWithTenant } from '@/lib/db';
 import { getConnection } from '@/lib/db/db';
@@ -75,6 +76,8 @@ function timestamp(value: unknown): string | null {
 }
 
 export function toTenantExportRecord(row: Record<string, unknown>): TenantExportJobRecord {
+  const knownFailure = ['LIMIT', 'ARTIFACT_TOO_LARGE', 'RUNNER_LOST', 'NO_PROGRESS'].includes(String(row.error_code));
+  const safeFailure = !knownFailure && (row.error || row.error_code) ? tenantExportFailureReason(null) : null;
   return {
     exportJobId: String(row.export_job_id),
     requestedBy: String(row.requested_by),
@@ -88,9 +91,9 @@ export function toTenantExportRecord(row: Record<string, unknown>): TenantExport
     rowCounts: parseJson<Record<string, number>>(row.row_counts, {}),
     exclusions: parseJson<TenantExportExclusion[]>(row.exclusions, []),
     artifacts: parseJson<TenantExportArtifact[]>(row.artifacts, []),
-    error: (row.error as string | null) ?? null,
-    errorCode: (row.error_code as TenantExportFailureCode | null) ?? null,
-    errorValues: parseJson<Record<string, string | number> | null>(row.error_values, null),
+    error: safeFailure?.message ?? (row.error as string | null) ?? null,
+    errorCode: safeFailure?.code ?? (row.error_code as TenantExportFailureCode | null) ?? null,
+    errorValues: safeFailure ? null : parseJson<Record<string, string | number> | null>(row.error_values, null),
     queuedAt: timestamp(row.queued_at),
     startedAt: timestamp(row.started_at),
     cancelRequestedAt: timestamp(row.cancel_requested_at),
@@ -191,16 +194,12 @@ export class TenantExportJobRepository {
     return claimed > 0;
   }
 
-  /**
-   * Record a stored artifact the moment its bytes exist. Only `complete()` used
-   * to write the artifact list, so a worker killed between two uploads left a
-   * full copy of the tenant's data in object storage that no screen listed and
-   * no sweep could ever find. The runner owns this row while it is running, so
-   * the read-modify-write races nothing.
-   */
+  /** Claim an upload in the same transaction that releases its recovery ownership. */
   async recordArtifact(exportJobId: string, artifact: TenantExportArtifact): Promise<void> {
-    const current = await this.get(exportJobId);
-    if (!current) return;
+    const row = await this.db.table('tenant_export_jobs')
+      .where({ export_job_id: exportJobId, state: 'running' }).forUpdate().first();
+    if (!row) throw new Error('Export ended before its artifact could be claimed');
+    const current = toTenantExportRecord(row);
     const artifacts = [...current.artifacts.filter(stored => stored.fileId !== artifact.fileId), artifact];
     await this.db
       .table('tenant_export_jobs')
@@ -535,6 +534,7 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
         await repository.markCancelled(exportJobId);
         return;
       }
+      console.error('[tenant-export] export %s failed', exportJobId, error);
       await repository.fail(exportJobId, tenantExportFailureReason(error));
       throw error;
     } finally {
@@ -565,11 +565,8 @@ export function tenantExportFailureReason(error: unknown): TenantExportFailure {
       values: { kind: error.kind, size: error.size, limit: error.limit },
     };
   }
-  const message = error instanceof Error ? error.message : String(error);
   return {
-    message: message.trim().length > 0
-      ? message
-      : 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
+    message: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
     code: 'UNKNOWN',
   };
 }
@@ -614,11 +611,10 @@ async function runTenantExport(context: {
     );
     const exclusions = summarizeExclusions(snapshot.rows.exclusions ?? [], notes);
     let packageId: string | null = null;
-    // The row learns of an artifact as soon as its bytes exist: a worker killed
-    // between two uploads must not leave bytes nothing can name.
+    // storeTenantExportArtifact commits the job inventory and releases durable
+    // upload ownership atomically. Only committed artifacts enter local cleanup.
     const keep = async (artifact: TenantExportArtifact) => {
       stored.push(artifact);
-      await repository.recordArtifact(record.exportJobId, artifact);
     };
 
     if (record.formats.includes('amp')) {
@@ -627,8 +623,8 @@ async function runTenantExport(context: {
       const amp = await service.writeAmpPackage(snapshot);
       try {
         packageId = amp.manifest.package_id;
-        await keep(await storeArtifact({
-          tenant, userId, exportJobId: record.exportJobId, kind: 'amp', path: amp.path,
+        await keep(await storeTenantExportArtifact({
+          knex, tenant, userId, exportJobId: record.exportJobId, kind: 'amp', path: amp.path,
           fileName: `alga-export-${amp.manifest.package_id}.amp`,
         }));
       } finally {
@@ -655,8 +651,8 @@ async function runTenantExport(context: {
         },
       });
       try {
-        await keep(await storeArtifact({
-          tenant, userId, exportJobId: record.exportJobId, kind: 'csv', path: bundle.path,
+        await keep(await storeTenantExportArtifact({
+          knex, tenant, userId, exportJobId: record.exportJobId, kind: 'csv', path: bundle.path,
           fileName: `alga-export-${packageId}-csv.zip`,
         }));
       } finally {
@@ -675,7 +671,8 @@ async function runTenantExport(context: {
  * is marked as product output so the next export of this tenant does not carry
  * this one as a file.
  */
-async function storeArtifact(input: {
+export async function storeTenantExportArtifact(input: {
+  knex: Knex;
   tenant: string;
   userId: string;
   exportJobId: string;
@@ -691,14 +688,23 @@ async function storeArtifact(input: {
   if (size > maxFileSize) {
     throw new TenantExportArtifactTooLargeError(input.kind, size, maxFileSize);
   }
-  const file = await StorageService.uploadStream(input.tenant, createReadStream(input.path), input.fileName, {
-    mime_type: ARTIFACT_MEDIA_TYPES[input.kind],
-    uploaded_by_id: input.userId,
-    size,
-    origin: 'system-artifact',
-    metadata: tenantExportArtifactMetadata({ exportJobId: input.exportJobId, kind: input.kind }),
+  return withFileUploadTransaction(input.knex, input.tenant, async trx => {
+    const stream = createReadStream(input.path);
+    try {
+      const file = await StorageService.uploadStream(input.tenant, stream, input.fileName, {
+        mime_type: ARTIFACT_MEDIA_TYPES[input.kind],
+        uploaded_by_id: input.userId,
+        size,
+        origin: 'system-artifact',
+        metadata: tenantExportArtifactMetadata({ exportJobId: input.exportJobId, kind: input.kind }),
+      });
+      const artifact = { kind: input.kind, fileId: file.file_id, fileName: input.fileName, size, sha256 };
+      await new TenantExportJobRepository(trx, input.tenant).recordArtifact(input.exportJobId, artifact);
+      return { value: artifact, fileIds: [file.file_id] };
+    } finally {
+      stream.destroy();
+    }
   });
-  return { kind: input.kind, fileId: file.file_id, fileName: input.fileName, size, sha256 };
 }
 
 /**
@@ -709,12 +715,12 @@ async function storeArtifact(input: {
  * the bytes are gone (retention) can leave the row alone and sweep it again
  * instead of claiming otherwise.
  */
-async function discardArtifacts(
+async function discardArtifacts<T extends Pick<TenantExportArtifact, 'fileId'>>(
   tenant: string,
-  artifacts: readonly TenantExportArtifact[],
+  artifacts: readonly T[],
   userId: string
-): Promise<{ remaining: TenantExportArtifact[] }> {
-  const remaining: TenantExportArtifact[] = [];
+): Promise<{ remaining: T[] }> {
+  const remaining: T[] = [];
   for (const artifact of artifacts) {
     try {
       await StorageService.deleteSystemArtifact(tenant, artifact.fileId, userId);
@@ -810,13 +816,24 @@ export async function reconcileTenantExportRunnerFailure(
  */
 export async function expireTenantExports(knex: Knex, tenant: string): Promise<number> {
   const db = tenantDb(knex, tenant);
+  // A dead worker must be recoverable even if nobody opens export history.
+  const active = await db.table('tenant_export_jobs').whereIn('state', ['queued', 'running'])
+    .orderBy('updated_at').limit(200).select('export_job_id');
+  for (const row of active) await reconcileTenantExportRunnerFailure(knex, tenant, row.export_job_id);
+  // Older workers had no upload session: a committed file row may never have
+  // reached the job inventory. Discover it by its server-written metadata.
+  const unlinkedFiles = () => db.table('external_files')
+    .where({ is_deleted: false })
+    .whereRaw("metadata ->> 'alga_artifact' = ?", ['tenant-export'])
+    .whereRaw("metadata ->> 'export_job_id' = tenant_export_jobs.export_job_id::text");
   const rows = await db
     .table('tenant_export_jobs')
-    .whereIn('state', ['completed', 'failed', 'cancelled'])
-    .whereNotNull('artifacts')
-    .whereNot('artifacts', '[]')
+    .whereIn('state', ['completed', 'failed', 'cancelled', 'expired'])
+    .where(candidate => candidate
+      .where(inventory => inventory.whereNot('state', 'expired').whereNot('artifacts', '[]'))
+      .orWhereExists(unlinkedFiles().select('file_id')))
     .where(candidate =>
-      candidate.whereIn('state', ['failed', 'cancelled']).orWhere(expired =>
+      candidate.whereIn('state', ['failed', 'cancelled', 'expired']).orWhere(expired =>
         expired
           .where({ state: 'completed' })
           .whereNotNull('expires_at')
@@ -828,8 +845,13 @@ export async function expireTenantExports(knex: Knex, tenant: string): Promise<n
   let swept = 0;
   for (const row of rows) {
     const record = toTenantExportRecord(row);
-    if (record.artifacts.length === 0) continue;
-    const { remaining } = await discardArtifacts(tenant, record.artifacts, record.requestedBy);
+    const files = await db.table('external_files')
+      .where({ is_deleted: false })
+      .whereRaw("metadata ->> 'alga_artifact' = ?", ['tenant-export'])
+      .whereRaw("metadata ->> 'export_job_id' = ?", [record.exportJobId])
+      .select('file_id');
+    const fileIds = new Set([...record.artifacts.map(artifact => artifact.fileId), ...files.map(file => String(file.file_id))]);
+    const { remaining } = await discardArtifacts(tenant, [...fileIds].map(fileId => ({ fileId })), record.requestedBy);
     if (remaining.length > 0) {
       console.warn(
         '[tenant-export] %d artifact(s) of export %s could not be deleted; retrying on the next sweep',
@@ -841,7 +863,7 @@ export async function expireTenantExports(knex: Knex, tenant: string): Promise<n
     // An expired export still says what it contained and how big it was; an
     // ended one has nothing to account for, so its list goes with its bytes.
     if (record.state === 'completed') await repository.markExpired(record.exportJobId);
-    else await repository.setArtifacts(record.exportJobId, []);
+    else if (record.state !== 'expired') await repository.setArtifacts(record.exportJobId, []);
     swept += 1;
   }
   return swept;

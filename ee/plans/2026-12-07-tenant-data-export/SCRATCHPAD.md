@@ -509,3 +509,90 @@ Cleanup: removed the previously untracked server/tsx-503 cache. All new test tem
 files stayed under this worktree via TMPDIR. No resources outside the worktree, containers,
 databases, browser sessions, background agents or scheduled follow-ups were created.
 No localhost:3000 access, customer-data access or push was performed.
+
+### Review correction round — durable artifact ownership (2026-12-15)
+
+Status: **partial implementation; the amended full-transfer task is not complete**.
+Review findings 2–4 and the stale carried-billing recovery copy are corrected.
+Finding 1 remains open. F079–F086 and the directional acceptance tests remain false;
+these are implementation gaps as well as missing runtime evidence.
+
+Upstream:
+- Fetched origin/main at 5e284e33bc and merged it as 3a2728ba63. This includes
+  00c1ac6fef, AlgaPay automatic-debit confirmation and reservation handling.
+- Reviewed the updated collection-owner resolver, direct-autopay preparation,
+  execution/reconciliation and workflow admission, and AlgaPay confirmation path.
+  Their collection guards are not an AMP activation barrier. A future full-transfer
+  implementation must cover these paths as well as invoice generation, delivery,
+  accounting and workflow dispatch. No billing restoration is enabled in this round.
+
+Changes:
+- tenantExportJob uses withFileUploadTransaction around each artifact upload.
+  StorageService stages path ownership before provider writes. The transaction
+  records the artifact on the running export and releases file-upload recovery
+  ownership atomically. Missing, foreign or ended jobs cannot claim the upload.
+  Interrupted uploads remain owned by the existing upload-recovery sweep even
+  without an external_files row. Streams are destroyed on every exit.
+- Retention discovers old artifacts missing from the job inventory through their
+  tenant-scoped, server-written file metadata, including empty inventories and
+  already-expired history. Deletion failures remain eligible for retry. It also
+  reconciles dead workers without depending on an administrator opening history.
+- Export retention now includes suspended tenants, matching file-upload recovery.
+- Unknown failures are logged with export job ID, persisted as safe generic copy,
+  and localized on screen. Repository reads redact legacy unknown errors and
+  parameters; the UI does not render raw diagnostic detail.
+- All 12 locale files and both UI fallback maps now describe carried billing as
+  a partial import, preserve the source-installation recovery advice, and require
+  billing restoration support for a full transfer. The obsolete claim that carrying
+  billing makes the export complete was removed. Pseudo-locales regenerated.
+- PRD, features, tests and the AMP reference document these corrections. Added
+  T093–T097; they do not satisfy the outstanding transfer acceptance tests.
+
+Verification (logs: test-results/mc4-review-recovery, ignored):
+- 104 distinct server tests passed: lifecycle 28, exclusion/failure copy 15,
+  export UI 16, maintenance registration 1, upload ownership/recovery 6,
+  carried-billing copy 8, download 13, dispatch 4, state 10, runner registration 3.
+  The earlier seven-test carried-billing run is superseded by the eight-test run
+  and is not counted twice.
+- 75 upstream billing tests passed across AlgaPay confirmation handlers and
+  invoice collection-owner resolution.
+- Translation validation and all-locale audit passed with zero errors/warnings;
+  glossary/template tests passed 42 tests. The audit initially found the Polish
+  tenant term in two strings; both were corrected to the glossary's organization term.
+- ESLint: zero errors, 135 warnings on the ten touched TypeScript files.
+- git diff --check origin/main passed. No full suite, CI polling or repeat of the
+  previously heap-exhausted full server typecheck was attempted.
+- Upload/recovery tests use portable in-memory SQL and a mocked provider, exercising
+  the real storage service, upload transaction and recovery code. They prove ordering
+  and restart-state cleanup; they do not prove PostgreSQL/Citus lock contention,
+  separate-connection commit durability, process-kill recovery or real storage.
+
+Outstanding work, not claimed as complete:
+- F079: normal chunked uploads still lack authorized fresh-target provisioning and
+  server-owned package/target admission. The existing database-owner service remains
+  an installation-only partial-workspace path; no usable full-transfer destination
+  flow or full-transfer provisioning handoff has been implemented.
+- F080: AMP 2.3 and older-package guards remain, but complete supported-pair,
+  capability/exclusion and financial-coverage preflight is not implemented.
+- F081/F082: the wire format still omits payments, credits, allocations, transaction
+  history and complete billing configuration. Billing worker appliers and their
+  identity/deferred-reference restoration are still absent. Carried billing remains
+  valid only for ordinary partial imports; the full-workspace refusal is preserved.
+- F083: no source/destination count, relationship, attachment-hash or financial
+  reconciliation gate has been implemented.
+- F084: comprehensive inactive-until-reviewed activation across billing, payments,
+  notifications, workflows and accounting dispatch is not implemented. Upstream
+  debit reservations do not fulfill this requirement.
+- F085 self-hosted → hosted: NOT RUN. F086 hosted → self-hosted: NOT RUN. No runtime
+  was provisioned; per the operator instruction no app/browser was driven. There is
+  no actual Settings download/import, job ID, restored count/hash/balance or runtime
+  interruption/retry/wrong-package/authorization/nonempty-target/isolation evidence.
+  These gaps must be addressed before the card can be accepted as a full transfer.
+- Original DB/Citus migration, empty-tenant roundtrip and browser acceptance remain
+  unverified here. F060's external nm-store guide remains deferred to shipping and
+  outside this worktree. No operator actions or production transfers were performed.
+
+Cleanup: test temporaries stayed in this worktree via TMPDIR and were removed by
+fixture teardown. No outside resources, Docker containers, databases, background
+agents, scheduled follow-ups or browser sessions were created. No localhost:3000
+access. Work is committed locally only; no push.

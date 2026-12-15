@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung.",
-        "RECORD_CARRIED_NOT_APPLIED": "Mitgeführt, nicht angewendet: Abrechnungsdatensätze reisen im Paket mit, damit ein Export vollständig ist; ein Import wird für sie nicht unterstützt."
+        "RECORD_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze werden nur als Referenz mitgeführt und nicht erstellt. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten."
       },
       "sourceHistory": {
         "title": "Historie im Quellpaket",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
         "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
-        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Verträge, Rechnungen, Angebote und ihre Kataloge reisen im Paket mit, damit ein Export vollständig ist; dieser Import erstellt sie nicht."
+        "BILLING_CARRIED_NOT_APPLIED": "Abrechnungsdatensätze, die nur als Referenz mitgeführt und nicht erstellt werden: {{count}}. Dies ist ein Teilimport und keine vollständige Mandantenübertragung. Halten Sie die Quellinstallation verfügbar; verwenden Sie vor der Übertragung des Mandanten ein Ziel mit Unterstützung für die Wiederherstellung von Abrechnungsdaten."
       },
       "failures": {
         "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",

@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "’n Direkte PostgreSQL-verbinding is nodig om die migrasie toe te pas. Vra u administrateur om DB_HOST_ADMIN en DB_PORT_ADMIN vir PostgreSQL op te stel en nie vir PgBouncer nie.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Die bronkontakpersoon is nie ingevoer nie. Die opmerking behou die oorspronklike skrywer se naam as teks.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Die bronkontakpersoon is nie ingevoer nie en die bron het geen skrywersnaam verskaf nie. Geen skrywer word by die opmerking aangedui nie.",
-        "RECORD_CARRIED_NOT_APPLIED": "Saamgedra, nie toegepas nie: faktureringsrekords reis in die pakket sodat ’n uitvoer volledig is, maar om hulle in te voer word nie ondersteun nie."
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsrekords word ter verwysing saamgedra en word nie geskep nie. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word."
       },
       "sourceHistory": {
         "title": "Geskiedenis in die bronpakket",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "Tabel “{{table}}” is nie deel van AMP 2.0 nie.",
         "RECONCILIATION_CONFLICT": "Rekords met rekonsiliasiekonflikte ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
         "ASSET_TAG_CONFLICT": "Rekords met botsende bate-etikette ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
-        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsrekords wat ter verwysing saamgedra en nie geskep is nie: {{count}}. Kontrakte, fakture, kwotasies en hul katalogusse reis in die pakket sodat ’n uitvoer volledig is; hierdie invoerder skep hulle nie."
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsrekords wat ter verwysing saamgedra en nie geskep is nie: {{count}}. Dit is ’n gedeeltelike invoer, nie ’n volledige huurdersoordrag nie. Hou die broninstallasie beskikbaar; gebruik ’n bestemming wat die herstel van fakturering ondersteun voordat die huurder oorgedra word."
       },
       "failures": {
         "memoryLimit": "Hierdie invoer het meer geheue vereis as wat vir een omskakeling toegelaat word. Verdeel die uitgevoerde data in kleiner lêers en probeer weer.",

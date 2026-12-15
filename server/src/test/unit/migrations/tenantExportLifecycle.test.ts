@@ -32,7 +32,8 @@ const SCHEMA = `CREATE TABLE tenant_export_jobs (
   PRIMARY KEY (tenant, export_job_id));
 CREATE UNIQUE INDEX tenant_export_jobs_active_uk ON tenant_export_jobs (tenant)
   WHERE state IN ('queued', 'running');
-CREATE TABLE jobs (tenant text, job_id text, status text);`;
+CREATE TABLE jobs (tenant text, job_id text, status text);
+CREATE TABLE external_files (tenant text, file_id text, metadata text, is_deleted boolean DEFAULT false);`;
 
 const ARTIFACTS = [
   { kind: 'amp' as const, fileId: 'file-amp', fileName: 'export.amp', size: 2048, sha256: 'a'.repeat(64) },
@@ -44,7 +45,10 @@ let repository: InstanceType<typeof TenantExportJobRepository>;
 
 beforeEach(() => {
   deleteSystemArtifact.mockReset();
-  deleteSystemArtifact.mockResolvedValue(true);
+  deleteSystemArtifact.mockImplementation(async (tenant, fileId) => {
+    fixture.sqlite.prepare('UPDATE external_files SET is_deleted = true WHERE tenant = ? AND file_id = ?').run(tenant, fileId);
+    return true;
+  });
   deleteFile.mockClear();
   fixture = itilSqliteKnex();
   fixture.sqlite.exec(SCHEMA);
@@ -176,6 +180,51 @@ describe('what an ended export still says about itself', () => {
 });
 
 describe('retention', () => {
+  const orphan = (exportJobId: string, fileId: string, tenant = 'tenant-a', marker = 'tenant-export') => {
+    fixture.sqlite.prepare('INSERT INTO external_files (tenant, file_id, metadata) VALUES (?, ?, ?)')
+      .run(tenant, fileId, JSON.stringify({ alga_artifact: marker, export_job_id: exportJobId }));
+  };
+
+  it('discovers an interrupted legacy upload with an empty inventory and retries deletion', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await repository.setArtifacts(record.exportJobId, []);
+    orphan(record.exportJobId, 'unlinked');
+    orphan(record.exportJobId, 'another-tenant', 'tenant-b');
+    orphan(record.exportJobId, 'ordinary-file', 'tenant-a', 'another-artifact');
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    age(record.exportJobId);
+    deleteSystemArtifact.mockRejectedValueOnce(new Error('storage unavailable'));
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    expect((await repository.get(record.exportJobId))?.state).toBe('failed');
+    deleteSystemArtifact.mockImplementation(async (tenant, fileId) => {
+      fixture.sqlite.prepare('UPDATE external_files SET is_deleted = true WHERE tenant = ? AND file_id = ?').run(tenant, fileId);
+      return true;
+    });
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect(deleteSystemArtifact.mock.calls).toEqual([
+      ['tenant-a', 'unlinked', 'user-a'], ['tenant-a', 'unlinked', 'user-a'],
+    ]);
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+  });
+
+  it('discovers files omitted from a completed inventory without deleting before expiry', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await complete(record.exportJobId);
+    orphan(record.exportJobId, 'unlinked');
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+    fixture.sqlite.prepare('UPDATE tenant_export_jobs SET expires_at = ? WHERE export_job_id = ?')
+      .run('2020-01-01', record.exportJobId);
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect(deleteSystemArtifact.mock.calls.map(call => call[1])).toEqual(['file-amp', 'file-csv', 'unlinked']);
+    expect((await repository.get(record.exportJobId))?.state).toBe('expired');
+    // An old worker may have omitted more than one file, even from expired history.
+    orphan(record.exportJobId, 'late-discovered');
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(1);
+    expect(await expireTenantExports(fixture.db as never, 'tenant-a')).toBe(0);
+  });
+
   const expiredExport = async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
     await repository.claim(record.exportJobId, 'runner-1');
@@ -288,6 +337,15 @@ describe('retention', () => {
 });
 
 describe('a failure a tenant admin can act on', () => {
+  it('redacts legacy unknown diagnostics from repository responses', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
+    await repository.fail(record.exportJobId, { code: 'UNKNOWN', message: 'postgres://secret@private-host' });
+    const result = await repository.get(record.exportJobId);
+    expect(result?.error).toMatch(/contact support/i);
+    expect(result?.errorValues).toBeNull();
+    expect(JSON.stringify(await repository.list())).not.toContain('secret@private-host');
+  });
+
   it('names the artifact, its size and the storage ceiling', () => {
     const failure = tenantExportFailureReason(new TenantExportArtifactTooLargeError('amp', 600_000_000, 524_288_000));
     expect(failure.message).toContain('600000000');
@@ -320,11 +378,11 @@ describe('a failure a tenant admin can act on', () => {
     expect(await repository.get(next.exportJobId)).toMatchObject({ error: null, errorCode: null, errorValues: null });
   });
 
-  it('keeps an unrecognised failure readable without a code to translate', () => {
-    expect(tenantExportFailureReason(new Error('connect ETIMEDOUT'))).toEqual({
-      message: 'connect ETIMEDOUT',
-      code: 'UNKNOWN',
-    });
+  it('stores only a safe fallback for unrecognised failures', () => {
+    const failure = tenantExportFailureReason(new Error('connect ETIMEDOUT postgres://secret@private-host'));
+    expect(failure.code).toBe('UNKNOWN');
+    expect(failure.message).toMatch(/contact support/i);
+    expect(JSON.stringify(failure)).not.toMatch(/ETIMEDOUT|secret|private-host/);
     expect(tenantExportFailureReason(new Error('  ')).message).toMatch(/contact support/i);
   });
 });

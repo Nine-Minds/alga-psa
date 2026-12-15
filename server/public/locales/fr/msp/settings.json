@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "L’application de la migration requiert une connexion directe à PostgreSQL. Demandez à votre administrateur de configurer DB_HOST_ADMIN et DB_PORT_ADMIN vers PostgreSQL et non vers PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Le contact source n’a pas été importé. Le commentaire conserve le nom de l’auteur source sous forme de texte.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Le contact source n’a pas été importé et la source ne fournit aucun nom d’auteur. Le commentaire n’a aucune attribution d’auteur.",
-        "RECORD_CARRIED_NOT_APPLIED": "Transporté, non appliqué : les enregistrements de facturation voyagent dans le paquet pour qu’un export soit complet, mais leur import n’est pas pris en charge."
+        "RECORD_CARRIED_NOT_APPLIED": "Les enregistrements de facturation sont transportés à titre de référence et ne sont pas créés. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire."
       },
       "sourceHistory": {
         "title": "Historique du paquet source",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "La table « {{table}} » ne fait pas partie d’AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Enregistrements en conflit de rapprochement ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer.",
         "ASSET_TAG_CONFLICT": "Enregistrements avec étiquettes d’actif en conflit ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer.",
-        "BILLING_CARRIED_NOT_APPLIED": "Enregistrements de facturation transportés à titre de référence et non créés : {{count}}. Les contrats, les factures, les devis et leurs catalogues voyagent dans le paquet pour qu’un export soit complet ; cet import ne les crée pas."
+        "BILLING_CARRIED_NOT_APPLIED": "Enregistrements de facturation transportés à titre de référence et non créés : {{count}}. Il s’agit d’un import partiel, pas d’un transfert complet du locataire. Gardez l’installation source disponible ; utilisez une destination prenant en charge la restauration de la facturation avant de transférer le locataire."
       },
       "failures": {
         "memoryLimit": "Cet import a demandé plus de mémoire qu’une conversion ne peut en utiliser. Découpez l’export en fichiers plus petits et réessayez.",

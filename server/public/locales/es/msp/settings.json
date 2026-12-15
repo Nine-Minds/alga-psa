@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "La aplicación de la migración requiere una conexión directa a PostgreSQL. Pida a su administrador que configure DB_HOST_ADMIN y DB_PORT_ADMIN apuntando a PostgreSQL y no a PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "El contacto de origen no se importó. El comentario conserva el nombre del autor de origen como texto.",
         "COMMENT_AUTHOR_UNAVAILABLE": "El contacto de origen no se importó y el origen no incluye un nombre de autor. El comentario queda sin atribución de autor.",
-        "RECORD_CARRIED_NOT_APPLIED": "Incluido como referencia, no aplicado: los registros de facturación viajan en el paquete para que la exportación esté completa, pero no se admite su importación."
+        "RECORD_CARRIED_NOT_APPLIED": "Los registros de facturación se incluyen como referencia y no se crean. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino."
       },
       "sourceHistory": {
         "title": "Historial del paquete de origen",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
-        "BILLING_CARRIED_NOT_APPLIED": "Registros de facturación incluidos como referencia y no creados: {{count}}. Los contratos, las facturas, las cotizaciones y sus catálogos viajan en el paquete para que la exportación esté completa; esta importación no los crea."
+        "BILLING_CARRIED_NOT_APPLIED": "Registros de facturación incluidos como referencia y no creados: {{count}}. Esta es una importación parcial, no una transferencia completa del inquilino. Mantenga disponible la instalación de origen; utilice un destino que admita la restauración de la facturación antes de transferir el inquilino."
       },
       "failures": {
         "memoryLimit": "Esta importación necesitó más memoria de la que puede usar una conversión. Divida la exportación en archivos más pequeños y vuelva a intentarlo.",

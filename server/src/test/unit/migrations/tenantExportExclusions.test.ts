@@ -158,19 +158,16 @@ describe('the reason a failed export gives', () => {
     expect(failure('NO_PROGRESS', { minutes: 20 })?.message).toContain('20');
   });
 
-  // An unexpected failure still reads as a sentence; the server's own words stay
-  // beside it as technical detail, the way the migration results panel does it.
-  it('keeps the server diagnostic as detail under a localized sentence', () => {
+  it('keeps server diagnostics out of the localized failure', () => {
     const copy = failure('UNKNOWN', undefined, 'connect ETIMEDOUT 10.0.0.4:5432');
     expect(copy?.message).toBe(EXPORT_FAILURE_COPY.unknown);
-    expect(copy?.detail).toBe('connect ETIMEDOUT 10.0.0.4:5432');
+    expect(copy?.detail).toBeUndefined();
   });
 
   it('falls back the same way for a code it does not know or values it lacks', () => {
-    expect(failure('LIMIT', { limit: 'rowsPerEntity' })?.detail).toBe(
-      'The AMP rowsPerEntity limit of 500000 was exceeded while exporting tickets.'
-    );
+    expect(failure('LIMIT', { limit: 'rowsPerEntity' })).toEqual({ message: EXPORT_FAILURE_COPY.unknown });
     expect(failure(null)?.message).toBe(EXPORT_FAILURE_COPY.unknown);
+    expect(failure(null)?.detail).toBeUndefined();
   });
 
   it('has copy in every locale for every sentence it can render', () => {

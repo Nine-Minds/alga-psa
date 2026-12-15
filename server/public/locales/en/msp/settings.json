@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "The source contact was not imported. The comment keeps the source author name as text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "The source contact was not imported and no source author name was provided. The comment has no author attribution.",
-        "RECORD_CARRIED_NOT_APPLIED": "Carried, not applied: billing records travel in the package so an export is complete, but importing them is not supported."
+        "RECORD_CARRIED_NOT_APPLIED": "Billing records are carried for reference and are not created. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant."
       },
       "sourceHistory": {
         "title": "History in the source package",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
         "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.",
-        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them."
+        "BILLING_CARRIED_NOT_APPLIED": "Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant."
       },
       "failures": {
         "memoryLimit": "This import needed more memory than one conversion may use. Split the export into smaller files and try again.",

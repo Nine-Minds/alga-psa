@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Att tillämpa migreringen kräver en direkt PostgreSQL-anslutning. Be administratören att ställa in DB_HOST_ADMIN och DB_PORT_ADMIN mot PostgreSQL och inte mot PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Källkontakten importerades inte. Kommentaren behåller källans författarnamn som text.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Källkontakten importerades inte och källan saknar författarnamn. Kommentaren har ingen författartillskrivning.",
-        "RECORD_CARRIED_NOT_APPLIED": "Följer med, tillämpas inte: faktureringsposter följer med i paketet så att en export blir komplett, men import av dem stöds inte."
+        "RECORD_CARRIED_NOT_APPLIED": "Faktureringsposter följer med som referens och skapas inte. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
       },
       "sourceHistory": {
         "title": "Historik i källpaketet",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
         "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
-        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Avtal, fakturor, offerter och deras kataloger följer med i paketet så att en export blir komplett; den här importen skapar dem inte."
+        "BILLING_CARRIED_NOT_APPLIED": "Faktureringsposter som följer med som referens och inte skapas: {{count}}. Detta är en partiell import, inte en fullständig överföring av klientorganisationen. Behåll källinstallationen tillgänglig; använd en destination med stöd för återställning av fakturering innan klientorganisationen överförs."
       },
       "failures": {
         "memoryLimit": "Den här importen behövde mer minne än en konvertering får använda. Dela upp exporten i mindre filer och försök igen.",

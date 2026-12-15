@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "A aplicação da migração exige uma conexão direta com o PostgreSQL. Peça ao administrador para configurar DB_HOST_ADMIN e DB_PORT_ADMIN apontando para o PostgreSQL, e não para o PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "O contato de origem não foi importado. O comentário mantém o nome do autor de origem como texto.",
         "COMMENT_AUTHOR_UNAVAILABLE": "O contato de origem não foi importado e a origem não informa um nome de autor. O comentário fica sem atribuição de autor.",
-        "RECORD_CARRIED_NOT_APPLIED": "Incluído como referência, não aplicado: os registros de faturamento viajam no pacote para que a exportação fique completa, mas a importação deles não é suportada."
+        "RECORD_CARRIED_NOT_APPLIED": "Os registros de faturamento são incluídos como referência e não são criados. Esta é uma importação parcial, não uma transferência completa do locatário. Mantenha a instalação de origem disponível; use um destino que ofereça suporte à restauração do faturamento antes de transferir o locatário."
       },
       "sourceHistory": {
         "title": "Histórico no pacote de origem",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros com conflitos de reconciliação ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros com etiquetas de ativo em conflito ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
-        "BILLING_CARRIED_NOT_APPLIED": "Registros de faturamento incluídos como referência e não criados: {{count}}. Contratos, faturas, cotações e seus catálogos viajam no pacote para que a exportação fique completa; esta importação não os cria."
+        "BILLING_CARRIED_NOT_APPLIED": "Registros de faturamento incluídos como referência e não criados: {{count}}. Esta é uma importação parcial, não uma transferência completa do locatário. Mantenha a instalação de origem disponível; use um destino que ofereça suporte à restauração do faturamento antes de transferir o locatário."
       },
       "failures": {
         "memoryLimit": "Esta importação precisou de mais memória do que uma conversão pode usar. Divida a exportação em arquivos menores e tente novamente.",

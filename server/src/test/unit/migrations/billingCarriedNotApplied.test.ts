@@ -4,7 +4,7 @@ import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEnti
 import { deferredReferencesToApply } from '@/lib/migrations/appliers/MigrationDomainApplier';
 import { carriedNotAppliedIssues, carryBillingEntity } from '@/lib/migrations/MigrationPlanner';
 import { CARRIED_NOT_APPLIED } from '@/lib/migrations/types';
-import { MIGRATION_DIAGNOSTIC_COPY_CODES } from '@/components/settings/migrations/migrationUi';
+import { MIGRATION_DIAGNOSTIC_COPY_CODES, migrationDiagnosticMessage } from '@/components/settings/migrations/migrationUi';
 import {
   MIGRATION_MESSAGE_CODES,
   translateMigrationMessage,
@@ -86,6 +86,18 @@ describe('partial imports carry billing without claiming a complete transfer', (
   // showing the server's English prose.
   it('has translated copy for its diagnostic code', () => {
     expect(MIGRATION_DIAGNOSTIC_COPY_CODES).toContain('BILLING_CARRIED_NOT_APPLIED');
+  });
+
+  it('preserves recovery instructions when replacing the planner message with translated copy', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'en', resources: { en: { translation: english } }, interpolation: { escapeValue: false } });
+    const [diagnostic] = carriedNotAppliedIssues([planned('invoices', { staged: 2 })]);
+    const message = migrationDiagnosticMessage(diagnostic, i18n.t.bind(i18n));
+    expect(message).toContain('not a complete tenant transfer');
+    expect(message).toContain('Keep the source installation available');
+    expect(message).toContain('billing restoration support');
+    expect(message).not.toContain('so an export is complete');
+    expect(translateMigrationMessage(CARRIED_NOT_APPLIED, i18n.t.bind(i18n))).toContain('not a complete tenant transfer');
   });
 
   /**

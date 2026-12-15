@@ -235,7 +235,7 @@
   },
   {
     "id": "F027",
-    "description": "Handler stores each artifact in tenant storage outside user-visible documents and records file id, size and sha256",
+    "description": "Handler stores each artifact outside user-visible documents, records file id/size/sha256, and releases durable pre-write upload ownership atomically with the export inventory commit",
     "implemented": true,
     "commitGroup": "export-runner",
     "prdRefs": [
@@ -253,7 +253,7 @@
   },
   {
     "id": "F029",
-    "description": "Handler records a readable failure reason and frees the tenant slot on any error",
+    "description": "Handler logs technical failures, records safe localized failure codes and parameters, redacts legacy unknown diagnostics on reads, and frees the tenant slot",
     "implemented": true,
     "commitGroup": "export-runner",
     "prdRefs": [
@@ -262,7 +262,7 @@
   },
   {
     "id": "F030",
-    "description": "Recovery marks exports left running by a dead worker as failed",
+    "description": "History reads and retention recover dead export workers without requiring a user to reopen the screen",
     "implemented": true,
     "commitGroup": "export-runner",
     "prdRefs": [
@@ -289,7 +289,7 @@
   },
   {
     "id": "F033",
-    "description": "Scheduled cleanup deletes artifacts of exports past expires_at and marks them expired",
+    "description": "Scheduled cleanup includes suspended tenants, deletes expired artifacts and discovers older files absent from job inventories using server-owned metadata",
     "implemented": true,
     "commitGroup": "retention",
     "prdRefs": [
@@ -298,7 +298,7 @@
   },
   {
     "id": "F034",
-    "description": "Cleanup is idempotent and tolerates artifacts already missing from storage",
+    "description": "Cleanup is idempotent, retries failed deletions, covers expired history with omitted files and tolerates already-missing artifacts",
     "implemented": true,
     "commitGroup": "retention",
     "prdRefs": [

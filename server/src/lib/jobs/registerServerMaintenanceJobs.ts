@@ -137,6 +137,7 @@ export function registerServerMaintenanceJobs(): void {
   // downloadable, and stop existing in storage, once the retention window ends.
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.tenantExportRetention, {
     scope: 'tenant',
+    includeSuspended: true,
     run: async tenant => {
       const { knex } = await createTenantKnex(tenant);
       await expireTenantExports(knex, tenant);

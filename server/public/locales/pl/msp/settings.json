@@ -3255,7 +3255,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Zastosowanie migracji wymaga bezpośredniego połączenia z PostgreSQL. Poproś administratora, aby ustawił DB_HOST_ADMIN i DB_PORT_ADMIN na PostgreSQL, a nie na PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Kontakt źródłowy nie został zaimportowany. Komentarz zachowuje nazwę autora ze źródła jako tekst.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Kontakt źródłowy nie został zaimportowany, a źródło nie zawiera nazwy autora. Komentarz nie ma przypisanego autora.",
-        "RECORD_CARRIED_NOT_APPLIED": "Przeniesione, nie zastosowane: rekordy rozliczeń podróżują w paczce, aby eksport był kompletny, ale ich import nie jest obsługiwany."
+        "RECORD_CARRIED_NOT_APPLIED": "Rekordy rozliczeń są przenoszone jako odniesienie i nie są tworzone. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń."
       },
       "sourceHistory": {
         "title": "Historia w pakiecie źródłowym",
@@ -3480,7 +3480,7 @@
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
-        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. Umowy, faktury, oferty i ich katalogi podróżują w paczce, aby eksport był kompletny; ten import ich nie tworzy."
+        "BILLING_CARRIED_NOT_APPLIED": "Rekordy rozliczeń przeniesione jako odniesienie i nieutworzone: {{count}}. To import częściowy, a nie pełny transfer organizacji. Zachowaj dostępność instalacji źródłowej; przed przeniesieniem organizacji użyj instalacji docelowej obsługującej przywracanie rozliczeń."
       },
       "failures": {
         "memoryLimit": "Ten import wymagał więcej pamięci, niż może zająć jedna konwersja. Podziel eksport na mniejsze pliki i spróbuj ponownie.",

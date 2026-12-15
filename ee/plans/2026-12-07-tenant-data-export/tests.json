@@ -845,5 +845,55 @@
       "F056"
     ],
     "commitGroup": "export-ui"
+  },
+  {
+    "id": "T093",
+    "description": "Portable SQL/provider-stub coverage: upload path ownership exists before provider write; committed inventory releases ownership; restart recovery with or without file metadata retries deletion and preserves other tenants. PostgreSQL process-kill durability remains unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F027",
+      "F030"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T094",
+    "description": "Retention discovers older unlinked artifacts in empty/incomplete inventories and expired history, retries provider failures, preserves active/in-window exports and unrelated tenants, and reconciles dead jobs without history reads",
+    "implemented": true,
+    "featureIds": [
+      "F030",
+      "F033",
+      "F034"
+    ],
+    "commitGroup": "retention"
+  },
+  {
+    "id": "T095",
+    "description": "Boot registration explicitly includes suspended tenants in export retention fan-out",
+    "implemented": true,
+    "featureIds": [
+      "F033"
+    ],
+    "commitGroup": "retention"
+  },
+  {
+    "id": "T096",
+    "description": "Unknown failures persist safe generic copy; legacy unknown errors are redacted from repository responses and never rendered; known failures retain localized codes and parameters",
+    "implemented": true,
+    "featureIds": [
+      "F029",
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T097",
+    "description": "Translated carried-billing diagnostics and per-record messages preserve partial-import limitations and source-preservation/billing-restoration recovery instructions",
+    "implemented": true,
+    "featureIds": [
+      "F076",
+      "F080"
+    ],
+    "commitGroup": "billing-surface"
   }
 ]

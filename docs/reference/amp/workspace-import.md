@@ -157,12 +157,13 @@ per statement, so the Exports screen renders the same statement from
 `importExport.export.exclusionDetails.*` in the admin's language and collapses repeated statements
 with a count.
 
-**Failures on the screen.** A failed export row stores the worker's English sentence in `error` for
-logs and support, and the same failure as `error_code` plus `error_values` — an AMP limit with its
+**Failures on the screen.** A failed export row stores a safe fallback in `error`
+and the failure as `error_code` plus `error_values` — an AMP limit with its
 entity, an artifact over the storage ceiling with both sizes, or either recovery verdict. The
 Exports screen renders it from `importExport.export.failures.*`, so a failure reads in the same
-language as the rest of the screen; only an unrecognised failure falls back to a generic localized
-sentence with the server's own words kept beside it as technical detail.
+language as the rest of the screen. Unrecognised failures use a generic localized
+sentence. Technical diagnostics go to worker logs with the export job ID, not the
+screen or action response; legacy unknown messages are also redacted on reads.
 
 **Storage, download and retention.** Artifacts are stored under the tenant's own storage prefix as
 file-store objects with no `documents` row, so they never appear in a document list. They are served
@@ -174,11 +175,17 @@ at download time, requires a same-origin request, and streams the bytes under
 `tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
 who ran it and what it contained, including each artifact's size and digest. `expired` is the
 product's statement that the bytes are gone, so a row whose deletion failed stays `completed` and is
-swept again — the download route refuses anything past `expires_at` meanwhile. An artifact is
-recorded on its export row as soon as its bytes exist, not only when the export completes, and a
+swept again — the download route refuses anything past `expires_at` meanwhile. Each upload
+uses a durable file-upload session: its storage path is recorded **before** the provider writes
+bytes, and its export inventory is committed in the same transaction that releases upload
+recovery ownership. A crash before that commit leaves the session responsible for cleanup,
+even if there is no file metadata row. A
 failed or cancelled export keeps that record: the bytes its worker never got to delete are swept on
 the next retention pass (there is no expiry to wait for, and nothing can download them), and the
-list is cleared once they are provably gone. Artifact deletion
+list is cleared once they are provably gone. Retention includes suspended tenants and also
+finds artifacts omitted by older workers using their server-written `external_files.metadata`
+export marker and job ID, scoped to the tenant. Failed deletions remain eligible for retry;
+already-expired history is also checked for omitted files. Artifact deletion
 goes through `StorageService.deleteSystemArtifact(tenant, …)`, which takes its tenant as an argument
 rather than inheriting one (the maintenance fan-out calls its handlers with no tenant in async
 context, and a `file_stores` read without one cannot resolve a row at all); an export artifact is
@@ -189,7 +196,7 @@ it is written.
 `queued` and `running` states, so starting an export is the slot claim and a second concurrent start
 is refused by the database. A cancel request is honoured at entity and file boundaries and deletes
 partial artifacts; an export whose worker died is reconciled to `failed` on the next list or detail
-read, which frees the slot. A live export touches its row every minute, so a long write is not
+read or retention pass, which frees the slot even if nobody opens the history. A live export touches its row every minute, so a long write is not
 mistaken for a dead worker, and a worker whose row was ended under it deletes its own artifacts
 rather than leaving bytes retention would never sweep.
 

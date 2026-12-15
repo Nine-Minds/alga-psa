@@ -1244,7 +1244,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
-  BILLING_CARRIED_NOT_APPLIED: 'Billing records carried for reference and not created: {{count}}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them.',
+  BILLING_CARRIED_NOT_APPLIED: 'Billing records carried for reference and not created: {{count}}. This is a partial import, not a complete tenant transfer. Keep the source installation available; use a destination with billing restoration support before transferring the tenant.',
 };
 /** The diagnostic codes with copy of their own, for contract tests. */
 export const MIGRATION_DIAGNOSTIC_COPY_CODES = Object.keys(MIGRATION_DIAGNOSTIC_COPY);
@@ -1584,5 +1584,7 @@ export function exportFailureMessage(
   if (record.errorCode === 'NO_PROGRESS' && values.minutes != null) {
     return { message: copy('noProgress', { minutes: formatMigrationCount(Number(values.minutes), locale) }) };
   }
-  return { message: copy('unknown', {}), detail: record.error ?? undefined };
+  // Older jobs may contain arbitrary provider/SQL messages. Never render those
+  // diagnostics, even when their stored code is absent or unrecognized.
+  return { message: copy('unknown', {}) };
 }

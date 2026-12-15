@@ -3239,7 +3239,7 @@
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Het toepassen van de migratie vereist een directe PostgreSQL-verbinding. Vraag uw beheerder om DB_HOST_ADMIN en DB_PORT_ADMIN naar PostgreSQL te laten verwijzen en niet naar PgBouncer.",
         "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Het broncontact is niet geïmporteerd. De reactie behoudt de naam van de oorspronkelijke auteur als tekst.",
         "COMMENT_AUTHOR_UNAVAILABLE": "Het broncontact is niet geïmporteerd en de bron bevat geen auteursnaam. De reactie heeft geen auteurstoewijzing.",
-        "RECORD_CARRIED_NOT_APPLIED": "Meegenomen, niet toegepast: facturatierecords reizen mee in het pakket zodat een export volledig is, maar het importeren ervan wordt niet ondersteund."
+        "RECORD_CARRIED_NOT_APPLIED": "Facturatierecords worden als referentie meegenomen en niet aangemaakt. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
       },
       "sourceHistory": {
         "title": "Geschiedenis in het bronpakket",
@@ -3464,7 +3464,7 @@
         "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
         "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
-        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Contracten, facturen, offertes en hun catalogi reizen mee in het pakket zodat een export volledig is; deze import maakt ze niet aan."
+        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
