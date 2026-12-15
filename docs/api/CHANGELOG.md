@@ -2,6 +2,17 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-15 — Asset chain-of-custody timeline; `checkout.accepted`, `checkout.declined` and `checkout.overdue` webhook events
+
+**Affected:** new `GET /api/v1/assets/{id}/custody-history`; outbound webhooks (`event_types`, `payload_fields.checkout`); `GET /api/v1/webhooks/events`
+
+**Changes:**
+
+- **Chain-of-custody timeline.** `GET /api/v1/assets/{id}/custody-history` returns one read-only, ordered timeline of everything that happened to an asset's custody: checkout requests, approvals and rejections, check-outs and check-ins, check-in requests, acceptance requests and decisions, custody episodes and steps (opened, moved, handed off, shipped, returned, closed), receiving, delivery and deployment, and project staging. The response is `{ data: { entries: [...] } }` and is not paginated. Each entry has `entry_id`, `occurred_at`, `source` (`approval`, `checkout`, `acceptance`, `receiving`, `custody`, `delivery` or `staging`), `kind` (for example `checkout_requested`, `checked_out`, `acceptance_accepted`, `custody_moved`, `deployed`, `staging_installed`), display names for `actor`, `holder` and `location` (never ids), `holder_kind`, `ticket_number`, `note`, a human-readable `summary`, and `ref` pointing at the source row. Entries are ordered by `occurred_at`, then by `source` in the order listed above, then by source row id. It needs `asset:read` plus record-level access to the asset, and fields hidden by the caller's asset redaction policy are removed. An asset the caller cannot read returns `404`. The endpoint is available whether or not the `asset-checkout` UI flag is on.
+- **`checkout.accepted` and `checkout.declined`.** A checkout of an asset or license seat to a contact or MSP user can now require acceptance by the holder. These events fire when that acceptance request is accepted or declined, with `acceptance_state` set to `accepted` or `declined`. A declined checkout stays open. New selectable checkout payload fields: `method` (`msp_marked`, `email_link` or `portal`), `signer_name`, `accepted_at` and `declined_at`. The signer's email, the agreement hash and the holder's comment are never delivered. Holder-facing accept and decline pages are not available yet, so today `checkout.accepted` comes from an MSP user's **Mark accepted** action.
+- **`checkout.overdue`.** Fires once when an open checkout passes its expected check-in. A date-only deadline becomes overdue at the next midnight in the tenant's timezone, and a timed deadline at that instant. Changing the expected check-in on an open checkout re-arms it. It comes from the hourly date-trigger scan, so delivery can lag by up to about an hour.
+- See "Checkout Events" and "Checkout Acceptance Webhooks" in `docs/api/api-rate-limiting-and-webhooks.md`.
+
 ## 2026-12-14 — Contract template lines get their own endpoints; recurring invoice preview and generate work for API keys; invoice items keep their unit
 
 **Affected endpoints:** new `GET /api/v1/contract-templates`, `GET /api/v1/contract-templates/{templateId}`, `GET|PUT|PATCH /api/v1/contract-templates/{templateId}/lines/{templateLineId}`; `/api/v1/contract-lines` (list, `{id}`, delete, `{id}/fixed-config`); `POST /api/v1/invoices/preview`, `POST /api/v1/invoices/generate`; `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`
