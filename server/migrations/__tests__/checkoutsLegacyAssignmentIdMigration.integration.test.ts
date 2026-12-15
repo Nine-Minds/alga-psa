@@ -20,9 +20,13 @@ describe('checkouts.legacy_assignment_id migration', () => {
   const clientId = randomUUID();
   const contactId = randomUUID();
   const [s1Asset, postAsset, ambigLegacyAsset, ambigCheckoutAsset, ledgerOnlyAsset] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const [s1Asset2, postAsset2] = [randomUUID(), randomUUID()];
   const s1Id = randomUUID();
+  const s1Id2 = randomUUID();
   const postAssignment = randomUUID();
   const postCheckout = randomUUID();
+  const postAssignment2 = randomUUID();
+  const postCheckout2 = randomUUID();
   const [ambigA1, ambigA2] = [randomUUID(), randomUUID()];
   const ambigCheckout1 = randomUUID();
   const [ambigB1, ambigB2] = [randomUUID(), randomUUID()];
@@ -30,6 +34,8 @@ describe('checkouts.legacy_assignment_id migration', () => {
   const ledgerOnly = randomUUID();
   const at = new Date('2026-05-01T10:00:00.000Z');
   const at2 = new Date('2026-06-01T10:00:00.000Z');
+
+  const defaultBatchSize = migration.BATCH_SIZE;
 
   const link = async () =>
     Object.fromEntries((await db('checkouts').where({ tenant }).select('checkout_id', 'legacy_assignment_id')).map((r: any) => [r.checkout_id, r.legacy_assignment_id]));
@@ -42,7 +48,7 @@ describe('checkouts.legacy_assignment_id migration', () => {
     await db('tenants').insert({ tenant, client_name: 'Legacy Assignment MSP', email: `la-${tenant}@example.com` });
     await db('clients').insert({ tenant, client_id: clientId, client_name: 'Owner Client' });
     await db('contacts').insert({ tenant, contact_name_id: contactId, full_name: 'Jane', client_id: clientId });
-    await db('assets').insert([s1Asset, postAsset, ambigLegacyAsset, ambigCheckoutAsset, ledgerOnlyAsset].map((id) => ({
+    await db('assets').insert([s1Asset, postAsset, ambigLegacyAsset, ambigCheckoutAsset, ledgerOnlyAsset, s1Asset2, postAsset2].map((id) => ({
       tenant, asset_id: id, asset_tag: `TAG-${id.slice(0, 8)}`, name: `Asset ${id.slice(0, 4)}`, status: 'active', client_id: clientId,
     })));
     const assignment = (assignment_id: string, asset_id: string, assigned_at: Date) => ({
@@ -50,6 +56,8 @@ describe('checkouts.legacy_assignment_id migration', () => {
     });
     await db('asset_assignments').insert([
       assignment(s1Id, s1Asset, at),
+      assignment(s1Id2, s1Asset2, at),
+      assignment(postAssignment2, postAsset2, at2),
       assignment(postAssignment, postAsset, at),
       assignment(ambigA1, ambigLegacyAsset, at),
       assignment(ambigA2, ambigLegacyAsset, at),
@@ -62,6 +70,8 @@ describe('checkouts.legacy_assignment_id migration', () => {
     });
     await db('checkouts').insert([
       checkout(s1Id, s1Asset, at), // S1 backfill: checkout_id = assignment_id
+      checkout(s1Id2, s1Asset2, at),
+      checkout(postCheckout2, postAsset2, at2),
       checkout(postCheckout, postAsset, at), // dual-written after S1: different checkout_id
       checkout(ambigCheckout1, ambigLegacyAsset, at), // two legacy rows share its key
       checkout(ambigB2, ambigCheckoutAsset, at), // two checkouts share the key of one legacy row...
@@ -71,6 +81,7 @@ describe('checkouts.legacy_assignment_id migration', () => {
   }, 180_000);
 
   afterAll(async () => {
+    migration.BATCH_SIZE = defaultBatchSize;
     await db?.raw('DELETE FROM checkouts WHERE tenant = ?', [tenant]).catch(() => undefined);
     await db?.raw('DELETE FROM asset_assignments WHERE tenant = ?', [tenant]).catch(() => undefined);
     await db?.raw('DELETE FROM assets WHERE tenant = ?', [tenant]).catch(() => undefined);
@@ -95,6 +106,23 @@ describe('checkouts.legacy_assignment_id migration', () => {
 
     await migration.up(db);
     expect(await link()).toEqual(first);
+  }, 120_000);
+
+  it('produces the same links when every backfill batch holds a single row', async () => {
+    const expected = await link();
+    await db('checkouts').where({ tenant }).update({ legacy_assignment_id: null });
+    migration.BATCH_SIZE = 1;
+    try {
+      await migration.up(db);
+    } finally {
+      migration.BATCH_SIZE = defaultBatchSize;
+    }
+    const batched = await link();
+    expect(batched).toEqual(expected);
+    expect(batched[s1Id2]).toBe(s1Id2);
+    expect(batched[postCheckout2]).toBe(postAssignment2);
+    expect(batched[ambigCheckout1]).toBeNull();
+    expect(batched[ambigB2]).toBeNull();
   }, 120_000);
 
   it('enforces uniqueness of a legacy id per tenant', async () => {
