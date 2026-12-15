@@ -966,6 +966,53 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       .first();
     expect(openDisputeRow.status).toBe('opened');
 
+    // Currency-mismatched dispute.resolved (won) must quarantine BEFORE mutating dispute, delegation, or discrepancy state.
+    const wonBadCurrOutcome = await dispatchEvent({
+      event_id: 'evt_dsp_res_won_bad_curr',
+      sequence: 90025,
+      schema_version: ALGAPAY_SCHEMA_VERSION,
+      occurred_at: host.clock.now().toISOString(),
+      type: 'dispute.resolved',
+      external_reference: invWon,
+      request_id: reqWon,
+      revision: 1,
+      payload: {
+        dispute_id: 'dsp_won_1',
+        payment_id: doneWon.payment.payment_id,
+        transaction_id: 'txn_dsp_res_won_bad_curr',
+        allocation_id: 'alloc_dsp_res_won_bad_curr',
+        original_transaction_id: doneWon.payment.transaction_id,
+        amount: 50000,
+        currency: 'EUR',
+        reason: 'general',
+        status: 'won',
+        evidence_due_by: null,
+      },
+    });
+    expect(wonBadCurrOutcome).toMatchObject({
+      status: 'quarantined',
+      discrepancyCode: 'currency_mismatch',
+    });
+    expect(
+      (await db('algapay_disputes').where({ tenant, dispute_id: 'dsp_won_1' }).first()).status,
+    ).toBe('opened');
+    const delWonAfterBadCurr = await db('algapay_invoice_delegations')
+      .where({ tenant, invoice_id: invWon })
+      .first();
+    expect(delWonAfterBadCurr.coordination_state?.active_dispute?.dispute_id).toBe('dsp_won_1');
+    expect(
+      (
+        await db('algapay_reconciliation_discrepancies')
+          .where({ tenant, dedupe_key: 'dispute:dsp_won_1' })
+          .first()
+      ).status,
+    ).toBe('open');
+    expect(
+      await db('algapay_reconciliation_discrepancies')
+        .where({ tenant, dedupe_key: 'currency:txn_dsp_res_won_bad_curr', conflict_kind: 'currency' })
+        .first(),
+    ).toBeDefined();
+
     await dispatchEvent({
       event_id: 'evt_dsp_res_won',
       sequence: 9003,
@@ -999,7 +1046,36 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(wonDisc.status).toBe('resolved');
     expect(wonDisc.history).toHaveLength(2);
 
-    // 5. dispute.opened -> dispute.resolved (lost): posts offsetting reversal once & emits PAYMENT_REVERSED once.
+    // Replayed dispute.resolved (won) must NOT append duplicate resolution history entries.
+    await dispatchEvent({
+      event_id: 'evt_dsp_res_won_replay',
+      sequence: 90035,
+      schema_version: ALGAPAY_SCHEMA_VERSION,
+      occurred_at: host.clock.now().toISOString(),
+      type: 'dispute.resolved',
+      external_reference: invWon,
+      request_id: reqWon,
+      revision: 1,
+      payload: {
+        dispute_id: 'dsp_won_1',
+        payment_id: doneWon.payment.payment_id,
+        transaction_id: 'txn_dsp_res_won',
+        allocation_id: 'alloc_dsp_res_won',
+        original_transaction_id: doneWon.payment.transaction_id,
+        amount: 50000,
+        currency: 'USD',
+        reason: 'general',
+        status: 'won',
+        evidence_due_by: null,
+      },
+    });
+    const wonDiscAfterReplay = await db('algapay_reconciliation_discrepancies')
+      .where({ tenant, dedupe_key: 'dispute:dsp_won_1' })
+      .first();
+    expect(wonDiscAfterReplay.status).toBe('resolved');
+    expect(wonDiscAfterReplay.history).toHaveLength(2);
+
+    // 5. dispute.opened -> currency-mismatched dispute.resolved (lost) -> valid dispute.resolved (lost).
     await dispatchEvent({
       event_id: 'evt_dsp_open_lost',
       sequence: 9004,
@@ -1021,6 +1097,55 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         status: 'opened',
       },
     });
+
+    // Currency-mismatched dispute.resolved (lost) must quarantine BEFORE marking dispute lost,
+    // clearing active_dispute, or appending a false 'offsetting AR reversal posted' audit entry.
+    const lostBadCurrOutcome = await dispatchEvent({
+      event_id: 'evt_dsp_res_lost_bad_curr',
+      sequence: 90045,
+      schema_version: ALGAPAY_SCHEMA_VERSION,
+      occurred_at: host.clock.now().toISOString(),
+      type: 'dispute.resolved',
+      external_reference: invLost,
+      request_id: reqLost,
+      revision: 1,
+      payload: {
+        dispute_id: 'dsp_lost_1',
+        payment_id: doneLost.payment.payment_id,
+        transaction_id: 'txn_dsp_res_lost_bad_curr',
+        allocation_id: 'alloc_dsp_res_lost_bad_curr',
+        original_transaction_id: doneLost.payment.transaction_id,
+        amount: 60000,
+        currency: 'EUR',
+        reason: 'fraudulent',
+        status: 'lost',
+        evidence_due_by: null,
+      },
+    });
+    expect(lostBadCurrOutcome).toMatchObject({
+      status: 'quarantined',
+      discrepancyCode: 'currency_mismatch',
+    });
+    expect(
+      (await db('algapay_disputes').where({ tenant, dispute_id: 'dsp_lost_1' }).first()).status,
+    ).toBe('opened');
+    const delLostAfterBadCurr = await db('algapay_invoice_delegations')
+      .where({ tenant, invoice_id: invLost })
+      .first();
+    expect(delLostAfterBadCurr.coordination_state?.active_dispute?.dispute_id).toBe('dsp_lost_1');
+    expect(delLostAfterBadCurr.coordination_state?.last_dispute_outcome).not.toBe('lost');
+    const lostDiscBeforeValid = await db('algapay_reconciliation_discrepancies')
+      .where({ tenant, dedupe_key: 'dispute:dsp_lost_1' })
+      .first();
+    expect(lostDiscBeforeValid.history).toHaveLength(1);
+    expect(JSON.stringify(lostDiscBeforeValid.history)).not.toContain('offsetting AR reversal posted');
+    expect(await db('invoice_payments').where({ tenant, invoice_id: invLost })).toHaveLength(1);
+    expect(
+      await db('algapay_reconciliation_discrepancies')
+        .where({ tenant, dedupe_key: 'currency:txn_dsp_res_lost_bad_curr', conflict_kind: 'currency' })
+        .first(),
+    ).toBeDefined();
+
     await dispatchEvent({
       event_id: 'evt_dsp_res_lost',
       sequence: 9005,
@@ -1125,7 +1250,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       return outcome;
     };
 
-    // 1. Currency mismatch (EUR settled on USD invoice) -> quarantined, ZERO AR rows inserted.
+    // 1. payment.processing -> currency-mismatched payment.succeeded (EUR settled on USD invoice):
+    //    quarantined, ZERO AR rows inserted, transaction_kind updated to 'payment_quarantined',
+    //    collection_pending cleared (while keeping reconciliation_required = true), and reordered
+    //    payment.failed must not overwrite the quarantined transaction identity.
     const { invoiceId: invCurr } = await createInvoice(tenant, {
       totalAmount: 20000,
       currencyCode: 'USD',
@@ -1137,6 +1265,34 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       invoiceId: invCurr,
       amount: 20000,
     });
+    await dispatch({
+      event_id: 'evt_curr_processing',
+      sequence: 100,
+      schema_version: ALGAPAY_SCHEMA_VERSION,
+      occurred_at: host.clock.now().toISOString(),
+      type: 'payment.processing',
+      external_reference: invCurr,
+      request_id: reqCurr,
+      revision: 1,
+      payload: {
+        payment_id: 'pay_eur_1',
+        transaction_id: 'txn_eur_1',
+        allocation_id: 'alloc_eur_1',
+        attempt_id: 'att_eur_1',
+        method: 'ach_debit',
+        amount: 20000,
+        fee_amount: 0,
+        net_amount: 20000,
+        currency: 'EUR',
+        original_transaction_id: null,
+      },
+    });
+    expect(await hasAlgaPayPendingPayment(db, tenant, invCurr)).toBe(true);
+    expect(
+      (await db('algapay_transaction_identities').where({ tenant, transaction_id: 'txn_eur_1' }).first())
+        .transaction_kind,
+    ).toBe('payment_processing');
+
     const currOutcome = await dispatch({
       event_id: 'evt_curr_mismatch',
       sequence: 101,
@@ -1150,8 +1306,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         payment_id: 'pay_eur_1',
         transaction_id: 'txn_eur_1',
         allocation_id: 'alloc_eur_1',
-        attempt_id: null,
-        method: 'card',
+        attempt_id: 'att_eur_1',
+        method: 'ach_debit',
         amount: 20000,
         fee_amount: 600,
         net_amount: 19400,
@@ -1161,6 +1317,48 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
     expect(currOutcome).toMatchObject({ status: 'quarantined', discrepancyCode: 'currency_mismatch' });
     expect(await db('invoice_payments').where({ tenant, invoice_id: invCurr })).toHaveLength(0);
+    const currTxnAfter = await db('algapay_transaction_identities')
+      .where({ tenant, transaction_id: 'txn_eur_1' })
+      .first();
+    expect(currTxnAfter.transaction_kind).toBe('payment_quarantined');
+    expect(currTxnAfter.applied_at).toBeNull();
+    const currDelAfter = await db('algapay_invoice_delegations')
+      .where({ tenant, invoice_id: invCurr })
+      .first();
+    expect(currDelAfter.state).toBe('open');
+    expect(currDelAfter.coordination_state?.pending_payment).toBeNull();
+    expect(currDelAfter.coordination_state?.reconciliation_required).toBe(true);
+    expect(await hasAlgaPayPendingPayment(db, tenant, invCurr)).toBe(false);
+
+    // Reordered payment.failed after currency quarantine must NOT overwrite payment_quarantined.
+    await dispatch({
+      event_id: 'evt_curr_reordered_fail',
+      sequence: 1015,
+      schema_version: ALGAPAY_SCHEMA_VERSION,
+      occurred_at: host.clock.now().toISOString(),
+      type: 'payment.failed',
+      external_reference: invCurr,
+      request_id: reqCurr,
+      revision: 1,
+      payload: {
+        payment_id: 'pay_eur_1',
+        transaction_id: 'txn_eur_1',
+        allocation_id: 'alloc_eur_1',
+        attempt_id: 'att_eur_1',
+        method: 'ach_debit',
+        amount: 20000,
+        fee_amount: 0,
+        net_amount: 0,
+        currency: 'EUR',
+        original_transaction_id: null,
+        failure_code: 'reordered_failure',
+        failure_message: 'Out-of-order failure event',
+      },
+    });
+    const currTxnAfterFail = await db('algapay_transaction_identities')
+      .where({ tenant, transaction_id: 'txn_eur_1' })
+      .first();
+    expect(currTxnAfterFail.transaction_kind).toBe('payment_quarantined');
 
     // 2. Missing original_transaction_id on return -> quarantined cleanly without FK crash.
     const missingOrigOutcome = await dispatch({

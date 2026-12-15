@@ -241,6 +241,9 @@ export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
     .forUpdate()
     .first();
   if (!existing) return null;
+  if (existing.status === 'resolved') {
+    return existing as AlgapayReconciliationDiscrepancyRow;
+  }
 
   const prevHistory = normalizeHistory(existing.history);
   const nextHistory: AlgapayDiscrepancyHistoryEntry[] = [
@@ -838,7 +841,24 @@ async function applyPaymentSucceeded(
   // Validate currency before touching AR (never insert wrong-currency integer money into AR).
   const invoiceCurrency = (invoice.currency_code || '').trim().toUpperCase();
   if (!invoiceCurrency || invoiceCurrency !== currency) {
-    if (!existingTxn) {
+    const quarantineMeta = {
+      ...(existingTxn?.metadata && typeof existingTxn.metadata === 'object'
+        ? (existingTxn.metadata as Record<string, unknown>)
+        : {}),
+      payment_id: input.paymentId,
+      method: input.method,
+      quarantine_reason: 'currency_mismatch',
+    };
+    if (existingTxn) {
+      await algapayTables(ctx.trx, ctx.tenant)
+        .transactionIdentities()
+        .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
+        .update({
+          transaction_kind: 'payment_quarantined',
+          metadata: JSON.stringify(quarantineMeta),
+          updated_at: now,
+        } as never);
+    } else {
       await algapayTables(ctx.trx, ctx.tenant)
         .transactionIdentities()
         .insert({
@@ -852,11 +872,7 @@ async function applyPaymentSucceeded(
           currency_code: currency,
           first_event_id: ctx.eventId,
           applied_at: null,
-          metadata: JSON.stringify({
-            payment_id: input.paymentId,
-            method: input.method,
-            quarantine_reason: 'currency_mismatch',
-          }),
+          metadata: JSON.stringify(quarantineMeta),
           created_at: now,
           updated_at: now,
         } as never);
@@ -894,8 +910,16 @@ async function applyPaymentSucceeded(
       historyMetadata: { event_id: ctx.eventId, payment_id: input.paymentId },
     });
 
+    const paidNow = await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, invoice.invoice_id);
+    const nextDelegationState =
+      delegation.state === 'collection_pending'
+        ? paidNow > 0
+          ? 'partially_paid'
+          : 'open'
+        : undefined;
     const prevCoord = normalizeCoordinationState(delegation.coordination_state);
     await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+      ...(nextDelegationState ? { state: nextDelegationState } : {}),
       coordination_state: {
         ...prevCoord,
         pending_payment: null,
@@ -1214,7 +1238,7 @@ async function applyPaymentFailed(
     ctx.connectionId,
     input.transactionId,
   );
-  if (existingTxn?.applied_at) {
+  if (existingTxn?.applied_at || existingTxn?.transaction_kind === 'payment_quarantined') {
     return { status: 'applied' };
   }
 
@@ -1822,7 +1846,7 @@ async function applyRefundFailed(
     ctx.connectionId,
     input.transactionId,
   );
-  if (existingTxn?.applied_at) {
+  if (existingTxn?.applied_at || existingTxn?.transaction_kind === 'payment_quarantined') {
     return { status: 'applied' };
   }
 
@@ -2134,6 +2158,63 @@ async function applyDisputeResolved(
       ? await ctx.tx.findDelegationById(ctx.tenant, originalTxn.delegation_id)
       : null;
 
+  // Validate currency against the original transaction BEFORE mutating dispute, delegation, or discrepancy state.
+  const expectedCurrency = (originalTxn.currency_code || '').trim().toUpperCase();
+  if (!expectedCurrency || expectedCurrency !== currency) {
+    const detail = `Currency mismatch on dispute resolution ${input.disputeId}: original transaction ${input.originalTransactionId} used ${expectedCurrency || 'unset'}, resolution reported ${currency}.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `currency:${input.transactionId}`,
+      conflictKind: 'currency',
+      delegationId: delegation?.delegation_id ?? originalTxn.delegation_id ?? null,
+      invoiceId: delegation?.invoice_id ?? null,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      expectedCurrency: expectedCurrency || null,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: {
+        dispute_id: input.disputeId,
+        dispute_status: input.status,
+        event_id: ctx.eventId,
+      },
+    });
+    return { status: 'quarantined', discrepancyCode: 'currency_mismatch', detail };
+  }
+
+  // For `status === 'lost'`, apply the offsetting reversal BEFORE marking the dispute lost,
+  // clearing active_dispute, or appending a reversal-posted audit entry. If the reversal is
+  // quarantined, return immediately so dispute state stays intact for operator review.
+  let reversalOutcome: AlgaPayEventHandlerOutcome = { status: 'applied' };
+  if (input.status === 'lost') {
+    reversalOutcome = await applyReversalCorrection(ctx, {
+      kind: 'dispute_lost',
+      requestId: input.requestId,
+      externalReference: input.externalReference,
+      paymentId: input.paymentId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      amount: input.amount,
+      currency,
+      feeAmount: 0,
+      referencePrefix: 'dispute',
+      reason: `Dispute lost (${input.reason})`,
+      notes: `AlgaPay dispute lost: ${input.disputeId} (${input.reason})`,
+      metadata: {
+        algapay_dispute_id: input.disputeId,
+        dispute_reason: sanitizeSyncDetail(input.reason, 300),
+        dispute_outcome: 'lost',
+      },
+      flagReconciliationRequired: true,
+    });
+    if (reversalOutcome?.status === 'quarantined') {
+      return reversalOutcome;
+    }
+  }
+
   // Upsert dispute row with resolved outcome.
   const existingDispute = await algapayTables(ctx.trx, ctx.tenant)
     .disputes()
@@ -2242,29 +2323,6 @@ async function applyDisputeResolved(
     return { status: 'applied' };
   }
 
-  // status === 'lost' -> apply offsetting reversal once & emit PAYMENT_REVERSED once.
-  const reversalOutcome = await applyReversalCorrection(ctx, {
-    kind: 'dispute_lost',
-    requestId: input.requestId,
-    externalReference: input.externalReference,
-    paymentId: input.paymentId,
-    transactionId: input.transactionId,
-    allocationId: input.allocationId,
-    originalTransactionId: input.originalTransactionId,
-    amount: input.amount,
-    currency,
-    feeAmount: 0,
-    referencePrefix: 'dispute',
-    reason: `Dispute lost (${input.reason})`,
-    notes: `AlgaPay dispute lost: ${input.disputeId} (${input.reason})`,
-    metadata: {
-      algapay_dispute_id: input.disputeId,
-      dispute_reason: sanitizeSyncDetail(input.reason, 300),
-      dispute_outcome: 'lost',
-    },
-    flagReconciliationRequired: true,
-  });
-
   if (delegation) {
     const refreshed = await ctx.tx.findDelegationById(ctx.tenant, delegation.delegation_id);
     if (refreshed) {
@@ -2281,37 +2339,39 @@ async function applyDisputeResolved(
   }
 
   // Record the loss in the dispute discrepancy's immutable history (leaving it open for operator review).
-  const existingDisc = await algapayTables(ctx.trx, ctx.tenant)
-    .reconciliationDiscrepancies()
-    .where({ connection_id: ctx.connectionId, dedupe_key: `dispute:${input.disputeId}` })
-    .first();
-  if (existingDisc) {
-    await recordReconciliationDiscrepancyInTx(
-      ctx.trx,
-      ctx.tenant,
-      ctx.connectionId,
-      {
-        dedupeKey: `dispute:${input.disputeId}`,
-        conflictKind: 'dispute_opened',
-        delegationId: delegation?.delegation_id ?? null,
-        invoiceId: delegation?.invoice_id ?? null,
-        eventId: ctx.eventId,
-        transactionId: input.transactionId,
-        allocationId: input.allocationId,
-        originalTransactionId: input.originalTransactionId,
-        actualAmountMinor: input.amount,
-        actualCurrency: currency,
-        detail: `Dispute ${input.disputeId} lost (${sanitizeSyncDetail(input.reason, 200)}); offsetting reversal posted.`,
-        historyAction: 'dispute_lost',
-        historyNote: `Dispute ${input.disputeId} resolved as lost; offsetting AR reversal posted.`,
-        historyMetadata: {
-          dispute_id: input.disputeId,
-          transaction_id: input.transactionId,
-          event_id: ctx.eventId,
+  if (existingDispute?.status !== 'lost') {
+    const existingDisc = await algapayTables(ctx.trx, ctx.tenant)
+      .reconciliationDiscrepancies()
+      .where({ connection_id: ctx.connectionId, dedupe_key: `dispute:${input.disputeId}` })
+      .first();
+    if (existingDisc) {
+      await recordReconciliationDiscrepancyInTx(
+        ctx.trx,
+        ctx.tenant,
+        ctx.connectionId,
+        {
+          dedupeKey: `dispute:${input.disputeId}`,
+          conflictKind: 'dispute_opened',
+          delegationId: delegation?.delegation_id ?? null,
+          invoiceId: delegation?.invoice_id ?? null,
+          eventId: ctx.eventId,
+          transactionId: input.transactionId,
+          allocationId: input.allocationId,
+          originalTransactionId: input.originalTransactionId,
+          actualAmountMinor: input.amount,
+          actualCurrency: currency,
+          detail: `Dispute ${input.disputeId} lost (${sanitizeSyncDetail(input.reason, 200)}); offsetting reversal posted.`,
+          historyAction: 'dispute_lost',
+          historyNote: `Dispute ${input.disputeId} resolved as lost; offsetting AR reversal posted.`,
+          historyMetadata: {
+            dispute_id: input.disputeId,
+            transaction_id: input.transactionId,
+            event_id: ctx.eventId,
+          },
         },
-      },
-      now,
-    );
+        now,
+      );
+    }
   }
 
   return reversalOutcome;
