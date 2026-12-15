@@ -59,7 +59,7 @@ it('emails seeded ledger amounts as CSV and a real PDF and persists its run outc
       reportId: 'deferred-revenue', name: 'Seeded delivery mc13', parameters: { rangeToken: 'previousMonth', filters: {} },
       recurrence: { frequency: 'monthly', day: 1 }, sendTime: '08:00', formats: { pdf: true, csv: true },
       includeLink: true, recipients: { userIds: [state.owner], contactIds: [] },
-      ownerUserId: state.owner, createdBy: state.owner, nextRunAt: new Date('2026-04-01T08:00:00Z'),
+      ownerUserId: state.owner, createdBy: state.owner, nextRunAt: new Date('2026-04-01T08:00:00Z'), timeZone: 'UTC',
     });
     const result = await reportScheduleSendHandler({ tenantId: state.tenant, scheduleId, reason: 'manual' });
     expect(result).toMatchObject({ sent: 1, error: null });

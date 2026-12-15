@@ -76,3 +76,24 @@ export function computeNextRunAt(
   // beats writing a null next_run_at that silently never fires.
   throw new Error(`No next run for ${recurrence.frequency} schedule at ${sendTime} in ${timeZone}`);
 }
+
+/**
+ * Reinterpret the pending calendar occurrence in a new tenant timezone.
+ * Preserve its local date so a change after this week's delivery cannot pull
+ * next week's occurrence back into today and deliver the same report twice.
+ * If the new send time has passed, it remains due for the next dispatch tick.
+ * Unknown provenance starts a fresh future cadence instead.
+ */
+export function rebaseNextRunAt(
+  recurrence: ScheduleRecurrence,
+  sendTime: string,
+  timeZone: string,
+  now: Date,
+  previous: { nextRunAt: Date; timeZone: string | null },
+): Date {
+  const pendingDayStart = previous.timeZone
+    ? toZonedInstant(toLocalDateString(previous.nextRunAt, previous.timeZone), '00:00', timeZone).getTime()
+    : null;
+  return computeNextRunAt(recurrence, sendTime, timeZone,
+    pendingDayStart === null ? now : new Date(pendingDayStart - 1));
+}

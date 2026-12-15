@@ -83,6 +83,7 @@
       "openNow": "Abertos agora",
       "awaitingCustomer": "Aguardando cliente",
       "awaitingInternal": "Aguardando interno",
+      "noResponseState": "Sem status de resposta",
       "under2Days": "Menos de 2 dias",
       "days2To7": "2 a 7 dias",
       "days8To30": "8 a 30 dias",

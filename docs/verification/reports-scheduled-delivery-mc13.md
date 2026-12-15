@@ -1,5 +1,38 @@
 # Scheduled report delivery: review fixes
 
+## December 15 review follow-up
+
+- Added `next_run_timezone` in migration
+  `20261215120000_report_schedule_timezone.cjs`. Create, edit and resume store
+  the timezone alongside the computed instant. Dispatch reconciles a changed
+  timezone before claiming, preserving the pending calendar date so a report
+  already sent this week/month does not send again after a timezone change.
+  Overdue rebased occurrences remain claimable; unknown timezone provenance
+  starts a future cadence. The guarded update compares both the prior instant
+  and timezone, preserving concurrent claim protection.
+- The existing five-minute fan-out now selects tenants with active schedules,
+  including future ones: a timezone change can move a send earlier than its
+  stored instant. Paused schedules remain excluded. No settings-writer coupling
+  or rendered-artifact storage was added.
+- Ticket Aging attachment rows translate fixed age and response labels. Hours,
+  minutes and percentages use the document locale's number/unit rules. Added
+  the missing response-state label in all 12 report locales, including generated
+  pseudo-locale values. Existing customer-defined labels remain unchanged.
+- Focused validation: 171 distinct tests passed across 10 files covering
+  scheduling/store, CRUD, attachment documents, delivery/dispatch and CE/template
+  parity. New cases cover the reported UTC-to-New-York duplicate, eastward
+  changes, changes after a successful claim, concurrent rebases/claims, monthly
+  clamping, DST, and German/French CSV and PDF HTML source.
+- Migration lint and whitespace checks passed. All 593 report translation keys
+  and interpolation tokens match across 12 locales; pseudo-locales match the
+  generator. The changed-file TypeScript check passed; its imported dependency
+  graph reported 17 diagnostics outside this change, so this is not a full
+  repository typecheck pass. Database-backed concurrency, PostgreSQL/Citus and real PDF
+  rendering were not rerun in this follow-up; no runtime was provisioned. No
+  browser, container, database or external artifact was created.
+
+The sections below record the preceding implementation round.
+
 The ReportsHub port from commit a7471c5a44 remains intact. This round fixes the
 reviewed delivery defects and adds scheduling for all 18 reports currently in
 the authoritative hub catalog. No retired grid, report builder, saved views or

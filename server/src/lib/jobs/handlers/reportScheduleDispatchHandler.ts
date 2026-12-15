@@ -36,7 +36,7 @@ function parseJson<T>(value: unknown, fallback: T): T {
 }
 
 /**
- * One tick per tenant: claim every schedule whose send time has passed and
+ * One tick per tenant: reconcile timezone changes, claim due schedules and
  * enqueue one send job each.
  *
  * The claim advances `next_run_at` in the same UPDATE that selects the row, so
@@ -63,7 +63,7 @@ export async function reportScheduleDispatchHandler(
         now,
       );
 
-    const claimed = await claimDueSchedules(knex, data.tenantId, now, nextRunFor);
+    const claimed = await claimDueSchedules(knex, data.tenantId, now, nextRunFor, timeZone);
     for (const row of claimed) {
       try {
         await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
@@ -90,13 +90,12 @@ export async function reportScheduleDispatchHandler(
   });
 }
 
-/** Tenants with at least one unpaused schedule already due: the fan-out only wakes these. */
-export const tenantsWithDueReportSchedules: TenantSelector = (db) => db
+/** Include future schedules so timezone changes that move a send earlier are reconciled. */
+export const tenantsWithActiveReportSchedules: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>(
     REPORT_SCHEDULES_TABLE,
-    'maintenance fanout narrows scheduled-report dispatch to tenants with a due schedule',
+    'maintenance fanout narrows scheduled-report dispatch to tenants with an active schedule',
   )
   .where('is_paused', false)
   .whereNotNull('next_run_at')
-  .where('next_run_at', '<=', new Date())
   .distinct('tenant');

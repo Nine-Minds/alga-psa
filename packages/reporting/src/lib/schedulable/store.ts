@@ -8,6 +8,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { MAX_CONSECUTIVE_FAILURES } from './types';
+import { rebaseNextRunAt } from './nextRun';
 import type {
   PausedReason,
   RecipientResult,
@@ -39,6 +40,7 @@ export interface ReportScheduleRow {
   is_paused: boolean;
   paused_reason: PausedReason | null;
   next_run_at: Date | string | null;
+  next_run_timezone: string | null;
   last_run_at: Date | string | null;
   last_error: string | null;
   consecutive_failures: number;
@@ -130,6 +132,7 @@ export interface InsertScheduleInput extends ReportScheduleInput {
   ownerUserId: string;
   createdBy: string;
   nextRunAt: Date;
+  timeZone: string;
 }
 
 export async function insertScheduleRow(
@@ -152,6 +155,7 @@ export async function insertScheduleRow(
       owner_user_id: input.ownerUserId,
       created_by: input.createdBy,
       next_run_at: input.nextRunAt,
+      next_run_timezone: input.timeZone,
     })
     .returning('schedule_id');
   return typeof inserted === 'string' ? inserted : inserted.schedule_id;
@@ -161,7 +165,7 @@ export async function updateScheduleRow(
   knex: Knex | Knex.Transaction,
   tenant: string,
   scheduleId: string,
-  input: ReportScheduleInput & { nextRunAt: Date; updatedBy: string },
+  input: ReportScheduleInput & { nextRunAt: Date; timeZone: string; updatedBy: string },
 ): Promise<void> {
   await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULES_TABLE)
@@ -178,6 +182,7 @@ export async function updateScheduleRow(
       include_link: input.includeLink,
       recipients: JSON.stringify(input.recipients),
       next_run_at: input.nextRunAt,
+      next_run_timezone: input.timeZone,
       updated_by: input.updatedBy,
       updated_at: knex.fn.now(),
     });
@@ -187,7 +192,7 @@ export async function setSchedulePaused(
   knex: Knex | Knex.Transaction,
   tenant: string,
   scheduleId: string,
-  paused: { isPaused: boolean; reason: PausedReason | null; nextRunAt?: Date | null; updatedBy?: string },
+  paused: { isPaused: boolean; reason: PausedReason | null; nextRunAt?: Date | null; timeZone?: string; updatedBy?: string },
 ): Promise<void> {
   await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULES_TABLE)
@@ -196,6 +201,7 @@ export async function setSchedulePaused(
       is_paused: paused.isPaused,
       paused_reason: paused.reason,
       ...(paused.nextRunAt !== undefined ? { next_run_at: paused.nextRunAt } : {}),
+      ...(paused.timeZone ? { next_run_timezone: paused.timeZone } : {}),
       ...(paused.updatedBy ? { updated_by: paused.updatedBy } : {}),
       updated_at: knex.fn.now(),
     });
@@ -212,7 +218,8 @@ export async function deleteScheduleRow(
 }
 
 /**
- * Claim every schedule that is due, advancing `next_run_at` in the same
+ * Rebase active schedules after timezone changes, then claim those due in the
+ * current zone, advancing `next_run_at` in the same
  * statement. Two dispatcher ticks racing each other therefore claim disjoint
  * sets — the loser's UPDATE matches nothing, so nobody is mailed twice.
  */
@@ -221,26 +228,44 @@ export async function claimDueSchedules(
   tenant: string,
   now: Date,
   nextRunFor: (row: ReportScheduleRow) => Date,
+  timeZone: string,
 ): Promise<ReportScheduleRow[]> {
   const db = tenantDb(knex, tenant);
-  const due: ReportScheduleRow[] = await db
+  const active: ReportScheduleRow[] = await db
     .table(REPORT_SCHEDULES_TABLE)
     .where('is_paused', false)
     .whereNotNull('next_run_at')
-    .where('next_run_at', '<=', now)
     .select('*');
 
   const claimed: ReportScheduleRow[] = [];
-  for (const row of due) {
-    const updated = await db
+  for (const row of active) {
+    const timezoneChanged = row.next_run_timezone !== timeZone;
+    if (!timezoneChanged && new Date(row.next_run_at!).getTime() > now.getTime()) continue;
+    // Never claim the instant computed under the old zone. Inspect future
+    // rows too: moving east can bring their new send time forward. Preserve
+    // the pending local date to avoid repeating an already claimed occurrence.
+    const reconciledRunAt = timezoneChanged
+      ? rebaseNextRunAt(jsonValue<ScheduleRecurrence>(row.recurrence, { frequency: 'weekly', weekday: 1 }),
+        row.send_time, timeZone, now, { nextRunAt: new Date(row.next_run_at!), timeZone: row.next_run_timezone })
+      : new Date(row.next_run_at!);
+    const isDue = reconciledRunAt.getTime() <= now.getTime();
+    const query = db
       .table(REPORT_SCHEDULES_TABLE)
       .where({ schedule_id: row.schedule_id })
       .where('is_paused', false)
       // The optimistic guard: the row must still carry the next_run_at this
       // tick read, or another tick already took it.
-      .where('next_run_at', row.next_run_at as Date)
-      .update({ next_run_at: nextRunFor(row), updated_at: knex.fn.now() });
-    if (updated > 0) claimed.push(row);
+      .where('next_run_at', row.next_run_at as Date);
+    // The instant can stay the same across a zone change; guard its provenance
+    // too so a concurrent rebase cannot turn into a claim of the old clock.
+    if (row.next_run_timezone == null) query.whereNull('next_run_timezone');
+    else query.where('next_run_timezone', row.next_run_timezone);
+    const updated = await query.update({
+      next_run_at: isDue ? nextRunFor(row) : reconciledRunAt,
+      next_run_timezone: timeZone,
+      updated_at: knex.fn.now(),
+    });
+    if (updated > 0 && isDue) claimed.push(row);
   }
   return claimed;
 }

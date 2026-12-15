@@ -89,6 +89,9 @@ describe('schedule lifecycle under the hub access policy', () => {
     expect(await updateReportSchedule('schedule', { ...input, name: 'Renamed' })).toEqual({ success: true });
     expect(await setReportSchedulePaused('schedule', true)).toEqual({ success: true });
     expect(await setReportSchedulePaused('schedule', false)).toEqual({ success: true });
+    expect(state.insert.mock.calls[0][2]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
+    expect(state.update.mock.calls[0][3]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
+    expect(state.pause.mock.calls[1][3]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
     expect(await sendReportScheduleNow('schedule')).toEqual({ success: true });
     expect(state.enqueue).toHaveBeenCalledWith('report-schedule-send', {
       tenantId: 'tenant', scheduleId: 'schedule', reason: 'manual',

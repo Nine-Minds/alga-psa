@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { renderReportCsv, renderReportHtml } from './document';
 
 /**
  * The runners, with their report actions stubbed.
@@ -57,6 +59,14 @@ const context = {
 /** Deferred revenue takes a calendar month instead of a day window. */
 const contextFor = (reportId: string) =>
   reportId === 'deferred-revenue' ? { ...context, month: '2026-11' } : context;
+
+function translatedContext(locale: 'de' | 'fr') {
+  const messages = JSON.parse(readFileSync(new URL(
+    `../../../../../server/public/locales/${locale}/msp/reports.json`, import.meta.url,
+  ), 'utf8'));
+  return { ...context, locale, t: (key: string, options?: Record<string, unknown>) =>
+    key.split('.').reduce((value, part) => value?.[part], messages) ?? t(key, options) };
+}
 
 /** The stub each report's runner calls, so the refusal cases can be table-driven. */
 const ACTION_BY_REPORT: Record<string, ReturnType<typeof vi.fn>> = {
@@ -167,6 +177,47 @@ describe('a runner that gets its report', () => {
     const result = await findReportRunner('ticket-aging')!.run(context);
     expect(result.ok && result.document.notes?.[0]).toContain('Counts and age groups show tickets open right now');
     expect(getTicketAgingReport).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30' });
+  });
+
+  it.each(['de', 'fr'] as const)('translates fixed aging rows in %s CSV and PDF source', async (locale) => {
+    const labels = ['Under 2 days', '2 to 7 days', '8 to 30 days', 'Over 30 days'];
+    const responses = ['Awaiting customer', 'Awaiting internal', 'No response state'];
+    getTicketAgingReport.mockResolvedValue({
+      summary: { open: 4, under2Days: 1, days2To7: 1, days8To30: 1, over30Days: 1 },
+      byAge: labels.map(label => ({ label, count: 1 })),
+      byResponseState: responses.map(label => ({ label, count: 1 })),
+      oldestOpenTickets: [],
+    });
+    const localized = translatedContext(locale);
+    const result = await findReportRunner('ticket-aging')!.run(localized);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const keys = ['under2Days', 'days2To7', 'days8To30', 'over30Days',
+      'awaitingCustomer', 'awaitingInternal', 'noResponseState'];
+    for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+      for (const label of [...labels, ...responses]) expect(output).not.toContain(label);
+      for (const key of keys) expect(output).toContain(localized.t(`reportsPage.metrics.${key}`));
+    }
+  });
+
+  it.each(['de', 'fr'] as const)('formats hours and percentages using %s number and unit rules', async (locale) => {
+    getTimeUtilizationReport.mockResolvedValue({
+      summary: { totalHours: 1234.5, billableHours: 123.5, nonBillableHours: 1111, billablePercent: 12.5, entries: 2 },
+      byUser: [{ name: 'Customer-provided name', totalHours: 1234.5, billableHours: 123.5, entries: 2 }],
+      byService: [], byWorkType: [],
+    });
+    const result = await findReportRunner('time-utilization')!.run(translatedContext(locale));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const expectedHours = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }).format(1234.5);
+    const expectedPercent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(0.125);
+    for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+      expect(output).toContain(expectedHours);
+      expect(output).toContain(expectedPercent);
+      expect(output).toContain('Customer-provided name');
+      expect(output).not.toContain('1234.5h');
+      expect(output).not.toContain('12.5%');
+    }
   });
 
   it('formats money in the document language, not with an English decimal point', async () => {

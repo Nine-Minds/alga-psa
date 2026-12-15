@@ -83,6 +83,7 @@
       "openNow": "Öppna nu",
       "awaitingCustomer": "Väntar på kund",
       "awaitingInternal": "Väntar på internt svar",
+      "noResponseState": "Ingen svarsstatus",
       "under2Days": "Under 2 dagar",
       "days2To7": "2 till 7 dagar",
       "days8To30": "8 till 30 dagar",

@@ -5,6 +5,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (...args: unknown[]) => tenantDbMock(...args),
 }));
 
+const { computeNextRunAt } = await import('./nextRun');
 const { claimDueSchedules, latestRunWarnings, mapScheduleRow, pruneScheduleRuns, RUN_HISTORY_LIMIT } = await import('./store');
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
@@ -16,6 +17,7 @@ interface Row {
   schedule_id: string;
   is_paused: boolean;
   next_run_at: Date | null;
+  next_run_timezone?: string | null;
   send_time: string;
   recurrence: unknown;
 }
@@ -27,18 +29,22 @@ interface Row {
  * models.
  */
 function fakeStore(initial: Row[]) {
-  const rows = initial.map((row) => ({ ...row }));
+  const rows = initial.map((row) => ({ next_run_timezone: 'UTC', ...row }));
   const db = {
     rows,
     table(name: string) {
       expect(name).toBe('report_schedules');
       let selected = [...rows];
-      let guard: { schedule_id?: string; next_run_at?: Date; is_paused?: boolean } = {};
+      let guard: { schedule_id?: string; next_run_at?: Date; is_paused?: boolean; next_run_timezone?: string | null } = {};
       const builder: any = {
         where(column: string | Record<string, unknown>, value?: unknown) {
           if (typeof column === 'object') {
             guard = { ...guard, ...(column as typeof guard) };
             selected = selected.filter((row) => (row as never as Record<string, unknown>)[Object.keys(column)[0]] === Object.values(column)[0]);
+            return builder;
+          }
+          if (column === 'next_run_timezone') {
+            guard.next_run_timezone = value as string | null;
             return builder;
           }
           if (column === 'is_paused') {
@@ -55,6 +61,11 @@ function fakeStore(initial: Row[]) {
           }
           return builder;
         },
+        whereNull(column: string) {
+          expect(column).toBe('next_run_timezone');
+          guard.next_run_timezone = null;
+          return builder;
+        },
         whereNotNull(column: string) {
           selected = selected.filter((row) => (row as never as Record<string, unknown>)[column] !== null);
           return builder;
@@ -64,6 +75,7 @@ function fakeStore(initial: Row[]) {
         },
         update(patch: Record<string, unknown>) {
           const live = rows.filter((row) => {
+            if (guard.next_run_timezone !== undefined && row.next_run_timezone !== guard.next_run_timezone) return false;
             if (guard.schedule_id && row.schedule_id !== guard.schedule_id) return false;
             if (guard.is_paused !== undefined && row.is_paused !== guard.is_paused) return false;
             if (
@@ -118,7 +130,7 @@ describe('claimDueSchedules', () => {
     ]);
     tenantDbMock.mockReturnValue(store);
 
-    const claimed = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
+    const claimed = await claimDueSchedules(knex, TENANT, NOW, () => NEXT, 'UTC');
     expect(claimed.map((row) => row.schedule_id)).toEqual(['s-1']);
     expect(store.rows[0].next_run_at).toEqual(NEXT);
   });
@@ -151,7 +163,7 @@ describe('claimDueSchedules', () => {
       },
     ]);
     tenantDbMock.mockReturnValue(store);
-    expect(await claimDueSchedules(knex, TENANT, NOW, () => NEXT)).toEqual([]);
+    expect(await claimDueSchedules(knex, TENANT, NOW, () => NEXT, 'UTC')).toEqual([]);
   });
 
   it('is idempotent across two overlapping ticks: one claim, one advance', async () => {
@@ -169,12 +181,90 @@ describe('claimDueSchedules', () => {
     ]);
     tenantDbMock.mockReturnValue(store);
 
-    const first = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
-    const second = await claimDueSchedules(knex, TENANT, NOW, () => NEXT);
+    const [first, second] = await Promise.all([
+      claimDueSchedules(knex, TENANT, NOW, () => NEXT, 'UTC'),
+      claimDueSchedules(knex, TENANT, NOW, () => NEXT, 'UTC'),
+    ]);
 
     expect(first.map((row) => row.schedule_id)).toEqual(['s-1']);
     expect(second).toEqual([]);
     expect(store.rows[0].next_run_at).toEqual(NEXT);
+  });
+});
+
+describe('timezone reconciliation before claims', () => {
+  function schedule(timeZone: string | null, due: string) {
+    return {
+      tenant: TENANT, schedule_id: 's-1', is_paused: false,
+      next_run_at: new Date(due), next_run_timezone: timeZone,
+      send_time: '07:00', recurrence: { frequency: 'weekly' as const, weekday: 1 },
+    };
+  }
+
+  function tick(at: string, timeZone: string) {
+    const now = new Date(at);
+    return claimDueSchedules(knex, TENANT, now,
+      (row) => computeNextRunAt(row.recurrence, row.send_time, timeZone, now), timeZone);
+  }
+
+  it('moves a UTC occurrence to New York before claiming, then delivers only once', async () => {
+    const store = fakeStore([schedule('UTC', '2026-12-14T07:00:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    const rebases = await Promise.all([
+      tick('2026-12-14T07:00:00Z', 'America/New_York'),
+      tick('2026-12-14T07:00:00Z', 'America/New_York'),
+    ]);
+    expect(rebases.flat()).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-14T12:00:00Z'));
+    expect(store.rows[0].next_run_timezone).toBe('America/New_York');
+    expect(await tick('2026-12-14T11:59:00Z', 'America/New_York')).toEqual([]);
+    const claims = await Promise.all([
+      tick('2026-12-14T12:00:00Z', 'America/New_York'),
+      tick('2026-12-14T12:00:00Z', 'America/New_York'),
+    ]);
+    expect(claims.flat().map(row => row.schedule_id)).toEqual(['s-1']);
+    expect(await tick('2026-12-14T12:01:00Z', 'America/New_York')).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-21T12:00:00Z'));
+  });
+
+  it('also brings forward future occurrences when moving east across a date boundary', async () => {
+    const store = fakeStore([schedule('America/New_York', '2026-12-14T12:00:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    expect(await tick('2026-12-13T20:00:00Z', 'Asia/Tokyo')).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-13T22:00:00Z'));
+    expect(await tick('2026-12-13T22:00:00Z', 'Asia/Tokyo')).toHaveLength(1);
+  });
+
+  it('rebases unknown timezone provenance without sending an overdue occurrence', async () => {
+    const store = fakeStore([schedule(null, '2026-12-14T07:00:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    expect(await tick('2026-12-14T13:00:00Z', 'America/New_York')).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-21T12:00:00Z'));
+  });
+
+  it('keeps next week pending when the timezone changes after this week was claimed', async () => {
+    const store = fakeStore([schedule('UTC', '2026-12-14T07:00:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    expect(await tick('2026-12-14T07:00:00Z', 'UTC')).toHaveLength(1);
+    expect(await tick('2026-12-14T08:00:00Z', 'America/New_York')).toEqual([]);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-21T12:00:00Z'));
+    expect(await tick('2026-12-14T12:00:00Z', 'America/New_York')).toEqual([]);
+  });
+
+  it('does not reinterpret an enqueue retry in an unchanged timezone', async () => {
+    const store = fakeStore([schedule('America/New_York', '2026-12-14T12:01:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    expect(await tick('2026-12-14T12:01:00Z', 'America/New_York')).toHaveLength(1);
+  });
+
+  it('claims a rebased occurrence once if the tick arrives after its new send time', async () => {
+    const store = fakeStore([schedule('America/New_York', '2026-12-14T12:00:00Z')]);
+    tenantDbMock.mockReturnValue(store);
+    const claims = await Promise.all([
+      tick('2026-12-14T07:03:00Z', 'UTC'), tick('2026-12-14T07:03:00Z', 'UTC'),
+    ]);
+    expect(claims.flat().map(row => row.schedule_id)).toEqual(['s-1']);
+    expect(store.rows[0].next_run_at).toEqual(new Date('2026-12-21T07:00:00Z'));
   });
 });
 

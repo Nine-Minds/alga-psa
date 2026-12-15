@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeNextRunAt, toRecurrenceRule, weekdayToken } from './nextRun';
+import { computeNextRunAt, rebaseNextRunAt, toRecurrenceRule, weekdayToken } from './nextRun';
 
 /** The wall clock, in `timeZone`, of the instant a schedule resolved to. */
 function wallClock(instant: Date, timeZone: string): string {
@@ -175,5 +175,21 @@ describe('computeNextRunAt', () => {
     const reference = new Date('2026-03-11T07:00:00Z');
     const next = computeNextRunAt({ frequency: 'weekly', weekday: 3 }, '07:00', 'UTC', reference);
     expect(next.getTime()).toBeGreaterThan(reference.getTime());
+  });
+});
+
+describe('rebaseNextRunAt', () => {
+  it('keeps the clamped pending month when the previous month has already sent', () => {
+    expect(rebaseNextRunAt({ frequency: 'monthly', day: 31 }, '07:00', 'America/New_York',
+      new Date('2026-01-31T08:00:00Z'), {
+        nextRunAt: new Date('2026-02-28T07:00:00Z'), timeZone: 'UTC',
+      })).toEqual(new Date('2026-02-28T12:00:00Z'));
+  });
+
+  it('resolves the pending send inside a DST gap in the new timezone', () => {
+    expect(rebaseNextRunAt({ frequency: 'weekly', weekday: 7 }, '02:30', 'America/New_York',
+      new Date('2026-03-07T12:00:00Z'), {
+        nextRunAt: new Date('2026-03-08T02:30:00Z'), timeZone: 'UTC',
+      })).toEqual(new Date('2026-03-08T07:30:00Z'));
   });
 });

@@ -82,24 +82,57 @@ function notAvailable(t: Translate): string {
   return t('reportsPage.empty.notAvailable', { defaultValue: 'n/a' });
 }
 
-function hours(value: number): string {
-  return `${value}h`;
+/** Pseudo-locales use English number rules, just like the currency formatter. */
+function documentLocale(locale: SupportedLocale): string {
+  return locale === 'xx' || locale === 'yy' ? 'en' : locale;
 }
 
-function optionalHours(value: number | null, fallback: string): string {
-  return value === null ? fallback : hours(Math.round(value * 10) / 10);
+function hours(value: number, locale: SupportedLocale): string {
+  return new Intl.NumberFormat(documentLocale(locale), {
+    style: 'unit', unit: 'hour', unitDisplay: 'short', maximumFractionDigits: 2,
+  }).format(value);
 }
 
-function percent(value: number | null, fallback: string): string {
-  return value === null ? fallback : `${value}%`;
+function optionalHours(value: number | null, fallback: string, locale: SupportedLocale): string {
+  return value === null ? fallback : hours(Math.round(value * 10) / 10, locale);
 }
 
-function minutes(value: number | null, fallback: string): string {
+function percent(value: number | null, fallback: string, locale: SupportedLocale): string {
+  return value === null ? fallback : new Intl.NumberFormat(documentLocale(locale), {
+    style: 'percent', maximumFractionDigits: 2,
+  }).format(value / 100);
+}
+
+function minutes(value: number | null, fallback: string, locale: SupportedLocale): string {
   if (value === null) return fallback;
-  if (value < 60) return `${Math.round(value)}m`;
-  const whole = Math.floor(value / 60);
-  const rest = Math.round(value % 60);
-  return rest > 0 ? `${whole}h ${rest}m` : `${whole}h`;
+  const format = new Intl.NumberFormat(documentLocale(locale), {
+    style: 'unit', unit: 'minute', unitDisplay: 'short',
+  });
+  const rounded = Math.round(value);
+  if (rounded < 60) return format.format(rounded);
+  const whole = Math.floor(rounded / 60);
+  const rest = rounded % 60;
+  return rest > 0 ? `${hours(whole, locale)} ${format.format(rest)}` : hours(whole, locale);
+}
+
+/** Only fixed action labels are translated; customer-defined labels stay intact. */
+const AGING_LABEL_KEYS: Record<string, string> = {
+  'Under 2 days': 'reportsPage.metrics.under2Days',
+  '2 to 7 days': 'reportsPage.metrics.days2To7',
+  '8 to 30 days': 'reportsPage.metrics.days8To30',
+  'Over 30 days': 'reportsPage.metrics.over30Days',
+  'Awaiting customer': 'reportsPage.metrics.awaitingCustomer',
+  'Awaiting internal': 'reportsPage.metrics.awaitingInternal',
+  'No response state': 'reportsPage.metrics.noResponseState',
+};
+
+function agingBuckets(buckets: Array<{ label: string; count: number }>, t: Translate) {
+  return buckets.map((bucket) => ({
+    ...bucket,
+    label: AGING_LABEL_KEYS[bucket.label]
+      ? t(AGING_LABEL_KEYS[bucket.label], { defaultValue: bucket.label })
+      : bucket.label,
+  }));
 }
 
 /** The "label / count" tables the hub draws as bar charts. */
@@ -182,8 +215,8 @@ const RUNNERS: SchedulableReportRunner[] = [
             { label: t('reportsPage.metrics.over30Days', { defaultValue: 'Over 30 days' }), value: report.summary.over30Days },
           ],
           tables: [
-            bucketTable(t('reportsPage.sections.ageDistribution', { defaultValue: 'Age distribution' }), report.byAge, t),
-            bucketTable(t('reportsPage.sections.responseOwnership', { defaultValue: 'Response ownership' }), report.byResponseState, t),
+            bucketTable(t('reportsPage.sections.ageDistribution', { defaultValue: 'Age distribution' }), agingBuckets(report.byAge, t), t),
+            bucketTable(t('reportsPage.sections.responseOwnership', { defaultValue: 'Response ownership' }), agingBuckets(report.byResponseState, t), t),
             {
               title: t('reportsPage.sections.oldestOpenTickets', { defaultValue: 'Oldest open tickets' }),
               columns: [
@@ -238,7 +271,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 channel.processedEmails,
                 channel.ticketsCreated,
                 channel.failedEmails,
-                minutes(channel.avgTicketCreationMinutes, na),
+                minutes(channel.avgTicketCreationMinutes, na, context.locale),
               ]),
               emptyMessage: emptyText(t),
             },
@@ -261,10 +294,10 @@ const RUNNERS: SchedulableReportRunner[] = [
           ...reportDocumentHeader('time-utilization', context),
           notes: rosterNotes(report.rosterScope, t),
           metrics: [
-            { label: t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), value: hours(report.summary.totalHours) },
-            { label: t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' }), value: hours(report.summary.billableHours) },
-            { label: t('reportsPage.metrics.nonBillableHours', { defaultValue: 'Non-billable hours' }), value: hours(report.summary.nonBillableHours) },
-            { label: t('reportsPage.metrics.billablePercent', { defaultValue: 'Billable %' }), value: `${report.summary.billablePercent}%` },
+            { label: t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), value: hours(report.summary.totalHours, context.locale) },
+            { label: t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' }), value: hours(report.summary.billableHours, context.locale) },
+            { label: t('reportsPage.metrics.nonBillableHours', { defaultValue: 'Non-billable hours' }), value: hours(report.summary.nonBillableHours, context.locale) },
+            { label: t('reportsPage.metrics.billablePercent', { defaultValue: 'Billable %' }), value: percent(report.summary.billablePercent, notAvailable(t), context.locale) },
             { label: t('reportsPage.metrics.timeEntries', { defaultValue: 'Time entries' }), value: report.summary.entries },
           ],
           tables: [
@@ -276,7 +309,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 t('reportsPage.table.billableHours', { defaultValue: 'Billable hours' }),
                 t('reportsPage.table.entries', { defaultValue: 'Entries' }),
               ],
-              rows: report.byUser.map((row: any) => [row.name, hours(row.totalHours), hours(row.billableHours), row.entries]),
+              rows: report.byUser.map((row: any) => [row.name, hours(row.totalHours, context.locale), hours(row.billableHours, context.locale), row.entries]),
               emptyMessage: emptyText(t),
             },
             bucketTable(t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' }), report.byService, t),
@@ -305,7 +338,7 @@ const RUNNERS: SchedulableReportRunner[] = [
             { label: t('reportsPage.metrics.closed', { defaultValue: 'Closed' }), value: report.summary.closedTickets },
             { label: t('reportsPage.metrics.openAssigned', { defaultValue: 'Open assigned' }), value: report.summary.openAssignedTickets },
             { label: t('reportsPage.metrics.activeAssignees', { defaultValue: 'Active assignees' }), value: report.summary.activeAssignees },
-            { label: t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' }), value: optionalHours(report.summary.avgResolutionHours, na) },
+            { label: t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' }), value: optionalHours(report.summary.avgResolutionHours, na, context.locale) },
           ],
           tables: [
             {
@@ -322,7 +355,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 row.createdTickets,
                 row.closedTickets,
                 row.openTickets,
-                optionalHours(row.avgResolutionHours, na),
+                optionalHours(row.avgResolutionHours, na, context.locale),
               ]),
               emptyMessage: emptyText(t),
             },
@@ -347,9 +380,9 @@ const RUNNERS: SchedulableReportRunner[] = [
           notes: rosterNotes(report.rosterScope, t),
           metrics: [
             { label: t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), value: report.summary.activeUsers },
-            { label: t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' }), value: hours(report.summary.totalWorkedHours) },
-            { label: t('reportsPage.metrics.capacityHours', { defaultValue: 'Capacity hours' }), value: hours(report.summary.totalCapacityHours) },
-            { label: t('reportsPage.metrics.utilization', { defaultValue: 'Utilization' }), value: percent(report.summary.overallUtilizationPercent, na) },
+            { label: t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' }), value: hours(report.summary.totalWorkedHours, context.locale) },
+            { label: t('reportsPage.metrics.capacityHours', { defaultValue: 'Capacity hours' }), value: hours(report.summary.totalCapacityHours, context.locale) },
+            { label: t('reportsPage.metrics.utilization', { defaultValue: 'Utilization' }), value: percent(report.summary.overallUtilizationPercent, na, context.locale) },
             { label: t('reportsPage.metrics.usersWithoutCapacity', { defaultValue: 'Without capacity' }), value: report.summary.usersWithoutCapacity },
           ],
           tables: [
@@ -364,10 +397,10 @@ const RUNNERS: SchedulableReportRunner[] = [
               ],
               rows: report.byUser.map((row: any) => [
                 row.name,
-                hours(row.workedHours),
-                hours(row.billableHours),
-                row.capacityHours === null ? na : hours(row.capacityHours),
-                percent(row.utilizationPercent, na),
+                hours(row.workedHours, context.locale),
+                hours(row.billableHours, context.locale),
+                row.capacityHours === null ? na : hours(row.capacityHours, context.locale),
+                percent(row.utilizationPercent, na, context.locale),
               ]),
               emptyMessage: emptyText(t),
             },
@@ -391,9 +424,9 @@ const RUNNERS: SchedulableReportRunner[] = [
           ...reportDocumentHeader('project-hours', context),
           metrics: [
             { label: t('reportsPage.metrics.activeProjects', { defaultValue: 'Active projects' }), value: report.summary.projects },
-            { label: t('reportsPage.metrics.budgetedHours', { defaultValue: 'Budgeted hours' }), value: hours(report.summary.budgetedHours) },
-            { label: t('reportsPage.metrics.estimatedHours', { defaultValue: 'Estimated hours' }), value: hours(report.summary.estimatedHours) },
-            { label: t('reportsPage.metrics.actualHours', { defaultValue: 'Actual hours' }), value: hours(report.summary.actualHours) },
+            { label: t('reportsPage.metrics.budgetedHours', { defaultValue: 'Budgeted hours' }), value: hours(report.summary.budgetedHours, context.locale) },
+            { label: t('reportsPage.metrics.estimatedHours', { defaultValue: 'Estimated hours' }), value: hours(report.summary.estimatedHours, context.locale) },
+            { label: t('reportsPage.metrics.actualHours', { defaultValue: 'Actual hours' }), value: hours(report.summary.actualHours, context.locale) },
             { label: t('reportsPage.metrics.projectsOverEstimate', { defaultValue: 'Over estimate' }), value: report.summary.projectsOverEstimate },
           ],
           tables: [
@@ -410,10 +443,10 @@ const RUNNERS: SchedulableReportRunner[] = [
               rows: report.projects.map((row: any) => [
                 row.projectName,
                 row.clientName,
-                hours(row.estimatedHours),
-                hours(row.actualHours),
-                hours(row.varianceHours),
-                percent(row.percentUsed, na),
+                hours(row.estimatedHours, context.locale),
+                hours(row.actualHours, context.locale),
+                hours(row.varianceHours, context.locale),
+                percent(row.percentUsed, na, context.locale),
               ]),
               emptyMessage: emptyText(t),
             },
@@ -429,9 +462,9 @@ const RUNNERS: SchedulableReportRunner[] = [
               rows: report.topOverruns.map((row: any) => [
                 row.taskName,
                 row.projectName,
-                hours(row.estimatedHours),
-                hours(row.actualHours),
-                hours(row.varianceHours),
+                hours(row.estimatedHours, context.locale),
+                hours(row.actualHours, context.locale),
+                hours(row.varianceHours, context.locale),
               ]),
               emptyMessage: emptyText(t),
             },

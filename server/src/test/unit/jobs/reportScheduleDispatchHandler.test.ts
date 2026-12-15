@@ -22,14 +22,14 @@ vi.mock('@alga-psa/reporting/lib/schedulable', () => ({
   REPORT_SCHEDULE_SEND_JOB: 'report-schedule-send',
   claimDueSchedules: (...args: unknown[]) => mocks.claimDueSchedules(...args),
   recoverFailedScheduleEnqueue: mocks.recoverFailedScheduleEnqueue,
-  computeNextRunAt: (...args: unknown[]) => mocks.computeNextRunAt(...args),
+  computeNextRunAt: mocks.computeNextRunAt,
 }));
 vi.mock('server/src/lib/db', () => ({ runWithTenant: mocks.runWithTenant }));
 vi.mock('server/src/lib/db/db', () => ({ getConnection: mocks.getConnection }));
 
 import {
   reportScheduleDispatchHandler,
-  tenantsWithDueReportSchedules,
+  tenantsWithActiveReportSchedules,
 } from '../../../lib/jobs/handlers/reportScheduleDispatchHandler';
 
 const TENANT = 'tenant-1';
@@ -89,6 +89,9 @@ describe('reportScheduleDispatchHandler', () => {
       '07:00',
       'America/New_York',
       expect.any(Date),
+    );
+    expect(mocks.claimDueSchedules).toHaveBeenCalledWith(
+      expect.anything(), TENANT, expect.any(Date), expect.any(Function), 'America/New_York',
     );
   });
 
@@ -164,8 +167,8 @@ describe('job name wiring', () => {
   });
 });
 
-describe('tenantsWithDueReportSchedules', () => {
-  it('narrows the fan-out to tenants with an unpaused schedule already due', async () => {
+describe('tenantsWithActiveReportSchedules', () => {
+  it('includes active future schedules so timezone changes are reconciled before their old due time', async () => {
     const seen: Array<[string, unknown]> = [];
     const builder: any = {
       where(column: string, operatorOrValue: unknown, maybeValue?: unknown) {
@@ -190,11 +193,10 @@ describe('tenantsWithDueReportSchedules', () => {
       },
     };
 
-    await expect(tenantsWithDueReportSchedules(db as never)).resolves.toEqual([{ tenant: TENANT }]);
+    await expect(tenantsWithActiveReportSchedules(db as never)).resolves.toEqual([{ tenant: TENANT }]);
     expect(seen).toEqual([
       ['is_paused', false],
       ['whereNotNull', 'next_run_at'],
-      ['next_run_at', expect.any(Date)],
       ['distinct', 'tenant'],
     ]);
   });

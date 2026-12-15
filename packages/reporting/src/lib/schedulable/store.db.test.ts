@@ -14,11 +14,11 @@ it('claims a committed occurrence once across simultaneous PostgreSQL transactio
       reportId: 'ticket-workload', name: 'Claims mc13', parameters: { rangeToken: 'last7Days', filters: {} },
       recurrence: { frequency: 'weekly', weekday: 2 }, sendTime: '08:00', formats: { csv: true, pdf: false },
       includeLink: true, recipients: { userIds: [randomUUID()], contactIds: [] },
-      ownerUserId: randomUUID(), createdBy: randomUUID(), nextRunAt: now,
+      ownerUserId: randomUUID(), createdBy: randomUUID(), nextRunAt: now, timeZone: 'UTC',
     });
     const [first, second] = await Promise.all([
-      db.transaction((trx) => claimDueSchedules(trx, tenant, now, () => next)),
-      db.transaction((trx) => claimDueSchedules(trx, tenant, now, () => next)),
+      db.transaction((trx) => claimDueSchedules(trx, tenant, now, () => next, 'UTC')),
+      db.transaction((trx) => claimDueSchedules(trx, tenant, now, () => next, 'UTC')),
     ]);
     const claimed = [...first, ...second];
     expect(claimed.map((row) => row.schedule_id)).toEqual([scheduleId]);

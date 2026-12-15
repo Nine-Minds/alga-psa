@@ -83,6 +83,7 @@
       "openNow": "Tans oop",
       "awaitingCustomer": "Wag op die kliënt se antwoord",
       "awaitingInternal": "Wag op ’n interne antwoord",
+      "noResponseState": "Geen antwoordstatus",
       "under2Days": "Minder as 2 dae",
       "days2To7": "2 tot 7 dae",
       "days8To30": "8 tot 30 dae",

@@ -123,7 +123,7 @@ async function validateWrite(
   ownerUserId = user.user_id,
 ): Promise<
   | { ok: false; error: ReportingActionError }
-  | { ok: true; value: ReportScheduleInput; nextRunAt: Date }
+  | { ok: true; value: ReportScheduleInput; nextRunAt: Date; timeZone: string }
 > {
   const parsed = parseScheduleInput(input);
   if (!parsed.ok) return { ok: false, error: scheduleInputError(parsed) };
@@ -181,7 +181,7 @@ async function validateWrite(
   // The schedule's clock is the tenant's, not the editor's: a colleague in
   // another zone must not see "07:00" mean a different instant.
   const timeZone = await resolveEffectiveTimeZone(knex, tenant);
-  return { ok: true, value, nextRunAt: computeNextRunAt(value.recurrence, value.sendTime, timeZone) };
+  return { ok: true, value, timeZone, nextRunAt: computeNextRunAt(value.recurrence, value.sendTime, timeZone) };
 }
 
 /** Rows the caller may see, with the manage flag resolved per row. */
@@ -308,6 +308,7 @@ export const createReportSchedule = withAuth(async (user, { tenant }, input: unk
       ownerUserId: user.user_id,
       createdBy: user.user_id,
       nextRunAt: validated.nextRunAt,
+      timeZone: validated.timeZone,
     });
     return { success: true as const, scheduleId };
   } catch (error) {
@@ -397,6 +398,7 @@ export const updateReportSchedule = withAuth(
       await updateScheduleRow(knex, tenant, scheduleId, {
         ...validated.value,
         nextRunAt: validated.nextRunAt,
+        timeZone: validated.timeZone,
         updatedBy: user.user_id,
       });
       return { success: true as const };
@@ -447,6 +449,7 @@ export const setReportSchedulePaused = withAuth(
         isPaused: false,
         reason: null,
         nextRunAt: validated.nextRunAt,
+        timeZone: validated.timeZone,
         updatedBy: user.user_id,
       });
       return { success: true as const };
