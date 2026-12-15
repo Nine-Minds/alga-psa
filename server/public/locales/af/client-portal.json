@@ -1190,7 +1190,7 @@
       "billingData": "U het nie toegang tot die data vir rekeningadministrasie nie.",
       "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
       "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
-      "reports": "Nie gemagtig om kliëntportaalverslae te sien nie",
+      "reports": "Nie gemagtig om verslae op die kliënteportaal te sien nie",
       "reportDisabled": "Hierdie verslag is nie in u portaal beskikbaar nie"
     },
     "billing": {
@@ -1230,11 +1230,11 @@
   },
   "reports": {
     "units": {
-      "hours": "{{value}} u.",
+      "hours": "{{value}} h",
       "dash": "—",
-      "durationMinutes": "{{minutes}} min.",
-      "durationHoursMinutes": "{{hours}} u. {{minutes}} min.",
-      "durationHours": "{{hours}} u."
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "errors": {
       "load": "Hierdie verslag kon nie gelaai word nie."
@@ -1266,7 +1266,7 @@
         "opened": "Geopen",
         "closed": "Gesluit",
         "openAtEnd": "Steeds oop",
-        "responseRate": "Reaksie betyds",
+        "responseRate": "Betyds gereageer",
         "resolutionRate": "Betyds opgelos",
         "avgResponse": "Gemiddelde reaksietyd",
         "avgResolution": "Gemiddelde oplossingstyd",
@@ -1276,12 +1276,12 @@
         "projectsCompleted": "In die tydperk voltooi",
         "csatPeriod": "Gemiddelde gradering",
         "csatResponses": "Antwoorde",
-        "csatAllTime": "Gemiddeld oor alle tye"
+        "csatAllTime": "Algehele gemiddelde"
       },
       "bucketLine": "{{used}} van {{purchased}} gebruik — {{remaining}} oorblywend",
       "empty": {
         "noHours": "Geen ure is in hierdie tydperk aangeteken nie.",
-        "noBuckets": "U het geen vooruitbetaalde uurpoele nie.",
+        "noBuckets": "U het geen vooruitbetaalde urepoele nie.",
         "noProjects": "Geen projekte in hierdie tydperk nie."
       },
       "omitted": "{{section}} is nie by hierdie verslag ingesluit nie.",
