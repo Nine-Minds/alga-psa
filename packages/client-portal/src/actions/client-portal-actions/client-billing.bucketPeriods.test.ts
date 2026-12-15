@@ -5,6 +5,7 @@ let currentUser: any;
 
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
+const resolveTenantTodayMock = vi.fn();
 const clientBillingSource = readFileSync(new URL('./client-billing.ts', import.meta.url), 'utf8');
 
 vi.mock('@alga-psa/auth', () => ({
@@ -15,6 +16,7 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
   withTransaction: (...args: any[]) => withTransactionMock(...args),
+  resolveTenantToday: (...args: any[]) => resolveTenantTodayMock(...args),
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
     unscoped: (table: string) => conn(table),
@@ -46,6 +48,8 @@ describe('client billing bucket period actions', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-02-01T12:00:00.000Z'));
+    // Keep the tenant day distinct from UTC to detect a UTC-date fallback.
+    resolveTenantTodayMock.mockResolvedValue({ toString: () => '2026-01-31' });
     currentUser = {
       user_id: 'client-user-1',
       user_type: 'client',
@@ -119,6 +123,10 @@ describe('client billing bucket period actions', () => {
     const { getClientBucketUsage } = await import('./client-billing-metrics');
     const [bucket] = await getClientBucketUsage();
 
+    expect(resolveTenantTodayMock).toHaveBeenCalledWith(trx, 'tenant-1');
+    expect(detailedBucketQuery.andWhere).toHaveBeenCalledWith(
+      'cc.start_date', '<=', { sql: '?', bindings: ['2026-01-31'] }
+    );
     expect(bucket).toMatchObject({
       contract_line_id: 'line-1',
       service_id: 'service-1',
