@@ -676,9 +676,13 @@ describe('production search authorization PostgreSQL benchmark', () => {
       const portalUserId = await createUser(db, ctx.tenantId, { user_type: 'client', contact_id: fixture.contactId });
       const roleId = randomUUID();
       const permissionId = randomUUID();
+      const ticketPermissionId = randomUUID();
       await tenantDb(db, ctx.tenantId).table('roles').insert({ tenant: ctx.tenantId, role_id: roleId, role_name: `Document parity reader ${roleId}`, msp: false, client: true });
       await tenantDb(db, ctx.tenantId).table('permissions').insert({ tenant: ctx.tenantId, permission_id: permissionId, resource: 'document', action: 'read', msp: false, client: true });
       await tenantDb(db, ctx.tenantId).table('role_permissions').insert({ tenant: ctx.tenantId, role_id: roleId, permission_id: permissionId });
+      // Ticket-associated documents also require read access to their parent.
+      await tenantDb(db, ctx.tenantId).table('permissions').insert({ tenant: ctx.tenantId, permission_id: ticketPermissionId, resource: 'ticket', action: 'read', msp: false, client: true });
+      await tenantDb(db, ctx.tenantId).table('role_permissions').insert({ tenant: ctx.tenantId, role_id: roleId, permission_id: ticketPermissionId });
       await tenantDb(db, ctx.tenantId).table('user_roles').insert({ tenant: ctx.tenantId, user_id: portalUserId, role_id: roleId });
 
       const portalUser = { ...ctx.user, user_id: portalUserId, user_type: 'client', contact_id: fixture.contactId, clientId: fixture.clientId, roles: [] } as any;
@@ -687,6 +691,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
       await tenantDb(db, ctx.tenantId).table('documents').insert({
         tenant: ctx.tenantId, document_id: documentId, document_name: 'Needle first association document',
         type_id: documentType.type_id, user_id: ctx.user.user_id, created_by: ctx.user.user_id,
+        is_client_visible: true,
       });
       await tenantDb(db, ctx.tenantId).table('document_associations').insert([
         { tenant: ctx.tenantId, document_id: documentId, entity_type: 'client', entity_id: deniedClient },
@@ -710,6 +715,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
       await tenantDb(db, ctx.tenantId).table('documents').insert({
         tenant: ctx.tenantId, document_id: allowedId, document_name: 'Needle allowed association document',
         type_id: documentType.type_id, user_id: ctx.user.user_id, created_by: ctx.user.user_id,
+        is_client_visible: true,
       });
       await tenantDb(db, ctx.tenantId).table('document_associations').insert({
         tenant: ctx.tenantId, document_id: allowedId, entity_type: 'client', entity_id: fixture.clientId,
@@ -731,6 +737,7 @@ describe('production search authorization PostgreSQL benchmark', () => {
       await tenantDb(db, ctx.tenantId).table('documents').insert(indirectIds.map(document_id => ({
         tenant: ctx.tenantId, document_id, document_name: 'Indirect owner document', type_id: documentType.type_id,
         user_id: ctx.user.user_id, created_by: ctx.user.user_id,
+        is_client_visible: true,
       })));
       await tenantDb(db, ctx.tenantId).table('document_associations').insert(indirectIds.map((document_id, index) => ({
         tenant: ctx.tenantId, document_id, entity_type: 'ticket', entity_id: index === 0 ? allowedIds[0] : unrestrictedIds[0],

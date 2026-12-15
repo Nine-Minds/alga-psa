@@ -730,6 +730,11 @@ registerSearchVisibilityVerifier('document', async (knex, user, row) => {
   const tenant = user.tenant;
   const principal = await tenantDb(knex, tenant).table('users').where({ user_id: user.userId }).first<IUser>();
   if (!principal) return false;
+  if (isClientUserType(principal.user_type) && principal.contact_id) {
+    const contact = await tenantDb(knex, tenant).table('contacts')
+      .where({ contact_name_id: principal.contact_id }).first('client_id');
+    principal.clientId = contact?.client_id ?? undefined;
+  }
   return knex.transaction(async (trx) =>
     (await authorizeAndRedactDocuments(trx, tenant, principal, [document as unknown as IDocument])).length === 1);
 });
