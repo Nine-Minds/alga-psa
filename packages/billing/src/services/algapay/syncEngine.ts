@@ -59,7 +59,7 @@ import {
   type AlgaPayCommandHandler,
   type AlgaPayCommandHandlerContext,
   type AlgaPaySnapshotDiscrepancyInput,
-} from './syncRegistry';
+} from './syncRegistryCore';
 import type { AlgaPaySyncStore, AlgaPaySyncTx, AlgapayCommandEnqueueInput } from './syncStore';
 import {
   AlgaPayConnectionError,

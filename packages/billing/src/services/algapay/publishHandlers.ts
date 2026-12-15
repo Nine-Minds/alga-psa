@@ -31,7 +31,7 @@ import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
-} from './syncRegistry';
+} from './syncRegistryCore';
 
 /**
  * S5 outbound sync command handlers for Slice S7 invoice publication

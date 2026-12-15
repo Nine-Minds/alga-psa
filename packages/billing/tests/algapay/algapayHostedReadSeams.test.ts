@@ -93,8 +93,8 @@ vi.mock('../../src/services/enterprisePaymentsBridge', () => ({
 vi.mock('../../src/lib/authHelpers', () => ({
   getCurrentUserAsync: vi.fn(async () => state.currentUser),
 }));
-vi.mock('../../src/services/algapay/serverFactory', () => ({
-  createServerAlgaPaySyncEngine: vi.fn(async () => ({
+vi.mock('../../src/services/algapay/outboundServerFactory', () => ({
+  createServerAlgaPayOutboundSyncEngine: vi.fn(async () => ({
     dispatchOutbox: state.dispatchOutbox,
   })),
 }));

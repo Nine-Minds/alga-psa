@@ -46,7 +46,7 @@ import type {
   AlgaPaySnapshotReconcilerContext,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
-} from './syncRegistry';
+} from './syncRegistryCore';
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 
@@ -307,8 +307,8 @@ async function loadLockedInvoiceInTx(
 }
 
 type DelegationResolutionResult =
-  | { ok: true; delegation: AlgapayInvoiceDelegationRow }
-  | { ok: false; code: string; detail: string };
+  | { ok: true; delegation: AlgapayInvoiceDelegationRow; code?: never; detail?: never }
+  | { ok: false; delegation?: never; code: string; detail: string };
 
 async function resolveDelegationForMoneyEvent(
   ctx: MoneyExecutionContext,
@@ -1369,7 +1369,7 @@ async function applyReversalCorrection(
     metadata: Record<string, unknown>;
     flagReconciliationRequired?: boolean;
   },
-): Promise<AlgaPayEventHandlerOutcome> {
+): Promise<Exclude<AlgaPayEventHandlerOutcome, void>> {
   const now = ctx.clock();
   const nowIso = now.toISOString();
   const currency = input.currency.trim().toUpperCase();
@@ -2210,7 +2210,7 @@ async function applyDisputeResolved(
       },
       flagReconciliationRequired: true,
     });
-    if (reversalOutcome?.status === 'quarantined') {
+    if (reversalOutcome.status === 'quarantined') {
       return reversalOutcome;
     }
   }
