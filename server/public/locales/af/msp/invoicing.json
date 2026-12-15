@@ -953,8 +953,10 @@
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
         "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
         "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
-        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer."
-      }
+        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+      },
+      "retry": "Probeer weer"
     }
   },
   "templateEditor": {
