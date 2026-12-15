@@ -448,6 +448,186 @@ function buildSyncTx(
   };
 }
 
+/**
+ * Wraps an existing `Knex.Transaction` into an `AlgaPaySyncTx` without spawning a nested
+ * transaction. Used by callers (such as S7 invoice finalization) that need to atomically
+ * pin a delegation and enqueue its outbox command inside their own DB transaction.
+ */
+export function createKnexAlgaPaySyncTx(
+  trx: Knex.Transaction,
+  now: () => Date = () => new Date(),
+): AlgaPaySyncTx {
+  const baseTx: AlgaPayConnectionTx = {
+    findLatest: (t) =>
+      algapayTables(trx, t)
+        .connections()
+        .orderBy('created_at', 'desc')
+        .orderBy('connection_id', 'desc')
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    findById: (t, id) =>
+      algapayTables(trx, t)
+        .connections()
+        .where({ connection_id: id })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    listConnections: (t) =>
+      algapayTables(trx, t)
+        .connections()
+        .orderBy('created_at', 'desc')
+        .orderBy('connection_id', 'desc')
+        .forUpdate() as never,
+    listMappings: (t, filter) => {
+      let qb = algapayTables(trx, t)
+        .merchantMappings()
+        .orderBy('created_at', 'asc')
+        .orderBy('mapping_id', 'asc');
+      if (filter?.connectionId) qb = qb.where({ connection_id: filter.connectionId });
+      if (filter?.status) qb = qb.where({ status: filter.status });
+      return qb.forUpdate() as never;
+    },
+    findMappingById: (t, id) =>
+      algapayTables(trx, t)
+        .merchantMappings()
+        .where({ mapping_id: id })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    findMappingByMerchant: (t, cid, mref, prov) =>
+      algapayTables(trx, t)
+        .merchantMappings()
+        .where({ connection_id: cid, merchant_ref: mref, provider: prov })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    findDefaultMapping: (t) =>
+      algapayTables(trx, t)
+        .merchantMappings()
+        .where({ is_default: true, status: 'active' })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    findDelegationById: (t, id) =>
+      algapayTables(trx, t)
+        .invoiceDelegations()
+        .where({ delegation_id: id })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    findDelegationByInvoiceId: (t, invoiceId) =>
+      algapayTables(trx, t)
+        .invoiceDelegations()
+        .where({ invoice_id: invoiceId })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    listDelegationsByConnection: (t, cid) =>
+      algapayTables(trx, t)
+        .invoiceDelegations()
+        .where({ connection_id: cid })
+        .orderBy('created_at', 'asc')
+        .orderBy('delegation_id', 'asc')
+        .forUpdate() as never,
+    findEventCursor: (t, cid) =>
+      algapayTables(trx, t)
+        .eventCursors()
+        .where({ connection_id: cid })
+        .forUpdate()
+        .first()
+        .then((r) => (r as never) ?? null),
+    async insert(t, values) {
+      const [row] = await algapayTables(trx, t)
+        .connections()
+        .insert({ ...values, tenant: t } as never)
+        .returning('*');
+      return row as never;
+    },
+    async update(t, cid, patch) {
+      const [row] = await algapayTables(trx, t)
+        .connections()
+        .where({ connection_id: cid })
+        .update({ ...patch, updated_at: now() } as never)
+        .returning('*');
+      return row as never;
+    },
+    async insertMapping(t, values) {
+      const [row] = await algapayTables(trx, t)
+        .merchantMappings()
+        .insert({ ...values, tenant: t } as never)
+        .returning('*');
+      return row as never;
+    },
+    async updateMapping(t, cid, mid, patch) {
+      const [row] = await algapayTables(trx, t)
+        .merchantMappings()
+        .where({ connection_id: cid, mapping_id: mid })
+        .update({ ...patch, updated_at: now() } as never)
+        .returning('*');
+      return row as never;
+    },
+    async clearDefaultMappings(t, exceptMappingId) {
+      let qb = algapayTables(trx, t).merchantMappings().where({ is_default: true });
+      if (exceptMappingId) qb = qb.whereNot('mapping_id', exceptMappingId);
+      await qb.update({ is_default: false, updated_at: now() } as never);
+    },
+    async updateMappingsByConnection(t, cid, patch) {
+      const rows = await algapayTables(trx, t)
+        .merchantMappings()
+        .where({ connection_id: cid })
+        .update({ ...patch, updated_at: now() } as never)
+        .returning('*');
+      return rows as never;
+    },
+    async insertDelegation(t, values) {
+      const [row] = await algapayTables(trx, t)
+        .invoiceDelegations()
+        .insert({ ...values, tenant: t } as never)
+        .returning('*');
+      return row as never;
+    },
+    async updateDelegationReconciliation(t, cid, did, patch) {
+      const safePatch: Record<string, unknown> = { updated_at: now() };
+      if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
+      if ('hosted_url' in patch) safePatch.hosted_url = patch.hosted_url;
+      if ('revision' in patch) safePatch.revision = patch.revision;
+      if ('state' in patch) safePatch.state = patch.state;
+      if ('authority_expires_at' in patch) safePatch.authority_expires_at = patch.authority_expires_at;
+      if ('writer_generation' in patch) safePatch.writer_generation = patch.writer_generation;
+      const [row] = await algapayTables(trx, t)
+        .invoiceDelegations()
+        .where({ connection_id: cid, delegation_id: did })
+        .update(safePatch as never)
+        .returning('*');
+      return row as never;
+    },
+    async upsertEventCursor(t, cid, values) {
+      const timestamp = now();
+      const [row] = await algapayTables(trx, t)
+        .eventCursors()
+        .insert({
+          tenant: t,
+          connection_id: cid,
+          cursor: values.cursor,
+          last_sequence: values.last_sequence,
+          last_polled_at: values.last_polled_at ?? timestamp,
+          updated_at: timestamp,
+        } as never)
+        .onConflict(['tenant', 'connection_id'])
+        .merge({
+          cursor: values.cursor,
+          last_sequence: values.last_sequence,
+          last_polled_at: values.last_polled_at ?? timestamp,
+          updated_at: timestamp,
+        } as never)
+        .returning('*');
+      return row as never;
+    },
+  };
+  return buildSyncTx(trx, baseTx, now);
+}
+
 export function createKnexAlgaPaySyncStore(
   knex: Knex | Knex.Transaction,
   now: () => Date = () => new Date(),
@@ -463,175 +643,7 @@ export function createKnexAlgaPaySyncStore(
         await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
           `algapay:sync:${tenant}:${connectionId}`,
         ]);
-        // Build a connection-tx adapter on the current transaction without spawning a nested tx.
-        const baseTx: AlgaPayConnectionTx = {
-          findLatest: (t) =>
-            algapayTables(trx, t)
-              .connections()
-              .orderBy('created_at', 'desc')
-              .orderBy('connection_id', 'desc')
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          findById: (t, id) =>
-            algapayTables(trx, t)
-              .connections()
-              .where({ connection_id: id })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          listConnections: (t) =>
-            algapayTables(trx, t)
-              .connections()
-              .orderBy('created_at', 'desc')
-              .orderBy('connection_id', 'desc')
-              .forUpdate() as never,
-          listMappings: (t, filter) => {
-            let qb = algapayTables(trx, t)
-              .merchantMappings()
-              .orderBy('created_at', 'asc')
-              .orderBy('mapping_id', 'asc');
-            if (filter?.connectionId) qb = qb.where({ connection_id: filter.connectionId });
-            if (filter?.status) qb = qb.where({ status: filter.status });
-            return qb.forUpdate() as never;
-          },
-          findMappingById: (t, id) =>
-            algapayTables(trx, t)
-              .merchantMappings()
-              .where({ mapping_id: id })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          findMappingByMerchant: (t, cid, mref, prov) =>
-            algapayTables(trx, t)
-              .merchantMappings()
-              .where({ connection_id: cid, merchant_ref: mref, provider: prov })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          findDefaultMapping: (t) =>
-            algapayTables(trx, t)
-              .merchantMappings()
-              .where({ is_default: true, status: 'active' })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          findDelegationById: (t, id) =>
-            algapayTables(trx, t)
-              .invoiceDelegations()
-              .where({ delegation_id: id })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          findDelegationByInvoiceId: (t, invoiceId) =>
-            algapayTables(trx, t)
-              .invoiceDelegations()
-              .where({ invoice_id: invoiceId })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          listDelegationsByConnection: (t, cid) =>
-            algapayTables(trx, t)
-              .invoiceDelegations()
-              .where({ connection_id: cid })
-              .orderBy('created_at', 'asc')
-              .orderBy('delegation_id', 'asc')
-              .forUpdate() as never,
-          findEventCursor: (t, cid) =>
-            algapayTables(trx, t)
-              .eventCursors()
-              .where({ connection_id: cid })
-              .forUpdate()
-              .first()
-              .then((r) => (r as never) ?? null),
-          async insert(t, values) {
-            const [row] = await algapayTables(trx, t)
-              .connections()
-              .insert({ ...values, tenant: t } as never)
-              .returning('*');
-            return row as never;
-          },
-          async update(t, cid, patch) {
-            const [row] = await algapayTables(trx, t)
-              .connections()
-              .where({ connection_id: cid })
-              .update({ ...patch, updated_at: now() } as never)
-              .returning('*');
-            return row as never;
-          },
-          async insertMapping(t, values) {
-            const [row] = await algapayTables(trx, t)
-              .merchantMappings()
-              .insert({ ...values, tenant: t } as never)
-              .returning('*');
-            return row as never;
-          },
-          async updateMapping(t, cid, mid, patch) {
-            const [row] = await algapayTables(trx, t)
-              .merchantMappings()
-              .where({ connection_id: cid, mapping_id: mid })
-              .update({ ...patch, updated_at: now() } as never)
-              .returning('*');
-            return row as never;
-          },
-          async clearDefaultMappings(t, exceptMappingId) {
-            let qb = algapayTables(trx, t).merchantMappings().where({ is_default: true });
-            if (exceptMappingId) qb = qb.whereNot('mapping_id', exceptMappingId);
-            await qb.update({ is_default: false, updated_at: now() } as never);
-          },
-          async updateMappingsByConnection(t, cid, patch) {
-            const rows = await algapayTables(trx, t)
-              .merchantMappings()
-              .where({ connection_id: cid })
-              .update({ ...patch, updated_at: now() } as never)
-              .returning('*');
-            return rows as never;
-          },
-          async insertDelegation(t, values) {
-            const [row] = await algapayTables(trx, t)
-              .invoiceDelegations()
-              .insert({ ...values, tenant: t } as never)
-              .returning('*');
-            return row as never;
-          },
-          async updateDelegationReconciliation(t, cid, did, patch) {
-            const safePatch: Record<string, unknown> = { updated_at: now() };
-            if ('remote_request_id' in patch) safePatch.remote_request_id = patch.remote_request_id;
-            if ('revision' in patch) safePatch.revision = patch.revision;
-            if ('state' in patch) safePatch.state = patch.state;
-            if ('authority_expires_at' in patch) safePatch.authority_expires_at = patch.authority_expires_at;
-            if ('writer_generation' in patch) safePatch.writer_generation = patch.writer_generation;
-            const [row] = await algapayTables(trx, t)
-              .invoiceDelegations()
-              .where({ connection_id: cid, delegation_id: did })
-              .update(safePatch as never)
-              .returning('*');
-            return row as never;
-          },
-          async upsertEventCursor(t, cid, values) {
-            const timestamp = now();
-            const [row] = await algapayTables(trx, t)
-              .eventCursors()
-              .insert({
-                tenant: t,
-                connection_id: cid,
-                cursor: values.cursor,
-                last_sequence: values.last_sequence,
-                last_polled_at: values.last_polled_at ?? timestamp,
-                updated_at: timestamp,
-              } as never)
-              .onConflict(['tenant', 'connection_id'])
-              .merge({
-                cursor: values.cursor,
-                last_sequence: values.last_sequence,
-                last_polled_at: values.last_polled_at ?? timestamp,
-                updated_at: timestamp,
-              } as never)
-              .returning('*');
-            return row as never;
-          },
-        };
-        return fn(buildSyncTx(trx, baseTx, now));
+        return fn(createKnexAlgaPaySyncTx(trx, now));
       });
     },
   };
