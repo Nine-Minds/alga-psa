@@ -16,6 +16,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
+import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -1958,6 +1959,24 @@ export class TicketModel {
             ? trx.raw('GREATEST(last_activity_at, ?::timestamptz)', [stamp])
             : stamp,
         });
+    }
+
+    // Reopen a closed bundle master before evaluating response-state rules so
+    // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+    // Guarded on ticket.master_ticket_id already loaded above so non-bundled
+    // tickets incur zero additional SQL statements on the inbound-email hot path.
+    if (
+      !commentIsInternal &&
+      !imported &&
+      !validatedData.metadata?.opensTicket &&
+      ticket.master_ticket_id
+    ) {
+      await maybeReopenBundleMasterFromChildReply(
+        trx,
+        tenant,
+        validatedData.ticket_id,
+        validatedData.author_id ?? userId ?? null
+      );
     }
 
     // An imported comment is not a live client reply: it never changes the
