@@ -15,16 +15,23 @@ export interface ReportMetric {
   value: string | number;
 }
 
+/** Keep spreadsheet amounts numeric while retaining their currency for print. */
+export interface ReportMoneyCell {
+  amount: string | number;
+  currencyCode: string;
+}
+
 export interface ReportTable {
   title: string;
   columns: string[];
-  rows: Array<Array<string | number>>;
+  rows: Array<Array<string | number | ReportMoneyCell>>;
   /** Shown instead of the body when `rows` is empty. */
   emptyMessage: string;
 }
 
 export interface ReportDocument {
   title: string;
+  locale?: string;
   /** The window the numbers cover, already localized. */
   subtitle: string;
   metrics: ReportMetric[];
@@ -48,6 +55,10 @@ function escapeHtml(value: string | number): string {
  * nothing, so everything it needs has to be in the string.
  */
 export function renderReportHtml(document: ReportDocument): string {
+  const displayCell = (cell: string | number | ReportMoneyCell): string | number =>
+    typeof cell === 'object'
+      ? new Intl.NumberFormat(document.locale ?? 'en', { style: 'currency', currency: cell.currencyCode }).format(Number(cell.amount))
+      : cell;
   const metrics = document.metrics
     .map(
       (metric) => `
@@ -63,7 +74,7 @@ export function renderReportHtml(document: ReportDocument): string {
       const head = table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join('');
       const body = table.rows.length
         ? table.rows
-            .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`)
+            .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(displayCell(cell))}</td>`).join('')}</tr>`)
             .join('')
         : `<tr><td class="empty" colspan="${Math.max(table.columns.length, 1)}">${escapeHtml(table.emptyMessage)}</td></tr>`;
       return `
@@ -128,7 +139,7 @@ export function renderReportCsv(document: ReportDocument): string {
     lines.push(csvRow([table.title]));
     lines.push(csvRow(table.columns));
     if (table.rows.length) {
-      for (const row of table.rows) lines.push(csvRow(row));
+      for (const row of table.rows) lines.push(csvRow(row.map((cell) => typeof cell === 'object' ? cell.amount : cell)));
     } else {
       lines.push(csvRow([table.emptyMessage]));
     }

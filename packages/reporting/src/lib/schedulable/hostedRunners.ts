@@ -7,6 +7,13 @@ import { reportActionRefusal } from './actionRefusal';
 import { reportDocumentHeader } from './header';
 import type { ReportId } from '../../catalog/reportCatalog';
 
+interface HostedReportDocument extends CsvDocument {
+  notes?: string[];
+  currencyCode?: string;
+  /** Zero-based monetary columns per section; the CSV amounts are major units. */
+  monetaryColumns?: number[][];
+}
+
 // Refusals from any section stop the whole document before rendering or delivery.
 function payload<T>(value: T | ReportingActionError): T {
   if (reportActionRefusal(value)) throw value;
@@ -18,7 +25,7 @@ async function translator(context: ReportRunContext, namespace: string) {
   return (await getServerTranslation(context.locale, namespace)).t;
 }
 
-async function documentFor(id: ReportId, c: ReportRunContext): Promise<CsvDocument> {
+async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedReportDocument> {
   const window = c.range!;
   switch (id) {
     case 'sla': {
@@ -51,21 +58,31 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<CsvDocume
         a.getContractRevenueReport(), a.getContractExpirationReport(), a.getBucketUsageReport(),
         a.getHourBlockUsageReport(), a.getContractReportSummary(),
       ]);
-      const billing = await translator(c, 'msp/billing');
       return buildContractReportsCsv({ revenueData: payload(revenue), expirationData: payload(expiration),
         bucketUsageData: payload(bucket), hourBlockUsageData: payload(hours), summary: payload(summary) },
-      (key, options) => key.startsWith('reportsPage.') ? c.t(key, options) : billing(key, options));
+      c.t);
     }
     case 'profitability': {
       const a = await import('@alga-psa/billing/actions/profitabilityReportActions');
       const { buildProfitabilityCsv } = await import('@alga-psa/billing/lib/ProfitabilityReportCsv');
+      const { profitabilityWarningItems } = await import('@alga-psa/billing/lib/profitabilityWarnings');
       const range = { startDate: window.from, endDate: window.to };
       const [summary, clients, agreements, tickets] = await Promise.all([
         a.getProfitabilitySummary(range), a.getClientProfitability(range),
         a.getAgreementProfitability(range), a.getTicketProfitability(range),
       ]);
-      return buildProfitabilityCsv({ summary: payload(summary), clients: payload(clients),
-        agreements: payload(agreements), tickets: payload(tickets) }, range, c.t);
+      const data = { summary: payload(summary), clients: payload(clients),
+        agreements: payload(agreements), tickets: payload(tickets) };
+      const notes = profitabilityWarningItems(data.summary, c.t);
+      if (!data.summary.costRatesConfigured) {
+        notes.push(c.t('contractReports.profitability.empty.costRates', {
+          defaultValue: 'Cost rates are not configured. Labor hours are shown as uncosted until a tenant default or user rate exists.',
+        }));
+      }
+      return { ...buildProfitabilityCsv(data, range, c.t), notes,
+        currencyCode: data.summary.currencyCode ?? 'USD',
+        monetaryColumns: [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4, 5]],
+      };
     }
     case 'spend-by-billing-profile': {
       const { getSpendByBillingProfile } = await import('@alga-psa/billing/actions/billingProfileReportActions');
@@ -79,7 +96,9 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<CsvDocume
       const result = payload(await getSpendByBillingProfile({ clientId: c.clientId!, periodStart: range.start, periodEnd: range.end,
         ...(c.filters.compare ? { comparisonPeriodStart: previousStart.toISOString().slice(0, 10), comparisonPeriodEnd: range.start } : {}),
       }));
-      return buildSpendByProfileCsv(result, range, await translator(c, 'msp/billing'));
+      return { ...buildSpendByProfileCsv(result, range, await translator(c, 'msp/billing')),
+        currencyCode: result.currencyCode ?? 'USD', monetaryColumns: [[2, 3, 4, 5, 6]],
+      };
     }
     case 'opportunity-pipeline': {
       const { getOpportunityPipelineReport } = await import('@alga-psa/opportunities/actions/reportActions');
@@ -96,7 +115,13 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<CsvDocume
       const { writeOffReport } = await import('@alga-psa/inventory/actions');
       const { buildWriteOffsCsv } = await import('@alga-psa/inventory/lib/WriteOffsReportCsv');
       const t = await translator(c, 'features/inventory');
-      return buildWriteOffsCsv(payload(await writeOffReport(window)), (key, fallback) => t(key, { defaultValue: fallback }));
+      const data = payload(await writeOffReport(window));
+      return { ...buildWriteOffsCsv(data, (key, fallback) => t(key, { defaultValue: fallback })),
+        notes: data.truncated ? [t('writeOffs.truncatedNotice', {
+          defaultValue: 'Showing the most recent {{count}} events — the totals above still cover the whole period. Narrow the date range to see everything itemized.',
+          count: data.rows.length,
+        })] : [],
+      };
     }
     case 'inventory-ghost-usage': {
       const { getGhostUsageReport } = await import('@alga-psa/inventory/actions');
@@ -114,12 +139,15 @@ export async function runHostedReport(id: ReportId, context: ReportRunContext): 
   try {
     const csv = await documentFor(id, context);
     return { ok: true, document: {
-      ...reportDocumentHeader(id, context), metrics: [],
-      notes: id === 'inventory-margin' || id === 'inventory-write-offs'
-        ? [context.t('scheduledReports.amountUnits', { defaultValue: 'Amounts are in currency minor units (for example, cents).' })] : [],
-      tables: csv.sections.map((section) => ({
+      ...reportDocumentHeader(id, context), locale: context.locale,
+      metrics: csv.currencyCode ? [{ label: context.t('reportsPage.table.currency', { defaultValue: 'Currency' }), value: csv.currencyCode }] : [],
+      notes: [...csv.notes ?? [], ...(id === 'inventory-margin' || id === 'inventory-write-offs'
+        ? [context.t('scheduledReports.amountUnits', { defaultValue: 'Amounts are in currency minor units (for example, cents).' })] : [])],
+      tables: csv.sections.map((section, sectionIndex) => ({
         title: section.title ?? '', columns: [...section.headers ?? []],
-        rows: section.rows.map((row) => row.map((cell) => cell ?? '')),
+        rows: section.rows.map((row) => row.map((cell, columnIndex) =>
+          csv.currencyCode && csv.monetaryColumns?.[sectionIndex]?.includes(columnIndex)
+            ? { amount: cell ?? 0, currencyCode: csv.currencyCode } : cell ?? '')),
         emptyMessage: context.t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' }),
       })),
     } };

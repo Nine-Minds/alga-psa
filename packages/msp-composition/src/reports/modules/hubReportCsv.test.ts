@@ -178,7 +178,7 @@ describe('contract reports CSV', () => {
     // Minor units are converted once, in the builder, so the file matches the screen.
     expect(csv).toContain('Fixed MRR (USD),4500');
     expect(csv).toContain('YTD Revenue (USD),12000');
-    expect(csv).toContain('Managed Care,Acme,USD,2500,9000,active');
+    expect(csv).toContain('Managed Care,Acme,USD,2500,9000,Active');
     expect(csv).toContain('Backup Plus,Globex,2027-01-31,57,USD,800');
     expect(csv).toContain('Block 20,Acme,20,13,7,65,0');
     expect(csv).toContain('Globex,10,4,6');

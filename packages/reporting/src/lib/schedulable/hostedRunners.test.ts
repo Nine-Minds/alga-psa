@@ -1,7 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createInstance } from 'i18next';
 import { runHostedReport } from './hostedRunners';
-import { renderReportCsv } from './document';
+import { renderReportCsv, renderReportHtml } from './document';
 import type { ReportId } from '../../catalog/reportCatalog';
+
+async function translation(locale: string, namespace: string) {
+  const i18n = createInstance();
+  const resource = JSON.parse(readFileSync(new URL(`../../../../../server/public/locales/${locale}/${namespace}.json`, import.meta.url), 'utf8'));
+  await i18n.init({ lng: locale, resources: { [locale]: { translation: resource } }, interpolation: { escapeValue: false } });
+  return (key: string, options?: Record<string, unknown>) => String(i18n.t(key, options));
+}
 
 const action = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/sla/actions/slaReportingActions', () => ({ getSlaOverview: action, getSlaTrend: action, getBreachRateByPriority: action, getRecentBreaches: action, getTicketsAtRisk: action }));
@@ -11,7 +20,7 @@ vi.mock('@alga-psa/billing/actions/profitabilityReportActions', () => ({ getProf
 vi.mock('@alga-psa/billing/actions/billingProfileReportActions', () => ({ getSpendByBillingProfile: action }));
 vi.mock('@alga-psa/opportunities/actions/reportActions', () => ({ getOpportunityPipelineReport: action }));
 vi.mock('@alga-psa/inventory/actions', () => ({ marginReport: action, writeOffReport: action, getGhostUsageReport: action }));
-vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({ getServerTranslation: async () => ({ t: (_key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? _key) }) }));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({ getServerTranslation: async (locale: string, namespace: string) => ({ t: await translation(locale, namespace) }) }));
 
 const context = {
   range: { from: '2026-11-01', to: '2026-11-30' }, month: null,
@@ -64,4 +73,87 @@ it.each([
   expect(result.document.title).toBeTruthy();
   expect(result.document.tables.length).toBeGreaterThan(0);
   expect(renderReportCsv(result.document)).not.toContain('[object Object]');
+});
+
+it('keeps every profitability qualification in both German attachments', async () => {
+  action.mockResolvedValueOnce({ ...zero, currencyCode: 'EUR', costRatesConfigured: false,
+    uncostedMinutes: 120, unattributedMinutes: 60, unapprovedMinutes: 180,
+    zeroDurationEntryCount: 2, uncostedMaterialCount: 3, unconvertedRevenueCount: 4, materialCurrencyMismatchCount: 5,
+  }).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+  const result = await runHostedReport('profitability', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.document.notes).toHaveLength(8);
+  for (const attachment of [renderReportHtml(result.document), renderReportCsv(result.document)]) {
+    expect(attachment).toContain('2.0 Stunden ohne Kostensatz');
+    expect(attachment).toContain('4 nicht umgerechnete Umsatzzeilen');
+    expect(attachment).toContain('Es sind keine Kostensätze konfiguriert');
+    for (const note of result.document.notes!) expect(attachment).toContain(note);
+  }
+});
+
+it.each(['en', 'de'])('formats profitability money in %s while retaining numeric CSV amounts and currency', async (locale) => {
+  const values = { ...zero, revenue: 123456, laborCost: 23456, materialCost: 10000, margin: -12345, marginPct: -10,
+    totalMinutes: 90, currencyCode: 'EUR', costRatesConfigured: true };
+  action.mockResolvedValueOnce(values).mockResolvedValueOnce([{ ...values, clientName: 'Active <Client>' }])
+    .mockResolvedValueOnce([{ ...values, clientName: 'Active <Client>', contractName: 'upcoming' }]).mockResolvedValueOnce([]);
+  const result = await runHostedReport('profitability', { ...context, locale: locale as 'en' | 'de', t: await translation(locale, 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  const html = renderReportHtml(result.document);
+  const csv = renderReportCsv(result.document);
+  for (const amount of [1234.56, 234.56, 100, -123.45]) {
+    expect(html.split(`<td>${new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(amount)}</td>`)).toHaveLength(4);
+  }
+  expect(html).toContain('Active &lt;Client&gt;');
+  expect(html).toContain('upcoming');
+  expect(csv).toContain('Active <Client>,upcoming,1234.56,234.56,100,-123.45,-10,1.5');
+  expect(csv).toContain('\nEUR\n');
+  expect(html).toContain('EUR');
+  expect(result.document.notes).toEqual([]);
+});
+
+it('formats spend and comparison money in the document locale and keeps CSV numeric', async () => {
+  action.mockResolvedValue({ currencyCode: 'EUR', rows: [{ billingProfileId: 'p1', profileName: 'active', chargeCount: 3,
+    netAmount: 123456, taxAmount: 12345, total: 135801, clientDefaultFallbackAmount: 1000 }],
+  comparison: { rows: [{ billingProfileId: 'p1', total: 98765 }] } });
+  const result = await runHostedReport('spend-by-billing-profile', { ...context, locale: 'de', filters: { compare: true },
+    t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  const html = renderReportHtml(result.document);
+  for (const amount of [1234.56, 123.45, 1358.01, 10, 987.65]) {
+    expect(html).toContain(new Intl.NumberFormat('de', { style: 'currency', currency: 'EUR' }).format(amount));
+  }
+  expect(html).toContain('<td>active</td>');
+  expect(html).toContain('<td>3</td>');
+  expect(renderReportCsv(result.document)).toContain('active,3,1234.56,123.45,1358.01,10.00,987.65');
+  expect(renderReportCsv(result.document)).toContain('\nEUR\n');
+});
+
+it.each([true, false])('preserves write-off truncation=%s in both attachments, including the full-period totals', async (truncated) => {
+  action.mockResolvedValue({ from: '2026-11-01', to: '2026-11-30', total_losses_cents: 987654, total_gains_cents: 100, net_cents: -987554,
+    truncated, by_user: [], rows: Array.from({ length: 500 }, () => ({ created_at: '2026-11-02', service_name: 'Widget',
+      quantity_delta: -1, value_cents: -200, movement_type: 'adjustment' })) });
+  const result = await runHostedReport('inventory-write-offs', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  for (const attachment of [renderReportHtml(result.document), renderReportCsv(result.document)]) {
+    expect(attachment).toContain('987654');
+    expect(attachment.includes('Es werden die neuesten 500 Ereignisse angezeigt')).toBe(truncated);
+    expect(attachment.includes('die Summen oben decken weiterhin den gesamten Zeitraum ab')).toBe(truncated);
+  }
+});
+
+it('translates contract statuses in both attachments without translating customer-authored names', async () => {
+  action.mockResolvedValueOnce(['active', 'upcoming', 'expired'].map((status) => ({ contract_name: status, client_name: 'active',
+    currency_code: 'EUR', monthly_recurring: 100, total_billed_ytd: 200, status })))
+    .mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    .mockResolvedValueOnce({ activeContractCount: 1, atRiskDecisionCount: 0, fixedMrrByCurrency: [], ytdRevenueByCurrency: [] });
+  const result = await runHostedReport('contract-reports', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  const csv = renderReportCsv(result.document);
+  const html = renderReportHtml(result.document);
+  for (const [status, translated] of [['active', 'Aktiv'], ['upcoming', 'Bevorstehend'], ['expired', 'Abgelaufen']]) {
+    expect(csv).toContain(`${status},active,EUR,1,2,${translated}`);
+    expect(html).toContain(`<td>${translated}</td>`);
+    expect(html).toContain(`<td>${status}</td>`);
+  }
+  expect(html).toContain('Aktive Verträge');
 });

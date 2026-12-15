@@ -56,7 +56,9 @@ export function buildContractReportsCsv(
           row.currency_code,
           row.monthly_recurring / 100,
           row.total_billed_ytd / 100,
-          row.status,
+          t(`contractReports.statusValues.${row.status}`, {
+            defaultValue: row.status.charAt(0).toUpperCase() + row.status.slice(1),
+          }),
         ]),
       },
       {
