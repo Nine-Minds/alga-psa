@@ -744,7 +744,8 @@ export async function createFixedPlanAssignment(
         status: contractHeaderStatus,
         is_template: contractData.is_template,
         currency_code: contractData.currency_code,
-        updated_at: context.db.fn.now(),
+        // From the inserted row: Citus refuses a function in DO UPDATE SET.
+        updated_at: context.db.raw('excluded.updated_at'),
         ...(contractData.owner_client_id ? { owner_client_id: contractData.owner_client_id } : {})
       });
   }
