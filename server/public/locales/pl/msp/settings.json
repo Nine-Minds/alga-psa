@@ -3094,7 +3094,7 @@
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Pomijane są faktury, dokumenty, tablice, technicy i reguły przepływu pracy.",
+        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
