@@ -53,6 +53,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^@alga-psa\/reference-data\/(.*)$/, replacement: path.resolve(__dirname, '../reference-data/src/$1') },
       // Lets component tests vi.mock the same specifier the components import.
       { find: /^@alga-psa\/scheduling\/actions$/, replacement: path.resolve(__dirname, 'src/actions/index.ts') },
       // EntryPopup/ScheduleCalendar self-import deep component paths the
@@ -90,6 +91,9 @@ export default defineConfig({
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/streams/$1') },
       { find: /^@alga-psa\/workflows(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/workflows/src$1') },
+      // Vitest does not consult the TypeScript path aliases; mirror the OSS
+      // entry selected by the workspace package export.
+      { find: /^@product\/service-principals\/entry$/, replacement: path.resolve(__dirname, '../product-service-principals/oss/entry.ts') },
     ],
   },
 });

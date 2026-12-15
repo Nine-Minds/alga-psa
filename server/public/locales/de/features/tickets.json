@@ -1715,6 +1715,7 @@
       "boardInactive": "Das Zielboard ist inaktiv. Wählen Sie ein aktives Board."
     },
     "bundle": {
+      "ambiguousNumber": "Mehrere Tickets stimmen mit dieser Nummer überein. Wählen Sie ein Ticket aus den Vorschlägen aus.",
       "masterAlreadyBundleMaster": "Ticket {{tickets}} ist bereits ein Bündel-Haupt-Ticket und kann nicht als untergeordnetes Ticket hinzugefügt werden. Lösen Sie das Bündel zuerst auf oder verwenden Sie es als Haupt-Ticket.",
       "masterAlreadyBundleMasters": "Tickets {{tickets}} sind bereits Bündel-Haupt-Tickets und können nicht als untergeordnete Tickets hinzugefügt werden. Lösen Sie die Bündel zuerst auf oder verwenden Sie eines davon als Haupt-Ticket.",
       "selectChild": "Wählen Sie mindestens ein untergeordnetes Ticket, das sich vom Haupt-Ticket unterscheidet.",
@@ -2286,7 +2287,9 @@
       "projectTasks": "Projektaufgaben",
       "timeAndBilling": "Zeit & Abrechnung",
       "useContactLocation": "Standort des Kontakts übernehmen",
-      "remote": "Im Homeoffice"
+      "remote": "Im Homeoffice",
+      "contactPhone": "Kontakttelefon",
+      "clientPhone": "Kundentelefon"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",
@@ -2437,6 +2440,7 @@
       "externalId": "Externe ID",
       "externalIdPlaceholder": "z. B. 42 oder 1234567890",
       "realm": "Bereich",
+      "sourceSystem": "Quellsystem",
       "url": "URL",
       "urlOptional": "Optionale Überschreibung",
       "urlRequired": "https://...",
@@ -2478,7 +2482,8 @@
       "internal": "Nur intern",
       "shared": "Im Kundenportal sichtbar",
       "help": "Kunden mit Zugriff auf dieses Ticket können diesen Link sehen. Das Teilen des Links gewährt keinen Zugriff auf das externe System."
-    }
+    },
+    "previousPsa": "Vorheriges PSA"
   },
   "smartSearch": {
     "run": "Intelligente Suche",
@@ -3447,5 +3452,22 @@
     "loading": "Kategorien werden geladen...",
     "loadError": "Kategorien konnten nicht geladen werden. Bitte erneut versuchen.",
     "retry": "Erneut versuchen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Angehängte Dateien:",
+    "providerLimit": "Einige Dateien konnten wegen der Beschränkungen des E-Mail-Anbieters nicht angehängt werden. Laden Sie sie innerhalb einer Stunde herunter, indem Sie die E-Mail-Adresse bestätigen, die diese Nachricht erhalten hat. Ein Kundenportal-Konto ist nicht erforderlich.",
+    "downloadPreamble": "Laden Sie die Anhänge innerhalb einer Stunde herunter (bestätigen Sie dazu die E-Mail-Adresse des Empfängers; kein Kundenportal-Konto erforderlich):",
+    "download": {
+      "title": "Anhang herunterladen",
+      "verifyIntro": "Bestätigen Sie Ihre E-Mail-Adresse, um diesen Anhang herunterzuladen. Ein Kundenportal-Konto ist nicht erforderlich.",
+      "codeIntro": "Geben Sie den sechsstelligen Code ein, der an die E-Mail-Adresse gesendet wurde, die den Link zum Anhang erhalten hat. Falls innerhalb einer Minute kein Code ankommt, öffnen Sie den Link in Ihrer E-Mail erneut, um einen neuen anzufordern.",
+      "emailLabel": "E-Mail-Adresse",
+      "codeLabel": "Code aus der E-Mail",
+      "sendCode": "Bestätigungscode senden",
+      "submit": "Herunterladen",
+      "unavailable": "Der Link zum Anhang ist ungültig, abgelaufen oder nicht mehr verfügbar.",
+      "codeEmailSubject": "Ihr Code zum Herunterladen des Anhangs",
+      "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
+    }
   }
 }

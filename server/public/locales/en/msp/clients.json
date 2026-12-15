@@ -332,6 +332,7 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Submit service request",
+    "editDetails": "Edit details",
     "serviceSummary": "Service summary"
   },
   "clientCommandCenter": {
@@ -450,6 +451,7 @@
     "record": {
       "accountManager": "Account manager",
       "additionalInfo": "Additional info",
+      "clientName": "Client name",
       "clientSince": "Client since",
       "defaultContact": "Default contact",
       "edit": "Edit",
@@ -1044,6 +1046,7 @@
   "clientQuickView": {
     "notFound": "Client not found",
     "loadError": "Failed to load client details",
+    "contactsLoadError": "Failed to load client contacts",
     "unknownError": "Something went wrong"
   },
   "clientServiceOverlapMatrix": {
@@ -1398,7 +1401,8 @@
         "unnamed": "Unnamed Location",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Primary"
+        "contactPrimary": "Primary",
+        "equipment": "Equipment"
       },
       "dialog": {
         "addTitle": "Add New Location",
@@ -1774,7 +1778,8 @@
         "agent": "Agent",
         "patching": "Patching",
         "coverage": "Coverage",
-        "assignedTo": "Assigned to"
+        "assignedTo": "Assigned to",
+        "heldBy": "Held by"
       },
       "details": {
         "local": "Local",
@@ -2115,6 +2120,7 @@
       "otherClient": "That billing profile belongs to a different client.",
       "archived": "That billing profile is archived.",
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
+      "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
       "invalidPaymentMethod": "Choose one of the listed payment methods."
     },

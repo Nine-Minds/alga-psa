@@ -332,6 +332,7 @@
     },
     "audits": "Auditorias",
     "submitServiceRequest": "Enviar solicitação de serviço",
+    "editDetails": "Editar detalhes",
     "serviceSummary": "Resumo de serviço"
   },
   "clientCommandCenter": {
@@ -450,6 +451,7 @@
     "record": {
       "accountManager": "Gestor de conta",
       "additionalInfo": "Informação adicional",
+      "clientName": "Nome do cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contato padrão",
       "edit": "Editar",
@@ -1044,6 +1046,7 @@
   "clientQuickView": {
     "notFound": "Cliente não encontrado",
     "loadError": "Falha ao carregar detalhes do cliente",
+    "contactsLoadError": "Falha ao carregar os contatos do cliente",
     "unknownError": "Algo deu errado"
   },
   "clientServiceOverlapMatrix": {
@@ -1371,7 +1374,8 @@
         "unnamed": "Localização sem nome",
         "contactCount_one": "1 contato",
         "contactCount_other": "{{count}} contatos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamento"
       },
       "dialog": {
         "addTitle": "Adicionar novo local",
@@ -1747,7 +1751,8 @@
         "agent": "Agente",
         "patching": "Patches",
         "coverage": "Cobertura",
-        "assignedTo": "Atribuído a"
+        "assignedTo": "Atribuído a",
+        "heldBy": "Em posse de"
       },
       "details": {
         "local": "Local",
@@ -2088,6 +2093,7 @@
       "otherClient": "Esse perfil de faturamento pertence a outro cliente.",
       "archived": "Esse perfil de faturamento está arquivado.",
       "selectionNotThisClient": "Um dos perfis de faturamento selecionados não pertence a este cliente.",
+      "ignoredPaymentTerm": "O prazo de pagamento desconhecido «{{value}}» foi ignorado.",
       "invalidPaymentTerms": "Escolha um dos prazos de pagamento listados.",
       "invalidPaymentMethod": "Escolha um dos métodos de pagamento listados."
     },

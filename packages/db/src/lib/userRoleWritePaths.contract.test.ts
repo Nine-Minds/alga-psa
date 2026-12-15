@@ -191,20 +191,69 @@ describe('user_roles writer classification', () => {
 });
 
 // Role definitions are another input to the flag, even without membership writes.
+// The flag reads a role's name and its portal classification; see clientPortalAdminFlag.ts.
+const ROLE_FLAG_INPUTS = /\b(role_name|client|msp)\b/;
+
+/**
+ * Role-definition writers that never touch a flag input: their `roles` updates
+ * set other columns only, so membership-derived flags cannot change. The test
+ * below reads each update payload to hold them to that.
+ */
+const EXEMPT_ROLE_DEFINITION_WRITERS: Record<string, string> = {
+  'packages/co-managed/src/seatRole.ts':
+    'refreshes only the description of the msp-only co-managed seat role; name and portal classification are never updated',
+};
+
+/** The `.update(...)` payloads that follow each quoted `roles` reference in a file. */
+function roleUpdatePayloads(file: string): string[] {
+  const lines = read(file).split('\n').map((line) => line.replace(/\/\/.*$/, ''));
+  const payloads: string[] = [];
+  lines.forEach((line, i) => {
+    if (!/['"`]roles['"`]/.test(line)) return;
+    const window = lines.slice(i, i + 9).join(' ');
+    const at = window.search(/\.update\(/);
+    if (at < 0) return;
+    const rest = window.slice(at + '.update('.length);
+    let depth = 1;
+    let end = 0;
+    for (; end < rest.length && depth > 0; end++) {
+      if (rest[end] === '(') depth++;
+      if (rest[end] === ')') depth--;
+    }
+    payloads.push(rest.slice(0, end - 1));
+  });
+  return [...new Set(payloads)];
+}
+
 describe('role-definition writer classification', () => {
+  const writers = productionSourceFiles(root, ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/packages', 'ee/temporal-workflows/src'])
+    .filter((file: string) => !/(^|\/)(migrations|seeds)\//.test(file))
+    .filter((file: string) => roleUpdatePayloads(file).length > 0);
+  const synced = ['packages/auth/src/actions/policyActions.ts', 'server/src/lib/api/services/PermissionRoleService.ts'];
+
   it('classifies every role update and keeps synchronization on both live writers', () => {
-    const writers = productionSourceFiles(root, ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/packages', 'ee/temporal-workflows/src'])
-      .filter((file: string) => !/(^|\/)(migrations|seeds)\//.test(file))
-      .filter((file: string) => {
-        const lines = read(file).split('\n').map((line) => line.replace(/\/\/.*$/, ''));
-        return lines.some((line, i) => /['"`]roles['"`]/.test(line) && /\.update\(/.test(lines.slice(i, i + 9).join(' ')));
-      });
-    const synced = ['packages/auth/src/actions/policyActions.ts', 'server/src/lib/api/services/PermissionRoleService.ts'];
-    expect(writers.filter((file: string) => !synced.includes(file))).toEqual([]);
+    expect(writers.filter((file: string) => !synced.includes(file) && !(file in EXEMPT_ROLE_DEFINITION_WRITERS))).toEqual([]);
     for (const file of synced) {
       expect(writers).toContain(file);
       expect(read(file)).toContain('await lockClientPortalMutations(');
       expect(read(file)).toContain('await syncContactClientAdminFlagsForRole(');
     }
+  });
+
+  it.each(Object.entries(EXEMPT_ROLE_DEFINITION_WRITERS))('%s never updates a flag input: %s', (file, reason) => {
+    expect(reason.length).toBeGreaterThan(20);
+    expect(writers).toContain(file);
+    for (const payload of roleUpdatePayloads(file)) {
+      expect(payload).not.toMatch(ROLE_FLAG_INPUTS);
+    }
+  });
+
+  it('reads the update payload, so an exempt writer that starts renaming or reclassifying is caught', () => {
+    expect(ROLE_FLAG_INPUTS.test('{ description: CO_MANAGED_SEAT_ROLE_DESCRIPTION }')).toBe(false);
+    expect(ROLE_FLAG_INPUTS.test("{ role_name: 'Admin' }")).toBe(true);
+    expect(ROLE_FLAG_INPUTS.test('{ ...CO_MANAGED_SEAT_ROLE, client: true }')).toBe(true);
+    expect(roleUpdatePayloads('packages/co-managed/src/seatRole.ts')).toEqual([
+      '{ description: CO_MANAGED_SEAT_ROLE_DESCRIPTION }',
+    ]);
   });
 });

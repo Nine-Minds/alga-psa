@@ -18,7 +18,7 @@ import { tenantDb } from '@alga-psa/db';
 export interface SlaMetricsFilters {
   /** Tickets raised at or after this instant */
   dateFrom?: string;
-  /** Tickets raised at or before this instant */
+  /** Inclusive calendar day or exact timestamp bound. */
   dateTo?: string;
   boardId?: string;
   /** Boards the caller may read; an empty list means nothing is visible */
@@ -57,7 +57,15 @@ export function applySlaMetricsFilters(
     query.where(`${tableAlias}.entered_at`, '>=', filters.dateFrom);
   }
   if (filters.dateTo) {
-    query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
+    // A calendar day includes its whole final day; an instant retains its precision.
+    const day = filters.dateTo.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      const next = new Date(`${day}T00:00:00.000Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      query.where(`${tableAlias}.entered_at`, '<', next.toISOString().slice(0, 10));
+    } else {
+      query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
+    }
   }
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
@@ -87,8 +95,8 @@ export async function querySlaComplianceRate(
   conn: Knex | Knex.Transaction,
   tenant: string,
   filters: SlaMetricsFilters = {},
+  scopedDb: ReturnType<typeof tenantDb> = tenantDb(conn, tenant),
 ): Promise<SlaComplianceCounts> {
-  const scopedDb = tenantDb(conn, tenant);
 
   // Tickets with SLA tracking that have been responded to or resolved
   let query = scopedDb.table<any>('tickets as t')
@@ -142,8 +150,8 @@ export async function querySlaAverageTimes(
   conn: Knex | Knex.Transaction,
   tenant: string,
   filters: SlaMetricsFilters = {},
+  scopedDb: ReturnType<typeof tenantDb> = tenantDb(conn, tenant),
 ): Promise<SlaAverageTimes> {
-  const scopedDb = tenantDb(conn, tenant);
 
   let query = scopedDb.table<any>('tickets as t')
     .whereNotNull('t.sla_policy_id');

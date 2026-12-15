@@ -2451,54 +2451,6 @@ export async function calculateChargeDetails(
 
     return { netAmount, taxCalculationResult };
 }
-// Interface for Payment Term options
-export interface IPaymentTermOption {
-  id: string; // e.g., 'net_15', 'net_30'
-  name: string; // e.g., 'Net 15', 'Net 30'
-}
-
-type PaymentTermOptionRow = IPaymentTermOption & {
-  is_active?: boolean;
-  sort_order?: number;
-};
-
-/**
- * Fetches the list of available payment terms.
- * TODO: Implement actual logic - query a table or return a predefined list.
- */
-export const getPaymentTermsList = withAuth(async (
-  user,
-  { tenant }
-): Promise<IPaymentTermOption[]> => {
-  console.log(`[Billing Action] Fetching available payment terms list.`);
-
-  try {
-    const { knex } = await createTenantKnex();
-
-    const terms = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).unscoped<PaymentTermOptionRow>(
-        'payment_terms',
-        'optional global payment terms reference table; current migrations store client payment_terms as a column'
-      )
-        .select({
-          id: 'term_code',
-          name: 'term_name',
-        })
-        // Assuming an 'is_active' flag exists for filtering relevant terms
-        .where('is_active', true)
-        // Assuming a 'sort_order' column exists for consistent ordering
-        .orderBy('sort_order', 'asc');
-    });
-
-    console.log(`[Billing Action] Found ${terms.length} active payment terms.`);
-    return terms;
-  } catch (error) {
-    console.error('[Billing Action] Error fetching payment terms:', error);
-    // Depending on requirements, might return empty array or re-throw
-    // Returning empty for now to avoid breaking UI if DB call fails
-    return [];
-  }
-});
 
 /**
  * Approved hourly time dated inside a service period an issued invoice already

@@ -16,8 +16,9 @@ import {
     paymentTermsOptions,
     tenantDefaultPaymentTermsLabel,
 } from '@alga-psa/shared/billingClients/paymentPreferenceOptions';
-import { DEFAULT_PAYMENT_TERMS, type PaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
+import { DEFAULT_PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { getClientPaymentTerms, getTenantDefaultPaymentTerms } from '../../actions/clientBillingProfileActions';
 
 interface BillingConfigFormProps {
     billingConfig: {
@@ -44,7 +45,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
     const { t: tBilling } = useTranslation('features/billing');
-    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
+    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<string>(DEFAULT_PAYMENT_TERMS);
+    const [catalog, setCatalog] = useState(builtInTerms);
     const [templates, setTemplates] = useState<IInvoiceTemplate[]>([]);
     const [defaultTemplate, setDefaultTemplate] = useState<IInvoiceTemplate | null>(null);
     const [contactFilterState, setContactFilterState] = useState<'all' | 'active' | 'inactive'>('active');
@@ -93,7 +95,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
 
         const loadTenantDefaultTerms = async () => {
             try {
-                const terms = await getTenantDefaultPaymentTerms();
+                const [terms, options] = await Promise.all([getTenantDefaultPaymentTerms(), getClientPaymentTerms()]);
+                setCatalog(options);
                 // On an action error keep the Net 30 system fallback for the label.
                 if (typeof terms === 'string') setTenantDefaultTerms(terms);
             } catch (error) {
@@ -132,8 +135,8 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     // so the client keeps following the tenant default. A resolved term is never
     // saved on the client's behalf.
     const termsOptions = [
-        { value: '', label: tenantDefaultPaymentTermsLabel(tBilling, tenantDefaultTerms) },
-        ...paymentTermsOptions(tBilling),
+        { value: '', label: tenantDefaultPaymentTermsLabel(tBilling, tenantDefaultTerms, catalog) },
+        ...paymentTermsOptions(tBilling, catalog, billingConfig.payment_terms),
     ];
     const methodOptions = paymentMethodOptions(tBilling);
 

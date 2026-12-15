@@ -26,6 +26,7 @@ import {
   formatMicrosoftOAuthFailureForMailboxFlow,
   toSafeMicrosoftOAuthFailure,
 } from '../microsoftOAuthErrors';
+import { deriveReplyIdentity } from '../inboundEmailMimeHelpers';
 import { mapInboundRecommendations } from '../microsoftGraphDiagnostics';
 import { repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
 import { getSecretProviderInstance } from '../../../core/secretProvider';
@@ -132,8 +133,33 @@ export type MicrosoftGraphSendMailPayload =
 /** Marks a request config that already spent its one refresh-and-replay. */
 const TOKEN_RECOVERY_ATTEMPTED = '__algaTokenRecoveryAttempted';
 
-function classifySubscriptionError(error: any): MicrosoftSubscriptionErrorKind {
-  const status = error?.response?.status ?? error?.status;
+const SUBSCRIPTION_VALIDATION_MESSAGE_PATTERNS = [
+  'could not be resolved',
+  'name resolution',
+  'no such host',
+  'dns',
+  'unable to connect',
+  'connection refused',
+  'connection attempt failed',
+  'connection was closed',
+  'ssl',
+  'tls',
+  'certificate',
+  'trust relationship',
+  'not reachable',
+  'unreachable',
+  'timed out',
+  'timeout',
+  'must use https',
+  'scheme',
+  'private ip',
+  'loopback',
+  'localhost',
+] as const;
+
+export function classifySubscriptionError(error: any): MicrosoftSubscriptionErrorKind {
+  const httpStatus = error?.response?.status;
+  const status = httpStatus ?? error?.status;
   const code = String(error?.response?.data?.error?.code ?? error?.code ?? '');
   const message = String(
     error?.response?.data?.error?.message ?? error?.message ?? error ?? ''
@@ -143,14 +169,20 @@ function classifySubscriptionError(error: any): MicrosoftSubscriptionErrorKind {
     return 'authentication';
   }
 
+  if ((typeof status === 'number' && status >= 500) || code === 'ErrorInvalidParameter') {
+    return 'other';
+  }
+
   if (
     code === 'ValidationError' ||
     code === 'ECONNABORTED' ||
+    (httpStatus === 400 && code === 'InvalidRequest') ||
     message.includes('validation') ||
     message.includes('notification url') ||
     message.includes('notificationurl') ||
     message.includes('validation token') ||
-    message.includes('endpoint') && message.includes('respond')
+    (message.includes('endpoint') && message.includes('respond')) ||
+    SUBSCRIPTION_VALIDATION_MESSAGE_PATTERNS.some((pattern) => message.includes(pattern))
   ) {
     return 'validation';
   }
@@ -230,6 +262,16 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
    */
   attachWebhookLifecycle(observer: MicrosoftGraphWebhookLifecycleObserver): void {
     this.webhookLifecycle = observer;
+  }
+
+  /**
+   * Returns true only when the authenticated user's email has been loaded from
+   * /me and differs case-insensitively from the configured mailbox.
+   */
+  isSharedOrDelegatedMailbox(): boolean {
+    const configuredMailbox = (this.config.mailbox || '').trim().toLowerCase();
+    const authenticatedEmail = (this.authenticatedUserEmail || '').trim().toLowerCase();
+    return Boolean(configuredMailbox && authenticatedEmail && configuredMailbox !== authenticatedEmail);
   }
 
   /**
@@ -841,12 +883,19 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
    * Register webhook subscription for incoming messages
    */
   async registerWebhookSubscription(): Promise<void> {
+    let isLocalPersistenceFailure = false;
     try {
       const webhookUrl = this.config.webhook_notification_url;
       if (!webhookUrl) {
         throw new Error('Webhook notification URL not configured');
       }
-      const verificationToken = await this.ensurePersistedWebhookVerificationToken();
+      let verificationToken: string;
+      try {
+        verificationToken = await this.ensurePersistedWebhookVerificationToken();
+      } catch (dbErr) {
+        isLocalPersistenceFailure = true;
+        throw dbErr;
+      }
 
       const desiredFolder = (this.config.folder_to_monitor || 'Inbox').trim();
       const { resource, resolvedFolder } = await this.buildFolderResourcePath(desiredFolder);
@@ -903,6 +952,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
             updated_at: new Date().toISOString(),
           });
       } catch (dbErr: any) {
+        isLocalPersistenceFailure = true;
         this.log('error', 'Failed to persist Microsoft webhook subscription state; propagating so compensation can delete the orphaned Graph subscription', {
           subscriptionId: response.data.id,
           error: dbErr?.message || String(dbErr),
@@ -924,7 +974,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
       });
       throw new MicrosoftSubscriptionError(
         enriched.message,
-        classifySubscriptionError(error),
+        isLocalPersistenceFailure ? 'other' : classifySubscriptionError(error),
         (enriched as any).status,
         String((enriched as any).code || ''),
         { cause: error }
@@ -1077,9 +1127,10 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           contentId: attachment.contentId,
           isInline: attachment.isInline,
         })),
-        threadId: message.conversationId,
-        references: message.internetMessageHeaders?.find((h: any) => h.name === 'References')?.value?.split(' '),
-        inReplyTo: message.internetMessageHeaders?.find((h: any) => h.name === 'In-Reply-To')?.value,
+        ...deriveReplyIdentity({
+          headers: message.internetMessageHeaders,
+          conversationId: message.conversationId,
+        }),
         tenant: this.config.tenant,
         headers: message.internetMessageHeaders?.reduce((acc: any, header: any) => {
           const headerName = String(header?.name || '');

@@ -332,6 +332,7 @@
     },
     "audits": "Inventeringar",
     "submitServiceRequest": "Skicka in servicebegäran",
+    "editDetails": "Redigera detaljer",
     "serviceSummary": "Serviceöversikt"
   },
   "clientCommandCenter": {
@@ -450,6 +451,7 @@
     "record": {
       "accountManager": "Kundansvarig",
       "additionalInfo": "Ytterligare information",
+      "clientName": "Kundnamn",
       "clientSince": "Kund sedan",
       "defaultContact": "Standardkontakt",
       "edit": "Redigera",
@@ -1044,6 +1046,7 @@
   "clientQuickView": {
     "notFound": "Kunden hittades inte",
     "loadError": "Det gick inte att läsa in kunduppgifterna",
+    "contactsLoadError": "Det gick inte att läsa in kundens kontakter",
     "unknownError": "Något gick fel"
   },
   "clientServiceOverlapMatrix": {
@@ -1389,7 +1392,8 @@
         "unnamed": "Plats utan namn",
         "contactCount_one": "1 kontakt",
         "contactCount_other": "{{count}} kontakter",
-        "contactPrimary": "Primär"
+        "contactPrimary": "Primär",
+        "equipment": "Utrustning"
       },
       "dialog": {
         "addTitle": "Lägg till ny plats",
@@ -1765,7 +1769,8 @@
         "agent": "Agent",
         "patching": "Patchning",
         "coverage": "Täckning",
-        "assignedTo": "Tilldelad till"
+        "assignedTo": "Tilldelad till",
+        "heldBy": "Innehas av"
       },
       "details": {
         "local": "Lokal",
@@ -2106,6 +2111,7 @@
       "otherClient": "Faktureringsprofilen tillhör en annan kund.",
       "archived": "Faktureringsprofilen är arkiverad.",
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
+      "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
       "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
     },

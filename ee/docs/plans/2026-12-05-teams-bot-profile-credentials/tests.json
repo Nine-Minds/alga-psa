@@ -1,0 +1,212 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: resolveDeploymentCapabilities returns teamsBot.credentialSource 'env' for hosted (including unset or unknown DEPLOYMENT_PROFILE) and 'env_then_profile' for appliance",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: resolver precedence — all three variables set returns source 'env' and makes zero database / secret-provider calls in both capability modes",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F004"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: hosted capability with variables unset returns null even when the tenant has a complete selected profile",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit: one or two of three variables set is treated as unset; in profile mode the result is entirely from the profile, never a mix",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Unit (faked @alga-psa/db + secret-provider seams): with a teams_integrations row selecting a microsoft_profiles row and a stored client secret, the resolver returns source 'profile' with that profile's client ID, directory ID and secret",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Unit (faked @alga-psa/db + secret-provider seams): resolver returns null for no integration row, not_configured status, missing selected profile, and missing client secret; a second tenant's profile is never returned",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F007"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Unit: token cache isolates identities — tokens for two different app IDs are fetched and cached separately, and concurrent requests for one identity share a single token request",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Unit: after the token endpoint rejects a profile secret, the next send re-reads the secret and succeeds with the rotated value",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F011"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Unit: env-mode verifyTeamsBotRequest regression — existing verified / rejected / unconfigured cases are unchanged and no audience lookup is performed",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F019"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Unit (faked identity lookup, locally signed issuer + JWKS): profile-mode request with a correctly signed token whose aud equals a selected profile's client ID is verified and carries the matched tenant",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Unit (faked identity lookup, locally signed issuer + JWKS): profile-mode request with a correctly signed token for an audience that no active Teams integration selects is rejected; with no integrations at all the result is 'unconfigured' / 403",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F019"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Unit (faked identity lookup, locally signed issuer + JWKS): under the appliance profile with two tenants seeded, a token valid for tenant A's bot is rejected when the activity resolves to tenant B",
+    "implemented": true,
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Route-level: /api/teams/bot/messages in profile mode against the msgraph emulator — inbound command is accepted and the reply is sent with a token minted for the profile's app ID",
+    "implemented": false,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F016",
+      "F017"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Unit: diagnostics in profile mode — bot_connector passes and reports the profile source; bot_id_consistency compares the manifest bot id against the resolved profile client id (pass on match, fail with regenerate-the-package guidance on drift); with the client secret removed bot_connector fails with the profile-oriented recommendation, and both profile-mode recommendations render translated",
+    "implemented": true,
+    "featureIds": [
+      "F022",
+      "F023",
+      "F024"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Unit: setup validation maps an AADSTS secret rejection to profile-field guidance in profile mode and to environment-variable guidance in env mode",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Unit: workflow runtime Teams action in profile mode resolves credentials for the workflow tenant and createChannelConversation sends bot.id from the profile's client ID; throws the not-configured error when nothing resolves",
+    "implemented": true,
+    "featureIds": [
+      "F025"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Unit: packages/integrations configured predicate and integration-health alert agree with the EE resolver across env set, hosted unset, profile complete and profile incomplete",
+    "implemented": true,
+    "featureIds": [
+      "F020",
+      "F026"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Contract + render: settings banner renders env copy in env mode, profile copy in profile mode, and is hidden when credentials resolve (TeamsIntegrationSettings.diagnostics.test.tsx); teamsBotCredentialsBannerAndChannels.contract.test.ts pins both status mirrors and that every profile-mode recommendation reaches the panel through t() with a key present in every locale",
+    "implemented": true,
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "i18n: generate-pseudo-locales.cjs + validate-translations.cjs pass with the new banner and diagnostics-recommendation keys",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Appliance manifests: control-plane-manifests / values tests assert the workflow-worker release sets DEPLOYMENT_PROFILE=appliance and mounts the shared tenant secret store",
+    "implemented": true,
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Manual (appliance VM): fresh install with no TEAMS_BOT_APP_* variables — complete in-app Teams setup, bot replies, diagnostics test message arrives, a Teams workflow action posts; repeat after an app update",
+    "implemented": false,
+    "featureIds": [
+      "F006",
+      "F012",
+      "F025",
+      "F029",
+      "F030"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Unit: an unresolved profile is not cached (a secret supplied after a null read resolves on the next call); { fresh: true } bypasses and refreshes a cached entry; diagnostics (report steps + test message) and setup validation pass { fresh: true }, and validation evicts the profile credentials on an AADSTS rejection but not on a network error; the CE execution state makes no secret read in profile mode while the settings status does",
+    "implemented": true,
+    "featureIds": [
+      "F031",
+      "F033"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Unit (faked identity lookup, locally signed issuer + JWKS): profile-mode token whose audience differs only in casing from the stored client id verifies and carries the matched tenant (was pinned as rejected)",
+    "implemented": true,
+    "featureIds": [
+      "F032"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Unit: a not_configured integration with a complete selected profile resolves null for runtime readers but resolves for { includeUnconfigured: true }, and that read does not seed the cache; validateTeamsBotConnector asks with { fresh: true, includeUnconfigured: true } and reports the Microsoft rejection instead of not_configured guidance",
+    "implemented": true,
+    "featureIds": [
+      "F034"
+    ]
+  }
+]

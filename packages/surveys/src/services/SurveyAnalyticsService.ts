@@ -1,7 +1,12 @@
-import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
+
+import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
+
+import { type BasicFormSchema } from '@alga-psa/forms';
 
 import type {
+  SurveyAnswerSummary,
+  SurveyQuestionDistribution,
   SurveyDashboardFilters,
   SurveyDashboardMetrics,
   SurveyDistributionBucket,
@@ -14,13 +19,27 @@ import type {
   SurveyResponsePage,
 } from '@alga-psa/types';
 
+import { readSurveyFormSchema } from '../lib/surveyFormSchema';
+import {
+  collectSurveyQuestionDistributions,
+  describeSurveyAnswers,
+  readSurveyAnswers,
+} from '../lib/surveyAnswers';
+
 const RESPONSES_TABLE = 'survey_responses';
+const FORM_VERSIONS_TABLE = 'survey_form_versions';
 const INVITATIONS_TABLE = 'survey_invitations';
 const TICKETS_TABLE = 'tickets';
 const CLIENTS_TABLE = 'clients';
 const CONTACTS_TABLE = 'contacts';
 const USERS_TABLE = 'users';
-const NEGATIVE_RATING_THRESHOLD = 2;
+
+/**
+ * The negative rule, as SQL. Integer division on both operands, so it lands on
+ * exactly the same boundary as negativeRatingThreshold() in JS: 1 of 3,
+ * 1-2 of 5, 1-4 of 10.
+ */
+const NEGATIVE_RATING_SQL = 'sr.rating <= (sr.rating_scale * 2) / 5';
 
 type SurveyTrendRow = {
   date: Date | string | null;
@@ -30,16 +49,19 @@ type SurveyTrendRow = {
 
 const SurveyAnalyticsService = {
   async getDashboardMetrics(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     filters?: SurveyDashboardFilters
   ): Promise<SurveyDashboardMetrics> {
-    const invitationsQuery = tenantDb(knex, tenantId).table<any>(`${INVITATIONS_TABLE} as si`);
+    const invitationsQuery = surveyDb(knex, tenantId).table<any>(`${INVITATIONS_TABLE} as si`);
     if (filters?.startDate) {
       invitationsQuery.andWhere('si.sent_at', '>=', filters.startDate);
     }
     if (filters?.endDate) {
-      invitationsQuery.andWhere('si.sent_at', '<=', filters.endDate);
+      // The reports hub hands over the window's last calendar day, inclusive. `sent_at` is a timestamptz,
+      // so comparing `<=` against a bare day reads it as that day's midnight and drops every invitation
+      // sent on it — which, on a window that ends today, also moves the response-rate denominator.
+      invitationsQuery.andWhere('si.sent_at', '<', exclusiveEndBound(filters.endDate));
     }
 
     const outstandingInvitationsQuery = invitationsQuery.clone().where('si.responded', false);
@@ -66,7 +88,7 @@ const SurveyAnalyticsService = {
         .first(),
       baseResponseQuery(knex, tenantId, filters)
         .clone()
-        .where('sr.rating', '<=', NEGATIVE_RATING_THRESHOLD)
+        .whereRaw(NEGATIVE_RATING_SQL)
         .count<{ count: string }>('sr.response_id as count')
         .first(),
     ]);
@@ -90,15 +112,15 @@ const SurveyAnalyticsService = {
   },
 
   async getResponseTrend(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     filters?: SurveyDashboardFilters
   ): Promise<SurveyTrendPoint[]> {
     const rows = (await baseResponseQuery(knex, tenantId, filters)
       .select(
-        knex.raw("date_trunc('day', sr.submitted_at)::date as date"),
-        knex.raw('AVG(sr.rating)::numeric as average_rating'),
-        knex.raw('COUNT(sr.response_id) as response_count')
+        surveyConn(knex).raw("date_trunc('day', sr.submitted_at)::date as date"),
+        surveyConn(knex).raw('AVG(sr.rating)::numeric as average_rating'),
+        surveyConn(knex).raw('COUNT(sr.response_id) as response_count')
       )
       .groupBy('date')
       .orderBy('date', 'asc')) as unknown as SurveyTrendRow[];
@@ -111,7 +133,7 @@ const SurveyAnalyticsService = {
   },
 
   async getRatingDistribution(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     totalResponses: number,
     filters?: SurveyDashboardFilters
@@ -143,12 +165,12 @@ const SurveyAnalyticsService = {
   },
 
   async getTopNegativeResponses(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     filters?: SurveyDashboardFilters,
     limit = 5
   ): Promise<SurveyIssueSummary[]> {
-    const db = tenantDb(knex, tenantId);
+    const db = surveyDb(knex, tenantId);
     const query = baseResponseQuery(knex, tenantId, filters);
 
     db.tenantJoin(query, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id', {
@@ -171,7 +193,7 @@ const SurveyAnalyticsService = {
     });
 
     const rows = await query
-      .where('sr.rating', '<=', NEGATIVE_RATING_THRESHOLD)
+      .whereRaw(NEGATIVE_RATING_SQL)
       .select(
         'sr.response_id as response_id',
         'sr.rating as rating',
@@ -182,7 +204,7 @@ const SurveyAnalyticsService = {
         'sr.project_id as project_id',
         'p.project_number as project_number',
         'c.client_name as client_name',
-        knex.raw("COALESCE(CONCAT(u.first_name, ' ', u.last_name), '') as technician_name")
+        surveyConn(knex).raw("COALESCE(CONCAT(u.first_name, ' ', u.last_name), '') as technician_name")
       )
       .orderBy('sr.rating', 'asc')
       .orderBy('sr.submitted_at', 'desc')
@@ -203,7 +225,7 @@ const SurveyAnalyticsService = {
   },
 
   async getRecentResponses(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     filters?: SurveyDashboardFilters,
     limit = 10
@@ -216,7 +238,7 @@ const SurveyAnalyticsService = {
   },
 
   async getResponsesPage(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     options?: {
       filters?: SurveyDashboardFilters;
@@ -230,7 +252,7 @@ const SurveyAnalyticsService = {
 
     const baseQuery = baseResponseQuery(knex, tenantId, filters);
 
-    const db = tenantDb(knex, tenantId);
+    const db = surveyDb(knex, tenantId);
     const responsesQuery = baseQuery.clone();
 
     db.tenantJoin(responsesQuery, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id', {
@@ -261,6 +283,8 @@ const SurveyAnalyticsService = {
         'sr.response_id as response_id',
         'sr.rating as rating',
         'sr.comment as comment',
+        'sr.answers as answers',
+        'sr.form_version_id as form_version_id',
         'sr.submitted_at as submitted_at',
         'sr.ticket_id as ticket_id',
         't.ticket_number as ticket_number',
@@ -268,7 +292,7 @@ const SurveyAnalyticsService = {
         'p.project_number as project_number',
         'c.client_name as client_name',
         'ct.full_name as contact_name',
-        knex.raw("COALESCE(CONCAT(u.first_name, ' ', u.last_name), '') as technician_name")
+        surveyConn(knex).raw("COALESCE(CONCAT(u.first_name, ' ', u.last_name), '') as technician_name")
       )
       .orderBy('sr.submitted_at', 'desc')
       .limit(pageSize)
@@ -282,19 +306,30 @@ const SurveyAnalyticsService = {
     const [rows, totalCountRow] = await Promise.all([responsesQuery, countQuery]);
     const totalCount = toNumber(totalCountRow?.count);
 
-    const items = rows.map((row) => ({
-      responseId: row.response_id,
-      ticketId: row.ticket_id ?? null,
-      ticketNumber: row.ticket_number ?? null,
-      projectId: row.project_id ?? null,
-      projectNumber: row.project_number ?? null,
-      clientName: row.client_name ?? null,
-      contactName: row.contact_name ?? null,
-      rating: typeof row.rating === 'number' ? row.rating : Number(row.rating ?? 0),
-      comment: row.comment ?? null,
-      submittedAt: formatDateTime(row.submitted_at),
-      technicianName: row.technician_name ? row.technician_name.trim() || null : null,
-    }));
+    // Answers are described against the version each response answered, so a
+    // later publish never relabels an answer somebody already gave.
+    const schemas = await loadAnsweredSchemas(knex, tenantId, rows);
+
+    const items = rows.map((row) => {
+      const answers = describeSurveyAnswers(
+        row.form_version_id ? schemas.get(row.form_version_id) : undefined,
+        readSurveyAnswers(row.answers)
+      );
+      return {
+        responseId: row.response_id,
+        ticketId: row.ticket_id ?? null,
+        ticketNumber: row.ticket_number ?? null,
+        projectId: row.project_id ?? null,
+        projectNumber: row.project_number ?? null,
+        clientName: row.client_name ?? null,
+        contactName: row.contact_name ?? null,
+        rating: typeof row.rating === 'number' ? row.rating : Number(row.rating ?? 0),
+        comment: row.comment ?? null,
+        submittedAt: formatDateTime(row.submitted_at),
+        technicianName: row.technician_name ? row.technician_name.trim() || null : null,
+        ...(answers.length > 0 ? { answers } : {}),
+      };
+    });
 
     const hasMore = page * pageSize < totalCount;
 
@@ -307,12 +342,46 @@ const SurveyAnalyticsService = {
     };
   },
 
+  /**
+   * How each choice question of a template was answered, across every version
+   * of its form. Counted in JS rather than in jsonb SQL: the answer keys are
+   * the author's, the option lists live in the versions, and the survey tables
+   * are tenant-local, so one read of the recent responses is both simpler and
+   * cheaper than a query that has to join a schema to its own answers.
+   */
+  async getQuestionDistributions(
+    knex: SurveyQuerySource,
+    tenantId: string,
+    filters?: SurveyDashboardFilters,
+    limit = QUESTION_DISTRIBUTION_SAMPLE
+  ): Promise<SurveyQuestionDistribution[]> {
+    const rows = (await baseResponseQuery(knex, tenantId, filters)
+      .clone()
+      .select('sr.answers as answers', 'sr.form_version_id as form_version_id')
+      .whereNotNull('sr.answers')
+      .orderBy('sr.submitted_at', 'desc')
+      .limit(limit)) as AnsweredRow[];
+
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const schemas = await loadAnsweredSchemas(knex, tenantId, rows);
+
+    return collectSurveyQuestionDistributions(
+      rows.map((row) => ({
+        schema: row.form_version_id ? schemas.get(row.form_version_id) : undefined,
+        answers: readSurveyAnswers(row.answers),
+      }))
+    );
+  },
+
   async getClientSummary(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     clientId: string
   ): Promise<SurveyClientSatisfactionSummary | null> {
-    const db = tenantDb(knex, tenantId);
+    const db = surveyDb(knex, tenantId);
     const [clientRow, invitationCounts, responseCounts, averageRatingRow, lastResponseRow, trendRows] =
       await Promise.all([
         db.table<any>(`${CLIENTS_TABLE} as c`)
@@ -338,9 +407,9 @@ const SurveyAnalyticsService = {
           .first(),
         db.table<any>(`${RESPONSES_TABLE} as sr`)
           .select(
-            knex.raw("date_trunc('month', sr.submitted_at)::date as date"),
-            knex.raw('AVG(sr.rating)::numeric as average_rating'),
-            knex.raw('COUNT(sr.response_id) as response_count')
+            surveyConn(knex).raw("date_trunc('month', sr.submitted_at)::date as date"),
+            surveyConn(knex).raw('AVG(sr.rating)::numeric as average_rating'),
+            surveyConn(knex).raw('COUNT(sr.response_id) as response_count')
           )
           .where({ 'sr.client_id': clientId })
           .groupBy('date')
@@ -454,11 +523,11 @@ const SurveyAnalyticsService = {
   },
 
   async getTicketSummary(
-    knex: Knex,
+    knex: SurveyQuerySource,
     tenantId: string,
     ticketId: string
   ): Promise<SurveyTicketSatisfactionSummary | null> {
-    const db = tenantDb(knex, tenantId);
+    const db = surveyDb(knex, tenantId);
     const ticketRow = await db.table<any>(`${TICKETS_TABLE} as t`)
       .select('t.ticket_id as ticket_id', 't.ticket_number as ticket_number')
       .where({ 't.ticket_id': ticketId })
@@ -493,6 +562,49 @@ const SurveyAnalyticsService = {
 };
 
 export default SurveyAnalyticsService;
+
+/** How many recent responses a distribution reads; a dashboard panel, not an export. */
+const QUESTION_DISTRIBUTION_SAMPLE = 2000;
+
+type AnsweredRow = { answers: unknown; form_version_id?: string | null };
+
+/** The schemas the given responses were answered against, by version id. */
+async function loadAnsweredSchemas(
+  knex: SurveyQuerySource,
+  tenantId: string,
+  rows: ReadonlyArray<AnsweredRow>
+): Promise<Map<string, BasicFormSchema>> {
+  const versionIds = [
+    ...new Set(
+      rows
+        .filter((row) => readSurveyAnswers(row.answers) !== null)
+        .map((row) => row.form_version_id)
+        .filter((versionId): versionId is string => Boolean(versionId))
+    ),
+  ];
+  if (versionIds.length === 0) {
+    return new Map();
+  }
+
+  const versionRows = (await surveyDb(knex, tenantId)
+    .table<any>(FORM_VERSIONS_TABLE)
+    .select('version_id', 'form_schema_snapshot')
+    .whereIn('version_id', versionIds)) as Array<{
+    version_id: string;
+    form_schema_snapshot: unknown;
+  }>;
+
+  return new Map(
+    versionRows.map((row) => [
+      row.version_id,
+      readSurveyFormSchema(
+        typeof row.form_schema_snapshot === 'string'
+          ? readSurveyAnswers(row.form_schema_snapshot)
+          : row.form_schema_snapshot
+      ),
+    ])
+  );
+}
 
 function toNumber(value: string | number | null | undefined): number {
   if (value === null || value === undefined) {
@@ -536,14 +648,16 @@ function formatDateTime(value: unknown): string {
   return '';
 }
 
-function baseResponseQuery(knex: Knex, tenantId: string, filters?: SurveyDashboardFilters) {
-  const query = tenantDb(knex, tenantId).table<any>(`${RESPONSES_TABLE} as sr`);
+function baseResponseQuery(knex: SurveyQuerySource, tenantId: string, filters?: SurveyDashboardFilters) {
+  const query = surveyDb(knex, tenantId).table<any>(`${RESPONSES_TABLE} as sr`);
 
   if (filters?.startDate) {
     query.andWhere('sr.submitted_at', '>=', filters.startDate);
   }
   if (filters?.endDate) {
-    query.andWhere('sr.submitted_at', '<=', filters.endDate);
+    // Same inclusive last day as the invitations above: without the step to the following midnight,
+    // today's responses are missing from the ratings, the trend and "Recent responses".
+    query.andWhere('sr.submitted_at', '<', exclusiveEndBound(filters.endDate));
   }
   if (filters?.clientId) {
     query.andWhere('sr.client_id', filters.clientId);
@@ -552,7 +666,7 @@ function baseResponseQuery(knex: Knex, tenantId: string, filters?: SurveyDashboa
     query.andWhere('sr.template_id', filters.templateId);
   }
   if (filters?.technicianId) {
-    tenantDb(knex, tenantId).tenantJoin(
+    surveyDb(knex, tenantId).tenantJoin(
       query,
       `${TICKETS_TABLE} as t_filter`,
       'sr.ticket_id',
@@ -562,7 +676,7 @@ function baseResponseQuery(knex: Knex, tenantId: string, filters?: SurveyDashboa
         rootTenantColumn: 'sr.tenant',
       }
     );
-    tenantDb(knex, tenantId).tenantJoin(query, 'projects as p_filter', 'sr.project_id', 'p_filter.project_id', {
+    surveyDb(knex, tenantId).tenantJoin(query, 'projects as p_filter', 'sr.project_id', 'p_filter.project_id', {
       type: 'left', rootTenantColumn: 'sr.tenant',
     });
     query.andWhere(function () {

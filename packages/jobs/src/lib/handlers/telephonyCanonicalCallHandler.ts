@@ -2,20 +2,12 @@ import logger from '@alga-psa/core/logger';
 import { runWithTenant } from '@alga-psa/db';
 import type { CanonicalCallRecord } from '@alga-psa/telephony/types';
 import { runTelephonyAutoTicketTail } from './telephonyPostIngest';
+import { telephonyAutoTicketDeps } from './telephonyAutoTicketPolicy';
 
 export interface TelephonyCanonicalCallJobData extends Record<string, unknown> {
   tenantId: string;
   record: CanonicalCallRecord;
 }
-
-type EeThreecxModule = {
-  getThreecxProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
-};
-
-type EeTeamsPsaModule = {
-  getTeamsTicketCreationDefaults: (params: { tenantId: string }) => Promise<{ boardId: string | null; statusId: string | null }>;
-  resolveDefaultPriorityIdForBoard: (tenantId: string, boardId: string) => Promise<string | null>;
-};
 
 const isEnterpriseEdition =
   (process.env.EDITION ?? '').toLowerCase() === 'ee' ||
@@ -83,16 +75,13 @@ export async function processTelephonyCanonicalCall(
       }
     }
 
-    const [threecx, teamsPsa] = await Promise.all([
-      import('@alga-psa/ee-threecx/lib') as Promise<EeThreecxModule>,
-      import('@alga-psa/ee-microsoft-teams/lib') as Promise<EeTeamsPsaModule>,
-    ]);
-
-    await runTelephonyAutoTicketTail(data.tenantId, outcome, {
-      getAutoCreateTickets: async () =>
-        (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets,
-      getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
-      getPriorityForBoard: (boardId) => teamsPsa.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
-    });
+    // The auto-ticket policy lives on the provider's own row, so each adapter
+    // that ingests through this handler reads its own toggle.
+    await runTelephonyAutoTicketTail(
+      data.tenantId,
+      outcome,
+      telephonyAutoTicketDeps(data.tenantId, data.record.provider),
+      data.record.direction,
+    );
   });
 }

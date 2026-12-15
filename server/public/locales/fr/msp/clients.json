@@ -332,6 +332,7 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Soumettre une demande de service",
+    "editDetails": "Modifier les détails",
     "serviceSummary": "Synthèse de service"
   },
   "clientCommandCenter": {
@@ -450,6 +451,7 @@
     "record": {
       "accountManager": "Chargé de compte",
       "additionalInfo": "Informations complémentaires",
+      "clientName": "Nom du client",
       "clientSince": "Client depuis",
       "defaultContact": "Contact par défaut",
       "edit": "Modifier",
@@ -1044,6 +1046,7 @@
   "clientQuickView": {
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
+    "contactsLoadError": "Échec du chargement des contacts du client",
     "unknownError": "Quelque chose s'est mal passé"
   },
   "clientServiceOverlapMatrix": {
@@ -1371,7 +1374,8 @@
         "unnamed": "Emplacement sans nom",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Équipement"
       },
       "dialog": {
         "addTitle": "Ajouter un nouvel emplacement",
@@ -1747,7 +1751,8 @@
         "agent": "Agent",
         "patching": "Correctifs",
         "coverage": "Couverture",
-        "assignedTo": "Attribué à"
+        "assignedTo": "Attribué à",
+        "heldBy": "Détenu par"
       },
       "details": {
         "local": "Local",
@@ -2088,6 +2093,7 @@
       "otherClient": "Ce profil de facturation appartient à un autre client.",
       "archived": "Ce profil de facturation est archivé.",
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
+      "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
       "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
     },

@@ -31,7 +31,12 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
     dropRow: isCoManagedResourceHidden(redactedFields, fields.resource)
       || hidden(indexPlumbing ? [...fields.identifier, ...indexPlumbing, `${source}.updated_at`, `${source}.created_at`] : fields.identifier),
     title: hidden(['title', ...fields.title]),
-    subtitle: kind === 'project' || hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES]),
+    // A project row's second line is its own number — what the project indexer writes as the subtitle and
+    // as the searchable identifier — so the project-number redaction decides it, by the same rule the
+    // project list hides that column under. A phase or task row shows its project's name instead.
+    subtitle: kind === 'project'
+      ? hidden(['subtitle']) || coManagedColumnHidden(redactedFields, 'projects', 'project_number', CO_MANAGED_PROJECT_COLUMNS.project_number)
+      : hidden(['subtitle', ...CO_MANAGED_PROJECT_NAME_ALIASES]),
     body: hidden(['body', ...fields.description]),
   };
 }

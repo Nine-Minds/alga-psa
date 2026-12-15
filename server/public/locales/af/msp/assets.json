@@ -1,0 +1,3049 @@
+{
+  "common": {
+    "actions": {
+      "add": "Voeg by",
+      "back": "Terug",
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "copy": "Kopieer",
+      "create": "Skep",
+      "delete": "Skrap",
+      "download": "Laai af",
+      "edit": "Wysig",
+      "refresh": "Verfris",
+      "remove": "Verwyder",
+      "retry": "Probeer weer",
+      "save": "Stoor",
+      "saving": "Stoor tans...",
+      "search": "Soek",
+      "select": "Kies",
+      "update": "Werk by",
+      "view": "Bekyk"
+    },
+    "states": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "loading": "Laai tans...",
+      "na": "N.v.t.",
+      "none": "Geen",
+      "yes": "Ja",
+      "no": "Nee"
+    },
+    "no": "Nee",
+    "yes": "Ja"
+  },
+  "enums": {
+    "rmmAgentStatus": {
+      "online": "Aanlyn",
+      "offline": "Vanlyn",
+      "overdue": "Agterstallig",
+      "unknown": "Onbekend"
+    },
+    "rmaStatus": {
+      "open": "Oop",
+      "awaiting_return": "Wag op terugbesorging",
+      "returned": "Terugbesorg",
+      "sent_to_vendor": "Aan verskaffer gestuur",
+      "replacement_received": "Vervangingseenheid ontvang",
+      "replacement_deployed": "Vervangingseenheid in gebruik geneem",
+      "dead_unit_owed": "Defekte eenheid nog uitstaande",
+      "dead_unit_returned": "Defekte eenheid terugbesorg",
+      "replaced": "Vervang",
+      "credited": "Gekrediteer",
+      "charged": "Koste gehef",
+      "closed": "Gesluit",
+      "warranty_review": "Waarborghersiening",
+      "repaired": "Herstel"
+    },
+    "assetAuditStatus": {
+      "in_progress": "Aan die gang",
+      "completed": "Voltooi",
+      "cancelled": "Gekanselleer"
+    },
+    "assetAuditResult": {
+      "expected": "Verwag",
+      "present": "Aanwesig",
+      "missing": "Vermis",
+      "unexpected": "Onverwags"
+    },
+    "assetAuditMethod": {
+      "scan": "Skandering",
+      "manual": "Handmatig",
+      "register": "Ter plaatse geregistreer"
+    }
+  },
+  "assetAlertsSection": {
+    "title": "Afdeling vir batewaarskuwings",
+    "description": "Enterprise-komponent vir RMM-waarskuwings en regstellende aksies vir ’n spesifieke bate"
+  },
+  "assetCommandPalette": {
+    "title": "Opdragpalet",
+    "description": "Opdragpalet om bates te soek en bateaksies uit te voer",
+    "register": {
+      "label": "Opdragpalet vir bates",
+      "title": "Opdragpalet vir bates"
+    },
+    "actions": {
+      "createAsset": {
+        "label": "Skep bate",
+        "description": "Maak die kitsvorm oop om ’n nuwe bate te registreer"
+      },
+      "refreshData": {
+        "label": "Verfris data",
+        "description": "Haal bates weer van die bediener af"
+      },
+      "reset": {
+        "label": "Stel terug",
+        "description": "Verwyder alle aktiewe filters en soekterme"
+      }
+    },
+    "searchPlaceholder": "Soek bates, kliënte en ondersteuningskaartjies…",
+    "empty": "Nog geen resultate nie. Probeer ’n ander sleutelwoord.",
+    "groups": {
+      "quickActions": "Vinnige aksies",
+      "assets": "Bates",
+      "hints": "Wenke"
+    },
+    "hint": {
+      "body": "Tik verder om die volledige batelys te deursoek. U sal in ’n latere weergawe ook ondersteuningskaartjies en kliënte kan opsoek.",
+      "badge": "Binnekort beskikbaar"
+    },
+    "values": {
+      "unassigned": "Nie toegewys nie"
+    }
+  },
+  "assetDashboard": {
+    "title": "Batekontrolepaneel",
+    "description": "Hoofkomponent van die batekontrolepaneel wat die batekoppelvlak aan die kliëntkant vertoon"
+  },
+  "assetDashboardClient": {
+    "title": "Kliëntkomponent van die batekontrolepaneel",
+    "description": "Hoofblad vir die batelys met filters, tabel- en roosteraansigte, grootmaataksies en sypanele",
+    "reflection": {
+      "label": "Batekontrolepaneel"
+    },
+    "errors": {
+      "loadDrawerFailed": "Die batebesonderhede kan nie nou gelaai word nie. Probeer asseblief weer."
+    },
+    "details": {
+      "noIp": "Geen IP-adres",
+      "network": "Netwerk",
+      "local": "Plaaslik",
+      "noDetails": "Geen besonderhede beskikbaar nie",
+      "unassigned": "Nie toegewys nie"
+    },
+    "selection": {
+      "selectAllVisibleAssets": "Kies alle sigbare bates",
+      "selectAsset": "Kies bate {{name}}",
+      "selectedAssets_one": "{{count}} bate gekies",
+      "selectedAssets_other": "{{count}} bates gekies",
+      "selectedAssets_few": "{{count}} bates gekies",
+      "selectedAssets_many": "{{count}} bates gekies",
+      "clearSelection": "Maak seleksie skoon",
+      "bulkActionsComingSoon": "Grootmaataksies binnekort beskikbaar"
+    },
+    "actions": {
+      "openActionsForAsset": "Maak aksies vir bate {{name}} oop",
+      "viewDetails": "Bekyk besonderhede",
+      "editAsset": "Wysig bate",
+      "createTicket": "Skep ondersteuningskaartjie",
+      "refreshData": "Verfris data",
+      "fullAdd": "Maak volledige vorm oop"
+    },
+    "table": {
+      "name": "Naam",
+      "tag": "Etiket",
+      "type": "Tipe",
+      "details": "Besonderhede",
+      "status": "Status",
+      "agent": "Agent",
+      "client": "Kliënt",
+      "location": "Ligging",
+      "actions": "Aksies",
+      "patching": "Regstellings",
+      "coverage": "Dekking",
+      "assignedTo": "Toegewys aan",
+      "manufacturer": "Vervaardiger",
+      "model": "Model",
+      "group": "Groep",
+      "importSource": "Invoerbron",
+      "moreImportSources": "Nog {{count}}",
+      "heldBy": "In besit van",
+      "heldVia": "Effektiewe kontak: {{name}}",
+      "due": "Verval",
+      "noDueDate": "—",
+      "overdue": "Agterstallig"
+    },
+    "metrics": {
+      "totalAssets": {
+        "title": "Totale aantal bates",
+        "helper": "Vir alle kliënte"
+      },
+      "filteredView": {
+        "title": "Gefiltreerde aansig",
+        "helper": "Voldoen aan die aktiewe filters"
+      },
+      "automationReady": {
+        "title": "Gereed vir outomatisering",
+        "helper": "Aktiewe onderhoudskedules",
+        "upcoming": "Komende: {{count}}",
+        "overdue": "Agterstallig: {{count}}"
+      },
+      "activeSchedules": {
+        "title": "Aktiewe skedules",
+        "helper": "Lewensiklusoutomatisering"
+      },
+      "overdueMaintenance": {
+        "title": "Agterstallige onderhoud",
+        "helper": "Verg aandag"
+      },
+      "upcomingMaintenance": {
+        "title": "Komende onderhoud",
+        "helper": "Volgende 30 dae"
+      }
+    },
+    "filters": {
+      "searchPlaceholder": "Soek volgens naam, etiket, reeksnommer of bron-ID",
+      "reset": "Stel terug",
+      "status": "Status",
+      "type": "Tipe",
+      "agent": "Agent",
+      "columns": "Kolomme",
+      "client": {
+        "loading": "Laai kliënte…",
+        "placeholder": "Kliënt",
+        "clear": "Vee kliëntfilter uit"
+      },
+      "rmmManaged": {
+        "managed": "Deur RMM bestuur",
+        "unmanaged": "Word nie bestuur nie"
+      },
+      "allGroups": "Alle groepe",
+      "ownership": {
+        "any": "Enige eienaar",
+        "client": "Behoort aan kliënt",
+        "msp": "Behoort aan MSP"
+      },
+      "custody": {
+        "any": "Enige bewaringstatus",
+        "inCustody": "In die MSP se bewaring",
+        "notInCustody": "Nie in die MSP se bewaring nie"
+      },
+      "audit": {
+        "any": "Enige ouditresultaat",
+        "present": "Laaste oudit: aanwesig",
+        "missing": "Laaste oudit: vermis",
+        "never": "Nog nooit geoudit nie",
+        "stale": "Nie in die afgelope 90 dae geoudit nie"
+      },
+      "sourceIdPlaceholder": "Bron-ID",
+      "sourceIdLabel": "Filtreer volgens bron-ID",
+      "holderKind": {
+        "any": "Enige houer"
+      },
+      "overdue": {
+        "any": "Enige vervaldatum",
+        "overdue": "Agterstallig"
+      },
+      "acceptance": {
+        "any": "Enige aanvaarding"
+      }
+    },
+    "activeFilters": {
+      "status": "Status: {{value}}",
+      "type": "Tipe: {{value}}",
+      "client": "Kliënt: {{value}}",
+      "agent": "Agent: {{value}}",
+      "sourceId": "Bron-ID: {{value}}"
+    },
+    "types": {
+      "workstation": "Werkstasie",
+      "server": "Bediener",
+      "network_device": "Netwerktoestel",
+      "mobile_device": "Mobiele toestel",
+      "printer": "Drukker"
+    },
+    "columns": {
+      "select": "kies",
+      "name": "naam",
+      "asset_tag": "bate-etiket",
+      "asset_type": "batetipe",
+      "details": "besonderhede",
+      "status": "status",
+      "agent_status": "agentstatus",
+      "client_name": "kliëntnaam",
+      "location": "ligging",
+      "actions": "aksies",
+      "import_source": "invoerbron",
+      "held_by": "In besit van",
+      "due": "Verval"
+    },
+    "print": {
+      "title": "Bates",
+      "selectedTitle": "Geselekteerde bates",
+      "subtitle": "Aantal bates: {{count}}",
+      "noAssets": "Geen bates om te druk nie",
+      "emptyValue": "-",
+      "columns": {
+        "name": "Naam",
+        "tag": "Etiket",
+        "type": "Tipe",
+        "status": "Status",
+        "client": "Kliënt",
+        "location": "Ligging"
+      },
+      "optionsDialog": {
+        "title": "Drukopsies",
+        "description": "Kies watter kolomme u wil insluit wanneer u die batelys druk."
+      }
+    },
+    "bulk": {
+      "actionBar": {
+        "clear": "Maak seleksie skoon",
+        "delete": "Skrap",
+        "selectedCount": "{{count}} gekies",
+        "setLocation": "Stel ligging in",
+        "setStatus": "Stel status in",
+        "assignContact": "Wys aan kontakpersoon toe",
+        "addToGroup": "Voeg by groep",
+        "printLabels": "Druk etikette",
+        "printLabelsLimit": "U kan hoogstens {{max}} etikette op ’n slag druk.",
+        "checkOut": "Reik uit",
+        "checkIn": "Neem terug"
+      },
+      "actions": {
+        "apply": "Pas toe",
+        "applying": "Pas tans toe...",
+        "deleteAssets": "Skrap",
+        "deleting": "Skrap tans...",
+        "updateLocation": "Bywerking van ligging",
+        "updateStatus": "Statusbywerking",
+        "assignContact": "Toewysing",
+        "checkOut": "Reik uit",
+        "checkIn": "Neem terug"
+      },
+      "deleteDialog": {
+        "description": "Skrap die geselekteerde bates ({{count}}). Bates met afhanklikhede kan oorgeslaan word.",
+        "title": "Skrap geselekteerde bates"
+      },
+      "errors": {
+        "deleteFailed": "Die geselekteerde bates kon nie geskrap word nie.",
+        "updateLocationFailed": "Die liggings van die geselekteerde bates kon nie bygewerk word nie.",
+        "updateStatusFailed": "Die geselekteerde bates kon nie bygewerk word nie.",
+        "assignFailed": "Die geselekteerde bates kon nie toegewys word nie.",
+        "checkOutFailed": "Kon nie die geselekteerde bates uitreik nie.",
+        "checkInFailed": "Kon nie die geselekteerde bates terugneem nie."
+      },
+      "locationDialog": {
+        "clearLocation": "Vee ligging uit",
+        "customLocation": "Pasgemaakte ligging",
+        "customPlaceholder": "Voer ’n pasgemaakte ligging of gebied in",
+        "description": "Werk die geselekteerde bates ({{count}}) by.",
+        "loadingLocations": "Laai liggings...",
+        "savedDisabled": "Gestoorde kliëntliggings is slegs beskikbaar as alle geselekteerde bates sigbaar is en aan dieselfde kliënt behoort.",
+        "savedLocation": "Gestoorde kliëntligging",
+        "selectLocation": "Kies ligging",
+        "title": "Stel bateligging in"
+      },
+      "partialFailure": "“{{action}}” voltooi. Suksesvol: {{succeeded}}. Misluk: {{failed}}.",
+      "statusDialog": {
+        "description": "Werk die geselekteerde bates ({{count}}) by.",
+        "title": "Stel batestatus in"
+      },
+      "success": "“{{action}}” voltooi. Aantal bates: {{count}}.",
+      "assignDialog": {
+        "title": "Wys aan kontakpersoon toe",
+        "description": "Wys die geselekteerde bates ({{count}}) aan een van hierdie kliënt se kontakpersone toe."
+      },
+      "groupDialog": {
+        "title": "Voeg by groep",
+        "description": "Voeg die geselekteerde bates ({{count}}) by een van hierdie kliënt se groepe of skep ’n nuwe groep.",
+        "newGroup": "Skep ’n nuwe groep"
+      },
+      "checkInNoneOpen": "Geen van die geselekteerde bates is uitgereik nie.",
+      "checkOutDialog": {
+        "title": "Reik geselekteerde bates uit",
+        "summary": "Reik {{count}} geselekteerde bate(s) aan een houer uit."
+      },
+      "checkInDialog": {
+        "title": "Neem geselekteerde bates terug",
+        "message": "Neem elke geselekteerde bate met n oop uitreiking terug ({{count}} geselekteer). Bates wat nie uitgereik is nie, word oorgeslaan."
+      }
+    }
+  },
+  "assetDashboardGrid": {
+    "title": "Rooster van die batekontrolepaneel",
+    "description": "Saamgestelde rooster vir kaarte met batebesonderhede, RMM-panele en verwante statuslegstukke"
+  },
+  "assetDetailDrawer": {
+    "title": "Sypaneel vir batebesonderhede",
+    "description": "Kitsaansig van die bate in ’n sypaneel met aksies, ’n opsomming en ’n skakel na die volledige rekord",
+    "label": "Sypaneel vir batebesonderhede",
+    "header": {
+      "title": "Batebesonderhede",
+      "subtitle": "Gaan die lewensiklus en opstelling na sonder om die huidige aansig te verlaat"
+    },
+    "tabs": {
+      "overview": "Oorsig",
+      "maintenance": "Onderhoud",
+      "tickets": "Ondersteuningskaartjies",
+      "configuration": "Opstelling",
+      "documents": "Dokumente"
+    },
+    "helper": {
+      "awaitingSelection": "Wag dat u ’n bate kies",
+      "selectedAsset": "{{name}} • {{tab}}"
+    },
+    "empty": {
+      "selectAsset": "Kies ’n bate om die besonderhede te sien",
+      "nothingToDisplay": "Niks om te vertoon nie"
+    },
+    "actions": {
+      "openAssetRecord": "Maak baterekord oop",
+      "delete": "Skrap"
+    },
+    "overview": {
+      "assetTag": "Bate-etiket {{tag}} • {{type}}",
+      "client": "Kliënt: {{name}}",
+      "activeSchedules": "Aktiewe skedules",
+      "upcomingMaintenance": "Komende onderhoud",
+      "nextOn": "Volgende beurt op {{date}}",
+      "completedMaintenance": "Voltooide onderhoud",
+      "compliance": "Nakoming: {{percent}}%",
+      "lastMaintenance": "Laaste onderhoud",
+      "noHistory": "Geen geskiedenis nie",
+      "maintenanceDataPending": "Onderhoudsdata sal verskyn sodra die skedules opgestel is.",
+      "assetSummary": "Bateopsomming",
+      "recentLifecycleEvents": "Onlangse lewensiklusgebeurtenisse"
+    },
+    "maintenance": {
+      "noSchedules": "Daar is nog geen onderhoudskedules vir hierdie bate gevind nie.",
+      "totalSchedules": "Totale aantal skedules",
+      "active": "Aktief",
+      "complianceRate": "Nakomingspersentasie",
+      "history": "Onderhoudsgeskiedenis",
+      "loggedBy": "Aangeteken deur {{name}}",
+      "system": "stelsel",
+      "noLogs": "Onderhoudslogboeke sal ná die eerste diensinskrywing hier verskyn."
+    },
+    "tickets": {
+      "empty": "Geen ondersteuningskaartjies is nog aan hierdie bate gekoppel nie. Gebruik die kitsaksie om een te skep.",
+      "linked": "Gekoppel op {{date}}",
+      "client": "Kliënt: {{name}}",
+      "assignee": "Toegewysde persoon: {{name}}",
+      "openTicket": "Maak ondersteuningskaartjie oop"
+    },
+    "configuration": {
+      "coreAttributes": "Kerneienskappe",
+      "serialNumber": "Reeksnommer",
+      "location": "Ligging",
+      "purchaseDate": "Aankoopdatum",
+      "warrantyEnd": "Einddatum van waarborg",
+      "notProvided": "Nie verskaf nie",
+      "lastAudited": "Laas geoudit",
+      "neverAudited": "Nog nooit geoudit nie"
+    },
+    "info": {
+      "client": "Kliënt",
+      "unassigned": "Nie toegewys nie",
+      "assetTag": "Bate-etiket",
+      "status": "Status",
+      "created": "Geskep",
+      "updated": "Bygewerk",
+      "tenant": "Huurder",
+      "manufacturer": "Vervaardiger",
+      "model": "Model",
+      "assignedTo": "Toegewys aan",
+      "group": "Groep",
+      "groupSharedWorkspace": "{{name}} · gedeelde werkruimte",
+      "groupBundle": "{{name}} · bondel",
+      "importedFrom": "Ingevoer vanaf",
+      "heldBy": "In besit van"
+    },
+    "typeDetails": {
+      "workstation": "Werkstasiebesonderhede",
+      "networkDevice": "Besonderhede van netwerktoestel",
+      "server": "Bedienerbesonderhede",
+      "mobileDevice": "Besonderhede van mobiele toestel",
+      "printer": "Drukkerbesonderhede",
+      "operatingSystem": "Bedryfstelsel",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Berging",
+      "gpu": "GPU",
+      "notProvided": "Nie verskaf nie",
+      "never": "Nooit",
+      "deviceType": "Toesteltipe",
+      "managementIp": "Bestuurs-IP-adres",
+      "portCount": "Aantal poorte",
+      "firmwareVersion": "Fermwareweergawe",
+      "poeSupport": "PoE-ondersteuning",
+      "powerDraw": "Kragverbruik",
+      "virtualized": "Gevirtualiseer",
+      "primaryIp": "Primêre IP-adres",
+      "hypervisor": "Hipervisor",
+      "os": "OS",
+      "model": "Model",
+      "imei": "IMEI",
+      "phoneNumber": "Telefoonnommer",
+      "carrier": "Netwerkoperateur",
+      "lastLogin": "Laaste aanmelding",
+      "lastCheckIn": "Laaste kontak",
+      "notReported": "Nie gerapporteer nie",
+      "networkPrinter": "Netwerkdrukker",
+      "ipAddress": "IP-adres",
+      "supportsColor": "Ondersteun kleurdruk",
+      "supportsDuplex": "Ondersteun dubbelkantige druk",
+      "monthlyDutyCycle": "Maksimum drukvolume per maand",
+      "monthlyDutyCycleValue": "Aantal bladsye: {{count}}"
+    },
+    "relative": {
+      "momentsAgo": "oomblikke gelede",
+      "minutesAgo_one": "{{count}} minuut gelede",
+      "minutesAgo_other": "{{count}} minute gelede",
+      "minutesAgo_few": "{{count}} minute gelede",
+      "minutesAgo_many": "{{count}} minute gelede",
+      "hoursAgo_one": "{{count}} uur gelede",
+      "hoursAgo_other": "{{count}} uur gelede",
+      "hoursAgo_few": "{{count}} uur gelede",
+      "hoursAgo_many": "{{count}} uur gelede",
+      "daysAgo_one": "{{count}} dag gelede",
+      "daysAgo_other": "{{count}} dae gelede",
+      "daysAgo_few": "{{count}} dae gelede",
+      "daysAgo_many": "{{count}} dae gelede"
+    }
+  },
+  "assetDetailHeader": {
+    "title": "Kopstuk vir batebesonderhede",
+    "description": "Kopstuk vir batebesonderhede met identifiserende inligting, kentekens en verfrisaksies",
+    "backToAssets": "Terug na bates",
+    "assetTag": "Bate-etiket: {{tag}}",
+    "actions": {
+      "createTicket": "Skep ondersteuningskaartjie",
+      "menu": "Aksies",
+      "refreshing": "Verfris tans...",
+      "refreshData": "Verfris data",
+      "rebootDevice": "Herbegin toestel",
+      "rebooting": "Herbegin tans...",
+      "editAsset": "Wysig bate",
+      "deleteAsset": "Skrap bate",
+      "printLabel": "Druk bate-etiket",
+      "printPage": "Druk bladsy"
+    },
+    "values": {
+      "unknownClient": "Onbekende kliënt"
+    },
+    "reboot": {
+      "title": "Herbegin toestel?",
+      "message": "{{name}} sal onmiddellik via {{provider}} herbegin. Almal wat aangemeld is, sal werk verloor wat nog nie gestoor is nie.",
+      "confirm": "Herbegin nou"
+    }
+  },
+  "assetDetailTabs": {
+    "title": "Oortjies vir batebesonderhede",
+    "description": "Oortjies in die batebesonderhede vir die oorsig, onderhoud, dokumente, geskiedenis en verwante rekords",
+    "tabs": {
+      "serviceHistory": "Diensgeskiedenis",
+      "software": "Sagteware",
+      "maintenance": "Onderhoud",
+      "relatedAssets": "Verwante bates",
+      "documentsPasswords": "Dokumente en wagwoorde",
+      "timeline": "Tydlyn"
+    }
+  },
+  "assetDetailView": {
+    "title": "Aansig vir batebesonderhede",
+    "description": "Aansig vir batebesonderhede met laai- en foutboodskappe, maatstawwe, roosterpanele en oortjies vir besonderhede",
+    "loading": "Laai batebesonderhede...",
+    "errors": {
+      "title": "Fout",
+      "notFound": "Die bate is nie gevind nie of u het nie toestemming om dit te bekyk nie."
+    },
+    "fields": {
+      "assetTag": "Bate-etiket",
+      "serialNumber": "Reeksnommer",
+      "assetType": "Tipe",
+      "client": "Kliënt",
+      "status": "Status",
+      "location": "Ligging"
+    }
+  },
+  "documentsTab": {
+    "errors": {
+      "title": "Dokumente nie beskikbaar nie",
+      "loadFailed": "Die gekoppelde dokumente kon nie gelaai word nie. Herlaai die bladsy of probeer later weer."
+    }
+  },
+  "assetDetails": {
+    "title": "Batebesonderhede",
+    "description": "Volledige bladsy vir batebesonderhede met opsommingskaarte, koppelings, dokumente en bestuursaksies",
+    "assetTag": "Bate-etiket: {{tag}}",
+    "loading": {
+      "details": "Laai besonderhede..."
+    },
+    "fields": {
+      "status": "Status",
+      "serialNumber": "Reeksnommer",
+      "location": "Ligging",
+      "client": "Kliënt",
+      "purchaseDate": "Aankoopdatum",
+      "warrantyEnd": "Einddatum van waarborg",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Berging",
+      "gpu": "GPU",
+      "lastLogin": "Laaste aanmelding",
+      "managementIp": "Bestuurs-IP-adres",
+      "portCount": "Aantal poorte",
+      "powerDraw": "Kragverbruik",
+      "firmwareVersion": "Fermwareweergawe",
+      "poeSupport": "PoE-ondersteuning",
+      "type": "Tipe",
+      "hypervisor": "Hipervisor",
+      "primaryIp": "Primêre IP-adres",
+      "operatingSystem": "Bedryfstelsel",
+      "imei": "IMEI",
+      "phoneNumber": "Telefoonnommer",
+      "carrier": "Netwerkoperateur",
+      "supervisionStatus": "Toesigstatus",
+      "ipAddress": "IP-adres",
+      "networkPrinter": "Netwerkdrukker",
+      "colorSupport": "Ondersteuning vir kleurdruk",
+      "duplexSupport": "Ondersteuning vir dubbelkantige druk",
+      "monthlyDutyCycle": "Maksimum drukvolume per maand"
+    },
+    "sections": {
+      "basicInformation": "Basiese inligting",
+      "workstation": "Werkstasiebesonderhede",
+      "networkDevice": "Besonderhede van netwerktoestel",
+      "server": "Bedienerbesonderhede",
+      "mobileDevice": "Besonderhede van mobiele toestel",
+      "printer": "Drukkerbesonderhede",
+      "relatedAssets": "Verwante bates"
+    },
+    "maintenance": {
+      "activeSchedules": "Aktiewe skedules",
+      "overdue": "Agterstallig",
+      "upcoming": "Komende"
+    },
+    "tabs": {
+      "details": "Besonderhede",
+      "relatedAssets": "Verwante bates",
+      "documents": "Dokumente"
+    },
+    "relationships": {
+      "parentOf": "Oorhoofse bate van",
+      "childOf": "Ondergeskikte bate van"
+    },
+    "empty": {
+      "notSpecified": "Nie gespesifiseer nie",
+      "unassigned": "Nie toegewys nie",
+      "never": "Nooit",
+      "noAdditionalDetails": "Geen bykomende besonderhede beskikbaar nie",
+      "noRelatedAssets": "Geen verwante bates gevind nie"
+    },
+    "values": {
+      "virtual": "Virtueel",
+      "physical": "Fisies",
+      "supervised": "Onder toesig",
+      "unsupervised": "Sonder toesig",
+      "pagesUnit": "bladsye"
+    },
+    "statuses": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "maintenance": "Onderhoud"
+    },
+    "deviceTypes": {
+      "switch": "Netwerkskakelaar",
+      "router": "Roeteerder",
+      "firewall": "Brandmuur",
+      "access_point": "Toegangspunt",
+      "load_balancer": "Lasbalanseerder"
+    },
+    "relationshipTypes": {
+      "affected": "Geraak",
+      "related": "Verwant"
+    }
+  },
+  "assetDocuments": {
+    "title": "Batedokumente",
+    "description": "Lys van batedokumente met ’n opsie om lêers aan die bate te heg"
+  },
+  "assetForm": {
+    "title": "Batevorm",
+    "description": "Hoofvorm om bates te skep en te wysig, met velde vir identifikasie, lewensiklus, kontrak en metadata",
+    "heading": "Wysig bate",
+    "loading": {
+      "assetDetails": "Laai batebesonderhede..."
+    },
+    "errors": {
+      "assetNotFound": "Bate nie gevind nie",
+      "loadFailed": "Die batebesonderhede kon nie gelaai word nie.",
+      "clientsLoadFailed": "Die kliënte kon nie gelaai word nie.",
+      "locationsLoadFailed": "Die liggings vir hierdie kliënt kon nie gelaai word nie.",
+      "updateFailed": "Die bate kon nie bygewerk word nie.",
+      "validation": "Maak die gemerkte velde reg voordat u stoor.",
+      "mspDefaultCompanyMissing": "Geen verstekmaatskappy is vir u organisasie ingestel nie. Stel ’n verstekmaatskappy onder Instellings in voordat u ’n bate stoor wat aan die MSP behoort.",
+      "mspDefaultCompanyLoadFailed": "U verstekmaatskappy se rekord kon nie gelaai word nie.",
+      "holderSaveFailed": "Die bate is gestoor, maar die houer is nie verander nie. {{message}}",
+      "holderSaveFailedCreate": "Bate {{tag}} is geskep, maar kon nie uitgereik word nie. {{message}}",
+      "contactsLoadFailed": "Die kontakpersone vir hierdie kliënt kon nie gelaai word nie."
+    },
+    "actions": {
+      "viewClient": "Bekyk kliënt",
+      "manageClientLocations": "Bestuur kliëntliggings",
+      "saveChanges": "Stoor wysigings",
+      "createVendor": "Skep verskaffer",
+      "clearHolder": "Verwyder houer"
+    },
+    "alerts": {
+      "noLocationsSaved": "Daar is nog geen liggings vir hierdie kliënt gestoor nie. Voer ’n pasgemaakte ligging in of skep een in die kliëntrekord."
+    },
+    "sections": {
+      "basicInformation": "Basiese inligting",
+      "clientAndLocation": "Kliënt en ligging",
+      "assetBasics": "Basiese batebesonderhede",
+      "procurement": "Fabrikaat en aankoop"
+    },
+    "fields": {
+      "customLocationOption": "Pasgemaakte ligging",
+      "osType": "OS-tipe",
+      "osVersion": "OS-weergawe",
+      "cpuModel": "CPU-model",
+      "cpuCores": "CPU-kerne",
+      "ramGb": "RAM (GB)",
+      "storageType": "Bergingstipe",
+      "storageCapacityGb": "Bergingskapasiteit (GB)",
+      "gpuModel": "GPU-model",
+      "deviceType": "Toesteltipe",
+      "managementIp": "Bestuurs-IP-adres",
+      "portCount": "Aantal poorte",
+      "firmwareVersion": "Fermwareweergawe",
+      "powerDrawWatts": "Kragverbruik (watt)",
+      "supportsPoe": "Ondersteun PoE",
+      "primaryIp": "Primêre IP-adres",
+      "raidConfig": "RAID-opstelling",
+      "virtualMachine": "Virtuele masjien",
+      "hypervisor": "Hipervisor",
+      "model": "Model",
+      "imei": "IMEI",
+      "phoneNumber": "Telefoonnommer",
+      "carrier": "Netwerkoperateur",
+      "supervisedDevice": "Toestel onder toesig",
+      "ipAddress": "IP-adres",
+      "monthlyDutyCycle": "Maksimum drukvolume per maand",
+      "networkPrinter": "Netwerkdrukker",
+      "colorSupport": "Ondersteuning vir kleurdruk",
+      "duplexSupport": "Ondersteuning vir dubbelkantige druk",
+      "client": "Kliënt",
+      "primaryLocation": "Primêre ligging",
+      "name": "Naam",
+      "assetTag": "Bate-etiket",
+      "serialNumber": "Reeksnommer",
+      "status": "Status",
+      "purchaseDate": "Aankoopdatum",
+      "warrantyEndDate": "Einddatum van waarborg",
+      "assetType": "Tipe",
+      "assignedTo": "Toegewys aan",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "purchaseCost": "Aankoopkoste",
+      "orderNumber": "Bestelnr.",
+      "billingProfile": "Faktureringsprofiel",
+      "ownership": "Eienaarskap",
+      "heldBy": "In besit van",
+      "requestable": "Aanvraagbaar"
+    },
+    "placeholders": {
+      "loadingClients": "Laai kliënte…",
+      "loadingOwnCompany": "Laai u maatskappy…",
+      "selectClient": "Kies kliënt",
+      "loadingLocations": "Laai liggings…",
+      "selectLocation": "Kies ligging",
+      "selectClientFirst": "Kies eers ’n kliënt",
+      "customLocation": "Voer ’n pasgemaakte ligging of gebied in",
+      "selectPurchaseDate": "Kies aankoopdatum",
+      "selectWarrantyEndDate": "Kies einddatum van waarborg",
+      "loadingContacts": "Laai kontakpersone…",
+      "selectContact": "Kies kontakpersoon",
+      "noVendor": "Geen verskaffer",
+      "selectVendor": "Kies verskaffer",
+      "purchaseCost": "0,00",
+      "clientDefaultProfile": "Kliëntverstek"
+    },
+    "statusOptions": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "maintenance": "Onderhoud"
+    },
+    "networkDeviceTypes": {
+      "switch": "Netwerkskakelaar",
+      "router": "Roeteerder",
+      "firewall": "Brandmuur",
+      "access_point": "Toegangspunt",
+      "load_balancer": "Lasbalanseerder"
+    },
+    "storageTypes": {
+      "ssd": "SSD",
+      "hdd": "HDD",
+      "nvme": "NVMe"
+    },
+    "osTypes": {
+      "windows": "Windows",
+      "macos": "macOS",
+      "linux": "Linux"
+    },
+    "mobileOsTypes": {
+      "ios": "iOS",
+      "android": "Android"
+    },
+    "typeDetails": {
+      "workstation": "Werkstasiebesonderhede",
+      "networkDevice": "Besonderhede van netwerktoestel",
+      "server": "Bedienerbesonderhede",
+      "mobileDevice": "Besonderhede van mobiele toestel",
+      "printer": "Drukkerbesonderhede",
+      "custom": "Besonderhede van {{typeName}}"
+    },
+    "additionalFields": "Bykomende velde",
+    "help": {
+      "mspOwnedClient": "Die MSP se bates behoort aan u eie maatskappy ({{companyName}}).",
+      "heldBy": "Wanneer u stoor, word die bate aan hierdie houer uitgereik. Maak die veld leeg om die bate terug te neem.",
+      "assignedTo": "Gebruikers met beperkte sigbaarheid in die kliënteportaal sien hierdie toestel slegs as dit aan hulle toegewys is of aan iemand wat aan hulle rapporteer."
+    },
+    "ownership": {
+      "client": "Behoort aan kliënt",
+      "msp": "Behoort aan MSP"
+    },
+    "create": {
+      "success": "Bate {{tag}} geskep",
+      "autoTag": "Wys die volgende etiket outomaties toe",
+      "preview": "Voorskou van volgende etiket: {{tag}} (geen nommer word gereserveer nie)",
+      "selectClient": "Kies ’n kliënt vir ’n voorskou",
+      "addAnother": "Stoor en voeg nog een by",
+      "submit": "Skep bate"
+    }
+  },
+  "assetFormClient": {
+    "title": "Kliëntkomponent van die batevorm",
+    "description": "Dinamiese komponent wat die batevorm en die laaiplekhouer vir wysiging slegs aan die kliëntkant vertoon",
+    "loadingTitle": "Wysig bate"
+  },
+  "assetMetricsBanner": {
+    "title": "Banier met batemaatstawwe",
+    "description": "Kaarte met maatstawwe en opsommings vir ondersteuningskaartjies, onderhoud, bedryfstyd en die toestand van bates",
+    "labels": {
+      "healthStatus": "Gesondheidstatus",
+      "openTickets": "Oop ondersteuningskaartjies",
+      "securityStatus": "Sekuriteitstatus",
+      "warranty": "Waarborg"
+    },
+    "healthStatuses": {
+      "healthy": "Gesond",
+      "warning": "Waarskuwing",
+      "critical": "Kritiek",
+      "unknown": "Onbekend"
+    },
+    "securityStatuses": {
+      "secure": "Veilig",
+      "missingPatches": "Ontbrekende regstellings: {{count}}",
+      "critical": "Kritiek",
+      "unknown": "Onbekend"
+    },
+    "openTickets": {
+      "active": "[{{count}} aktief]"
+    },
+    "warrantyStatuses": {
+      "expiresIn": "Dae tot vervaldatum: {{count}}",
+      "expired": "Verval",
+      "unknown": "Onbekend"
+    }
+  },
+  "assetPatchStatusSection": {
+    "title": "Afdeling vir die bate se regstellingstatus",
+    "description": "Enterprise-komponent wat die status van regstellings en antivirusbeskerming in die batebesonderhede vertoon",
+    "heading": "Regstellingstatus",
+    "compliance": {
+      "unknown": "Onbekend",
+      "actionRequired": "Aksie vereis",
+      "updatesAvailable": "Opdaterings beskikbaar",
+      "minorUpdates": "Klein opdaterings",
+      "upToDate": "Op datum"
+    },
+    "relativeTime": {
+      "never": "Nooit",
+      "justNow": "Nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede",
+      "daysAgo": "{{count}} d gelede"
+    },
+    "labels": {
+      "osPatches": "OS-regstellings",
+      "software": "Sagteware",
+      "failed": "Misluk",
+      "lastScan": "Laaste skandering",
+      "pending": "hangende",
+      "patches": "regstellings"
+    }
+  },
+  "assetSoftwareInventory": {
+    "title": "Sagteware-inventaris van die bate",
+    "description": "Enterprise-komponent vir die inventaris van geïnstalleerde sagteware en weergawe-inligting",
+    "heading": "Sagteware-inventaris",
+    "searchPlaceholder": "Soek sagteware...",
+    "appsCount": "Aantal toepassings: {{count}}",
+    "unknownName": "Onbekend",
+    "noMatch": "Geen sagteware stem met u soektog ooreen nie.",
+    "version": "v{{version}}",
+    "by": "deur {{publisher}}",
+    "showingOfApplications": "{{shown}} van {{total}} toepassings word vertoon",
+    "more": "Nog {{count}}"
+  },
+  "remoteAccess": {
+    "connectionTypes": {
+      "teamviewer": "TeamViewer",
+      "vnc": "VNC",
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Afgeleë sessie"
+    },
+    "remoteDesktop": "Afgeleë werkskerm",
+    "remoteShell": "Afgeleë opdragreël",
+    "remoteAccess": "Afstandtoegang",
+    "deviceOverdue": "Die toestel het nie betyds kontak gemaak nie.",
+    "deviceOffline": "Die toestel is vanlyn.",
+    "errors": {
+      "urlFetchFailed": "Die URL vir afstandtoegang kon nie verkry word nie.",
+      "initiateFailed": "Afstandtoegang kon nie begin word nie.",
+      "managePermission": "Toegang geweier. U kan nie bate-instellings bestuur nie.",
+      "readPermission": "Toegang geweier. U kan nie bates lees nie."
+    },
+    "indicator": {
+      "online": "Aanlyn",
+      "offline": "Vanlyn",
+      "available": "Afstandtoegang beskikbaar",
+      "deviceOffline": "Toestel vanlyn"
+    },
+    "links": {
+      "title": "Skakels vir afstandtoegang",
+      "description": "Stel URL-sjablone vir ScreenConnect en ander hulpmiddels vir afstandtoegang op.",
+      "add": "Voeg skakel by",
+      "empty": "Geen skakels vir afstandtoegang is opgestel nie.",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "addTitle": "Voeg skakel vir afstandtoegang by",
+      "editTitle": "Wysig skakel vir afstandtoegang",
+      "cancel": "Kanselleer",
+      "save": "Stoor",
+      "label": "Knoppie-etiket",
+      "template": "URL-sjabloon",
+      "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in die gasheernaam met u NinjaOne-streek: app, eu, ca, oc of us2.",
+      "tokens": "Gebruik {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} en {field.<key>} met die sleutels vir pasgemaakte velde wat onder Instellings → Bates → Batetipes gedefinieer is.",
+      "errors": {
+        "load": "Die skakels vir afstandtoegang kon nie gelaai word nie.",
+        "save": "Die skakel vir afstandtoegang kon nie gestoor word nie.",
+        "delete": "Die skakel vir afstandtoegang kon nie geskrap word nie.",
+        "templateHttp": "Die sjabloon moet met http:// of https:// begin, gevolg deur ’n vaste gasheernaam sonder plekhouers.",
+        "templatePlaceholder": "Die sjabloon bevat ’n plekhouer wat nie ondersteun word nie.",
+        "templateUrl": "Die sjabloon moet ’n geldige URL met die protokol http of https lewer.",
+        "required": "’n Etiket en ’n URL-sjabloon word vereis.",
+        "partialDelete": "Aantal geselekteerde skakels wat nie geskrap kon word nie: {{count}}."
+      },
+      "loading": "Laai opsies vir afstandtoegang…",
+      "noneAvailable": "Geen opsies vir afstandtoegang is beskikbaar nie.",
+      "unavailable": "Nie vir hierdie bate beskikbaar nie",
+      "confirmDeleteTitle": "Skrap skakel vir afstandtoegang?",
+      "confirmDeleteMessage": "Is u seker u wil “{{label}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "actions": "Aksies",
+      "openMenu": "Maak kieslys oop",
+      "selectLabel": "Kies {{label}}",
+      "selectAll": "Kies alle skakels",
+      "confirmBulkDeleteTitle": "Skrap geselekteerde skakels?",
+      "confirmBulkDeleteMessage": "Skrap die geselekteerde skakels vir afstandtoegang ({{count}})?",
+      "selectedCount": "{{count}} gekies"
+    }
+  },
+  "assetListErrors": {
+    "genericError": "’n Fout het voorgekom. Probeer asseblief later weer.",
+    "assetNotFound": "Bate nie gevind nie"
+  },
+  "assetEdit": {
+    "pageTitle": "Wysig bate"
+  },
+  "associatedAssets": {
+    "title": "Bates",
+    "description": "Bestuur van verwantskappe tussen oorhoofse en ondergeskikte bates, met aksies vir gekoppelde bates",
+    "loading": {
+      "assets": "Laai bates..."
+    },
+    "actions": {
+      "addAsset": "Voeg bate by",
+      "showLess": "Wys minder",
+      "moreAssets_one": "Nog {{count}} bate",
+      "moreAssets_other": "Nog {{count}} bates",
+      "moreAssets_few": "Nog {{count}} bates",
+      "moreAssets_many": "Nog {{count}} bates"
+    },
+    "errors": {
+      "loadAvailableAssets": "Die beskikbare bates kon nie gelaai word nie.",
+      "loadDrawerFailed": "Die batebesonderhede kan nie nou gelaai word nie. Probeer asseblief weer.",
+      "loadAssociatedAssets": "Die gekoppelde bates kon nie gelaai word nie.",
+      "selectAtLeastOneAsset": "Kies ten minste een bate.",
+      "associateFailed": "Die bates kon nie gekoppel word nie. Hulle is dalk reeds gekoppel.",
+      "associationFailed": "Die bates kon nie gekoppel word nie.",
+      "removeFailed": "Die batekoppeling kon nie verwyder word nie."
+    },
+    "success": {
+      "associated_one": "{{count}} bate suksesvol gekoppel",
+      "associated_other": "{{count}} bates suksesvol gekoppel",
+      "associated_few": "{{count}} bates suksesvol gekoppel",
+      "associated_many": "{{count}} bates suksesvol gekoppel",
+      "associatedPartial_one": "{{count}} bate suksesvol gekoppel. {{failed}} kon nie gekoppel word nie (dalk reeds gekoppel).",
+      "associatedPartial_other": "{{count}} bates suksesvol gekoppel. {{failed}} kon nie gekoppel word nie (dalk reeds gekoppel).",
+      "associatedPartial_few": "{{count}} bates suksesvol gekoppel. {{failed}} kon nie gekoppel word nie (dalk reeds gekoppel).",
+      "associatedPartial_many": "{{count}} bates suksesvol gekoppel. {{failed}} kon nie gekoppel word nie (dalk reeds gekoppel).",
+      "removed": "Batekoppeling verwyder"
+    },
+    "empty": {
+      "noneAssociated": "Geen bates is aan hierdie ondersteuningskaartjie gekoppel nie.",
+      "unknownAsset": "Onbekende bate"
+    },
+    "dialog": {
+      "title": "Voeg bate by",
+      "loadingAssets": "Laai bates...",
+      "selectedAssetsLabel": "Gekies:",
+      "search": {
+        "label": "Soek bates",
+        "placeholder": "Soek volgens naam, etiket of reeksnommer..."
+      },
+      "empty": {
+        "search": "Geen bates stem met u soektog ooreen nie.",
+        "available": "Geen bates vir hierdie kliënt beskikbaar nie"
+      },
+      "relationship": {
+        "placeholder": "Tipe..."
+      },
+      "actions": {
+        "addAssets_one": "Voeg bate by",
+        "addAssets_other": "Voeg bates by",
+        "addAssets_few": "Voeg bates by",
+        "addAssets_many": "Voeg bates by"
+      }
+    },
+    "table": {
+      "name": "Naam",
+      "assetTag": "Bate-etiket",
+      "type": "Tipe",
+      "status": "Status"
+    },
+    "assetTypes": {
+      "workstation": "Werkstasie",
+      "server": "Bediener",
+      "network_device": "Netwerktoestel",
+      "mobile_device": "Mobiele toestel",
+      "printer": "Drukker"
+    },
+    "relationshipTypes": {
+      "affected": "Geraak",
+      "related": "Verwant"
+    }
+  },
+  "createTicketFromAssetButton": {
+    "title": "Skep ondersteuningskaartjie vanuit bate",
+    "description": "Skep ’n ondersteuningskaartjie vanuit ’n bate en kies die bord, status en kategorie",
+    "register": {
+      "label": "Skep ondersteuningskaartjie vanuit bate",
+      "title": "Skep ondersteuningskaartjie vanuit bate"
+    },
+    "defaultTitle": "Probleem met {{name}}",
+    "actions": {
+      "open": "Skep ondersteuningskaartjie",
+      "create": "Skep ondersteuningskaartjie",
+      "creating": "Skep tans..."
+    },
+    "fields": {
+      "title": "Titel",
+      "description": "Beskrywing",
+      "board": "Bord",
+      "status": "Status",
+      "priority": "Prioriteit",
+      "contact": "Kontakpersoon",
+      "unnamedContact": "Kontakpersoon sonder naam"
+    },
+    "placeholders": {
+      "title": "Voer die titel van die ondersteuningskaartjie in",
+      "description": "Beskryf die probleem...",
+      "loadingBoards": "Laai borde...",
+      "selectBoard": "Kies bord...",
+      "selectBoardFirst": "Kies eers ’n bord...",
+      "loadingStatuses": "Laai statusse...",
+      "selectStatus": "Kies status...",
+      "loadingPriorities": "Laai prioriteite...",
+      "selectPriority": "Kies prioriteit...",
+      "selectContact": "Kies kontakpersoon..."
+    },
+    "errors": {
+      "loadPriorities": "Die prioriteite kon nie gelaai word nie.",
+      "loadBoards": "Die borde kon nie gelaai word nie.",
+      "loadStatuses": "Die statusse kon nie gelaai word nie.",
+      "requiredFields": "Vul die titel, bord, status en prioriteit in.",
+      "createFailed": "Die ondersteuningskaartjie kon nie geskep word nie."
+    },
+    "success": {
+      "created": "Ondersteuningskaartjie suksesvol geskep"
+    }
+  },
+  "deleteAssetButton": {
+    "title": "Knoppie om ’n bate te skrap",
+    "description": "Bevestiging voordat ’n baterekord geskrap word",
+    "actions": {
+      "removing": "Verwyder tans…"
+    },
+    "entityNameFallback": "hierdie bate",
+    "errors": {
+      "validationFailed": "Die skrapping kon nie gevalideer word nie. Probeer asseblief weer.",
+      "deleteFailed": "Die bate kon nie geskrap word nie. Probeer asseblief weer."
+    }
+  },
+  "quickAddAsset": {
+    "title": "Voeg bate vinnig by",
+    "description": "Kitsvorm met die noodsaaklike velde om ’n nuwe baterekord by te voeg",
+    "actions": {
+      "addAsset": "Voeg bate by",
+      "creating": "Skep tans...",
+      "createAsset": "Skep bate"
+    },
+    "errors": {
+      "fetchClientsFailed": "Die kliënte kon nie verkry word nie.",
+      "createFailed": "Die bate kon nie geskep word nie.",
+      "holderCheckoutFailed": "Die bate is geskep, maar kon nie uitgereik word nie. {{message}}"
+    },
+    "validation": {
+      "client": "Kliënt",
+      "assetName": "Batenaam",
+      "assetTag": "Bate-etiket",
+      "assetType": "Batetipe",
+      "requiredFields": "Vul die verpligte velde in:"
+    },
+    "fields": {
+      "osType": "OS-tipe",
+      "osVersion": "OS-weergawe",
+      "deviceType": "Toesteltipe",
+      "managementIp": "Bestuurs-IP-adres",
+      "model": "Model",
+      "clientRequired": "Kliënt *",
+      "assetNameRequired": "Batenaam *",
+      "assetTagRequired": "Bate-etiket *",
+      "typeRequired": "Tipe *",
+      "status": "Status",
+      "serialNumber": "Reeksnommer",
+      "customLocationOption": "Pasgemaakte ligging",
+      "location": "Ligging",
+      "assignedTo": "Toegewys aan",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "purchaseCost": "Aankoopkoste",
+      "orderNumber": "Bestelnr.",
+      "ownership": "Eienaarskap",
+      "autoAssetTag": "Wys outomaties toe",
+      "assetTagPreviewLoading": "Kies ’n kliënt om ’n voorskou van die volgende etiket te sien",
+      "previewNotReserved": "Slegs ’n voorskou. Die etiket word toegewys wanneer u stoor."
+    },
+    "placeholders": {
+      "workstationOsType": "Bv. Windows, macOS, Linux",
+      "workstationOsVersion": "Bv. 11, Monterey, Ubuntu 22.04",
+      "selectDeviceType": "Kies toesteltipe",
+      "managementIp": "Bv. 192.168.1.1",
+      "serverOsType": "Bv. Windows Server, Ubuntu Server",
+      "serverOsVersion": "Bv. 2022, 22.04 LTS",
+      "selectOsType": "Kies OS-tipe",
+      "mobileModel": "Bv. iPhone 14 Pro, Galaxy S23",
+      "printerModel": "Bv. HP LaserJet Pro M404n",
+      "assetName": "Voer batenaam in",
+      "assetTag": "Voer bate-etiket in",
+      "selectType": "Kies tipe",
+      "selectStatus": "Kies status",
+      "serialNumber": "Voer reeksnommer in",
+      "customLocation": "Voer ’n pasgemaakte ligging of gebied in",
+      "loadingLocations": "Laai liggings...",
+      "selectClientFirst": "Kies eers ’n kliënt",
+      "selectLocation": "Kies ligging",
+      "loadingContacts": "Laai kontakpersone...",
+      "selectContact": "Kies kontakpersoon",
+      "manufacturer": "Bv. Lenovo",
+      "modelName": "Bv. ThinkPad T14",
+      "noVendor": "Geen verskaffer",
+      "selectVendor": "Kies verskaffer",
+      "purchaseCost": "0,00",
+      "orderNumber": "Voer bestelnommer in"
+    },
+    "sections": {
+      "typeSpecificDetails": "Tipespesifieke besonderhede"
+    },
+    "statusOptions": {
+      "active": "Aktief",
+      "inactive": "Onaktief",
+      "maintenance": "Onderhoud"
+    },
+    "assetTypes": {
+      "workstation": "Werkstasie",
+      "network_device": "Netwerktoestel",
+      "server": "Bediener",
+      "mobile_device": "Mobiele toestel",
+      "printer": "Drukker",
+      "unknown": "Onbekend"
+    },
+    "networkDeviceTypes": {
+      "switch": "Netwerkskakelaar",
+      "router": "Roeteerder",
+      "firewall": "Brandmuur",
+      "accessPoint": "Toegangspunt",
+      "loadBalancer": "Lasbalanseerder"
+    },
+    "mobileOsTypes": {
+      "ios": "iOS",
+      "android": "Android"
+    }
+  },
+  "remoteAccessButton": {
+    "title": "Knoppie vir afstandtoegang",
+    "description": "Begin afstandtoegang tot bates met ondersteunde verbindingsintegrasies"
+  },
+  "rmmStatusIndicator": {
+    "title": "RMM-statusaanwyser",
+    "description": "RMM-statuskenteken met bykomende etikette wat aandui of die agent gekoppel of ontkoppel is",
+    "titles": {
+      "unknown": "Agentstatus onbekend",
+      "status": "{{status}}{{suffix}}",
+      "lastSeen": " - Laas gesien: {{value}}"
+    },
+    "relative": {
+      "justNow": "Nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede",
+      "daysAgo": "{{count}} d gelede"
+    }
+  },
+  "assetInfoPanel": {
+    "title": "Bate-inligting en lewensiklus",
+    "description": "Paneel met algemene inligting oor die bate se identifikasie, eienaar en lewensiklus",
+    "actions": {
+      "copy": "Kopieer",
+      "copied": "Gekopieer"
+    },
+    "fields": {
+      "client": "Kliënt",
+      "location": "Ligging",
+      "model": "Model",
+      "serialNumber": "Reeksnommer",
+      "purchaseDate": "Aankoopdatum",
+      "warrantyEnd": "Einddatum van waarborg",
+      "assignedTo": "Toegewys aan"
+    },
+    "values": {
+      "unknownClient": "Onbekende kliënt",
+      "unassigned": "Nie toegewys nie",
+      "unknownModel": "Onbekende model"
+    }
+  },
+  "assetNotesPanel": {
+    "title": "Notas",
+    "description": "Paneel vir geformateerde notas oor die bate en ’n vinnige oorsig van die gebruik daarvan",
+    "errors": {
+      "loadTitle": "Notas kon nie gelaai word nie",
+      "unknown": "Onbekende fout",
+      "loadDescription": "Die notas kon nie gelaai word nie. Probeer asseblief weer."
+    },
+    "lastUpdated": "Laas bygewerk: {{value}}"
+  },
+  "hardwareSpecsPanel": {
+    "title": "Hardewarespesifikasies",
+    "description": "Paneel met hardewarespesifikasies vir CPU, geheue en berging, asook toestelmetadata",
+    "fields": {
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Berging",
+      "utilization": "Benutting"
+    },
+    "values": {
+      "unknownCpu": "Onbekende CPU",
+      "unknown": "Onbekend",
+      "unifiedMemory": "{{size}} GB verenigde geheue",
+      "memoryUsed": " ({{size}} GB gebruik)",
+      "freeStorage": "{{size}} GB beskikbaar",
+      "totalStorage": "{{size}} GB"
+    },
+    "empty": "Geen hardewaredata beskikbaar nie",
+    "emptyStorage": "Geen bergingskywe bespeur nie"
+  },
+  "huduDocumentationCard": {
+    "title": "Hudu-dokumentasie",
+    "syncedAt": "Laas vanaf Hudu gesinchroniseer: {{value}}"
+  },
+  "rmmVitalsPanel": {
+    "title": "RMM-kernaanwysers en verbinding",
+    "description": "Paneel met RMM-kernaanwysers vir lewenstekens, monitering en die toestand van eindpunte",
+    "actions": {
+      "refresh": "Verfris"
+    },
+    "fields": {
+      "agentStatus": "Agentstatus",
+      "currentUser": "Huidige gebruiker",
+      "lastCheckIn": "(Laaste kontak: {{value}})",
+      "uptime": "Bedryfstyd",
+      "lastSync": "Laaste RMM-sinchronisasie",
+      "network": "Netwerk",
+      "networkValue": "LAN-IP-adres: {{lan}} | WAN-IP-adres: {{wan}}",
+      "taniumCriticality": "Belangrikheid volgens Tanium"
+    },
+    "values": {
+      "never": "Nooit"
+    },
+    "empty": {
+      "title": "RMM-kernaanwysers",
+      "notConnected": "Nie aan RMM gekoppel nie"
+    },
+    "uptime": "{{days}} d, {{hours}} h, {{minutes}} min"
+  },
+  "securityPatchingPanel": {
+    "title": "Sekuriteit en regstellings",
+    "description": "Paneel met aanwysers van kwesbaarhede en die status van sekuriteitsopdaterings en regstellings",
+    "fields": {
+      "osVersion": "OS-weergawe",
+      "antivirus": "Antivirus",
+      "patchStatus": "Regstellingstatus",
+      "firewall": "Brandmuur"
+    },
+    "values": {
+      "unknown": "Onbekend"
+    },
+    "antivirus": {
+      "running": "✔ Geïnstalleer en aktief",
+      "inactive": "Onaktief",
+      "lastScan": "| Laaste skandering: Vandag, 03:00"
+    },
+    "patchStatus": {
+      "critical": "Kritiek",
+      "atRisk": "In gevaar",
+      "missingPatches": "- Ontbrekende kritieke OS-regstellings: {{count}}.",
+      "upToDate": "✔ Op datum"
+    },
+    "firewall": {
+      "on": "✔ Aan"
+    }
+  },
+  "copyableField": {
+    "title": "Kopieerbare veld",
+    "description": "Gedeelde veld om inhoud in batevorms en besonderhedepanele na die knipbord te kopieer",
+    "actions": {
+      "copy": "Kopieer",
+      "copied": "Gekopieer"
+    }
+  },
+  "statusBadge": {
+    "title": "Statuskenteken",
+    "description": "Gedeelde komponent wat kentekens vir die bate se lewensiklus- en moniteringstatus vertoon",
+    "statuses": {
+      "online": "Aanlyn",
+      "offline": "Vanlyn",
+      "overdue": "Agterstallig",
+      "healthy": "Gesond",
+      "warning": "Waarskuwing",
+      "critical": "Kritiek",
+      "unknown": "Onbekend",
+      "secure": "Veilig",
+      "at_risk": "In gevaar",
+      "active": "Aktief",
+      "expiring_soon": "Verval binnekort",
+      "expired": "Verval"
+    }
+  },
+  "utilizationBar": {
+    "title": "Benuttingsbalk",
+    "description": "Gedeelde vorderingsbalk vir benutting en batemaatstawwe wat as persentasies uitgedruk word"
+  },
+  "createMaintenanceScheduleDialog": {
+    "title": "Skep onderhoudskedule",
+    "description": "Dialoog om onderhoudskedules en herhalingsreëls vir ’n bate op te stel",
+    "titles": {
+      "create": "Skeduleer onderhoud",
+      "edit": "Wysig onderhoudskedule"
+    },
+    "actions": {
+      "create": "Skep skedule",
+      "creating": "Skep tans...",
+      "update": "Werk skedule by",
+      "updating": "Werk tans by..."
+    },
+    "fields": {
+      "scheduleName": "Skedulenaam *",
+      "description": "Beskrywing",
+      "maintenanceType": "Onderhoudstipe *",
+      "frequency": "Frekwensie *",
+      "interval": "Tussenpose *",
+      "nextMaintenanceDate": "Volgende onderhoudsdatum *",
+      "active": "Aktief",
+      "recurrenceUnit": "Eenheid *",
+      "onWeekdays": "Dae van die week (opsioneel)",
+      "onDayOfMonth": "Dag van die maand (opsioneel)"
+    },
+    "placeholders": {
+      "scheduleName": "Bv. Maandelikse bedieneronderhoud",
+      "description": "Opsionele beskrywing...",
+      "maintenanceType": "Kies onderhoudstipe",
+      "frequency": "Kies frekwensie",
+      "interval": "1",
+      "nextMaintenanceDate": "Kies datum"
+    },
+    "frequencyOptions": {
+      "daily": "Daagliks",
+      "weekly": "Weekliks",
+      "monthly": "Maandeliks",
+      "quarterly": "Kwartaalliks",
+      "yearly": "Jaarliks",
+      "custom": "Pasgemaak"
+    },
+    "errors": {
+      "scheduleNameRequired": "’n Skedulenaam word vereis.",
+      "maintenanceTypeRequired": "’n Onderhoudstipe word vereis.",
+      "frequencyRequired": "’n Frekwensie word vereis.",
+      "nextMaintenanceRequired": "Die volgende onderhoudsdatum word vereis.",
+      "frequencyIntervalMin": "Die tussenpose moet minstens 1 wees.",
+      "saveFailed": "Die onderhoudskedule kon nie geskep word nie."
+    },
+    "recurrenceUnits": {
+      "days": "Dae",
+      "weeks": "Weke",
+      "months": "Maande",
+      "years": "Jare"
+    },
+    "dayOfMonthOptions": {
+      "any": "Enige dag"
+    },
+    "hints": {
+      "selectors": "As u niks kies nie, word die volgende onderhoudsdatum vanaf die voltooiingsdatum bereken."
+    }
+  },
+  "maintenanceSchedulesTab": {
+    "title": "Onderhoudskedules",
+    "description": "Oortjie om onderhoudskedules vir beplande dienswerk en herhalende werk te bestuur",
+    "summary": {
+      "complianceRate": "Nakomingspersentasie",
+      "nextMaintenance": "Volgende onderhoud",
+      "noneScheduled": "Niks geskeduleer nie"
+    },
+    "actions": {
+      "scheduleMaintenance": "Skeduleer onderhoud"
+    },
+    "errors": {
+      "deleteFailed": "Die onderhoudskedule kon nie geskrap word nie."
+    },
+    "table": {
+      "scheduleName": "Skedulenaam",
+      "type": "Tipe",
+      "frequency": "Frekwensie",
+      "nextMaintenance": "Volgende onderhoud",
+      "lastMaintenance": "Laaste onderhoud",
+      "status": "Status",
+      "actions": "Aksies"
+    },
+    "frequency": {
+      "every_one": "Elke {{frequency}}",
+      "every_other": "Elke {{count}} {{frequency}}",
+      "every_few": "Elke {{count}} {{frequency}}",
+      "every_many": "Elke {{count}} {{frequency}}",
+      "units": {
+        "daily_one": "dag",
+        "daily_other": "dae",
+        "daily_few": "dae",
+        "daily_many": "dae",
+        "weekly_one": "week",
+        "weekly_other": "weke",
+        "weekly_few": "weke",
+        "weekly_many": "weke",
+        "monthly_one": "maand",
+        "monthly_other": "maande",
+        "monthly_few": "maande",
+        "monthly_many": "maande",
+        "quarterly_one": "kwartaal",
+        "quarterly_other": "kwartale",
+        "quarterly_few": "kwartale",
+        "quarterly_many": "kwartale",
+        "yearly_one": "jaar",
+        "yearly_other": "jaar",
+        "yearly_few": "jaar",
+        "yearly_many": "jaar"
+      },
+      "customUnconfigured": "Pasgemaak (nie opgestel nie)",
+      "onWeekdays": "{{cadence}} op {{days}}",
+      "onDaysOfMonth": "{{cadence}} (dag van die maand: {{days}})",
+      "weekdays": {
+        "sun": "So.",
+        "mon": "Ma.",
+        "tue": "Di.",
+        "wed": "Wo.",
+        "thu": "Do.",
+        "fri": "Vr.",
+        "sat": "Sa."
+      },
+      "customUnits": {
+        "days_one": "dag",
+        "days_other": "dae",
+        "days_few": "dae",
+        "days_many": "dae",
+        "weeks_one": "week",
+        "weeks_other": "weke",
+        "weeks_few": "weke",
+        "weeks_many": "weke",
+        "months_one": "maand",
+        "months_other": "maande",
+        "months_few": "maande",
+        "months_many": "maande",
+        "years_one": "jaar",
+        "years_other": "jaar",
+        "years_few": "jaar",
+        "years_many": "jaar"
+      }
+    },
+    "status": {
+      "active": "Aktief",
+      "inactive": "Onaktief"
+    },
+    "types": {
+      "preventive": "Voorkomend",
+      "corrective": "Regstellend",
+      "inspection": "Inspeksie",
+      "calibration": "Kalibrasie",
+      "replacement": "Vervanging"
+    },
+    "empty": {
+      "schedules": "Geen onderhoudskedules is gevind nie. Klik op “Skeduleer onderhoud” om een te skep."
+    },
+    "history": {
+      "title": "Onderhoudsgeskiedenis",
+      "performedAt": "Uitgevoer op",
+      "performedBy": "Uitgevoer deur",
+      "notes": "Notas",
+      "empty": "Geen onderhoudsgeskiedenis is aangeteken nie."
+    },
+    "dialog": {
+      "delete": {
+        "title": "Skrap onderhoudskedule",
+        "message": "Is u seker u wil “{{name}}” skrap? Hierdie aksie kan nie ongedaan gemaak word nie."
+      }
+    }
+  },
+  "maintenanceCommandCenter": {
+    "title": "Onderhoud",
+    "description": "Bestuur voorkomende onderhoud vir al u kliënte se bates hier.",
+    "assetsLink": "Bates",
+    "notRecorded": "Nie aangeteken nie",
+    "system": "Stelsel",
+    "checklist": {
+      "complete": "Voltooi",
+      "incomplete": "Onvolledig"
+    },
+    "weekdays": {
+      "0": "So.",
+      "1": "Ma.",
+      "2": "Di.",
+      "3": "Wo.",
+      "4": "Do.",
+      "5": "Vr.",
+      "6": "Sa."
+    },
+    "cadence": {
+      "custom": "Pasgemaak",
+      "customSchedule": "Pasgemaakte skedule",
+      "everyUnit": "Elke {{unit}}",
+      "everyCountUnit": "Elke {{count}} {{unit}}",
+      "onDays": "{{base}} op {{days}}",
+      "onDatesOfMonth": "{{base}} op die {{dates}}",
+      "frequency": {
+        "daily": "Daagliks",
+        "weekly": "Weekliks",
+        "monthly": "Maandeliks",
+        "quarterly": "Kwartaalliks",
+        "yearly": "Jaarliks"
+      }
+    },
+    "urgency": {
+      "overdue": "{{count}} d agterstallig",
+      "dueToday": "sperdatum vandag",
+      "inDays": "oor {{count}} d"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "refresh": "Verfris",
+      "newPlan": "Nuwe onderhoudsplan",
+      "skip": "Slaan oor",
+      "skipTooltip": "Gee ’n rede om hierdie beurt oor te slaan. Die plan gaan dan voort na die volgende beurt.",
+      "complete": "Voltooi onderhoud",
+      "createTicket": "Skep ondersteuningskaartjie",
+      "openTicket": "Maak ondersteuningskaartjie oop ↗",
+      "pausePlan": "Onderbreek plan"
+    },
+    "assetPicker": {
+      "title": "Kies ’n bate",
+      "searchPlaceholder": "Soek volgens naam, etiket of reeksnommer",
+      "loading": "Laai bates…",
+      "loadFailed": "Die bates kon nie gelaai word nie.",
+      "empty": "Geen bates is gevind nie.",
+      "showingFirst": "Die eerste {{shown}} van {{total}} word vertoon. Verfyn u soektog."
+    },
+    "kpi": {
+      "overdue": "Agterstallig",
+      "dueToday": "Sperdatum vandag",
+      "upcoming7d": "Volgende 7 dae",
+      "openTickets": "Oop ondersteuningskaartjies",
+      "compliance90d": "Nakoming oor 90 dae",
+      "clickToFilter": "klik om te filtreer",
+      "allClear": "alles in orde",
+      "quietWeek": "rustige week wat voorlê",
+      "linkedToOccurrences": "aan onderhoudsbeurte gekoppel",
+      "onTimeCompletion": "betyds voltooi"
+    },
+    "tabs": {
+      "queue": "Werkwaglys",
+      "plans": "Planwaglys",
+      "history": "Geskiedenis"
+    },
+    "filters": {
+      "searchPlaceholder": "Soek planne, bates of kliënte",
+      "actionable": "Vereis aksie",
+      "allStatuses": "Alle statusse",
+      "completed": "Voltooi",
+      "skipped": "Oorgeslaan",
+      "button": "Filters",
+      "allClients": "Alle kliënte",
+      "allAssetTypes": "Alle batetipes",
+      "allPlanTypes": "Alle plantipes",
+      "due": "Sperdatum",
+      "clearAll": "Vee alles uit",
+      "done": "Klaar",
+      "clientChip": "Kliënt"
+    },
+    "viewMode": {
+      "list": "Lys",
+      "calendar": "Kalender"
+    },
+    "queue": {
+      "actionableTitle": "Onderhoudsbeurte wat aksie vereis",
+      "plansTitle": "Waglys vir aktiewe planne (volgens onderhoudsbeurte)",
+      "loading": "Laai onderhoud…",
+      "empty": "Geen onderhoudsbeurte voldoen aan hierdie filters nie.",
+      "emptyFiltered": "Geen onderhoudsbeurte voldoen aan hierdie filters nie. Vee ’n filter uit of vergroot die datumreeks vir sperdatums.",
+      "emptyHistory": "Voltooide en oorgeslane onderhoudsbeurte sal hier verskyn sodra die onderhoud afgehandel is.",
+      "emptyPlans": "Oop onderhoudsbeurte verskyn hier wanneer die stelsel dit volgens die skedules skep.",
+      "clearBeyond": "Daar is net {{count}} op die waglys. Vergroot die datumreeks vir sperdatums of gaan die planwaglys na.",
+      "allCaughtUp": "Alles afgehandel",
+      "nextDueIn": "— volgende beurt oor {{count}} d",
+      "shownCount": "{{shown}} vertoon · {{open}} oop ·",
+      "inHistory": "{{count}} in die geskiedenis",
+      "itemCount_one": "· {{count}} item",
+      "itemCount_other": "· {{count}} items",
+      "overdueCount": "{{count}} agterstallig",
+      "ticketChip": "ondersteuningskaartjie"
+    },
+    "miniMonth": {
+      "atAGlance": "{{month}} in ’n oogopslag",
+      "overdue": "agterstallig",
+      "today": "vandag",
+      "upcoming": "komende"
+    },
+    "calendar": {
+      "dueCount": "{{count}} te voltooi",
+      "today": "Vandag",
+      "moreCount": "Nog {{count}}",
+      "legend": "Sleutel",
+      "scheduled": "Geskeduleer"
+    },
+    "fields": {
+      "asset": "Bate",
+      "type": "Tipe",
+      "cadence": "Herhalingspatroon",
+      "nextDue": "Volgende sperdatum",
+      "lastDone": "Laas voltooi",
+      "assignee": "Toegewysde persoon",
+      "createdBy": "Geskep deur",
+      "linkedTicket": "Gekoppelde ondersteuningskaartjie"
+    },
+    "detail": {
+      "noSelection": "Geen onderhoudsbeurt gekies nie",
+      "noSelectionHint": "Kies ’n onderhoudsbeurt op die waglys om die bate, plan, gekoppelde ondersteuningskaartjie en beskikbare aksies te sien. Vee die filters uit om meer werk te sien.",
+      "unassignedClient": "Geen kliënt toegewys nie",
+      "dueSuffix": "· sperdatum {{date}}",
+      "nextDueTooltip": "Die volgende sperdatum word vanaf die werklike voltooiingsdatum bereken.",
+      "never": "Nooit",
+      "unassigned": "Nie toegewys nie",
+      "assignViaTicket": "Wys via ondersteuningskaartjie toe",
+      "ticketClosed": "Gesluit",
+      "ticketOpen": "Oop",
+      "noTicketYet": "Nog nie gekoppel nie",
+      "execution": "Uitvoering",
+      "noChecklistPrefix": "Hierdie plan het geen kontrolelys nie —",
+      "addStepsLink": "voeg stappe vir die bate by",
+      "noChecklistSuffix": "om tegnici te lei.",
+      "timeline": "Tydlyn"
+    },
+    "timeline": {
+      "created": "Onderhoudsbeurt geskep",
+      "ticketLinked": "Ondersteuningskaartjie gekoppel — {{ticket}}",
+      "dueRepeats": "Sperdatum — herhaal {{cadence}}",
+      "completedBy": "Voltooi deur {{name}}{{notes}}",
+      "skippedBy": "Oorgeslaan deur {{name}}"
+    },
+    "evidence": {
+      "completionTitle": "Bewys van voltooiing",
+      "performed": "Uitgevoer op:",
+      "performedBy": "Uitgevoer deur:",
+      "notes": "Notas:",
+      "checklist": "Kontrolelys:",
+      "skipTitle": "Besonderhede van oorgeslane beurt",
+      "reason": "Rede:",
+      "closedBy": "Gesluit deur:",
+      "closed": "Gesluit:"
+    },
+    "skip": {
+      "title": "Slaan onderhoud oor",
+      "reason": "Rede"
+    },
+    "ticket": {
+      "title": "Onderhoud: {{plan}}",
+      "description": "Onderhoud ({{type}}) moet teen {{date}} voltooi wees. Onderhoudsbeurt: {{occurrenceId}}"
+    }
+  },
+  "maintenanceCompletionDialog": {
+    "errors": {
+      "performedDateRequired": "Die datum waarop die onderhoud uitgevoer is, word vereis.",
+      "completeFailed": "Die onderhoud kon nie voltooi word nie."
+    }
+  },
+  "relatedAssetsTab": {
+    "title": "Verwante bates ({{count}})",
+    "description": "Oortjie om verwantskappe tussen bates te bekyk en te bestuur",
+    "loading": "Laai verwante bates...",
+    "actions": {
+      "linkAsset": "Koppel bate",
+      "unlink": "Ontkoppel",
+      "linkEmptyState": "Koppel ’n bate"
+    },
+    "success": {
+      "linked": "Bate gekoppel",
+      "unlinked": "Bate ontkoppel"
+    },
+    "errors": {
+      "selectAsset": "Kies ’n bate om te koppel",
+      "linkFailed": "Die bate kon nie gekoppel word nie.",
+      "unlinkFailed": "Die bate kon nie ontkoppel word nie."
+    },
+    "table": {
+      "assetName": "Batenaam",
+      "relationship": "Verwantskap",
+      "linkedDate": "Koppeldatum",
+      "actions": "Aksies"
+    },
+    "empty": {
+      "linked": "Geen verwante bates is gekoppel nie."
+    },
+    "dialog": {
+      "title": "Koppel bate",
+      "loadingAssets": "Laai bates...",
+      "empty": "Geen beskikbare bates is gevind nie.",
+      "search": {
+        "label": "Soek bates",
+        "placeholder": "Soek volgens naam, etiket of reeksnommer..."
+      },
+      "relationshipType": {
+        "label": "Tipe verwantskap",
+        "placeholder": "verwant"
+      },
+      "table": {
+        "asset": "Bate",
+        "select": "Kies"
+      },
+      "actions": {
+        "selected": "Gekies",
+        "linking": "Koppel tans...",
+        "confirm": "Koppel bate"
+      }
+    },
+    "relationshipTypes": {
+      "related": "Verwant",
+      "affected": "Geraak"
+    }
+  },
+  "serviceHistoryTab": {
+    "title": "Diensgeskiedenis",
+    "description": "Diensgeskiedenisoortjie met ’n opsomming van onderhoud en aktiwiteit op die bate se ondersteuningskaartjies",
+    "actions": {
+      "createTicket": "Skep ondersteuningskaartjie"
+    },
+    "table": {
+      "ticketId": "Ondersteuningskaartjie-ID",
+      "subject": "Onderwerp",
+      "status": "Status",
+      "priority": "Prioriteit",
+      "dateLinked": "Koppeldatum"
+    },
+    "empty": "Geen ondersteuningskaartjies is aan hierdie bate gekoppel nie.",
+    "clientFallback": "Onbekende kliënt"
+  },
+  "softwareInventoryTab": {
+    "title": "Sagteware-inventaris",
+    "description": "Oortjie vir die sagteware-inventaris met geïnstalleerde sagteware, weergawes en metadata oor die opsporing daarvan",
+    "searchPlaceholder": "Soek sagteware...",
+    "category": {
+      "placeholder": "Kategorie",
+      "options": {
+        "all": "Alles",
+        "browser": "Blaaier",
+        "security": "Sekuriteit",
+        "productivity": "Produktiwiteit",
+        "development": "Ontwikkeling"
+      }
+    },
+    "table": {
+      "name": "Naam",
+      "version": "Weergawe",
+      "publisher": "Uitgewer",
+      "installDate": "Installasiedatum",
+      "actions": "Aksies"
+    },
+    "empty": "Geen sagteware stem met u soektog ooreen nie.",
+    "noInventory": "Geen sagteware-inventaris is nog vir hierdie toestel saamgestel nie.",
+    "loadError": "Die sagteware-inventaris kon nie gelaai word nie.",
+    "totalItems": "Totale aantal items: {{count}}",
+    "values": {
+      "unknown": "Onbekend"
+    },
+    "actions": {
+      "add": "Voeg sagteware by",
+      "edit": "Wysig",
+      "remove": "Verwyder"
+    },
+    "rmmNotice": "Hierdie toestel se sagtewarelys word vanaf sy RMM-stelsel gesinchroniseer. Handmatige wysigings kan met die volgende sinchronisasie vervang word.",
+    "dialog": {
+      "addTitle": "Voeg sagteware by",
+      "editTitle": "Wysig sagteware",
+      "cancel": "Kanselleer",
+      "save": "Stoor",
+      "clear": "Vee uit",
+      "clearHint": "As u ’n veld leeg laat, word die gestoorde waarde vir hierdie toestel uitgevee.",
+      "installDatePlaceholder": "Kies datum",
+      "identityLocked": "Die naam en uitgewer identifiseer die sagteware. Verwyder hierdie inskrywing en voeg die korrekte titel by as u die naam of uitgewer wil verander.",
+      "categoryLabel": "Kategorie",
+      "categoryTenantWide": "Die kategorie behoort aan die sagteware self. As u dit verander, geld die wysiging vir elke toestel met hierdie sagteware.",
+      "categories": {
+        "none": "Sonder kategorie",
+        "communication": "Kommunikasie",
+        "creative": "Kreatief",
+        "runtime": "Looptydomgewing",
+        "driver": "Toesteldrywer"
+      },
+      "errors": {
+        "nameRequired": "’n Sagtewarenaam word vereis.",
+        "nameUnsupported": "’n Sagtewarenaam moet letters van A-Z, syfers of die tekens “.”, “+” of “-” bevat.",
+        "saveFailed": "Hierdie sagteware-inskrywing kon nie gestoor word nie."
+      }
+    },
+    "remove": {
+      "title": "Verwyder sagteware",
+      "message": "{{name}} sal op hierdie toestel as gedeïnstalleer gemerk word. Die installasiegeskiedenis word behou."
+    },
+    "success": {
+      "added": "Sagteware bygevoeg",
+      "updated": "Sagteware bygewerk",
+      "removed": "Sagteware as gedeïnstalleer gemerk"
+    },
+    "errors": {
+      "removeFailed": "Hierdie sagteware kon nie as gedeïnstalleer gemerk word nie.",
+      "softwareNotFound": "Hierdie sagteware-inskrywing bestaan nie meer nie. Verfris en probeer weer.",
+      "updateDenied": "U het nie toestemming om hierdie toestel se sagteware te verander nie."
+    }
+  },
+  "alerts": {
+    "messages": {
+      "alertAcknowledged": "Ontvangs van waarskuwing erken",
+      "acknowledgeFailed": "Ontvangs van die waarskuwing kon nie erken word nie.",
+      "ticketCreated": "Ondersteuningskaartjie suksesvol geskep",
+      "ticketCreateFailed": "Die ondersteuningskaartjie kon nie geskep word nie."
+    },
+    "activeAlerts": "Aktiewe waarskuwings",
+    "acknowledge": "Erken ontvangs",
+    "createTicket": "Skep ondersteuningskaartjie"
+  },
+  "actions": {
+    "print": "Druk",
+    "printOptions": "Drukopsies",
+    "printSelected": "Druk seleksie ({{count}})"
+  },
+  "crossFeature": {
+    "loadTicketFailed": "Die ondersteuningskaartjie kon nie gelaai word nie.",
+    "openTicketFailed": "Die ondersteuningskaartjie kon nie oopgemaak word nie."
+  },
+  "assetTypeBreakdown": {
+    "title": "Bates volgens tipe"
+  },
+  "customTypeDetailsPanel": {
+    "title": "Besonderhede van {{name}}",
+    "values": {
+      "yes": "Ja",
+      "no": "Nee"
+    }
+  },
+  "assetBento": {
+    "health": "Gesondheid",
+    "security": "Sekuriteit",
+    "openTickets": "Oop ondersteuningskaartjies",
+    "warranty": "Waarborg",
+    "identity": "Identiteit",
+    "tag": "Etiket",
+    "serial": "Reeksnommer",
+    "status": "Status",
+    "location": "Ligging",
+    "purchased": "Aangekoop",
+    "warrantyEnds": "Waarborg verstryk",
+    "hardware": "Hardeware",
+    "os": "OS",
+    "cpu": "CPU",
+    "cores": "Kerne",
+    "ram": "RAM",
+    "ip": "IP",
+    "noHardware": "Geen hardewarebesonderhede is aangeteken nie.",
+    "notes": "Notas",
+    "liveVitals": "Intydse kernaanwysers",
+    "checkedIn": "Laaste kontak:",
+    "neverCheckedIn": "Nog nooit kontak gemaak nie",
+    "memory": "Geheue",
+    "disk": "Skyf",
+    "uptime": "Bedryfstyd",
+    "signedIn": "Aangemeld",
+    "securityTitle": "Sekuriteit",
+    "antivirus": "Antivirus",
+    "pendingPatches": "Hangende regstellings",
+    "failedPatches": "Mislukte regstellings",
+    "vulnerabilities": "Kwesbaarhede",
+    "vulnerabilitiesCritical": "{{count}} kritiek",
+    "vulnerabilitiesOther": "+{{count}} ander",
+    "lastScan": "Laaste skandering",
+    "agentVersion": "Agent",
+    "noRelated": "Nie aan enige ander bate gekoppel nie.",
+    "manage": "Bestuur",
+    "reportedFacts": "Gerapporteerde gegewens",
+    "more": "Die res",
+    "views": "Bateaansigte",
+    "editAsset": "Wysig bate",
+    "viewAll": "Bekyk alles",
+    "open": "Maak oop",
+    "close": "Sluit",
+    "packagesReported": "Pakkette gerapporteer: {{count}}",
+    "noSoftware": "Geen sagteware-inventaris is gerapporteer nie.",
+    "noService": "Geen ondersteuningskaartjies verwys na hierdie bate nie.",
+    "activeSchedules": "Aktiewe skedules",
+    "compliance": "Nakoming",
+    "lastDone": "Laas voltooi",
+    "noMaintenance": "Niks is geskeduleer nie.",
+    "docsHint": "Aanhegsels en aanmeldbesonderhede vir hierdie bate.",
+    "rmmUser": {
+      "looksLike": "· Moontlike passing: {{contact}}",
+      "mapDialogDescription": "“{{user}}” sal vir hierdie RMM-organisasie onthou word.",
+      "mapDialogTitle": "Karteer aangemelde gebruiker na ’n kontakpersoon",
+      "mapFailed": "Die kartering kon nie gestoor word nie.",
+      "mapToContact": "Karteer na kontakpersoon…"
+    },
+    "manufacturer": "Vervaardiger",
+    "model": "Model",
+    "vendor": "Verskaffer",
+    "purchaseCost": "Aankoopkoste",
+    "orderNumber": "Bestelnr.",
+    "assignedTo": "Toegewys aan",
+    "unassigned": "Nie toegewys nie",
+    "assign": "Wys toe",
+    "unassign": "Verwyder toewysing",
+    "aContact": "Kontakpersoon",
+    "assignDialogTitle": "Wys hierdie bate toe",
+    "sharedWorkspace": "Gedeelde werkruimte",
+    "sharedWorkspaceValue": "{{name}} · aantal gebruikers: {{count}}",
+    "billingProfile": "Faktureringsprofiel",
+    "lastAudited": "Laas geoudit",
+    "importedFrom": "Ingevoer vanaf",
+    "owner": "Eienaar",
+    "ownerMsp": "MSP",
+    "physicalLocation": "Fisiese ligging",
+    "inCustody": "In bewaring"
+  },
+  "assetTimeline": {
+    "title": "Tydlyn",
+    "empty": "Daar is nog niks vir hierdie bate aangeteken nie.",
+    "emptyLane": "Geen gebeurtenisse is vir “{{lane}}” aangeteken nie.",
+    "moreEvents": "{{shown}} van {{total}} gebeurtenisse word vertoon.",
+    "lanes": {
+      "all": "Alles",
+      "service": "Diens",
+      "changes": "Wysigings",
+      "maintenance": "Onderhoud",
+      "system": "Stelsel"
+    },
+    "events": {
+      "maintenancePerformed": "Onderhoud uitgevoer",
+      "lastReboot": "Laaste herbegin",
+      "patchScan": "Skandering vir regstellings",
+      "patchScanDetail": "{{pending}} hangende, {{failed}} misluk",
+      "purchased": "Aangekoop",
+      "assignedTo": "Toegewys aan {{contact}}",
+      "unassigned": "Nie toegewys nie",
+      "autoAssigned": "Outomaties aan {{contact}} toegewys op grond van die aangemelde gebruiker",
+      "assignedViaBundle": "Via bondel {{group}} aan {{contact}} toegewys",
+      "aContact": "’n kontakpersoon",
+      "groupAdded": "By {{group}} gevoeg",
+      "groupRemoved": "Uit {{group}} verwyder",
+      "aGroup": "’n groep",
+      "autoAssignedFrom": "Outomaties aan {{contact}} toegewys op grond van inligting van {{provider}}",
+      "groupLocationMoved": "Saam met {{group}} na {{location}} verskuif",
+      "groupLocationCleared": "Ligging saam met dié van {{group}} uitgevee",
+      "audit": "Oudit",
+      "auditPresent": "Oudit: aanwesig",
+      "auditMissing": "Oudit: vermis",
+      "auditMethod": "Merkmetode: {{method}}"
+    },
+    "changeTypes": {
+      "created": "Geskep",
+      "updated": "Bygewerk",
+      "status_change": "Status verander",
+      "location_change": "Ligging verander",
+      "rmm_linked": "RMM gekoppel",
+      "hardware_upgrade": "Hardeware opgegradeer",
+      "warranty_updated": "Waarborg bygewerk"
+    },
+    "custody": {
+      "unknownPlace": "’n onbekende ligging",
+      "ticket": "Ondersteuningskaartjie {{ticket}}",
+      "receivedBack": "By {{place}} terugontvang",
+      "received": "By {{place}} in bewaring geneem",
+      "moved": "Van {{from}} na {{to}} verskuif",
+      "movedTo": "Na {{to}} verskuif",
+      "handedOff": "Deur {{from}} aan {{to}} oorhandig",
+      "handedOffTo": "Aan {{to}} oorhandig",
+      "aColleague": "’n kollega",
+      "shipped": "Aan {{counterparty}} versend",
+      "shippedVendor": "Aan verskaffer versend",
+      "returnedTo": "Aan kliënt ({{counterparty}}) terugbesorg",
+      "returned": "Aan kliënt terugbesorg",
+      "updated": "Bewaringsbesonderhede bygewerk",
+      "fields": {
+        "purpose": "doel",
+        "next_action_party": "volgende aksie",
+        "next_action_note": "nota oor volgende aksie",
+        "follow_up_on": "opvolgdatum",
+        "condition_note": "toestand",
+        "accessories": "bykomstighede"
+      }
+    }
+  },
+  "assetSignals": {
+    "warranty": {
+      "daysLeft": "{{count}} d oor",
+      "expiresToday": "verval vandag",
+      "expiredAgo": "{{count}} d gelede verval"
+    },
+    "duration": {
+      "dayHour": "{{days}} d {{hours}} h",
+      "hourMinute": "{{hours}} h {{minutes}} min",
+      "minute": "{{minutes}} min"
+    },
+    "age": {
+      "justNow": "nou net",
+      "minutesAgo": "{{count}} min gelede",
+      "hoursAgo": "{{count}} h gelede",
+      "daysAgo": "{{count}} d gelede"
+    },
+    "patching": {
+      "failed": "{{count}} misluk",
+      "pending": "{{count}} hangende",
+      "upToDate": "op datum"
+    }
+  },
+  "assetCells": {
+    "agent": {
+      "unmanaged": "word nie bestuur nie",
+      "noAgent": "geen RMM-agent nie",
+      "seen": "{{age}} gesien",
+      "neverSeen": "nog nooit gesien nie"
+    },
+    "agentStatus": {
+      "online": "aanlyn",
+      "offline": "vanlyn",
+      "overdue": "agterstallig",
+      "unknown": "onbekend"
+    },
+    "patching": {
+      "scanned": "{{age}} geskandeer",
+      "neverScanned": "nog nooit geskandeer nie"
+    },
+    "coverage": {
+      "noWarrantyDate": "geen waarborgdatum nie"
+    }
+  },
+  "errors": {
+    "permissions": {
+      "readAssets": "Toegang geweier. U kan nie bates lees nie.",
+      "readUsers": "Toegang geweier. U kan nie gebruikers lees nie.",
+      "readContacts": "Toegang geweier. U kan nie kontakpersone lees nie.",
+      "readClients": "Toegang geweier. U kan nie kliënte lees nie.",
+      "readAssetTypes": "Toegang geweier. U kan nie batetipes lees nie.",
+      "manageAssetTypes": "Toegang geweier. U kan nie batetipes bestuur nie.",
+      "readDocuments": "Toegang geweier. U kan nie batedokumente lees nie.",
+      "associateDocuments": "Toegang geweier. U kan nie dokumente aan bates koppel nie.",
+      "removeDocuments": "Toegang geweier. U kan nie dokumente van bates verwyder nie.",
+      "readAssetStatuses": "Toegang geweier. U kan nie batestatusse lees nie.",
+      "manageAssetStatuses": "Toegang geweier. U kan nie batestatusse bestuur nie.",
+      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie."
+    },
+    "asset": {
+      "tagAlreadyExists": "Hierdie bate-etiket is reeds in gebruik of gereserveer. Skandeer dit om die bestaande bate te vind of voer ’n ander etiket in.",
+      "mspDefaultCompanyMissing": "Die MSP se bate kan nie gestoor word nie omdat daar geen verstekmaatskappy vir hierdie huurder ingestel is nie.",
+      "mspClientMismatch": "Die MSP se bates moet aan u eie maatskappy se kliëntrekord gekoppel wees.",
+      "notFoundRefresh": "Die bate is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
+      "ticketNotFound": "Die ondersteuningskaartjie is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
+      "teamLeadNotFound": "Die gekose span het geen spanleier nie. Kies ’n ander span of wys eers ’n spanleier aan.",
+      "teamNotFound": "Die span is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
+      "assigneeInvalid": "Een of meer van die gekose agente kan nie toegewys word nie. Kies aktiewe interne agente en probeer weer.",
+      "assigneeOutOfScope": "’n Kliënt se IT-tegnikus sal dan steeds toegewys wees aan werk waarvoor die tegnikus nie toestemming het nie. Sulke tegnici mag slegs aan hul eie kliënt se ondersteuningskaartjies werk, en slegs op borde wat met hulle gedeel word.",
+      "alreadyLinkedToTicket": "Hierdie bate is reeds aan die ondersteuningskaartjie gekoppel.",
+      "clientNotFound": "Die kliënt is nie gevind nie. Die kliënt is dalk geskrap. Verfris en probeer weer.",
+      "maintenanceNotFound": "Die onderhoudskedule is nie gevind nie. Dit is dalk geskrap. Verfris en probeer weer.",
+      "maintenanceMismatch": "Hierdie onderhoudsrekord stem nie met die gekose bate ooreen nie. Verfris en probeer weer.",
+      "locationUnavailable": "Die gekose ligging is nie vir hierdie kliënt beskikbaar nie.",
+      "selfRelation": "’n Bate kan nie aan homself gekoppel word nie.",
+      "selectAtLeastOne": "Kies ten minste een bate.",
+      "typeUnavailable": "Die batetipe is nie beskikbaar nie. Kies ’n geldige batetipe.",
+      "typeUnavailableNamed": "Die batetipe “{{assetType}}” is nie beskikbaar nie. Kies ’n geldige batetipe.",
+      "documentAssociationNotFound": "Die dokumentkoppeling is nie gevind nie. Dit is dalk reeds verwyder. Verfris en probeer weer.",
+      "invalidValue": "Een van die gekose batewaardes is ongeldig. Verfris en probeer weer.",
+      "invalidDate": "Een van die gekose batedatums is ongeldig. Gaan die vorm na en probeer weer.",
+      "referenceMissing": "Die gekose bate, dokument of verwante rekord bestaan nie meer nie. Verfris en probeer weer.",
+      "conflict": "Hierdie wysiging aan die bate bots met ’n bestaande rekord. Verfris en probeer weer.",
+      "notAllowed": "Een van die batewaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte bateveld ontbreek.",
+      "missingFieldNamed": "Die verpligte bateveld “{{field}}” ontbreek.",
+      "contactUnavailable": "Die gekose kontakpersoon is nie vir hierdie kliënt beskikbaar nie.",
+      "vendorUnavailable": "Die gekose verskaffer is nie beskikbaar nie.",
+      "workspaceMember": "Hierdie bate behoort aan ’n gedeelde werkruimte en kan dus nie aan een persoon toegewys word nie.",
+      "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie."
+    },
+    "assetGroup": {
+      "not_found": "Die bategroep is nie gevind nie.",
+      "invalid_kind": "Dié soort groep is nie beskikbaar nie.",
+      "invalid_name": "’n Groepnaam word vereis.",
+      "client_mismatch": "Dié bate of kontakpersoon behoort aan ’n ander kliënt.",
+      "already_grouped": "Dié bate is reeds in ’n ander groep.",
+      "users_on_bundle": "’n Bondel kan net een eienaar hê en kan nie ’n lys gebruikers hê nie.",
+      "owner_on_workspace": "’n Gedeelde werkruimte het gebruikers en kan nie ’n eienaar hê nie.",
+      "users_present": "Verwyder die werkruimte se gebruikers voordat u dit in ’n bondel omskep.",
+      "invalid_location": "Dié ligging is nie vir hierdie kliënt beskikbaar nie."
+    }
+  },
+  "clientAssetMultiSelect": {
+    "errors": {
+      "load": "Die bates kon nie gelaai word nie."
+    },
+    "placeholder": "Voeg ’n bate by...",
+    "searchPlaceholder": "Soek bates",
+    "empty": "Geen ooreenstemmende bates vir hierdie kliënt nie",
+    "loading": "Laai tans...",
+    "remove": "Verwyder bate"
+  },
+  "inventoryProvenance": {
+    "title": "Herkoms van voorraad",
+    "fields": {
+      "product": {
+        "label": "Produk"
+      },
+      "serial": {
+        "label": "Reeksnommer"
+      },
+      "mac": {
+        "label": "MAC"
+      },
+      "originSalesOrder": {
+        "label": "Oorspronklike verkoopsbestelling"
+      },
+      "delivered": {
+        "label": "Afgelewer"
+      }
+    },
+    "rmaHistory": {
+      "title": "RMA-geskiedenis"
+    },
+    "emptyValue": "—",
+    "rmaLabel": "RMA"
+  },
+  "skeletons": {
+    "assetForm": {
+      "loading": "Laai batevorm..."
+    }
+  },
+  "assetStatuses": {
+    "active": "Aktief",
+    "in_stock": "In voorraad",
+    "maintenance": "Ondergaan onderhoud",
+    "inactive": "Onaktief",
+    "retired": "Uit diens gestel",
+    "held_by_msp": "In die MSP se bewaring"
+  },
+  "assetStatusKinds": {
+    "deployable": "Ontplooibaar",
+    "pending": "Hangende",
+    "undeployable": "Nie ontplooibaar nie",
+    "archived": "Geargiveer"
+  },
+  "assetStatusSettings": {
+    "title": "Batestatusse",
+    "description": "Hierdie statusse dui aan waar elke bate in sy lewensiklus is. Sodra ’n toestel geskep is, word die status daarvan nooit tydens RMM-sinchronisasie oorskryf nie.",
+    "empty": "Daar is nog geen batestatusse nie.",
+    "addTitle": "Voeg status by",
+    "editTitle": "Wysig status",
+    "columns": {
+      "label": "Status",
+      "kind": "Lewensiklus",
+      "builtin": "Ingebou",
+      "inUse": "In gebruik",
+      "actions": "Aksies"
+    },
+    "fields": {
+      "label": "Etiket",
+      "kind": "Lewensiklus"
+    },
+    "actions": {
+      "add": "Voeg status by",
+      "rename": "Hernoem",
+      "archive": "Argiveer",
+      "openMenu": "Maak kieslys oop",
+      "restore": "Herstel",
+      "archiveBlocked": "Argiveer · bates wat steeds dié status het: {{count}}",
+      "reorder": "Verander die posisie van {{label}} deur dit te sleep of die op- en afpyltjies te druk",
+      "dragToReorder": "Sleep om die volgorde te verander"
+    },
+    "confirmArchiveTitle": "Argiveer hierdie status?",
+    "confirmArchiveMessage": "Argiveer “{{label}}”? Die status sal op geen batevorm meer beskikbaar wees nie. U kan dit later herstel.",
+    "errors": {
+      "load": "Die batestatusse kon nie gelaai word nie.",
+      "inUse": "Bates met dié status: {{count}}. Ken eers ’n ander status aan hulle toe.",
+      "duplicate": "’n Status met dié naam bestaan reeds.",
+      "invalidKind": "Kies ’n lewensiklus vir hierdie status.",
+      "invalidLabel": "Voer ’n naam met minstens een letter of syfer in.",
+      "notFound": "Dié status bestaan nie meer nie. Verfris en probeer weer.",
+      "save": "Die status kon nie gestoor word nie."
+    }
+  },
+  "contactAssets": {
+    "title": "Toerusting",
+    "empty": "Geen bates is aan hierdie kontakpersoon toegewys nie.",
+    "sharedWorkspaces": "Gedeelde werkruimtes",
+    "memberCount_one": "{{count}} bate",
+    "memberCount_other": "{{count}} bates"
+  },
+  "assetGroups": {
+    "kinds": {
+      "bundle": "Bondel",
+      "shared_workspace": "Gedeelde werkruimte"
+    },
+    "drawerTitle": "Groep",
+    "fields": {
+      "name": "Naam",
+      "kind": "Soort",
+      "location": "Ligging",
+      "owner": "Eienaar",
+      "users": "Gebruikers",
+      "members": "Bates in die groep"
+    },
+    "sections": {
+      "people": "Mense",
+      "members": "Bates in die groep"
+    },
+    "addAssets": "Voeg bates by",
+    "addUser": "Voeg ’n persoon by",
+    "noLocation": "Geen ligging",
+    "locationHelp": "As u die ligging verander, verskuif al die bates in die groep na die nuwe ligging.",
+    "deleteHelp": "Elke bate behou sy huidige toewysing en ligging.",
+    "actions": {
+      "manage": "Bestuur",
+      "delete": "Skrap groep",
+      "addToGroup": "Voeg by groep"
+    },
+    "confirmUnassignTitle": "Verwyder hierdie bates se toewysings?",
+    "confirmUnassignMessage": "’n Gedeelde werkruimte het gebruikers in plaas van een toegewysde persoon. Die huidige toewysings word dus verwyder. Aantal betrokke bates: {{count}}.",
+    "confirmKindTitle": "Omskep in ’n gedeelde werkruimte?",
+    "confirmKindMessage": "’n Gedeelde werkruimte het gebruikers in plaas van een eienaar. Die toewysings vir al die bates in die groep word dus verwyder.",
+    "confirmDeleteTitle": "Skrap hierdie groep?",
+    "confirmDeleteMessage": "Skrap “{{name}}”? Elke bate behou sy huidige toewysing en ligging.",
+    "errors": {
+      "createFailed": "Die groep kon nie geskep word nie.",
+      "addFailed": "Die geselekteerde bates kon nie bygevoeg word nie."
+    }
+  },
+  "custody": {
+    "purpose": {
+      "repair": "Herstelwerk",
+      "warranty_evaluation": "Waarborgbeoordeling",
+      "loaner_prep": "Voorbereiding van leentoestel",
+      "staging": "Voorbereiding vir ontplooiing"
+    },
+    "party": {
+      "msp": "Ons (MSP)",
+      "client": "Kliënt",
+      "vendor": "Verskaffer"
+    },
+    "fields": {
+      "location": "Ligging",
+      "keepLocation": "Behou huidige ligging",
+      "selectLocation": "Kies ligging",
+      "bin": "Vak of rak",
+      "binPlaceholder": "Bv. rak B3",
+      "purpose": "Doel",
+      "nextActionParty": "Verantwoordelik vir volgende aksie",
+      "followUpOn": "Opvolgdatum",
+      "followUpPlaceholder": "Kies datum",
+      "nextActionNote": "Nota oor volgende aksie",
+      "internalNote": "Intern. Hierdie nota word nooit op ’n etiket gedruk of aan die kliënt gewys nie.",
+      "conditionNote": "Toestand",
+      "conditionPlaceholder": "Krapmerke, ontbrekende skroewe, skade by aankoms",
+      "accessories": "Bykomstighede ontvang",
+      "accessoryPlaceholder": "Bv. kragadapter",
+      "accessoryQuantity": "Hoeveelheid",
+      "removeAccessory": "Verwyder bykomstigheid",
+      "addAccessory": "Voeg bykomstigheid by",
+      "note": "Nota (opsioneel)"
+    },
+    "errors": {
+      "generic": "Iets het verkeerd geloop."
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "saving": "Stoor tans...",
+      "move": "Verskuif",
+      "handOff": "Oorhandig",
+      "ship": "Versend aan verskaffer",
+      "receiveBack": "Ontvang terug",
+      "returnToClient": "Besorg aan kliënt terug",
+      "edit": "Wysig besonderhede",
+      "receiveIntoCustody": "Neem in bewaring"
+    },
+    "move": {
+      "title": "Verskuif toerusting",
+      "submit": "Verskuif",
+      "toLocation": "Verskuif na"
+    },
+    "handOff": {
+      "title": "Oorhandig aan ’n kollega",
+      "submit": "Oorhandig",
+      "newHolder": "Nuwe houer",
+      "selectHolder": "Kies ’n persoon"
+    },
+    "ship": {
+      "title": "Versend aan verskaffer",
+      "description": "Die item verlaat die kantoor, maar bly in bewaring. Die verskaffer word as die huidige houer aangedui.",
+      "submit": "Versend",
+      "counterparty": "Verskaffer of vervoerder",
+      "counterpartyPlaceholder": "Bv. Dell se RMA-depot"
+    },
+    "receiveBack": {
+      "title": "Ontvang van verskaffer terug",
+      "submit": "Ontvang terug",
+      "holder": "Houer (by verstek u)",
+      "me": "Ek"
+    },
+    "return": {
+      "title": "Besorg aan kliënt terug",
+      "description": "Dit beëindig die bewaringstydperk. Die item word nie meer as in bewaring aangedui nie.",
+      "submit": "Besorg aan kliënt terug",
+      "collectedBy": "Afgehaal deur (opsioneel)"
+    },
+    "edit": {
+      "title": "Wysig bewaringsbesonderhede",
+      "submit": "Stoor"
+    },
+    "open": {
+      "title": "Neem in bewaring",
+      "description": "Teken aan dat die MSP nou hierdie toerusting in bewaring het. Dit skep geen voorraad nie en raak nie rekeningadministrasie nie.",
+      "submit": "Ontvang",
+      "holder": "Houer (by verstek u)"
+    },
+    "card": {
+      "withVendor": "By verskaffer",
+      "title": "Bewaring",
+      "location": "Ligging",
+      "holder": "Houer",
+      "purpose": "Doel",
+      "nextAction": "Volgende aksie",
+      "followUp": "Opvolgdatum",
+      "overdue": "agterstallig",
+      "daysHeld": "Dae in bewaring",
+      "ticket": "Ondersteuningskaartjie",
+      "openTicket": "Maak ondersteuningskaartjie oop",
+      "condition": "Toestand",
+      "accessories": "Bykomstighede",
+      "notInCustody": "Tans nie in die MSP se bewaring nie.",
+      "hideHistory": "Versteek bewaringsgeskiedenis",
+      "showHistoryWithPast": "Bewaringsgeskiedenis (vorige tydperke: {{count}})",
+      "showHistory": "Bewaringsgeskiedenis",
+      "noEvents": "Geen bewaringsgebeurtenisse is aangeteken nie."
+    },
+    "state": {
+      "with_vendor": "By verskaffer",
+      "in_office": "Op kantoor"
+    },
+    "badge": {
+      "withVendor": "By verskaffer",
+      "inOfficeAt": "Op kantoor - {{location}}",
+      "inOffice": "Op kantoor"
+    },
+    "queue": {
+      "columns": {
+        "asset": "Bate",
+        "client": "Kliënt",
+        "location": "Ligging",
+        "holder": "Houer",
+        "purpose": "Doel",
+        "nextAction": "Volgende aksie",
+        "followUp": "Opvolgdatum",
+        "daysHeld": "Dae in bewaring",
+        "ticket": "Ondersteuningskaartjie",
+        "actions": "Aksies"
+      },
+      "openMenu": "Maak kieslys oop",
+      "tabs": {
+        "all_open": "Alle oop items",
+        "in_office": "Op kantoor",
+        "waiting_on_vendor": "Wag op verskaffer",
+        "waiting_on_client": "Wag op kliënt",
+        "overdue": "Agterstallig"
+      },
+      "title": "Toerusting in bewaring",
+      "filters": {
+        "client": "Kliënt",
+        "allLocations": "Alle liggings",
+        "holder": "Houer",
+        "allPurposes": "Alle doeleindes",
+        "mine": "Myne"
+      },
+      "empty": "Hierdie aansig bevat geen toerusting in bewaring nie."
+    },
+    "receiveEquipment": {
+      "button": "Ontvang toerusting",
+      "title": "Ontvang toerusting",
+      "description": "Teken die kliënt se toerusting aan wat vir hierdie ondersteuningskaartjie ingelewer is. Dit skep geen voorraad nie en raak nie rekeningadministrasie of tydregistrasie nie.",
+      "submit": "Ontvang",
+      "modeExisting": "Bestaande bate",
+      "modeNew": "Nuwe item",
+      "search": "Soek kliëntbates",
+      "asset": "Bate",
+      "assetPlaceholder": "Kies ’n bate",
+      "fields": {
+        "name": "Naam",
+        "type": "Tipe",
+        "manufacturer": "Vervaardiger",
+        "model": "Model",
+        "serial": "Reeksnommer",
+        "assetTag": "Bate-etiket (opsioneel)"
+      },
+      "photos": "Foto’s (opsioneel)",
+      "photosHint": "Foto’s word aan hierdie ondersteuningskaartjie geheg en is nie vir die kliënt sigbaar nie.",
+      "doneTitle": "Toerusting ontvang",
+      "doneBody": "{{name}} ({{tag}}) is nou in die MSP se bewaring.",
+      "printLabel": "Druk bate-etiket",
+      "openAsset": "Maak bate oop",
+      "close": "Sluit",
+      "inCustodyOption": "{{asset}} — In bewaring: {{location}}",
+      "transferPrompt": "U kan hierdie bate aan die kliënt op die ondersteuningskaartjie oordra en dit in ontvangs neem. Die bate se kliënt verander en die verandering word in die bate se geskiedenis aangeteken. U het toestemming nodig om die bate by te werk.",
+      "transferConfirm": "Dra aan hierdie kliënt oor en neem in ontvangs"
+    },
+    "photos": {
+      "limit": "Hoogstens 20 foto’s, altesaam 10 MB. Kliënte kan nie die foto’s sien nie.",
+      "tooLarge": "Kies hoogstens 20 foto’s wat saam nie groter as 10 MB is nie."
+    }
+  },
+  "warranty": {
+    "card": {
+      "title": "Waarborg",
+      "warrantyEnd": "Waarborg verstryk",
+      "expired": "Verval",
+      "expiringSoon": "Verval binnekort",
+      "vendor": "Verskaffer",
+      "ownership": "Eienaarskap",
+      "ownershipMsp": "Behoort aan MSP",
+      "ownershipClient": "Behoort aan kliënt",
+      "claims": "Waarborgeise",
+      "noClaims": "Daar is nog geen waarborgeise nie.",
+      "openRma": "Maak RMA oop",
+      "startClaim": "Begin waarborgeis"
+    },
+    "badge": {
+      "label": "RMA {{number}} · {{status}}"
+    }
+  },
+  "assetAudits": {
+    "title": "Vestigingsoudits",
+    "startAudit": "Begin oudit",
+    "noLocation": "Geen ligging",
+    "loading": "Laai oudits…",
+    "empty": "Daar is nog geen vestigingsoudits vir hierdie aansig nie.",
+    "columns": {
+      "audit": "Oudit",
+      "client": "Kliënt",
+      "location": "Ligging",
+      "status": "Status",
+      "startedBy": "Begin deur",
+      "started": "Begin",
+      "completed": "Voltooi",
+      "expected": "Verwag",
+      "present": "Aanwesig",
+      "missing": "Vermis",
+      "unexpected": "Onverwags"
+    },
+    "filters": {
+      "client": "Kliënt",
+      "allLocations": "Alle liggings",
+      "allStatuses": "Alle statusse",
+      "started": "Begin"
+    },
+    "stats": {
+      "expected": "verwag",
+      "present": "aanwesig",
+      "missing": "vermis",
+      "remaining": "oorblywend",
+      "unexpected": "onverwags"
+    },
+    "segments": {
+      "remaining": "Oorblywend",
+      "present": "Aanwesig",
+      "missing": "Vermis",
+      "unexpected": "Onverwags",
+      "all": "Alles"
+    },
+    "start": {
+      "title": "Begin vestigingsoudit",
+      "client": "Kliënt",
+      "clientPlaceholder": "Kies kliënt",
+      "location": "Ligging",
+      "locationHint": "Met “Geen ligging” word die kliënt se toestelle geoudit waarvoor geen ligging aangeteken is nie.",
+      "statuses": "Batestatusse wat ingesluit word",
+      "statusesHint": "As u geen status kies nie, word die bates ongeag hul status geoudit.",
+      "statusesLoading": "Laai statusse…",
+      "notes": "Notas",
+      "notesPlaceholder": "Doel van hierdie rondgang (opsioneel)",
+      "pickClient": "Kies ’n kliënt om te sien wat die oudit insluit.",
+      "counting": "Tel die toestelle wat by die oudit ingesluit is…",
+      "countUnavailable": "Die toesteltelling is tans nie beskikbaar nie.",
+      "expected_one": "1 toestel word vir hierdie oudit verwag",
+      "expected_other": "{{count}} toestelle word vir hierdie oudit verwag",
+      "submit": "Begin oudit",
+      "starting": "Begin tans…"
+    },
+    "detail": {
+      "reference": "Oudit",
+      "untitledClient": "Kliënt",
+      "location": "Ligging",
+      "startedBy": "Begin deur",
+      "started": "Begin",
+      "completed": "Voltooi",
+      "scopeStatuses": "Ingeslote statusse",
+      "allStatuses": "Alle statusse",
+      "notes": "Notas",
+      "exportCsv": "Voer CSV uit",
+      "exportStarted": "CSV-uitvoer het begin.",
+      "exportEmpty": "Daar is niks om in hierdie aansig uit te voer nie.",
+      "addUnexpected": "Voeg onverwagte bate by",
+      "addUnexpectedHint": "’n Toestel wat by die vestiging aangetref word maar buite die omvang van hierdie oudit val, word altyd as onverwags aangeteken en nooit as verwag nie.",
+      "addUnexpectedPlaceholder": "Soek ’n bate…",
+      "addUnexpectedEmpty": "Geen ander bates vir hierdie kliënt nie.",
+      "complete": "Voltooi oudit",
+      "completeConfirm_one": "1 ongemerkte toestel sal as vermis aangeteken word.",
+      "completeConfirm_other": "{{count}} ongemerkte toestelle sal as vermis aangeteken word.",
+      "cancelAudit": "Kanselleer oudit",
+      "cancelConfirm": "Die oudit word gestaak en geen baterekords word gewysig nie. Dit kan nie ongedaan gemaak word nie.",
+      "keepAudit": "Gaan voort met oudit"
+    },
+    "items": {
+      "columns": {
+        "asset": "Bate",
+        "type": "Tipe",
+        "serial": "Reeksnommer / etiket",
+        "result": "Resultaat",
+        "method": "Metode",
+        "markedBy": "Gemerk deur",
+        "markedAt": "Gemerk op",
+        "actions": "Aksies"
+      },
+      "searchPlaceholder": "Soek volgens naam, etiket of reeksnommer",
+      "empty": "Geen bates in hierdie aansig nie.",
+      "markPresent": "Merk as aanwesig",
+      "undoMark": "Maak ongedaan",
+      "createTicket": "Skep ondersteuningskaartjie",
+      "ticketTitle": "Vermis tydens vestigingsoudit: {{asset}}",
+      "ticketDescription": "Nie gevind tydens die vestigingsoudit wat op {{date}} begin het nie."
+    }
+  },
+  "scanLookup": {
+    "title": "Skandeer bate-etiket",
+    "help": "Skandeer ’n gedrukte etiket met ’n strepieskodeskandeerder of tik die teks presies in soos dit op die etiket verskyn. Die ooreenstemmende innamerekord word dan oopgemaak.",
+    "input": "Skandeer ’n etiket of voer dit in",
+    "loading": "Soek tans…",
+    "find": "Vind bate",
+    "ambiguous": "Meer as een sigbare bate het hierdie etiket. Vra ’n administrateur om die duplikaatetikette reg te stel.",
+    "notFound": "Geen sigbare bate stem presies met hierdie etiket ooreen nie.",
+    "failed": "Hierdie etiket kon nie opgesoek word nie. Gaan u toegangsregte na en probeer weer."
+  },
+  "fullIntake": {
+    "title": "Voeg bate by",
+    "description": "Kies ’n batenommer uit die huurder se nommerreeks of behou ’n bestaande gedrukte etiket.",
+    "back": "Terug na bates"
+  },
+  "labelFirstIntake": {
+    "start": "Begin inname met ’n etiket",
+    "help": "Skep ’n permanente baterekord met net die basiese besonderhede en druk dan twee kopieë van die etiket. Skandeer later enigeen van die twee om dieselfde rekord te voltooi.",
+    "client": "Kliënt",
+    "clientRequired": "Kies ’n kliënt om voort te gaan.",
+    "createFailed": "Die innamerekord kon nie geskep word nie.",
+    "name": "Kort beskrywing (opsioneel)",
+    "creating": "Skep tans…",
+    "createPrint": "Skep en druk twee etikette",
+    "modePrint": "Druk nuwe etikette",
+    "modeResume": "Gaan voort vanaf etiket"
+  },
+  "assetCheckouts": {
+    "holderKinds": {
+      "internal": "Intern",
+      "contact": "Kontakpersoon",
+      "user": "Gebruiker",
+      "location": "Ligging",
+      "asset": "Bate",
+      "client": "Kliënt"
+    },
+    "acceptance": {
+      "pending": "Aanvaarding hangende",
+      "accepted": "Aanvaar",
+      "declined": "Afgewys",
+      "notRequired": "Nie vereis nie"
+    },
+    "sources": {
+      "manual": "Handmatig",
+      "api": "API",
+      "rmm": "RMM",
+      "bundle": "Bondel",
+      "import": "Invoer",
+      "merge": "Samevoeging",
+      "system": "Stelsel",
+      "request": "Versoek",
+      "receiving": "Ontvangs",
+      "delivery": "Aflewering",
+      "staging": "Voorbereiding vir ontplooiing"
+    },
+    "actions": {
+      "checkOut": "Reik uit",
+      "transfer": "Dra oor",
+      "checkIn": "Neem terug"
+    },
+    "badges": {
+      "overdue": "Agterstallig",
+      "requested": "Aangevra",
+      "rejected": "Afgekeur"
+    },
+    "states": {
+      "open": "Oop"
+    },
+    "holderRow": {
+      "heldBy": "In besit van",
+      "available": "Beskikbaar",
+      "dueDate": "Terugbesorgingsdatum: {{date}}",
+      "editDueDate": "Wysig verwagte terugbesorgingsdatum",
+      "editDueDateShort": "Wysig",
+      "setDueDate": "Stel terugbesorgingsdatum"
+    },
+    "editExpectedCheckin": {
+      "title": "Wysig verwagte terugbesorging",
+      "dateLabel": "Verwagte terugbesorgingsdatum",
+      "heldBy": "In besit van:",
+      "submit": "Stoor",
+      "submitting": "Stoor tans...",
+      "success": "Verwagte terugbesorgingsdatum bygewerk",
+      "errors": {
+        "dateRequired": "Kies ’n verwagte terugbesorgingsdatum.",
+        "failed": "Die verwagte terugbesorgingsdatum kon nie bygewerk word nie."
+      }
+    },
+    "checkOut": {
+      "title": "Reik bate uit",
+      "thisClient": "Hierdie kliënt",
+      "transferTitle": "Dra bate oor",
+      "transferToLabel": "Dra oor aan",
+      "transferSubmit": "Dra oor",
+      "transferring": "Dra tans oor...",
+      "transferSuccess": "Bate oorgedra",
+      "clientOwnedClientHint": "’n Bate wat aan ’n kliënt behoort, kan slegs aan daardie kliënt uitgereik word.",
+      "holderKindLabel": "Reik uit aan",
+      "expectedCheckinLabel": "Verwagte terugbesorgingsdatum",
+      "noteLabel": "Nota",
+      "submit": "Reik uit",
+      "submitting": "Reik tans uit...",
+      "success": "Bate uitgereik",
+      "requested": "Uitreiking aangevra — wag op goedkeuring",
+      "emailHolderLabel": "Stuur ’n e-pos aan die houer",
+      "checkOutToOwnClient": "Reik uit aan {{client}}",
+      "emptyAssets": "Geen ander bates vir hierdie kliënt beskikbaar nie",
+      "placeholders": {
+        "selectUser": "Kies gebruiker",
+        "selectClient": "Kies ’n kliënt",
+        "selectLocation": "Kies ligging",
+        "selectAsset": "Kies ’n bate",
+        "searchAssets": "Soek kliëntbates...",
+        "expectedCheckin": "Opsionele terugbesorgingsdatum",
+        "note": "Opsionele nota oor uitreiking"
+      },
+      "errors": {
+        "holderRequired": "Kies ’n houer voordat u die bate uitreik.",
+        "failed": "Die bate kon nie uitgereik word nie."
+      }
+    },
+    "checkIn": {
+      "title": "Neem bate terug",
+      "checkingInFrom": "Neem terug van:",
+      "statusLabel": "Status ná terugontvangs",
+      "locationLabel": "Ligging vir terugbesorging (opsioneel)",
+      "keepCurrentLocation": "Behou huidige ligging",
+      "noteLabel": "Nota oor toestand",
+      "submit": "Neem terug",
+      "submitting": "Neem tans terug...",
+      "success": "Bate teruggeneem",
+      "emailHolderLabel": "Stuur ’n e-pos aan die houer",
+      "placeholders": {
+        "note": "Opsionele nota oor toestand of terugbesorging"
+      },
+      "errors": {
+        "failed": "Die bate kon nie teruggeneem word nie."
+      }
+    },
+    "panel": {
+      "title": "Uitreikings",
+      "empty": "Geen uitreikings is nog vir hierdie bate aangeteken nie.",
+      "loadError": "Die uitreikingsgeskiedenis kon nie gelaai word nie.",
+      "showAll": "Wys alles ({{count}})",
+      "showLess": "Wys minder",
+      "byActor": "deur {{name}}",
+      "outNotePrefix": "Uitreiking:",
+      "inNotePrefix": "Terugontvangs:",
+      "columns": {
+        "holder": "Houer",
+        "checkedOut": "Uitgereik",
+        "due": "Verwagte terugbesorging",
+        "checkedIn": "Teruggeneem",
+        "details": "Besonderhede"
+      }
+    },
+    "internal": {
+      "usersGroup": "MSP-gebruikers",
+      "contactsGroup": "Maatskappy se kontakpersone",
+      "placeholder": "Kies ’n MSP-gebruiker of ’n kontakpersoon van die maatskappy",
+      "search": "Soek persone…",
+      "empty": "Geen interne persone gevind nie"
+    },
+    "requests": {
+      "pendingApproval": "Aangevra, wag op goedkeuring",
+      "requestedBy": "Aangevra deur {{name}}",
+      "approve": "Keur goed",
+      "reject": "Keur af",
+      "approveSuccess": "Uitreiking goedgekeur",
+      "approveFailed": "Die uitreiking kon nie goedgekeur word nie.",
+      "rejectTitle": "Keur uitreikingsversoek af",
+      "rejectNoteLabel": "Rede vir afkeuring",
+      "rejectNoteRequired": "Voer ’n rede vir die afkeuring van hierdie versoek in.",
+      "rejectConfirm": "Keur versoek af",
+      "rejectSuccess": "Versoek afgekeur",
+      "rejectFailed": "Die versoek kon nie afgekeur word nie.",
+      "requestCheckin": "Versoek terugbesorging",
+      "checkinRequestSuccess": "Terugbesorging aangevra",
+      "checkinRequestFailed": "Terugbesorging kon nie aangevra word nie.",
+      "checkinPending": "Terugbesorging aangevra, wag op ’n goedkeurder",
+      "checkinRequestedBy": "Terugbesorging aangevra deur {{name}}",
+      "rejectionReason": "Rede: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Aanvaarding vereis",
+      "requiresAcceptanceHint": "Die houer word gevra om die uitreikooreenkoms te aanvaar.",
+      "resend": "Stuur weer",
+      "resendSuccess": "Nuwe aanvaardingskakel uitgereik",
+      "resendFailed": "Kon nie die aanvaardingsversoek weer stuur nie.",
+      "markAccepted": "Merk as aanvaar",
+      "markAcceptedTitle": "Merk uitreiking as aanvaar",
+      "markAcceptedDescription": "Teken aan dat {{name}} hierdie uitreiking buite die program aanvaar het. U naam en die nota word saam met die besluit gestoor.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Hoe het die houer aanvaar? Byvoorbeeld mondeling ter plaatse.",
+      "noteRequired": "Voer ’n nota in wat verduidelik hoe die houer aanvaar het.",
+      "markAcceptedSubmit": "Merk as aanvaar",
+      "markAcceptedSubmitting": "Stoor tans...",
+      "markAcceptedSuccess": "Uitreiking as aanvaar gemerk",
+      "markAcceptedFailed": "Kon nie die uitreiking as aanvaar merk nie."
+    }
+  },
+  "holderEquipment": {
+    "title": "Toerusting",
+    "heldBy": "In besit van",
+    "loading": "Laai toerusting...",
+    "viaAsset": "Deur middel van {{asset}}",
+    "dueDate": "Terug teen {{date}}",
+    "expiresOn": "Verval op {{date}}",
+    "quantityBadge": "Hoev. {{quantity}}",
+    "installedIn": "Geïnstalleer in {{asset}}",
+    "actions": {
+      "printSheet": "Druk toerustinglys"
+    },
+    "badges": {
+      "overdue": "Agterstallig"
+    },
+    "sections": {
+      "assets": "Bates",
+      "licenseSeats": "Lisensieplekke",
+      "accessories": "Bykomstighede",
+      "components": "Komponente"
+    },
+    "empty": {
+      "contact": "Hierdie kontakpersoon het tans geen toerusting in besit nie.",
+      "user": "Hierdie gebruiker het tans geen toerusting in besit nie.",
+      "location": "Daar is tans geen toerusting by hierdie ligging nie."
+    },
+    "errors": {
+      "permissionDenied": "U het nie toestemming om die toerusting in hierdie houer se besit te bekyk nie."
+    },
+    "sheet": {
+      "title": "Toerusting in besit van {{name}}",
+      "fallbackTitle": "Toerusting in besit",
+      "back": "Terug",
+      "previewCaption": "Drukbare opsomming van die toerusting in die houer se besit",
+      "direct": "Regstreeks",
+      "holderKinds": {
+        "contact": "Kontakpersoon",
+        "user": "MSP-gebruiker",
+        "location": "Kliëntligging"
+      },
+      "fields": {
+        "holderType": "Tipe houer",
+        "client": "Kliënt",
+        "email": "E-pos",
+        "address": "Adres",
+        "generatedAt": "Gegenereer"
+      },
+      "sections": {
+        "components": "Komponente (geïnstalleer in bates in die houer se besit)"
+      },
+      "columns": {
+        "assetName": "Naam",
+        "assetTag": "Bate-etiket",
+        "type": "Tipe",
+        "serialNumber": "Reeksnommer",
+        "status": "Status",
+        "checkedOut": "Uitgereik",
+        "dueDate": "Terugbesorgingsdatum",
+        "notes": "Notas",
+        "licenseName": "Lisensie",
+        "manufacturer": "Vervaardiger",
+        "expiration": "Vervaldatum",
+        "heldVia": "Verkry via",
+        "accessoryName": "Bykomstigheid",
+        "quantity": "Hoeveelheid",
+        "originLocation": "Bronligging",
+        "componentName": "Komponent",
+        "installedInAsset": "Geïnstalleer in bate"
+      },
+      "empty": {
+        "assets": "Die houer het tans geen bates in besit nie.",
+        "licenseSeats": "Geen lisensieplekke is tans aan die houer toegewys nie.",
+        "accessories": "Die houer het tans geen bykomstighede in besit nie.",
+        "components": "Geen komponente is in die bates in die houer se besit geïnstalleer nie."
+      }
+    }
+  },
+  "licenses": {
+    "title": "Lisensies",
+    "mspInternal": "Intern by die MSP",
+    "loading": "Laai lisensie…",
+    "backToList": "Alle lisensies",
+    "search": "Soek lisensies",
+    "empty": "Geen lisensies gevind nie.",
+    "noExpiry": "Geen vervaldatum nie",
+    "yes": "Ja",
+    "no": "Nee",
+    "seatsUsedTitle": "{{used}} van {{total}} plekke in gebruik",
+    "filters": {
+      "client": "Kliënt"
+    },
+    "columns": {
+      "name": "Lisensie",
+      "client": "Kliënt",
+      "seats": "Plekke",
+      "expires": "Verval op",
+      "actions": "Aksies"
+    },
+    "expiry": {
+      "expired": "Verval",
+      "expiringSoon": "Verval binnekort"
+    },
+    "actions": {
+      "create": "Skep lisensie",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "cancel": "Kanselleer",
+      "checkOutSeat": "Reik plek uit",
+      "checkInSeat": "Neem terug"
+    },
+    "errors": {
+      "deleteFailed": "Die lisensie kon nie geskrap word nie.",
+      "loadFailed": "Die lisensies kon nie gelaai word nie.",
+      "seatsLoadFailed": "Die lys van houers van lisensieplekke kon nie gelaai word nie."
+    },
+    "delete": {
+      "title": "Skrap lisensie",
+      "message": "Skrap “{{name}}”? Dit kan nie ongedaan gemaak word nie. U kan nie ’n lisensie skrap terwyl daar nog plekke uitgereik is nie."
+    },
+    "toast": {
+      "created": "Lisensie geskep",
+      "updated": "Lisensie bygewerk",
+      "deleted": "Lisensie geskrap",
+      "seatCheckedOut": "Plek uitgereik",
+      "seatCheckedIn": "Plek teruggeneem"
+    },
+    "form": {
+      "createTitle": "Skep lisensie",
+      "editTitle": "Wysig lisensie",
+      "create": "Skep lisensie",
+      "save": "Stoor wysigings",
+      "saving": "Stoor tans…",
+      "name": "Lisensienaam",
+      "client": "Kliënt",
+      "clientPlaceholder": "Intern by die MSP (geen kliënt nie)",
+      "seats": "Plekke",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "noVendor": "Geen verskaffer nie",
+      "licensedToName": "Lisensiehouer (naam)",
+      "licensedToEmail": "Lisensiehouer (e-posadres)",
+      "purchaseDate": "Aankoopdatum",
+      "orderNumber": "Bestelnr.",
+      "purchaseCost": "Aankoopkoste",
+      "currency": "Geldeenheid",
+      "expirationDate": "Vervaldatum",
+      "reassignable": "Plekke kan teruggeneem en weer toegewys word",
+      "notes": "Notas",
+      "productKey": "Produksleutel",
+      "newProductKey": "Vervang produksleutel (laat leeg om die huidige sleutel te behou)",
+      "currentKey": "Huidige produksleutel:",
+      "removeKey": "Verwyder die gestoorde produksleutel",
+      "errors": {
+        "nameRequired": "Voer ’n lisensienaam in.",
+        "seatsInvalid": "Die aantal plekke moet ’n heelgetal van minstens 1 wees.",
+        "saveFailed": "Die lisensie kon nie gestoor word nie."
+      }
+    },
+    "productKey": {
+      "reveal": "Wys",
+      "hide": "Versteek",
+      "none": "Geen produksleutel gestoor nie",
+      "revealFailed": "Die produksleutel kon nie gewys word nie."
+    },
+    "fields": {
+      "seats": "Plekke",
+      "expires": "Verval op",
+      "reassignable": "Kan weer toegewys word",
+      "purchaseCost": "Aankoopkoste",
+      "manufacturer": "Vervaardiger",
+      "vendor": "Verskaffer",
+      "software": "Sagteware",
+      "orderNumber": "Bestelnr.",
+      "purchaseDate": "Aankoopdatum",
+      "licensedTo": "Lisensiehouer",
+      "productKey": "Produksleutel",
+      "notes": "Notas"
+    },
+    "seatTable": {
+      "title": "Houers van lisensieplekke",
+      "holder": "Houer",
+      "checkedOut": "Uitgereik",
+      "expectedCheckin": "Verwagte terugbesorgingsdatum",
+      "note": "Nota",
+      "actions": "Aksies",
+      "empty": "Geen plekke is tans uitgereik nie.",
+      "consumedNote": "Plekke op hierdie lisensie kan nie weer toegewys word nie. Sodra ’n plek uitgereik is, is dit opgebruik en kan dit nie teruggeneem word nie."
+    },
+    "checkOut": {
+      "title": "Reik plek uit",
+      "submit": "Reik plek uit",
+      "noSeatsTooltip": "Alle plekke is uitgereik. Neem eers ’n plek terug.",
+      "errors": {
+        "holderKind": "Plekke kan slegs aan ’n kontakpersoon, gebruiker of bate uitgereik word."
+      }
+    },
+    "checkIn": {
+      "title": "Neem plek terug",
+      "submit": "Neem plek terug",
+      "submitting": "Neem tans terug…",
+      "summary": "Neem ’n plek op die lisensie {{license}} terug.",
+      "summaryWithHolder": "Neem die plek op die lisensie {{license}} van {{holder}} terug.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Opsionele nota oor terugbesorging",
+      "errors": {
+        "failed": "Die plek kon nie teruggeneem word nie."
+      }
+    },
+    "assetCard": {
+      "title": "Lisensieplekke",
+      "checkedOut": "Uitgereik op {{date}}",
+      "expectedCheckin": "terug teen {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaringsketting",
+    "empty": "Geen bewaringsaktiwiteit is nog vir hierdie bate aangeteken nie.",
+    "loadError": "Die bewaringsketting kon nie gelaai word nie.",
+    "showAll": "Wys almal ({{count}})",
+    "showLess": "Wys minder",
+    "holder": "Houer: {{name}}",
+    "location": "Ligging: {{name}}",
+    "ticket": "Kaartjie {{number}}",
+    "by": "Deur {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitreiking",
+      "acceptance": "Aanvaarding",
+      "receiving": "Ontvangs",
+      "custody": "Bewaring",
+      "delivery": "Aflewering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitreiking aangevra",
+      "checkout_approved": "Uitreiking goedgekeur",
+      "checkout_rejected": "Uitreiking afgekeur",
+      "checked_out": "Uitgereik",
+      "checked_in": "Terugontvang",
+      "checkin_requested": "Terugbesorging aangevra",
+      "acceptance_requested": "Aanvaarding aangevra",
+      "acceptance_accepted": "Aanvaarding bevestig",
+      "acceptance_declined": "Aanvaarding geweier",
+      "acceptance_cancelled": "Aanvaardingsversoek gekanselleer",
+      "received": "In bewaring ontvang",
+      "custody_opened": "Bewaring geopen",
+      "custody_closed": "Bewaring gesluit",
+      "custody_moved": "Verskuif",
+      "custody_handed_off": "Oorhandig",
+      "custody_shipped": "Versend",
+      "custody_returned": "Teruggestuur",
+      "delivered": "Afgelewer",
+      "deployed": "Ontplooi",
+      "staging_reserved": "Vir projekvoorbereiding gereserveer",
+      "staging_staged": "Voorberei",
+      "staging_installed": "Vanuit voorbereiding geïnstalleer",
+      "staging_released": "Uit voorbereiding vrygestel"
+    }
+  }
+}

@@ -44,6 +44,14 @@ vi.mock('@ee/components/settings/integrations/hudu/HuduAssetLayoutMapManager', (
   default: () => <div data-testid="hudu-asset-layout-map-manager-stub" />,
 }));
 
+vi.mock('@ee/components/settings/integrations/hudu/HuduContactSyncManager', () => ({
+  default: () => <div data-testid="hudu-contact-sync-manager" />,
+}));
+
+vi.mock('@ee/components/settings/integrations/hudu/HuduKbSyncManager', () => ({
+  default: () => <div data-testid="hudu-kb-sync-manager" />,
+}));
+
 vi.mock('@ee/components/settings/integrations/hudu/HuduSyncAutomationManager', () => ({
   default: () => <div data-testid="hudu-sync-automation-manager-stub" />,
 }));

@@ -39,6 +39,7 @@ import {
   countBoardChecklistApplyRules,
   countCoManagedBoardScopes,
   countLiveCoManagedEscalationsForBoard,
+  describeBoardDependencies,
 } from '@alga-psa/core/config/deletion';
 import {
   BoardTicketStatusInput,
@@ -500,6 +501,8 @@ export interface DeleteBoardResult {
   message?: string;
   dependencies?: string[];
   counts?: Record<string, number>;
+  /** Names of the blocking records, keyed like `counts`. */
+  descriptions?: Record<string, string>;
 }
 
 /**
@@ -564,7 +567,8 @@ export async function deleteBoardCore(
       code: 'BOARD_USED_IN_EMAIL_ROUTING',
       message: 'Cannot delete board: it is configured as the default board for inbound email tickets. Please update your email routing settings first.',
       dependencies: ['inbound_ticket_defaults'],
-      counts: { inbound_ticket_defaults: inboundDefaultsCount }
+      counts: { inbound_ticket_defaults: inboundDefaultsCount },
+      descriptions: await describeBoardDependencies(trx, { tenant, entityId: boardId }, ['inbound_ticket_defaults'])
     };
   }
 
@@ -636,7 +640,8 @@ export async function deleteBoardCore(
       code: 'BOARD_REFERENCED_BY_AUTOMATIONS',
       message: 'Cannot delete board: other settings still target it. Point them at another board (or remove them) first.',
       dependencies: Object.keys(automationCounts),
-      counts: automationCounts
+      counts: automationCounts,
+      descriptions: await describeBoardDependencies(trx, { tenant, entityId: boardId }, Object.keys(automationCounts))
     };
   }
 

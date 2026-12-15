@@ -52,7 +52,7 @@
       },
       "defaultTimezone": {
         "label": "Standardzeitzone",
-        "help": "Wird für E-Mails und Benachrichtigungen verwendet, wenn ein Benutzer keine eigene Zeitzone festgelegt hat."
+        "help": "Wird für E-Mails, Benachrichtigungen sowie Uhrzeiten und Datumsangaben der Zeiterfassung verwendet, wenn ein Benutzer keine eigene Zeitzone festgelegt hat."
       }
     },
     "actions": {
@@ -923,8 +923,8 @@
           "notificationsDefaultWatchers": "Standardbeobachter",
           "notificationsDefaultWatchersPlaceholder": "Benutzer auswählen...",
           "notificationsDefaultWatchersHelp": "Werden zur Beobachterliste jedes neuen Tickets auf diesem Board hinzugefügt und über jede spätere Aktualisierung benachrichtigt.",
-          "notificationsTriggerRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Auslöser: die Ticketerstellung, eine Kundenantwort auf ein nicht zugewiesenes Ticket oder einen Status.",
-          "notificationsRecipientRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Benutzer, ein Team oder eine E-Mail-Adresse, die benachrichtigt wird.",
+          "notificationsTriggerRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Auslöser: Ticketerstellung, Kundenantwort, eine Kundenantwort auf ein nicht zugewiesenes Ticket, einen Status oder eine Eskalation für nicht zugewiesene Tickets.",
+          "notificationsRecipientRequired": "Jede Benachrichtigungsregel benötigt mindestens einen Benutzer, ein Team, eine E-Mail-Adresse oder einen Chat-Kanal, der benachrichtigt wird.",
           "notificationsFetchFailed": "Benachrichtigungseinstellungen konnten nicht geladen werden",
           "notificationsStatusRemapFailed": "Das Board wurde erstellt, aber der Status einer Benachrichtigungsregel konnte dem neuen Board nicht zugeordnet werden. Fügen Sie die Benachrichtigungsregeln erneut hinzu.",
           "inbound": "E-Mail & eingehende Antworten",
@@ -936,7 +936,51 @@
           "statuses": "Prioritäten & Status",
           "statusesHelp": "Standardpriorität und die Ticket-Status für dieses Board",
           "display": "Anzeige & Verhalten",
-          "displayHelp": "Stoppuhr und Board-Typ"
+          "displayHelp": "Stoppuhr und Board-Typ",
+          "notificationsTriggersLabel": "Auslöser",
+          "notificationsOnCustomerReply": "Kunde antwortet auf ein Ticket",
+          "notificationsEscalationLabel": "Eskalation nicht zugewiesener Tickets",
+          "notificationsEscalationHelp": "Das Zuweisen eines Tickets bestätigt es und stoppt Erinnerungen für nicht zugewiesene Tickets.",
+          "notificationsEscalationThresholdLabel": "Schwellenwert (Minuten)",
+          "notificationsEscalationRepeatLabel": "Wiederholen alle (Minuten)",
+          "notificationsEscalationRepeatPlaceholder": "Einmalig senden",
+          "notificationsEscalationMaxRemindersLabel": "Max. Erinnerungen",
+          "notificationsFiltersLabel": "Filter",
+          "notificationsFilterOnlyUnassigned": "Nur wenn nicht zugewiesen",
+          "notificationsFilterOnlyUnassignedPill": "Nur nicht zugewiesen",
+          "notificationsFilterExcludeAutomated": "Automatisierte / RMM-Warnungen ausschließen",
+          "notificationsFilterExcludeAutomatedHelp": "Tickets aus RMM-Tools, Überwachungswarnungen, wiederkehrenden Zeitplänen oder automatisierten E-Mails überspringen.",
+          "notificationsFilterExcludeAutomatedPill": "Automatisierte Warnungen ausschließen",
+          "notificationsFilterPrioritiesLabel": "Prioritäten",
+          "notificationsFilterNoPriorities": "Für dieses Board sind keine Ticketprioritäten verfügbar.",
+          "notificationsFilterCategoriesLabel": "Kategorien",
+          "notificationsFilterNoCategoriesUnsaved": "Kategorien können ausgewählt werden, sobald das Board gespeichert wurde.",
+          "notificationsFilterNoCategories": "Für dieses Board sind keine Kategorien konfiguriert.",
+          "notificationsFilterOriginsLabel": "Ticket-Herkunft",
+          "notificationsDeliveryChannelsLabel": "Zustellkanäle",
+          "notificationsDeliverEmail": "E-Mail senden",
+          "notificationsDeliverInApp": "In-App- & mobile Push-Benachrichtigungen senden",
+          "notificationsDeliveryChannelsHelp": "Wenn Sie E-Mail deaktivieren und In-App- & mobile Push-Benachrichtigungen aktiviert lassen, werden native Alga Mobile-Push-Benachrichtigungen ohne überfülltes Postfach zugestellt.",
+          "notificationsEscalationThresholdInvalid": "Der Schwellenwert für die Eskalation nicht zugewiesener Tickets muss eine ganze Zahl zwischen 5 und 10080 Minuten sein.",
+          "notificationsEscalationRepeatInvalid": "Das Wiederholungsintervall der Eskalation muss leer oder eine ganze Zahl zwischen 5 und 10080 Minuten sein.",
+          "notificationsEscalationMaxRemindersInvalid": "Die maximale Anzahl der Eskalationserinnerungen muss eine ganze Zahl zwischen 1 und 20 sein.",
+          "notificationsDeliveryPathRequired": "Jede Benachrichtigungsregel benötigt einen aktiven Zustellkanal für ihre Empfänger (aktivieren Sie E-Mail oder In-App- & mobile Push-Benachrichtigungen oder fügen Sie einen Chat-Kanal hinzu).",
+          "notificationsChatChannelsLabel": "Chat-Kanäle",
+          "notificationsChatChannelsPlaceholder": "Chat-Kanal hinzufügen...",
+          "notificationsChatChannelsSearchPlaceholder": "Kanäle suchen...",
+          "notificationsChatChannelsLimitPlaceholder": "Kanallimit erreicht",
+          "notificationsChatChannelsLimitHelp": "Eine Regel kann höchstens {{max}} Chat-Kanäle benachrichtigen.",
+          "notificationsChatChannelsAllSelected": "Alle verfügbaren Kanäle wurden hinzugefügt.",
+          "notificationsChatChannelsNoMatches": "Keine passenden Kanäle gefunden.",
+          "notificationsChatChannelUnnamed": "Unbenannter Kanal",
+          "notificationsChatChannelUnavailable": "Nicht verfügbarer Kanal",
+          "notificationsChatChannelUnavailableBadge": "Nicht verfügbar",
+          "notificationsChatChannelSetupRequired": "Einrichtung erforderlich",
+          "notificationsChatChannelSetupRequiredHint": "Vor der Zustellung von Karten an diesen Kanal ist eine Einrichtung erforderlich.",
+          "notificationsChatChannelRemove": "{{channel}} entfernen",
+          "notificationsChatChannelMissingPermissions": "Fehlende Berechtigungen:",
+          "notificationsChatChannelOpenIntegrationSettings": "Einstellungen → Integrationen → Kommunikation",
+          "notificationsChatChannelsPrivacyNote": "Kanalbenachrichtigungen veröffentlichen Ticket-Zusammenfassungen in einem geteilten Kanal, dessen Mitgliedschaft in der Chat-Plattform verwaltet wird."
         },
         "saveChanges": "Änderungen speichern",
         "unsaved": "Ungespeichert",
@@ -1501,6 +1545,7 @@
         "secondaryColor": "Sekundärfarbe",
         "supportEmail": "Support-E-Mail",
         "supportPhone": "Support-Telefon",
+        "supportContactDisplay": "Im Kundenportal anzeigen",
         "heroGradient": "Dashboard-Hintergrundverlauf",
         "sidebarStyle": "Farbe der Seitenleiste",
         "sidebarColor": "Eigene Farbe der Seitenleiste",
@@ -1516,13 +1561,19 @@
         "companyLogoWideDark": "Optional. Wird verwendet, solange der Hintergrund des Seitenbereichs dunkel ist. Fällt auf das breite Logo zurück.",
         "primaryColor": "Wird für Schaltflächen, Links und Hervorhebungen verwendet",
         "secondaryColor": "Wird für Akzente und sekundäre Aktionen verwendet",
-        "supportEmail": "Wird Kunden in Terminbestätigungen und anderen ausgehenden E-Mails als Kontaktadresse für den Support angezeigt.",
-        "supportPhone": "Optional. Wird neben der Support-E-Mail in E-Mails an Kunden angezeigt.",
+        "supportEmail": "Wird in ausgehenden E-Mails wie Terminbestätigungen verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie sie daneben auswählen. Bleibt das Feld leer, verwendet das Portal die E-Mail-Adresse des Standorts Ihres eigenen Unternehmens.",
+        "supportPhone": "Optional. Wird in E-Mails an Kunden verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie es daneben auswählen. Bleibt das Feld leer, verwendet das Portal die Telefonnummer des Standorts Ihres eigenen Unternehmens.",
+        "supportContactDisplay": "Wählen Sie aus, was der Bereich „Benötigen Sie Hilfe?“ des Kundenportals Ihren Kunden anzeigt. Solange keine Zeile ausgewählt ist, wird nichts angezeigt. Die Adresse stammt immer vom Standort Ihres eigenen Unternehmens.",
         "heroGradient": "Steuert den Verlauf des Willkommensbanners im Kunden-Dashboard.",
         "sidebarStyle": "Färbt die Seitenleiste des Kundenportals in Ihrer Primär- oder Sekundärfarbe.",
         "sidebarColor": "Eine beliebige Farbe. Das Panel verwendet einen abgedunkelten Farbton davon, damit der helle Text der Seitenleiste lesbar bleibt.",
         "followTheme": "Wenn aktiviert, verwendet das Kundenportal das unter Einstellungen → Erscheinungsbild gewählte Design. Wenn deaktiviert, überschreiben die Farben unten dieses Design.",
         "followThemeActive": "Die Farben unten bleiben gespeichert, werden aber nicht angewendet, solange das Portal dem Organisationsdesign folgt."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefon",
+        "email": "E-Mail",
+        "address": "Adresse"
       },
       "cropHelp": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Ihr breites Logo bleibt unverändert.",
       "cropHelpFromSquare": "Ziehen und zoomen Sie, um den Ausschnitt zu wählen, der im Seitenbereich des Portals und in allen runden Rahmen erscheint. Nur das Zeichen wird geändert, sodass Sie es später erneut anpassen können.",
@@ -1579,6 +1630,7 @@
       "navProjects": "Projekte",
       "navServiceRequests": "Serviceanfragen",
       "navTickets": "Tickets",
+      "needHelp": "Benötigen Sie Hilfe?",
       "serviceRequests": "Serviceanfragen",
       "upcomingShort": "Anstehend",
       "upcomingVisits": "Anstehende Besuche",
@@ -2615,7 +2667,8 @@
         "invalidSpreadsheet": "Diese Tabelle konnte nicht gelesen werden. Prüfen Sie, ob es sich um eine gültige CSV- oder XLSX-Datei handelt, und versuchen Sie es erneut.",
         "notAmpPackage": "Diese Datei ist kein AMP-Paket. Laden Sie eine .amp-Datei hoch.",
         "unsupportedAmpFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
-        "tooLarge": "Dieser Upload ist größer als die maximal zulässige Größe.",
+        "tooLarge": "Migrationspakete dürfen höchstens {{megabytes}} MB groß sein.",
+        "packageRejected": "Das Paket wurde abgelehnt und es wurden keine Daten bereitgestellt. Beheben Sie diese Probleme im Quellpaket und laden Sie es erneut hoch:",
         "sizeMismatch": "Der Upload wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.",
         "noRecognizedHeaders": "Keine der Spalten in dieser Tabelle wurde erkannt. Prüfen Sie die Kopfzeile und versuchen Sie es erneut.",
         "storageRejected": "Der Server hat diesen Upload abgelehnt. Bitten Sie Ihren Administrator, die Speicherkonfiguration für Dateitypen zu prüfen.",
@@ -2624,14 +2677,62 @@
         "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
         "loadJobs": "Migrationsjobs konnten nicht geladen werden.",
         "loadJob": "Der Migrationsjob konnte nicht geladen werden.",
+        "serverNoDetails": "Der Server konnte die Anfrage nicht abschließen und hat keine Details zurückgegeben. Versuchen Sie es gleich noch einmal.",
+        "serverNoDetailsReference": "Der Server konnte die Anfrage nicht abschließen und hat keine Details zurückgegeben. Versuchen Sie es gleich noch einmal. Wenn das Problem bestehen bleibt, nennen Sie dem Support die Referenz {{reference}}.",
         "jobNotFound": "Migrationsjob nicht gefunden.",
+        "priceBookInvalid": "Die Preisliste konnte nicht erstellt werden. Prüfen Sie den Namen, dass das Gültigkeitsdatum heute oder später liegt und dass der Name nicht bereits mit einem anderen Datum verwendet wird.",
+        "priceBookPermissionDenied": "Zum Import einer Preisliste benötigen Sie die Berechtigung, Abrechnungsdaten einzusehen.",
+        "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
+        "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die sechs aufgeführten ConnectWise-CSV-Dateinamen.",
+        "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
+        "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
+        "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
+        "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die acht angegebenen Feeds mit ihren Originalnamen.",
+        "sourceFilesUnknown": "Einige hochgeladene Dateien sind nicht mehr verfügbar: {{files}}. Wählen Sie die Dateien erneut aus und laden Sie sie noch einmal hoch.",
+        "mspAccountInvalid": "Verwenden Sie 1–80 Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
         "notAuthenticated": "Kein authentifizierter Benutzer gefunden.",
         "noTenant": "Kein Mandant gefunden.",
         "configurationState": "Die Konfiguration kann im Jobstatus „{{state}}“ nicht geändert werden.",
         "preflightState": "Ein Job im Status „{{state}}“ kann nicht vorab geprüft werden.",
         "cancelState": "Ein Job im Status „{{state}}“ kann nicht abgebrochen werden.",
         "cleanPreflightRequired": "Nur ein Job mit fehlerfreier Vorabprüfung kann ausgeführt werden. Führen Sie zuerst die Vorabprüfung durch.",
-        "schedulingFailed": "Die Planung des Migrationsjobs wurde ohne Rückgabe einer Job-ID abgeschlossen."
+        "schedulingFailed": "Die Planung des Migrationsjobs wurde ohne Rückgabe einer Job-ID abgeschlossen.",
+        "sourceTypeNotAllowed": "Dieser Dateityp kann nicht als Migrationsquelle verwendet werden. Laden Sie CSV-, XLSX-, OData-JSON- oder .amp-Dateien hoch.",
+        "uploadInterrupted": "Der Upload wurde vor dem Abschluss unterbrochen. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal.",
+        "unresolvedConflicts": "Alle Abgleichkonflikte müssen behoben werden, bevor die Migration gestartet werden kann.",
+        "stagedRecordNotFound": "Bereitgestellter Migrationsdatensatz wurde nicht gefunden.",
+        "invalidConflictResolution": "Ungültige Konfliktlösung.",
+        "conflictResolutionState": "Konfliktlösungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
+        "fieldOverrideState": "Feldüberschreibungen können nicht geändert werden, während der Auftrag im Status „{{state}}“ ist.",
+        "pullSourceUnsupported": "Zu dieser Quelle kann noch keine Verbindung aufgebaut werden. Exportieren Sie die Daten und laden Sie die Dateien hoch.",
+        "pullConnectionInvalid": "Prüfen Sie die Verbindungsangaben: Es fehlt etwas oder es entspricht nicht der Form, die diese Quelle erwartet.",
+        "pullConnectionWithFiles": "Ein Import beginnt entweder mit hochgeladenen Dateien oder mit einer Verbindung, nicht mit beidem.",
+        "pullConnectionUnknown": "Diese gespeicherte Verbindung existiert nicht mehr. Speichern Sie die Verbindung erneut.",
+        "pullConnectionInUse": "Diese Verbindung wird von einem laufenden Import verwendet. Warten Sie, bis er fertig ist, oder brechen Sie ihn ab, und entfernen Sie die Verbindung danach.",
+        "pullConnectionLimit": "Für dieses Konto sind bereits so viele Verbindungen gespeichert, wie zulässig sind. Entfernen Sie eine, die nicht mehr benötigt wird.",
+        "pullOptionUnsupported": "Diese Quelle kann die Daten nicht auf diese Weise einschränken. Treffen Sie eine andere Auswahl.",
+        "pullStateInvalid": "Dieser Import ist bereits weiter, daher ist diese Aktion nicht mehr möglich. Laden Sie die Seite neu.",
+        "pullOverLimit": "Die Auswahl ist größer, als ein Import konvertieren kann. Schränken Sie sie mit einem späteren Datum ein oder lassen Sie Boards aus.",
+        "pullAlreadyRunning": "Für dieses Konto läuft bereits ein Abruf. Dieser startet, sobald der andere fertig ist.",
+        "snipeItFilesInvalid": "Wählen Sie nicht-leere Snipe-IT-JSON-Exportdateien (einschließlich hardware.json).",
+        "snipeItFeedMissing": "Fehlende erforderliche Snipe-IT-Feeds: {{files}}.",
+        "snipeItFeedDuplicate": "Doppelte Snipe-IT-Feeds: {{files}}. Wählen Sie nur eine Datei pro Feed.",
+        "snipeItFeedUnknown": "Nicht erkannte Snipe-IT-Dateien: {{files}}. Verwenden Sie nur die dokumentierten Snipe-IT-JSON-Dateinamen.",
+        "snipeItUrlInvalid": "Geben Sie eine gültige Snipe-IT-Basis-URL mit http:// oder https:// ohne eingebettete Zugangsdaten ein.",
+        "snipeItUrlUnsafe": "Diese Snipe-IT-URL ist nicht öffentlich erreichbar oder hat eine Weiterleitung versucht. Verwenden Sie die kanonische öffentliche Snipe-IT-URL.",
+        "snipeItTokenMissing": "Geben Sie ein Snipe-IT-API-Token zum Abrufen der Daten ein.",
+        "snipeItAuthFailed": "Snipe-IT hat das API-Token abgelehnt. Überprüfen Sie das Token und seine Leseberechtigungen.",
+        "snipeItRateLimited": "Snipe-IT hat die Abrufanfrage gedrosselt. Warten Sie einen Moment und versuchen Sie es erneut.",
+        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token."
+      },
+      "carried": {
+        "title": "Übernommene Historie",
+        "description": "Anhand gespeicherter Datensätze dieses Imports geprüft, einschließlich bei Wiederholungen wiederverwendeter Datensätze. Fehlgeschlagene oder verworfene Werte sind ausgeschlossen.",
+        "ticketCreatedAt": "Tickets mit übernommenem ursprünglichem Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit übernommenem ursprünglichem Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit übernommener Nummer aus dem Quellsystem",
+        "commentCreatedAt": "Kommentare mit übernommenem ursprünglichem Datum",
+        "commentAuthor": "Kommentare mit übernommenem Autorennamen"
       },
       "preflight": {
         "title": "Vorprüfung",
@@ -2641,7 +2742,10 @@
           "runFailed": "Die Vorprüfung konnte nicht ausgeführt werden.",
           "startMigration": "Die Migration konnte nicht gestartet werden.",
           "downloadCsv": "Die CSV-Datei der Vorprüfung konnte nicht heruntergeladen werden.",
-          "downloadJson": "Die JSON-Datei der Vorprüfung konnte nicht heruntergeladen werden."
+          "downloadJson": "Die JSON-Datei der Vorprüfung konnte nicht heruntergeladen werden.",
+          "loadRecords": "Bereitgestellte Abgleichdatensätze konnten nicht geladen werden.",
+          "resolveConflict": "Konfliktlösung konnte nicht gespeichert werden.",
+          "updateImporterWins": "Feldüberschreibung konnte nicht aktualisiert werden."
         },
         "running": "Vorprüfung läuft…",
         "runAgain": "Vorprüfung erneut ausführen",
@@ -2655,7 +2759,9 @@
           "entity": "Entität",
           "staged": "Bereitgestellt",
           "toCreate": "Zu erstellen",
+          "matched": "Zugeordnet",
           "toSkip": "Zu überspringen (bereits migriert)",
+          "conflicts": "Konflikte",
           "blocked": "Blockiert"
         },
         "noStagedRecords": "Das Paket hat keine Datensätze bereitgestellt.",
@@ -2669,7 +2775,101 @@
         "runMigration": "Migration ausführen",
         "recordsAffected_one": "{{count}} Datensatz betroffen",
         "recordsAffected_other": "{{count}} Datensätze betroffen",
-        "sampleRecords": "Beispieldatensätze:"
+        "sampleRecords": "Beispieldatensätze:",
+        "blockedWithConflicts_one": "Die Migration kann nicht ausgeführt werden: {{count}} ungelöster Konflikt muss zuerst behoben werden.",
+        "blockedWithConflicts_other": "Die Migration kann nicht ausgeführt werden: {{count}} ungelöste Konflikte müssen zuerst behoben werden.",
+        "outcomes": {
+          "conflict": "Konflikte",
+          "matched": "Zugeordnet",
+          "new": "Neu",
+          "skipped": "Übersprungen"
+        },
+        "matchKeys": {
+          "identity_mapping": "Bereits migriert",
+          "serial": "Seriennummer",
+          "mac": "MAC-Adresse",
+          "asset_tag": "Asset-Tag",
+          "hostname_or_name": "Hostname / Name",
+          "email": "E-Mail",
+          "name": "Name",
+          "name_and_address": "Name & Adresse",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-verwaltet",
+          "importer_owned": "Importer-verwaltet",
+          "fill_empty": "Leer auffüllen"
+        },
+        "fieldResolution": {
+          "keep_existing": "Vorhandenen behalten",
+          "apply_incoming": "Importwert verwenden"
+        },
+        "fields": {
+          "name": "Name",
+          "serial_number": "Seriennummer",
+          "manufacturer": "Hersteller",
+          "model": "Modell",
+          "asset_tag": "Asset-Tag",
+          "purchase_date": "Kaufdatum",
+          "warranty_end_date": "Garantieende",
+          "purchase_cost": "Kaufpreis",
+          "purchase_cost_currency": "Kaufwährung",
+          "order_number": "Bestellnummer",
+          "vendor_id": "Lieferant",
+          "notes_document_id": "Notizdokument",
+          "location_id": "Standort",
+          "contact_name_id": "Zugewiesener Kontakt",
+          "status": "Status",
+          "url": "Website",
+          "phone": "Telefon",
+          "client_since": "Kunde seit",
+          "address_line2": "Adresszeile 2",
+          "state_province": "Bundesland / Region",
+          "postal_code": "Postleitzahl",
+          "role": "Rolle / Titel",
+          "work_phone": "Telefon (geschäftlich)",
+          "mobile_phone": "Mobiltelefon",
+          "customAttribute": "Benutzerdefiniertes Feld: {{name}}"
+        },
+        "records": {
+          "title": "Abgleichvorschau",
+          "description": "Prüfen Sie jeden bereitgestellten Datensatz nach geplantem Ergebnis, lösen Sie Konflikte und wählen Sie Feldüberschreibungen vor dem Start.",
+          "allEntities": "Alle Entitäten",
+          "noConflicts": "Keine ungelösten Konflikte.",
+          "emptyGroup": "Keine bereitgestellten Datensätze in dieser Gruppe.",
+          "columns": {
+            "record": "Datensatz",
+            "matchKey": "Abgleichschlüssel",
+            "target": "Zieldatensatz",
+            "competingTargets": "Konkurrierende Datensätze",
+            "actions": "Aktionen"
+          },
+          "stagedRecordBadge": "Bereitgestellter Datensatz",
+          "tagClaimBadge": "Tag-Reservierung",
+          "chooseTargetPlaceholder": "Ziel auswählen…",
+          "useTarget": "Ziel verwenden",
+          "createNew": "Neu erstellen",
+          "skipRecord": "Überspringen",
+          "resetResolution": "Lösung zurücksetzen",
+          "resolvedMatched": "Gelöst: Ziel zugeordnet",
+          "resolvedCreateNew": "Gelöst: neu erstellen",
+          "resolvedSkipped": "Gelöst: übersprungen",
+          "fieldDifferencesCount_one": "{{count}} Feldunterschied",
+          "fieldDifferencesCount_other": "{{count}} Feldunterschiede",
+          "diffColumns": {
+            "field": "Feld",
+            "existing": "Vorhanden",
+            "incoming": "Eingehend",
+            "ownership": "Hoheit",
+            "resolution": "Verhalten",
+            "override": "Überschreibung"
+          },
+          "emptyValue": "Leer",
+          "importerWins": "Import gewinnt",
+          "showingCount": "{{shown}} von {{total}} angezeigt",
+          "loadMore": "Mehr laden",
+          "loadingMore": "Wird geladen…"
+        }
       },
       "run": {
         "queued": "Migration in Warteschlange",
@@ -2807,7 +3007,24 @@
         },
         "saved": "Konfiguration gespeichert. Führen Sie die Vorprüfung aus, um sie anhand der bereitgestellten Datensätze zu validieren.",
         "saving": "Wird gespeichert…",
-        "save": "Konfiguration speichern"
+        "save": "Konfiguration speichern",
+        "assetStatusMapping": {
+          "title": "Asset-Statuszuordnung",
+          "description": "Bestätigen Sie, wie Quell-Statusbezeichnungen den Mandanten-Asset-Status zugeordnet werden (nach Bezeichnung und Typ vorab zugeordnet).",
+          "empty": "Keine Quell-Statusbezeichnungen gefunden.",
+          "kind": "Typ: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Lieferanten-Zuordnung",
+          "description": "Ordnen Sie Quell-Lieferanten optional bestehenden Lieferanten zu. Leer lassen für automatische Zuordnung oder Anlage nach Namen.",
+          "empty": "Keine Quell-Lieferanten gefunden."
+        },
+        "checkouts": {
+          "title": "Ausgaben (MSP-Mitarbeiter)",
+          "userMappingTitle": "MSP-Benutzerzuordnung",
+          "userMappingDescription": "Bestätigen Sie, welcher aktive MSP-Benutzer die jeweiligen Mitarbeiterausgaben hält (nach Möglichkeit automatisch per E-Mail zugeordnet).",
+          "userMappingEmpty": "Keine MSP-Mitarbeiter in den bereitgestellten Ausgaben."
+        }
       },
       "home": {
         "title": "Migrationen",
@@ -2832,29 +3049,100 @@
       },
       "upload": {
         "title": "Migrationspaket hochladen",
-        "tooLarge": "Migrationspakete dürfen höchstens {{megabytes}} MB groß sein.",
         "fileLabel": "Paket oder Tabelle",
-        "fileHint": "AMP (.amp) oder CSV/XLSX, bis zu {{megabytes}} MB. Tabellen werden vor der Bereitstellung in ein AMP-Paket umgewandelt; erst wenn Sie die Migration ausführen, werden Daten importiert.",
+        "fileHint": "AMP (.amp) oder CSV/XLSX, bis zu {{megabytes}} MB pro Datei. Tabellen und Quellexporte werden im Hintergrund konvertiert; erst wenn Sie die Migration ausführen, werden Daten importiert.",
         "entityLabel": "Datensätze der Tabelle stehen für",
-        "rejected": "Das Paket wurde abgelehnt und es wurden keine Daten bereitgestellt. Beheben Sie diese Probleme im Quellpaket und laden Sie es erneut hoch:",
-        "stagedWithDiagnostics": "Das Paket wurde bereitgestellt, aber einige Quelldaten müssen vor dem Import von Ihnen überprüft werden:",
-        "continueToConfigure": "Weiter zur Konfiguration",
         "uploading": "Wird hochgeladen…",
         "submit": "Hochladen",
         "tableCaption": "(Tabelle: {{table}})",
-        "recordCaption": "(Datensatz: {{recordId}})"
+        "recordCaption": "(Datensatz: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) oder CSV/XLSX. Tabellen und Quellexporte werden im Hintergrund konvertiert; erst wenn Sie die Migration ausführen, werden Daten importiert.",
+        "progressOverall": "{{uploaded}} von {{total}} MB hochgeladen"
       },
       "detail": {
         "source": "Quelle: {{system}}",
         "sourceNotDeclared": "Quellsystem nicht angegeben",
         "producer": "Ersteller: {{producer}}",
         "uploaded": "Hochgeladen: {{timestamp}}",
+        "started": "Gestartet: {{timestamp}}",
         "lifecycleAria": "Migrationslebenszyklus",
         "inspecting": "Das Paket wird geprüft und bereitgestellt",
         "packageSuffix": "(Paket {{packageId}})",
         "inspectingRefresh": ". Diese Ansicht wird automatisch aktualisiert.",
         "rejectedBody": "Dieses Paket wurde bei der Prüfung abgelehnt; es wurden keine Daten bereitgestellt und es werden keine Daten daraus importiert. Korrigieren Sie das Paket im Quellsystem und laden Sie ein neues hoch.",
-        "rejectionDetails": "Details zur Ablehnung"
+        "rejectionDetails": "Details zur Ablehnung",
+        "converting": "Die hochgeladenen Dateien werden im Hintergrund konvertiert und geprüft",
+        "convertingPulled": "Die kopierten Datensätze werden im Hintergrund konvertiert und geprüft",
+        "findings": "Befunde der Prüfung",
+        "failureDetails": "Fehlerdetails",
+        "conversionNotes": "Was die Konvertierung übersprungen oder geändert hat",
+        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt."
+      },
+      "connectWise": {
+        "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten.",
+        "omissions": "Zeiteinträge, Vereinbarungen, Rechnungen, Anhänge, Dokumente, Boards, Techniker und Workflow-Regeln werden nicht importiert. Ordnen Sie Ticketstatus, Prioritäten und Kategorien bei der Konfiguration zu.",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "mspManager": {
+        "source": "Importquelle",
+        "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
+        "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten.",
+        "workbook": "Sie können auch eine einzelne Excel-Arbeitsmappe auswählen, die sie als separate Arbeitsblätter enthält. Arbeitsblätter werden anhand ihres Namens zugeordnet oder, bei allgemeinen Namen, anhand ihrer Spalten.",
+        "omissions": "Users liefert nur Autorennamen; es werden keine Alga-Benutzer erstellt. Zeiteinträge, Anhänge, Wissensdatenbankeinträge (einschließlich Zugangsdaten), Leistungen, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen werden nicht importiert.",
+        "accountLabel": "Schlüssel des Quellkontos",
+        "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
+      },
+      "boardMapping": {
+        "selectBoard": "Wählen Sie ein Board aus, um dessen gültige Status, Prioritäten und Kategorien zu sehen.",
+        "reset": "Board geändert. Wählen Sie Zuordnungen und Standardwerte für Status, Prioritäten und Kategorien erneut aus.",
+        "defaultStatusId": "Standardstatus für Tickets ohne Quellstatus",
+        "defaultPriorityId": "Standardpriorität für Tickets ohne Quellpriorität",
+        "categories": "Kategoriezuordnung",
+        "categoryHint": "Optional. Nicht zugeordnete Quellkategorien bleiben in den Ticketattributen erhalten.",
+        "defaultCategory": "Standardkategorie",
+        "category": "Kategorie",
+        "subcategory": "Unterkategorie"
+      },
+      "messages": {
+        "BOARD_REQUIRED": "Wählen Sie ein Ziel-Board in diesem Mandanten.",
+        "BOARD_STATUS_INVALID": "Der gewählte Status ist für das Ziel-Board ungültig. Wählen Sie ihn erneut.",
+        "BOARD_PRIORITY_INVALID": "Die gewählte Priorität ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_CATEGORY_INVALID": "Die gewählte Kategorie ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
+        "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
+        "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",
+        "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
+        "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
+        "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
+        "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",
+        "COMMENT_AUTHOR_CONTACT_UNRESOLVED": "Der Quellkontakt wurde nicht importiert. Der Kommentar behält den Namen des Autors aus der Quelle als Text.",
+        "COMMENT_AUTHOR_UNAVAILABLE": "Der Quellkontakt wurde nicht importiert und die Quelle enthält keinen Autorennamen. Der Kommentar hat keine Autorenzuordnung."
+      },
+      "sourceHistory": {
+        "title": "Historie im Quellpaket",
+        "description": "Anzahlen vor dem Import. Ungültige Daten oder widersprüchliche Nummern werden möglicherweise nicht übernommen. Prüfen Sie Warnungen und Ergebnisse.",
+        "ticketCreatedAt": "Tickets mit Eröffnungsdatum",
+        "ticketClosedAt": "Tickets mit Abschlussdatum",
+        "ticketSourceNumber": "Tickets mit Quellnummer",
+        "commentCreatedAt": "Kommentare mit Datum",
+        "commentAuthor": "Kommentare mit Autorenangaben"
+      },
+      "conversion": {
+        "row": "Zeile {{row}}",
+        "invalidValue": "Ungültiger Wert in {{column}}; der Wert wurde ausgelassen.",
+        "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
+        "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
+        "noUsers": "Der Users-Export fehlt. Als Autoren werden Absendername oder Adresse der jeweiligen Notiz verwendet.",
+        "emptyRow": "Die leere Zeile wurde übersprungen.",
+        "missingRequired": "Pflichtfelder fehlen: {{columns}}. Die Zeile wurde übersprungen.",
+        "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
+        "unmapped": "Spalte {{column}} wurde als benutzerdefinierter Feldwert beibehalten.",
+        "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
+        "referenceCleared": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Der Verweis wurde entfernt.",
+        "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
+        "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
+        "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
       },
       "entities": {
         "organizations": "Organisationen",
@@ -2864,6 +3152,7 @@
         "ticket_comments": "Ticket-Kommentare",
         "assets": "Assets",
         "products": "Produkte",
+        "catalog_prices": "Katalogpreise",
         "vendor_products": "Lieferantenpreisliste",
         "people": "Personen",
         "work_boards": "Boards",
@@ -2969,10 +3258,16 @@
         "service_policy_settings": "Servicerichtlinieneinstellungen",
         "service_policy_alerts": "Servicerichtlinienwarnungen",
         "service_categories": "Servicekategorien",
-        "document_folder_rules": "Dokumentordnerregeln"
+        "document_folder_rules": "Dokumentordnerregeln",
+        "knowledge_article_clients": "Kundeneinschränkungen für Wissensdatenbank-Artikel",
+        "checkouts": "Ausgaben",
+        "licenses": "Lizenzen",
+        "stock_locations": "Lagerorte",
+        "product_stock": "Produktbestand"
       },
       "states": {
         "uploaded": "Hochgeladen",
+        "converting": "Konvertierung läuft",
         "inspecting": "Wird geprüft",
         "needs_configuration": "Konfiguration erforderlich",
         "rejected": "Abgelehnt",
@@ -2985,7 +3280,10 @@
         "completed_with_errors": "Mit Fehlern abgeschlossen",
         "failed": "Fehlgeschlagen",
         "cancelled": "Abgebrochen",
-        "pending": "Ausstehend"
+        "pending": "Ausstehend",
+        "connecting": "Verbindung wird aufgebaut",
+        "pull_review": "Bereit zum Abrufen",
+        "pulling": "Daten werden abgerufen"
       },
       "steps": {
         "inspect": "Prüfen",
@@ -3016,11 +3314,190 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Einige Produktbeträge haben keine Währung und dieser Mandant hat keine Standardabrechnungswährung. Legen Sie eine in den Abrechnungseinstellungen fest oder fügen Sie eine Währungsspalte hinzu.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "Der konfigurierte Standardkunde existiert in diesem Mandanten nicht.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Produkte mit vorhandener SKU: {{count}}. Sie werden zugeordnet und unverändert belassen, nicht neu erstellt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Vorhandene Produkte, die mit der Snipe-IT-Rolle bestandsgeführt werden: {{count}}. Ihr Bestand am zugeordneten Lagerort wird auf die Snipe-IT-Menge gesetzt.",
         "VENDOR_PRODUCT_UNRESOLVED": "Lieferantenpreislistenzeilen ohne vorhandenes oder bereitgestelltes Produkt mit passender SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Standortdatensätze mit fehlenden Pflichtadressfeldern: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Ohne Adresszeile, Ort oder zweistelligen Ländercode ausgelassene Standorte: {{count}}. Die zugehörigen Kunden, Kontakte, Tickets und Assets werden trotzdem importiert.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
-        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
+        "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung."
+      },
+      "failures": {
+        "memoryLimit": "Dieser Import benötigte mehr Speicher, als eine Konvertierung verwenden darf. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",
+        "conversionTimeout": "Die Konvertierung dieses Imports dauerte zu lange und wurde abgebrochen. Teilen Sie den Export in kleinere Dateien und versuchen Sie es erneut.",
+        "conversionFailed": "Dieser Import konnte nicht konvertiert werden. Prüfen Sie die Exportdateien und versuchen Sie es erneut.",
+        "workerUnavailable": "In dieser Installation kann die Migrationskonvertierung nicht ausgeführt werden. Bitten Sie Ihre Administration, den Hintergrund-Worker zu prüfen.",
+        "schedulingFailed": "Die Vorbereitung konnte nicht gestartet werden. Laden Sie die Dateien erneut hoch und bitten Sie Ihre Administration, den Hintergrund-Worker zu prüfen.",
+        "preparationAbandoned": "Die Vorbereitung dieses Imports wurde abgebrochen, bevor sie abgeschlossen war – meist weil der Hintergrund-Worker neu gestartet wurde. Laden Sie die Dateien erneut hoch.",
+        "packageRejected": "Das konvertierte Paket hat die Prüfung nicht bestanden. Es wurde nichts bereitgestellt.",
+        "packageTooLarge": "Das konvertierte Paket ist größer, als diese Installation akzeptiert. Teilen Sie den Export in kleinere Importe.",
+        "sourceUnreadable": "Eine der hochgeladenen Dateien konnte nicht gelesen werden. Exportieren Sie sie erneut und versuchen Sie es noch einmal.",
+        "sourceMissing": "Die hochgeladenen Dateien sind nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+        "spreadsheetUnrecognized": "Keine der Spalten dieser Tabelle wurde erkannt. Prüfen Sie die Kopfzeile und laden Sie sie erneut hoch.",
+        "unsupportedFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
+        "noImportableRecords": "Dieser Import enthielt keine Datensätze, die bereitgestellt werden konnten.",
+        "checksumMismatch": "Das gespeicherte Paket hat sich nach der Prüfung verändert, daher wurde nichts bereitgestellt. Laden Sie es erneut hoch.",
+        "stagingFailed": "Das geprüfte Paket konnte nicht bereitgestellt werden. Bitte versuchen Sie es erneut.",
+        "unknown": "Dieser Import konnte nicht vorbereitet werden.",
+        "sourceAuthFailed": "Das Quellsystem hat diese Anmeldedaten abgelehnt. Prüfen Sie sie im Quellsystem und speichern Sie die Verbindung erneut.",
+        "sourcePermissionMissing": "Das Quellsystem hat die Anmeldedaten akzeptiert, gibt aber keine Daten heraus. Erteilen Sie diesem Konto das Recht, die Daten über die API zu lesen, und versuchen Sie es erneut.",
+        "sourceUnreachable": "Das Quellsystem hat nicht geantwortet. Prüfen Sie die Adresse und ob es Verbindungen von dieser Installation annimmt, und versuchen Sie es erneut.",
+        "sourceAddressRefused": "Mit dieser Adresse darf eine Migration keine Verbindung aufbauen. Ein Abruf erreicht nur öffentliche Adressen; für eine Quelle in einem privaten Netz muss Ihre Administration dies freigeben.",
+        "sourceTlsFailed": "Die verschlüsselte Verbindung zur Quelle konnte nicht aufgebaut werden. Prüfen Sie das Zertifikat oder erlauben Sie in der Verbindung ein nicht vertrauenswürdiges Zertifikat.",
+        "sourceFeedMissing": "Ein Teil der benötigten Daten ist im Quellsystem nicht verfügbar. Im Abrufbereich steht, was nicht gelesen werden konnte.",
+        "sourceConnectionRemoved": "Die gespeicherte Verbindung dieses Imports wurde entfernt. Speichern Sie sie erneut, um fortzufahren.",
+        "sourcePullStalled": "Die Quelle hat keine Daten mehr gesendet, daher wurde der Abruf beendet. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
+        "sourcePullFailed": "Der Abruf konnte nicht abgeschlossen werden. Versuchen Sie es erneut: Er setzt dort fort, wo er unterbrochen wurde.",
+        "sourcePullIncomplete": "Ein Teil der kopierten Daten war nicht mehr vorhanden und wurde daher nicht importiert. Versuchen Sie es erneut, um alles von Anfang an zu kopieren.",
+        "pullProxyUnavailable": "Diese Installation leitet Migrationsverkehr über einen Proxy, der nicht erreichbar war. Bitten Sie Ihre Administration, ihn zu prüfen; das Quellsystem ist nicht die Ursache.",
+        "pullProxyRefused": "Der ausgehende Proxy dieser Installation hat die Verbindung abgelehnt. Bitten Sie Ihre Administration, dessen Anmeldedaten und erlaubte Ziele zu prüfen; die Anmeldedaten der Quelle wurden nicht abgelehnt."
+      },
+      "pull": {
+        "dialogTitle": "Migration starten",
+        "tabs": {
+          "connect": "Verbinden",
+          "upload": "Dateien hochladen"
+        },
+        "connect": {
+          "description": "Alga verbindet sich mit dem Quellsystem und lädt die Daten selbst herunter. Vor dem Kopieren sehen Sie, was dort vorhanden ist und was Ihre Auswahl davon umfasst.",
+          "savedLabel": "Gespeicherte Verbindung verwenden",
+          "savedNew": "Eine neue Verbindung",
+          "nameLabel": "Name für diese Verbindung",
+          "nameHelp": "Erscheint in Ihrer Liste gespeicherter Verbindungen.",
+          "whatYouNeed": "Was Sie benötigen",
+          "permission": {
+            "generic": "Ein Konto im Quellsystem, das dessen Daten über die API lesen darf.",
+            "mspmanager-odata": "Ein MSP-Manager-Konto, dessen Rolle das Recht „Read data via Public API“ besitzt.",
+            "connectwise-psa-csv": "Eine SQL-Server-Anmeldung, die die ConnectWise-Datenbank lesen darf, und eine Firewallregel, die diese Installation dorthin lässt."
+          },
+          "addresses": "Das Quellsystem muss Verbindungen von diesen Adressen annehmen:",
+          "addressesNote": "Das sind die Adressen, von denen Importe derzeit ausgehen. Sie können sich nach einer Aktualisierung dieser Installation ändern; wird ein Kopiervorgang abgewiesen, geben Sie die in der Meldung genannte Adresse frei und versuchen es erneut.",
+          "addressesUnknown": "Diese Installation hat keine Adresse gemeldet, von der ihre Importe ausgehen. Erfragen Sie sie bei Ihrer Administration, bevor Sie Verbindungen im Quellsystem freigeben.",
+          "privateAllowed": "Diese Installation ist so konfiguriert, dass sie Quellsysteme in privaten Netzen ebenso erreicht wie öffentliche.",
+          "credentialNotice": "Die eingegebenen Anmeldedaten werden im Geheimnisspeicher dieses Kontos verschlüsselt abgelegt und nur von dem Import gelesen, der sie verwendet. Sie bleiben gespeichert, bis Sie die Verbindung entfernen – das geht unten unter „Gespeicherte Verbindungen“.",
+          "readOnlyAdvice": "Verwenden Sie im Quellsystem ein Konto, das nur lesen darf, und entziehen Sie ihm die Rechte dort jederzeit.",
+          "optional": "(optional)",
+          "submit": "Verbinden und fortfahren",
+          "connecting": "Verbindung wird aufgebaut…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-Adresse",
+            "baseUrlHelp": "Lassen Sie den Wert unverändert, sofern N-able Ihnen keine andere OData-Adresse genannt hat.",
+            "apiKey": "API-Schlüssel",
+            "apiKeyHelp": "Von einem MSP-Manager-Benutzer, dessen Rolle Daten über die öffentliche API lesen darf. Geben Sie entweder diesen Schlüssel oder Benutzername und Kennwort an.",
+            "username": "Benutzername",
+            "password": "Kennwort"
+          },
+          "connectwise": {
+            "host": "Serveradresse",
+            "hostHelp": "Der Hostname der SQL-Server-Instanz, auf der die ConnectWise-Datenbank liegt.",
+            "port": "Port",
+            "database": "Datenbankname",
+            "databaseHelp": "Die ConnectWise-Manage-Datenbank, meist cwwebapp_<Firma>.",
+            "username": "Anmeldename",
+            "password": "Kennwort",
+            "encryption": "Verschlüsselung",
+            "encryptionHelp": "Cloud-Instanzen benötigen „Streng“; wählen Sie „Verhandelt“ nur, wenn „Streng“ abgelehnt wird.",
+            "encryptionStrict": "Streng (TDS 8.0)",
+            "encryptionMandatory": "Verhandelt",
+            "trustServerCertificate": "Zertifikat akzeptieren, das dieser Server nicht nachweisen kann",
+            "trustServerCertificateHelp": "Lassen Sie dies aus, sofern die Datenbank kein Zertifikat ohne Signatur einer Zertifizierungsstelle verwendet. Die Verbindung bleibt in beiden Fällen verschlüsselt, ein nicht verifiziertes Zertifikat kann jedoch nicht belegen, welcher Server geantwortet hat."
+          }
+        },
+        "section": {
+          "title": "Kopieren von {{source}}",
+          "connecting": "Verbindung zum Quellsystem wird aufgebaut und der Bestand gezählt. Diese Ansicht wird automatisch aktualisiert.",
+          "pulling": "Datensätze werden vom Quellsystem kopiert. Diese Ansicht wird automatisch aktualisiert, und der Vorgang läuft weiter, wenn Sie die Seite schließen.",
+          "reviewBody": "Wählen Sie aus, was übernommen werden soll, und starten Sie dann das Kopieren. Vorher wird nichts aus dem Quellsystem kopiert.",
+          "recordBody": "Was dieser Import aus dem Quellsystem kopiert hat.",
+          "finishedAt": "Abgeschlossen {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Daten",
+          "atSource": "Im Quellsystem",
+          "selected": "Ausgewählt",
+          "received": "Empfangen",
+          "state": "Status",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wartet",
+          "pulling": "Wird kopiert",
+          "stored": "Kopiert",
+          "failed": "Fehlgeschlagen"
+        },
+        "options": {
+          "sinceLabel": "Nur Datensätze, die sich seit diesem Datum geändert haben",
+          "sinceHelp": "Leer lassen, um alles zu übernehmen. Kunden, Standorte, Kontakte und Assets werden immer vollständig übernommen, damit kein Ticket ohne sie ankommt.",
+          "boardsLabel": "Auszulassende Boards",
+          "boardOption": "{{board}} ({{count}} Tickets)",
+          "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
+          "since": "Datensätze mit Änderung ab {{date}}",
+          "sinceNone": "Alles, was das Quellsystem enthält",
+          "excluded": "Ausgelassene Boards: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
+          "package": "Insgesamt {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
+          "advice": "Wählen Sie ein späteres Datum oder lassen Sie weitere Boards aus, damit die Auswahl unter der Grenze liegt.",
+          "adviceSince": "Wählen Sie ein späteres Datum, damit die Auswahl unter der Grenze liegt.",
+          "adviceBoards": "Lassen Sie weitere Boards aus, damit die Auswahl unter der Grenze liegt.",
+          "adviceFixed": "Diese Datensätze werden immer vollständig übernommen, daher kann keine Option hier sie verkleinern. Diese Quelle lässt sich noch nicht in einem Durchgang importieren: Brechen Sie diesen Import ab und fragen Sie den Alga-Support, wie er sich in Etappen übernehmen lässt.",
+          "unknown": "{{feed}}: die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
+          "unknownPackage": "Die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
+          "unknownAdvice": "Sie können die Kopie starten. Kommen mehr Datensätze als die Grenze an, lehnt die Konvertierung sie ab und es wird nichts importiert; eine engere Auswahl ist daher sicherer."
+        },
+        "unreadable": "Folgendes konnte mit dieser Verbindung nicht gelesen werden: {{feeds}}",
+        "failedFrom": "Der Versuch kam von der Adresse {{address}}. Geben Sie diese Adresse im Quellsystem frei und versuchen Sie es erneut.",
+        "actions": {
+          "start": "Kopieren starten",
+          "starting": "Wird gestartet…",
+          "recount": "Zahlen aktualisieren",
+          "recounting": "Wird gezählt…",
+          "cancel": "Diesen Import abbrechen",
+          "retry": "Erneut versuchen",
+          "retrying": "Wird gestartet…",
+          "pullAgain": "Erneut abrufen",
+          "remove": "Entfernen"
+        },
+        "files": {
+          "title": "Dateien, die dieser Import liest",
+          "download": "Herunterladen",
+          "size": "{{kilobytes}} KB"
+        },
+        "connections": {
+          "title": "Gespeicherte Verbindungen",
+          "description": "Verbindungen zu Quellsystemen, aus denen Sie erneut importieren können. Ihre Anmeldedaten bleiben verschlüsselt im Geheimnisspeicher dieses Kontos, bis Sie die Verbindung hier entfernen.",
+          "columns": {
+            "name": "Name",
+            "source": "Quelle",
+            "details": "Verbindung",
+            "createdBy": "Hinzugefügt von",
+            "lastUsed": "Zuletzt verwendet",
+            "actions": "Aktionen"
+          },
+          "never": "Nie",
+          "creatorUnknown": "Kein Benutzer mehr",
+          "on": "Ein",
+          "off": "Aus",
+          "inUse": "Ein Import verwendet diese Verbindung."
+        },
+        "trustedCertificate": "Diese Verbindung akzeptiert ein Zertifikat, dessen Zugehörigkeit das Quellsystem nicht nachweisen kann. Die Daten sind weiterhin verschlüsselt unterwegs, es ist aber nicht bestätigt, welcher Server geantwortet hat."
+      },
+      "snipeIt": {
+        "instructions": "Verbinden Sie sich schreibgeschützt mit der Snipe-IT-API, um Unternehmen, Standorte, Benutzer, Kategorien, Hersteller, Modelle, Statusbezeichnungen, Lieferanten, Hardware mit benutzerdefinierten Feldern, offene Ausgaben, den Ausgabeverlauf, Lizenzen mit Plätzen, Zubehör, Verbrauchsmaterialien und Komponenten abzurufen — oder laden Sie mit alga-migrate snipeit pull gespeicherte JSON-Dateien hoch.",
+        "modeLabel": "Importmethode",
+        "modeApi": "Mit Snipe-IT-API verbinden (schreibgeschützt)",
+        "modeFiles": "Abgerufene Snipe-IT-JSON-Dateien hochladen",
+        "baseUrlLabel": "Snipe-IT-Basis-URL",
+        "apiTokenLabel": "API-Token",
+        "tokenSecurityHint": "Wird einmalig für schreibgeschützte GET-Anfragen bei diesem Abruf verwendet. Wird niemals gespeichert, protokolliert oder im Migrationspaket abgelegt.",
+        "accountHelp": "Behalten Sie bei erneuten Importen derselben Snipe-IT-Instanz denselben Schlüssel bei, damit abgeglichene Assets ihre Quellidentität behalten.",
+        "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen werden mit ihren Platzinhabern importiert; Zubehör, Verbrauchsmaterialien und Komponenten werden als Bestand in je einem Lagerort pro Snipe-IT-Standort importiert. Produktschlüssel werden nie abgerufen.",
+        "pulling": "Abruf von Snipe-IT…",
+        "connectSubmit": "Abrufen & Import starten"
       }
     },
     "jobDetails": {
@@ -3145,7 +3622,6 @@
       "entityFallback": "diese Rolle"
     },
     "adminDeleteDisabled": "Administratorrollen können nicht gelöscht werden, da sie Systemrollen sind",
-    "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
     "errors": {
       "createFailed": "Rolle konnte nicht erstellt werden",
       "updateFailed": "Rolle konnte nicht aktualisiert werden",
@@ -3597,7 +4073,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Berechtigungen der Administratorrolle können nicht geändert werden",
-      "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
       "permissionsUpdated": "Berechtigungen erfolgreich aktualisiert"
     },
     "title": "Berechtigungen verwalten",
@@ -4418,10 +4893,10 @@
       "missingFieldNamed": "Erforderliches Feld der Benutzerrolle fehlt: {{field}}.",
       "nameRequired": "Rollenname ist erforderlich.",
       "builtInRename": "Integrierte Rollen können nicht umbenannt werden.",
-      "seatRoleLocked": "Die Rolle „Seat Technician“ wird über Co-Managed-Plätze verwaltet und kann nicht geändert werden.",
       "duplicateName": "Eine Rolle mit dem Namen „{{name}}“ existiert für dieses Portal bereits.",
       "lastMspAdmin": "Ein Mandant muss mindestens einen aktiven MSP-Admin-Benutzer behalten.",
-      "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese."
+      "lastRole": "Ein Benutzer muss mindestens eine Rolle behalten. Weisen Sie zuerst eine andere Rolle zu und entfernen Sie dann diese.",
+      "managedRole": "Diese Rolle wird von Co-managed IT verwaltet und kann hier nicht geändert werden."
     },
     "secrets": {
       "tenantContextMissing": "Der Mandantenkontext fehlt. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -4919,6 +5394,52 @@
       "noPrefixes": "Noch keine Kundenpräfixe.",
       "openMenu": "Menü öffnen",
       "inactive": "Inaktiv"
+    },
+    "checkout": {
+      "title": "Ausleih-Einstellungen",
+      "description": "Standard-Rückgabefristen, Inhaber-Benachrichtigungen und die versionierte Übernahmevereinbarung für Asset-Ausleihen konfigurieren.",
+      "loadFailed": "Ausleih-Einstellungen für Assets konnten nicht geladen werden.",
+      "saveFailed": "Ausleih-Einstellungen für Assets konnten nicht gespeichert werden.",
+      "saved": "Ausleih-Einstellungen gespeichert",
+      "readOnly": "Sie können Ausleih-Einstellungen anzeigen. Für Änderungen ist die Berechtigung zum Aktualisieren der Systemeinstellungen erforderlich.",
+      "defaultPeriodLabel": "Standard-Ausleihdauer (Tage)",
+      "defaultPeriodPlaceholder": "Unbefristet",
+      "defaultPeriodHelp": "Leer lassen für unbefristete Ausleihen ohne Standard-Rückgabedatum.",
+      "reminderLeadLabel": "Vorlaufzeit für Erinnerungen (Tage vor Fälligkeit)",
+      "reminderLeadPlaceholder": "Deaktiviert",
+      "reminderLeadHelp": "Rückgabe-Erinnerungen so viele Tage vor dem Fälligkeitsdatum senden. Leer lassen, um Erinnerungen zu deaktivieren.",
+      "defaultRequiresAcceptanceLabel": "Standardmäßig „Bestätigung erforderlich“",
+      "defaultRequiresAcceptanceHelp": "Wenn aktiviert, erfordern neue Ausleihen standardmäßig eine Zustimmung des Inhabers zur Vereinbarung.",
+      "emailOnCheckoutLabel": "Inhaber bei Ausleihe per E-Mail benachrichtigen",
+      "emailOnCheckoutHelp": "Eine Bestätigungs-E-Mail an Kontakte und Mitarbeiter senden, wenn ein Artikel ausgeliehen wird.",
+      "emailOnCheckinLabel": "Inhaber bei Rückgabe per E-Mail benachrichtigen",
+      "emailOnCheckinHelp": "Eine Bestätigungs-E-Mail an Kontakte und Mitarbeiter senden, wenn ein Artikel zurückgegeben wird.",
+      "notifyEffectiveHolderLabel": "Effektiven Inhaber benachrichtigen",
+      "notifyEffectiveHolderHelp": "Gilt für Artikel, die einem Asset oder Standort zugeordnet sind: auch den ermittelten effektiven Kontakt benachrichtigen, falls vorhanden.",
+      "agreementTextLabel": "Text der Übernahmevereinbarung",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Aktualisiert am {{date}}",
+      "agreementTextPlaceholder": "Geben Sie den Vereinbarungstext ein, der Inhabern bei erforderlicher Bestätigung angezeigt wird...",
+      "agreementTextHelp": "Durch Bearbeiten des Textes wird die Version erhöht. Jede Bestätigungsanfrage speichert die genaue angezeigte Version und Formulierung.",
+      "validation": {
+        "defaultPeriodRange": "Die Standard-Ausleihdauer muss eine ganze Zahl zwischen 1 und 3650 Tagen sein oder leer bleiben.",
+        "reminderLeadRange": "Die Vorlaufzeit für Erinnerungen muss eine ganze Zahl zwischen 1 und 365 Tagen sein oder leer bleiben.",
+        "agreementTooLong": "Der Text der Übernahmevereinbarung darf 50.000 Zeichen nicht überschreiten."
+      },
+      "errors": {
+        "readDenied": "Zugriff verweigert: Ausleih-Einstellungen für Assets können nicht angezeigt werden",
+        "updateDenied": "Zugriff verweigert: Ausleih-Einstellungen für Assets können nicht aktualisiert werden"
+      }
     }
+  },
+  "managedRole": {
+    "badge": "Verwaltet von Co-managed IT",
+    "readOnlyNotice": "Alga verwaltet diese Rolle. Name, Berechtigungen und Mitglieder können hier nicht geändert werden.",
+    "scopeHint": "Um zu ändern, auf welche Boards und Projekte ein Techniker zugreifen kann, bearbeiten Sie die Co-Managed-Vereinbarung des Kunden.",
+    "openArrangement": "Co-managed IT öffnen",
+    "permissionsLocked": "Die Berechtigungen von {{role}} werden von Co-managed IT verwaltet und können hier nicht geändert werden.",
+    "viewDetails": "Berechtigungen anzeigen",
+    "detailsTitle": "{{role}} (schreibgeschützt)",
+    "assignedHint": "Über einen Co-Managed-Platz zugewiesen. Zugriffsänderungen erfolgen in der Vereinbarung des Kunden."
   }
 }

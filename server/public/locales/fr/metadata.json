@@ -241,7 +241,10 @@
       "settings": {
         "title": "Paramètres des enquêtes"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Formulaire de réponse à l'enquête"
+      }
     },
     "technicianDispatch": {
       "title": "Répartition des techniciens"
@@ -362,6 +365,10 @@
       "audits": {
         "title": "Audits de site",
         "detailTitle": "Audit de site"
+      },
+      "licenses": {
+        "title": "Licences",
+        "detailTitle": "Licence"
       }
     },
     "chat": {

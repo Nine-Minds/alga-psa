@@ -227,6 +227,10 @@
       "audits": {
         "title": "⟦Şīŧḗ ȧŭḓīŧş⟧",
         "detailTitle": "⟦Şīŧḗ ȧŭḓīŧ⟧"
+      },
+      "licenses": {
+        "title": "⟦Ŀīƈḗƞşḗş⟧",
+        "detailTitle": "⟦Ŀīƈḗƞşḗ⟧"
       }
     },
     "billing": {
@@ -516,7 +520,10 @@
       "settings": {
         "title": "⟦Şŭřṽḗẏ Şḗŧŧīƞɠş⟧"
       },
-      "title": "⟦Şŭřṽḗẏş⟧"
+      "title": "⟦Şŭřṽḗẏş⟧",
+      "formBuilder": {
+        "title": "⟦Şŭřṽḗẏ řḗşƥȯƞşḗ ƒȯřḿ⟧"
+      }
     },
     "technicianDispatch": {
       "title": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧"
