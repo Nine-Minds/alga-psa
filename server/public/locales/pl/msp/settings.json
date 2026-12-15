@@ -2754,7 +2754,7 @@
         "preflightedAt": "Kontrolę wstępną przeprowadzono {{timestamp}}",
         "downloadCsv": "Pobierz CSV",
         "downloadPrices": "Pobierz cennik w formacie CSV",
-        "downloadExclusions": "Pobierz listę wykluczonych plików CSV",
+        "downloadExclusions": "Pobierz listę wykluczonych plików w formacie CSV",
         "downloadJson": "Pobierz JSON",
         "columns": {
           "entity": "Encja",
@@ -3102,7 +3102,7 @@
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
         "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane. Możesz też dołączyć ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Users nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
+        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
@@ -3338,8 +3338,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
-        "CATALOG_PRICES_DEFERRED": "Pobierz ceny i zaimportuj je w cennikach, aby sprawdzić datę obowiązywania. Ta migracja pomija zmiany cen.",
-        "ATTACHMENT_FILES_EXCLUDED": "Załączniki zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
+        "CATALOG_PRICES_DEFERRED": "Pobierz przygotowane ceny i zaimportuj je w cennikach, aby sprawdzić ich datę wejścia w życie. Ta migracja pomija zmiany cen.",
+        "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Wpisy czasu bez przypisanego aktywnego użytkownika MSP zostaną pominięte.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Umowy są importowane jako nieaktywne wersje robocze i wymagają ręcznej aktywacji.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
