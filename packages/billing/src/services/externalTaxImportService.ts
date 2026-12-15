@@ -1,6 +1,7 @@
 import { v4 as uuid4 } from 'uuid';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { guardAlgaPayDelegatedInvoiceMutationInTx } from './algapay/delegationMutationGuard';
 import { IExternalTaxImport, TaxSource } from '@alga-psa/types';
 import {
   AccountingExportAdapter,
@@ -259,14 +260,58 @@ export class ExternalTaxImportService {
       const newTax = Number(newTotalsRow?.tax ?? 0);
       const newTotal = newSubtotal + newTax;
 
-      await db.table('invoices')
-        .where({ invoice_id: invoiceId })
-        .update({
-          subtotal: newSubtotal,
-          tax: newTax,
-          total_amount: newTotal,
-          updated_at: knex.fn.now()
-        });
+      const taxUpdateBlocked = await withTransaction(knex, async (trx) => {
+        const lockedInvoice = await tenantDb(trx, tenant)
+          .table('invoices')
+          .where({ invoice_id: invoiceId })
+          .select('invoice_id', 'status', 'credit_applied')
+          .forUpdate()
+          .first();
+
+        if (lockedInvoice && lockedInvoice.status !== 'draft') {
+          const paidRow = await tenantDb(trx, tenant)
+            .table('invoice_payments')
+            .where({ invoice_id: invoiceId })
+            .sum('amount as total')
+            .first();
+          const guard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+            trx,
+            tenant,
+            invoiceId,
+            mutationKind: 'tax_source_change',
+            totalAmount: newTotal,
+            creditApplied: Number(lockedInvoice.credit_applied ?? 0),
+            totalPaid: Number(paidRow?.total ?? 0),
+            actorUserId: userId ?? null,
+          });
+          if (!guard.allowed) {
+            return guard.message;
+          }
+        }
+
+        await tenantDb(trx, tenant)
+          .table('invoices')
+          .where({ invoice_id: invoiceId })
+          .update({
+            subtotal: newSubtotal,
+            tax: newTax,
+            total_amount: newTotal,
+            updated_at: trx.fn.now(),
+          });
+        return null;
+      });
+
+      if (taxUpdateBlocked) {
+        return {
+          success: false,
+          invoiceId,
+          originalTax,
+          importedTax: fetchResult.invoice.totalTax,
+          difference: fetchResult.invoice.totalTax - originalTax,
+          chargesUpdated: importResult.chargesUpdated,
+          error: taxUpdateBlocked,
+        };
+      }
 
       // 10. Record the import
       const importId = uuid4();

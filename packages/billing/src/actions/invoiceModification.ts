@@ -78,6 +78,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import { recordAlgaPayFinalizationIntentInTx } from '../services/algapay/invoicePublishService';
+import { guardAlgaPayDelegatedInvoiceMutationInTx } from '../services/algapay/delegationMutationGuard';
 import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
@@ -825,6 +826,18 @@ async function assertInvoiceEditableUnderLock(
   const { invoice, capability } = await inspectInvoiceEditable(conn, tenant, invoiceId, {
     forUpdate: true,
   });
+
+  if (invoice && invoice.status !== 'draft') {
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: conn as Knex.Transaction,
+      tenant,
+      invoiceId,
+      mutationKind: 'manual_item_edit',
+    });
+    if (!algapayGuard.allowed) {
+      throw expectedInvoiceActionError(algapayGuard.message);
+    }
+  }
 
   if (!invoice || !capability.editable) {
     throw expectedInvoiceActionError(capability.reason ?? 'Invoice cannot be modified');
@@ -1766,6 +1779,22 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    // Single canonical AlgaPay delegation guard: blocks on active attempt reservation or
+    // paid/collection_pending remote state; for actively delegated invoices, queues pending
+    // withdrawal and blocks unfinalize until revocation confirms (returning commits the
+    // queued withdrawal while leaving the invoice finalized).
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'unfinalize',
+      actorUserId: user.user_id,
+    });
+    if (!algapayGuard.allowed) {
+      expectedError = actionError(algapayGuard.message);
       return;
     }
 
@@ -2782,6 +2811,16 @@ export async function deleteInvoiceWithKnex(
     if (!invoice) {
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
+    }
+    const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'hard_delete',
+      actorUserId: userId,
+    });
+    if (!algapayDeleteGuard.allowed) {
+      throw expectedInvoiceActionError(algapayDeleteGuard.message);
     }
     if (options.requireDraft) {
       if (invoice.finalized_at || invoice.status !== 'draft') {
