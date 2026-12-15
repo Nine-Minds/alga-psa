@@ -50,7 +50,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, BentoTileSkeleton, BentoCollapseEmptyTiles } from '@alga-psa/ui/components/bento/BentoTile';
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
-import { BentoTimelineTile } from './BentoTimelineTile';
+import { BentoTimelineTile, type AggregatedChildClientComment } from './BentoTimelineTile';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
 import { TimeLoggedSummary } from './TimeLoggedSummary';
@@ -145,6 +145,7 @@ export interface TicketBentoLayoutProps {
   scheduleRefreshKey?: number;
   // Timeline
   conversations: IComment[];
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   timelineRefreshKey: number | string;
@@ -1167,6 +1168,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
             conversations={props.conversations}
+            externalComments={props.externalComments}
             userMap={props.userMap}
             contactMap={props.contactMap}
             contactFirstName={props.contactInfo?.full_name?.split(' ')[0] ?? null}

@@ -241,17 +241,20 @@ export interface IEventPublisher {
    * durable inbound-email outbox publisher, which writes an outbox row inside
    * the commit transaction. Publishers without it use the after-commit default.
    */
-  publishResponseStateChanged?(payload: {
-    tenantId: string;
-    occurredAt: string;
-    ticketId: string;
-    userId: string | null;
-    previousResponseState: string | null;
-    newResponseState: string | null;
-    previousState: string | null;
-    newState: string | null;
-    trigger: 'comment' | 'manual' | 'close';
-  }): Promise<void>;
+  publishResponseStateChanged?(
+    payload: {
+      tenantId: string;
+      occurredAt: string;
+      ticketId: string;
+      userId: string | null;
+      previousResponseState: string | null;
+      newResponseState: string | null;
+      previousState: string | null;
+      newState: string | null;
+      trigger: 'comment' | 'manual' | 'close';
+    },
+    options?: { eventKey?: string }
+  ): Promise<void>;
 
   publishTicketAssigned(data: {
     tenantId: string;

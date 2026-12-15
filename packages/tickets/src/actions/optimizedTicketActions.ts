@@ -4183,6 +4183,17 @@ export async function addTicketCommentInTransaction(
 
     await reconcileCommentAttachments(trx, tenant, newComment.comment_id!, user.user_id);
 
+  // Bundle child→master reopen: a public reply on a bundled child can
+  // reopen the closed master when reopen_on_child_reply is set. Run before
+  // applyCommentResponseState so a freshly reopened sync_updates master
+  // transitions cleanly to awaiting_internal.
+  if (!isInternal && !isScheduled) {
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
+  }
+
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
     await applyCommentResponseState(trx, {
@@ -4208,17 +4219,6 @@ export async function addTicketCommentInTransaction(
       { status_id: requestedStatusAfterPosting.statusId },
       statusAfterPostingOptions ?? undefined,
     );
-  }
-
-  // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
-  if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
   }
 
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
@@ -4248,6 +4248,7 @@ export async function addTicketCommentInTransaction(
           },
           childTicketId: child.ticket_id,
           isResolution,
+          closesTicket: effectiveClosesTicket,
         });
       }
     }

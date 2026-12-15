@@ -1581,6 +1581,18 @@ export async function createCommentFromEmail(
         }
       }, tenant, trx, eventPublisher, analyticsTracker, userId);
 
+      // Reopen a closed bundle master before evaluating response-state rules so
+      // a freshly reopened sync_updates master transitions cleanly to awaiting_internal.
+      if (!result.is_internal && !commentData.opensTicket) {
+        const { maybeReopenBundleMasterFromChildReply } = await import('../../lib/tickets/bundleReopen');
+        await maybeReopenBundleMasterFromChildReply(
+          trx,
+          tenant,
+          commentData.ticket_id,
+          commentData.author_id ?? userId ?? null
+        );
+      }
+
       // Apply the shared response-state rules to the comment's final visibility.
       // The announcer writes to the durable outbox on inbound-email paths.
       if (normalizedAuthorType === 'client' || normalizedAuthorType === 'internal') {

@@ -844,6 +844,11 @@ export const addClientTicketComment = withAuth(async (
 
       let responseStateChanged = false;
       if (!isInternal) {
+        // Independent of the response-state tracking setting. Run before
+        // applyCommentResponseState so a freshly reopened master receives
+        // awaiting_internal in sync_updates mode.
+        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
+
         const { previousState, newState } = await applyCommentResponseState(trx, {
           tenant,
           ticketId,
@@ -852,9 +857,6 @@ export const addClientTicketComment = withAuth(async (
           userId,
         });
         responseStateChanged = newState !== previousState;
-
-        // Independent of the response-state tracking setting.
-        await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
       }
 
       // Publish comment added event
