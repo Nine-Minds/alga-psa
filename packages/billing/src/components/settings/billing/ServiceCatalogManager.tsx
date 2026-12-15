@@ -16,7 +16,7 @@ import { useRangeSelection } from '@alga-psa/ui/hooks';
 import toast from 'react-hot-toast';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 // Import new action and types
-import { getServices, updateService, updateServicePricing, deleteService, getServiceTypesForSelection, PaginatedServicesResponse, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '../../../actions/serviceActions';
+import { getServices, updateService, updateServicePricing, previewServicePriceRemoval, deleteService, getServiceTypesForSelection, PaginatedServicesResponse, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '../../../actions/serviceActions';
 import { getServiceContractUsage, applyServicePriceChange, type ServiceContractUsage } from '../../../actions/servicePriceRolloutActions';
 import PriceChangeRolloutDialog from './PriceChangeRolloutDialog';
 import RateReviewDialog from './RateReviewDialog';
@@ -61,6 +61,14 @@ const BILLING_METHOD_OPTION_VALUES = ['fixed', 'hourly', 'usage'] as const;
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
 
+// Sorting is server-side: the list is paginated, so a client-side sort would only
+// reorder the page in hand. Each entry is both a DataTable column id and a
+// getServices sort field; the remaining columns are rendered from client-side
+// lookups or per-page aggregates the server cannot order by, so they are declared
+// non-sortable rather than left to no-op.
+const SORTABLE_COLUMN_IDS = ['service_name', 'billing_method'] as const;
+type ServiceSortField = (typeof SORTABLE_COLUMN_IDS)[number];
+
 // Bulk activate/deactivate composes the single-item action, so the selection is
 // issued in small batches instead of one request per row all at once.
 const BULK_CHUNK_SIZE = 10;
@@ -91,6 +99,8 @@ const ServiceCatalogManager: React.FC = () => {
   const [selectedBillingMethod, setSelectedBillingMethod] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [searchInputValue, setSearchInputValue] = useState('');
+  const [sortBy, setSortBy] = useState<ServiceSortField>('service_name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   // State for tax rates - Use full ITaxRate
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
@@ -117,6 +127,9 @@ const ServiceCatalogManager: React.FC = () => {
     service: IService;
     prices: Array<{ currency_code: string; rate: number }>;
   } | null>(null);
+  // Removing a currency changes the effective rows but preserves history and book ownership.
+  const [pendingRemoval, setPendingRemoval] = useState<{ retired: number; cleared: number; priceBookNames: string[]; preservedHistoricalCount: number; preservedPublishedBookCount: number } | null>(null);
+  const removalConfirmedRef = useRef(false);
   const [isRateReviewOpen, setIsRateReviewOpen] = useState(false);
   // Entry point B (plan §3.2): "used on N contracts" per catalog service, and
   // the read-only dialog it opens with no pending price change.
@@ -181,6 +194,7 @@ const ServiceCatalogManager: React.FC = () => {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const latestRequestRef = useRef(0);
   const isInitialMountRef = useRef(true);
+  const isInitialSortRef = useRef(true);
   const serviceToDeleteName = useMemo(() => {
     if (!serviceToDelete) {
       return t('serviceCatalog.table.thisService', { defaultValue: 'this service' });
@@ -210,6 +224,17 @@ const ServiceCatalogManager: React.FC = () => {
     clearSelection();
     fetchServices(false);
   }, [selectedServiceType, selectedBillingMethod, searchTerm]);
+
+  // Reordering keeps the operator on the page they are reading: the row count is
+  // unchanged, so page 2 of the new order is still a page of results.
+  useEffect(() => {
+    if (isInitialSortRef.current) {
+      isInitialSortRef.current = false;
+      return;
+    }
+    clearSelection();
+    fetchServices(true);
+  }, [sortBy, sortDirection]);
 
   useEffect(() => {
     fetchServices(false); // Initial fetch starts at page 1
@@ -314,8 +339,8 @@ const ServiceCatalogManager: React.FC = () => {
         billing_method: selectedBillingMethod === 'all'
           ? undefined
           : selectedBillingMethod as 'fixed' | 'hourly' | 'usage',
-        sort: 'service_name',
-        order: 'asc',
+        sort: sortBy,
+        order: sortDirection,
       });
       if (requestId !== latestRequestRef.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
@@ -421,6 +446,19 @@ const ServiceCatalogManager: React.FC = () => {
     const effectivePrices = prices.map((price, index) =>
       index === 0 ? { ...price, rate: newRateCents } : price,
     );
+
+    // A save that drops a currency retires its current row and clears ordinary
+    // future rows, while preserving earlier history and scheduled price books.
+    // Confirm with the same counts the save operation will apply.
+    if (removalConfirmedRef.current) {
+      removalConfirmedRef.current = false;
+    } else {
+      const removal = await previewServicePriceRemoval(service.service_id, effectivePrices.map((price) => price.currency_code));
+      if ('removedCount' in removal && removal.removedCount > 0) {
+        setPendingRemoval({ retired: removal.currentRetiredCount, cleared: removal.ordinaryFutureClearedCount, priceBookNames: removal.priceBookNames, preservedHistoricalCount: removal.preservedHistoricalCount, preservedPublishedBookCount: removal.preservedPublishedBookCount });
+        return;
+      }
+    }
 
     // A changed rate on a service that is on at least one contract opens the
     // rollout dialog so the operator can choose when it takes effect.
@@ -623,6 +661,12 @@ const ServiceCatalogManager: React.FC = () => {
     setCurrentPage(1);
     clearSelection();
   }, [clearSelection]);
+
+  const handleSortChange = useCallback((field: string, direction: 'asc' | 'desc') => {
+    if (!SORTABLE_COLUMN_IDS.includes(field as ServiceSortField)) return;
+    setSortBy(field as ServiceSortField);
+    setSortDirection(direction);
+  }, []);
 
   const handleSelectAllVisible = (checked: boolean) => {
     setSelectedServiceIds(checked ? new Set(visibleServiceIds) : new Set());
@@ -829,6 +873,8 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service Type' }),
         dataIndex: 'service_type_name', // Use the service_type_name field that comes from the join
+        // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
+        sortable: false,
         render: (value, record) => {
           const type = allServiceTypes.find(t => t.id === record.custom_service_type_id);
           return type?.name || value || t('common.notAvailable', { defaultValue: 'N/A' });
@@ -853,6 +899,8 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.pricing', { defaultValue: 'Pricing' }),
         dataIndex: 'prices',
+        // Multi-currency: the displayed primary rate is not one orderable column.
+        sortable: false,
         render: (prices: IServicePrice[] | undefined, record) => {
           const scheduled = record.scheduled_prices ?? [];
           let primaryDisplay: React.ReactNode;
@@ -898,6 +946,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.unit', { defaultValue: 'Unit' }),
         dataIndex: 'unit_of_measure',
+        sortable: false,
         render: (value, record) =>
           record.billing_method === 'usage'
             ? value || t('common.notAvailable', { defaultValue: 'N/A' })
@@ -907,6 +956,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax Rate' }),
         dataIndex: 'tax_rate_id', // Use the new field from the DB
+        sortable: false,
         render: (tax_rate_id) => {
           if (!tax_rate_id) return t('serviceCatalog.table.nonTaxable', { defaultValue: 'Non-Taxable' });
           const rate = taxRates.find(r => r.tax_rate_id === tax_rate_id);
@@ -928,6 +978,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.contractUsage', { defaultValue: 'Contracts' }),
         dataIndex: 'contract_usage',
+        sortable: false,
         render: (_value, record, index) => {
           const serviceId = record.service_id;
           const count = serviceId ? usageByService[serviceId]?.contractCount : undefined;
@@ -977,6 +1028,7 @@ const ServiceCatalogManager: React.FC = () => {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
       width: '5%',
+      sortable: false,
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -1147,6 +1199,10 @@ const ServiceCatalogManager: React.FC = () => {
                 totalItems={totalCount} // Pass total count for server-side pagination
                 onPageChange={handlePageChange}
                 onItemsPerPageChange={handlePageSizeChange}
+                manualSorting={true}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
+                onSortChange={handleSortChange}
                 rowClassName={(record: IService) =>
                   record.service_id && selectedServiceIds.has(record.service_id)
                     ? 'bg-table-selected'
@@ -1216,6 +1272,27 @@ const ServiceCatalogManager: React.FC = () => {
         ]}
         onClear={clearSelection}
         clearLabel={t('serviceCatalog.bulk.clear', { defaultValue: 'Clear' })}
+      />
+      <ConfirmationDialog
+        id="service-catalog-remove-prices-dialog"
+        isOpen={pendingRemoval !== null}
+        onClose={() => setPendingRemoval(null)}
+        onConfirm={async () => {
+          removalConfirmedRef.current = true;
+          setPendingRemoval(null);
+          await handleUpdateService();
+        }}
+        title={t('serviceCatalog.removePrices.title', { defaultValue: 'Retire current prices' })}
+        message={t('serviceCatalog.removePrices.message', {
+          defaultValue: 'This retires {{retired}} current price row(s), retains {{history}} earlier historical row(s), clears {{cleared}} ordinary future price row(s), and preserves {{bookRows}} future published price book row(s){{books}}.',
+          retired: pendingRemoval?.retired ?? 0,
+          cleared: pendingRemoval?.cleared ?? 0,
+          history: pendingRemoval?.preservedHistoricalCount ?? 0,
+          bookRows: pendingRemoval?.preservedPublishedBookCount ?? 0,
+          books: pendingRemoval?.priceBookNames.length ? ` (${pendingRemoval.priceBookNames.join(', ')})` : '',
+        })}
+        confirmLabel={t('serviceCatalog.removePrices.confirm', { defaultValue: 'Remove prices' })}
+        cancelLabel={t('serviceCatalog.actions.cancel', { defaultValue: 'Cancel' })}
       />
       <ConfirmationDialog
         id="service-catalog-bulk-delete-dialog"

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
-import { dateOnlySchema, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
+import { dateOnlySchema, withWorkflowExplicitChoice, withWorkflowNotFoundPolicy, withWorkflowPicker } from '@alga-psa/event-schemas';
 import {
   createAssetReadContext, isAssetActionAllowed, type AssetAuthorizationAction,
 } from '@alga-psa/authorization/assetReadAuthorization';
@@ -16,6 +16,8 @@ import {
   type MaintenanceScheduleRow,
 } from '../../../../services/assets/maintenanceLifecycle';
 import { createTicketWithSideEffects } from '../../../../services/tickets/createTicketWithSideEffects';
+import { findBoardFieldProblems, translateStandardCategoryForBoard } from '../../../../lib/tickets/boardFieldRules';
+import { findActiveClientContactId, findValidClientDefaultContactId } from '../../../../models/clientDefaultContact';
 import {
   uuidSchema, isoDateTimeSchema, withTenantTransaction, requirePermission,
   writeRunAudit, throwActionError, rethrowAsStandardError, type TenantTxContext,
@@ -153,13 +155,29 @@ export function registerAssetMaintenanceActions(): void {
       description: z.string().default(''),
       board_id: withWorkflowPicker(uuidSchema, 'Board id', 'board'),
       status_id: withWorkflowPicker(uuidSchema, 'Open ticket status id', 'ticket-status', ['board_id']),
-      priority_id: withWorkflowPicker(uuidSchema, 'Priority id', 'ticket-priority'),
+      priority_id: withWorkflowPicker(uuidSchema, 'Priority id', 'ticket-priority', ['board_id']),
       category_id: withWorkflowPicker(
         uuidSchema.optional(),
         'Optional ticket category or subcategory id (like the ticket UI category dropdown; must belong to the selected board)',
         'ticket-category-any',
         ['board_id']
       ),
+      contact_id: withWorkflowPicker(
+        uuidSchema.nullable().optional(),
+        "Optional contact id (must be an active contact of the asset's client)",
+        'contact'
+      ),
+      use_client_default_contact: z.boolean().default(false)
+        .describe("Use the asset client's default contact when no contact is set (skipped when the client has none)"),
+      notify: z.object({
+        internal: z.boolean().default(true)
+          .describe('Notify the assignee or dispatch team (in-app and email) that the ticket was created'),
+        contact: withWorkflowExplicitChoice(
+          z.boolean().default(false),
+          'Email and notify the customer that the ticket was created',
+          'Should the customer be told this ticket was created?'
+        ),
+      }).optional().describe('Who is notified that this ticket was created. Absent, the customer is not notified and internal notifications are sent.'),
     }),
     outputSchema: z.object({
       occurrence_id: uuidSchema, schedule_id: uuidSchema, asset_id: uuidSchema,
@@ -188,28 +206,50 @@ export function registerAssetMaintenanceActions(): void {
       if (schedule.asset_id !== occurrence.asset_id) throw new Error('Maintenance occurrence does not belong to its schedule asset');
       const asset = await db.table('assets').where({ asset_id: occurrence.asset_id }).first<{ client_id: string | null }>();
       if (!asset?.client_id) throw new Error('Maintenance asset must belong to a client before creating a ticket');
+      let contactId: string | null = null;
+      if (input.contact_id) {
+        contactId = await findActiveClientContactId(tx.trx, tx.tenantId, asset.client_id, input.contact_id);
+        if (!contactId) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: "contact_id must be an active contact of the asset's client" });
+      } else if (input.use_client_default_contact) {
+        contactId = await findValidClientDefaultContactId(tx.trx, tx.tenantId, asset.client_id);
+      }
       const status = await db.table('statuses').where({
         status_id: input.status_id, status_type: 'ticket', board_id: input.board_id, is_closed: false,
       }).first();
       if (!status) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'status_id must be an open ticket status on the selected board' });
-      const priority = await db.table('priorities').where({ priority_id: input.priority_id, item_type: 'ticket' }).first();
-      if (!priority) throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Invalid ticket priority_id' });
+      // R3/R6: the action has a caller who sees the error, so a priority of the family the board
+      // does not use is refused rather than replaced.
+      const priorityProblems = await findBoardFieldProblems(tx.trx, tx.tenantId, {
+        boardId: input.board_id,
+        priorityId: input.priority_id,
+      });
+      if (priorityProblems.length > 0) {
+        throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: `Invalid ticket priority_id: ${priorityProblems[0].message}` });
+      }
       // One field takes either a primary category or one of its subcategories, like the ticket UI
       // dropdown. A subcategory stores as category_id = its parent + subcategory_id = itself.
       let categoryId: string | undefined;
       let subcategoryId: string | undefined;
       if (input.category_id) {
-        const category = await db.table('categories').where({ category_id: input.category_id })
+        // A caller holding another ITIL board's copy of a standard category means this standard
+        // category (R2), so it is translated to the selected board's copy before being checked.
+        const translated = await translateStandardCategoryForBoard(tx.trx, tx.tenantId, input.category_id, input.board_id);
+        const selectedId = translated ?? input.category_id;
+        const category = await db.table('categories').where({ category_id: selectedId })
           .first<{ category_id: string; board_id: string | null; parent_category: string | null }>();
-        // Board-less categories are tenant-global; otherwise the category must live on the selected board.
-        if (!category || (category.board_id && category.board_id !== input.board_id)) {
+        if (!category) {
           throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'category_id must exist and belong to the selected board' });
         }
+        // R2 through the shared rules module: the category is the board's, the subcategory its child.
+        const problems = await findBoardFieldProblems(tx.trx, tx.tenantId, {
+          boardId: input.board_id,
+          categoryId: category.parent_category ?? category.category_id,
+          subcategoryId: category.parent_category ? category.category_id : null,
+        });
+        if (problems.length > 0) {
+          throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: `category_id must exist and belong to the selected board: ${problems[0].message}` });
+        }
         if (category.parent_category) {
-          const parent = await db.table('categories').where({ category_id: category.parent_category }).first();
-          if (!parent) {
-            throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'category_id subcategory has no parent category' });
-          }
           categoryId = category.parent_category;
           subcategoryId = category.category_id;
         } else {
@@ -220,11 +260,14 @@ export function registerAssetMaintenanceActions(): void {
         actor: { type: 'workflow', userId: tx.actorUserId, runId: ctx.runId, workflowId: tx.workflowId, lineage: tx.lineage },
         ticket: {
           title: input.title ?? schedule.schedule_name, description: input.description,
-          client_id: asset.client_id, board_id: input.board_id, status_id: input.status_id,
+          client_id: asset.client_id, contact_id: contactId ?? undefined, board_id: input.board_id, status_id: input.status_id,
           priority_id: input.priority_id, category_id: categoryId, subcategory_id: subcategoryId, source: 'workflow',
         },
         assetIds: [occurrence.asset_id],
-        notificationSuppression: { suppressContactNotifications: true, suppressInternalNotifications: false },
+        notificationSuppression: {
+          suppressContactNotifications: input.notify?.contact !== true,
+          suppressInternalNotifications: input.notify?.internal === false,
+        },
       });
       await linkMaintenanceOccurrenceTicket(tx.trx, tx.tenantId, tx.actorUserId, occurrence.occurrence_id, ticket.ticketId);
       await audit(ctx, tx, 'assets.create_maintenance_ticket', { ...identity, ticket_id: ticket.ticketId });

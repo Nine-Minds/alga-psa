@@ -6,10 +6,6 @@ import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '@ee/lib/testing/db-test-utils';
 import { writeScimAudit } from '@ee/lib/scim/audit';
 
-// audit_logs carries a BEFORE INSERT trigger (set_tenant_on_audit_log_insert)
-// that reads app.current_tenant with no fallback. Ordinary request connections
-// never set that GUC, so a bare insert raised 42704 and aborted the enclosing
-// transaction — which is what made every SCIM admin mutation return HTTP 500.
 describe('SCIM audit writes', () => {
   let db: Knex;
 
@@ -61,49 +57,26 @@ describe('SCIM audit writes', () => {
     }
   });
 
-  it('leaves the GUC unset outside the transaction that set it', async () => {
-    const trx = await db.transaction();
-    try {
-      const tenant = await anyTenant(trx);
-      await writeScimAudit(trx, tenant, randomUUID(), 'scim_enabled', randomUUID(), {});
-    } finally {
-      await trx.rollback();
-    }
-
-    // set_config(..., is_local = true) must not survive onto the pooled
-    // connection, or one tenant's GUC would leak into the next request.
-    const leaked = await db.raw("select current_setting('app.current_tenant', true) as tenant");
-    expect(leaked.rows?.[0]?.tenant ?? null).toBeFalsy();
-  });
-
-  // The control: a bare insert, as the SCIM admin actions used to do it.
-  //
-  // This needs its own pool. Once set_config has named a custom GUC on a
-  // connection, the parameter stays defined for that session and reverts to ''
-  // at transaction end rather than becoming absent — so on a connection the
-  // tests above have touched the trigger fails with 22P02 instead of 42704.
-  // That is also why this bug can look intermittent in a long-lived process:
-  // the SQLSTATE depends on whether the pooled connection ever carried a
-  // tenant. Either way the insert fails and takes the transaction with it.
-  it('still fails without the GUC, so the fix is what makes the insert land', async () => {
+  it('accepts an explicit audit owner without a tenant connection setting', async () => {
     const pristine = createTestDbConnection();
     const trx = await pristine.transaction();
     try {
       const tenant = await anyTenant(trx);
 
-      await expect(
-        tenantDb(trx, tenant).table('audit_logs').insert({
+      const recordId = randomUUID();
+      await tenantDb(trx, tenant).table('audit_logs').insert({
           tenant,
           audit_id: randomUUID(),
           user_id: randomUUID(),
           operation: 'scim_connection_created',
           table_name: 'scim_connections',
-          record_id: randomUUID(),
+          record_id: recordId,
           changed_data: JSON.stringify({}),
           details: JSON.stringify({}),
           timestamp: trx.fn.now(),
-        })
-      ).rejects.toMatchObject({ code: '42704' });
+        });
+      expect(await tenantDb(trx, tenant).table('audit_logs').where({ record_id: recordId }).first('tenant'))
+        .toMatchObject({ tenant });
     } finally {
       await trx.rollback();
       await pristine.destroy();

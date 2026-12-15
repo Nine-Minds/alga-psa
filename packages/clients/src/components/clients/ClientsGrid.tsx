@@ -1,3 +1,4 @@
+import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import type { IClient } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import ClientGridCard from "./ClientGridCard";
@@ -17,7 +18,8 @@ interface ClientsGridProps {
     onPageChange: (page: number) => void;
     onPageSizeChange: (size: number) => void;
     clientTags?: Record<string, ITag[]>;
-    allUniqueTags?: ITag[];
+    tagChoices?: SharedTagChoices;
+    tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Loaded out of band; empty until the batch lands. */
     openTicketCounts?: Record<string, number>;
@@ -38,7 +40,8 @@ const ClientsGrid = ({
     onPageChange,
     onPageSizeChange,
     clientTags = {},
-    allUniqueTags = [],
+    tagChoices,
+    tagPermissions,
     onTagsChange,
     openTicketCounts = {}
 }: ClientsGridProps) => {
@@ -64,7 +67,8 @@ const ClientsGrid = ({
                             handleDeleteClient={handleDeleteClient}
                             onQuickView={onQuickView}
                             tags={clientTags[client.client_id] || []}
-                            allUniqueTags={allUniqueTags.map(tag => tag.tag_text)}
+                            tagChoices={tagChoices}
+                            tagPermissions={tagPermissions}
                             onTagsChange={onTagsChange}
                             openTicketCount={openTicketCounts[client.client_id]}
                         />

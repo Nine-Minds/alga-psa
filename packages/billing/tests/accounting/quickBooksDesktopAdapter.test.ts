@@ -7,9 +7,14 @@ const harness = vi.hoisted(() => {
   const builder = (table: string, list: any[]) => {
     const qb: any = {};
     const where: any[] = [];
-    for (const method of ['select', 'whereIn', 'orderBy']) {
+    const order: Array<[string, string]> = [];
+    for (const method of ['select', 'whereIn']) {
       qb[method] = () => qb;
     }
+    qb.orderBy = (column: string, direction: string) => {
+      order.push([column, direction]);
+      return qb;
+    };
     for (const method of ['where', 'whereNull', 'whereRaw']) {
       qb[method] = (...args: any[]) => {
         where.push([method, ...args]);
@@ -24,7 +29,21 @@ const harness = vi.hoisted(() => {
       updates.push({ table, where, patch });
       return 1;
     };
-    qb.first = async () => list[0] ?? null;
+    qb.first = async () => {
+      if (table !== 'service_prices') return list[0] ?? null;
+      const matches = list.filter(row => where.every(([method, column, operator, value]) => {
+        if (method !== 'where') throw new Error(`Unsupported price filter: ${method}`);
+        if (typeof column === 'object') {
+          return Object.entries(column).every(([key, expected]) => row[key] === expected);
+        }
+        if (operator === '<=') return row[column] <= value;
+        throw new Error(`Unsupported price operator: ${operator}`);
+      }));
+      for (const [column, direction] of order) {
+        matches.sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (direction === 'desc' ? -1 : 1));
+      }
+      return matches[0] ?? null;
+    };
     qb.then = (resolve: any, reject?: any) => Promise.resolve(list).then(resolve, reject);
     return qb;
   };
@@ -33,7 +52,10 @@ const harness = vi.hoisted(() => {
   knex.fn = { now: () => 'now()' };
   // expandAccountingExportCharges probes for the contract-change adjustments table.
   knex.schema = { hasTable: async () => false };
-  const tenantDb = () => ({ table: (table: string) => builder(table, rows[table] ?? []) });
+  const tenantDb = () => ({
+    table: (table: string) => builder(table, rows[table] ?? []),
+    tenantJoin: (query: unknown) => query
+  });
 
   const mappings = {
     services: {} as Record<string, any>,
@@ -456,6 +478,178 @@ describe('QuickBooksDesktopAdapter IIF transform', () => {
     expect(field(rows, '!SPL', spl, 'PRICE')).toBe('0.00');
     expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('0.00');
     expect(field(rows, '!TRNS', rows[3], 'AMOUNT')).toBe('0.00');
+  });
+
+  describe('fixed-plan members', () => {
+    const detail = (id: string, serviceId: string, quantity: number, rate: number, allocated: number, pricingBasis: string | null = null) => ({
+      item_id: 'plan-1', item_detail_id: id, service_id: serviceId, quantity, rate,
+      allocated_amount: allocated, tax_amount: 0, pricing_basis: pricingBasis
+    });
+    const component = (id: string, pricingBasis: string) => ({ detailItemIds: [id], pricingBasis });
+    const plan = (net: number, presentation: unknown) =>
+      charge({ item_id: 'plan-1', service_id: null, is_manual: false, quantity: 1, unit_price: net, net_amount: net, total_price: net, bundle_presentation: presentation });
+
+    beforeEach(() => {
+      harness.rows.invoices = [invoice()];
+      for (const id of ['svc-seat', 'svc-bundle', 'svc-prorated']) {
+        harness.mappings.services[id] = { external_entity_id: 'Services Income', metadata: { qbdItem: id } };
+      }
+    });
+
+    const splByItem = (rows: string[][]) => new Map(
+      rows.filter((r) => r[0] === 'SPL').map((r) => [field(rows, '!SPL', r, 'INVITEM'), r])
+    );
+
+    it('exports stored member pairs and reprices prorated seat members', async () => {
+      harness.rows.invoice_charges = [plan(28795, {
+        components: [component('d-seat', 'unit'), component('d-bundle', 'bundle'), component('d-prorated', 'unit')]
+      })];
+      harness.rows['invoice_charge_details as d'] = [
+        detail('d-seat', 'svc-seat', 4, 4799, 19196),
+        detail('d-bundle', 'svc-bundle', 2, 2000, 4000),
+        detail('d-prorated', 'svc-prorated', 4, 1400, 5599)
+      ];
+
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 28795 }])
+      );
+      const spl = splByItem(rows);
+      expect(field(rows, '!SPL', spl.get('svc-seat')!, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl.get('svc-seat')!, 'PRICE')).toBe('47.99');
+      expect(field(rows, '!SPL', spl.get('svc-seat')!, 'AMOUNT')).toBe('-191.96');
+      expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'QNTY')).toBe('-2');
+      expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'PRICE')).toBe('20.00');
+      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl.get('svc-prorated')!, 'PRICE')).toBe('13.9975');
+      expect(field(rows, '!TRNS', rows.find((r) => r[0] === 'TRNS')!, 'AMOUNT')).toBe('287.95');
+    });
+
+    it.each([4799, 0, null])('uses invoice-currency catalog price %s on the item list and preserves tax and totals', async (catalogRate) => {
+      harness.rows.invoices = [invoice({ total_amount: 31675 })];
+      harness.rows.invoice_charges = [{ ...plan(28795, JSON.stringify({
+        components: [component('d-seat', 'unit'), component('d-bundle', 'bundle'), component('d-prorated', 'unit')]
+      })), tax_amount: 2880, total_price: 31675, is_taxable: true }];
+      harness.rows['invoice_charge_details as d'] = [
+        { ...detail('d-seat', 'svc-seat', 4, 4799, 19196), tax_amount: 1920 },
+        { ...detail('d-bundle', 'svc-bundle', 2, 2000, 4000), tax_amount: 400 },
+        { ...detail('d-prorated', 'svc-prorated', 4, 1400, 5599), tax_amount: 560 }
+      ];
+      harness.mappings.services['svc-prorated'].metadata.qbdCreateInBatch = 'batch-1';
+      harness.rows.service_catalog = [{ service_id: 'svc-prorated', default_rate: 6000, item_kind: 'service' }];
+      harness.rows.service_prices = [
+        { service_id: 'svc-prorated', currency_code: 'JPY', rate: 6000, effective_date: '1970-01-01' },
+        { service_id: 'other-service', currency_code: 'USD', rate: 9900, effective_date: '1970-01-01' },
+        { service_id: 'svc-prorated', currency_code: 'USD', rate: 8900, effective_date: '9999-01-01' },
+        ...(catalogRate === null ? [] : [
+          { service_id: 'svc-prorated', currency_code: 'USD', rate: 4500, effective_date: '1970-01-01' },
+          { service_id: 'svc-prorated', currency_code: 'USD', rate: catalogRate, effective_date: '2026-01-01' }
+        ])
+      ];
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 31675 }])
+      );
+      const spl = splByItem(rows);
+      expect(field(rows, '!INVITEM', rows.find(r => r[0] === 'INVITEM')!, 'PRICE'))
+        .toBe(catalogRate === null ? '' : catalogRate === 0 ? '0.00' : '47.99');
+      expect(['svc-seat', 'svc-bundle', 'svc-prorated'].map(id => [
+        field(rows, '!SPL', spl.get(id)!, 'QNTY'),
+        field(rows, '!SPL', spl.get(id)!, 'PRICE'),
+        field(rows, '!SPL', spl.get(id)!, 'AMOUNT'),
+        field(rows, '!SPL', spl.get(id)!, 'TAXABLE'),
+      ])).toEqual([['-4', '47.99', '-191.96', 'Y'], ['-2', '20.00', '-40.00', 'Y'], ['-4', '13.9975', '-55.99', 'Y']]);
+      const taxRow = rows.find(r => r[0] === 'SPL' && field(rows, '!SPL', r, 'EXTRA') === 'AUTOSTAX')!;
+      expect(field(rows, '!SPL', taxRow, 'AMOUNT')).toBe('-28.80');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('316.75');
+      expect(rows.filter(r => r[0] === 'SPL').reduce((sum, r) =>
+        sum + Math.round(Number(field(rows, '!SPL', r, 'AMOUNT')) * 100), 0)).toBe(-31675);
+    });
+
+    it('uses the USD catalog price for a full-period member with a primary JPY price', async () => {
+      harness.rows.invoices = [invoice({ total_amount: 19196 })];
+      harness.rows.invoice_charges = [plan(19196, { components: [component('d-seat', 'unit')] })];
+      harness.rows['invoice_charge_details as d'] = [detail('d-seat', 'svc-seat', 4, 4799, 19196)];
+      harness.mappings.services['svc-seat'].metadata.qbdCreateInBatch = 'batch-1';
+      harness.rows.service_catalog = [{ service_id: 'svc-seat', default_rate: 6000, item_kind: 'service' }];
+      harness.rows.service_prices = [
+        { service_id: 'svc-seat', currency_code: 'JPY', rate: 6000, effective_date: '1970-01-01' },
+        { service_id: 'svc-seat', currency_code: 'USD', rate: 4799, effective_date: '1970-01-01' }
+      ];
+
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 19196 }])
+      );
+      expect(field(rows, '!INVITEM', rows.find(r => r[0] === 'INVITEM')!, 'PRICE')).toBe('47.99');
+      const spl = splByItem(rows).get('svc-seat')!;
+      expect(field(rows, '!SPL', spl, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl, 'PRICE')).toBe('47.99');
+      expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('-191.96');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('191.96');
+    });
+
+    it.each([
+      [600, '-600', '9.33167'],
+      [6000, '-1', '5599'],
+    ] as const)('preserves the two-decimal JPY amount with %i seats', async (seats, quantity, price) => {
+      harness.rows.invoices = [invoice({ currency_code: 'JPY', total_amount: 6159 })];
+      harness.rows.invoice_charges = [{ ...plan(5599, {
+        components: [component('d-prorated', 'unit')]
+      }), tax_amount: 560, total_price: 6159, is_taxable: true }];
+      harness.rows['invoice_charge_details as d'] = [
+        { ...detail('d-prorated', 'svc-prorated', seats, Math.round(5599 / seats), 5599), tax_amount: 560 }
+      ];
+      const { rows } = await transformContent(context([
+        { document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 6159, currency_code: 'JPY' }
+      ]));
+      const spl = splByItem(rows).get('svc-prorated')!;
+      expect(field(rows, '!SPL', spl, 'QNTY')).toBe(quantity);
+      expect(field(rows, '!SPL', spl, 'PRICE')).toBe(price);
+      expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('-5599');
+      expect(Math.round(Number(quantity) * Number(price) * 100) / 100).toBe(-5599);
+      const taxRow = rows.find(r => r[0] === 'SPL' && field(rows, '!SPL', r, 'EXTRA') === 'AUTOSTAX')!;
+      expect(field(rows, '!SPL', taxRow, 'AMOUNT')).toBe('-560');
+      expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('6159');
+    });
+
+    it.each([[990, '-1', '5.596'], [8, '-8', '0.6995']] as const)(
+      'preserves BHD allocations and target amounts with %i seats', async (seats, quantity, price) => {
+        harness.rows.invoices = [invoice({ currency_code: 'BHD', total_amount: 6156 })];
+        harness.rows.invoice_charges = [{ ...plan(5596, {
+          components: [component('d-prorated', 'unit')]
+        }), tax_amount: 560, total_price: 6156, is_taxable: true }];
+        harness.rows['invoice_charge_details as d'] = [
+          { ...detail('d-prorated', 'svc-prorated', seats, Math.round(5596 / seats), 5596), tax_amount: 560 }
+        ];
+        const { rows } = await transformContent(context([
+          { document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 6156, currency_code: 'BHD' }
+        ]));
+        const spl = splByItem(rows).get('svc-prorated')!;
+        expect(field(rows, '!SPL', spl, 'QNTY')).toBe(quantity);
+        expect(field(rows, '!SPL', spl, 'PRICE')).toBe(price);
+        expect(field(rows, '!SPL', spl, 'AMOUNT')).toBe('-5.596');
+        expect(Math.round(Number(quantity) * Number(price) * 1000)).toBe(-5596);
+        expect(Math.round(Number(quantity) * Number(price) * 100) / 100).toBe(-5.6);
+        const taxRow = rows.find(r => r[0] === 'SPL' && field(rows, '!SPL', r, 'EXTRA') === 'AUTOSTAX')!;
+        expect(field(rows, '!SPL', taxRow, 'AMOUNT')).toBe('-0.560');
+        expect(field(rows, '!TRNS', rows.find(r => r[0] === 'TRNS')!, 'AMOUNT')).toBe('6.156');
+      },
+    );
+
+    it('passes a bundle-priced service seat quantity through even without a bundle snapshot', async () => {
+      harness.rows.invoice_charges = [plan(23196, null)];
+      harness.rows['invoice_charge_details as d'] = [
+        detail('d-seat', 'svc-seat', 4, 4799, 19196, 'bundle'),
+        detail('d-bundle', 'svc-bundle', 1, 4000, 4000, null)
+      ];
+
+      const { rows } = await transformContent(
+        context([{ document_id: 'inv-1', document_line_id: 'plan-1', amount_cents: 23196 }])
+      );
+      const spl = splByItem(rows);
+      expect(field(rows, '!SPL', spl.get('svc-seat')!, 'QNTY')).toBe('-4');
+      expect(field(rows, '!SPL', spl.get('svc-seat')!, 'PRICE')).toBe('47.99');
+      expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'QNTY')).toBe('-1');
+      expect(field(rows, '!SPL', spl.get('svc-bundle')!, 'PRICE')).toBe('40.00');
+    });
   });
 
   it('scales amounts by the invoice currency', async () => {

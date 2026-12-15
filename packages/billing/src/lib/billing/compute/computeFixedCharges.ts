@@ -39,6 +39,10 @@ export interface FixedPlanServiceRow {
    * own catalog price (correction #5).
    */
   currency_rate?: number | string | null;
+  /** False when persisted pricebook creation provenance marks default_rate as provisional. */
+  legacy_catalog_rate_eligible?: boolean;
+  /** Query-form provenance flag used by the engine's direct fixed-service loader. */
+  price_book_created_catalog_item?: boolean;
   tax_rate_id: string | null;
   config_id: string;
   service_quantity?: number | string | null;
@@ -99,6 +103,26 @@ function preferredCatalogRate(
 /** True when the line has at least one explicitly unit-priced member. */
 export function hasUnitPricedFixedMembers(planServices: FixedPlanServiceRow[]): boolean {
   return planServices.some((service) => isUnitPricedFixedService(service));
+}
+
+/**
+ * Billing only treats an effective custom rate (including a schedule) as an
+ * override when it differs from the line's resolved base fee. Keep this
+ * decision shared with catalog impact previews: an equal schedule is not an
+ * extra bundle fee on top of independently billed unit members.
+ */
+export function isFixedChargeRateOverride(
+  baseRateCents: number | null,
+  effectiveCustomRate: number | string | null | undefined,
+  source?: "pricing_schedule" | "assignment" | null,
+): boolean {
+  // A schedule owns the configured service period by policy. Equality with a
+  // catalog-derived base is coincidental and cannot transfer ownership back
+  // to catalog pricing when a later catalog revision crosses that value.
+  if (source === "pricing_schedule") return effectiveCustomRate !== null && effectiveCustomRate !== undefined;
+  return effectiveCustomRate !== null &&
+    effectiveCustomRate !== undefined &&
+    (baseRateCents === null || Math.round(Number(effectiveCustomRate)) !== baseRateCents);
 }
 
 /**
@@ -315,6 +339,34 @@ export function resolveFixedPlanLevelBaseRate({
     : null;
 }
 
+/**
+ * The invoice blocker decision for a fixed contract line. Pricing schedules
+ * are applied after this check, so they cannot make an unresolved bundle
+ * billable; stored member shares of zero remain valid resolved fees.
+ */
+export function isFixedLineUnpriceable(
+  clientContractLine: Pick<IClientContractLine, "custom_rate">,
+  contractLineDetails: FixedChargeComputeInputs["contractLineDetails"],
+  planServices: FixedPlanServiceRow[],
+): boolean {
+  if (contractLineDetails?.contract_line_type !== "Fixed") {
+    return false;
+  }
+
+  const bundleMembers = planServices.filter(
+    (service) => service.pricing_basis !== "unit",
+  );
+  if (hasUnitPricedFixedMembers(planServices) && bundleMembers.length === 0) {
+    return false;
+  }
+
+  return resolveFixedPlanLevelBaseRate({
+    clientContractLine,
+    contractLineDetails,
+    planServices: bundleMembers.length > 0 ? bundleMembers : planServices,
+  }) === null;
+}
+
 export function shouldApplyAdvanceTerminationCoverageSettlement(
   clientContractLine: IClientContractLine,
   billingPeriod: IBillingPeriod,
@@ -523,7 +575,10 @@ export function computeFixedCharges(
     servicePeriodEnd,
     coverageRatio,
   } = timing;
-  const currencyCode = clientContractLine.currency_code || "USD";
+  const currencyCode = clientContractLine.currency_code;
+  if (!currencyCode) {
+    throw new Error("Contract currency is missing and no tenant default currency is configured.");
+  }
 
   let fixedProrationEnabled = false;
   let generatedCharges: IFixedPriceCharge[] | null = null;
@@ -633,11 +688,11 @@ export function computeFixedCharges(
       ? Math.round(planLevelBaseRate * 100)
       : null;
 
-  const hasCustomRateOverride =
-    effectiveCustomRate !== null &&
-    effectiveCustomRate !== undefined &&
-    (planLevelBaseRateCents === null ||
-      Math.round(Number(effectiveCustomRate)) !== planLevelBaseRateCents);
+  const hasCustomRateOverride = isFixedChargeRateOverride(
+    planLevelBaseRateCents,
+    effectiveCustomRate,
+    customRateSource,
+  );
 
   // --- Explicit unit-priced Fixed members ("recurring seats/units") ---
   // Pricing basis is per service: only members that explicitly carry
@@ -678,7 +733,10 @@ export function computeFixedCharges(
           ? Number(service.configuration_custom_rate)
           : undefined) ??
         service.currency_rate ??
-        service.default_rate;
+        (service.legacy_catalog_rate_eligible === false ||
+        service.price_book_created_catalog_item === true
+          ? undefined
+          : service.default_rate);
       const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
       if (
         unitRate === null ||

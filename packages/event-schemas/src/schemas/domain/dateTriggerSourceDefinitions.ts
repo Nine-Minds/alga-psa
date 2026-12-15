@@ -102,6 +102,46 @@ export const dateTriggerSourceDefinitions = [
     catalogEventType: 'ASSET_MAINTENANCE_DUE',
   },
   {
+    id: 'asset.checkin_due',
+    labelKey: 'designer.form.dateSourceCheckinDue',
+    defaultLabel: 'Asset check-in due',
+    payloadSchemaRef: 'payload.AssetCheckinDue.v1',
+    mode: 'window',
+    // Up to three occurrences per open checkout: `reminder` (reminder_lead_days before), `due` (the due date) and
+    // `overdue` (once actually overdue: the day after a date-only due date). The fire key includes occursOn, so
+    // changing the expected check-in date is a new occurrence and re-arms them.
+    recurrence: 'once',
+    hasParams: false,
+    usesOffset: true,
+    // Emits on the day itself: windowDays 0 keeps the domain-event scan to today's occurrences.
+    domainEvent: { eventType: 'ASSET_CHECKIN_DUE', windowDays: 0 },
+  },
+  {
+    id: 'license.expiration',
+    labelKey: 'designer.form.dateSourceLicenseExpiration',
+    defaultLabel: 'License expiration',
+    payloadSchemaRef: 'payload.LicenseExpiration.v1',
+    mode: 'window',
+    // Two occurrences per license, distinguished by occursOn (and payload.trigger): the reminder date
+    // (expiration minus the tenant's checkout reminder lead days) and the expiration date.
+    recurrence: 'once',
+    hasParams: false,
+    usesOffset: true,
+  },
+  {
+    id: 'ticket.due_date',
+    labelKey: 'designer.form.dateSourceTicketDueDate',
+    defaultLabel: 'Ticket due date',
+    payloadSchemaRef: 'payload.TicketDueDate.v1',
+    mode: 'window',
+    // Once per (ticket, due date): the fire key includes occursOn, so a changed due date is a new
+    // occurrence and an unchanged one never fires twice. Window mode: a fire date more than 3 days
+    // in the past is skipped, so a recurring ticket must exist by due date + offset + 3 days.
+    recurrence: 'once',
+    hasParams: false,
+    usesOffset: true,
+  },
+  {
     id: 'ticket.status_age',
     labelKey: 'designer.form.dateSourceTicketStatusAge',
     defaultLabel: 'Ticket in status for N days',

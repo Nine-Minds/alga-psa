@@ -100,6 +100,16 @@ export type TicketCreatedExternalLink = {
 };
 
 /** REST API creation (TicketService.create / createFromAsset). */
+/** `dueDate` / `ticketOrigin` for TICKET_CREATED; each key is only present when the caller supplied it. */
+function ticketDueDateAndOriginFields(input: { dueDate?: Date | string | null; ticketOrigin?: string | null }) {
+  return {
+    ...(input.dueDate !== undefined
+      ? { dueDate: input.dueDate ? new Date(input.dueDate).toISOString() : null }
+      : {}),
+    ...(input.ticketOrigin ? { ticketOrigin: input.ticketOrigin } : {}),
+  };
+}
+
 export function buildApiTicketCreatedPayload(
   input: TicketNotificationSuppression & {
     ticketId: string;
@@ -108,6 +118,9 @@ export function buildApiTicketCreatedPayload(
     boardId: string;
     priorityId?: string | null;
     clientId?: string | null;
+    /** `tickets.due_date` as stored (Date or ISO string); null/absent when none. */
+    dueDate?: Date | string | null;
+    ticketOrigin?: string | null;
     externalLinks?: readonly TicketCreatedExternalLink[];
   }
 ) {
@@ -120,6 +133,7 @@ export function buildApiTicketCreatedPayload(
     board_id: input.boardId,
     priority_id: input.priorityId,
     client_id: input.clientId,
+    ...ticketDueDateAndOriginFields(input),
     ...(input.externalLinks && input.externalLinks.length > 0
       ? {
           externalLinks: input.externalLinks.map((link) => ({
@@ -139,9 +153,21 @@ export function buildApiTicketCreatedPayload(
   });
 }
 
-/** RMM alert ticket creation (shared/rmm/alerts/ticketCreatedEvent.ts). */
-export function buildRmmTicketCreatedPayload(input: { ticketId: string; source: string }) {
-  return builtWorkflowPayload('TICKET_CREATED', { ticketId: input.ticketId, source: input.source });
+/**
+ * RMM alert ticket creation (shared/rmm/alerts/ticketCreatedEvent.ts). RMM inserts set neither column, so
+ * the stored values are the column defaults: origin internal, no due date. Those are the defaults here too.
+ */
+export function buildRmmTicketCreatedPayload(input: {
+  ticketId: string;
+  source: string;
+  dueDate?: Date | string | null;
+  ticketOrigin?: string | null;
+}) {
+  return builtWorkflowPayload('TICKET_CREATED', {
+    ticketId: input.ticketId,
+    source: input.source,
+    ...ticketDueDateAndOriginFields({ dueDate: input.dueDate ?? null, ticketOrigin: input.ticketOrigin ?? 'internal' }),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -154,6 +180,14 @@ export function buildTicketUpdatedPayload(
     userId?: string;
     updatedByUserId?: string;
     changes: TicketChangeMap;
+    /**
+     * Says WHY the customer copy is suppressed: a customer-visible comment
+     * committed with this update carries it (the composer's "status after
+     * posting" picker). Notification consumers drop the customer copy only
+     * while that comment email can actually be sent, so a tenant with comment
+     * emails switched off still hears about the change.
+     */
+    contactNotificationCarriedByComment?: boolean;
   }
 ) {
   return builtWorkflowPayload('TICKET_UPDATED', {
@@ -161,6 +195,7 @@ export function buildTicketUpdatedPayload(
     ...withDefined({ userId: input.userId, updatedByUserId: input.updatedByUserId }),
     changes: input.changes,
     ...suppressionFields(input),
+    ...withDefined({ contactNotificationCarriedByComment: input.contactNotificationCarriedByComment }),
   });
 }
 
@@ -176,13 +211,21 @@ export function buildTicketClosedPayload(
     closedByUserId?: string;
     closedAt: string;
     changes?: TicketChangeMap;
+    /**
+     * The comments this close wrote, whose comment email it suppressed: the close email is the
+     * only message that carries their text, files, inline images and one-off Cc/Bcc. Server-side
+     * only — a caller must not be able to claim a close wrote a comment it did not write.
+     */
+    closingCommentIds?: string[];
   }
 ) {
+  const closingCommentIds = input.closingCommentIds?.filter((id): id is string => typeof id === 'string' && id.length > 0);
   return builtWorkflowPayload('TICKET_CLOSED', {
     ticketId: input.ticketId,
     ...withDefined({ userId: input.userId, closedByUserId: input.closedByUserId }),
     closedAt: input.closedAt,
     ...withDefined({ changes: input.changes }),
+    ...(closingCommentIds?.length ? { closingCommentIds } : {}),
     ...suppressionFields(input),
   });
 }
@@ -208,6 +251,11 @@ export function buildTicketAssignedPayload(
     extras?: Record<string, unknown>;
   }
 ) {
+  // Keep structured team changes on update/live events only. Older assignment
+  // subscribers interpret this key as a UUID; teams travel as assignedTeamId.
+  const changes = input.changes === undefined ? undefined : Object.fromEntries(
+    Object.entries(input.changes).filter(([field]) => field !== 'assigned_team_id')
+  );
   return builtWorkflowPayload('TICKET_ASSIGNED', {
     ticketId: input.ticketId,
     ...withDefined({
@@ -219,7 +267,7 @@ export function buildTicketAssignedPayload(
       newAssigneeId: input.newAssigneeId,
       newAssigneeType: input.newAssigneeType,
       assignedAt: input.assignedAt,
-      changes: input.changes,
+      changes,
     }),
     ...suppressionFields(input),
     ...input.extras,

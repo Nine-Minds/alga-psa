@@ -261,6 +261,7 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: h.knexMock, tenant: h.TENANT })),
+  registerAfterCommit: vi.fn(),
   withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => cb(h.knexMock)),
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t).where({ tenant }),
@@ -290,7 +291,10 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
     constructor(_opts: unknown) {}
   },
   RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: true }),
+    authorizeMutation: async () => ({ allowed: true }),
+  }),
 }));
 
 vi.mock('@alga-psa/authorization/bundles/service', () => ({

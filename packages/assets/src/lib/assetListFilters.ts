@@ -26,7 +26,10 @@ export type AssetListFilterParams =
     | 'group_id'
     | 'ungrouped_only'
     | 'search'
+    | 'source_id'
     | 'rmm_managed'
+    | 'last_audit_result'
+    | 'not_audited_days'
   > & { agent_status?: string };
 
 function tenantScopedTable(
@@ -127,6 +130,10 @@ export function applyAssetListFilters(
     }
     if (params.search) {
         const searchTerm = `%${params.search}%`;
+        const matchingSourceAssets = tenantScopedTable(trx, 'migration_identity_mappings', tenant)
+            .where('target_entity_type', 'asset')
+            .whereILike('source_record_id', searchTerm)
+            .select('target_entity_id');
         query.where(function () {
             this.whereILike('assets.name', searchTerm)
                 .orWhereILike('assets.asset_tag', searchTerm)
@@ -134,11 +141,38 @@ export function applyAssetListFilters(
                 .orWhereILike('assets.location', searchTerm)
                 .orWhereILike('assets.manufacturer', searchTerm)
                 .orWhereILike('assets.model', searchTerm)
-                .orWhereILike('clients.client_name', searchTerm);
+                .orWhereILike('clients.client_name', searchTerm)
+                .orWhereIn('assets.asset_id', matchingSourceAssets);
         });
+    }
+    const trimmedSourceId = params.source_id?.trim();
+    if (trimmedSourceId) {
+        const sourceTerm = `%${trimmedSourceId}%`;
+        query.whereIn(
+            'assets.asset_id',
+            tenantScopedTable(trx, 'migration_identity_mappings', tenant)
+                .where('target_entity_type', 'asset')
+                .whereILike('source_record_id', sourceTerm)
+                .select('target_entity_id')
+        );
     }
     if (params.agent_status) {
         query.where('assets.agent_status', params.agent_status);
+    }
+    // Site audits: the verdict of the last completed run. 'never' is its own
+    // answer — a device no audit has ever looked for is not "present".
+    if (params.last_audit_result) {
+        if (params.last_audit_result === 'never') {
+            query.whereNull('assets.last_audited_at');
+        } else {
+            query.where('assets.last_audit_result', params.last_audit_result);
+        }
+    }
+    if (params.not_audited_days) {
+        const cutoff = new Date(Date.now() - params.not_audited_days * 86_400_000).toISOString();
+        query.where(function () {
+            this.whereNull('assets.last_audited_at').orWhere('assets.last_audited_at', '<', cutoff);
+        });
     }
     if (params.rmm_managed !== undefined) {
         if (params.rmm_managed) {

@@ -34,7 +34,7 @@ export interface MergeClientFacts {
   mergedIntoClientId: string | null;
   /** The tenant's own client record cannot be absorbed into a customer. */
   isTenantDefault: boolean;
-  /** A co-managed workspace provisioned for this client still holds seats. */
+  /** A live co-managed workspace or seat arrangement still belongs to this client. */
   hasLiveCoManagement?: boolean;
 }
 
@@ -139,7 +139,7 @@ export function evaluateMergeGuards(input: MergeGuardInput): MergeBlocker[] {
   if (input.source.hasLiveCoManagement) {
     blockers.push(blocker(
       'SOURCE_HAS_CO_MANAGEMENT',
-      'This client has a co-managed IT workspace. Cancel its setup or end co-management before merging it.',
+      'This client has a co-managed IT arrangement. Cancel its setup or end co-management before merging it.',
       'msp/clients:errors.clientMerge.sourceHasCoManagement',
     ));
   }
@@ -427,16 +427,37 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   { table: 'client_locations', label: 'location' },
   { table: 'client_inbound_email_domains', label: 'inbound email domain' },
   { table: 'client_name_aliases', label: 'name alias' },
+  // A user's portfolio names the clients they are responsible for. A row left on the tombstone
+  // would silently drop the surviving client from that user's scope. Where the user already
+  // holds the target, that row is the answer and the source's is dropped.
+  {
+    table: 'user_client_portfolios',
+    label: 'client portfolio entry',
+    conflictKeyColumns: ['user_id'],
+    onCollision: 'drop',
+  },
+  // A knowledge base article restricted to the merged client stays restricted to the surviving one.
+  // Where the article already names the target, that row is the answer and the source's is dropped —
+  // never left behind on the tombstone, and never turned into "no restriction", which would publish
+  // the article to every client.
+  {
+    table: 'kb_article_clients',
+    label: 'knowledge base article client restriction',
+    conflictKeyColumns: ['article_id'],
+    onCollision: 'drop',
+  },
   // Client-scoped checklist and ticket templates keep applying to the surviving client's tickets.
   { table: 'checklist_templates', label: 'checklist template' },
   { table: 'ticket_templates', label: 'ticket template' },
   { table: 'ticket_materials', label: 'ticket material' },
+  { table: 'ticket_fixed_fee_services', label: 'ticket fixed-fee service' },
   { table: 'project_materials', label: 'project material' },
   { table: 'survey_invitations', label: 'survey invitation' },
   { table: 'survey_responses', label: 'survey response' },
   { table: 'service_request_submissions', label: 'service request' },
   { table: 'appointment_requests', label: 'appointment request' },
   { table: 'telephony_call_intents', label: 'call intent' },
+  { table: 'telephony_call_ticket_claims', label: 'call ticket claim' },
 
   // Recurring tickets. An enrolment left behind keeps generating tickets for
   // the archived client. Where the target is already enrolled in the same
@@ -461,6 +482,7 @@ export const CLIENT_OWNED_MOVE_TABLES: ClientOwnedMoveTable[] = [
   // resolves the invoice client from, so an order left behind would raise an
   // invoice against the tombstone and its empty system-managed default profile.
   { table: 'sales_orders', label: 'sales order' },
+  { table: 'stock_locations', label: 'stock location' },
   { table: 'stock_units', label: 'stock unit' },
   { table: 'rma_cases', label: 'RMA case' },
 
@@ -563,8 +585,28 @@ export const CLIENT_REFERENCE_COLUMNS_WITHOUT_FK: Array<{ table: string; column:
  */
 export const CLIENT_KEYED_TABLES_LEFT_BEHIND: Array<{ table: string; reason: string }> = [
   {
+    table: 'co_managed_seat_trials',
+    reason:
+      'Live arrangements block the merge. The retained trial claim keeps the original client identity '
+      + 'to match its arrangement and preserve the sponsor’s trial history.',
+  },
+  {
+    table: 'co_managed_seat_arrangements',
+    reason:
+      'Live seat arrangements block the merge through SOURCE_HAS_CO_MANAGEMENT. Ended arrangements '
+      + 'retain the original client identity, matching their allocation and assignment history; '
+      + 'moving them would misattribute that history to the destination client.',
+  },
+  {
     table: 'tenant_companies',
     reason: "The tenant's own client record. SOURCE_IS_TENANT_DEFAULT refuses the merge instead.",
+  },
+  {
+    table: 'software_licenses',
+    reason:
+      'Dark software licenses table (asset checkout parity S14): no UI, REST route, or server action '
+      + 'creates or reads rows yet, and moving it now would add a visible license count to the client '
+      + 'merge preview. Follow-up slices that surface licenses will wire client-merge moves.',
   },
   {
     table: 'client_plan_bundles',
@@ -650,6 +692,7 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY: ReadonlyArray<{
   { table: 'client_billing_profiles' },
   { table: 'client_contracts' },
   { table: 'client_portal_visibility_groups' },
+  { table: 'checkouts' },
   // Demotes the source's system-managed default contract when the target already
   // owns one (one per owner), then re-points `owner_client_id`; see the "owned
   // contract" step in clientMergeEngine.

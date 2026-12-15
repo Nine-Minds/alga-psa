@@ -16,6 +16,7 @@ const CATEGORIES = [
   { name: 'Authentication', description: 'Authentication and security notifications', is_enabled: true, is_default_enabled: true },
   { name: 'Appointments', description: 'Appointment request and scheduling notifications', is_enabled: true, is_default_enabled: true },
   { name: 'SLA', description: 'SLA-related email notifications', is_enabled: true, is_default_enabled: true },
+  { name: 'Assets', description: 'Receipts, acceptance requests and reminders for asset checkouts', is_enabled: true, is_default_enabled: true },
   { name: 'Prepaid Alerts', description: 'Low-balance alerts for prepaid credit and bucket hours', is_enabled: true, is_default_enabled: true },
 ];
 
@@ -29,9 +30,14 @@ const SUBTYPES = [
   { category: 'Tickets', name: 'Ticket Team Assigned', description: 'When a team is assigned to a ticket' },
   { category: 'Tickets', name: 'Board Ticket Created', description: 'When a ticket is created on a board you have a notification rule for' },
   { category: 'Tickets', name: 'Board Ticket Status Entered', description: 'When a ticket enters a status you have a board notification rule for' },
+  { category: 'Tickets', name: 'Board Client Reply Unassigned', description: 'When a client replies on an unassigned ticket on a board you have a notification rule for' },
+  { category: 'Tickets', name: 'Board Ticket Customer Reply', description: 'When a customer replies on a ticket on a board you have a notification rule for' },
+  { category: 'Tickets', name: 'Board Ticket Unassigned Escalation', description: 'When an unassigned ticket triggers an escalation reminder on a board you have a notification rule for' },
   { category: 'Tickets', name: 'Ticket Agent Assigned Client', description: 'When an individual agent is assigned to an existing ticket (client-facing)' },
   { category: 'Tickets', name: 'Ticket Created Client', description: 'When a new ticket is created (client-facing)' },
   { category: 'Tickets', name: 'Ticket Updated Client', description: 'When a ticket is modified (client-facing)' },
+  { category: 'Tickets', name: 'Ticket Comment Added Client', description: 'When a comment is added to a ticket (client-facing)' },
+  { category: 'Tickets', name: 'Ticket Closed Client', description: 'When a ticket is closed (client-facing)' },
   { category: 'Tickets', name: 'Ticket Auto-Close Warning', description: 'When a ticket is about to be closed automatically due to inactivity' },
   { category: 'Tickets', name: 'co-managed-routing', description: 'Escalation received, returned, or assignment of a shared (co-managed) ticket' },
   // Surveys
@@ -46,6 +52,8 @@ const SUBTYPES = [
   // Quotes
   { category: 'Quotes', name: 'Quote Email', description: 'Email sent to client with the quote attached' },
   { category: 'Quotes', name: 'Quote Reminder', description: 'Reminder email sent before a quote expires' },
+  { category: 'Quotes', name: 'Quote Accepted', description: 'Email to MSP staff when a client accepts a sent quote' },
+  { category: 'Quotes', name: 'Quote Rejected', description: 'Email to MSP staff when a client rejects a sent quote' },
   // Projects
   { category: 'Projects', name: 'Project Created', description: 'When a new project is created' },
   { category: 'Projects', name: 'Project Updated', description: 'When a project is modified' },
@@ -81,6 +89,12 @@ const SUBTYPES = [
   { category: 'SLA', name: 'SLA Warning', description: 'SLA threshold warning email (approaching breach)' },
   { category: 'SLA', name: 'SLA Breach', description: 'SLA breach notification email' },
   { category: 'SLA', name: 'SLA Escalation', description: 'Ticket escalation due to SLA' },
+  // Assets
+  { category: 'Assets', name: 'Checkout Receipt', description: 'Receipt emailed to the holder when an asset is checked out' },
+  { category: 'Assets', name: 'Check-in Receipt', description: 'Receipt emailed to the holder when an asset is checked in' },
+  { category: 'Assets', name: 'Acceptance Request', description: 'Request for the holder to accept a checked-out asset' },
+  { category: 'Assets', name: 'Check-in Reminder', description: 'Reminder that a checked-out asset is due back soon' },
+  { category: 'Assets', name: 'Checkout Overdue', description: 'Notice that a checked-out asset is overdue' },
   // Prepaid Alerts
   { category: 'Prepaid Alerts', name: 'prepaid-credit-low-balance', description: 'When a client prepaid credit balance drops below its configured floor' },
   { category: 'Prepaid Alerts', name: 'prepaid-bucket-threshold-reached', description: 'When a client prepaid hour bucket reaches its configured consumption threshold' },

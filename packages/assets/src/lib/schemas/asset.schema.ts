@@ -108,6 +108,41 @@ const assetGroupSummarySchema = z.object({
   user_count: z.number().optional(),
 });
 
+const assetImportSourceSchema = z.object({
+  source_system: z.string(),
+  source_system_label: z.string().optional(),
+  source_id: z.string(),
+  namespace: z.string(),
+  imported_at: z.string().optional(),
+});
+
+const checkoutHolderKindSchema = z.enum(['contact', 'user', 'location', 'asset', 'client']);
+
+const assetOwnerSummarySchema = z.object({
+  kind: z.enum(['client', 'msp']),
+  client_id: z.string().guid(),
+  name: z.string().nullable(),
+});
+
+const assetHolderSummarySchema = z.object({
+  kind: checkoutHolderKindSchema,
+  id: z.string().guid(),
+  name: z.string().nullable(),
+  client_id: z.string().guid().nullable(),
+});
+
+const assetPhysicalLocationSchema = z.object({
+  source: z.enum(['custody', 'asset']),
+  custody_id: z.string().guid().nullable(),
+  custody_state: z.enum(['in_office', 'with_vendor']).nullable(),
+  stock_location_id: z.string().guid().nullable(),
+  stock_location_name: z.string().nullable(),
+  bin: z.string().nullable(),
+  location_id: z.string().guid().nullable(),
+  location_name: z.string().nullable(),
+  label: z.string().nullable(),
+});
+
 export const assetSchema = z.object({
   asset_id: z.string().guid(),
   // Built-in slug or tenant asset_type_registry slug (custom types).
@@ -117,12 +152,22 @@ export const assetSchema = z.object({
   serial_number: z.string().optional(),
   name: z.string(),
   status: z.string(),
+  ownership: z.enum(['client', 'msp']).optional(),
+  // S41 / F064: offered on service-request Equipment fields when true.
+  requestable: z.boolean().optional(),
+  owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),
+  holder_kind: checkoutHolderKindSchema.nullable().optional(),
+  holder_id: z.string().guid().nullable().optional(),
+  holder: assetHolderSummarySchema.nullable().optional(),
   contact_name: z.string().nullable().optional(),
+  physical_location: assetPhysicalLocationSchema.nullable().optional(),
   // The group this asset belongs to, when it has one (FR-E12).
   group: assetGroupSummarySchema.nullable().optional(),
+  // Import provenance from migration_identity_mappings (FR-K K7).
+  import_sources: z.array(assetImportSourceSchema).optional(),
   location: z.string().optional(),
   purchase_date: z.string().optional(),
   warranty_end_date: z.string().optional(),
@@ -223,16 +268,17 @@ export const assetMaintenanceHistorySchema = z.object({
   created_at: z.string()
 });
 
-export const createAssetSchema = z.object({
+const createAssetBaseSchema = z.object({
   // Built-in slug or tenant asset_type_registry slug; registry membership is
   // enforced in the action layer (typed 'invalid_asset_type' error).
   asset_type: z.string().min(1),
-  client_id: z.string().guid(),
+  client_id: z.string().guid().optional(),
   asset_tag: z.string().optional(),
   asset_number_reservation_id: z.string().guid().optional(),
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  requestable: z.boolean().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),
@@ -255,7 +301,17 @@ export const createAssetSchema = z.object({
   attributes: z.record(z.string(), z.unknown()).optional()
 });
 
-export const updateAssetSchema = createAssetSchema
+export const createAssetSchema = createAssetBaseSchema.superRefine((data, ctx) => {
+  if (data.ownership !== 'msp' && !data.client_id) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['client_id'],
+      message: 'Client is required for client-owned assets',
+    });
+  }
+});
+
+export const updateAssetSchema = createAssetBaseSchema
   .extend({
     workstation: workstationAssetSchema.omit({ tenant: true, asset_id: true }).partial().optional(),
     network_device: network_device_asset_schema.omit({ tenant: true, asset_id: true }).partial().optional(),
@@ -331,8 +387,11 @@ export const assetQuerySchema = z.object({
   pageSize: z.number().int().positive().optional(),
   limit: z.number().int().positive().optional(),
   search: z.string().optional(),
+  source_id: z.string().optional(),
   agent_status: z.string().optional(),
   rmm_managed: z.boolean().optional(),
+  last_audit_result: z.enum(['present', 'missing', 'never']).optional(),
+  not_audited_days: z.number().int().positive().max(3650).optional(),
   sort_by: z.string().optional(),
   sort_direction: z.enum(['asc', 'desc']).optional(),
   include_extension_data: z.boolean().optional()

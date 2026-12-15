@@ -329,7 +329,10 @@
       "empty": "Nessun modello di checklist specifico per il cliente.",
       "loadFailed": "Impossibile caricare i modelli di checklist",
       "retry": "Riprova"
-    }
+    },
+    "audits": "Audit",
+    "submitServiceRequest": "Invia richiesta di servizio",
+    "editDetails": "Modifica dettagli"
   },
   "clientCommandCenter": {
     "cards": {
@@ -383,7 +386,12 @@
       "warrantyExpired_other": "{{count}} fuori garanzia",
       "warrantyExpiring_one": "1 in scadenza entro ≤90 gg",
       "warrantyExpiring_other": "{{count}} in scadenza entro ≤90 gg",
-      "warrantyTracked": " (su {{count}} tracciati)"
+      "warrantyTracked": " (su {{count}} tracciati)",
+      "auditsLink": "Audit delle sedi",
+      "lastAudit": "Ultimo audit: {{date}}",
+      "lastAuditMissing_one": "1 mancante",
+      "lastAuditMissing_other": "{{count}} mancanti",
+      "neverAudited": "Nessun audit effettuato"
     },
     "locations": {
       "billing": "Fatturazione",
@@ -392,7 +400,9 @@
       "manage": "Gestisci",
       "more": "+{{count}} altre",
       "none": "Ancora nessuna sede.",
-      "shipping": "Spedizione"
+      "shipping": "Spedizione",
+      "lastAudit": "Audit: {{date}}",
+      "neverAudited": "Nessun audit effettuato"
     },
     "money": {
       "activeContracts": "Contratti attivi",
@@ -440,6 +450,7 @@
     "record": {
       "accountManager": "Responsabile account",
       "additionalInfo": "Informazioni aggiuntive",
+      "clientName": "Nome del cliente",
       "clientSince": "Cliente dal",
       "defaultContact": "Contatto predefinito",
       "edit": "Modifica",
@@ -678,7 +689,7 @@
     "weekday": "Giorno feriale",
     "selectWeekday": "Seleziona il giorno della settimana...",
     "firstCycleStartDate": "Data di inizio del primo ciclo (UTC)",
-    "firstCycleStartHelp": "Utilizzato per stabilire una parità stabile; lasciare vuoto per cicli bisettimanali consecutivi.",
+    "firstCycleStartHelp": "Utilizzato per stabilire una parità stabile; lasciare vuoto per cicli che si ripetono ogni due settimane.",
     "startMonth": "Inizio mese",
     "selectMonth": "Seleziona il mese...",
     "historyStartDate": "Data di inizio cronologia fatturazione (facoltativo)",
@@ -686,7 +697,7 @@
     "billingPeriodsSemantics": "I periodi di fatturazione utilizzano la semantica [inizio, fine). La data di fine è l'inizio del periodo successivo.",
     "rollingNoAnchor": "Rotolamento (senza ancoraggio)",
     "weeklyRolling": "Settimanale (a rotazione)",
-    "biWeeklyRolling": "Bi-settimanale (a rotazione)",
+    "biWeeklyRolling": "Ogni due settimane (a rotazione)",
     "createInProgress": "Creazione...",
     "previewLoading": "Caricamento anteprima cadenza client...",
     "currentScheduleLoading": "Caricamento del programma attuale...",
@@ -697,7 +708,7 @@
     "uninvoicedCyclesToRegenerate": "Cicli non fatturati da rigenerare: {{count}}",
     "cycleOptions": {
       "weekly": "Settimanale",
-      "bi-weekly": "Bisettimanale",
+      "bi-weekly": "Ogni due settimane",
       "monthly": "Mensile",
       "quarterly": "Trimestrale",
       "semi-annually": "Semestrale",
@@ -705,7 +716,7 @@
     },
     "summary": {
       "weeklyAnchored": "Settimanale (giorno della settimana={{dayOfWeek}})",
-      "biWeeklyAnchored": "Bi-settimanale (inizia {{referenceDate}})",
+      "biWeeklyAnchored": "Ogni due settimane (inizia {{referenceDate}})",
       "monthly": "Mensile (giorno {{dayOfMonth}})",
       "quarterly": "Trimestrale ({{monthOfYear}}/{{dayOfMonth}})",
       "semiAnnually": "Semestrale ({{monthOfYear}}/{{dayOfMonth}})",
@@ -743,7 +754,9 @@
       "periods": "{{count}} periodo/i di addebito imminenti su {{lines}} riga/righe di contratto verranno ricostruiti in base al nuovo programma.",
       "from": "Ricostruito a partire dal {{date}}.",
       "billedPreserved": "Gli addebiti già fatturati vengono conservati e non cambieranno.",
-      "confirmHint": "Scegli «Conferma e salva» per applicare."
+      "confirmHint": "Scegli «Conferma e salva» per applicare.",
+      "perPeriodRates": "{{count}} riga/e di contratto vengono fatturate per periodo di fatturazione del cliente. La loro tariffa non viene riproporzionata: ciascuna addebiterà ora l'importo completo in ogni periodo {{cycle}}.",
+      "perPeriodExample": "Ad esempio, una riga da {{amount}} addebiterà {{amount}} in ogni periodo {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1032,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente non trovato",
     "loadError": "Impossibile caricare i dettagli del cliente",
+    "contactsLoadError": "Impossibile caricare i contatti del cliente",
     "unknownError": "Qualcosa è andato storto"
   },
   "clientServiceOverlapMatrix": {
@@ -1359,7 +1373,8 @@
         "unnamed": "Posizione senza nome",
         "contactCount_one": "1 contatto",
         "contactCount_other": "{{count}} contatti",
-        "contactPrimary": "Principale"
+        "contactPrimary": "Principale",
+        "equipment": "Dotazione"
       },
       "dialog": {
         "addTitle": "Aggiungi nuova posizione",
@@ -1735,7 +1750,8 @@
         "agent": "Agente",
         "patching": "Patch",
         "coverage": "Copertura",
-        "assignedTo": "Assegnato a"
+        "assignedTo": "Assegnato a",
+        "heldBy": "In carico a"
       },
       "details": {
         "local": "Locale",
@@ -1803,7 +1819,8 @@
           "members": "Membri",
           "people": "Persone"
         }
-      }
+      },
+      "startAudit": "Avvia audit"
     },
     "tickets": {
       "addTicket": "Aggiungi ticket",
@@ -1972,7 +1989,8 @@
       "invalidValue": "Uno dei valori cliente selezionati non è valido. Aggiornare la pagina e riprovare.",
       "invalidData": "Dati cliente non validi. Controllare tutti i campi e riprovare.",
       "missingField": "Manca un campo obbligatorio del cliente.",
-      "missingFieldNamed": "Manca un campo obbligatorio del cliente: {{field}}."
+      "missingFieldNamed": "Manca un campo obbligatorio del cliente: {{field}}.",
+      "hasSeatArrangement": "Questo cliente ha un accordo di postazioni IT in co-gestione. Termina l’accordo prima di disattivare il cliente."
     },
     "permissions": {
       "readClients": "Autorizzazione negata: impossibile leggere i clienti",

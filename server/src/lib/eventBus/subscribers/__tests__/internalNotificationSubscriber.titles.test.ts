@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildTicketAssignedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 
 const created: any[] = [];
 
@@ -28,9 +29,13 @@ const assignee = '536065a8-1111-4222-8333-444455556666';
 function fakeDb(rows: Record<string, any>) {
   const db: any = (table: string) => {
     const key = table.split(' as ')[0];
-    const row = rows[key];
+    let row = rows[key];
     const chain: any = {
       select: () => chain, where: () => chain, whereNotNull: () => chain, whereNot: () => chain, whereIn: () => chain, orderBy: () => chain,
+      andWhere: (column: string, value: unknown) => {
+        if (Array.isArray(row)) row = row.filter(member => member[column.split('.').pop()!] === value);
+        return chain;
+      },
       first: async () => row,
       then: (res: any) => res(Array.isArray(row) ? row : row ? [row] : []),
     };
@@ -48,6 +53,27 @@ beforeEach(() => { created.length = 0; });
 
 describe('ticket notification data never carries ids or empty names', () => {
   const baseTicket = { ticket_id: ticketId, ticket_number: 'T-1', title: 'Printer down', assigned_to: assignee, contact_name_id: null };
+
+  it.each([false, true])('team-aware creation assignment notifies each active member except the principal (explicit user: %s)', async explicitUser => {
+    const principal = explicitUser ? 'explicit-user' : assignee;
+    const db = fakeDb({
+      tickets: { ...baseTicket, assigned_to: principal },
+      teams: { team_name: 'Support' },
+      team_members: [
+        { user_id: assignee, is_inactive: false },
+        { user_id: 'member', is_inactive: false },
+        { user_id: 'inactive', is_inactive: true },
+      ],
+    });
+    await handleTicketAssigned({ payload: {
+      ...buildTicketAssignedPayload({ ticketId, userId: principal, assignedByUserId: 'creator', assignedTeamId: 'team' }),
+      tenantId,
+    } } as any, { db, propagateErrors: true });
+    const teamNotifications = created.filter(req => req.template_name === 'ticket-team-assigned');
+    expect(teamNotifications.map(req => req.user_id).sort()).toEqual((explicitUser ? [assignee, 'member'] : ['member']).sort());
+    expect(created.filter(req => req.user_id === principal)).toHaveLength(1);
+    expect(teamNotifications.every(req => req.data.teamName === 'Support')).toBe(true);
+  });
 
   it('email ticket with no contact and no client uses the sender email', async () => {
     const db = fakeDb({ tickets: { ...baseTicket, client_name: null, contact_name: null, email_metadata: { from: { email: 'who@example.test' } } } });

@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Client-scope narrowing and the create gate are covered by the S18 integration test; this suite has no subject to resolve.
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({ createClientScopeContext: async () => ({ narrowing: async () => ({ narrowed: false, apply: (query: unknown) => query }), permits: async () => true }) }));
+vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOriginal) => ({ ...(await importOriginal<any>()), assertRecordCreateAllowed: async () => undefined }));
+
 /**
  * T067 / T068 at the service seam: `locations` omitted leaves the links alone, `[]` removes them,
  * a set replaces them — and every contact-returning response carries the links back, unlinked
@@ -53,6 +57,13 @@ vi.mock('@alga-psa/clients/models/contactLocation', () => ({
   replaceContactLocations: (...args: any[]) => replaceContactLocationsMock(...(args as [])),
 }));
 
+// The REST create goes through the one create command; its own gates are covered by contactCreateCommand*.integration.test.ts.
+// Here the command is a pass-through to the model mock so these suites keep asserting the input the service builds.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => createContactMock(input, tenant, trx),
+  isContactEmailInUseError: () => false,
+}));
+
 vi.mock('@alga-psa/shared/models/contactModel', () => ({
   ContactModel: {
     createContact: (...args: any[]) => createContactMock(...args),
@@ -60,7 +71,7 @@ vi.mock('@alga-psa/shared/models/contactModel', () => ({
     updateContact: (...args: any[]) => updateContactMock(...args),
     hydrateContactsWithPhoneNumbers: vi.fn(),
   },
-  clearContactLinksBeforeDelete: vi.fn(),
+  deleteContactCascade: vi.fn(),
 }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({

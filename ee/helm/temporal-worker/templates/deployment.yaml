@@ -151,6 +151,14 @@ spec:
               value: "{{ .Values.db.host }}"
             - name: DB_PORT
               value: "{{ .Values.db.port }}"
+            {{- with .Values.db.adminHost }}
+            - name: DB_HOST_ADMIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.db.adminPort }}
+            - name: DB_PORT_ADMIN
+              value: {{ . | quote }}
+            {{- end }}
             - name: DB_NAME_SERVER
               value: "{{ .Values.db.serverDatabase }}"
             - name: DB_USER_SERVER
@@ -186,6 +194,10 @@ spec:
               {{- end }}
             - name: NEXT_PUBLIC_BASE_URL
               value: "{{ .Values.publicBaseUrl }}"
+            {{- if .Values.publicWebhookBaseUrl }}
+            - name: PUBLIC_WEBHOOK_BASE_URL
+              value: "{{ .Values.publicWebhookBaseUrl }}"
+            {{- end }}
             - name: NM_STORE_URL
               value: "{{ .Values.nm_store.baseUrl }}"
             {{- if .Values.sharedTenantSecrets.enabled }}

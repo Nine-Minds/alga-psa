@@ -13,6 +13,7 @@ export * from './openingBalanceCsv';
 export * from './ghostUsageTypes';
 export * from './ghostUsage';
 export * from './integrationTypes';
+export * from './activeClientContracts';
 export * from './materials';
 export * from './staging';
 export * from './stagingContainers';

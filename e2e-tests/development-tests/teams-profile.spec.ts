@@ -7,6 +7,9 @@ import { createProductionBrowserActors } from '../../server/test-utils/productio
 test.use({ emulatorProviders: ['msgraph'] });
 
 test('Teams profile recovery and calendar meeting creation preserve saved identities', async ({ page, credentials, database, emulators }, testInfo) => {
+  // Four never-before-visited dev routes each pay Next's on-demand compile
+  // (now 15-45s apiece); the shared default budget no longer covers that.
+  test.setTimeout(480_000);
   if (process.env.E2E_EDITION !== 'enterprise' || process.env.E2E_TEAMS_DEVELOPMENT !== 'true'
     || testInfo.config.metadata.releaseValidation !== false) {
     throw new Error('Requires the explicit Teams development configuration and a development app with TEAMS_EMULATOR_MODE=true');

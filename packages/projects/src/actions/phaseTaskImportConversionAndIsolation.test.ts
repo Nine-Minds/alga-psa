@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITaskImportRow } from '@alga-psa/types';
 
 const hasPermissionMock = vi.hoisted(() => vi.fn());
+const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const addPhaseMock = vi.hoisted(() => vi.fn());
@@ -122,14 +123,17 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
   buildProjectTaskAssignedPayload: vi.fn(() => ({})),
   buildProjectTaskCreatedPayload: vi.fn(() => ({})),
 }));
-// The import gates on record-level project read authorization before it writes.
+// The import gates on record-level project read and mutation authorization before it writes.
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {},
   BundleAuthorizationKernelProvider: class {
     constructor(_options: unknown) {}
   },
   RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: true }),
+    authorizeMutation: authorizeMutationMock,
+  }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: async () => [],
@@ -145,6 +149,7 @@ import {
 beforeEach(() => {
   vi.clearAllMocks();
   hasPermissionMock.mockResolvedValue(true);
+  authorizeMutationMock.mockResolvedValue({ allowed: true });
   createTenantKnexMock.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(createFakeTrx()));
   addPhaseMock.mockImplementation(async (trx: FakeTrx, _tenant: string, phaseData: any) => {
@@ -337,6 +342,24 @@ describe('importPhasesAndTasks row isolation', () => {
         created_at: new Date('2026-09-22T00:00:00.000Z'),
       };
     });
+  });
+
+  it('writes no phases, tasks, tags, resources or events when a readable project denies updates', async () => {
+    authorizeMutationMock.mockResolvedValue({ allowed: false });
+
+    const result = await importPhasesAndTasks('project-1', groupedPhases as any);
+
+    expect(result).toMatchObject({
+      success: false,
+      phasesCreated: 0,
+      tasksCreated: 0,
+      errors: ['Permission denied: Cannot update project'],
+    });
+    expect(addPhaseMock).not.toHaveBeenCalled();
+    expect(addTaskMock).not.toHaveBeenCalled();
+    expect(createTagsMock).not.toHaveBeenCalled();
+    expect(addTaskResourceMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
   });
 
   it('persists the healthy rows and reports only the failing CSV row', async () => {

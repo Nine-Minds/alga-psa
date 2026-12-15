@@ -98,6 +98,14 @@ export default function ResponsesList({ responses }: ResponsesListProps) {
                           })}
                         </span>
                       )}
+                      {/* The rest of the designed form, in one compact line. */}
+                      {response.answers?.length ? (
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {response.answers
+                            .map((answer) => `${answer.label}: ${answer.value}`)
+                            .join(' · ')}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right text-sm">
                       <Link

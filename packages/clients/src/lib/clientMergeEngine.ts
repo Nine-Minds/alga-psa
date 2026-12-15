@@ -1,7 +1,9 @@
 import type { Knex } from 'knex';
-import { countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
+import { countLiveCoManagedSeatArrangementsForClient, countLiveCoManagedWorkspacesForClient } from '@alga-psa/core/config/deletion';
 import { tenantDb, admitOperationalWrite } from '@alga-psa/db';
 import { ensureClientDefaultBillingProfile } from '@alga-psa/shared/billingClients/billingProfiles';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { checkOut } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
   CLIENT_OWNED_MOVE_TABLES,
   clientColumnOf,
@@ -219,24 +221,6 @@ export interface ClientMergeResult {
 const scoped = (trx: Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder =>
   tenantDb(trx, tenant).table(table);
 
-/**
- * The same lock every billing mutation takes
- * (`packages/billing/src/lib/billing/billingMutationLock.ts`). Re-expressed
- * here rather than imported because `packages/clients` is a vertical feature
- * package and may not depend on `packages/billing`; the two statements must
- * stay identical, so change them together.
- *
- * Without it a billing cycle could change owner halfway through an invoice
- * generation run that had already read it.
- */
-async function lockTenantBilling(trx: Knex.Transaction, tenant: string): Promise<void> {
-  await trx.raw("select pg_advisory_xact_lock(hashtextextended(? || ':billing-semantics', 0))", [tenant]);
-  await trx.raw(
-    'insert into billing_semantics_locks (tenant) values (?) on conflict (tenant) do update set tenant = excluded.tenant',
-    [tenant],
-  );
-}
-
 async function readClientFacts(
   trx: Knex.Transaction,
   tenant: string,
@@ -256,7 +240,8 @@ async function readClientFacts(
     clientName: row.client_name as string,
     mergedIntoClientId: (row.merged_into_client_id as string | null) ?? null,
     isTenantDefault: Boolean(tenantDefault),
-    hasLiveCoManagement: await countLiveCoManagedWorkspacesForClient(trx, { tenant, entityId: clientId }) > 0,
+    hasLiveCoManagement: await countLiveCoManagedWorkspacesForClient(trx, { tenant, entityId: clientId }) > 0 ||
+      await countLiveCoManagedSeatArrangementsForClient(trx, { tenant, entityId: clientId }) > 0,
   };
 }
 
@@ -893,7 +878,15 @@ export async function executeClientMerge(
   actorUserId: string | null,
   input: ClientMergeInput,
 ): Promise<ClientMergeResult> {
+  // Without it a billing cycle could change owner halfway through an invoice
+  // generation run that had already read it.
   await lockTenantBilling(trx, tenant);
+
+  // Seat creation holds a share lock on its client through commit. Lock both
+  // clients before reading arrangements so a new one cannot slip past the guard.
+  await scoped(trx, tenant, 'clients')
+    .whereIn('client_id', [input.sourceClientId, input.targetClientId])
+    .orderBy('client_id').forUpdate().select('client_id');
 
   const source = await readClientFacts(trx, tenant, input.sourceClientId);
   const target = await readClientFacts(trx, tenant, input.targetClientId);
@@ -1125,6 +1118,56 @@ export async function executeClientMerge(
       movedDefaultProfileId,
       billingStrategy,
     );
+  }
+
+  // F011: Re-key the checkout ledger after contacts, assets, locations, groups,
+  // and stock_units have moved, and transfer open client-held asset checkouts
+  // through the checkout engine so the ledger records source='merge'.
+  if (await tableInstalled(trx, 'checkouts')) {
+    await scoped(trx, tenant, 'checkouts')
+      .where({ client_id: source.clientId })
+      .update({ client_id: target.clientId });
+
+    const openClientAssetCheckouts = (await scoped(trx, tenant, 'checkouts')
+      .where({
+        item_kind: 'asset',
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNull('checked_in_at')
+      .select('checkout_id', 'item_id', 'expected_checkin_at', 'checkout_note')) as Array<{
+        checkout_id: string;
+        item_id: string;
+        expected_checkin_at: string | Date | null;
+        checkout_note: string | null;
+      }>;
+
+    for (const row of openClientAssetCheckouts) {
+      await checkOut(
+        trx,
+        tenant,
+        { kind: 'asset', id: row.item_id },
+        { kind: 'client', id: target.clientId },
+        {
+          actorUserId,
+          source: 'merge',
+          transfer: true,
+          expectedCheckinAt: row.expected_checkin_at ?? null,
+          note: row.checkout_note ?? null,
+        },
+      );
+    }
+
+    await scoped(trx, tenant, 'checkouts')
+      .where({
+        holder_kind: 'client',
+        holder_id: source.clientId,
+        state: 'open',
+      })
+      .whereNot({ item_kind: 'asset' })
+      .whereNull('checked_in_at')
+      .update({ holder_id: target.clientId });
   }
 
   const eventOptions = actorUserId ? { actorUserId } : {};

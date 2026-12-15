@@ -27,8 +27,10 @@ x-api-key: <your-api-key>
 
 Results pass two filters before being returned:
 
-1. **Per-type permission gate** — Any object type the caller's role cannot read is silently excluded. For example, an API key without `invoice:read` receives no invoice, invoice item, or invoice annotation results.
+1. **Per-type permission gate** — Any object type the caller's role cannot read is silently excluded. For example, an API key without `invoice:read` receives no invoice, invoice item, or invoice annotation results. Schedule entries (`schedule_entry`) are gated on `user_schedule:read`, the same permission that opens the schedule in the app. (Before this was corrected, schedule entries were indexed under a `schedule:read` permission that no role grants, so they never appeared in search results for anyone.)
 2. **Per-row ACL check** — Each candidate result is verified against the per-row access-control record in the search index. Only records the user could see in-app are returned.
+
+A schedule entry result's `url` is a deep link of the form `/msp/schedule?entryId={entry_id}`. Opening it loads the MSP schedule on that entry's date and opens the entry; if the entry no longer exists or the user is not allowed to see it, the schedule shows an error notice and loads normally. Links to one occurrence of a recurring entry add `&occurrence={ISO start time}`.
 
 ## Response
 

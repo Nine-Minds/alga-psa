@@ -329,7 +329,10 @@
       "empty": "Nenhum modelo de checklist específico do cliente.",
       "loadFailed": "Falha ao carregar os modelos de checklist",
       "retry": "Tentar novamente"
-    }
+    },
+    "audits": "Auditorias",
+    "submitServiceRequest": "Enviar solicitação de serviço",
+    "editDetails": "Editar detalhes"
   },
   "clientCommandCenter": {
     "cards": {
@@ -383,7 +386,12 @@
       "warrantyExpired_other": "{{count}} fora de garantia",
       "warrantyExpiring_one": "1 a expirar em ≤90 d",
       "warrantyExpiring_other": "{{count}} a expirar em ≤90 d",
-      "warrantyTracked": " (de {{count}} monitorizados)"
+      "warrantyTracked": " (de {{count}} monitorizados)",
+      "auditsLink": "Auditorias no local",
+      "lastAudit": "Última auditoria em {{date}}",
+      "lastAuditMissing_one": "1 ausente",
+      "lastAuditMissing_other": "{{count}} ausentes",
+      "neverAudited": "Nunca auditado"
     },
     "locations": {
       "billing": "Faturação",
@@ -392,7 +400,9 @@
       "manage": "Gerir",
       "more": "+{{count}} mais",
       "none": "Ainda não há localizações.",
-      "shipping": "Envio"
+      "shipping": "Envio",
+      "lastAudit": "Auditado em {{date}}",
+      "neverAudited": "Nunca auditado"
     },
     "money": {
       "activeContracts": "Contratos ativos",
@@ -440,6 +450,7 @@
     "record": {
       "accountManager": "Gestor de conta",
       "additionalInfo": "Informação adicional",
+      "clientName": "Nome do cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contato padrão",
       "edit": "Editar",
@@ -743,7 +754,9 @@
       "periods": "Os próximos períodos de cobrança de {{count}} nas linhas de contrato {{lines}} serão reconstruídos para corresponder ao novo cronograma.",
       "from": "Reconstruído de {{date}} em diante.",
       "billedPreserved": "Os encargos que já foram faturados serão preservados e não serão alterados.",
-      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar."
+      "confirmHint": "Escolha \"Confirmar e salvar\" para aplicar.",
+      "perPeriodRates": "{{count}} linha(s) de contrato são faturadas por período de faturamento do cliente. A taxa não é proporcional: cada uma passará a cobrar o valor integral a cada período {{cycle}}.",
+      "perPeriodExample": "Por exemplo, uma linha de {{amount}} cobrará {{amount}} a cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1032,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente não encontrado",
     "loadError": "Falha ao carregar detalhes do cliente",
+    "contactsLoadError": "Falha ao carregar os contatos do cliente",
     "unknownError": "Algo deu errado"
   },
   "clientServiceOverlapMatrix": {
@@ -1359,7 +1373,8 @@
         "unnamed": "Localização sem nome",
         "contactCount_one": "1 contato",
         "contactCount_other": "{{count}} contatos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamento"
       },
       "dialog": {
         "addTitle": "Adicionar novo local",
@@ -1735,7 +1750,8 @@
         "agent": "Agente",
         "patching": "Patches",
         "coverage": "Cobertura",
-        "assignedTo": "Atribuído a"
+        "assignedTo": "Atribuído a",
+        "heldBy": "Em posse de"
       },
       "details": {
         "local": "Local",
@@ -1803,7 +1819,8 @@
           "members": "Membros",
           "people": "Pessoas"
         }
-      }
+      },
+      "startAudit": "Iniciar auditoria"
     },
     "tickets": {
       "addTicket": "Adicionar ticket",
@@ -1972,7 +1989,8 @@
       "invalidValue": "Um dos valores de cliente selecionados é inválido. Atualize a página e tente novamente.",
       "invalidData": "Dados de cliente inválidos. Verifique todos os campos e tente novamente.",
       "missingField": "Falta um campo obrigatório do cliente.",
-      "missingFieldNamed": "Falta um campo obrigatório do cliente: {{field}}."
+      "missingFieldNamed": "Falta um campo obrigatório do cliente: {{field}}.",
+      "hasSeatArrangement": "Este cliente tem um acordo de licenças de TI cogerenciada. Encerre o acordo antes de desativar o cliente."
     },
     "permissions": {
       "readClients": "Permissão negada: não é possível ler clientes",

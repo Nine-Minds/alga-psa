@@ -214,7 +214,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     // Without a conversation: no comments, and nothing to react to.
     comments: group('comments', { findCommentsByTicketId: none, findCommentById: nothing, getCommentsReactionsBatch: async () => ({ reactions: {}, userNames: {} }), ...conversationReads }),
     people: group('people', { findUserById: nothing, getAllUsers: none, getAllActiveContacts: none, getContactByContactNameId: nothing,
-      getContactsByClient: none, getClientById: nothing, getAllClients: none, getClientLocations: none, getClientBillingProfiles: none }),
+      getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none }),
     resources: group('resources', { getTicketResources: none, getTeamById: nothing, getTeams: none }),
     options: group('options', { getTicketStatuses: none, getAllPriorities: none, getTicketCategories: none, getTicketCategoriesByBoard: none }),
     bundles: group('bundles'),
@@ -224,7 +224,9 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     email: group('email', { getEmailLogsForTicket: none }),
     materials: group('materials', { listTicketMaterials: none }),
     tiles: group('tiles', { getTicketScheduleEntries: none, getTicketInteractions: none, getTicketBillingRollup: nothing,
-      getTicketAppointmentRequests: none, getTicketSlaPolicyName: nothing }),
+      getTicketAppointmentRequests: none, getTicketSlaPolicyName: nothing,
+      // Policy, targets and business hours stay with the tenant that owns them.
+      getTicketSlaDeadlineExplanation: nothing }),
     tags: group('tags', { findTagsByEntityId: none, getTicketPartyDisplayTags: async () => ({ contact: [], client: [] }) }),
     // The owning tenant is foreign: no avatar is ever resolved for it.
     avatars: group('avatars', { getUserAvatarUrlsBatchAction: async () => ({}), getTeamAvatarUrlsBatchAction: async () => ({}), getContactAvatarUrlAction: nothing }),

@@ -1,0 +1,178 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import type { SurveyDashboardData, SurveyDashboardFilters } from '@alga-psa/types';
+import { getSurveyDashboardData } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
+import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
+import {
+  getErrorMessage,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
+import FilterPanel from './FilterPanel';
+import ResponseAnalyticsChart from './ResponseAnalyticsChart';
+import ExportOptions from './ExportOptions';
+import SurveyPrintReport from '../SurveyPrintReport';
+import SurveyReportNoAccess from '../SurveyReportNoAccess';
+
+type Translator = ReturnType<typeof useTranslation>['t'];
+
+/**
+ * CSAT analytics, as one self-fetching view.
+ *
+ * Same move as the dashboard: the screen rendered this on the server, the reports hub needs a client
+ * pane, so the composition lives here and both mount it. Hosted in the hub it drops its own heading
+ * row and export buttons — the hub's header carries Print and Export CSV — and reports on the window
+ * the hub handed it.
+ */
+export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps = {}) {
+  const { t } = useTranslation('msp/surveys');
+  const [data, setData] = useState<SurveyDashboardData | null>(null);
+  const [noAccess, setNoAccess] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const hosted = hostedRange !== undefined;
+  const hostedFrom = hostedRange?.from;
+  const hostedTo = hostedRange?.to;
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const filters: SurveyDashboardFilters | undefined =
+      hostedFrom && hostedTo ? { startDate: hostedFrom, endDate: hostedTo } : undefined;
+
+    getSurveyDashboardData(filters)
+      .then((result) => {
+        if (!active) return;
+        if (isActionMessageError(result) || isActionPermissionError(result)) {
+          setNoAccess(getErrorMessage(result));
+          setData(null);
+          return;
+        }
+        setNoAccess(null);
+        setData(result);
+      })
+      .catch((error) => {
+        console.error('Failed to load CSAT analytics:', error);
+        if (active) {
+          setNoAccess(t('dashboard.loadFailed', { defaultValue: 'Failed to load survey data.' }));
+          setData(null);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [hostedFrom, hostedTo, t]);
+
+  const chartData = useMemo(
+    () =>
+      (data?.trend ?? []).map((point) => ({
+        label: point.date,
+        averageRating: point.averageRating ?? 0,
+        responseRate: data?.metrics.responseRate ?? 0,
+        responseCount: point.responseCount,
+      })),
+    [data],
+  );
+
+  useRegisterReportCsv(
+    useMemo(() => (data ? () => buildSurveyAnalyticsCsv(data, t) : null), [data, t]),
+  );
+
+  if (noAccess) {
+    return <SurveyReportNoAccess message={noAccess} />;
+  }
+
+  if (loading && !data) {
+    return (
+      <LoadingIndicator
+        layout="stacked"
+        text={t('dashboard.loadingInsights', { defaultValue: 'Loading survey insights...' })}
+      />
+    );
+  }
+
+  if (!data) return null;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">
+            {t('analytics.page.filtersTitle', { defaultValue: 'Analytics Filters' })}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <FilterPanel />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <CardTitle className="text-base font-semibold">
+              {t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {t('analytics.page.overviewDescription', {
+                defaultValue: 'Compare average satisfaction and response rates over time. Additional segmentation will arrive in later iterations.',
+              })}
+            </p>
+          </div>
+          {hosted ? null : (
+            <div className="flex flex-wrap items-center gap-2">
+              <ExportOptions />
+              <PrintButton id="survey-analytics-print" variant="outline" />
+            </div>
+          )}
+        </CardHeader>
+        <CardContent>
+          <ResponseAnalyticsChart data={chartData} />
+        </CardContent>
+      </Card>
+
+      <SurveyPrintReport
+        data={data}
+        title={t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' })}
+        subtitle={t('analytics.page.overviewDescription', {
+          defaultValue: 'Compare average satisfaction and response rates over time. Additional segmentation will arrive in later iterations.',
+        })}
+        sections={['trend']}
+      />
+    </div>
+  );
+}
+
+/** The satisfaction trend behind the chart, point by point, for the window on screen. */
+export function buildSurveyAnalyticsCsv(data: SurveyDashboardData, t: Translator): CsvDocument {
+  return {
+    filename: csvFilename(['csat-analytics']),
+    sections: [
+      {
+        title: t('analytics.page.overviewTitle', { defaultValue: 'Satisfaction Overview' }),
+        headers: [
+          t('print.columns.date', { defaultValue: 'Date' }),
+          t('print.columns.averageRating', { defaultValue: 'Average Rating' }),
+          t('print.columns.responses', { defaultValue: 'Responses' }),
+          t('print.metrics.responseRate', { defaultValue: 'Response Rate' }),
+        ],
+        rows: data.trend.map((point) => [
+          point.date,
+          point.averageRating ?? '',
+          point.responseCount,
+          data.metrics.responseRate,
+        ]),
+      },
+    ],
+  };
+}

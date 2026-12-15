@@ -535,7 +535,10 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
+        "checkinDue": "oczekiwana data zwrotu zasobu",
+        "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
       }
     }
@@ -740,6 +743,7 @@
       "pauseTitle": "Aktywny: nowe zdarzenia rozpoczynają uruchomienia. Kliknij, aby wstrzymać.",
       "pausedBadge": "Wstrzymany",
       "activeBadge": "Aktywny",
+      "autoPausedTitle": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień). Kliknij, aby aktywować.",
       "runPausedReason": "Wstrzymany: wznów workflow, aby go uruchomić.",
       "pauseTitleDate": "Aktywny: uruchomienia rozpoczynają się w datach śledzonych przez ten workflow. Kliknij, aby wstrzymać.",
       "resumeTitleDate": "Wstrzymany: śledzone daty nie rozpoczynają uruchomień. Kliknij, aby aktywować.",
@@ -797,7 +801,9 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
+      "dateSourceCheckinDue": "Termin zwrotu zasobu",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
       "before": "Przed",
@@ -820,6 +826,7 @@
       "tenantTimezoneOption": "Strefa czasowa organizacji (domyślna)",
       "searchTimezones": "Szukaj stref czasowych",
       "inputDataEventPending": "Wybierz powyższe zdarzenie; kroki będą odczytywać dane wysyłane przez to zdarzenie.",
+      "dateSourceTicketDueDate": "Termin zgłoszenia",
       "dateSourceTicketStatusAge": "Zgłoszenie w statusie przez N dni",
       "statusAgeStatus": "Status",
       "statusAgeStatusPlaceholder": "Wybierz status",
@@ -1044,6 +1051,10 @@
       "assets.set_maintenance_paused": {
         "label": "Wstrzymaj lub wznów konserwację",
         "description": "Wstrzymaj lub wznów plan konserwacji."
+      },
+      "assets.find": {
+        "label": "Wyszukaj zasoby",
+        "description": "Wybierz urządzenia spełniające warunek: oczekujące aktualizacje, nieudane aktualizacje, status agenta, przestarzałe ostatnie połączenie, czas od ostatniego ponownego uruchomienia, gwarancja, wykorzystanie dysku lub status antywirusa."
       },
       "ai": {
         "infer": {
@@ -1285,6 +1296,10 @@
           "label": "Zgłoszenie",
           "description": "Akcje zgłoszenia"
         },
+        "asset": {
+          "label": "Zasób",
+          "description": "Wybierz urządzenia spełniające warunek, na przykład oczekujące aktualizacje lub przestarzałe ostatnie połączenie."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Akcje kontaktu"
@@ -1313,6 +1328,10 @@
           "label": "CRM",
           "description": "Akcje CRM"
         },
+        "activities": {
+          "label": "Aktywności",
+          "description": "Rozpoznawaj grupy aktywności użytkowników i przypisuj do nich aktywności, takie jak zgłoszenia."
+        },
         "transform": {
           "label": "Przekształć",
           "description": "Akcje transformacji"
@@ -1328,6 +1347,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1393,6 +1416,7 @@
       "autoPauseFailureRate": "Automatyczna pauza przy wskaźniku błędów",
       "failureRateThreshold": "Próg wskaźnika błędów",
       "minRunsBeforeAutoPause": "Minimalna liczba uruchomień przed automatyczną pauzą",
+      "autoPausedNotice": "Automatycznie wstrzymano po {{rate}}% błędów ({{failed}} z {{finished}} uruchomień).",
       "resizeHint": "Przeciągnij, aby zmienić rozmiar. Kliknij dwukrotnie, aby poszerzyć lub zwęzić."
     },
     "trigger": {
@@ -1576,7 +1600,6 @@
         "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",

@@ -56,7 +56,6 @@
     "manageLicense": "Lizenz verwalten",
     "ariaLabel": "Lizenzstatus",
     "dismiss": "Schließen",
-
     "subscriptionEnding": "Ihr Pro-Abonnement wurde gekündigt. Pro endet am {{date}}. Schließen Sie das Abonnement erneut ab, um Pro zu behalten.",
     "subscriptionEndingNoDate": "Ihr Pro-Abonnement wurde gekündigt. Schließen Sie das Abonnement erneut ab, um Pro zu behalten.",
     "subscriptionLapsed": "Sie nutzen jetzt die kostenlose Edition. Schließen Sie das Abonnement erneut ab, um Pro wiederherzustellen.",
@@ -70,13 +69,12 @@
     "paymentFailedEndedEnding": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen. Pro bleibt bis {{date}} aktiv. Schließen Sie das Abonnement erneut ab, um Pro zu behalten.",
     "paymentFailedEndedEndingNoDate": "Ihr Pro-Abonnement wurde beendet — Zahlung fehlgeschlagen. Schließen Sie das Abonnement erneut ab, um Pro zu behalten.",
     "updatePaymentMethod": "Zahlungsmethode aktualisieren",
-"licenseExpiresIn_few": "Die Lizenz läuft in {{count}} Tagen ab. Verlängern Sie, um Serviceunterbrechungen zu vermeiden.",
+    "licenseExpiresIn_few": "Die Lizenz läuft in {{count}} Tagen ab. Verlängern Sie, um Serviceunterbrechungen zu vermeiden.",
     "licenseExpiresIn_many": "Die Lizenz läuft in {{count}} Tagen ab. Verlängern Sie, um Serviceunterbrechungen zu vermeiden.",
     "trialDaysRemaining_few": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialDaysRemaining_many": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialExpiresIn_few": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
     "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten."
-
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -140,7 +138,9 @@
     "completing": "Abschließen...",
     "more": "Mehr",
     "closeDialog": "Dialog schließen",
-    "clearSearch": "Suche löschen"
+    "insertField": "Feld einfügen",
+    "clearSearch": "Suche löschen",
+    "exportCsv": "CSV exportieren"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -239,7 +239,8 @@
       "textTooLong": "Tag-Text zu lang (maximal 50 Zeichen)",
       "textInvalidCharacters": "Der Tag-Text enthält ungültige Zeichen",
       "backgroundColorInvalid": "Ungültiges Format der Hintergrundfarbe. Es muss ein gültiger Hex-Farbcode sein (z. B. #FF0000)",
-      "textColorInvalid": "Ungültiges Format der Textfarbe. Es muss ein gültiger Hex-Farbcode sein (z. B. #FFFFFF)"
+      "textColorInvalid": "Ungültiges Format der Textfarbe. Es muss ein gültiger Hex-Farbcode sein (z. B. #FFFFFF)",
+      "creationRestricted": "Sie können nur bereits vorhandene Tags anwenden."
     }
   },
   "time": {
@@ -756,6 +757,7 @@
       "pending": "Ausstehend",
       "error": "Dokument konnte nicht hochgeladen werden",
       "fileError": "Datei konnte nicht hochgeladen werden",
+      "fileTooLarge": "Diese Datei ist {{size}} groß. Das aktuelle Limit beträgt {{limit}} pro Datei.",
       "associatedEntityTypeLabel": "Verknüpfen mit",
       "noAssociation": "Keine Verknüpfung",
       "selectAssociatedEntityError": "Wählen Sie vor dem Hochladen eine verknüpfte Entität aus.",
@@ -767,7 +769,16 @@
       "emptyDropMessage": "Es wurden keine Dateien empfangen. Speichern Sie den Anhang oder die E-Mail auf Ihrem Computer und ziehen Sie die gespeicherte Datei hierher oder verwenden Sie „Dateien durchsuchen“.",
       "uploadInProgress": "Ein Upload läuft bereits. Warten Sie, bis er abgeschlossen ist, bevor Sie weitere Dateien hinzufügen.",
       "refreshFailed": "Ihre Dateien wurden hochgeladen, aber die Dokumentliste konnte nicht aktualisiert werden. Laden Sie die Seite neu, um sie zu sehen.",
-      "clearResults": "Ergebnisse löschen"
+      "clearResults": "Ergebnisse löschen",
+      "typeNotAllowed": "Dieser Dateityp ist nicht zulässig. Wählen Sie eine andere Datei.",
+      "permissionDenied": "Sie haben keine Berechtigung, hier Dokumente hochzuladen.",
+      "networkFailed": "Die Verbindung wurde unterbrochen und der Upload konnte nicht fortgesetzt werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "sessionGone": "Dieser Upload ist abgelaufen, bevor er abgeschlossen war. Starten Sie ihn erneut.",
+      "cancelled": "Abgebrochen",
+      "cancelUpload": "Upload abbrechen",
+      "tryAgain": "Erneut versuchen",
+      "progress": "{{committed}} von {{total}}",
+      "progressLabel": "Upload-Fortschritt für {{name}}"
     },
     "folders": {
       "root": "Stammordner",
@@ -923,6 +934,8 @@
     "checkEmail": {
       "resendSuccess": "E-Mail gesendet! Bitte überprüfen Sie Ihren Posteingang.",
       "resendFailed": "E-Mail konnte nicht erneut gesendet werden. Bitte versuche es erneut.",
+      "rateLimited_one": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minute und versuche es erneut.",
+      "rateLimited_other": "Zu viele Anfragen zum Zurücksetzen für diese Adresse. Diesmal wurde nichts gesendet. Bitte warte {{count}} Minuten und versuche es erneut.",
       "whatsNext": "Was kommt als Nächstes?",
       "didntReceive": "E-Mail nicht erhalten?"
     },
@@ -1445,10 +1458,12 @@
     "toDate": "Bis",
     "noResults": "Keine Ergebnisse gefunden",
     "searchPlaceholder": "Suchen...",
-    "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen"
+    "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen",
+    "selected": "Ausgewählt"
   },
   "pickers": {
     "addNewClient": "Neuen Kunden hinzufügen",
+    "clientsSelectedCount": "{{count}} Kunden",
     "addNewContact": "Neuen Kontakt hinzufügen",
     "loadingUsers": "Benutzer werden geladen...",
     "errorLoadingUsers": "Fehler beim Laden der Benutzer",
@@ -1473,7 +1488,9 @@
     "filterByStatus": "Nach Status filtern",
     "statusFilter": "Statusfilter",
     "boards": "Boards",
-    "inactiveSuffix": "(Inaktiv)"
+    "inactiveSuffix": "(Inaktiv)",
+    "searchClients": "Kunden suchen...",
+    "noClientsFound": "Keine Kunden gefunden."
   },
   "serviceTypeSelect": {
     "placeholder": "Servicetyp auswählen ...",
@@ -1674,16 +1691,49 @@
       "printing": "Wird vorbereitet…",
       "print": "Drucken",
       "reason": "Grund",
+      "sizeMismatch": "Dieses Layout ist kleiner als das Etikett, für das diese Vorlage ausgelegt ist. Drucken Sie stattdessen in der Originalgröße der Vorlage.",
       "skipFailures": "Diese überspringen und den Rest drucken",
       "skipped_one": "{{count}} Datensatz wurde übersprungen, weil er nicht geöffnet werden konnte.",
       "skipped_other": "{{count}} Datensätze wurden übersprungen, weil sie nicht geöffnet werden konnten.",
+      "missingImages_one": "{{count}} Bild in den Ticketbeschreibungen konnte nicht eingefügt werden. Es ist auf dem Arbeitsblatt markiert.",
+      "missingImages_other": "{{count}} Bilder in den Ticketbeschreibungen konnten nicht eingefügt werden. Sie sind auf den Arbeitsblättern markiert.",
+      "unavailableImages_one": "{{count}} Bild in den Ticketbeschreibungen konnte nicht aus dem Speicher gelesen werden. Es ist auf dem Arbeitsblatt markiert; versuchen Sie den Druck später erneut.",
+      "unavailableImages_other": "{{count}} Bilder in den Ticketbeschreibungen konnten nicht aus dem Speicher gelesen werden. Sie sind auf den Arbeitsblättern markiert; versuchen Sie den Druck später erneut.",
       "template": "Vorlage",
       "ticketTitle": "Arbeitsetiketten drucken",
       "tooMany": "Sie können höchstens {{max}} Etiketten auf einmal drucken.",
       "unnamedAsset": "Unbenanntes Asset",
       "useTemplate": "{{template}} verwenden",
       "copiesPerAsset": "Exemplare pro Asset",
-      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt."
+      "adjacentCopies": "Die Exemplare jedes Assets werden zusammen gedruckt.",
+      "productTitle": "Produktetiketten drucken",
+      "quantityPerProduct": "Etiketten pro Produkt",
+      "quantityPerRow": "Oder eine Menge pro Produkt festlegen",
+      "adjacentQuantities": "Die Etiketten jedes Produkts werden zusammen gedruckt.",
+      "batches": "{{total}} Etiketten werden als {{batches}} Stapel mit höchstens {{max}} Stück gedruckt, je ein PDF, in dieser Reihenfolge.",
+      "confirmLargeJob": "Ja, alle {{total}} Etiketten drucken",
+      "openEachBatch": "Jeder Stapel ist ein eigenes PDF, und nur das erste wurde automatisch geöffnet. Öffnen Sie die anderen, um sie zu drucken.",
+      "openBatch": "Stapel {{index}} von {{total}} öffnen",
+      "templatePaperWarning": "Diese Vorlage wird auf ein ganzes Blatt gedruckt. Wählen Sie „Vorlagengröße verwenden“ (oder ein Ganzseiten-Layout), sonst passt der Inhalt nicht auf das Etikett.",
+      "paperMismatchWarning": "Dieses Vorlagenformat ist für {{template}} ausgelegt, aber das gewählte Layout druckt auf {{layout}}. Wählen Sie „Vorlagengröße verwenden“ oder das passende Layout für volle Bögen, sonst passt der Inhalt nicht.",
+      "smallerThanLayoutWarning": "Diese Vorlage ist für Etiketten im Format {{template}} ausgelegt, aber das gewählte Layout druckt Etiketten im Format {{layout}}. Jedes Etikett würde in der Ecke seines Felds gedruckt und würde zu keinem Etikett auf dem Material passen. Wählen Sie „Vorlagengröße verwenden“, um in der Originalgröße der Vorlage zu drucken.",
+      "worksheetPageSizeError": "Das Arbeitsblatt passt nicht zum gewählten Drucklayout. Verwenden Sie „Vorlagengröße verwenden“ oder ein Layout mit demselben Papier wie die Vorlage.",
+      "worksheetTextOverflowError": "Dieses Arbeitsblatt enthält Text, der nicht hineinpasst. Passen Sie das Layout an oder kürzen Sie den Inhalt vor dem Drucken.",
+      "worksheetMixedBatchError": "Kundenarbeitsblätter können nicht zusammen mit anderen Etiketten gedruckt werden. Drucken Sie sie separat."
+    },
+    "layout": {
+      "template-preferred": "Vorlagengröße verwenden",
+      "roll-4x2": "Eines pro Etikett (4 × 2 in Rolle)",
+      "letter-2x5": "Letter-Blatt, 2 × 5 (Avery-5163-Stil)",
+      "a4-2x7": "A4-Blatt, 2 × 7 (99,1 × 38,1 mm-Stil)",
+      "a4-full": "A4-Blatt, eines pro Seite",
+      "letter-full": "Letter-Blatt, eines pro Seite"
+    },
+    "paper": {
+      "a4": "A4-Blatt",
+      "letter": "Letter-Blatt",
+      "legal": "Legal-Blatt",
+      "custom": "{{width}} × {{height}} mm"
     }
   },
   "deleteEntity": {
@@ -1746,6 +1796,12 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Benachrichtigungen ({{unread}} ungelesen)",
+    "toastOpen": "Öffnen",
+    "unreadDot": "Ungelesene Benachrichtigungen",
+    "reconnecting": "Verbindung wird wiederhergestellt...",
+    "unreadCount_one": "{{count}} ungelesene Benachrichtigung",
+    "unreadCount_other": "{{count}} ungelesene Benachrichtigungen",
     "needsAttention": "Erfordert Aufmerksamkeit ({{count}})",
     "lowPriority": "Niedrige Priorität ({{count}})",
     "detail": {
@@ -1857,6 +1913,9 @@
       },
       "newTag": {
         "placeholder": "Neues Tag"
+      },
+      "existingTag": {
+        "placeholder": "Vorhandener Tag"
       }
     },
     "actions": {
@@ -1894,7 +1953,11 @@
     "teamsCall": "In Microsoft Teams anrufen",
     "threecxCall": "Über 3CX anrufen",
     "threecxDialing": "Wählvorgang von Ihrer 3CX-Nebenstelle",
-    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen"
+    "threecxFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "yeastarCall": "Über Yeastar anrufen",
+    "yeastarDialing": "Wählvorgang von Ihrer Yeastar-Nebenstelle",
+    "yeastarFailed": "Die PBX konnte den Anruf nicht aufbauen",
+    "callMenu": "Diese Nummer anrufen"
   },
   "unsavedChangesGuard": {
     "title": "Nicht gespeicherte Änderungen verwerfen?",
@@ -2286,5 +2349,11 @@
   },
   "entityChip": {
     "moreTags": "{{count}} weitere Tags: {{names}}"
+  },
+  "designer": {
+    "focusMode": {
+      "enter": "Fokusmodus",
+      "exit": "Fokusmodus beenden"
+    }
   }
 }

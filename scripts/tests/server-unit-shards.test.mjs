@@ -25,7 +25,8 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     'scripts/lib/flaky-policy.mjs', 'scripts/lib/flaky-error.mjs', 'scripts/lib/test-discovery.mjs',
     'scripts/lib/candidate-execution-artifacts.mjs', 'scripts/lib/candidate-execution-gate.mjs',
     'scripts/lib/node-test-execution.mjs', 'scripts/lib/playwright-execution-evidence.mjs',
-    'scripts/lib/jsdom-test-globs.mjs', 'scripts/lib/vitest-coverage-provider.mjs', 'scripts/lib/server-unit-durations.mjs',
+    'scripts/lib/jsdom-test-globs.mjs', 'scripts/lib/vitest-coverage-provider.mjs',
+    'scripts/lib/impact-inputs.mjs', 'scripts/lib/impact-child.mjs', 'scripts/lib/server-unit-durations.mjs',
     'server/vitest.server-unit-shard.config.ts',
   ]) cpSync(path.join(repository, file), path.join(root, file));
   symlinkSync(path.join(repository, 'server/node_modules'), path.join(root, 'server/node_modules'), 'dir');
@@ -38,12 +39,14 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   // project names the producing run used and silently reports zero tests when
   // the replaying config has none of them.
   writeFileSync(path.join(root, 'server/vitest.config.ts'), [
+    "import path from 'node:path';",
     "import { globSync } from 'tinyglobby';",
     "import { environmentProjects, partitionByEnvironment } from '../scripts/lib/jsdom-test-globs.mjs';",
     "const include = ['src/test/unit/**/*.test.ts'];",
     "const exclude = ['**/node_modules/**'];",
     "const files = globSync(include, { dot: true, cwd: __dirname, ignore: exclude, expandDirectories: false });",
-    `export default { test: { ...${JSON.stringify({
+    // Like the server config, allow jsdom to load the provider outside server/.
+    `export default { server: { fs: { allow: [path.resolve(__dirname, '..')] } }, test: { ...${JSON.stringify({
       globals: true, environment: 'node', pool: 'forks',
       fileParallelism: false, isolate: true,
       coverage: { provider: 'v8', enabled: false, reporter: ['text-summary'], include: ['src/**/*.ts'] },
@@ -53,8 +56,30 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   writeFileSync(path.join(root, 'server/src/lib.ts'), 'export const double = (value: number) => value * 2;\n');
   // Loaded by no test: only the merge job's crawl can put it in the report.
   writeFileSync(path.join(root, 'server/src/untested.ts'), 'export const triple = (value: number) => value * 3;\n');
+  writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":true}');
+  writeFileSync(path.join(root, 'server/audit.cjs'), [
+    "const { execFileSync } = require('node:child_process');",
+    "process.stdout.write(execFileSync(process.execPath, ['read.cjs'], { cwd: 'src' }));",
+  ].join('\n'));
+  writeFileSync(path.join(root, 'server/src/read.cjs'), [
+    "const fs = require('node:fs');",
+    "fs.readdirSync('.');",
+    "process.stdout.write(fs.readFileSync('../policy.json'));",
+    "if (!JSON.parse(fs.readFileSync('../policy.json')).allowed) process.exitCode = 2;",
+  ].join('\n'));
   for (const [index, behavior] of ['creates', 'updates', 'deletes'].entries()) {
     writeFileSync(path.join(root, `server/src/test/unit/${behavior}.test.ts`),
+      (index === 0 ? [
+        '// @vitest-environment jsdom',
+        "import { execSync } from 'node:child_process';",
+        "import { readdir } from 'node:fs/promises';",
+        "test('reads policy in a DOM worker', async () => {",
+        "  expect(document.body).toBeDefined();",
+        "  expect(JSON.parse(execSync('node audit.cjs', { encoding: 'utf8' })).allowed).toBe(true);",
+        "  expect(await readdir('src')).toContain('lib.ts');",
+        '});',
+        '',
+      ].join('\n') : '') +
       `import { double } from '../../lib';\ntest('${behavior} an item', () => expect(double(${index})).toBe(${index * 2}));\n`);
   }
   // Committed main-run durations balance the shards; these weigh the four files
@@ -91,7 +116,8 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   const env = { ...process.env, CI: '1', GITHUB_SHA: revision, GITHUB_RUN_ID: '', GITHUB_RUN_ATTEMPT: '',
     GITHUB_EVENT_NAME: 'pull_request', GITHUB_HEAD_REF: 'feature/flakes', GITHUB_REF_NAME: '',
     SKIP_DB_TESTS: '1', DB_USER_ADMIN: '', DB_PASSWORD_ADMIN: '',
-    SERVER_UNIT_SHARD_TOTAL: '2', SERVER_UNIT_WORKERS: '2' };
+    SERVER_UNIT_SHARD_TOTAL: '2', SERVER_UNIT_WORKERS: '2',
+    TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl' };
   const node = (args, extra = {}, timeout = 60000) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout, env: { ...env, ...extra } });
   const shards = path.join(root, 'test-results/server-unit-shards');
   const readJson = file => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
@@ -109,6 +135,23 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     assert.deepEqual(shard.assigned, index === 1
       ? ['server/src/test/unit/creates.test.ts', 'server/src/test/unit/recovers.test.ts']
       : ['server/src/test/unit/deletes.test.ts', 'server/src/test/unit/updates.test.ts']);
+    const trace = readFileSync(path.join(root, 'test-results/server-coverage/impact.jsonl'), 'utf8')
+      .trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(trace.map(row => row.test).sort(), shard.assigned);
+    for (const { test, hits, inputs } of trace) {
+      assert.ok(!inputs.files.includes('server/policy.json'));
+      assert.equal(!!inputs.child?.files.includes('server/policy.json'), test.endsWith('creates.test.ts'));
+      if (test.endsWith('creates.test.ts')) {
+        assert.ok(inputs.child.files.includes('server/audit.cjs'));
+        assert.ok(inputs.child.files.includes('server/src/read.cjs'));
+        assert.ok(inputs.child.directories.includes('server/src'));
+      }
+      if (test.endsWith('creates.test.ts')) assert.ok(inputs.directories.includes('server/src'));
+      assert.equal(hits.some(([file]) => file === 'server/src/untested.ts'), false);
+      if (!test.endsWith('recovers.test.ts')) {
+        assert.ok(hits.some(([file, ...names]) => file === 'server/src/lib.ts' && names.includes('double')));
+      }
+    }
     assert.ok(existsSync(path.join(root, 'test-results/server-coverage/blob.json')));
     // The shard's map holds what it loaded; the untested crawl and the report
     // belong to the merge below.
@@ -134,6 +177,22 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     if (index === 1) assert.deepEqual(JSON.parse(readFileSync(uploaded, 'utf8')), flaky);
     cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, `server-unit-shard-${index}`), { recursive: true });
   }
+  // The CLI must predict before ingesting these results. A first run can
+  // produce a baseline but cannot score itself with its own coverage.
+  const shadow = node([path.join(repository, 'scripts/test-impact.mjs'), '--shards', shards], { GITHUB_STEP_SUMMARY: '' });
+  assert.equal(shadow.status, 0, shadow.stdout + shadow.stderr);
+  const prediction = readJson('test-results/test-impact/prediction.json');
+  assert.equal(prediction.baseline, null);
+  assert.equal(prediction.plans.combined.length, 4);
+  const observation = readJson('test-results/test-impact/observation.json');
+  assert.deepEqual(observation.retried, ['server/src/test/unit/recovers.test.ts']);
+  assert.deepEqual(observation.failed, []);
+  assert.equal(observation.results.combined.detected, null);
+  assert.ok(observation.results.combined.totalMs > 0);
+  const state = readJson('test-results/test-impact/state.json');
+  assert.equal(state.revision, revision);
+  assert.equal(Object.keys(state.hits).length, 4);
+  assert.ok(state.inputs['server/src/test/unit/creates.test.ts'].child.files.includes('server/policy.json'));
   // The same retry-only pass on a push to main fails the shard's own execution
   // verification instead of warning (PRD.md:99, flaky-retry-policy.md).
   rmSync(path.join(root, 'test-results/flaky-marker'));
@@ -159,10 +218,10 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   assert.equal(merged.status, 0, merged.stdout + merged.stderr);
   const aggregate = readJson('test-results/server-coverage/shard-aggregate.json');
   assert.equal(aggregate.status, 'passed');
-  assert.equal(aggregate.counts.passed, 4);
+  assert.equal(aggregate.counts.passed, 5);
   assert.deepEqual(readdirSync(path.join(root, 'test-results/server-unit-blobs')).sort(), ['blob-1.json', 'blob-2.json']);
   assert.equal(readJson('test-results/server-coverage/collected.json').length, 4);
-  assert.equal(readJson('test-results/server-coverage/collected-tests.json').length, 4);
+  assert.equal(readJson('test-results/server-coverage/collected-tests.json').length, 5);
   assert.equal(readJson('test-results/server-coverage/source-before.json').revision, revision);
 
   const vitest = path.join(root, 'node_modules/vitest/vitest.mjs');
@@ -172,7 +231,7 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   { cwd: path.join(root, 'server'), encoding: 'utf8', timeout: 60000, env });
   assert.equal(replay.status, 0, replay.stdout + replay.stderr);
   const report = readJson('server/test-results.json');
-  assert.equal(report.numTotalTests, 4);
+  assert.equal(report.numTotalTests, 5);
   const summary = readJson('server/coverage/coverage-summary.json');
   assert.equal(summary.total.lines.covered > 0, true);
   // The merged report is what the stock provider rendered: the loaded module
@@ -186,7 +245,7 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   assert.equal(verified.status, 0, verified.stdout + verified.stderr);
   const evidence = readJson('test-results/server-coverage/evidence.json');
   assert.equal(evidence.status, 'passed');
-  assert.equal(evidence.counts.passed, 4);
+  assert.equal(evidence.counts.passed, 5);
   assert.deepEqual(evidence.selection, { mode: 'full', filters: [] });
 
   const gate = node(['scripts/verify-server-unit-aggregate.mjs'], { SERVER_UNIT_JOB_RESULT: 'success', SERVER_UNIT_INPUT_DIR: '.' });
@@ -229,4 +288,47 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   restore();
   rmSync(path.join(shards, 'server-unit-shard-1/blob.json'));
   assert.ok(failures().some(message => message.includes('no blob report')));
+
+  // Break only the JSON input. No test imports it or executes it as code.
+  writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":false}');
+  git('-c', 'user.name=Test fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-am', 'Introduce policy regression');
+  const policy = git('rev-parse', 'HEAD');
+  for (const index of [1, 2]) {
+    const result = node(['scripts/run-server-unit-shard.mjs'], { SERVER_UNIT_SHARD_INDEX: String(index), GITHUB_SHA: policy });
+    assert.equal(result.status, index === 1 ? 1 : 0, result.stdout + result.stderr);
+    cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, `server-unit-shard-${index}`), { recursive: true });
+  }
+  const replayPolicy = node([path.join(repository, 'scripts/test-impact.mjs'), '--shards', shards,
+    '--state', 'test-results/test-impact/state.json', '--base', revision, '--output', 'test-results/policy-impact'],
+  { GITHUB_SHA: policy, GITHUB_STEP_SUMMARY: '' });
+  assert.equal(replayPolicy.status, 0, replayPolicy.stdout + replayPolicy.stderr);
+  const { results } = readJson('test-results/policy-impact/observation.json');
+  assert.equal(results.combinedWithoutInputs.detected, false);
+  assert.equal(results.combinedWithoutChildren.detected, false);
+  assert.equal(results.inputs.detected, true);
+  assert.equal(results.combined.detected, true);
+  assert.equal(results.combined.files, 1);
+  writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":true}');
+
+  // Break the function in another commit. Both shards go red and their
+  // final failures must still be compared with the first commit's map.
+  writeFileSync(path.join(root, 'server/src/lib.ts'), 'export const double = (value: number) => value * 3;\n');
+  git('-c', 'user.name=Test fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-am', 'Introduce arithmetic regression');
+  const candidate = git('rev-parse', 'HEAD');
+  for (const index of [1, 2]) {
+    const result = node(['scripts/run-server-unit-shard.mjs'], { SERVER_UNIT_SHARD_INDEX: String(index), GITHUB_SHA: candidate });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, `server-unit-shard-${index}`), { recursive: true });
+  }
+  const comparison = node([path.join(repository, 'scripts/test-impact.mjs'), '--shards', shards,
+    '--state', 'test-results/test-impact/state.json', '--base', revision], { GITHUB_SHA: candidate, GITHUB_STEP_SUMMARY: '' });
+  assert.equal(comparison.status, 0, comparison.stdout + comparison.stderr);
+  const outcome = readJson('test-results/test-impact/observation.json');
+  assert.equal(outcome.baseline, revision);
+  assert.equal(outcome.revision, candidate);
+  assert.equal(outcome.failed.length, 3);
+  assert.equal(outcome.results.combined.detected, true);
+  assert.deepEqual(outcome.results.runtime.missed, []);
 });

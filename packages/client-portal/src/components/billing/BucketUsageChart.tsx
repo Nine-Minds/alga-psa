@@ -9,6 +9,7 @@ import {
   getBucketMeterColors,
   formatBucketHours,
 } from './bucketUsageMeter';
+import { usePortalDateFormatter } from './usePortalDateFormatter';
 
 interface BucketUsageChartProps {
   bucketData: ClientBucketUsageResult;
@@ -16,6 +17,7 @@ interface BucketUsageChartProps {
 
 const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketData }) => {
   const { t } = useTranslation('features/billing');
+  const { formatDate } = usePortalDateFormatter();
   const percentage = Math.round(bucketData.percentage_used);
 
   const remainingMinutes = getRemainingMinutes(bucketData);
@@ -40,13 +42,11 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
   }
   const hasPeriod = Boolean(bucketData.period_start && bucketData.period_end);
 
-  // Parse the date-only string directly so the chip is not shifted by the
-  // server's timezone (new Date('2026-02-01') can render as Jan 31 in UTC−x).
-  const formatPeriodChipDate = (dateStr: string | undefined): string => {
-    if (!dateStr) return '';
-    const [year, month, day] = dateStr.split('-');
-    return `${Number(month)}/${Number(day)}/${year}`;
-  };
+  // Empty rather than 'N/A' for a missing bound: the chip is only rendered
+  // when both ends exist. The shared formatter keeps the date-only value in
+  // UTC, so the chip is not shifted by the viewer's timezone.
+  const formatPeriodChipDate = (dateStr: string | undefined): string =>
+    (dateStr ? formatDate(dateStr) : '');
 
   return (
     <div className={`border rounded-lg p-4 shadow-sm ${meterColors.bgLight} ${meterColors.border}`}>

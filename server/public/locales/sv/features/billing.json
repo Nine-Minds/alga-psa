@@ -428,8 +428,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Veckovis",
+      "bi-weekly": "Varannan vecka",
       "monthly": "Månadsvis",
       "quarterly": "Kvartalsvis",
+      "semi-annually": "Halvårsvis",
       "annually": "Årligen"
     },
     "contractLineType": {
@@ -486,6 +488,7 @@
     },
     "billingPeriod": {
       "weekly": "per vecka",
+      "bi-weekly": "per två veckor",
       "monthly": "per månad",
       "quarterly": "per kvartal",
       "semi-annually": "per halvår",

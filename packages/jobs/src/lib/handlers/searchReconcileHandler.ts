@@ -146,7 +146,10 @@ export async function deleteRowsMissingFromSource(
     for (const row of rows) {
       checked += 1;
       const doc = await indexer.loadOne(knex, tenant, row.object_id);
-      if (!doc) {
+      // Category documents used to be keyed by the board's copy. Retire those keys when
+      // the indexer resolves them to a shared standard id, and refresh its representative link.
+      if (doc && indexer.objectType === 'category') await upsertSearchDoc(knex, doc);
+      if (!doc || (indexer.objectType === 'category' && doc.objectId !== row.object_id)) {
         await deleteSearchDoc(knex, tenant, indexer.objectType, row.object_id);
         deleted += 1;
       }

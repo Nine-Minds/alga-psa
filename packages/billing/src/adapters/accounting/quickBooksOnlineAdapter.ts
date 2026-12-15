@@ -1,7 +1,7 @@
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Accounting export adapter - intentionally bridges billing and QuickBooks integration APIs */
 import logger from '@alga-psa/core/logger';
-import { AppError, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { Knex } from 'knex';
 import {
   AccountingChangeSet,
@@ -58,6 +58,7 @@ import { reconcileExportLineQuantity } from './exportLineQuantity';
 import { resolveClientExportEmail, resolveExportRecipientEmails } from './exportRecipientEmails';
 
 const QBO_MAX_QUANTITY_DECIMALS = 6;
+const QBO_MAX_UNIT_PRICE_DECIMALS = 7;
 
 /**
  * QuickBooks' US pseudo tax codes. Intuit ships exactly these two on every US
@@ -90,6 +91,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -623,10 +625,15 @@ export class QuickBooksOnlineAdapter implements AccountingExportAdapter {
           unitPriceCents:
             rawUnitPriceCents !== null && isCreditNote ? Math.abs(rawUnitPriceCents) : rawUnitPriceCents,
           amountCents: netAmountCents,
-          maxQuantityDecimals: QBO_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: QBO_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: QBO_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(invoiceCurrency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(invoiceCurrency)
         });
         salesDetail.Qty = isCreditNote ? Math.abs(lineQuantity.quantity) : lineQuantity.quantity;
-        salesDetail.UnitPrice = fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency);
+        salesDetail.UnitPrice = Number(
+          fromMinorUnits(lineQuantity.unitPriceCents, 'en-US', invoiceCurrency).toFixed(QBO_MAX_UNIT_PRICE_DECIMALS)
+        );
         if (shouldIncludeAuthoritativeTax) {
           const rawTaxCents = coerceChargeCents(charge.tax_amount);
           if (rawTaxCents !== null) {
