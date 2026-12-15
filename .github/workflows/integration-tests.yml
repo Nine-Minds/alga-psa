@@ -293,21 +293,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # Both Tier 1 and full runs have shard 1. Use its existing database
-      # environment for the single manual inventory while workspace DB runs.
-      - name: Collect small manual suites without executing test bodies
-        if: always() && matrix.shard == 1
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always() && matrix.shard == 1
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
-
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
@@ -500,6 +485,22 @@ jobs:
           name: flaky-tests-infrastructure-shard-${{ matrix.shard }}
           path: test-results/infrastructure-flaky/
           if-no-files-found: ignore
+          retention-days: 30
+
+      # Infrastructure shard 1 runs in both Tier 1 and full mode. It has
+      # the same workspace install and finishes well before integration
+      # shard 1, where collecting these six suites added up to 139s.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
           retention-days: 30
 
   infrastructure-complete:

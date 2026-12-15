@@ -347,10 +347,19 @@ that the application journey itself passed.
 The browser lane runs its suites as parallel shards of one job definition:
 per edition several `browser-<n>` shards (Playwright journeys), an `api` shard,
 and for enterprise an `upgrade` shard (supported PostgreSQL upgrade), a
-`citus` shard (supported Citus upgrade) and an `integrations` shard (Teams
-development, Microsoft callback).
-Every shard installs the same candidate images and verifies them against the
-build records.
+`citus` shard (supported Citus upgrade) and separate Teams development and
+Microsoft callback shards. Every shard installs the same candidate images
+and verifies them against the build records.
+
+The browser collection and image builds start in parallel. For registry runs,
+`browser-start` waits for collection, all supporting images and both server
+builds to reach packaging. The browser runners can then pull the other
+images and install dependencies while their server finishes publishing.
+If a server record arrives after the initial download, the shard checks its
+archive digest, edition, run, attempt and revision before pulling by digest.
+Archive runs wait for all builders to finish. The final fresh-install gate
+still requires the full matrix and all execution receipts. A failed builder
+fails that gate even if a shard has already pulled its image.
 
 The two server candidates are the production images. `scripts/build-production-server.sh
 <edition>` compiles the application on the build runner (assemblyscript
