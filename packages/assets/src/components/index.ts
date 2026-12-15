@@ -18,3 +18,27 @@ export { AssetAuditsList } from './audits/AssetAuditsList';
 export { AssetAuditDetail } from './audits/AssetAuditDetail';
 export { StartAuditDialog } from './audits/StartAuditDialog';
 export { default as AssetTypesManager } from './settings/AssetTypesManager';
+export {
+  CheckoutHolderChip,
+  AssetHolderRow,
+  CheckOutDialog,
+  CheckInDialog,
+  AssetCheckoutsPanel,
+} from './checkouts';
+export type {
+  CheckoutHolderChipProps,
+  AssetHolderRowProps,
+  CheckOutConfirmPayload,
+  CheckOutDialogProps,
+  CheckInDialogProps,
+  AssetCheckoutsPanelProps,
+} from './checkouts';
+export {
+  HolderEquipmentSection,
+  HolderEquipmentSheet,
+  buildEquipmentSheetHref,
+} from './equipment';
+export type {
+  HolderEquipmentSectionProps,
+  HolderEquipmentSheetProps,
+} from './equipment';

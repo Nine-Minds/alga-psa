@@ -1,3 +1,4 @@
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { applyCoManagedQueuePolicy } from './queuePolicy';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -183,6 +184,11 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       const handBackVisible = !isCoManagedReadFieldHidden(effectiveRedactions, CO_MANAGED_HANDBACK_FIELD_ALIASES);
       const owner = tenantDb(trx, ownerTenant);
       const base = owner.table('tickets as t');
+      const sourceNumberVisible = branchVisible.ticket_number && !isCoManagedReadFieldHidden(effectiveRedactions,
+        ['source_ticket_number', 'external_links', 'external_links.external_id', 'external_entity_links', 'external_entity_links.external_id']);
+      base.select({ source_number_matches: request.search && sourceNumberVisible
+        ? trx.raw('EXISTS (?)', [ticketOriginSearch(trx, ownerTenant, `%${request.search.replace(/[\\%_]/g, '\\$&')}%`)])
+        : trx.raw('false') });
       owner.tenantJoin(base, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       owner.tenantJoin(base, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
       owner.tenantJoin(base, 'co_management_ticket_work as w', 't.ticket_id', 'w.ticket_id', { type: 'left',
@@ -229,7 +235,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
         ...policyColumns });
       const authorized = trx.from(base.as('q'));
       applyCoManagedQueuePolicy(authorized, subject, allRules, { resourceType: 'ticket', shared: true });
-      authorized.select('q.tenant', 'q.ticket_id', 'q.relationship_id', 'q.client_id', 'q.sig_escalated', 'q.sig_awaiting', 'q.can_hand_back');
+      authorized.select('q.source_number_matches', 'q.tenant', 'q.ticket_id', 'q.relationship_id', 'q.client_id', 'q.sig_escalated', 'q.sig_awaiting', 'q.can_hand_back');
       authorized.select(workspaceNameVisible ? 'q.workspace_name' : trx.raw('NULL::text as workspace_name'));
       // The mask travels with each row through the union so the response keeps absent keys (not nulls) per relationship.
       authorized.select(trx.raw('?::jsonb as redaction_mask', [JSON.stringify({ ...branchVisible, workspace_name: workspaceNameVisible })]));
@@ -274,7 +280,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
     if (request.workspaceTenant) filtered.where('tenant', request.workspaceTenant);
     if (request.search) {
       const search = `%${request.search.replace(/[\\%_]/g, '\\$&')}%`;
-      filtered.where(function () { this.whereILike('title', search).orWhereILike('ticket_number', search); });
+      filtered.where(function () { this.whereILike('title', search).orWhereILike('ticket_number', search).orWhere('source_number_matches', true); });
     }
     if (request.state !== 'all') filtered.where('is_closed', request.state === 'closed');
     if (request.signal) filtered.where(request.signal === 'escalated_unassigned' ? 'sig_escalated' : 'sig_awaiting', true);

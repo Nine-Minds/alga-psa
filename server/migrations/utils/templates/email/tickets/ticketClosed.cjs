@@ -214,6 +214,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Ticket encerrado • {{ticket.title}}';
+SUBJECTS.af = 'Ondersteuningskaartjie gesluit • {{ticket.title}}';
 SUBJECTS.sv = 'Ärende stängt • {{ticket.title}}';
 COPY.pt = {
   headerLabel: 'Ticket encerrado',
@@ -240,6 +241,32 @@ COPY.pt = {
   textRequester: 'Solicitante',
   textResolution: 'Resolução',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Ondersteuningskaartjie gesluit',
+  intro: '’n Ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is gesluit nadat die probleem opgelos is. Gaan die besonderhede van die oplossing hieronder na.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  status: 'Status',
+  closedStatusLabel: 'Gesluit',
+  closedBy: 'Gesluit deur',
+  closedByVar: '{{ticket.closedBy}}',
+  assignedTo: 'Toegewys aan',
+  requester: 'Versoeker',
+  board: 'Bord',
+  category: 'Kategorie',
+  location: 'Ligging',
+  resolutionLabel: 'Oplossing',
+  resolutionVar: '{{{ticket.resolution}}}',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Ondersteuningskaartjie gesluit',
+  textClosedBy: 'Gesluit deur',
+  textStatus: 'Status',
+  textClosedStatus: 'Gesluit',
+  textAssigned: 'Toegewys aan',
+  textRequester: 'Versoeker',
+  textResolution: 'Oplossing',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ärende stängt',

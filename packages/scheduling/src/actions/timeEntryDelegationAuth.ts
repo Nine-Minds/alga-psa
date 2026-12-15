@@ -13,6 +13,8 @@ import {
   type AuthorizationSubject,
 } from '@alga-psa/authorization/kernel';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import type { SubjectUserInput } from '@alga-psa/authorization/subject';
+import { buildTimeEntryAuthorizationRecord } from '../lib/timeEntryAuthorization';
 
 export type DelegationScope = 'self' | 'tenant-wide' | 'manager';
 
@@ -65,7 +67,7 @@ export async function resolveManagedSubjectUserIds(
 
   const managedIds = new Set(teamRows.map((row) => row.user_id));
 
-  const reportsToUserIds = await User.getReportsToSubordinateIds(db, actor.user_id);
+  const reportsToUserIds = await User.getReportsToSubordinateIds(db, actor.user_id, tenant);
   for (const userId of reportsToUserIds) {
     managedIds.add(userId);
   }
@@ -74,7 +76,7 @@ export async function resolveManagedSubjectUserIds(
 }
 
 export async function assertCanActOnBehalf(
-  actor: IUser,
+  actor: IUser & SubjectUserInput,
   tenant: string,
   subjectUserId: string,
   db: Knex | Knex.Transaction
@@ -86,13 +88,16 @@ export async function assertCanActOnBehalf(
     return 'self';
   }
 
-  const canApprove = await hasPermission(actor, 'time_sheet', 'approve', db);
+  const canApprove =
+    (await hasPermission(actor, 'time_sheet', 'approve', db)) ||
+    (await hasPermission(actor, 'time_sheet', 'manage', db));
   if (!canApprove) {
     throw new Error('Permission denied: Cannot access other users time sheets');
   }
 
   const canReadAll = await hasPermission(actor, 'time_sheet', 'read_all', db);
   const managedUserIds = canReadAll ? [] : await resolveManagedSubjectUserIds(db, tenant, actor);
+  const apiKeyId = actor.apiKeyId ?? actor.api_key_id ?? undefined;
   // LEVERAGE: pattern authorization-subject-resolution — delegated time entry hand-builds a subject with no roles or teams; the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
   const authorizationSubject: AuthorizationSubject = {
     tenant,
@@ -103,17 +108,38 @@ export async function assertCanActOnBehalf(
     teamIds: [],
     managedUserIds,
     portfolioClientIds: actor.clientId ? [actor.clientId] : [],
+    ...(apiKeyId ? { apiKeyId } : {}),
   };
 
+  let resolvedManagedForBundles = false;
   const authorizationKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider({
       relationshipRules: canReadAll ? [] : [{ template: 'managed' }],
     }),
     bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) =>
-        resolveBundleRulesOrThrow(db, input, 'Permission denied: Cannot access other users time sheets'),
+      resolveRules: async (input) => {
+        const rules = await resolveBundleRulesOrThrow(db, input, 'Permission denied: Cannot access other users time sheets');
+        // Bundle rules (e.g. Time Manager's `managed` template) evaluate against `subject.managedUserIds`
+        // even when coarse RBAC grants `time_sheet:read_all`. Load them lazily only when bundle rules exist
+        // so unbundled `read_all` callers still avoid querying team membership.
+        if (canReadAll && rules.length > 0 && !resolvedManagedForBundles) {
+          resolvedManagedForBundles = true;
+          const loaded = await resolveManagedSubjectUserIds(db, tenant, actor);
+          authorizationSubject.managedUserIds = loaded;
+          if (input.subject && input.subject !== authorizationSubject) {
+            input.subject.managedUserIds = loaded;
+          }
+        }
+        return rules;
+      },
     }),
     rbacEvaluator: async () => true,
+  });
+
+  const record = await buildTimeEntryAuthorizationRecord(db, tenant, {
+    entryId: subjectUserId,
+    ownerUserId: subjectUserId,
+    skipWorkItemClientResolution: true,
   });
 
   const decision = await authorizationKernel.authorizeResource({
@@ -123,21 +149,17 @@ export async function assertCanActOnBehalf(
       action: 'read',
       id: subjectUserId,
     },
-    record: {
-      id: subjectUserId,
-      ownerUserId: subjectUserId,
-      assignedUserIds: [subjectUserId],
-    },
+    record,
     requestCache: new RequestLocalAuthorizationCache(),
     knex: db,
   });
 
   if (decision.allowed) {
-    if (managedUserIds.includes(subjectUserId)) {
-      return 'manager';
-    }
     if (canReadAll) {
       return 'tenant-wide';
+    }
+    if (authorizationSubject.managedUserIds?.includes(subjectUserId)) {
+      return 'manager';
     }
     return 'manager';
   }
@@ -146,13 +168,14 @@ export async function assertCanActOnBehalf(
 }
 
 export async function assertCanApproveSubject(
-  actor: IUser,
+  actor: IUser & SubjectUserInput,
   tenant: string,
   subjectUserId: string,
   db: Knex | Knex.Transaction
 ): Promise<DelegationScope> {
   const scope = await assertCanActOnBehalf(actor, tenant, subjectUserId, db);
-  const managedUserIds = scope === 'tenant-wide' ? [] : await resolveManagedSubjectUserIds(db, tenant, actor);
+  const managedUserIds = await resolveManagedSubjectUserIds(db, tenant, actor);
+  const apiKeyId = actor.apiKeyId ?? actor.api_key_id ?? undefined;
 
   const subject: AuthorizationSubject = {
     tenant,
@@ -163,6 +186,7 @@ export async function assertCanApproveSubject(
     teamIds: [],
     managedUserIds,
     portfolioClientIds: actor.clientId ? [actor.clientId] : [],
+    ...(apiKeyId ? { apiKeyId } : {}),
   };
 
   const approvalKernel = createAuthorizationKernel({
@@ -174,6 +198,12 @@ export async function assertCanApproveSubject(
     rbacEvaluator: async () => true,
   });
 
+  const record = await buildTimeEntryAuthorizationRecord(db, tenant, {
+    entryId: subjectUserId,
+    ownerUserId: subjectUserId,
+    skipWorkItemClientResolution: true,
+  });
+
   const approvalDecision = await approvalKernel.authorizeMutation({
     subject,
     resource: {
@@ -181,16 +211,10 @@ export async function assertCanApproveSubject(
       action: 'approve',
       id: subjectUserId,
     },
-    record: {
-      id: subjectUserId,
-      ownerUserId: subjectUserId,
-    },
+    record,
     mutation: {
       kind: 'approve',
-      record: {
-        id: subjectUserId,
-        ownerUserId: subjectUserId,
-      },
+      record,
     },
     requestCache: new RequestLocalAuthorizationCache(),
     knex: db,

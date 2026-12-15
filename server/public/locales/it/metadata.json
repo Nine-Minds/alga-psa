@@ -267,7 +267,10 @@
       "settings": {
         "title": "Impostazioni dei sondaggi"
       },
-      "title": "Sondaggi"
+      "title": "Sondaggi",
+      "formBuilder": {
+        "title": "Modulo di risposta del sondaggio"
+      }
     },
     "technicianDispatch": {
       "title": "Smistamento tecnici"
@@ -396,6 +399,10 @@
       "audits": {
         "title": "Audit delle sedi",
         "detailTitle": "Audit della sede"
+      },
+      "licenses": {
+        "title": "Licenze",
+        "detailTitle": "Licenza"
       }
     },
     "chat": {

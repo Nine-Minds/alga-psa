@@ -294,6 +294,8 @@ export const MAX_SIMULATION_PERIODS = 120;
 /** Thrown when a simulation horizon exceeds MAX_SIMULATION_PERIODS. */
 export class ContractSimulationBoundsError extends Error {
   public readonly code = "CONTRACT_SIMULATION_HORIZON_TOO_LONG";
+  public readonly messageKey = "msp/contracts:contractSimulator.errors.horizonTooLong";
+  public readonly messageParams = { maxPeriods: MAX_SIMULATION_PERIODS };
   public readonly maxPeriods = MAX_SIMULATION_PERIODS;
   public readonly requestedPeriods: unknown;
 
@@ -712,8 +714,14 @@ export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_INVALID_REPLAY_RANGE",
   "CONTRACT_SIMULATION_SCENARIO_INVALID",
   "CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID",
+  /** The horizon is not a whole number of periods or exceeds MAX_SIMULATION_PERIODS. */
+  "CONTRACT_SIMULATION_HORIZON_TOO_LONG",
   /** Not a refusal the simulator chose: an unexpected failure the action boundary logged. */
   "CONTRACT_SIMULATION_UNEXPECTED",
+  /** The caller may not use the simulator: not an internal user, or no billing:read. */
+  "CONTRACT_SIMULATOR_FORBIDDEN",
+  /** The tenant's tier does not include the simulator. */
+  "CONTRACT_SIMULATOR_TIER_REQUIRED",
 ] as const;
 
 export type ContractSimulationErrorCode =

@@ -33,7 +33,10 @@ export type FieldInputTypeKey =
   | 'checkbox'
   | 'date'
   | 'date-time'
-  | 'file-upload';
+  | 'file-upload'
+  | 'rating'
+  | 'lookup'
+  | 'equipment';
 
 export type FieldDisplayTypeKey = 'section' | 'text' | 'callout' | 'divider';
 
@@ -57,6 +60,9 @@ export type FieldControlKey =
   | 'date'
   | 'date-time'
   | 'file'
+  | 'rating'
+  | 'lookup'
+  | 'equipment'
   | 'none';
 
 export type FieldValidationRuleKey =
@@ -96,7 +102,7 @@ export interface FieldOption {
 
 /** A validation failure, as data: the caller decides the wording and the locale. */
 export interface FieldValidationIssue {
-  rule: FieldValidationRuleKey | 'required' | 'type';
+  rule: FieldValidationRuleKey | 'required' | 'type' | 'equipment';
   /** Interpolation values for the rule's message, e.g. `{ max: 10 }`. */
   params?: Record<string, string | number>;
   /** The author's custom message for the field, when they set one. */
@@ -116,6 +122,21 @@ export interface FieldTypeDefinition {
   supportsPlaceholder: boolean;
   supportsDefaultValue: boolean;
   supportsHelpText: boolean;
+  /**
+   * The stored answer is an opaque record id (a lookup). It is never shown as stored: readers
+   * show the label the server resolved from the record, or nothing, and never use it as free text.
+   */
+  valueIsReference?: boolean;
+  /**
+   * For a type whose element carries a descriptor beyond the shared keys: reads those keys off
+   * the raw element so the schema normalizer can keep them (a lookup's `lookup`).
+   */
+  readDescriptor?(raw: Record<string, unknown>): Record<string, unknown>;
+  /**
+   * Everything wrong with an element of this type, as sentences that continue `Field "<key>" …`.
+   * Type-specific; the shared checks (key, label, options, defaults) are the schema's own.
+   */
+  validateElement?(element: Record<string, unknown>): string[];
   /** Group used by palettes and type pickers. */
   group: FieldTypeGroup;
   /** Normalizes a raw stored or posted value into this type's value shape. */
@@ -135,3 +156,16 @@ export interface FieldTypeDefinition {
 }
 
 export type FieldTypeGroup = 'text' | 'choice' | 'datetime' | 'file' | 'layout';
+
+/**
+ * A rating element's own settings. The scale and the marks are the element's,
+ * not the surrounding feature's: a survey reads them off its published form,
+ * and the email that invites a response draws the same marks from the same
+ * place.
+ */
+export interface FieldRatingConfig {
+  type?: string;
+  scale?: number;
+  /** Per-score wording, keyed by the score as a string. */
+  labels?: Record<string, string>;
+}

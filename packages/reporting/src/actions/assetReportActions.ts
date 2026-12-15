@@ -1,21 +1,15 @@
 'use server';
 
-import type { Knex } from 'knex';
-import { hasPermission, withAuth } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
-import { isEnterprise } from '@alga-psa/core/features';
 import {
   bucketFor,
-  TIER_LABELS,
-  tierAtLeast,
   WARRANTY_AGING_BUCKETS,
-  WARRANTY_AGING_MINIMUM_TIER,
   warrantyCalendarDate,
   warrantyDaysUntil,
-  type IUserWithRoles,
   type WarrantyAgingBucket,
 } from '@alga-psa/types';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { assertReportAccess } from '../catalog/assertReportAccess';
 import { clientScopedTenantDb } from '../lib/reports/clientScope';
 import {
   clientOutOfScopeError,
@@ -32,12 +26,13 @@ import {
  * `expiringWarrantyReport`: that one answers about `stock_units` — the shop's
  * own serialized stock — which is a different set of serial numbers.
  *
- * Gates, in order: internal users only, `reports:read` like every other hub
- * report plus `asset:read` because every row is a device, the tier the hub card
- * advertises, and then the caller's client scope —
- * a client-restricted internal user sees their clients' devices and no others,
- * and asking about a client outside that scope is refused rather than answered
- * with an empty report.
+ * Access is the catalog entry and nothing else (`assertReportAccess`): internal
+ * users only, the product, the plan floor the hub card advertises, and both
+ * catalogued permissions — `reports:read` like every other hub report plus
+ * `asset:read` because every row is a device. On top of that comes the caller's
+ * client scope: a client-restricted internal user sees their clients' devices
+ * and no others, and asking about a client outside that scope is refused rather
+ * than answered with an empty report.
  */
 
 /** How many devices the table carries; the bucket counts always cover them all. */
@@ -88,40 +83,6 @@ export interface WarrantyAgingReportInput {
   clientId?: string;
 }
 
-/**
- * Both gates, because the report sits on two things at once: it is a hub report
- * (`reports:read`, like every other card there) built out of asset records
- * (`asset:read`, like every other view of a device). The two carry identical
- * default grants, so no role's reach changes by asking for both; what it buys
- * is that a tenant which takes assets away from a role takes this report with
- * them, instead of leaving a side door into the same columns.
- */
-async function assertCanReadReports(user: IUserWithRoles, knex: Knex): Promise<void> {
-  if (!(await hasPermission(user, 'reports', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read reports');
-  }
-  if (!(await hasPermission(user, 'asset', 'read', knex))) {
-    throw new Error('Permission denied: Cannot read assets');
-  }
-}
-
-/**
- * The tier the hub card declares, enforced here too: the card can be hidden,
- * but the action is what a direct call reaches. CE has no tiers, exactly as
- * `assertTenantTierAccess` treats it.
- */
-async function tierRefusal(tenant: string): Promise<ReportingActionError | null> {
-  if (!isEnterprise) return null;
-  const { resolveTenantTier } = await import('@alga-psa/licensing');
-  const tier = await resolveTenantTier(tenant);
-  if (tierAtLeast(tier, WARRANTY_AGING_MINIMUM_TIER)) return null;
-  return permissionError(
-    `This report requires the ${TIER_LABELS[WARRANTY_AGING_MINIMUM_TIER]} plan or higher.`,
-    'msp/reports:errors.report.requiresTier',
-    { tier: TIER_LABELS[WARRANTY_AGING_MINIMUM_TIER] },
-  );
-}
-
 export const getWarrantyAgingReport = withAuth(
   async (
     user,
@@ -129,17 +90,11 @@ export const getWarrantyAgingReport = withAuth(
     input: WarrantyAgingReportInput = {},
   ): Promise<WarrantyAgingReport | ReportingActionError> => {
     try {
-      // The client portal has its own warranty report, scoped to the signed-in
-      // user's own client; this one reads across clients and is never theirs.
-      if (user.user_type !== 'internal') {
-        return permissionError('Permission denied: this report is for internal users only');
-      }
-
       const { knex } = await createTenantKnex();
-      await assertCanReadReports(user, knex as Knex);
-
-      const deniedByTier = await tierRefusal(tenant);
-      if (deniedByTier) return deniedByTier;
+      // Internal-only (the client portal has its own warranty report, scoped to
+      // the signed-in contact's own client), the product, the plan floor and
+      // both catalogued permissions, from the one entry the hub card renders.
+      await assertReportAccess(user, tenant, 'warranty-aging', knex);
 
       if (input.clientId) {
         const outOfScope = await clientOutOfScopeError(knex, tenant, user, input.clientId);

@@ -8,11 +8,13 @@ import { createWorkspaceTestDbConnection } from '../../../db/test-utils/workspac
 /**
  * The MSP warranty aging report against a real database.
  *
- * Four gates and one grouping: internal users only, `reports:read` and
- * `asset:read` together, the tier
- * the hub card declares, and the caller's client scope — a client-restricted
- * internal user reads their clients' devices and no others, and asking about a
- * client outside that scope is refused rather than answered empty.
+ * The catalogued gate and one grouping: internal users only, `reports:read` and
+ * `asset:read` together, the tier the entry declares — all four through the real
+ * `assertReportAccess`, with only the product probe stubbed because it reads
+ * through the admin connection and could not see this suite's open transaction —
+ * and then the caller's client scope: a client-restricted internal user reads
+ * their clients' devices and no others, and asking about a client outside that
+ * scope is refused rather than answered empty.
  *
  * The bundle machinery that decides whether a subject is narrowed is covered by
  * the authorization package; here the resolved answer is supplied and the
@@ -61,6 +63,12 @@ vi.mock('@alga-psa/core/features', async (importOriginal) => ({
 
 vi.mock('@alga-psa/licensing', () => ({
   resolveTenantTier: async () => holder.tier,
+}));
+
+// The gate's product probe goes through the admin connection, which cannot see the tenant this suite
+// inserts inside its transaction; every catalog entry declares `psa`, which is this tenant's product.
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: async () => ({ rawProductCode: 'psa' }),
 }));
 
 const deny = (builder: Knex.QueryBuilder) => void builder.whereRaw('1 = 0');
@@ -250,7 +258,8 @@ describe('warranty aging report', () => {
 
     const result = await getWarrantyAgingReport() as { permissionError?: string };
 
-    expect(result.permissionError).toContain('Cannot read assets');
+    // The catalogued `asset:read`, named by its resource the way the gate words every refusal.
+    expect(result.permissionError).toContain('Cannot read asset');
   });
 
   it('refuses a tenant below the tier the hub card declares, and admits one at it', async () => {

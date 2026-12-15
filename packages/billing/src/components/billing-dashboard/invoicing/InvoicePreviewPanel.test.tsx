@@ -13,6 +13,7 @@ const getInvoiceAnnotationsMock = vi.fn();
 const getQuoteByConvertedInvoiceIdMock = vi.fn();
 const templateRendererMock = vi.fn();
 const paperInvoiceMock = vi.fn();
+const draftInvoiceAdjustmentsCardMock = vi.fn();
 const routerPushMock = vi.fn();
 
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
@@ -79,11 +80,36 @@ vi.mock('../PaperInvoice', () => ({
 }));
 
 vi.mock('./DraftInvoiceDetailsCard', () => ({
-  default: () => <div data-automation-id="draft-invoice-details-card-mock" />,
+  default: (props: any) => (
+    <div data-automation-id="draft-invoice-details-card-mock">
+      <button
+        onClick={() =>
+          props.onSaved?.({
+            invoiceId: props.invoice?.invoice_id ?? 'inv-1',
+            invoiceNumber: 'INV-1001',
+            invoiceDate: '2026-04-01',
+            dueDate: '2026-04-16',
+            paymentMethod: 'credit_card',
+            billingProfileId: 'profile-2',
+            billingProfileName: 'Branch Profile',
+          })
+        }
+      >
+        Save draft details
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('./DraftInvoiceAdjustmentsCard', () => ({
-  default: (props: any) => <button onClick={() => props.onUpdated?.()}>Save draft adjustment</button>,
+  default: (props: any) => {
+    draftInvoiceAdjustmentsCardMock(props);
+    return (
+      <div data-automation-id="draft-invoice-adjustments-card-mock" data-refresh-key={String(props.refreshKey ?? '')}>
+        <button onClick={() => props.onUpdated?.()}>Save draft adjustment</button>
+      </div>
+    );
+  },
 }));
 
 vi.mock('./PurchaseOrderSummaryBanner', () => ({
@@ -147,6 +173,7 @@ describe('InvoicePreviewPanel', () => {
     getQuoteByConvertedInvoiceIdMock.mockReset();
     templateRendererMock.mockReset();
     paperInvoiceMock.mockReset();
+    draftInvoiceAdjustmentsCardMock.mockReset();
 
     class ResizeObserverMock {
       observe() {}
@@ -243,6 +270,35 @@ describe('InvoicePreviewPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save draft adjustment' }));
     await waitFor(() => expect(onDraftInvoiceUpdated).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(getEnrichedInvoiceViewModelMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('increments refreshKey passed to DraftInvoiceAdjustmentsCard when DraftInvoiceDetailsCard saves', async () => {
+    const onDraftInvoiceUpdated = vi.fn(async () => {});
+    render(<InvoicePreviewPanel
+      invoiceId="inv-1"
+      templates={defaultTemplates as any}
+      selectedTemplateId={null}
+      onTemplateChange={vi.fn()}
+      onDraftInvoiceUpdated={onDraftInvoiceUpdated}
+      isFinalized={false}
+      draftInvoiceSummary={{ invoice_id: 'inv-1', status: 'draft', draft_adjustment_revision: 7 } as any}
+    />);
+
+    await waitFor(() => expect(draftInvoiceAdjustmentsCardMock).toHaveBeenCalled());
+    const initialRefreshKey = draftInvoiceAdjustmentsCardMock.mock.calls.at(-1)?.[0]?.refreshKey;
+    expect(initialRefreshKey).toBe(0);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save draft details' }));
+
+    await waitFor(() => {
+      const latestRefreshKey = draftInvoiceAdjustmentsCardMock.mock.calls.at(-1)?.[0]?.refreshKey;
+      expect(latestRefreshKey).toBe(1);
+    });
+    expect(onDraftInvoiceUpdated).toHaveBeenCalledWith(expect.objectContaining({
+      invoiceId: 'inv-1',
+      billingProfileId: 'profile-2',
+      dueDate: '2026-04-16',
+    }));
   });
 
   it('recovers when the auxiliary source quote read returns an unauthenticated action result', async () => {

@@ -35,6 +35,9 @@ export default defineConfig({
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
       { find: /^@alga-psa\/clients\/context\/ClientCrossFeatureContext$/, replacement: path.resolve(__dirname, '../clients/src/context/ClientCrossFeatureContext.tsx') },
+      // Server loaders import single clients action modules (never the /actions barrel, which lint
+      // forbids); the exports map lists only a few, so resolve them to source as tsconfig paths do.
+      { find: /^@alga-psa\/clients\/actions\/(.*)$/, replacement: path.resolve(__dirname, '../clients/src/actions/$1') },
       // @alga-psa/types resolves to its dist build, which a run of this
       // package's tests does not produce: a constant added to the package
       // (WARRANTY_AGING_MINIMUM_TIER) reads as undefined against a stale dist,

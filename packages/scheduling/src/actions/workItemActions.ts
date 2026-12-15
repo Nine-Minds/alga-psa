@@ -3,6 +3,8 @@
 'use server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { narrowTicketsToReadable } from '../lib/ticketReadNarrowing';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -398,6 +400,7 @@ export const searchPickerWorkItems = withAuth(async (
     // LEVERAGE: pattern branch-read-scope — each union branch (ticket, project task, interaction, ad hoc) applies its own resource's read scope by hand; a union builder taking (resource, adapter) per branch would own this.
     // One request cache for every authorization read below, so the tenant probe runs once for the whole search.
     const requestCache = new RequestLocalAuthorizationCache();
+    const searchOrigins = await canSearchTicketOrigins(db, tenant, user, requestCache);
     const governed = await isResolverGovernedUser(db, { tenant, user, requestCache });
     const closedProjectFields = new Set(await resolveClosedFields(db, { tenant, user, resourceType: 'project', requestCache }));
     const taskServiceId = closedProjectFields.has('service_id') ? 'NULL::uuid' : effectiveServiceIdSql(PICKER_SERVICE_ALIASES);
@@ -423,6 +426,7 @@ export const searchPickerWorkItems = withAuth(async (
        .where(function () {
          this.whereILike('t.title', `%${searchTerm}%`)
            .orWhereILike('t.ticket_number', `%${searchTerm}%`);
+         if (searchOrigins) this.orWhereExists(ticketOriginSearch(db, tenant, `%${searchTerm}%`));
        })
        .distinctOn('t.ticket_id')
        .modify((queryBuilder) => {

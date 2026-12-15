@@ -89,8 +89,8 @@ describe('ticket external links UI contract', () => {
     expect(details).toContain('onExternalLinksChanged={setExternalLinks}');
     expect(bento).toContain('onLinksChanged={props.onExternalLinksChanged}');
 
-    // The dialog refuses to save without a clickable destination.
-    expect(section).toContain('if (selectedSystem && !previewHref)');
+    // The dialog also supports registry-approved text identities.
+    expect(section).toContain('selectedSystem.allowTextIdentity && !form.url.trim()');
   });
 
   it('T123: links load through ticket bootstrap and comment links flow to the conversation', () => {

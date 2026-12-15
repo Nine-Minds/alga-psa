@@ -1,5 +1,7 @@
 'use server'
 
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
@@ -94,6 +96,7 @@ function tenantScopedTable(
 }
 
 function updateClientExpectedErrorFrom(error: unknown, clientName?: string | null): ClientUpdateActionError | null {
+  if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
     return actionError(error.message, error.i18nKey);
   }
@@ -392,6 +395,7 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       console.log('Update contains is_inactive:', 'is_inactive' in updateObject, 'value:', updateObject.is_inactive);
 
       // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+      await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
@@ -827,14 +831,15 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
         baseQuery = baseQuery.whereIn('c.client_id', tagSubquery);
       }
 
-      // Get total count
-      const countResult = await baseQuery.clone().countDistinct('c.client_id as count').first();
-      const totalCount = parseInt(countResult?.count as string || '0', 10);
+      // The total is counted from the same scoped, filtered base (before the display-only join below).
+      // It runs after the page read so a short first page can skip it.
+      const countQuery = baseQuery.clone();
 
       // Get paginated clients with location data and default flag
       let clientsQuery = scopedDb
         .tenantJoin(baseQuery, 'tenant_companies as tc', 'c.client_id', 'tc.client_id', { type: 'left' })
         .select(
+          // LEVERAGE: friction client-list-columns — the list select takes every clients column ('c.*'); callers share this query, so a list-only projection needs its own layer
           'c.*',
           'tc.is_default',
           trx.raw(`CASE WHEN u.first_name IS NOT NULL AND u.last_name IS NOT NULL THEN CONCAT(u.first_name, ' ', u.last_name) ELSE NULL END as account_manager_full_name`),
@@ -885,6 +890,16 @@ export const getAllClientsPaginated = withAuth(async (user, { tenant }, params: 
       const clients = await clientsQuery
         .limit(pageSize)
         .offset(offset);
+
+      // A first page that is not full holds the whole scoped result, so its distinct ids are the total and
+      // the count statement is skipped; a full first page, or any later page, counts as before.
+      let totalCount: number;
+      if (offset === 0 && pageSize > 0 && clients.length < pageSize) {
+        totalCount = new Set(clients.map((client: { client_id: string }) => client.client_id)).size;
+      } else {
+        const countResult = await countQuery.countDistinct('c.client_id as count').first();
+        totalCount = parseInt(countResult?.count as string || '0', 10);
+      }
 
       return { clients, totalCount };
     });
@@ -1243,6 +1258,18 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
 
     const result = await deleteEntityWithValidation('client', clientId, db, tenant, async (trx, tenantId) => {
       await deleteEntityTags(trx, clientId, 'client');
+
+      // A knowledge base article restricted to this client loses the client, not the
+      // restriction: it stays `restricted` with one fewer client — hidden — rather than
+      // becoming readable by everyone. Deleted explicitly because a foreign key does not
+      // act on its own on Citus.
+      const deletedArticleRestrictions = await tenantScopedTable(trx, 'kb_article_clients', tenantId)
+        .where({ client_id: clientId })
+        .delete();
+
+      if (deletedArticleRestrictions > 0) {
+        console.log(`Deleted ${deletedArticleRestrictions} knowledge base article client restrictions`);
+      }
 
       const deletedTaxSettings = await tenantScopedTable(trx, 'client_tax_settings', tenantId)
         .where({ client_id: clientId })
@@ -1690,6 +1717,7 @@ export const findClientsByNames = withAuth(async (
 export interface ImportClientResult {
   success: boolean;
   message: string;
+  warnings?: string[];
   client?: IClient;
   originalData: Record<string, any>;
   skipped?: boolean;
@@ -1788,6 +1816,9 @@ export const importClientsFromCSV = withAuth(async (
     .select('default_currency_code')
     .first();
   const tenantDefaultCurrencyCode = tenantDefaultBillingSettings?.default_currency_code || 'USD';
+
+  const terms = clientsData.some(row => String(row.payment_terms ?? '').trim())
+    ? await listPaymentTerms(db, tenant) : [];
 
   type ImportCountry = { code: string; name: string };
   const countries = await tenantScopedTable(db, 'countries', tenant)
@@ -1904,6 +1935,10 @@ export const importClientsFromCSV = withAuth(async (
       let savedClient: IClient | undefined;
       let created = false;
       let skipped = false;
+      const rawTerm = String(clientData.payment_terms ?? '').trim();
+      const key = rawTerm.toLowerCase();
+      let termId = terms.find(term => term.id === key)?.id
+        ?? terms.find(term => term.name.toLowerCase() === key)?.id;
 
       await withTransaction(db, async (trx: Knex.Transaction) => {
         const existingClient = await tenantScopedTable(trx, 'clients', tenant)
@@ -1915,12 +1950,24 @@ export const importClientsFromCSV = withAuth(async (
           return;
         }
 
+        // The catalog may have changed since the batch started. Lock the active
+        // assignment for this row, ignoring a term archived in the meantime.
+        if (termId) {
+          try {
+            await assertPaymentTermAssignment(trx, tenant, termId);
+          } catch (error) {
+            if (!(error instanceof InvalidPaymentTermError)) throw error;
+            termId = undefined;
+          }
+        }
+
         if (existingClient) {
           // Map CSV fields onto real clients columns only — location data lives
           // in client_locations, and tenant must never be part of the SET list.
           const updateData: Record<string, any> = {
             updated_at: new Date().toISOString()
           };
+          if (termId) updateData.payment_terms = termId;
           if (clientData.website !== undefined || clientData.url !== undefined) {
             updateData.url = clientData.website || clientData.url || '';
           }
@@ -2019,7 +2066,7 @@ export const importClientsFromCSV = withAuth(async (
             tenant: tenant,
             properties: properties,
             account_manager_id: clientData.account_manager_id === '' ? null : clientData.account_manager_id,
-            payment_terms: clientData.payment_terms || '',
+            payment_terms: termId ?? '',
             billing_cycle: clientData.billing_cycle || 'monthly',
             credit_limit: clientData.credit_limit || 0,
             preferred_payment_method: clientData.preferred_payment_method || '',
@@ -2114,9 +2161,15 @@ export const importClientsFromCSV = withAuth(async (
         }
       }
 
+      const warning = rawTerm && !termId ? await localizeActionError({
+        actionError: `Ignored unknown payment term “${rawTerm}”.`,
+        messageKey: 'msp/clients:errors.billingProfile.ignoredPaymentTerm',
+        messageParams: { value: rawTerm },
+      }) : undefined;
       results.push({
         success: true,
         message: created ? 'Client created' : 'Client updated',
+        ...(warning && { warnings: [warning.actionError] }),
         client: savedClient,
         originalData: clientData
       });
@@ -2124,7 +2177,9 @@ export const importClientsFromCSV = withAuth(async (
       console.error('Error processing client:', clientData, error);
       results.push({
         success: false,
-        message: error instanceof Error ? error.message : 'Unknown error occurred',
+        message: error instanceof InvalidPaymentTermError
+          ? await clientActionMessageFrom(error, error.message)
+          : error instanceof Error ? error.message : 'Unknown error occurred',
         originalData: clientData
       });
     }

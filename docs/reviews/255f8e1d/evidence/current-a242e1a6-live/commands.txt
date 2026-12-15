@@ -1,0 +1,52 @@
+# Provisioning and capture commands (2026-12-01)
+
+# 1. Fresh isolated database on the local Postgres (direct port 5472, not the
+#    shared pgbouncer/server DB). The bootstrap drops/recreates only its target.
+cd /home/robert/alga-copies/feature-security-2-findings-in-deliveryprovider-ts
+PLAYWRIGHT_DB_HOST=127.0.0.1 PLAYWRIGHT_DB_PORT=5472 \
+PLAYWRIGHT_DB_NAME=alga_card255f8e1d_evidence \
+PLAYWRIGHT_DB_ADMIN_USER=postgres \
+PLAYWRIGHT_DB_ADMIN_PASSWORD='<postgres admin password from server/.env.local>' \
+PLAYWRIGHT_DB_APP_USER=app_user \
+PLAYWRIGHT_DB_APP_PASSWORD='<app_user password from server/.env.local>' \
+NODE_OPTIONS=--max-old-space-size=8192 \
+node --import tsx/esm scripts/bootstrap-playwright-db.ts
+
+# 2. Point server/.env.local at the isolated DB (ignored local file):
+#    DB_NAME_SERVER=alga_card255f8e1d_evidence
+#    DB_PORT=5472
+#    DB_PASSWORD_SERVER='<app_user password, no backslash escape>'
+
+# 3. Canonical QA login into the isolated DB
+node ~/.alga-xo/scripts/ensure-test-login.mjs /home/robert/alga-copies/feature-security-2-findings-in-deliveryprovider-ts
+
+# 4. Apply and verify the card's notification fixture (GreenMail SMTP :3025)
+NOTIFICATION_SMTP_PORT=3025 npm run fixtures:co-managed -- --only notification
+NOTIFICATION_SMTP_PORT=3025 npm run fixtures:co-managed -- --only notification --verify
+
+# 5. Boot the app against the isolated DB
+PORT=3988 npm run dev
+
+# 6. Headless Playwright capture (scripts used from /tmp/255f8e1d-evidence):
+#    - login-helper.mjs: sign-in + authenticated navigation
+#    - capture.mjs: QA login, restricted Shared IT comment by customer-admin
+#    - reassign.mjs: move shared-ticket assignment to the unrestricted principal
+#    - control3.mjs: unrestricted control comment and sponsor view
+#    - notif-ui.mjs: both notification panels
+#    - emails.py: GreenMail MIME capture and assertions
+#    - db-verify.mjs: persisted comments, in-app rows, assignment restore
+
+# 7. Focused regressions
+npm -w packages/co-managed test -- --run src/__tests__/routingDeliveryReauth.test.ts src/__tests__/sharedWorkProjection.test.ts
+npx vitest run --config scripts/dev/co-managed-fixtures/vitest.config.ts
+(cd server && npx vitest run src/test/unit/internal-notifications/internalCommentMentionAudience.test.ts --coverage.enabled=false --maxWorkers=1)
+
+# 8. Board acceptance confirmation
+TMPDIR=/tmp alga-dev workflow-start-verification --runId=046273b4-bb65-4e19-ae4c-0eba225ae5e0 \
+  --label=security-finding-resolved --kind=command \
+  --method="Current-revision isolated-DB runtime walkthrough plus focused regressions" --actor=hand:4d8f5bb9
+TMPDIR=/tmp alga-dev workflow-record-verification --runId=046273b4-bb65-4e19-ae4c-0eba225ae5e0 \
+  --attemptRunId=<attempt id from the start command> --label=security-finding-resolved \
+  --status=passed --executionStatus=succeeded \
+  --detail="<finding-to-evidence mapping>" --evidence="docs/reviews/255f8e1d/evidence/current-a242e1a6-live/*" \
+  --actor=hand:4d8f5bb9

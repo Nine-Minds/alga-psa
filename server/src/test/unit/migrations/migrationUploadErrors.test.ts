@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   migrationUploadErrorCopy,
+  migrationFailureMessage,
+  MIGRATION_FAILURE_CODE_LIST,
   MIGRATION_UPLOAD_CODES,
 } from '@/components/settings/migrations/migrationUi';
 
@@ -44,5 +46,28 @@ describe('migration upload error copy', () => {
     const copy = migrationUploadErrorCopy('File type not allowed');
     expect(copy.key).toBe('importExport.migration.errors.unknown');
     expect(copy.defaultValue).not.toContain('File type not allowed');
+  });
+
+  it('has translated copy for every reason a preparation job can fail with', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = join(__dirname, '../../../../public/locales');
+    const locales = readdirSync(root).map((locale) => [
+      locale,
+      JSON.parse(readFileSync(join(root, locale, 'msp/settings.json'), 'utf8')).importExport.migration.failures,
+    ] as const);
+
+    for (const code of MIGRATION_FAILURE_CODE_LIST) {
+      // The code never reaches the screen: it is always a sentence first.
+      const rendered = migrationFailureMessage(code, (key, options) => `${key}|${options?.defaultValue ?? ''}`);
+      expect(rendered, code).toMatch(/^importExport\.migration\.failures\./);
+      const [key] = rendered!.split('|');
+      const leaf = key.split('.').pop()!;
+      for (const [locale, failures] of locales) {
+        expect(failures[leaf], `${locale} ${code}`).toEqual(expect.any(String));
+      }
+    }
+    expect(migrationFailureMessage(null, () => 'x')).toBeNull();
+    expect(migrationFailureMessage('not_a_code', () => 'x')).toBeNull();
   });
 });
