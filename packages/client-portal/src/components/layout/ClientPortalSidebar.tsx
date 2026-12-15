@@ -18,12 +18,14 @@ import {
   Settings,
   User,
   KeyRound,
+  ClipboardList,
 } from 'lucide-react';
 import type { ProductCode } from '@alga-psa/types';
 import { useBranding } from '@alga-psa/tenancy/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
 import { pickLogoForSurface } from '@alga-psa/ui/lib/surfaceColor';
 import {
@@ -63,6 +65,8 @@ interface SidebarPermissions {
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   isLicenseDistributor: boolean;
+  /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
+  hasClientAssetScope?: boolean;
 }
 
 interface SidebarProps {
@@ -96,6 +100,9 @@ export function ClientPortalSidebar({
   const pathname = usePathname();
   const { t } = useTranslation('client-portal');
   const { branding } = useBranding();
+  // S40: the checkout ledger link needs the flag and client asset scope; flag off leaves the nav untouched.
+  const checkoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const showCheckoutLedger = checkoutFlag.enabled === true && permissions.hasClientAssetScope === true;
 
   const panelRef = useRef<HTMLElement | null>(null);
   const [failedWideLogoUrl, setFailedWideLogoUrl] = useState<string | null>(null);
@@ -152,6 +159,9 @@ export function ClientPortalSidebar({
           ? [{ key: 'appointments', href: '/client-portal/appointments', label: t('nav.appointments', 'Appointments'), icon: Calendar }]
           : []),
         { key: 'devices', href: '/client-portal/devices', label: t('nav.myDevices', 'My devices'), icon: Monitor },
+        ...(showCheckoutLedger
+          ? [{ key: 'checkouts', href: '/client-portal/checkouts', label: t('nav.checkouts', 'Checkouts'), icon: ClipboardList }]
+          : []),
       ];
 
   const resourcesItems: NavItem[] = isAlgaDeskPortal

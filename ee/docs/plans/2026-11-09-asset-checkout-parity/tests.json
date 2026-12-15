@@ -289,7 +289,7 @@
   {
     "id": "T031",
     "description": "Integration (portal): client-scope user sees the read-only checkout ledger without commercial fields",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F067"
     ]

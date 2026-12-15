@@ -21,6 +21,7 @@
     "newRequest": "Nieuw verzoek",
     "schedule": "Planning",
     "myDevices": "Mijn apparaten",
+    "checkouts": "Uitleen",
     "helpCenter": "Helpcentrum",
     "organization": "Organisatie",
     "clientPortalLabel": "Klantenportaal",
@@ -976,6 +977,47 @@
     "createTicket": "Ticket aanmaken",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties"
+  },
+  "checkouts": {
+    "pageTitle": "Uitleen",
+    "loadError": "Uitleen kon niet worden geladen",
+    "unknownItem": "Onbekend item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Medewerker van de leverancier",
+    "columns": {
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Aantal",
+      "heldBy": "In bezit van",
+      "checkedOut": "Uitgeleend",
+      "expectedBack": "Verwacht terug",
+      "checkedIn": "Teruggebracht",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle statussen",
+      "allKinds": "Alle typen"
+    },
+    "itemKinds": {
+      "asset": "Apparaat",
+      "license": "Licentieplek",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Te laat",
+      "closed": "Gesloten"
+    },
+    "acceptance": {
+      "pending": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "empty": {
+      "title": "Nog geen uitleen",
+      "filteredTitle": "Geen uitleen komt overeen met deze filters",
+      "body": "Apparatuur, licenties en producten die aan uw organisatie zijn uitgeleend, verschijnen hier."
+    }
   },
   "billing": {
     "columns": {

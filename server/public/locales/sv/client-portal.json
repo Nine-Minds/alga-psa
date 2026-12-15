@@ -28,6 +28,7 @@
     "newRequest": "Ny förfrågan",
     "schedule": "Schema",
     "myDevices": "Mina enheter",
+    "checkouts": "Checkouts",
     "helpCenter": "Hjälpcenter",
     "organization": "Organisation",
     "supportCard": {
@@ -91,6 +92,47 @@
     "createTicket": "Skapa ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
     "rowActionsLabel": "Radåtgärder"
+  },
+  "checkouts": {
+    "pageTitle": "Checkouts",
+    "loadError": "Failed to load checkouts",
+    "unknownItem": "Unknown item",
+    "notAvailable": "N/A",
+    "holderProviderStaff": "Provider staff",
+    "columns": {
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Qty",
+      "heldBy": "Held by",
+      "checkedOut": "Checked out",
+      "expectedBack": "Expected back",
+      "checkedIn": "Returned",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "All statuses",
+      "allKinds": "All types"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License seat",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "empty": {
+      "title": "No checkouts yet",
+      "filteredTitle": "No checkouts match these filters",
+      "body": "Equipment, licenses and products lent to your organization will appear here."
+    }
   },
   "dashboard": {
     "title": "Översikt",

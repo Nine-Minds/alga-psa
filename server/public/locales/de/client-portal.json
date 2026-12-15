@@ -28,6 +28,7 @@
     "newRequest": "Neue Anfrage",
     "schedule": "Zeitplan",
     "myDevices": "Meine Geräte",
+    "checkouts": "Ausleihen",
     "helpCenter": "Hilfe-Center",
     "organization": "Organisation",
     "supportCard": {
@@ -91,6 +92,47 @@
     "createTicket": "Ticket erstellen",
     "createTicketForDevice": "Ticket für dieses Gerät erstellen",
     "rowActionsLabel": "Zeilenaktionen"
+  },
+  "checkouts": {
+    "pageTitle": "Ausleihen",
+    "loadError": "Ausleihen konnten nicht geladen werden",
+    "unknownItem": "Unbekannter Artikel",
+    "notAvailable": "k. A.",
+    "holderProviderStaff": "Mitarbeiter des Dienstleisters",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Typ",
+      "quantity": "Menge",
+      "heldBy": "Ausgeliehen an",
+      "checkedOut": "Ausgegeben",
+      "expectedBack": "Rückgabe erwartet",
+      "checkedIn": "Zurückgegeben",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle Status",
+      "allKinds": "Alle Typen"
+    },
+    "itemKinds": {
+      "asset": "Gerät",
+      "license": "Lizenzplatz",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "acceptance": {
+      "pending": "Bestätigung ausstehend",
+      "accepted": "Bestätigt",
+      "declined": "Abgelehnt"
+    },
+    "empty": {
+      "title": "Noch keine Ausleihen",
+      "filteredTitle": "Keine Ausleihen entsprechen diesen Filtern",
+      "body": "Geräte, Lizenzen und Produkte, die Ihrer Organisation überlassen wurden, erscheinen hier."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
