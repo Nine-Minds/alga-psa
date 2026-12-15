@@ -46,7 +46,7 @@ export function rankTests({ tests, changed, names, distances, directories = new 
   return rows;
 }
 
-export const mandatory = row => row.changed || row.unobserved || row.input || row.called || row.previousFailure || row.runtimeFloor;
+export const mandatory = row => row.required || row.changed || row.unobserved || row.input || row.called || row.previousFailure || row.runtimeFloor;
 
 export function strategies(rows, fraction, fallback, minimum = 0) {
   if (!(fraction > 0 && fraction <= 1)) throw new Error('Budget must be in (0, 1]');
