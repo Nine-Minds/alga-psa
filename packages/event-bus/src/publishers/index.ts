@@ -52,7 +52,9 @@ const EMAIL_EVENT_TYPES = new Set<Event['eventType']>([
   'APPOINTMENT_REQUEST_CANCELLED',
   // Holder receipts (assetEmailSubscriber). The subscriber sends only when the payload carries notifyHolder.
   'ASSET_CHECKED_OUT',
-  'ASSET_CHECKED_IN'
+  'ASSET_CHECKED_IN',
+  // Holder reminder / overdue mail (assetEmailSubscriber, S34). The subscriber filters phase, item kind, flag and settings.
+  'ASSET_CHECKIN_DUE'
 ]);
 
 const INTERNAL_NOTIFICATION_EVENT_TYPES = new Set<Event['eventType']>([

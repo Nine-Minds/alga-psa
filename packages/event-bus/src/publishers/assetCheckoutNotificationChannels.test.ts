@@ -19,9 +19,11 @@ describe('asset checkout notification routing', () => {
         ctx: { tenantId: 'tenant', actor: { actorType: 'USER', actorUserId: 'actor' } },
       });
 
+      // ASSET_CHECKIN_DUE is also an email event (S34: holder reminder / overdue mail), so it adds the email channel.
       expect(publish.mock.calls.map(([, options]) => options.channel ?? 'global')).toEqual([
         'global',
         'internal-notifications',
+        ...(eventType === 'ASSET_CHECKIN_DUE' ? ['emailservice::v7'] : []),
       ]);
     },
   );
