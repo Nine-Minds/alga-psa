@@ -91,6 +91,7 @@
     "acceptanceStates": {
       "not_required": "⟦Ƞȯŧ řḗʠŭīřḗḓ⟧",
       "pending": "⟦Ẇȧīŧīƞɠ ƒȯř ẏȯŭ⟧",
+      "pendingOther": "⟦Ȧẇȧīŧīƞɠ ȧƈƈḗƥŧȧƞƈḗ⟧",
       "accepted": "⟦Ȧƈƈḗƥŧḗḓ⟧",
       "declined": "⟦Ḓḗƈŀīƞḗḓ⟧"
     },

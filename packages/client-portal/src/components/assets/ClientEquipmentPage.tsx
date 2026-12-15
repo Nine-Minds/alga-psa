@@ -175,8 +175,8 @@ export function ClientEquipmentPage() {
     {
       title: t('equipment.columns.acceptance', 'Acceptance'),
       dataIndex: 'acceptance_state',
-      render: (value: PortalEquipmentItem['acceptance_state']) => (
-        <Badge variant={acceptanceVariant(value)}>{acceptanceStateLabel(t, value)}</Badge>
+      render: (value: PortalEquipmentItem['acceptance_state'], row: Row) => (
+        <Badge variant={acceptanceVariant(value)}>{acceptanceStateLabel(t, value, row.held_by_you)}</Badge>
       ),
     },
   ];
@@ -341,10 +341,13 @@ export function ClientEquipmentPage() {
   );
 }
 
-function acceptanceStateLabel(t: TranslateFn, state: PortalEquipmentItem['acceptance_state']): string {
+function acceptanceStateLabel(t: TranslateFn, state: PortalEquipmentItem['acceptance_state'], heldByYou: boolean): string {
   switch (state) {
     case 'pending':
-      return t('equipment.acceptanceStates.pending', 'Waiting for you');
+      // Only the holder decides; on a report's or colleague's item the decision is theirs, not the viewer's.
+      return heldByYou
+        ? t('equipment.acceptanceStates.pending', 'Waiting for you')
+        : t('equipment.acceptanceStates.pendingOther', 'Awaiting acceptance');
     case 'accepted':
       return t('equipment.acceptanceStates.accepted', 'Accepted');
     case 'declined':

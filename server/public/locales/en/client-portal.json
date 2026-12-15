@@ -91,6 +91,7 @@
     "acceptanceStates": {
       "not_required": "Not required",
       "pending": "Waiting for you",
+      "pendingOther": "Awaiting acceptance",
       "accepted": "Accepted",
       "declined": "Declined"
     },
