@@ -352,7 +352,16 @@
         "projectsCompleted": "Im Zeitraum abgeschlossen",
         "csatPeriod": "Zufriedenheit",
         "csatResponses": "Antworten",
-        "csatAllTime": "Durchschnitt insgesamt"
+        "csatAllTime": "Durchschnitt insgesamt",
+        "responseRate": "Reaktionsziel erfüllt (%)",
+        "resolutionRate": "Lösungsziel erfüllt (%)",
+        "avgResponseMinutes": "Durchschnittliche Reaktionszeit (Minuten)",
+        "avgResolutionMinutes": "Durchschnittliche Lösungszeit (Minuten)",
+        "responseMissed": "Reaktionsziel verfehlt",
+        "resolutionMissed": "Lösungsziel verfehlt",
+        "targetResponseMinutes": "Zielreaktionszeit (Minuten)",
+        "targetResolutionMinutes": "Ziellösungszeit (Minuten)",
+        "csatResponseRate": "Rücklaufquote (%)"
       },
       "table": {
         "ticketNumber": "Ticket",
@@ -371,7 +380,14 @@
         "rollover": "Übertragen",
         "remaining": "Verbleibend",
         "service": "Leistung",
-        "noService": "Sonstige Arbeiten"
+        "noService": "Sonstige Arbeiten",
+        "noStatus": "Kein Status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Im Zeitraum abgeschlossen",
+        "actualHours": "Erfasste Stunden",
+        "budgetedHours": "Geplante Stunden",
+        "yes": "Ja",
+        "no": "Nein"
       },
       "empty": {
         "noBuckets": "Dieser Kunde hat keine vorausbezahlten Stundenkontingente."

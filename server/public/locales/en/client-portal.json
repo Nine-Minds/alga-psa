@@ -1286,7 +1286,14 @@
       "omitted": "{{section}} is not included in this report.",
       "hours": {
         "noService": "Other work"
-      }
+      },
+      "description": "Support, service levels, hours and projects for your account.",
+      "noStatus": "No status",
+      "rollover": "Rolled over: {{hours}}",
+      "completedInPeriod": "Completed in period"
+    },
+    "actions": {
+      "exportCsv": "Export CSV"
     }
   }
 }

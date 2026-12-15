@@ -80,6 +80,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
       initialRangeDays={parseDays(firstValue(query.days))}
       initialRange={parseRange(firstValue(query.from), firstValue(query.to))}
       initialMonth={parseMonth(firstValue(query.month))}
+      initialClientId={/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(firstValue(query.clientId) ?? '') ? firstValue(query.clientId) : null}
     />
   );
 }

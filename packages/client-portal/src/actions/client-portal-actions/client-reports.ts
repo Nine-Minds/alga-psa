@@ -22,6 +22,7 @@ import type { Knex } from 'knex';
 import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
+import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -74,6 +75,12 @@ export const getClientPortalServiceSummary = withAuth(async (
       'This report is not available in your portal',
       'client-portal:errors.access.reportDisabled',
     );
+
+    try {
+      await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'client_service_summary');
+    } catch {
+      return notAvailable();
+    }
 
     // Tier is asserted in the action, not just where the nav is drawn. A plan
     // that does not include the report reads to the client exactly like a

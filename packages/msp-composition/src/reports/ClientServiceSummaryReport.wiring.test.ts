@@ -14,29 +14,18 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-const hubSource = read('./Reports.tsx');
 const reportSource = read('./ClientServiceSummaryReport.tsx');
+const catalog = read('../../../reporting/src/catalog/reportCatalog.ts');
+const modules = read('./reportModules.tsx');
 
 describe('Client Service Summary hub registration', () => {
-  it('is a pro-tier PSA report in the operations category', () => {
-    expect(hubSource).toContain("id: 'client-service-summary'");
-    const entry = hubSource.slice(
-      hubSource.indexOf("id: 'client-service-summary'"),
-      hubSource.indexOf("id: 'contract-reports'"),
-    );
-    expect(entry).toContain("category: 'operations'");
-    expect(entry).toContain("products: ['psa']");
+  it('registers a scoped Pro PSA report and lazy module', () => {
+    const entry = catalog.slice(catalog.indexOf("id: 'client-service-summary'"), catalog.indexOf("id: 'sla'"));
     expect(entry).toContain("minimumTier: 'pro'");
-    expect(entry).toContain("kind: 'embedded'");
-    expect(entry).toContain('reportsPage.reportCatalog.clientServiceSummary.title');
-  });
-
-  it('is reachable from the selected-report switch with the shared window', () => {
-    expect(hubSource).toContain(
-      "selectedReportId === 'client-service-summary' ? (\n              <ClientServiceSummaryReport range={range} onWindowLoaded={setLoadedWindow} />",
-    );
-    expect(hubSource).toContain("type EmbeddedReportId = ");
-    expect(hubSource).toContain("| 'client-service-summary'");
+    expect(entry).toContain("products: ['psa']");
+    expect(entry).toContain("clientScope: 'narrowed'");
+    expect(entry).toContain("resource: 'client', action: 'read'");
+    expect(modules).toContain("'client-service-summary': asModule(() => import('./ClientServiceSummaryReport'))");
   });
 });
 
@@ -74,11 +63,11 @@ describe('Client Service Summary print variant fields', () => {
   it('prints tickets, hours, buckets and projects only through the section echo', () => {
     // Every print table hangs off the section the server actually returned, so
     // an omitted section cannot leak into the handed-over copy.
-    expect(printSection).toContain('{report.tickets ? (');
-    expect(printSection).toContain('{report.hours ? (');
-    expect(printSection).toContain('{report.buckets ? (');
-    expect(printSection).toContain('{report.projects ? (');
-    expect(printSection).toContain('{report.sla ? (');
+    expect(printSection).toContain("{report.includedSections.includes('tickets') && report.tickets ? (");
+    expect(printSection).toContain("{report.includedSections.includes('hours') && report.hours ? (");
+    expect(printSection).toContain("{report.includedSections.includes('buckets') && report.buckets ? (");
+    expect(printSection).toContain("{report.includedSections.includes('projects') && report.projects ? (");
+    expect(printSection).toContain("{report.includedSections.includes('sla') && report.sla ? (");
   });
 
   it('carries no internal-only ticket, rate or technician fields', () => {
@@ -86,7 +75,6 @@ describe('Client Service Summary print variant fields', () => {
     expect(reportSource).not.toContain('Assignee');
     expect(reportSource).not.toContain('technician');
     expect(reportSource).not.toContain('Technician');
-    expect(reportSource).not.toContain('rate');
     expect(reportSource).not.toContain('cost');
     // Satisfaction is aggregates only: no verbatim comments on a client copy.
     expect(reportSource).not.toContain('comment');

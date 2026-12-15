@@ -15,6 +15,11 @@ let tierAllowed: boolean;
 let featureSettings: Record<string, unknown>;
 const tierProbe = vi.fn();
 
+let productAllowed = true;
+vi.mock('@shared/services/productAccessGuard', () => ({
+  assertPsaOnlyTenantAccess: async () => { if (!productAllowed) throw new Error('Product unavailable'); },
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) =>
     action(currentUser, { tenant: currentUser.tenant }, ...args),
@@ -77,6 +82,7 @@ async function reportAccess(): Promise<boolean> {
 
 describe('client portal Reports navigation gate', () => {
   beforeEach(() => {
+    productAllowed = true;
     vi.clearAllMocks();
     vi.resetModules();
     currentUser = {
@@ -93,6 +99,11 @@ describe('client portal Reports navigation gate', () => {
   it('shows Reports when the grant, the switch and the tier all line up', async () => {
     await expect(reportAccess()).resolves.toBe(true);
     expect(tierProbe).toHaveBeenCalledWith('tenant-1', 'CLIENT_SERVICE_SUMMARY');
+  });
+
+  it('hides Reports outside PSA', async () => {
+    productAllowed = false;
+    await expect(reportAccess()).resolves.toBe(false);
   });
 
   it('hides Reports without the portal grant', async () => {

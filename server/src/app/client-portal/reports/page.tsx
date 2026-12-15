@@ -1,45 +1,17 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
-import { assertTenantTierAccess, TierAccessError } from '@alga-psa/licensing';
+import { notFound, redirect } from 'next/navigation';
 import { checkClientPortalPermissions } from '@alga-psa/client-portal/actions';
-import { ServiceSummaryReport } from '@alga-psa/client-portal/components';
+import { grantedClientPortalReports } from '@alga-psa/client-portal/components';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-
-  return {
-    title: t('clientPortal.reports.title', { defaultValue: 'Reports' }),
-  };
+  return { title: t('clientPortal.reports.title', { defaultValue: 'Reports' }) };
 }
 
-/**
- * The client portal Reports section. Three independent gates, all enforced
- * here as well as inside the action: a client-portal user, the portal-only
- * `client_report:read` grant together with a report the MSP switched on
- * (`hasReportAccess`), and a tenant tier that includes the feature.
- */
 export default async function ClientPortalReportsPage() {
-  const user = await getCurrentUser();
-  if (!user || !isClientUserType(user.user_type)) {
-    redirect('/client-portal/dashboard');
-  }
-
   const permissions = await checkClientPortalPermissions();
-  if (!permissions.hasReportAccess) {
-    redirect('/client-portal/dashboard');
-  }
-
-  try {
-    await assertTenantTierAccess(user.tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
-  } catch (error) {
-    if (error instanceof TierAccessError) {
-      redirect('/client-portal/dashboard');
-    }
-    throw error;
-  }
-
-  return <ServiceSummaryReport />;
+  const first = grantedClientPortalReports(permissions)[0];
+  if (!first) notFound();
+  redirect(first.href);
 }

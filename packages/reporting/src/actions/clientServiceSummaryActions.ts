@@ -11,6 +11,7 @@
  * declared missing rather than silently absent.
  */
 
+import { assertReportAccess } from '../catalog/assertReportAccess';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
@@ -88,6 +89,7 @@ export const getClientServiceSummaryReport = withAuth(
       if (!(await hasPermission(user, 'client', 'read', knex))) {
         throw new Error('Permission denied: Cannot read clients');
       }
+      await assertReportAccess(user, tenant, 'client-service-summary', knex);
       const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
       if (outOfScope) return outOfScope;
 
@@ -117,9 +119,8 @@ export const getClientServiceSummaryReport = withAuth(
       include('hours', canReadBilling);
       include('buckets', canReadBilling);
       include('projects', canReadProjects);
-      // The Surveys screens ask for nothing but an internal user on a PSA
-      // tenant, so CSAT follows the same rule here.
-      include('csat', hasSurveys);
+      // The Surveys catalog on main also requires ticket:read.
+      include('csat', hasSurveys && canReadTickets);
 
       return await buildClientServiceSummary(knex, tenant, clientId, reportWindow, timeZone, {
         sections,
@@ -148,6 +149,7 @@ export const hasClientServiceSummaryAccess = withAuth(
       if (!(await hasPermission(user, 'reports', 'read', knex))) return false;
       if (!(await hasPermission(user, 'client', 'read', knex))) return false;
       await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
+      await assertReportAccess(user, tenant, 'client-service-summary', knex);
       return (await clientOutOfScopeError(knex, tenant, user, clientId)) === null;
     } catch {
       return false;

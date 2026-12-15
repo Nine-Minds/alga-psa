@@ -1286,7 +1286,14 @@
       "omitted": "{{section}} ingår inte i den här rapporten.",
       "hours": {
         "noService": "Övrigt arbete"
-      }
+      },
+      "description": "Support, servicenivåer, timmar och projekt för ditt konto.",
+      "noStatus": "Ingen status",
+      "rollover": "Överförda: {{hours}}",
+      "completedInPeriod": "Slutfört under perioden"
+    },
+    "actions": {
+      "exportCsv": "Exportera CSV"
     }
   }
 }

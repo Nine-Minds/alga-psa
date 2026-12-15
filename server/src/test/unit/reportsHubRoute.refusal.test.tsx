@@ -44,6 +44,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
     tier: 'pro',
     grantedPermissions: new Set([
       'reports:read',
+      'client:read',
       'ticket:read',
       'billing:read',
       'inventory:read',
@@ -86,7 +87,7 @@ describe('/msp/reports/[reportId] refusals', () => {
   it('404s every report for a client-portal session, whatever permissions it holds', async () => {
     resolveSubjectMock.mockResolvedValue(subject({ userType: 'client', clientScopeNarrowed: true }));
 
-    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin']) {
+    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin', 'client-service-summary']) {
       await expect(render(reportId)).rejects.toBe(NOT_FOUND);
     }
   });
@@ -143,3 +144,15 @@ describe('/msp/reports/[reportId] refusals', () => {
     expect(String(metadata.title)).not.toContain('Profitability');
   });
 });
+
+ it('opens the service summary with its client and window deep link', async () => {
+   const element = await ReportPage({ params: Promise.resolve({ reportId: 'client-service-summary' }),
+     searchParams: Promise.resolve({ clientId: '11111111-1111-4111-8111-111111111111', days: '90' }) });
+   expect(element.props).toMatchObject({ initialClientId: '11111111-1111-4111-8111-111111111111', initialRangeDays: 90 });
+ });
+ it('refuses the service summary without client read or below Pro', async () => {
+   resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['reports:read']) }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+   resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+ });

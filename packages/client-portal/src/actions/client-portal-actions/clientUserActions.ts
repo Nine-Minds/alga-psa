@@ -21,6 +21,7 @@ import { collectReportContactIds } from '@alga-psa/authorization/portal/visibili
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
+import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
 import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
@@ -31,8 +32,9 @@ import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalF
  * never shown a Reports link that redirects back to the dashboard. CE has no
  * tiers, where the assertion is a no-op.
  */
-async function tenantTierHasServiceSummary(tenant: string): Promise<boolean> {
+async function tenantTierHasServiceSummary(tenant: string, userId: string): Promise<boolean> {
   try {
+    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId }, 'client_service_summary');
     await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
     return true;
   } catch {
@@ -847,6 +849,7 @@ export const checkClientPortalPermissions = withAuth(async (
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   hasReportAccess: boolean;
+  hasServiceSummaryReportAccess: boolean;
   isLicenseDistributor: boolean;
 }> => {
   try {
@@ -878,9 +881,9 @@ export const checkClientPortalPermissions = withAuth(async (
     // section — and nobody is shown a link to a page that would bounce them
     // straight back to the dashboard.
     const portalFeatureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
-    const hasReportAccess = hasClientReport
+    const hasServiceSummaryReportAccess = isClientUserType(currentUser.user_type) && !!currentUser.contact_id && hasClientReport
       && portalFeatureSettings.serviceSummaryEnabled
-      && await tenantTierHasServiceSummary(tenant);
+      && await tenantTierHasServiceSummary(tenant, currentUser.user_id);
 
     let hasVisibilityGroupAccess = false;
     if (currentUser.user_type === 'client' && currentUser.contact_id) {
@@ -908,7 +911,8 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
-      hasReportAccess,
+      hasServiceSummaryReportAccess,
+      hasReportAccess: hasServiceSummaryReportAccess,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
       isLicenseDistributor: isLicenseDistributionTenant(tenant)
@@ -923,6 +927,7 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
+      hasServiceSummaryReportAccess: false,
       hasReportAccess: false,
       isLicenseDistributor: false
     };

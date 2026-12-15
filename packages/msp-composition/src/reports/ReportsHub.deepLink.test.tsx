@@ -326,3 +326,13 @@ describe('ReportsHub deep links', () => {
     });
   });
 });
+
+ it('retains the service-summary client selection in its URL and pop-out', async () => {
+   const report = { ...workload, id: 'client-service-summary' as const };
+   const { container } = render(<ReportsHub reports={[report]} selectedReportId={report.id}
+     initialRangeDays={90} initialRange={null} initialMonth={null} initialClientId="client-a" />);
+   await waitFor(() => expect(window.location.search).toContain('clientId=client-a'));
+   expect(window.location.search).toContain('days=90');
+   const popout = Array.from(container.querySelectorAll('a')).find((link) => link.target === '_blank');
+   expect(popout?.getAttribute('href')).toContain('clientId=client-a');
+ });

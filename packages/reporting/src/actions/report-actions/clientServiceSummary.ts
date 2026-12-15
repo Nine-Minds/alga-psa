@@ -22,7 +22,7 @@ import {
   querySlaAverageTimes,
   querySlaComplianceRate,
 } from '@alga-psa/shared/lib/sla/slaMetricsQueries';
-import SurveyAnalyticsService from '@alga-psa/surveys/services/SurveyAnalyticsService';
+import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import {
   queryClientBucketUsage,
   queryClientHoursByService,
@@ -392,7 +392,7 @@ async function buildTickets(
     (() => {
       const query = byClient()
         .whereRaw(entered.sql, entered.bindings)
-        .select(conn.raw("COALESCE(s.name, 'Unknown') as label"))
+        .select(conn.raw("COALESCE(s.name, '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('s.name')
         .orderBy('count', 'desc')
@@ -427,7 +427,7 @@ async function buildTickets(
     closedInPeriod: toCount((closedRow as any)?.count),
     openAtPeriodEnd: toCount((openAtEndRow as any)?.count),
     byStatus: (statusRows as any[]).map((row) => ({
-      label: row.label || 'Unknown',
+      label: row.label || '',
       count: toCount(row.count),
     })),
     rows: (rows as any[]).map((row) => ({
@@ -659,7 +659,7 @@ async function buildCsat(
 ): Promise<ClientServiceSummaryCsat> {
   // Every rating hangs off a ticket, so a portal viewer's satisfaction figure
   // covers the boards they may read and nothing else.
-  const summary = await SurveyAnalyticsService.getClientPeriodSummary(
+  const summary = await queryClientSurveyPeriodSummary(
     conn as Knex,
     tenant,
     clientId,

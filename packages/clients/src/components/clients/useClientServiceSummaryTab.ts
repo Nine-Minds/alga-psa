@@ -22,6 +22,7 @@ export function useClientServiceSummaryTab(
 ): ClientServiceSummaryTabGate {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(Boolean(probe && clientId));
+  const [resolvedFor, setResolvedFor] = useState<{ clientId: string; probe: typeof probe } | null>(null);
 
   useEffect(() => {
     if (!probe || !clientId) {
@@ -34,7 +35,10 @@ export function useClientServiceSummaryTab(
     (async () => {
       try {
         const allowed = await probe(clientId);
-        if (!cancelled) setVisible(allowed === true);
+        if (!cancelled) {
+          setVisible(allowed === true);
+          setResolvedFor({ clientId, probe });
+        }
       } catch {
         if (!cancelled) setVisible(false);
       } finally {
@@ -46,5 +50,7 @@ export function useClientServiceSummaryTab(
     };
   }, [clientId, probe]);
 
-  return { visible, loading };
+  // A previous client's positive result must never show the tab for a new
+  // client while that client's access probe is still pending.
+  return { visible: visible && resolvedFor?.clientId === clientId && resolvedFor?.probe === probe, loading };
 }

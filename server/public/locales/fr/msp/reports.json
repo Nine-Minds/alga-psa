@@ -352,7 +352,16 @@
         "projectsCompleted": "Terminés sur la période",
         "csatPeriod": "Satisfaction",
         "csatResponses": "Réponses",
-        "csatAllTime": "Moyenne globale"
+        "csatAllTime": "Moyenne globale",
+        "responseRate": "Objectif de réponse atteint (%)",
+        "resolutionRate": "Objectif de résolution atteint (%)",
+        "avgResponseMinutes": "Réponse moyenne (minutes)",
+        "avgResolutionMinutes": "Résolution moyenne (minutes)",
+        "responseMissed": "Objectif de réponse manqué",
+        "resolutionMissed": "Objectif de résolution manqué",
+        "targetResponseMinutes": "Objectif de réponse (minutes)",
+        "targetResolutionMinutes": "Objectif de résolution (minutes)",
+        "csatResponseRate": "Taux de réponse (%)"
       },
       "table": {
         "ticketNumber": "Ticket",
@@ -371,7 +380,14 @@
         "rollover": "Reportées",
         "remaining": "Restantes",
         "service": "Service",
-        "noService": "Autres travaux"
+        "noService": "Autres travaux",
+        "noStatus": "Aucun statut",
+        "projectNumber": "Numéro de projet",
+        "completedInPeriod": "Terminé pendant la période",
+        "actualHours": "Heures saisies",
+        "budgetedHours": "Heures prévues",
+        "yes": "Oui",
+        "no": "Non"
       },
       "empty": {
         "noBuckets": "Ce client n’a aucune réserve d’heures prépayées."

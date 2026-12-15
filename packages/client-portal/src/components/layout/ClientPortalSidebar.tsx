@@ -64,7 +64,7 @@ interface SidebarPermissions {
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   /** client_report:read AND at least one portal report switched on. */
-  hasReportAccess: boolean;
+  hasServiceSummaryReportAccess?: boolean;
   isLicenseDistributor: boolean;
 }
 
@@ -178,7 +178,7 @@ export function ClientPortalSidebar({
         },
         // Reports needs both the portal role grant and a report the MSP
         // switched on; the route enforces the same two server-side.
-        ...(permissions.hasReportAccess
+        ...(permissions.hasServiceSummaryReportAccess
           ? [{ key: 'reports', href: '/client-portal/reports', label: t('nav.reports', 'Reports'), icon: FileBarChart }]
           : []),
       ];

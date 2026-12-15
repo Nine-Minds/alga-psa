@@ -352,7 +352,16 @@
         "projectsCompleted": "Afgerond in de periode",
         "csatPeriod": "Tevredenheid",
         "csatResponses": "Reacties",
-        "csatAllTime": "Gemiddelde aller tijden"
+        "csatAllTime": "Gemiddelde aller tijden",
+        "responseRate": "Reactiedoel gehaald (%)",
+        "resolutionRate": "Oplossingsdoel gehaald (%)",
+        "avgResponseMinutes": "Gemiddelde reactietijd (minuten)",
+        "avgResolutionMinutes": "Gemiddelde oplostijd (minuten)",
+        "responseMissed": "Reactiedoel gemist",
+        "resolutionMissed": "Oplossingsdoel gemist",
+        "targetResponseMinutes": "Reactiedoel (minuten)",
+        "targetResolutionMinutes": "Oplossingsdoel (minuten)",
+        "csatResponseRate": "Responspercentage (%)"
       },
       "table": {
         "ticketNumber": "Ticket",
@@ -371,7 +380,14 @@
         "rollover": "Overgedragen",
         "remaining": "Resterend",
         "service": "Dienst",
-        "noService": "Overig werk"
+        "noService": "Overig werk",
+        "noStatus": "Geen status",
+        "projectNumber": "Projectnummer",
+        "completedInPeriod": "Voltooid in de periode",
+        "actualHours": "Geregistreerde uren",
+        "budgetedHours": "Begrote uren",
+        "yes": "Ja",
+        "no": "Nee"
       },
       "empty": {
         "noBuckets": "Deze klant heeft geen vooruitbetaalde urenpools."

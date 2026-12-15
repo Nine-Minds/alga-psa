@@ -181,6 +181,9 @@
     "layout": {
       "titleTemplate": "%s | Kliënteportaal",
       "defaultTitle": "Kontrolepaneel | Kliënteportaal"
+    },
+    "reports": {
+      "title": "Verslae"
     }
   },
   "msp": {

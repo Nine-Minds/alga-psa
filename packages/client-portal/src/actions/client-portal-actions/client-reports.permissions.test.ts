@@ -21,6 +21,11 @@ let buildCalls: any[];
 
 const BUILD_RESULT = { marker: 'portal-summary' } as any;
 
+let productAllowed = true;
+vi.mock('@shared/services/productAccessGuard', () => ({
+  assertPsaOnlyTenantAccess: async () => { if (!productAllowed) throw new Error('Product unavailable'); },
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
     action(currentUser, { tenant: currentUser.tenant }, ...args),
@@ -99,6 +104,7 @@ function omissionReason(section: string): string | undefined {
 
 describe('getClientPortalServiceSummary access gates', () => {
   beforeEach(() => {
+    productAllowed = true;
     vi.clearAllMocks();
     vi.resetModules();
     currentUser = {
@@ -125,6 +131,14 @@ describe('getClientPortalServiceSummary access gates', () => {
       visibleBoardIds: ['board-visible'],
     };
     buildCalls = [];
+  });
+
+  it('refuses a non-PSA product', async () => {
+    productAllowed = false;
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const result: any = await getClientPortalServiceSummary(30);
+    expect(result.permissionError).toBeTruthy();
+    expect(buildCalls).toHaveLength(0);
   });
 
   it('builds the summary for the signed-in user’s own client only', async () => {

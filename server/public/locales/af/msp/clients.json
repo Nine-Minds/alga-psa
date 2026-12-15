@@ -332,7 +332,8 @@
     },
     "audits": "Oudits",
     "submitServiceRequest": "Dien diensversoek in",
-    "editDetails": "Wysig besonderhede"
+    "editDetails": "Wysig besonderhede",
+    "serviceSummary": "Diensopsomming"
   },
   "clientCommandCenter": {
     "cards": {

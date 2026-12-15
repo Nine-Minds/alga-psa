@@ -133,7 +133,8 @@
     "./lib/algapay/v1": "./dist/lib/algapay/v1/index.js",
     "./lib/algapay/v1/index.js": "./dist/lib/algapay/v1/index.js",
     "./*": "./dist/*",
-    "./lib/sla/slaMetricsQueries": "./dist/lib/sla/slaMetricsQueries.js"
+    "./lib/sla/slaMetricsQueries": "./dist/lib/sla/slaMetricsQueries.js",
+    "./lib/surveys/clientPeriodSummary": "./dist/lib/surveys/clientPeriodSummary.js"
   },
   "scripts": {
     "build": "tsup",

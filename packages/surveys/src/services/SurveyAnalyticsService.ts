@@ -1,3 +1,5 @@
+import type { Knex } from 'knex';
+import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 
 import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
@@ -461,65 +463,7 @@ const SurveyAnalyticsService = {
     period: { from: Date; to: Date },
     options: { boardIds?: string[] | null } = {}
   ): Promise<SurveyClientPeriodSummary> {
-    const db = tenantDb(knex, tenantId);
-    const { boardIds } = options;
-    // Every rating and invitation hangs off a ticket (both columns are NOT
-    // NULL), so restricting the ticket is enough to restrict the rating.
-    const onVisibleBoards = (query: Knex.QueryBuilder, ticketColumn: string): Knex.QueryBuilder => {
-      if (!boardIds) return query;
-      return query.whereIn(
-        ticketColumn,
-        db.table<any>(`${TICKETS_TABLE} as bt`).select('bt.ticket_id').whereIn('bt.board_id', boardIds)
-      );
-    };
-    const [periodAverageRow, periodInvitationsRow, allTimeAverageRow] = await Promise.all([
-      onVisibleBoards(
-        db.table<any>(`${RESPONSES_TABLE} as sr`)
-          .where({ 'sr.client_id': clientId })
-          .andWhere('sr.submitted_at', '>=', period.from)
-          .andWhere('sr.submitted_at', '<=', period.to),
-        'sr.ticket_id'
-      )
-        .select(
-          knex.raw('AVG(sr.rating)::numeric as average_rating'),
-          knex.raw('COUNT(sr.response_id) as response_count')
-        )
-        .first(),
-      onVisibleBoards(
-        db.table<any>(`${INVITATIONS_TABLE} as si`)
-          .where({ 'si.client_id': clientId })
-          .andWhere('si.sent_at', '>=', period.from)
-          .andWhere('si.sent_at', '<=', period.to),
-        'si.ticket_id'
-      )
-        .count<{ count: string }>('si.invitation_id as count')
-        .first(),
-      onVisibleBoards(
-        db.table<any>(`${RESPONSES_TABLE} as sr`).where({ 'sr.client_id': clientId }),
-        'sr.ticket_id'
-      )
-        .select(
-          knex.raw('AVG(sr.rating)::numeric as average_rating'),
-          knex.raw('COUNT(sr.response_id) as response_count')
-        )
-        .first(),
-    ]);
-
-    const periodResponseCount = toNumber(periodAverageRow?.response_count);
-    const periodInvitationCount = toNumber(periodInvitationsRow?.count);
-
-    return {
-      clientId,
-      periodAverageRating: toNullableNumber(periodAverageRow?.average_rating),
-      periodResponseCount,
-      periodInvitationCount,
-      periodResponseRate:
-        periodInvitationCount > 0
-          ? Number(((periodResponseCount / periodInvitationCount) * 100).toFixed(2))
-          : null,
-      allTimeAverageRating: toNullableNumber(allTimeAverageRow?.average_rating),
-      allTimeResponseCount: toNumber(allTimeAverageRow?.response_count),
-    };
+    return queryClientSurveyPeriodSummary(knex, tenantId, clientId, period, options);
   },
 
   async getTicketSummary(

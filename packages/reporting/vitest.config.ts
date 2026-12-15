@@ -27,9 +27,6 @@ export default defineConfig({
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(__dirname, '../db/src/lib/$1') },
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
-      // The client service summary composes the survey package, whose exports
-      // map points at dist/ — which this lane never builds.
-      { find: /^@alga-psa\/surveys\/(.*)$/, replacement: path.resolve(__dirname, '../surveys/src/$1') },
       { find: /^@alga-psa\/licensing$/, replacement: path.resolve(__dirname, '../licensing/src/index.ts') },
       { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       // Same reason for the UI lib helpers the action error shapes come from:

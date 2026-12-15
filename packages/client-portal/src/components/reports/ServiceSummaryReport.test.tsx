@@ -17,7 +17,9 @@ const getClientPortalServiceSummary = vi.fn();
 /** Every key this screen asked for, so a key from the wrong namespace shows. */
 const requestedKeys: string[] = [];
 
+vi.mock('./ClientReportsShell', () => ({ ClientReportsShell: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatCalendarDate: (day: string) => `localized(${day})` }),
   useTranslation: () => ({
     t: (key: string, options?: Record<string, any>) => {
       requestedKeys.push(key);
@@ -152,9 +154,9 @@ describe('client portal ServiceSummaryReport', () => {
     expect(screen.getByText('Prepaid hours')).toBeTruthy();
     expect(screen.getByText('Projects')).toBeTruthy();
     expect(screen.getByText('Your feedback')).toBeTruthy();
-    expect(screen.getByText('2026-09-01 to 2026-11-30')).toBeTruthy();
+    expect(screen.getByText('localized(2026-09-01) to localized(2026-11-30)')).toBeTruthy();
     expect(screen.getByText('Remote support')).toBeTruthy();
-    expect(screen.getByText('64 h used of 100 h — 36 h remaining')).toBeTruthy();
+    expect(screen.getByText('64 h used of 100 h — 36 h remaining · Rolled over: 0 h')).toBeTruthy();
     expect(screen.getByText('4.6 / 5')).toBeTruthy();
   });
 
@@ -282,3 +284,25 @@ describe('client portal ServiceSummaryReport', () => {
     expect(screen.queryByText(/estimate/i)).toBeNull();
   });
 });
+
+ it('localizes missing statuses and project dates in the printable region', async () => {
+   const data = summary();
+   data.tickets.byStatus = [{ label: '', count: 2 }];
+   data.projects.rows[0].statusName = '';
+   getClientPortalServiceSummary.mockResolvedValue(data);
+   const { container } = render(<ServiceSummaryReport />);
+   await waitFor(() => expect(screen.getAllByText(/No status/)).toHaveLength(2));
+   const print = container.querySelector('.app-print-root');
+   expect(print?.textContent).toContain('localized(2026-09-15)');
+   expect(print?.textContent).toContain('localized(2026-09-01) to localized(2026-11-30)');
+   expect(print?.textContent).not.toContain('Unknown');
+ });
+
+ it('honors the inclusion echo even if an excluded section has a payload', async () => {
+   getClientPortalServiceSummary.mockResolvedValue(summary({ includedSections: ['projects'] }));
+   render(<ServiceSummaryReport />);
+   await waitFor(() => expect(screen.getByText(/Yellow Brick Road/)).toBeTruthy());
+   expect(screen.queryByText('Support requests')).toBeNull();
+   expect(screen.queryByText('Your feedback')).toBeNull();
+   expect(screen.queryByText('Remote support')).toBeNull();
+ });

@@ -352,7 +352,16 @@
         "projectsCompleted": "Avslutade under perioden",
         "csatPeriod": "Nöjdhet",
         "csatResponses": "Svar",
-        "csatAllTime": "Genomsnitt totalt"
+        "csatAllTime": "Genomsnitt totalt",
+        "responseRate": "Svarsmål uppfyllt (%)",
+        "resolutionRate": "Lösningsmål uppfyllt (%)",
+        "avgResponseMinutes": "Genomsnittlig svarstid (minuter)",
+        "avgResolutionMinutes": "Genomsnittlig lösningstid (minuter)",
+        "responseMissed": "Svarsmål missat",
+        "resolutionMissed": "Lösningsmål missat",
+        "targetResponseMinutes": "Mål för svarstid (minuter)",
+        "targetResolutionMinutes": "Mål för lösningstid (minuter)",
+        "csatResponseRate": "Svarsfrekvens (%)"
       },
       "table": {
         "ticketNumber": "Ärende",
@@ -371,7 +380,14 @@
         "rollover": "Överförda",
         "remaining": "Återstående",
         "service": "Tjänst",
-        "noService": "Övrigt arbete"
+        "noService": "Övrigt arbete",
+        "noStatus": "Ingen status",
+        "projectNumber": "Projektnummer",
+        "completedInPeriod": "Slutfört under perioden",
+        "actualHours": "Registrerade timmar",
+        "budgetedHours": "Budgeterade timmar",
+        "yes": "Ja",
+        "no": "Nej"
       },
       "empty": {
         "noBuckets": "Den här kunden har inga förbetalda timpotter."

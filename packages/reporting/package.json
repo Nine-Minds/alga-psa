@@ -30,7 +30,6 @@
     "@alga-psa/formatting": "*",
     "@alga-psa/licensing": "*",
     "@alga-psa/shared": "*",
-    "@alga-psa/surveys": "*",
     "@alga-psa/tenancy": "*",
     "@alga-psa/types": "*",
     "@alga-psa/validation": "*"

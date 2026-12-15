@@ -19,10 +19,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
-import { PrintButton } from '@alga-psa/ui/components/PrintButton';
+import { ClientReportsShell } from './ClientReportsShell';
+import type { ClientPortalReportAccess } from './clientPortalReports';
+import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import { buildClientServiceSummaryCsv } from '@alga-psa/reporting/lib/clientServiceSummaryCsv';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientPortalServiceSummary } from '../../actions/client-portal-actions/client-reports';
 import type { ClientServiceSummary } from '../../actions/client-portal-actions/client-reports';
 import {
@@ -80,10 +83,16 @@ function SummarySection({ title, children }: { title: string; children: React.Re
   );
 }
 
-export function ServiceSummaryReport() {
+export function ServiceSummaryReport({ initialRange = 90, ...access }: ClientPortalReportAccess & { initialRange?: ReportRangeInput }) {
+  return <ClientReportsShell selectedKey="service-summary" {...access}><ServiceSummaryContent initialRange={initialRange} /></ClientReportsShell>;
+}
+
+export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: ReportRangeInput }) {
   const { t } = useTranslation('client-portal');
-  const [rangeDays, setRangeDays] = useState<ReportRangeDays>(90);
-  const [customRange, setCustomRange] = useState<DateRange>({ from: undefined, to: undefined });
+  const { t: csvT } = useTranslation('msp/reports');
+  const { formatCalendarDate } = useFormatters();
+  const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRange === 7 || initialRange === 30 ? initialRange : 90);
+  const [customRange, setCustomRange] = useState<DateRange>(typeof initialRange === 'object' ? { from: new Date(`${initialRange.from}T00:00:00`), to: new Date(`${initialRange.to}T00:00:00`) } : { from: undefined, to: undefined });
   const [today] = useState(() => new Date());
   const [report, setReport] = useState<ClientServiceSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,9 +106,15 @@ export function ServiceSummaryReport() {
     () => (customPick && !customPick.problem ? customPick.range : rangeDays),
     [customPick, rangeDays],
   );
-  // The problem catalogue's own keys live in the MSP reports namespace, which
-  // this screen does not load, so the portal has its own copy of the four
-  // sentences under `reports.range.errors`.
+  useEffect(() => {
+    if (window.location.pathname !== '/client-portal/reports/service-summary') return;
+    const params = new URLSearchParams();
+    if (typeof range === 'number') params.set('days', String(range));
+    else if (range) { params.set('from', range.from); params.set('to', range.to); }
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}`);
+  }, [range]);
+
+  // Range validation uses the portal's own translated messages.
   const customProblem = customPick?.problem
     ? {
         ...REPORT_RANGE_PROBLEMS[customPick.problem],
@@ -131,7 +146,10 @@ export function ServiceSummaryReport() {
     };
   }, [range, t]);
 
+  useRegisterReportCsv(useMemo(() => report ? () => buildClientServiceSummaryCsv(report, 'portal', csvT, formatCalendarDate) : null, [report, csvT, formatCalendarDate]));
+
   const dash = t('reports.units.dash', { defaultValue: '—' });
+  const noStatus = t('reports.serviceSummary.noStatus', { defaultValue: 'No status' });
 
   return (
     <div className="space-y-4">
@@ -163,7 +181,6 @@ export function ServiceSummaryReport() {
           constrainOrder
           maxDate={today}
         />
-        <PrintButton id="client-portal-report-print" size="sm" variant="outline" />
         {customProblem ? (
           <p id="client-portal-report-range-error" role="alert" className="w-full text-xs text-[rgb(var(--color-destructive))]">
             {t(customProblem.key, { defaultValue: customProblem.template, ...customProblem.params })}
@@ -187,13 +204,13 @@ export function ServiceSummaryReport() {
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('reports.serviceSummary.period', {
                 defaultValue: '{{start}} to {{end}}',
-                start: report.period.from,
-                end: report.period.to,
+                start: formatCalendarDate(report.period.from),
+                end: formatCalendarDate(report.period.to),
               })}
             </p>
           </div>
 
-          {report.tickets ? (
+          {report.includedSections.includes('tickets') && report.tickets ? (
             <SummarySection title={t('reports.serviceSummary.sections.tickets', { defaultValue: 'Support requests' })}>
               <div className="grid gap-3 md:grid-cols-3">
                 <Metric label={t('reports.serviceSummary.metrics.opened', { defaultValue: 'Opened' })} value={report.tickets.openedInPeriod} />
@@ -204,7 +221,7 @@ export function ServiceSummaryReport() {
                 <ul className="mt-3 space-y-1">
                   {report.tickets.byStatus.map((bucket) => (
                     <li key={bucket.label} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label}</span>
+                      <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label || noStatus}</span>
                       <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                     </li>
                   ))}
@@ -213,7 +230,7 @@ export function ServiceSummaryReport() {
             </SummarySection>
           ) : null}
 
-          {report.sla ? (
+          {report.includedSections.includes('sla') && report.sla ? (
             <SummarySection title={t('reports.serviceSummary.sections.sla', { defaultValue: 'Service levels' })}>
               <div className="grid gap-3 md:grid-cols-4">
                 <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={`${report.sla.responseRate}%`} />
@@ -224,7 +241,7 @@ export function ServiceSummaryReport() {
             </SummarySection>
           ) : null}
 
-          {report.hours ? (
+          {report.includedSections.includes('hours') && report.hours ? (
             <SummarySection title={t('reports.serviceSummary.sections.hours', { defaultValue: 'Hours by service' })}>
               <div className="grid gap-3 md:grid-cols-2">
                 <Metric label={t('reports.serviceSummary.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.hours.totalHours, t)} />
@@ -250,7 +267,7 @@ export function ServiceSummaryReport() {
             </SummarySection>
           ) : null}
 
-          {report.buckets ? (
+          {report.includedSections.includes('buckets') && report.buckets ? (
             <SummarySection title={t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
               {report.buckets.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -268,6 +285,7 @@ export function ServiceSummaryReport() {
                           purchased: formatHours(row.purchasedHours, t),
                           remaining: formatHours(row.remainingHours, t),
                         })}
+                        {' · '}{t('reports.serviceSummary.rollover', { defaultValue: 'Rolled over: {{hours}}', hours: formatHours(row.rolloverHours, t) })}
                       </span>
                     </li>
                   ))}
@@ -276,7 +294,7 @@ export function ServiceSummaryReport() {
             </SummarySection>
           ) : null}
 
-          {report.projects ? (
+          {report.includedSections.includes('projects') && report.projects ? (
             <SummarySection title={t('reports.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
               <div className="grid gap-3 md:grid-cols-2">
                 <Metric label={t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
@@ -295,9 +313,10 @@ export function ServiceSummaryReport() {
                         {row.projectName}
                       </span>
                       <span className="text-[rgb(var(--color-text-500))]">
-                        {row.statusName || dash}
+                        {row.statusName || noStatus}
+                        {row.completedInPeriod ? ` · ${t('reports.serviceSummary.completedInPeriod', { defaultValue: 'Completed in period' })}` : ''}
                         {row.startDate || row.endDate
-                          ? ` · ${row.startDate ?? dash} – ${row.endDate ?? dash}`
+                          ? ` · ${row.startDate ? formatCalendarDate(row.startDate) : dash} – ${row.endDate ? formatCalendarDate(row.endDate) : dash}`
                           : ''}
                       </span>
                     </li>
@@ -307,7 +326,7 @@ export function ServiceSummaryReport() {
             </SummarySection>
           ) : null}
 
-          {report.csat ? (
+          {report.includedSections.includes('csat') && report.csat ? (
             <SummarySection title={t('reports.serviceSummary.sections.csat', { defaultValue: 'Your feedback' })}>
               <div className="grid gap-3 md:grid-cols-3">
                 <Metric

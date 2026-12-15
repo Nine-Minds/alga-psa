@@ -1286,7 +1286,14 @@
       "omitted": "{{section}} is niet opgenomen in dit rapport.",
       "hours": {
         "noService": "Overig werk"
-      }
+      },
+      "description": "Ondersteuning, serviceniveaus, uren en projecten voor uw account.",
+      "noStatus": "Geen status",
+      "rollover": "Overgedragen: {{hours}}",
+      "completedInPeriod": "Voltooid in de periode"
+    },
+    "actions": {
+      "exportCsv": "CSV exporteren"
     }
   }
 }

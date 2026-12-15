@@ -210,6 +210,7 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
       '/client-portal/devices',
       '/client-portal/documents',
       '/client-portal/appointments',
+      '/client-portal/reports',
       '/client-portal/request-services',
       '/client-portal/extensions',
     ],

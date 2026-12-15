@@ -352,7 +352,16 @@
         "projectsCompleted": "Concluídos no período",
         "csatPeriod": "Satisfação",
         "csatResponses": "Respostas",
-        "csatAllTime": "Média histórica"
+        "csatAllTime": "Média histórica",
+        "responseRate": "Resposta cumprida (%)",
+        "resolutionRate": "Resolução cumprida (%)",
+        "avgResponseMinutes": "Resposta média (minutos)",
+        "avgResolutionMinutes": "Resolução média (minutos)",
+        "responseMissed": "Resposta não cumprida",
+        "resolutionMissed": "Resolução não cumprida",
+        "targetResponseMinutes": "Objetivo de resposta (minutos)",
+        "targetResolutionMinutes": "Objetivo de resolução (minutos)",
+        "csatResponseRate": "Taxa de resposta (%)"
       },
       "table": {
         "ticketNumber": "Ticket",
@@ -371,7 +380,14 @@
         "rollover": "Transferidas",
         "remaining": "Restantes",
         "service": "Serviço",
-        "noService": "Outros trabalhos"
+        "noService": "Outros trabalhos",
+        "noStatus": "Sem estado",
+        "projectNumber": "Número do projeto",
+        "completedInPeriod": "Concluído no período",
+        "actualHours": "Horas registadas",
+        "budgetedHours": "Horas orçamentadas",
+        "yes": "Sim",
+        "no": "Não"
       },
       "empty": {
         "noBuckets": "Este cliente não tem pacotes de horas pré-pagas."

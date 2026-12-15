@@ -19,6 +19,11 @@ let buildCalls: any[];
 
 const BUILD_RESULT = { marker: 'summary' } as any;
 
+vi.mock('@alga-psa/core/features', () => ({ isEnterprise: false }));
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: async () => ({ rawProductCode: psaTenant ? 'psa' : 'algadesk' }),
+}));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => async (...args: any[]) =>
     action(currentUser, { tenant: currentUser.tenant }, ...args),
@@ -165,10 +170,11 @@ describe('getClientServiceSummaryReport access gates', () => {
 
     await getClientServiceSummaryReport('client-a', 30);
 
-    expect(sectionsOf()).toEqual(['hours', 'buckets', 'projects', 'csat']);
+    expect(sectionsOf()).toEqual(['hours', 'buckets', 'projects']);
     expect(omittedOf()).toEqual([
       { section: 'tickets', reason: 'permission' },
       { section: 'sla', reason: 'permission' },
+      { section: 'csat', reason: 'permission' },
     ]);
   });
 
@@ -195,14 +201,13 @@ describe('getClientServiceSummaryReport access gates', () => {
     expect(omittedOf()).toEqual([{ section: 'projects', reason: 'permission' }]);
   });
 
-  it('omits satisfaction on a product without the surveys surface', async () => {
+  it('refuses a product outside the report catalog', async () => {
     psaTenant = false;
     const { getClientServiceSummaryReport } = await import('./clientServiceSummaryActions');
 
-    await getClientServiceSummaryReport('client-a', 30);
-
-    expect(sectionsOf()).not.toContain('csat');
-    expect(omittedOf()).toEqual([{ section: 'csat', reason: 'permission' }]);
+    const result: any = await getClientServiceSummaryReport('client-a', 30);
+    expect(result.permissionError).toBeTruthy();
+    expect(buildCalls).toHaveLength(0);
   });
 
   it('requires a client id', async () => {

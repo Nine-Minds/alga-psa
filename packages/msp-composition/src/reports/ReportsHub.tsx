@@ -81,6 +81,7 @@ export interface ReportsHubProps {
   initialRangeDays: ReportRangeDays;
   initialRange: { from: string; to: string } | null;
   initialMonth: string | null;
+  initialClientId?: string | null;
 }
 
 /**
@@ -97,11 +98,13 @@ export default function ReportsHub({
   initialRangeDays,
   initialRange,
   initialMonth,
+  initialClientId = null,
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
   const formatDay = useFormatDay();
   const formatMonth = useFormatMonth();
 
+  const [clientId, setClientId] = useState<string | null>(initialClientId);
   const [search, setSearch] = useState('');
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRangeDays);
   const [customRange, setCustomRange] = useState<DateRange>(
@@ -163,25 +166,30 @@ export default function ReportsHub({
     return query ? `?${query}` : '';
   }, [rangeMode, rangeDays, customPick, month]);
 
-  const hrefFor = useCallback((reportId: string) => `/msp/reports/${reportId}${windowQuery}`, [windowQuery]);
+  const hrefFor = useCallback((reportId: string) => {
+    const params = new URLSearchParams(windowQuery);
+    if (reportId === 'client-service-summary' && clientId) params.set('clientId', clientId);
+    const query = params.toString();
+    return `/msp/reports/${reportId}${query ? `?${query}` : ''}`;
+  }, [windowQuery, clientId]);
 
   // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
   useEffect(() => {
     if (!selected) return;
-    const next = `/msp/reports/${selected.id}${windowQuery}`;
+    const next = hrefFor(selected.id);
     if (`${window.location.pathname}${window.location.search}` !== next) {
       // history.replaceState rather than router.replace: the window lives in client state, so a soft
       // navigation would re-run the route's access resolution and remount the report to arrive at the
       // same screen. The address bar still carries a shareable link.
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [selected, windowQuery]);
+  }, [selected, hrefFor]);
 
   // A fresh report (or window) has not loaded anything yet, so there is nothing to export.
   useEffect(() => {
     setLoadedWindow(null);
     setCsvBuilder(null);
-  }, [selectedReportId, range, month]);
+  }, [selectedReportId, range, month, clientId]);
 
   // Print is only offered once the mounted report has rendered a print region. The print stylesheet
   // keeps nothing outside one, so Print over a report that has none prints a blank sheet — and a
@@ -407,6 +415,8 @@ export default function ReportsHub({
                 <ReportCsvProvider register={register}>
                   <Suspense fallback={<LoadingReport />}>
                     <Module
+                      selectedClientId={clientId}
+                      onClientChange={setClientId}
                       range={selected.rangeMode === 'days' ? range : undefined}
                       month={selected.rangeMode === 'monthly' ? month : undefined}
                       onWindowLoaded={setLoadedWindow}
