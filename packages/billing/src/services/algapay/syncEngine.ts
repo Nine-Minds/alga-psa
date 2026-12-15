@@ -27,6 +27,7 @@ import {
   deriveInstallationRef,
   type AlgaPayServerConfig,
 } from './connectionConfig';
+import { applyAlgaPayReservationEventUpdate } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import {
   buildDelegationPatchFromLifecycleEvent,
@@ -1405,6 +1406,13 @@ export class AlgaPaySyncEngine {
           connectionId,
           event,
         );
+        const reservationUpdated = await applyAlgaPayReservationEventUpdate(
+          tx,
+          tenant,
+          connectionId,
+          event,
+          now,
+        );
 
         const handler = this.registry.resolveEventHandler(event.type);
         if (handler) {
@@ -1415,6 +1423,7 @@ export class AlgaPaySyncEngine {
             event,
             tx,
             clock: this.clock,
+            externalReferenceResolver: this.deps.externalReferenceResolver,
           });
           if (outcome && outcome.status === 'quarantined') {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'quarantined', null);
@@ -1432,7 +1441,7 @@ export class AlgaPaySyncEngine {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
             appliedCount += 1;
           }
-        } else if (delegationUpdated) {
+        } else if (delegationUpdated || reservationUpdated) {
           await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
           appliedCount += 1;
         } else {
