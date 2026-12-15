@@ -208,7 +208,6 @@ export async function changeInvoiceTaxSourceInternal(
       tenant,
       invoiceId,
       mutationKind: 'tax_source_change',
-      totalAmount: Number(invoice.total_amount ?? 0),
     });
     if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
       return { success: false, error: algapayGuard.message };

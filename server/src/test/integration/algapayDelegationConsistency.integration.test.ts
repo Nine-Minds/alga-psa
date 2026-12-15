@@ -9,7 +9,7 @@ import {
   type PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
 import { featureFlags } from '@alga-psa/core/server';
-import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { destroyTenantConnection, runWithTenant, type AlgapayPreferencesJson } from '@alga-psa/db';
 
 const authContext = vi.hoisted(() => ({
   tenant: '',
@@ -83,6 +83,8 @@ import {
 } from '@alga-psa/billing/actions/invoiceModification';
 import { voidInvoice, voidInvoiceInAlgaOnly } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { recordManualInvoicePayment } from '@alga-psa/billing/actions/invoicePaymentActions';
+import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
+import { ExternalTaxImportService } from '@alga-psa/billing/services';
 import {
   acknowledgeAlgaPayDelegationReconciliationAction,
   getAlgaPayInvoiceDelegationStatusAction,
@@ -1013,5 +1015,149 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect(await deleteInvoiceWithKnex(db, tenant, invoiceId, authContext.userId)).toEqual({
       deleted: true,
     });
+  });
+
+  it('keeps delegated tax_source switch amend-free and rolls back blocked external tax import atomically on pool connections', async () => {
+    const tenant = await createTenant(db, 's9-tax-mutations');
+    authContext.tenant = tenant;
+    const { connectionId } = await connectTenant(tenant);
+    const engine = makeEngine();
+
+    // 1. Finalized delegated invoice with partial credit (5,000) + partial payment (2,000) -> balance due 13,000
+    const { invoiceId, clientId, delegationId, remoteRequestId } =
+      await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 20_000 });
+    await seedClientCredit(tenant, clientId, 5_000);
+    await applyCreditToInvoiceInternal(
+      tenant,
+      { user_id: authContext.userId } as any,
+      clientId,
+      invoiceId,
+      5_000,
+    );
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+
+    const payRes = await recordExternalPayment(db, tenant, {
+      invoiceId,
+      amount: 2_000,
+      provider: 'check',
+      referenceNumber: 'CHK-TAX-1',
+    });
+    expect(payRes.success).toBe(true);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+
+    const remoteBeforeSwitch = await findRemoteRequest(remoteRequestId);
+    expect(remoteBeforeSwitch?.amount).toBe(13_000);
+
+    const outboxCountBeforeSwitch = (
+      await db('algapay_command_outbox').where({ tenant, delegation_id: delegationId })
+    ).length;
+
+    // Switching internal -> pending_external must NOT enqueue a balance amend or inflate pending_amount_minor
+    const switchRes = await db.transaction((trx) =>
+      changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, 'pending_external'),
+    );
+    expect(switchRes).toEqual({ success: true });
+
+    const invAfterSwitch = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect(invAfterSwitch.tax_source).toBe('pending_external');
+
+    const outboxAfterSwitch = await db('algapay_command_outbox').where({
+      tenant,
+      delegation_id: delegationId,
+    });
+    expect(outboxAfterSwitch).toHaveLength(outboxCountBeforeSwitch);
+
+    const delAfterSwitch = await db('algapay_invoice_delegations')
+      .where({ tenant, delegation_id: delegationId })
+      .first();
+    expect(delAfterSwitch.pending_amount_minor).toBeNull();
+    expect(Number(delAfterSwitch.effective_amount_minor)).toBe(13_000);
+
+    // 2. External tax import blocked by active reservation rolls back completely on a pool connection
+    const charge = await db('invoice_charges')
+      .where({ tenant, invoice_id: invoiceId })
+      .first();
+    await db('tenant_external_entity_mappings').insert({
+      id: randomUUID(),
+      tenant,
+      alga_entity_type: 'invoice',
+      alga_entity_id: invoiceId,
+      integration_type: 'quickbooks_online',
+      external_entity_id: 'QBO-TAX-BLOCK-1',
+      external_realm_id: 'realm-tax-1',
+      sync_status: 'synced',
+      created_at: host.clock.now(),
+      updated_at: host.clock.now(),
+    });
+
+    const taxImportService = new ExternalTaxImportService();
+    const qboAdapter = (taxImportService as any).adapters.get('quickbooks_online');
+    vi.spyOn(qboAdapter, 'fetchExternalInvoice').mockResolvedValue({
+      success: true,
+      invoice: {
+        externalInvoiceId: 'ext-QBO-TAX-BLOCK-1',
+        externalInvoiceRef: 'QBO-TAX-BLOCK-1',
+        status: 'synced',
+        totalTax: 1_500,
+        totalAmount: 21_500,
+        currency: 'USD',
+        charges: [
+          {
+            lineId: charge.item_id,
+            externalLineId: 'qbo-line-1',
+            taxAmount: 1_500,
+            taxCode: 'TAX',
+            taxRate: 7.5,
+          },
+        ],
+      },
+    });
+
+    const resId = await seedActiveReservation(tenant, connectionId, delegationId, 'confirmed');
+
+    const blockedImport = await runWithTenant(tenant, () =>
+      taxImportService.importTaxForInvoice(invoiceId),
+    );
+    expect(blockedImport.success).toBe(false);
+    expect(blockedImport.chargesUpdated).toBe(0);
+    expect(blockedImport.error).toMatch(/active AlgaPay collection attempt/i);
+
+    const invAfterBlockedImport = await db('invoices')
+      .where({ tenant, invoice_id: invoiceId })
+      .first();
+    expect(invAfterBlockedImport.tax_source).toBe('pending_external');
+    expect(Number(invAfterBlockedImport.tax)).toBe(0);
+    expect(Number(invAfterBlockedImport.total_amount)).toBe(20_000);
+
+    const chargeAfterBlockedImport = await db('invoice_charges')
+      .where({ tenant, item_id: charge.item_id })
+      .first();
+    expect(Number(chargeAfterBlockedImport.tax_amount ?? 0)).toBe(0);
+    expect(chargeAfterBlockedImport.external_tax_amount).toBeNull();
+    expect(Number(chargeAfterBlockedImport.total_price)).toBe(20_000);
+
+    expect(
+      await db('external_tax_imports').where({ tenant, invoice_id: invoiceId }),
+    ).toHaveLength(0);
+
+    // 3. Releasing reservation allows clean retry and amends remote request to 21,500 - 5,000 - 2,000 = 14,500
+    await db('algapay_attempt_reservations')
+      .where({ tenant, reservation_id: resId })
+      .update({ status: 'released' });
+
+    const retryImport = await runWithTenant(tenant, () =>
+      taxImportService.importTaxForInvoice(invoiceId),
+    );
+    expect(retryImport.success).toBe(true);
+    expect(retryImport.chargesUpdated).toBe(1);
+
+    const invAfterRetry = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect(invAfterRetry.tax_source).toBe('external');
+    expect(Number(invAfterRetry.tax)).toBe(1_500);
+    expect(Number(invAfterRetry.total_amount)).toBe(21_500);
+
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const remoteAfterRetry = await findRemoteRequest(remoteRequestId);
+    expect(remoteAfterRetry?.amount).toBe(14_500);
   });
 });
