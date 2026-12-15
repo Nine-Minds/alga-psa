@@ -24,6 +24,7 @@ import {
 } from '@alga-psa/authorization/assetReadAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { resolveAssetHolderDisplays } from '@alga-psa/assets/lib/assetHolderDisplay';
 import { isClientInAssetReadScope } from '@alga-psa/assets/lib/assetClientReadAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import {
@@ -551,9 +552,19 @@ export class ApiCheckoutController {
         const rows: CheckoutRow[] = await db.table('checkouts').whereIn('checkout_id', pageIds);
         const byId = new Map(rows.map((row) => [row.checkout_id, row]));
         const now = new Date();
+        // Mobile addition (S42): a display name for each row's holder, never an id. Resolved in one batched
+        // lookup per holder kind; an unreadable or missing holder gives a null name.
+        const holderNames = await resolveAssetHolderDisplays(
+          knex,
+          context.tenant,
+          this.authUser(context),
+          rows.map((row) => ({ asset_id: row.checkout_id, holder_kind: row.holder_kind, holder_id: row.holder_id })),
+        );
         data = pageIds.flatMap((id) => {
           const row = byId.get(id);
-          return row ? [toApiCheckout(row, timezone, now)] : [];
+          return row
+            ? [{ ...toApiCheckout(row, timezone, now), holder_name: holderNames.get(id)?.holder_name ?? null }]
+            : [];
         });
       }
 

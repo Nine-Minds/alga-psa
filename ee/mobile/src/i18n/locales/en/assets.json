@@ -217,5 +217,28 @@
       "missing": "Missing",
       "unexpected": "Unexpected"
     }
+  },
+  "holder": {
+    "label": "Holder",
+    "none": "Not checked out",
+    "due": "Due back",
+    "overdue": "Overdue",
+    "checkIn": "Check in",
+    "checkedIn": "Device checked in",
+    "checkinDenied": "You can't check this device in.",
+    "checkinFailed": "Couldn't check the device in",
+    "scanMismatch": "That code doesn't match this device. Nothing was checked in.",
+    "kind": {
+      "contact": "Contact",
+      "user": "Technician",
+      "location": "Location",
+      "client": "Client",
+      "asset": "Device"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    }
   }
 }
