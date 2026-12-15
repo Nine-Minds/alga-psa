@@ -78,6 +78,22 @@ function maintenanceDueBadge(
 
 type TFn = (key: string, fallback: string) => string;
 
+/**
+ * Date-only due dates are stored as midnight UTC. Formatting the full ISO string would
+ * shift the day west of UTC, so hand formatDateShort the bare calendar date instead.
+ * Mirrors web isDateOnlyExpectedCheckin.
+ */
+function formatDueBack(value: string): string {
+  const parsed = new Date(value);
+  const dateOnly =
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.getUTCHours() === 0 &&
+    parsed.getUTCMinutes() === 0 &&
+    parsed.getUTCSeconds() === 0 &&
+    parsed.getUTCMilliseconds() === 0;
+  return formatDateShort(dateOnly ? value.trim().slice(0, 10) : value);
+}
+
 function holderKindLabel(kind: CheckoutHolderKind, t: TFn): string {
   switch (kind) {
     case "contact":
@@ -426,7 +442,7 @@ export function AssetDetailScreen({ route, navigation }: Props) {
                     testID="asset-holder-due"
                     label={t("holder.due", "Due back")}
                     value={
-                      formatDateShort(checkout.expected_checkin_at) +
+                      formatDueBack(checkout.expected_checkin_at) +
                       (checkout.is_overdue ? ` (${t("holder.overdue", "Overdue")})` : "")
                     }
                   />

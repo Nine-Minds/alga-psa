@@ -81,6 +81,7 @@ vi.mock("../ui/toast/ToastProvider", () => ({
 }));
 
 import { AssetDetailScreen } from "./AssetDetailScreen";
+import { formatDateShort } from "../ui/formatters/dateTime";
 
 const pagination = { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false };
 
@@ -490,6 +491,26 @@ describe("AssetDetailScreen", () => {
       expect(byLabel(tree, "Acceptance pending").length).toBeGreaterThan(0);
       expect(text).not.toContain("contact-1");
       expect(text).not.toContain("Assigned to");
+    });
+
+    it("shows a midnight-UTC due date as its own calendar day west of UTC", async () => {
+      const previousTz = process.env.TZ;
+      process.env.TZ = "America/Los_Angeles";
+      try {
+        withCheckout({ expected_checkin_at: "2030-03-05T00:00:00.000Z" });
+        const tree = await renderScreen();
+        expect(hosts(tree, "asset-holder-due")).toHaveLength(1);
+        const due = allText(tree);
+        expect(due).toContain(formatDateShort("2030-03-05"));
+        expect(due).not.toContain(formatDateShort("2030-03-04"));
+
+        withCheckout({ expected_checkin_at: "2030-03-05T17:30:00.000Z" });
+        const timed = await renderScreen();
+        expect(allText(timed)).toContain(formatDateShort("2030-03-05T17:30:00.000Z"));
+      } finally {
+        if (previousTz === undefined) delete process.env.TZ;
+        else process.env.TZ = previousTz;
+      }
     });
 
     it("T034 marks an overdue checkout and handles a non-contact holder", async () => {
