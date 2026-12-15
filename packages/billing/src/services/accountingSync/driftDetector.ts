@@ -492,7 +492,8 @@ async function applyTaxOnlyRefresh(
     mode: 'scheduled',
   }));
 
-  if (!outcome.applied) {
+  // `=== false` (not `!applied`) so the union narrows under non-strict tsconfigs (ee/server).
+  if (outcome.applied === false) {
     if (outcome.refusedReason) {
       metadata.tax_refresh_refused_reason = outcome.refusedReason;
       if (outcome.refusedReason === TAX_REFRESH_REFUSED_INVOICE_SENT) {
@@ -564,7 +565,8 @@ export async function acceptPendingTaxRefresh(params: {
     mode: 'accepted',
     userId: params.userId,
   }));
-  if (!outcome.applied) {
+  // `=== false` (not `!applied`) so the union narrows under non-strict tsconfigs (ee/server).
+  if (outcome.applied === false) {
     return { applied: false, reason: outcome.refusedReason ?? 'not_applicable' };
   }
 

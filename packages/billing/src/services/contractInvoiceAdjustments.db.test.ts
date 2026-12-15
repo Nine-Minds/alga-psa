@@ -63,6 +63,29 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/integrations/lib/qbo/qboTaxSettings', () => ({ isQboAutomatedSalesTaxEnabled: async () => false }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn() }));
+// Delegated no-rate taxability is opt-in per active accounting adapter (Xero
+// only; see delegatedTaxPolicy). Tests that exercise it select a Xero
+// connection through this override; every other test resolves the real
+// (unconnected) integration and keeps the internal-tax rules.
+const connectedIntegration = vi.hoisted(() => ({
+  override: null as null | { adapterType: 'xero' | 'quickbooks_online'; targetRealm: string },
+}));
+vi.mock('./accountingSync/connectedAccountingIntegration', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./accountingSync/connectedAccountingIntegration')>();
+  return {
+    ...actual,
+    resolveConnectedAccountingIntegration: async (...args: Parameters<typeof actual.resolveConnectedAccountingIntegration>) =>
+      connectedIntegration.override ?? actual.resolveConnectedAccountingIntegration(...args),
+  };
+});
+async function withConnectedXero<T>(run: () => Promise<T>): Promise<T> {
+  connectedIntegration.override = { adapterType: 'xero', targetRealm: 'xero-connection-1' };
+  try {
+    return await run();
+  } finally {
+    connectedIntegration.override = null;
+  }
+}
 
 const {
   persistManualInvoiceCharges,
@@ -2035,7 +2058,7 @@ describe('contract invoice adjustments (DB-backed)', () => {
     expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
   });
 
-  it('under delegated tax, a no-rate service line is taxable for an ordinary client but stays non_taxable for a tax-exempt client', async () => {
+  it('under delegated tax, a no-rate service line is taxable for an ordinary client but stays non_taxable for a tax-exempt client', () => withConnectedXero(async () => {
     const fixture = await createDraftWithGeneratedChargeAndDiscount();
     await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
     await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
@@ -2066,9 +2089,27 @@ describe('contract invoice adjustments (DB-backed)', () => {
     } finally {
       await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: false });
     }
+  }));
+
+  it('under delegated tax without a Xero connection, a no-rate service line keeps the internal-tax rules', async () => {
+    const fixture = await createDraftWithGeneratedChargeAndDiscount();
+    await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
+    await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
+    const itemId = uuidv4();
+    await db.transaction((trx) => persistManualInvoiceCharges(
+      trx,
+      fixture.invoiceId,
+      [{ item_id: itemId, service_id: serviceId, description: 'Unconnected no-rate line', quantity: 1, rate: 10_000 }],
+      { client_id: clientId, region_code: 'DEFAULT', default_currency_code: 'USD' },
+      { user: { id: userId } } as never,
+      tenant,
+    ));
+    const row = await db('invoice_charges').where({ tenant, item_id: itemId }).first();
+    expect(row.tax_treatment).toBe('non_taxable');
+    expect(row.is_taxable).toBe(false);
   });
 
-  it('draft adjustments on a delegated invoice: an added no-rate line is provider-taxed and edits rewrite the exported tax_treatment', async () => {
+  it('draft adjustments on a delegated invoice: an added no-rate line is provider-taxed and edits rewrite the exported tax_treatment', () => withConnectedXero(async () => {
     const fixture = await createDraftWithGeneratedChargeAndDiscount();
     await db('invoices').where({ tenant, invoice_id: fixture.invoiceId }).update({ tax_source: 'pending_external' });
     await db('service_catalog').where({ tenant, service_id: serviceId }).update({ tax_rate_id: null });
@@ -2100,7 +2141,7 @@ describe('contract invoice adjustments (DB-backed)', () => {
       newItems: [], updatedItems: [{ ...base, tax_rate_id: taxRateId, is_taxable: true } as any], removedItemIds: [],
     }, { operationId: uuidv4(), expectedRevision: 2 })).toMatchObject({ invoice_id: fixture.invoiceId });
     expect(await charge()).toMatchObject({ tax_treatment: 'taxable', is_taxable: true, tax_region: region.region_code });
-  });
+  }));
 
   it('a service-scoped contract discount lowers only the targeted line\'s tax on a mixed taxable/exempt invoice', async () => {
     await db('contract_discount_assignments').where({ tenant, client_contract_id: clientContractId }).delete();

@@ -359,7 +359,7 @@ export const resolveAccountingDriftAcceptTax = withAuth(async (
     mapping,
     userId: user.user_id ?? null
   });
-  if (!result.applied) {
+  if (result.applied === false) {
     return { applied: false, reason: result.reason };
   }
   return { applied: true };

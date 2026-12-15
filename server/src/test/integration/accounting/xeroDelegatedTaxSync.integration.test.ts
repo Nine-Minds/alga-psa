@@ -1509,7 +1509,7 @@ describe('Round 6: region fallback is scoped to delegated invoices', () => {
     });
     const clientRow = await ctx.db('clients').where({ client_id: ctx.clientId }).first();
     const client = { ...clientRow, ...INTERNAL_CLIENT_PATCH, is_tax_exempt: false };
-    const { persistProjectScheduleCharges } = await import('../../../../../packages/billing/src/actions/invoiceGeneration');
+    const { persistProjectScheduleCharges } = await import('../../../../../packages/billing/src/services/projectScheduleChargePersistence');
     const { runWithTenant } = await import('@alga-psa/db');
     await runWithTenant(ctx.tenantId, async () => {
       await persistProjectScheduleCharges(ctx.db as any, invoiceId, [{
