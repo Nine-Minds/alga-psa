@@ -1250,7 +1250,30 @@
       "scheduleFailed": "Impossibile programmare l’e-mail della fattura"
     },
     "invoiceCancelledRefusal": "Questa fattura è stata annullata, quindi non può essere inviata via e-mail.",
-    "paidReceiptNotice": "Questa fattura è pagata: l'e-mail verrà inviata come ricevuta di pagamento."
+    "paidReceiptNotice": "Questa fattura è pagata: l'e-mail verrà inviata come ricevuta di pagamento.",
+    "deliveryMode": {
+      "label": "Metodo di recapito",
+      "automatic": "Automatico (preferisci mittente locale)",
+      "local": "Mittente email locale",
+      "delegated": "Recapito delegato AlgaPay",
+      "nonpayment": "Email locale senza link di pagamento"
+    },
+    "resend": {
+      "label": "Invia come reinvio intenzionale (genera un nuovo recapito)",
+      "hint": "Lascia deselezionato per riprovare in sicurezza senza duplicare una fattura già inviata.",
+      "previousDelivery": "Stato del recapito precedente: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Nessun mittente email locale configurato è disponibile per questo tenant. Configura le impostazioni email in uscita oppure scegli il recapito delegato AlgaPay.",
+      "connectionUnusable": "Il recapito delegato AlgaPay non è disponibile perché la connessione AlgaPay non è attiva e pronta.",
+      "missingDeliveryGrants": "Il recapito delegato AlgaPay richiede le autorizzazioni deliveries:write e deliveries:read sulla connessione AlgaPay.",
+      "delegatedDeliveryUnsupported": "Il recapito delegato AlgaPay non è abilitato su questa connessione esercente.",
+      "delegationNotPublished": "Questa fattura è ancora in fase di provisioning in AlgaPay. Attendi il completamento della pubblicazione, riprova la sincronizzazione oppure scegli il recapito locale o senza pagamento.",
+      "delegationNotFound": "Il recapito delegato AlgaPay richiede una delega AlgaPay attiva per questa fattura.",
+      "pdfTransferProhibited": "Il recapito delegato AlgaPay non può allegare il PDF della fattura perché il consenso alla condivisione del PDF o la funzionalità pdf_transfer è disabilitata.",
+      "contactSharingProhibited": "Il recapito delegato AlgaPay richiede il consenso alla condivisione dei dati di contatto del destinatario prima dell’invio.",
+      "communicationOwnerConflict": "Questa comunicazione di fattura appartiene già a un altro canale di recapito e non può cambiare titolare."
+    }
   },
   "generateTab": {
     "fields": {
