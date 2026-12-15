@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
+      "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",
       "INVOICE_NUMBER_CONFLICT": "Det här fakturanumret används redan.",
       "PERMISSION_DENIED": "Du har inte behörighet att skapa eller uppdatera den här fakturan.",
       "UNEXPECTED": "Något gick fel när fakturan skapades. Ange referensen {{ref}} när du kontaktar supporten.",

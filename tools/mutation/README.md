@@ -25,7 +25,7 @@ Review new survivors against the business contract. Add behavioral assertions wh
 Use Node 22 and the installed workspace dependencies. Run `npm run test:mutation:impact`
 from a clean checkout. The separate **Mutation test selection experiment** workflow
 runs weekly on Sunday at 06:37 UTC and supports manual dispatch. It only reports
-results. It uses no Jev credentials and adds no push or pull request check.
+results and adds no push or pull request check.
 
 1. A clean Vitest run records executed functions, file reads and worker durations
    for the fixed reference suites in [impact-scope.mjs](impact-scope.mjs).
@@ -33,11 +33,11 @@ results. It uses no Jev credentials and adds no push or pull request check.
    the entire reference set with early exit disabled. The reference runner drops
    Vitest's per-test coverage hints and rejects test filters. The evaluator checks
    original sources, suite and test identities, completed counts and killing IDs.
-3. The [shadow selector](../../docs/reference/test-impact.md) gets the original
+3. The [combined selector](../../docs/reference/test-impact.md) gets the original
    file and line range for each mutant and the clean baseline. A plan detects a
    mutation if it includes any test file that killed it. This estimates selection
-   assuming the same tests would fail in isolation. No historical failures or
-   model votes are used in the experiment.
+   assuming the same tests would fail in isolation. The experiment also measures nested 5%,
+   10% and 15% plans against the reference, without historical failures.
 
 The baseline in UTC includes billing, authorization, dates, durations,
 inventory order transitions, scheduling capacity, project task webhook changes

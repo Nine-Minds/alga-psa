@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
       "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
       "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
+      "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Hierdie faktuurnommer is reeds in gebruik.",
       "PERMISSION_DENIED": "U het nie toestemming om hierdie faktuur te skep of by te werk nie.",
       "UNEXPECTED": "Iets het verkeerd geloop toe die faktuur gegenereer is. Meld verwysing {{ref}} wanneer u ondersteuning kontak.",
@@ -954,7 +955,7 @@
         "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
         "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
         "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
-        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer oor ’n oomblik weer."
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
       },
       "retry": "Probeer weer"
     }

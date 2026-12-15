@@ -1,6 +1,8 @@
 'use server';
 
 import { resolveAssetHolderDisplays } from '../lib/assetHolderDisplay';
+import { resolveAssetListOpenCheckouts } from '../lib/assetListOpenCheckouts';
+import { resolveCheckoutTimezone } from '@alga-psa/shared/models/checkoutTimezone';
 import { tenantScopedTable, resolveValidatedAssetLocation, resolveValidatedAssetContact, assertValidAssetStatus, trimToNull, resolveValidatedAssetVendor, resolveTenantDefaultCurrency, applyPurchaseCostCurrency, getExtensionData, encodeExtensionJsonArrays, upsertExtensionData, nullableNumber, formatAssetForOutput, createAssetInTransaction as createAssetCore, getAssetWithExtensions, type AssetExtensionType, type AssetLocationRow, type AssetAuthUser } from '../lib/assetCreateCore';
 
 import { assertAssetCreateAllowed } from '../lib/assetCreateAuthorization';
@@ -1921,7 +1923,11 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
 
             // Type counts remain a facet over every filter except the selected type.
             const facetQuery = joinAssetListRelations(trx, tenant);
-            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type' });
+            // S36: the overdue filter needs the tenant timezone; resolved only when it is asked for.
+            const checkoutTimezone = validatedParams.checkout_overdue
+                ? await resolveCheckoutTimezone(trx, tenant)
+                : undefined;
+            applyAssetListFilters(facetQuery, { trx, tenant, params: validatedParams, exclude: 'asset_type', checkoutTimezone });
             const baseContext = await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser);
             // Use one rule snapshot for both the page and its facet.
             const assetReadRules = await resolveBundleNarrowingRulesForEvaluation(trx, {
@@ -2034,6 +2040,13 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
         // names are resolved in one batch (names only for readable asset holders).
         const holderDisplays = await resolveAssetHolderDisplays(trx, tenant, user as AssetAuthUser, pageAssets);
 
+        // S36 / F022: the page's open checkouts (due date, overdue, acceptance, and the id bulk Check in needs).
+        const openCheckouts = await resolveAssetListOpenCheckouts(
+            trx,
+            tenant,
+            pageAssets.map((asset) => asset.asset_id),
+        );
+
         // Logos only for the distinct clients on this page (one batched lookup).
         const pageClientIds = Array.from(new Set(
             pageAssets.map((asset) => asset.client_id).filter(Boolean)
@@ -2059,6 +2072,7 @@ export const listAssets = withAuth(async (user, { tenant }, params: AssetQueryPa
                     group: groupSummaries.get(asset.asset_id) ?? null,
                     holder_name: holderDisplays.get(asset.asset_id)?.holder_name ?? null,
                     holder_client_id: holderDisplays.get(asset.asset_id)?.holder_client_id ?? null,
+                    open_checkout: openCheckouts.get(asset.asset_id) ?? null,
                     import_sources: importSourcesByAssetId.get(asset.asset_id) ?? [],
                     relationships: [],  // Initialize empty array for relationships
                     ...(extensionData ? {

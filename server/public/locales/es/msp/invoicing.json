@@ -456,6 +456,7 @@
       "INVALID_QUANTITY": "La cantidad debe ser mayor que cero.",
       "NO_TAX_RATE": "No se encontró una tasa impositiva activa para {{region}} el {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "No se encontró el servicio {{serviceId}} para este descuento.",
+      "INVALID_PAYMENT_TERM": "Esta condición de pago no está disponible. Actualice la página y elija una condición activa.",
       "INVOICE_NUMBER_CONFLICT": "Este número de factura ya está en uso.",
       "PERMISSION_DENIED": "No tiene permiso para crear o actualizar esta factura.",
       "UNEXPECTED": "Se produjo un error al generar la factura. Indique la referencia {{ref}} al contactar con soporte.",

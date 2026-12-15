@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "Die Menge muss größer als null sein.",
       "NO_TAX_RATE": "Für {{region}} wurde am {{date}} kein aktiver Steuersatz gefunden.",
       "DISCOUNT_TARGET_NOT_FOUND": "Der Dienst {{serviceId}} für diesen Rabatt wurde nicht gefunden.",
+      "INVALID_PAYMENT_TERM": "Diese Zahlungsbedingung ist nicht verfügbar. Aktualisieren Sie die Seite und wählen Sie eine aktive Zahlungsbedingung.",
       "INVOICE_NUMBER_CONFLICT": "Diese Rechnungsnummer wird bereits verwendet.",
       "PERMISSION_DENIED": "Sie haben keine Berechtigung, diese Rechnung zu erstellen oder zu aktualisieren.",
       "UNEXPECTED": "Beim Generieren der Rechnung ist ein Fehler aufgetreten. Gib bei der Kontaktaufnahme mit dem Support die Referenz {{ref}} an.",

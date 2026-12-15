@@ -25,7 +25,8 @@ import {
 import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
-import { getDueDate } from './billingAndTax';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms, type InvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import * as invoiceService from '../services/invoiceService';
 import { TaxService } from '../services/taxService';
@@ -186,6 +187,7 @@ export interface CreateHourBlockPurchaseInvoiceInternalInput {
   service: DbRow;
   currencyCode: string;
   dueDate: string;
+  billingTerms?: InvoiceBillingTerms;
   /**
    * Invoice date (YYYY-MM-DD) the due date was derived from. When absent, the
    * tenant-local today is resolved inside the transaction.
@@ -234,7 +236,7 @@ export async function createHourBlockPurchaseInvoiceInternal(
     tenant,
     client_id: clientId,
     invoice_date: invoiceDate ?? (await resolveTenantToday(trx, tenant)).toString(),
-    due_date: dueDate,
+    ...(input.billingTerms ? invoiceTermSnapshot(input.billingTerms) : { due_date: dueDate }),
     invoice_number: invoiceNumber,
     status: 'draft',
     currency_code: currencyCode,
@@ -331,8 +333,7 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
 
       const currencyCode = client.default_currency_code || 'USD';
       const currentDate = (await resolveTenantToday(trx, tenant)).toString();
-      const dueDate = await getDueDate(clientId, currentDate);
-      if (isActionError(dueDate)) throw new Error(getErrorMessage(dueDate));
+      const billingTerms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate);
       const taxSource = await getInitialInvoiceTaxSource(clientId);
       if (isActionError(taxSource)) throw new Error(getErrorMessage(taxSource));
 
@@ -349,7 +350,8 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
         client,
         service,
         currencyCode,
-        dueDate,
+        billingTerms,
+        dueDate: billingTerms.dueDate,
         invoiceDate: currentDate,
         taxSource,
         invoiceNumber: await generateInvoiceNumber(),

@@ -2119,6 +2119,7 @@
       "otherClient": "That billing profile belongs to a different client.",
       "archived": "That billing profile is archived.",
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
+      "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
       "invalidPaymentMethod": "Choose one of the listed payment methods."
     },

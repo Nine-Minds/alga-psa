@@ -2092,6 +2092,7 @@
       "otherClient": "Questo profilo di fatturazione appartiene a un altro cliente.",
       "archived": "Questo profilo di fatturazione è archiviato.",
       "selectionNotThisClient": "Uno dei profili di fatturazione selezionati non appartiene a questo cliente.",
+      "ignoredPaymentTerm": "Il termine di pagamento sconosciuto «{{value}}» è stato ignorato.",
       "invalidPaymentTerms": "Scegli uno dei termini di pagamento elencati.",
       "invalidPaymentMethod": "Scegli uno dei metodi di pagamento elencati."
     },

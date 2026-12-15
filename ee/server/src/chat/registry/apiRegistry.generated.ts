@@ -7777,6 +7777,65 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_assets_id_custodyhistory",
+    "method": "get",
+    "path": "/api/v1/assets/{id}/custody-history",
+    "displayName": "Get asset chain-of-custody timeline",
+    "summary": "Get asset chain-of-custody timeline",
+    "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      },
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+              }
+            }
+          },
+          "required": [
+            "entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "description": "Chain-of-custody timeline wrapped in the standard envelope."
+    }
+  },
+  {
     "id": "post-_api_v1_assets_id_custody_events",
     "method": "post",
     "path": "/api/v1/assets/{id}/custody/events",
@@ -14371,7 +14430,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default."
         },
         "billing_cycle": {
           "type": "string",
@@ -15156,7 +15219,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged."
         },
         "billing_cycle": {
           "type": "string",
@@ -27724,7 +27791,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string"
         },
         "due_date": {
-          "type": "string"
+          "type": "string",
+          "description": "Manual due date (YYYY-MM-DD). Omit to calculate from payment terms."
+        },
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
         },
         "payment_method": {
           "type": [
@@ -27762,8 +27837,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       },
       "required": [
         "client_id",
-        "invoice_date",
-        "due_date"
+        "invoice_date"
       ],
       "additionalProperties": {},
       "description": "New draft invoice. Totals are computed from the items. status (other than draft), credit_applied, is_manual, is_prepayment and billing_cycle_id are server-owned and rejected with 400."
@@ -28618,6 +28692,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "clientId": {
           "type": "string",
           "format": "uuid"
+        },
+        "paymentTermId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "billingProfileId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dueDate": {
+          "type": "string"
         },
         "items": {
           "type": "array",
@@ -29488,7 +29576,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Update invoice",
     "summary": "Update invoice",
-    "description": "Updates editable billing terms only (payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
+    "description": "Updates editable billing terms only (payment_term_id, due_date_overridden, payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
     "tags": [
       "Invoices"
     ],
@@ -29520,6 +29608,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "due_date_overridden": {
+          "type": "boolean",
+          "enum": [
+            false
+          ],
+          "description": "Send false without due_date to restore the calculated date."
+        },
         "payment_method": {
           "type": [
             "string",
@@ -29542,7 +29644,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "due_date": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "YYYY-MM-DD. Draft invoices only."
+          "description": "Manual due date (YYYY-MM-DD). Draft invoices only."
         },
         "invoice_date": {
           "type": "string",

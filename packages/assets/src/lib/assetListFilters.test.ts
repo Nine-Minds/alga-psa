@@ -19,6 +19,7 @@ import {
     selectedAssetTypes,
     type AssetListFilterParams,
 } from './assetListFilters';
+import { openCheckoutOverdueSql } from '@alga-psa/shared/models/checkoutOverdue';
 
 const TENANT = '11111111-1111-1111-1111-111111111111';
 
@@ -255,5 +256,54 @@ describe('selectedAssetTypes', () => {
         expect(selectedAssetTypes({ asset_type: 'server' })).toEqual(['server']);
         expect(selectedAssetTypes({ asset_types: ['server', 'workstation', 'server'] })).toEqual(['server', 'workstation']);
         expect(selectedAssetTypes({ asset_types: [] })).toEqual([]);
+    });
+});
+
+describe('applyAssetListFilters checkout filters (S36)', () => {
+    function buildCheckout(params: AssetListFilterParams, checkoutTimezone?: string): string {
+        const trx = compiler();
+        const query = joinAssetListRelations(trx as unknown as Knex.Transaction, TENANT);
+        applyAssetListFilters(query, { trx: trx as unknown as Knex.Transaction, tenant: TENANT, params, checkoutTimezone });
+        return query.toString();
+    }
+
+    it('adds no checkout subquery when none of the three filters is set', () => {
+        expect(buildCheckout({})).not.toContain('"checkouts"');
+    });
+
+    it('holder_kind reads the open asset checkout, tenant-scoped', () => {
+        const sql = buildCheckout({ holder_kind: 'location' });
+        expect(sql).toContain('"assets"."asset_id" in (select "co"."item_id" from "checkouts" as "co"');
+        expect(sql).toContain(`"co"."tenant" = '${TENANT}'`);
+        expect(sql).toContain(`"co"."item_kind" = 'asset'`);
+        expect(sql).toContain(`"co"."state" = 'open'`);
+        expect(sql).toContain('"co"."checked_in_at" is null');
+        expect(sql).toContain(`"co"."holder_kind" = 'location'`);
+        expect(sql).not.toContain('acceptance_state');
+        expect(sql).not.toContain('AT TIME ZONE');
+    });
+
+    it('acceptance_state filters the same open checkout row', () => {
+        const sql = buildCheckout({ checkout_acceptance_state: 'pending' });
+        expect(sql).toContain(`"co"."acceptance_state" = 'pending'`);
+        expect(sql).toContain(`"co"."state" = 'open'`);
+    });
+
+    it('checkout_overdue uses the shared overdue SQL in the tenant timezone', () => {
+        const sql = buildCheckout({ checkout_overdue: true }, 'America/New_York');
+        expect(sql).toContain(openCheckoutOverdueSql('co', 'America/New_York'));
+        expect(sql).toContain(`AT TIME ZONE 'America/New_York'`);
+    });
+
+    it('checkout_overdue falls back to UTC and ignores an unsafe timezone', () => {
+        expect(buildCheckout({ checkout_overdue: true })).toContain(openCheckoutOverdueSql('co', 'UTC'));
+        expect(buildCheckout({ checkout_overdue: true }, `x'; drop table assets;--`)).toContain(`AT TIME ZONE 'UTC'`);
+    });
+
+    it('combines all three on one open checkout (one subquery)', () => {
+        const sql = buildCheckout({ holder_kind: 'user', checkout_overdue: true, checkout_acceptance_state: 'declined' }, 'UTC');
+        expect(sql.match(/from "checkouts"/g)).toHaveLength(1);
+        expect(sql).toContain(`"co"."holder_kind" = 'user'`);
+        expect(sql).toContain(`"co"."acceptance_state" = 'declined'`);
     });
 });

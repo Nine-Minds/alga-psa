@@ -817,6 +817,156 @@ export const updateAssetCheckoutExpectedCheckin = withAuth(async (
   }
 });
 
+export interface BulkAssetCheckoutResult {
+  asset_id: string;
+  success: boolean;
+  /** Check in only: the asset had no open checkout, so there was nothing to do (not a failure). */
+  skipped?: boolean;
+  error?: string;
+}
+
+export interface BulkAssetCheckoutResponse {
+  total: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  results: BulkAssetCheckoutResult[];
+}
+
+const BULK_ASSET_CHECKOUT_LIMIT = 100;
+
+function normalizeBulkCheckoutAssetIds(assetIds: string[]): string[] {
+  const ids = Array.from(new Set((assetIds ?? []).map((id) => (typeof id === 'string' ? id.trim() : '')).filter(Boolean)));
+  if (ids.length === 0) throw new Error('Select at least one asset');
+  if (ids.length > BULK_ASSET_CHECKOUT_LIMIT) {
+    throw new Error(`Bulk actions are limited to ${BULK_ASSET_CHECKOUT_LIMIT} assets at a time`);
+  }
+  return ids;
+}
+
+function buildBulkCheckoutResponse(results: BulkAssetCheckoutResult[]): BulkAssetCheckoutResponse {
+  const skipped = results.filter((result) => result.skipped).length;
+  const succeeded = results.filter((result) => result.success && !result.skipped).length;
+  return {
+    total: results.length,
+    succeeded,
+    failed: results.length - succeeded - skipped,
+    skipped,
+    results,
+  };
+}
+
+function bulkFailureMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Action failed';
+}
+
+/**
+ * S36 / F023: bulk Check out. Runs `checkOutAsset` once per asset (its own transaction, so one refused asset never
+ * rolls back the others), which keeps the single-asset rules: coarse `asset:update`, record-level read/update on each
+ * asset and on the holder, and every engine rule (A3 already-out, A4 holder/client match, A11 separation of duties).
+ * Failures come back per asset for the partial-failure toast. Bulk never sends holder receipts.
+ */
+export const bulkCheckOutAssets = withAuth(async (
+  user,
+  _ctx,
+  assetIds: string[],
+  holder: CheckoutHolderRef,
+  options?: Omit<CheckOutAssetOptions, 'notifyHolder'>
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    try {
+      const result = await checkOutAsset(assetId, holder, { ...options, source: options?.source ?? 'manual' });
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+/**
+ * S36 / F023: bulk Check in. Looks up each selected asset's open checkout server-side (so a selection that spans
+ * pages needs no client-side checkout ids), then runs `checkInAsset` per asset. Assets with no open checkout are
+ * reported as skipped. Permissions and the strict-custody / separation-of-duties rules are `checkInAsset`'s.
+ */
+export const bulkCheckInAssets = withAuth(async (
+  user,
+  { tenant },
+  assetIds: string[],
+  options?: CheckInAssetOptions
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const { knex } = await createTenantKnex();
+  const openRows = await tenantDb(knex, tenant)
+    .table('checkouts')
+    .where({ item_kind: 'asset', state: 'open' })
+    .whereNull('checked_in_at')
+    .whereIn('item_id', ids)
+    .select<Array<{ checkout_id: string; item_id: string }>>('checkout_id', 'item_id');
+  const checkoutByAsset = new Map(openRows.map((row) => [row.item_id, row.checkout_id]));
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    const checkoutId = checkoutByAsset.get(assetId);
+    if (!checkoutId) {
+      results.push({ asset_id: assetId, success: true, skipped: true });
+      continue;
+    }
+    try {
+      const result = await checkInAsset(checkoutId, options);
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+function isAssetActionErrorResult(value: unknown): value is AssetActionError {
+  return assetActionErrorFrom(value) !== null;
+}
+
+function actionErrorText(error: AssetActionError): string {
+  const candidate = error as { permissionError?: unknown; actionError?: unknown };
+  return typeof candidate.permissionError === 'string'
+    ? candidate.permissionError
+    : String(candidate.actionError ?? 'Action failed');
+}
+
 
 /**
  * Loads the checkout and enforces the approve/reject gate for the acceptance actions: coarse
