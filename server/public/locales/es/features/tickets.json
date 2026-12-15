@@ -2696,6 +2696,7 @@
       "definitionNotFound": "No se encontró el ticket recurrente",
       "unknownTitleTokens": "Marcador(es) de título desconocido(s): {{tokens}}. Marcadores disponibles: {{available}}",
       "subcategoryNeedsCategory": "Una subcategoría requiere una categoría",
+      "skipNeedsAssetRule": "Omitir cuando ningún dispositivo coincide requiere una regla de activos; sin ella se omitiría cada ocurrencia.",
       "definitionArchived": "Los tickets recurrentes archivados son de solo lectura",
       "clientAlreadyAdded": "Ese cliente ya forma parte de este ticket recurrente",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Sin ninguna condición activada se vincula cada dispositivo en servicio del cliente (hasta 500).",
       "allMustHold": "Cada condición que active debe cumplirse para que un dispositivo se vincule. Un dispositivo que no informa nada sobre una condición nunca la cumple.",
       "skipWhenNone": "Omitir la ocurrencia cuando ningún dispositivo coincide",
-      "skipWhenNoneHelp": "La ocurrencia se registra como omitida en lugar de crear un ticket sin nada en que trabajar.",
+      "skipWhenNoneHelp": "La ocurrencia se registra como omitida, con el motivo, en lugar de crear un ticket. Decide la regla: la ocurrencia se omite cuando la regla no encuentra nada, incluso para un cliente cuya propia lista de activos no está vacía.",
       "antivirusHelp": "La coincidencia no distingue mayúsculas de minúsculas. AlgaPSA almacena {{known}}, pero si un proveedor informa su propia palabra se guarda tal como llegó.",
       "conditions": {
         "pendingPatches": "Parches pendientes, al menos",
@@ -2992,7 +2993,8 @@
         "note": "Se vuelve a calcular para cada cliente cuando se crea su ticket, así que lo que se vincule entonces puede variar. Solo ve los dispositivos que puede leer.",
         "loading": "Contando dispositivos coincidentes…",
         "count": "Dispositivos que coinciden ahora: {{total}}",
-        "countTruncated": "Dispositivos que coinciden ahora: más de {{limit}}",
+        "countTruncated": "Dispositivos que coinciden ahora: al menos {{total}}, y coinciden más de los que enumera esta vista previa",
+        "everyClientNote": "Se cuenta en todos los clientes, no solo en los clientes de este calendario. La sección Clientes indica la cantidad de cada cliente para el que se ejecuta el calendario.",
         "none": "Ningún dispositivo coincide ahora"
       },
       "summary": {

@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Terugkerend ticket niet gevonden",
       "unknownTitleTokens": "Onbekende titeltoken(s) {{tokens}}. Beschikbare tokens: {{available}}",
       "subcategoryNeedsCategory": "Voor een subcategorie is een categorie vereist",
+      "skipNeedsAssetRule": "Overslaan wanneer geen apparaat voldoet vereist een assetregel; zonder regel zou elke ronde worden overgeslagen.",
       "definitionArchived": "Gearchiveerde terugkerende tickets zijn alleen-lezen",
       "clientAlreadyAdded": "Die klant maakt al deel uit van dit terugkerende ticket",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Zonder ingeschakelde voorwaarde wordt elk in gebruik zijnd apparaat van de klant gekoppeld (maximaal 500).",
       "allMustHold": "Elke voorwaarde die u inschakelt moet gelden voordat een apparaat wordt gekoppeld. Een apparaat dat niets meldt voor een voorwaarde voldoet daar nooit aan.",
       "skipWhenNone": "Sla de ronde over wanneer geen apparaat voldoet",
-      "skipWhenNoneHelp": "De ronde wordt als overgeslagen vastgelegd in plaats van een ticket zonder werk aan te maken.",
+      "skipWhenNoneHelp": "De ronde wordt met reden als overgeslagen vastgelegd in plaats van een ticket aan te maken. De regel beslist: een ronde wordt overgeslagen wanneer de regel niets vindt, ook bij een klant van wie de eigen assetlijst niet leeg is.",
       "antivirusHelp": "Hoofdletters doen er niet toe. AlgaPSA slaat {{known}} op, maar meldt een leverancier een eigen term, dan wordt die opgeslagen zoals hij binnenkwam.",
       "conditions": {
         "pendingPatches": "Openstaande patches, minstens",
@@ -2992,7 +2993,8 @@
         "note": "Wordt voor elke klant opnieuw bepaald wanneer diens ticket wordt aangemaakt, dus wat dan wordt gekoppeld kan afwijken. U ziet alleen apparaten die u mag lezen.",
         "loading": "Overeenkomende apparaten tellen…",
         "count": "Apparaten die nu voldoen: {{total}}",
-        "countTruncated": "Apparaten die nu voldoen: meer dan {{limit}}",
+        "countTruncated": "Apparaten die nu voldoen: ten minste {{total}}, en er voldoen er meer dan dit voorbeeld toont",
+        "everyClientNote": "Geteld over alle klanten, niet alleen de klanten op deze planning. De sectie Klanten geeft het aantal voor elke klant waarvoor de planning loopt.",
         "none": "Nu voldoet geen enkel apparaat"
       },
       "summary": {

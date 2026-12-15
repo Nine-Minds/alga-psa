@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Herhalende ondersteuningskaartjie nie gevind nie.",
       "unknownTitleTokens": "Onbekende plekhouers in die titel: {{tokens}}. Beskikbare plekhouers: {{available}}",
       "subcategoryNeedsCategory": "’n Subkategorie vereis ’n kategorie.",
+      "skipNeedsAssetRule": "Om oor te slaan wanneer geen toestel voldoen nie, verg ’n batereël; daarsonder sou elke herhaling oorgeslaan word.",
       "definitionArchived": "Geargiveerde herhalende ondersteuningskaartjies is leesalleen.",
       "clientAlreadyAdded": "Daardie kliënt is reeds deel van hierdie herhalende ondersteuningskaartjie.",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Sonder enige voorwaarde aan word elke toestel van die kliënt wat in diens is geskakel (tot 500).",
       "allMustHold": "Elke voorwaarde wat u aanskakel moet geld voordat ’n toestel geskakel word. ’n Toestel wat niks vir ’n voorwaarde rapporteer nie, voldoen nooit daaraan nie.",
       "skipWhenNone": "Slaan die herhaling oor wanneer geen toestel voldoen nie",
-      "skipWhenNoneHelp": "Die herhaling word as oorgeslaan aangeteken in plaas daarvan om ’n kaartjie sonder werk te skep.",
+      "skipWhenNoneHelp": "Die herhaling word met rede as oorgeslaan aangeteken in plaas daarvan om ’n kaartjie te skep. Die reël besluit: ’n herhaling word oorgeslaan wanneer die reël aan niks voldoen nie, selfs by ’n kliënt wie se eie batelys nie leeg is nie.",
       "antivirusHelp": "Hoofletters maak nie saak nie. AlgaPSA stoor {{known}}, maar as ’n verskaffer sy eie woord rapporteer, word dit gestoor net soos dit aangekom het.",
       "conditions": {
         "pendingPatches": "Reglappe wat wag, minstens",
@@ -2992,7 +2993,8 @@
         "note": "Word weer vir elke kliënt bepaal wanneer daardie kaartjie geskep word, so wat dan geskakel word kan verskil. U sien net toestelle wat u mag lees.",
         "loading": "Tel toestelle wat voldoen …",
         "count": "Toestelle wat nou voldoen: {{total}}",
-        "countTruncated": "Toestelle wat nou voldoen: meer as {{limit}}",
+        "countTruncated": "Toestelle wat nou voldoen: ten minste {{total}}, en meer voldoen as wat hierdie voorskou lys",
+        "everyClientNote": "Getel oor alle kliënte heen, nie net die kliënte op hierdie skedule nie. Die afdeling Kliënte gee die getal vir elke kliënt waarvoor die skedule loop.",
         "none": "Geen toestel voldoen nou nie"
       },
       "summary": {

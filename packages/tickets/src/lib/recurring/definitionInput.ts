@@ -79,9 +79,15 @@ export const recurringTicketDefinitionInputSchema = z
     skip_when_no_matching_assets: z.boolean().default(false).describe('When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false.'),
   })
   .strict()
-  .refine((input) => !input.skip_when_no_matching_assets || input.asset_rule !== null, {
-    message: 'skip_when_no_matching_assets needs an asset_rule: without one, nothing is ever matched and every occurrence would skip',
-    path: ['skip_when_no_matching_assets'],
+  .superRefine((input, ctx) => {
+    if (input.skip_when_no_matching_assets && input.asset_rule === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['skip_when_no_matching_assets'],
+        message: 'skip_when_no_matching_assets needs an asset_rule: without one, nothing is ever matched and every occurrence would skip',
+        params: { messageKey: 'features/tickets:recurring.errors.skipNeedsAssetRule' },
+      });
+    }
   });
 
 export type RecurringTicketDefinitionInput = z.input<typeof recurringTicketDefinitionInputSchema>;

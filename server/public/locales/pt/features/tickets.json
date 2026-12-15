@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Ticket recorrente não encontrado",
       "unknownTitleTokens": "Token(s) de título desconhecido(s) {{tokens}}. Tokens disponíveis: {{available}}",
       "subcategoryNeedsCategory": "Uma subcategoria exige uma categoria",
+      "skipNeedsAssetRule": "Pular quando nenhum dispositivo corresponder exige uma regra de ativos; sem ela, toda ocorrência seria pulada.",
       "definitionArchived": "Tickets recorrentes arquivados são somente leitura",
       "clientAlreadyAdded": "Esse cliente já faz parte deste ticket recorrente",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Sem nenhuma condição ativada, cada dispositivo em serviço do cliente é vinculado (até 500).",
       "allMustHold": "Cada condição ativada precisa ser atendida para que um dispositivo seja vinculado. Um dispositivo que nada informa sobre uma condição nunca a atende.",
       "skipWhenNone": "Pular a ocorrência quando nenhum dispositivo corresponder",
-      "skipWhenNoneHelp": "A ocorrência é registrada como pulada em vez de criar um ticket sem nada a tratar.",
+      "skipWhenNoneHelp": "A ocorrência é registrada como pulada, com o motivo, em vez de criar um ticket. Quem decide é a regra: a ocorrência é pulada quando a regra não encontra nada, mesmo para um cliente cuja própria lista de ativos não está vazia.",
       "antivirusHelp": "A correspondência ignora maiúsculas e minúsculas. O AlgaPSA armazena {{known}}, mas se um provedor informa o próprio termo, ele é gravado como chegou.",
       "conditions": {
         "pendingPatches": "Patches pendentes, no mínimo",
@@ -2992,7 +2993,8 @@
         "note": "Apurado novamente para cada cliente quando o ticket dele é criado, então o que for vinculado na hora pode ser diferente. Você só vê dispositivos que pode ler.",
         "loading": "Contando dispositivos correspondentes…",
         "count": "Dispositivos correspondentes agora: {{total}}",
-        "countTruncated": "Dispositivos correspondentes agora: mais de {{limit}}",
+        "countTruncated": "Dispositivos correspondentes agora: pelo menos {{total}}, e correspondem mais do que esta prévia lista",
+        "everyClientNote": "Contado em todos os clientes, não apenas nos clientes desta agenda. A seção Clientes informa a quantidade de cada cliente para o qual a agenda é executada.",
         "none": "Nenhum dispositivo corresponde agora"
       },
       "summary": {

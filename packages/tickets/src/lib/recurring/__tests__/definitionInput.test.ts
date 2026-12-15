@@ -104,10 +104,14 @@ describe('recurringTicketDefinitionInputSchema', () => {
       expect(recurringTicketDefinitionInputSchema.parse({ ...valid, asset_rule: {} }).asset_rule).toEqual({});
     });
 
-    it('refuses skipping without a rule, because nothing would ever match', () => {
+    it('refuses skipping without a rule, because nothing would ever match, in the editor\'s own language', () => {
       const result = recurringTicketDefinitionInputSchema.safeParse({ ...valid, skip_when_no_matching_assets: true });
       expect(result.success).toBe(false);
-      expect(result.success === false && result.error.issues[0].path).toEqual(['skip_when_no_matching_assets']);
+      const issue = result.success === false ? result.error.issues[0] : null;
+      expect(issue?.path).toEqual(['skip_when_no_matching_assets']);
+      // The editor renders issue.params.messageKey when there is one, English only as the fallback.
+      expect((issue as { params?: { messageKey?: string } } | null)?.params?.messageKey)
+        .toBe('features/tickets:recurring.errors.skipNeedsAssetRule');
     });
 
     it.each([

@@ -34,8 +34,11 @@ export function AssetRuleMatchesPreview({ id, clientId, rule }: AssetRuleMatches
     );
   }
 
+  // The count is of the devices this viewer may read, while the truncation is of the read behind it,
+  // so a truncated preview can only promise a floor: "at least N, and more match". Claiming "more than
+  // N" would overstate for a viewer whose asset reads are narrowed, where N may be all they can see.
   const summary = preview.truncated
-    ? t('recurring.assetRule.preview.countTruncated', 'Devices matching now: more than {{limit}}', { limit: preview.count })
+    ? t('recurring.assetRule.preview.countTruncated', 'Devices matching now: at least {{total}}, and more match than this preview lists', { total: preview.count })
     : t('recurring.assetRule.preview.count', 'Devices matching now: {{total}}', { total: preview.count });
 
   return (

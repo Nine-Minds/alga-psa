@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Ticket récurrent introuvable",
       "unknownTitleTokens": "Jeton(s) de titre inconnu(s) {{tokens}}. Jetons disponibles : {{available}}",
       "subcategoryNeedsCategory": "Une sous-catégorie nécessite une catégorie",
+      "skipNeedsAssetRule": "Ignorer lorsqu'aucun appareil ne correspond nécessite une règle d'actifs ; sans elle, chaque occurrence serait ignorée.",
       "definitionArchived": "Les tickets récurrents archivés sont en lecture seule",
       "clientAlreadyAdded": "Ce client fait déjà partie de ce ticket récurrent",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Sans aucune condition activée, chaque appareil en service du client est lié (jusqu'à 500).",
       "allMustHold": "Chaque condition que vous activez doit être remplie pour qu'un appareil soit lié. Un appareil qui ne remonte rien pour une condition ne la remplit jamais.",
       "skipWhenNone": "Ignorer l'occurrence lorsque aucun appareil ne correspond",
-      "skipWhenNoneHelp": "L'occurrence est enregistrée comme ignorée au lieu de créer un ticket sans rien à traiter.",
+      "skipWhenNoneHelp": "L'occurrence est enregistrée comme ignorée, avec le motif, au lieu de créer un ticket. C'est la règle qui décide : une occurrence est ignorée lorsque la règle ne correspond à rien, même pour un client dont la liste d'actifs n'est pas vide.",
       "antivirusHelp": "La correspondance ne tient pas compte de la casse. AlgaPSA enregistre {{known}}, mais un fournisseur qui remonte son propre terme le voit enregistré tel quel.",
       "conditions": {
         "pendingPatches": "Correctifs en attente, au moins",
@@ -2992,7 +2993,8 @@
         "note": "Recalculé pour chaque client au moment de la création de son ticket ; ce qui sera lié alors peut donc différer. Vous ne voyez que les appareils que vous avez le droit de consulter.",
         "loading": "Comptage des appareils correspondants…",
         "count": "Appareils correspondants actuellement : {{total}}",
-        "countTruncated": "Appareils correspondants actuellement : plus de {{limit}}",
+        "countTruncated": "Appareils correspondants actuellement : au moins {{total}}, et davantage correspondent que ce que cet aperçu répertorie",
+        "everyClientNote": "Compté sur l'ensemble des clients, et pas seulement sur les clients de ce planning. La section Clients donne le nombre pour chaque client auquel le planning s'applique.",
         "none": "Aucun appareil ne correspond actuellement"
       },
       "summary": {

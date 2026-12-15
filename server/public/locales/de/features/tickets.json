@@ -2550,6 +2550,7 @@
       "definitionNotFound": "Wiederkehrendes Ticket nicht gefunden",
       "unknownTitleTokens": "Unbekannte Titel-Platzhalter {{tokens}}. Verfügbare Platzhalter: {{available}}",
       "subcategoryNeedsCategory": "Für eine Unterkategorie ist eine Kategorie erforderlich",
+      "skipNeedsAssetRule": "Das Überspringen ohne zutreffendes Gerät erfordert eine Asset-Regel; ohne sie würde jeder Zyklus übersprungen.",
       "definitionArchived": "Archivierte wiederkehrende Tickets sind schreibgeschützt",
       "clientAlreadyAdded": "Dieser Kunde ist bereits Teil dieses wiederkehrenden Tickets",
       "invalidReferences": "{{problems}}"
@@ -2819,7 +2820,7 @@
       "enableHelp": "Ohne aktivierte Bedingung wird jedes im Einsatz befindliche Gerät des Kunden verknüpft (bis zu 500).",
       "allMustHold": "Jede aktivierte Bedingung muss zutreffen, damit ein Gerät verknüpft wird. Ein Gerät, das zu einer Bedingung nichts meldet, erfüllt sie nie.",
       "skipWhenNone": "Zyklus überspringen, wenn kein Gerät zutrifft",
-      "skipWhenNoneHelp": "Der Zyklus wird als übersprungen vermerkt, statt ein Ticket ohne Arbeitsinhalt zu erstellen.",
+      "skipWhenNoneHelp": "Der Zyklus wird mit Begründung als übersprungen vermerkt, statt ein Ticket zu erstellen. Entscheidend ist allein die Regel: Ein Zyklus wird übersprungen, wenn die Regel auf nichts zutrifft — auch bei einem Kunden, dessen eigene Asset-Liste nicht leer ist.",
       "antivirusHelp": "Groß- und Kleinschreibung spielt keine Rolle. AlgaPSA speichert {{known}}; meldet ein Anbieter eine eigene Bezeichnung, wird sie unverändert gespeichert.",
       "conditions": {
         "pendingPatches": "Ausstehende Patches, mindestens",
@@ -2846,7 +2847,8 @@
         "note": "Wird für jeden Kunden beim Erstellen seines Tickets erneut ermittelt; verknüpft wird dann unter Umständen etwas anderes. Sie sehen nur Geräte, die Sie lesen dürfen.",
         "loading": "Zutreffende Geräte werden gezählt …",
         "count": "Derzeit zutreffende Geräte: {{total}}",
-        "countTruncated": "Derzeit zutreffende Geräte: mehr als {{limit}}",
+        "countTruncated": "Derzeit zutreffende Geräte: mindestens {{total}}, und es treffen mehr zu, als diese Vorschau auflistet",
+        "everyClientNote": "Gezählt über alle Kunden hinweg, nicht nur über die Kunden dieses Zeitplans. Der Abschnitt „Kunden“ nennt die Anzahl für jeden Kunden, für den der Zeitplan läuft.",
         "none": "Derzeit trifft kein Gerät zu"
       },
       "summary": {

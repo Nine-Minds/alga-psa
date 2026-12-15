@@ -2550,6 +2550,7 @@
       "definitionNotFound": "Det återkommande ärendet hittades inte",
       "unknownTitleTokens": "Okänd(a) titelplatshållare: {{tokens}}. Tillgängliga platshållare: {{available}}",
       "subcategoryNeedsCategory": "En underkategori kräver en kategori",
+      "skipNeedsAssetRule": "Att hoppa över när ingen enhet matchar kräver en tillgångsregel; utan en sådan skulle varje tillfälle hoppas över.",
       "definitionArchived": "Arkiverade återkommande ärenden är skrivskyddade",
       "clientAlreadyAdded": "Den kunden ingår redan i det här återkommande ärendet",
       "invalidReferences": "{{problems}}"
@@ -2819,7 +2820,7 @@
       "enableHelp": "Utan något villkor påslaget kopplas varje enhet i drift hos kunden (upp till 500).",
       "allMustHold": "Varje villkor du slår på måste vara uppfyllt för att en enhet ska kopplas. En enhet som inte rapporterar något för ett villkor uppfyller det aldrig.",
       "skipWhenNone": "Hoppa över tillfället när ingen enhet matchar",
-      "skipWhenNoneHelp": "Tillfället noteras som överhoppat i stället för att skapa ett ärende utan något att arbeta med.",
+      "skipWhenNoneHelp": "Tillfället noteras som överhoppat, med skälet, i stället för att skapa ett ärende. Det är regeln som avgör: ett tillfälle hoppas över när regeln inte matchar något, även för en kund vars egen tillgångslista inte är tom.",
       "antivirusHelp": "Matchningen bryr sig inte om versaler. AlgaPSA lagrar {{known}}, men rapporterar en leverantör sitt eget ord sparas det precis som det kom in.",
       "conditions": {
         "pendingPatches": "Väntande patchar, minst",
@@ -2846,7 +2847,8 @@
         "note": "Räknas fram på nytt för varje kund när kundens ärende skapas, så det som kopplas då kan skilja sig. Du ser bara enheter du får läsa.",
         "loading": "Räknar matchande enheter …",
         "count": "Enheter som matchar nu: {{total}}",
-        "countTruncated": "Enheter som matchar nu: fler än {{limit}}",
+        "countTruncated": "Enheter som matchar nu: minst {{total}}, och fler matchar än vad den här förhandsgranskningen listar",
+        "everyClientNote": "Räknat över alla kunder, inte bara kunderna i det här schemat. Avsnittet Kunder anger antalet för varje kund som schemat körs för.",
         "none": "Ingen enhet matchar nu"
       },
       "summary": {

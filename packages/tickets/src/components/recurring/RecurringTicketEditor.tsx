@@ -705,11 +705,16 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                 disabled={readOnly}
                 onChange={(asset_rule) => patch({ asset_rule })}
               />
-              <AssetRuleMatchesPreview
-                id={`${ID}-asset-rule-preview`}
-                clientId={null}
-                rule={form.asset_rule}
-              />
+              <div>
+                <AssetRuleMatchesPreview
+                  id={`${ID}-asset-rule-preview`}
+                  clientId={null}
+                  rule={form.asset_rule}
+                />
+                <p className="text-xs text-[rgb(var(--color-text-500))]">
+                  {t('recurring.assetRule.preview.everyClientNote', 'Counted across every client, not only the clients on this schedule. The Clients section gives the count for each client the schedule runs for.')}
+                </p>
+              </div>
               <div className="flex items-start gap-3">
                 <Switch
                   id={`${ID}-skip-no-assets`}
@@ -720,7 +725,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                 <div>
                   <Label htmlFor={`${ID}-skip-no-assets`}>{t('recurring.assetRule.skipWhenNone', 'Skip the occurrence when no device matches')}</Label>
                   <p className="text-xs text-[rgb(var(--color-text-500))]">
-                    {t('recurring.assetRule.skipWhenNoneHelp', 'The occurrence is recorded as skipped instead of creating a ticket with nothing to work on.')}
+                    {t('recurring.assetRule.skipWhenNoneHelp', 'The occurrence is recorded as skipped, with the reason, instead of creating a ticket. It is the rule that decides: an occurrence is skipped when the rule matches nothing, even for a client whose own asset list is not empty.')}
                   </p>
                 </div>
               </div>

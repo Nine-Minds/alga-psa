@@ -2706,6 +2706,7 @@
       "definitionNotFound": "Nie znaleziono zgłoszenia cyklicznego",
       "unknownTitleTokens": "Nieznane znaczniki tytułu: {{tokens}}. Dostępne znaczniki: {{available}}",
       "subcategoryNeedsCategory": "Podkategoria wymaga wybrania kategorii",
+      "skipNeedsAssetRule": "Pomijanie, gdy żadne urządzenie nie pasuje, wymaga reguły zasobów; bez niej pomijane byłoby każde wystąpienie.",
       "definitionArchived": "Zarchiwizowane zgłoszenia cykliczne są tylko do odczytu",
       "clientAlreadyAdded": "Ten klient jest już częścią tego zgłoszenia cyklicznego",
       "invalidReferences": "{{problems}}"
@@ -2975,7 +2976,7 @@
       "enableHelp": "Bez włączonego warunku powiązane zostaje każde używane urządzenie klienta (do 500).",
       "allMustHold": "Każdy włączony warunek musi być spełniony, aby urządzenie zostało powiązane. Urządzenie, które nic nie raportuje dla danego warunku, nigdy go nie spełnia.",
       "skipWhenNone": "Pomiń wystąpienie, gdy żadne urządzenie nie spełnia reguły",
-      "skipWhenNoneHelp": "Wystąpienie zostaje zapisane jako pominięte zamiast tworzyć zgłoszenie bez pracy do wykonania.",
+      "skipWhenNoneHelp": "Wystąpienie zostaje zapisane jako pominięte wraz z powodem, zamiast tworzyć zgłoszenie. Decyduje reguła: wystąpienie jest pomijane, gdy reguła niczego nie znajdzie, także u klienta, którego własna lista zasobów nie jest pusta.",
       "antivirusHelp": "Dopasowanie nie rozróżnia wielkości liter. AlgaPSA przechowuje {{known}}, ale jeśli dostawca raportuje własne określenie, zostaje ono zapisane w nadesłanej postaci.",
       "conditions": {
         "pendingPatches": "Oczekujące poprawki, co najmniej",
@@ -3002,7 +3003,8 @@
         "note": "Ustalane ponownie dla każdego klienta w chwili tworzenia jego zgłoszenia, więc powiązane wtedy urządzenia mogą być inne. Widoczne są tylko urządzenia, które wolno odczytać.",
         "loading": "Liczenie pasujących urządzeń…",
         "count": "Urządzenia pasujące teraz: {{total}}",
-        "countTruncated": "Urządzenia pasujące teraz: więcej niż {{limit}}",
+        "countTruncated": "Urządzenia pasujące teraz: co najmniej {{total}}, a pasuje ich więcej, niż wymienia ten podgląd",
+        "everyClientNote": "Liczone dla wszystkich klientów, nie tylko dla klientów tego harmonogramu. Sekcja Klienci podaje liczbę dla każdego klienta, dla którego harmonogram działa.",
         "none": "Teraz nie pasuje żadne urządzenie"
       },
       "summary": {

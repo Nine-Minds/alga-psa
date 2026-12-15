@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Ticket ricorrente non trovato",
       "unknownTitleTokens": "Token del titolo sconosciuti: {{tokens}}. Token disponibili: {{available}}",
       "subcategoryNeedsCategory": "Una sottocategoria richiede una categoria",
+      "skipNeedsAssetRule": "Saltare quando nessun dispositivo corrisponde richiede una regola degli asset; senza di essa ogni occorrenza verrebbe saltata.",
       "definitionArchived": "I ticket ricorrenti archiviati sono di sola lettura",
       "clientAlreadyAdded": "Questo cliente fa già parte di questo ticket ricorrente",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "Senza alcuna condizione attiva viene collegato ogni dispositivo in servizio del cliente (fino a 500).",
       "allMustHold": "Ogni condizione che attivi deve essere soddisfatta perché un dispositivo venga collegato. Un dispositivo che non riporta nulla per una condizione non la soddisfa mai.",
       "skipWhenNone": "Salta l'occorrenza quando nessun dispositivo corrisponde",
-      "skipWhenNoneHelp": "L'occorrenza viene registrata come saltata invece di creare un ticket senza nulla su cui lavorare.",
+      "skipWhenNoneHelp": "L'occorrenza viene registrata come saltata, con il motivo, invece di creare un ticket. Decide la regola: un'occorrenza viene saltata quando la regola non trova nulla, anche per un cliente il cui elenco di asset non è vuoto.",
       "antivirusHelp": "La corrispondenza ignora maiuscole e minuscole. AlgaPSA memorizza {{known}}, ma se un fornitore riporta un proprio termine questo viene memorizzato così com'è arrivato.",
       "conditions": {
         "pendingPatches": "Patch in attesa, almeno",
@@ -2992,7 +2993,8 @@
         "note": "Viene ricalcolato per ogni cliente quando viene creato il suo ticket, quindi ciò che verrà collegato allora può essere diverso. Vedi solo i dispositivi che puoi leggere.",
         "loading": "Conteggio dei dispositivi corrispondenti…",
         "count": "Dispositivi che corrispondono ora: {{total}}",
-        "countTruncated": "Dispositivi che corrispondono ora: più di {{limit}}",
+        "countTruncated": "Dispositivi che corrispondono ora: almeno {{total}}, e ne corrispondono più di quanti ne elenchi questa anteprima",
+        "everyClientNote": "Conteggiato su tutti i clienti, non solo sui clienti di questa pianificazione. La sezione Clienti indica il numero per ogni cliente per cui la pianificazione viene eseguita.",
         "none": "Ora non corrisponde nessun dispositivo"
       },
       "summary": {

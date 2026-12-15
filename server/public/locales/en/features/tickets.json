@@ -2696,6 +2696,7 @@
       "definitionNotFound": "Recurring ticket not found",
       "unknownTitleTokens": "Unknown title token(s) {{tokens}}. Available tokens: {{available}}",
       "subcategoryNeedsCategory": "A subcategory requires a category",
+      "skipNeedsAssetRule": "Skipping when no device matches needs an asset rule; without one, every occurrence would be skipped.",
       "definitionArchived": "Archived recurring tickets are read-only",
       "clientAlreadyAdded": "That client is already part of this recurring ticket",
       "invalidReferences": "{{problems}}"
@@ -2965,7 +2966,7 @@
       "enableHelp": "With no condition turned on, every in-service device of the client is linked (up to 500).",
       "allMustHold": "Every condition you turn on must hold for a device to be linked. A device that reports nothing for a condition never matches it.",
       "skipWhenNone": "Skip the occurrence when no device matches",
-      "skipWhenNoneHelp": "The occurrence is recorded as skipped instead of creating a ticket with nothing to work on.",
+      "skipWhenNoneHelp": "The occurrence is recorded as skipped, with the reason, instead of creating a ticket. It is the rule that decides: an occurrence is skipped when the rule matches nothing, even for a client whose own asset list is not empty.",
       "antivirusHelp": "Matched without regard to case. AlgaPSA stores {{known}}, but a provider that reports its own word is stored as it arrived.",
       "conditions": {
         "pendingPatches": "Pending patches, at least",
@@ -2992,7 +2993,8 @@
         "note": "Worked out again for each client when its ticket is created, so what is linked then can differ. You only see devices you may read.",
         "loading": "Counting matching devices…",
         "count": "Devices matching now: {{total}}",
-        "countTruncated": "Devices matching now: more than {{limit}}",
+        "countTruncated": "Devices matching now: at least {{total}}, and more match than this preview lists",
+        "everyClientNote": "Counted across every client, not only the clients on this schedule. The Clients section gives the count for each client the schedule runs for.",
         "none": "No device matches now"
       },
       "summary": {
